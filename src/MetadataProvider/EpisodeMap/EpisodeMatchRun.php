@@ -127,6 +127,9 @@ final class EpisodeMatchRun
     /** @var array<string, list<int>>|null */
     private ?array $byKey = null;
 
+    /** @var array<string, list<int>>|null The entries by the key of their file's own title. */
+    private ?array $titleKeys = null;
+
     private ?EpisodePhrases $phrases = null;
 
     private ?EpisodeRuntimes $runtimes = null;
@@ -510,7 +513,7 @@ final class EpisodeMatchRun
             $t = $exact[0];
         } elseif ($title->tells()) {
             $t = $this->phraseIn($file->fileName);
-            $t = $t !== null && $this->names[$t]->tells() && $title->similarity($this->names[$t]) >= self::TITLE_ALIKE ? $t : null;
+            $t = $t !== null && $this->names[$t]->tells() && $title->similarity($this->names[$t]) >= self::TITLE_ALIKE && !$this->sequelOf($title, $this->names[$t]) ? $t : null;
         } else {
             $t = null;
         }
@@ -560,6 +563,21 @@ final class EpisodeMatchRun
             && ($this->titleWords($e) >= self::TELLING_WORDS || isset($this->traded[$e]))) {
             $this->named[$e] = true;
         }
+    }
+
+    /**
+     * Whether a title is the target's name with a Roman numeral after it while another file's title
+     * names the target whole, as Atomic Puppet's "AP vs. Disastro II" is beside the file "AP vs.
+     * Disastro", so the title names the second of that name. Without such a file the numeral may
+     * number a half, as "Peter Pan Returns I" and "II" are the halves of one special.
+     */
+    private function sequelOf(EpisodeName $title, EpisodeName $name): bool
+    {
+        $this->titleKeys ??= $this->groupByKey($this->titles);
+        $words = $title->words;
+
+        return isset($this->titleKeys[$name->key]) && count($words) === count($name->words) + 1
+            && array_slice($words, 0, -1) === $name->words && preg_match('/^(?:ii|iii|iv|vi|vii|viii|ix)$/', $words[count($words) - 1]) === 1;
     }
 
     /** The words of the file's own title as written. */

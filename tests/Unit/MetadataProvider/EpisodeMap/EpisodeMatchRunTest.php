@@ -774,6 +774,50 @@ final class EpisodeMatchRunTest extends TestCase
         self::assertSame(['1x2'], $matches[103]->providerIds);
     }
 
+    /**
+     * Atomic Puppet as TMDB names it: "AP vs. Disastro II" is the second fight, which TMDB names "AP
+     * vs Disastro Round 2". A title that is a name and a Roman numeral names the second of that name,
+     * so the file does not take "AP vs Disastro", which another file holds.
+     */
+    public function testATitleThatIsANameAndARomanNumeralDoesNotNameTheEpisodeOfThatName(): void
+    {
+        $tmdb = [1 => 'Jealous Monkey', 'AP vs Disastro', 'Hairbrained', 'Uncle Joey', 'AP vs Disastro Round 2'];
+        $files = [1 => 'Jealous Monkey', 'AP vs. Disastro', 'Hairbrained', 'AP vs. Disastro II', 'Ice Cold Fury'];
+        $targets = [];
+        $episodes = [];
+        foreach ($tmdb as $n => $name) {
+            $targets[] = self::episode(1, $n, $name);
+            $episodes[] = self::file(1, $n, fileName: sprintf('Atomic Puppet (2016) - S01E%02d - [WEBDL-1080p] - %s -GROUP.mkv', $n, $files[$n]));
+        }
+
+        $matches = self::match($episodes, $targets);
+
+        self::assertSame(['1x2'], $matches[102]->providerIds);
+        self::assertNotSame(['1x2'], $matches[104]->providerIds, 'S01E04 holds the second fight.');
+    }
+
+    /**
+     * Jake and the Never Land Pirates as TMDB lists it: "Peter Pan Returns I" and "Peter Pan Returns
+     * II" are the two halves of the special "Peter Pan Returns", which no file holds whole.
+     */
+    public function testTwoTitlesThatAreANameAndRomanNumeralsAreTheHalvesOfTheEpisodeOfThatName(): void
+    {
+        $tmdb = [1 => 'Hide and Seek', 'Off Duty', 'Treasure Hunt', 'Cubby Cove'];
+        $targets = [self::episode(0, 1, 'Peter Pan Returns')];
+        $files = [];
+        foreach ($tmdb as $n => $name) {
+            $targets[] = self::episode(1, $n, $name);
+            $files[] = self::file(1, $n, fileName: sprintf('Jake (2011) - S01E%02d - [WEBDL-1080p] - %s.mkv', $n, $name));
+        }
+        $files[] = self::file(1, 5, fileName: 'Jake (2011) - S01E05 - [WEBDL-1080p] - Peter Pan Returns I.mkv');
+        $files[] = self::file(1, 6, fileName: 'Jake (2011) - S01E06 - [WEBDL-1080p] - Peter Pan Returns II.mkv');
+
+        $matches = self::match($files, $targets);
+
+        self::assertSame(['0x1'], $matches[105]->providerIds);
+        self::assertSame(['0x1'], $matches[106]->providerIds);
+    }
+
     public function testAProviderWithNoEpisodesMatchesNothing(): void
     {
         self::assertSame(EpisodeMatchState::None, self::match([self::file(1, 1, 'The Amber Gate')], [])[101]->state);

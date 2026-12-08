@@ -1097,7 +1097,9 @@ and may be another than the file's.
 
 A file's own episode title, the words after its number with the release's tags taken off, decides
 its match where it names exactly one of the provider's episodes, by the same name or one at least
-0.85 alike, such as "The End" for "The End?". `EpisodeMatchRun::titleTarget()` reads it. The title
+0.85 alike, such as "The End" for "The End?", but a title that is a name and a Roman numeral, such
+as Atomic Puppet's "AP vs. Disastro II", names the second of that name where another file's title
+names it whole. `EpisodeMatchRun::titleTarget()` reads it. The title
 also matches an episode in another season, in the specials, or in a season numbered by year, where
 the file's own number names no episode in its season or the title's episode is a special, and two
 files whose titles name the same episode with no part are its two halves where they are consecutive,
