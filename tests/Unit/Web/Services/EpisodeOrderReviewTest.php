@@ -1060,6 +1060,22 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A file Sonarr has no record of goes by the title its file name holds, where it went by its
+     * whole file name, and a file name that holds no title still names the file.
+     */
+    public function testAFileSonarrHasNoRecordOfGoesByTheTitleItsNameHolds(): void
+    {
+        $this->mapped();
+        $this->exec('DELETE FROM mediamanager_entries');
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - [WEBDL-1080p] - The Salt Road -GROUP.mkv' WHERE id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E01.mkv' WHERE id = 1201");
+
+        $rows = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+
+        self::assertSame([['The Salt Road', ''], ['Series 1 - S02E01.mkv', '']], [[$rows[0]->name, $rows[0]->date], [$rows[1]->name, $rows[1]->date]]);
+    }
+
+    /**
      * Each menu of Compare Episodes names an episode by its number and its name, and a name that
      * reads right to left keeps its own direction, so "4K" at the end of a Hebrew name and "12" at
      * the end of an Arabic one stay at its end instead of moving to the number or the holder.
