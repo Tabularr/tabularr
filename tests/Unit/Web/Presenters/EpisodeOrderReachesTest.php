@@ -213,6 +213,13 @@ final class EpisodeOrderReachesTest extends TestCase
 
         $unlisted = self::named(self::row($lines, [self::jellyfin(0, lists: [0])])->reaches(1, new DateFormatter()), 'Jellyfin');
         self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, 'Jellyfin does not list this order under Display order for this series.'], [$unlisted->state, $unlisted->why]);
+
+        // TMDB's and TVDB's aired orders are both the Aired display order, so a Set on TVDB Aired while Jellyfin shows TMDB Aired would change nothing.
+        $same = self::named(self::row([self::aired(), self::tvdb()], [self::jellyfin(0, lists: [0, 1], wishes: [0 => 'library', 1 => 'library'])])->reaches(1, new DateFormatter()), 'Jellyfin');
+        self::assertSame(
+            [EpisodeOrderReach::NOT_POSSIBLE, null, 'Jellyfin already shows this series in the display order this order needs, and in that display order it shows the order of the provider it reads the series\' episodes from. To show it in a TVDB order, put TVDB first among the episode metadata downloaders of its library in Jellyfin, and refresh the series.'],
+            [$same->state, $same->action, $same->why],
+        );
     }
 
     /**

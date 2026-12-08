@@ -217,8 +217,10 @@ final class EpisodeOrderReaches
      * the season table counts the order's files, because such a server numbers each episode by its
      * file. Such a server offers under Display order only the orders of the provider it reads the
      * series' episodes from, so a server that reads them from the other provider says where that
-     * is chosen. A TMDB episode group is never set, because the Display order names a kind of order
-     * and no answer of the server says which group of the kind it shows.
+     * is chosen, and so does a server that already shows the display order the card's order needs,
+     * such as Aired for both providers' aired orders, because a Set would change nothing. A TMDB
+     * episode group is set only where Jellyfin shows TMDB's one group of its kind, because the
+     * Display order names a kind of order and no other answer of the server says which group it shows.
      */
     private static function displayOrder(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, EpisodeOrderLine $line, int $card): EpisodeOrderReach
     {
@@ -240,6 +242,10 @@ final class EpisodeOrderReaches
                 . ($group ? '' : ' Tabularr can then set this order in ' . $type . '.'));
         }
         $wish = $server->wishes[$card] ?? '';
+        // TMDB's and TVDB's aired orders are the one Aired display order, so while the server shows one of them a Set on the other would change nothing.
+        if ($wish !== '' && $server->line !== null && $server->line !== $card && ($server->wishes[$server->line] ?? '') === $wish) {
+            return $panel(EpisodeOrderReach::NOT_POSSIBLE, $type . ' already shows this series in the display order this order needs, and in that display order it shows the order of the provider it reads the series\' episodes from. To show it in a ' . $line->provider . ' order, put ' . $line->provider . ' first among the episode metadata downloaders of its library in ' . $type . ', and refresh the series.');
+        }
         if ($wish !== '') {
             $failed = $server->line === $card && $server->state === EpisodeOrderUser::FAILED ? $server->why : '';
             $right = $shows === null ? null : $shows->files - $shows->wrong();
