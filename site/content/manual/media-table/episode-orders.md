@@ -178,7 +178,7 @@ The number is Sonarr's. For a series Sonarr doesn't have, it is TVDB's if TVDB's
 
 ## Compare the episodes
 
-The list shows each file's episode on the left and the order's episode on the right, with how sure the match is and what it is based on. The buttons above it narrow the list to the episodes with a different number, to those that need a review, or to those the order doesn't list.
+The list shows each file's episode on the left and the order's episode on the right, with how sure the match is and what it is based on. The left side names each file by the episode Sonarr gives it, and by the file's own name where that name names another episode, as "Panic at Malibu Pier" does for the first file of Baywatch's season 1. The buttons above it narrow the list to the episodes with a different number, to those that need a review, or to those the order doesn't list.
 
 The line above the list says how many of your files the order has at the same episode number, the same count as the series' card, then how many are at another number and how many of those are specials, and then how many are still to review, such as "20 of 22 at the same episode number, 2 at another number, 1 of them a special, 1 to review". A file to review at its own number counts as at the same episode number, and the *Needs Review* button lists it.
 
