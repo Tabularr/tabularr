@@ -17,7 +17,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class SettingsAboutViewTest extends TestCase
 {
-    /** The SHA-256 of TMDB's square logo for a light ground, the file the owner supplied from TMDB's Logos & Attribution page. */
+    /** The SHA-256 of TMDB's square logo for a light ground, from TMDB's Logos & Attribution page. */
     private const string TMDB_SQUARE_SHA256 = 'b5320316eedae63e51eaaf5090640645f864de1bf1e53ff7ae41d673ba2d4155';
     private const string TMDB_ROW = '(//section[@id="data"]//div[@class="settings-row"])[1]';
     private const string TVDB_ROW = '(//section[@id="data"]//div[@class="settings-row"])[2]';
