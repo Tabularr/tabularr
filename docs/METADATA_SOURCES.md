@@ -178,7 +178,9 @@ order is the title's alone. A metadata provider's episode gives its values to th
 map joins it to, whatever its number, as
 [METADATA_PROVIDERS.md "The episode map"](METADATA_PROVIDERS.md#the-episode-map) describes. Sonarr's
 name, date, and plot of an entry give nothing where a match of the map carries `Sonarr Differs`,
-because the file's own name names another episode than the one Sonarr put it on.
+because the file's own name names another episode than the one Sonarr put it on. The metadata
+providers then come before the media servers for the entry's name, date, and plot, because a server
+that shows the file at its number shows the episode Sonarr put it on.
 
 A metadata provider gives `title`, `release_date`, `release_year`, `original_language`, `status`,
 `duration`, `certification`, `genres_json`, `studio`, `rating_tmdb`, the three external IDs,
