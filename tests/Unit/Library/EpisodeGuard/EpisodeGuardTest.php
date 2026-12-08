@@ -116,6 +116,25 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(0, $this->check());
     }
 
+    /**
+     * Two copies of "Salt and Copper" both name that episode, so neither match is sure and neither
+     * joins the merge. Plex, which shows the copy as "Landfall", still shows it wrong, because the
+     * file's own name names the episode it holds. A name that something refutes judges nothing.
+     */
+    public function testAFileWhoseNameNamesAnEpisodeAnotherFileHoldsIsJudgedByThatEpisode(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', joined = 0, proofs_json = '[\"Name\"]'");
+        self::assertSame(2, $this->check());
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Conflict\"]' WHERE media_entry_id = 102");
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[102]);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Similar Name\"]' WHERE media_entry_id = 102");
+        self::assertSame(0, $this->check(), 'A name that is only alike does not say which episode a file waiting for review holds.');
+    }
+
     public function testAnItemThatMatchedAnotherWorkOrAnUnmatchedShowIsNotMarked(): void
     {
         $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');

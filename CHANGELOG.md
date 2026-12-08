@@ -1652,7 +1652,8 @@ All notable changes to this project are documented here. The format follows
   counts give. An order's sentence in Compare Episodes, and Tabularr's panel on a series' card,
   say how many files are at another number and how many of those are specials. A media server
   that shows a file as the episode at its number while the file's title names another is counted
-  as showing it wrong.
+  as showing it wrong, and so is one that shows a second copy of an episode, which waits for
+  review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
 - **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
   When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
   the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked

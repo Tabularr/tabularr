@@ -1642,10 +1642,14 @@ files a media server shows wrong. It asks no server.
 
 | Kind | Rests on |
 |---|---|
-| `another` | An ID the server gives names another episode than a sure match or a person's answer, its name is like none of the episode's names, and its date is more than two days from each |
-| `unmatched` | The server matched the file to no episode, while the map is sure of it and one of its names says something. Plex says so with a `local://` guid. Another server says so with no ID and no date for the file, where it holds an ID for another episode of the series |
+| `another` | An ID the server gives names another episode than a known match, its name is like none of the episode's names, and its date is more than two days from each |
+| `unmatched` | The server matched the file to no episode, while the map knows its episode and one of its names says something. Plex says so with a `local://` guid. Another server says so with no ID and no date for the file, where it holds an ID for another episode of the series |
 
-- An episode's names and dates are those of its sure match and Sonarr's, except where the match
+- A known match is a sure one, a person's answer, or a review whose proofs hold `Name` and no
+  `Conflict`, because the file's own name names that episode exactly. Two copies of one episode both
+  wait for review, as Pokémon's Season 21 copies of Season 18 do, and a server that shows a copy as
+  the episode before it still shows it wrong.
+- An episode's names and dates are those of its known match and Sonarr's, except where the match
   carries `Sonarr Differs`, because Sonarr's are then of the episode at the file's number, so a server
   that shows a file as Sonarr's episode while the file's own name names another shows it wrong. Such
   a file is `another` where the server's ID and name disagree, whatever its date, because the file's
