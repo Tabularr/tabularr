@@ -292,6 +292,51 @@ final class TaskDashboardRowPresenterTest extends TestCase
         self::assertGreaterThan(mb_strlen($scan), RunSentence::SHOWN);
     }
 
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function canceledRuns(): iterable
+    {
+        $canceled = ['status' => 'canceled'];
+        $series = ['result_snapshot_json' => '{"profile":"metadata","words":{"changed":"set","noun":"series","nouns":"series"},"layout":[]}'];
+        $finder = ['result_snapshot_json' => '{"profile":"finder","words":{},"layout":[]}'];
+        $inspection = ['result_snapshot_json' => '{"profile":"inspection","words":{},"layout":[]}'];
+        yield 'a task that changes files, before its first change' => [$canceled + ['result_evaluated' => 40], 'Canceled before any file was modified.'];
+        yield 'a task that changes files, after one change' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 1], 'Canceled after 1 file was modified.'];
+        yield 'a task that changes files, after three changes' => [$canceled + ['result_evaluated' => 40, 'result_changed' => 3], 'Canceled after 3 files were modified.'];
+        yield 'a task that counts in its own noun, before its first change' => [$canceled + $series, 'Canceled before any series was set.'];
+        yield 'a task that counts in its own noun, after two changes' => [$canceled + $series + ['result_evaluated' => 5, 'result_changed' => 2], 'Canceled after 2 series were set.'];
+        yield 'a dry run, before it found a file to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9], 'Canceled before it found any file that would be modified.'];
+        yield 'a dry run, after it found four files to change' => [$canceled + ['options_json' => '{"dry_run":true}', 'result_evaluated' => 9, 'result_would_change' => 4], 'Canceled after it found 4 files that would be modified.'];
+        yield 'a finder, before its first file' => [$canceled + $finder, 'Canceled before any file was checked.'];
+        yield 'a finder, after it checked files' => [$canceled + $finder + ['result_evaluated' => 118, 'result_failed' => 2, 'result_matched' => 7], 'Canceled after 120 files were checked.'];
+        yield 'an inspection, after one file' => [$canceled + $inspection + ['result_evaluated' => 1], 'Canceled after 1 file was processed.'];
+    }
+
+    /**
+     * A canceled run's row says under the task's name what the run did before it stopped, in the
+     * task's own words, because "Canceled" alone does not tell whether any file was changed.
+     *
+     * @param array<string, mixed> $row
+     */
+    #[DataProvider('canceledRuns')]
+    public function testACanceledRunSaysWhatItDidBeforeItStopped(array $row, string $expected): void
+    {
+        $presenter = new TaskDashboardRowPresenter();
+
+        self::assertSame($expected, $presenter->canceledLine(self::job($row), [], new TaskResultPresenter()));
+    }
+
+    /** A run that was not canceled, and a system task, which counts no files, have no such line. */
+    public function testOnlyACanceledRunOfAFileTaskHasACanceledLine(): void
+    {
+        $presenter = new TaskDashboardRowPresenter();
+        $result = new TaskResultPresenter();
+        $system = TaskResultSnapshot::forProfile(TaskResultProfile::System);
+
+        self::assertSame('', $presenter->canceledLine(self::job(['result_changed' => 3]), [], $result));
+        self::assertSame('', $presenter->canceledLine(self::job(['status' => 'running', 'cancel_requested_at' => '2026-12-08 10:00:00']), [], $result));
+        self::assertSame('', $presenter->canceledLine(self::job(['status' => 'canceled']), ['fixture' => $system], $result));
+    }
+
     public function testRunLinkKeepsItsActionAndIntegerId(): void
     {
         self::assertSame('<button class="btn btn--link" type="button" data-tooltip="Open run #12" data-action="task-monitor.open-task" data-job-id="12">#12</button>', (new TaskDashboardRowPresenter())->runLink(12));
