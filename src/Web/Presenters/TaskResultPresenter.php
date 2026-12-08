@@ -431,6 +431,43 @@ final class TaskResultPresenter
         return $this->n($part) . ' of ' . $this->n($whole) . ' files ' . $verb;
     }
 
+    /**
+     * What a canceled run did before it stopped, as the line under its task's name says it, such
+     * as "Canceled before any file was modified." or "Canceled after 3 series were set.", or ''
+     * for a system task, which counts no files. A task that changes files counts its changes, or
+     * in a dry run the files it found that would change, in its own noun and change verb. A finder
+     * or an inspection counts the files it checked, because what it found is no change.
+     */
+    public function canceledSentence(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording): string
+    {
+        if ($profile === TaskResultProfile::System) {
+            return '';
+        }
+        if ($profile === TaskResultProfile::Finder || $profile === TaskResultProfile::Inspection) {
+            $checked = max(0, $job->resultEvaluated) + max(0, $job->resultFailed);
+
+            return $checked === 0
+                ? 'Canceled before any file was ' . $wording->processed . '.'
+                : 'Canceled after ' . CountFormatter::withNoun($checked, 'file', 'files') . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed . '.';
+        }
+        $dryRun = $job->isDryRun();
+        $count = max(0, $dryRun ? $job->resultWouldChange : $job->resultChanged);
+        $one = $wording->noun !== '' ? $wording->noun : 'file';
+        $counted = $wording->counted($this->n($count), $count);
+        if ($counted === '') {
+            $counted = CountFormatter::withNoun($count, 'file', 'files');
+        }
+        if ($dryRun) {
+            return $count === 0
+                ? 'Canceled before it found any ' . $one . ' that would be ' . $wording->changed . '.'
+                : 'Canceled after it found ' . $counted . ' that would be ' . $wording->changed . '.';
+        }
+
+        return $count === 0
+            ? 'Canceled before any ' . $one . ' was ' . $wording->changed . '.'
+            : 'Canceled after ' . $counted . ' ' . ($count === 1 ? 'was' : 'were') . ' ' . $wording->changed . '.';
+    }
+
     /** A count-aware noun plus the verb, as "1 file modified" or "9 files modified". */
     private function files(int $count, string $verb): string
     {

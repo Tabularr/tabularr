@@ -65,7 +65,7 @@ use Tests\Support\StubConnectionRegistry;
  * Epsilon's and Eta's English subtitles carry a region, Zeta's only English track is forced,
  * Zeta's folder holds the word Anime inside another name, and Theta has no video, so it needs no
  * subtitles. No title has a season that misses
- * episodes or a Plex row, so those two starters tag none.
+ * episodes or a media server's row, so those two starters tag none.
  *
  * Beside them, which MediaInfo never reads: a `folder.jpg` in Beta, a `cover.jpg` in Theta, and a
  * `Delta.en.srt` in Delta, files 11 to 13. Iota's one file was read and has no subtitle track.
@@ -287,6 +287,35 @@ final class ShippedStarterRulesTest extends TestCase
     }
 
     /**
+     * Wrong Media Server Match tags a series that any media server shows as another episode: Zeta,
+     * whose episode Jellyfin shows wrong, and Eta, whose episode Emby shows wrong, while Plex shows
+     * Eta's right and Gamma's as no episode at all, which is another finding.
+     */
+    public function testWrongMediaServerMatchTagsASeriesEveryServerShowsWrong(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (1, 'plex_main', 'Plex', 'plex', 1), (2, 'jellyfin_main', 'Jellyfin', 'jellyfin', 1), (3, 'emby_main', 'Emby', 'emby', 1)");
+        foreach ([3 => [['plex', 'unmatched']], 6 => [['jellyfin', 'another']], 7 => [['plex', null], ['emby', 'another']]] as $title => $servers) {
+            $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES ({$title}, {$title}, 1, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$title}, {$title}, {$title}, 1, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, created_at) VALUES ({$title}, {$title}, {$title}, '" . self::NOW . "')");
+            foreach ($servers as [$service, $shown]) {
+                $value = $shown === null ? 'NULL' : "'{$shown}'";
+                $connection = ['plex' => 1, 'jellyfin' => 2, 'emby' => 3][$service];
+                $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, shown_episode, created_at, updated_at) VALUES ({$title}, {$connection}, '{$service}', 'r{$title}', {$value}, '" . self::NOW . "', '" . self::NOW . "')");
+            }
+        }
+        $found = $this->starters->find('wrong-media-server-match');
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        $starter = $found->getValue();
+        self::assertNotNull($starter);
+
+        $preview = $this->rules->previewConditions($starter['conditions'], $starter['file_match_mode'], fileExtensions: $starter['file_extensions']);
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame([6, 7], $preview->getValue()->matchingTitleIds);
+    }
+
+    /**
      * A starter's tag names what its rule checks, so a tag that reaches a title through the 1080p rule
      * says 1080p, and a person reading it on a title does not take it for every low bitrate.
      */
@@ -359,7 +388,7 @@ final class ShippedStarterRulesTest extends TestCase
             'missing-episodes' => [],
             'no-english-subtitles' => [2, 4, 6, 9, 10],
             'remux-by-file-name' => [1],
-            'wrong-plex-match' => [],
+            'wrong-media-server-match' => [],
         ];
     }
 

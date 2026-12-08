@@ -60,7 +60,8 @@ Every app configuration starts through [`tools/preview-server.php`](../tools/pre
 It sets `TABULARR_DATA_DIR` to the main checkout's data root unless the environment already names one,
 and it finds the main checkout from git, so `launch.json` names no path on any machine. A
 worktree whose main checkout has no `config.json` yet is refused rather than given an empty
-root.
+root, and a worktree whose schema steps are not all develop's is refused there, as "A worktree
+preview on the shared copy" below describes.
 
 ## Preview isolation
 
@@ -143,7 +144,8 @@ shape its answers. `STAND_IN_RECORDS` names an SQLite file of the records to ser
 `STAND_IN_LIMIT_PER_SECOND` answers 429 past the service's own limit.
 
 Never copy the main checkout's `config.json` or database into that folder, because they name the
-real services. To test on seeded rows, run `tests/Visual/prepare-fixture.php` with
+real services and `tabularr-private` runs jobs. A copy of the database belongs on a root of its own
+that runs none, as "A worktree preview on the shared copy" below describes. To test on seeded rows, run `tests/Visual/prepare-fixture.php` with
 `VISUAL_FIXTURE_DIR` set to a scratch folder and `VISUAL_PORT` to the preview's port. Then pass the
 folder with `--data-root=<folder>` and set `TABULARR_DB_PATH` to its `tabularr.db`.
 
@@ -160,6 +162,50 @@ your own that copies a `config.json` onto a scratch root runs it through that me
 The runner's schedules run on a private root too, and so do the media tools' version checks. A
 preview on `php -S` publishes nothing even with `--with-jobs`, so use `tabularr-worker` with
 `--data-root` to test live updates.
+
+## A worktree preview on the shared copy
+
+The main checkout's data root names a database copy that every checkout on the machine shares,
+and the maintainer replaces that copy with a fresh copy of a real library from time to time,
+usually at an older schema than develop. A worktree's preview there may bring the copy up to its
+own schema only with the schema steps develop has, as the main checkout would, because a step
+develop does not have leaves the copy at a schema no other checkout reads. Two branches can each
+hold a different step with one number, so `tools/preview-server.php` compares each main and
+runtime step's file with develop's file at the same path, not the numbers, and when develop does
+not exist it compares with master.
+
+| A worktree's preview on the shared root | What happens |
+|---|---|
+| Every step is develop's, and the copy is at the code's schema | It starts, and nothing changes the copy. |
+| Every step is develop's, and the copy is older | It starts, and the app brings the copy up, with the backup before the update, as the main checkout would. |
+| A step develop does not have, or has in another form | The tool refuses to start, names each such step, and names both schemas. |
+| A copy newer than the worktree's code | The tool refuses to start and names both schemas, and merging develop is the fix. |
+| `TABULARR_DB_PATH` names another database at another schema | The tool refuses to start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
+| A merge changes the steps while the preview runs | Each request answers 503 with a page that says why, and nothing opens the database until the preview restarts and compares the steps again. |
+
+The tool names the steps it compared in `TABULARR_SHARED_COPY_STEPS`, and
+`App\Core\Database\Migration\SharedCopyGuard` holds the app to them at every start, before anything
+opens the database. The main checkout's own preview, and `tabularr-master`, which serves the main
+checkout's code, are not held, because the copy is theirs. Never update, restore, or prune the
+shared copy or its backups by hand from a worktree.
+
+A worktree with a step develop does not have runs on a private data root that holds its own copy:
+
+1. Pick a folder under the system temp directory, and copy the database pair into its
+   `databases` folder with SQLite's backup, which reads a copy another preview has open in full.
+   With `<db dir>` the directory the main checkout's `db_dir` names, and `<folder>` the new one:
+
+   ```bash
+   python -c "import sqlite3,os;os.makedirs('<folder>/databases',exist_ok=True);[sqlite3.connect('file:<db dir>/'+f+'?mode=ro',uri=True).backup(sqlite3.connect('<folder>/databases/'+f)) for f in ('tabularr.db','runtime.db')]"
+   ```
+
+2. Add a launch configuration for the session, which is never committed: the `tabularr` entry
+   with `--data-root=<folder>` before the `--` and a free port in place of 8811.
+3. Start it. The first start writes the folder's `config.json`, which names the preview's port,
+   starts read only, and turns on `development_mode` and `skip_update_backup`, so bringing the
+   copy up makes no backup. No option before the `--` allows requests or jobs, which matters here,
+   because the copy holds the real connections, schedules, queued jobs, and notification targets.
+4. Stop the preview and delete the folder when the check is done.
 
 ## The Desktop shape
 
@@ -214,8 +260,10 @@ Six figures is a real library, and single digits or zero is a development databa
 
 Booting locally against a real library migrates it. `SchemaMigrator` runs on boot and upgrades
 the file in place whenever `PRAGMA user_version` trails `SCHEMA_VERSION`, which is a write to a
-multi-gigabyte file with no prompt. Check the gap before the first boot after a schema change,
-and back up, or switch to a disposable copy as below:
+multi-gigabyte file with no prompt. A worktree's preview on the main checkout's data root does it
+only with develop's schema steps, as "A worktree preview on the shared copy" above says. Anywhere
+else, check the gap before the first boot after a schema change, and back up, or switch to a
+disposable copy as below:
 
 ```bash
 python -c "import sqlite3;c=sqlite3.connect('file:<db dir>/tabularr.db?mode=ro',uri=True);print(c.execute('pragma user_version').fetchone()[0])"
@@ -225,8 +273,12 @@ python -c "import sqlite3;c=sqlite3.connect('file:<db dir>/tabularr.db?mode=ro',
 
 `TABULARR_DB_PATH` overrides the database path for one process, whatever the data root says.
 `MainDatabase::PATH_ENVIRONMENT_VARIABLE` names it. `tabularr` does not set it and reaches the
-real database through the data root's `db_dir`. It is the right tool for a migration test, where
-the real file must not be touched. Point it at `var/local/tabularr.db`, and the attached
+real database through the data root's `db_dir`. It is the right tool for a migration test from the
+main checkout, where the real file must not be touched. A worktree's preview on the main
+checkout's data root refuses a `TABULARR_DB_PATH` at another schema than its code's, because the
+update would write its backup into that root and remove backups there by the rows the copy holds,
+so a worktree runs a migration test on a private data root, as "A worktree preview on the shared
+copy" says. Point it at `var/local/tabularr.db`, and the attached
 `runtime.db` opens from that same directory. Both files and all SQLite sidecars are ignored by
 Git. `SCRIPTS_DEV_DB_PATH` sets `TABULARR_DB_PATH` for a process that has none, when the file it
 names exists.

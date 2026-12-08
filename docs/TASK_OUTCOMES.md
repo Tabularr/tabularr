@@ -169,6 +169,13 @@ engine's. It is the shortest complete sentence, so a part that equals its whole 
 It claims nothing the counts do not support, so no sentence says "successfully" and a
 failure is a count or nothing.
 
+A canceled run's result reads `Canceled`, and its row on the Task Dashboard says under the task's
+name what the run did before it stopped, through `TaskResultPresenter::canceledSentence()`, in the
+task's own noun and change verb: `Canceled before any file was renamed.`, `Canceled after 2 series
+were set.`, or for a dry run `Canceled after it found 52 files that would be renamed.`. A finder or
+an inspection counts the files it checked, `Canceled after 120 files were checked.`, because what
+it found is no change, and a system task, which counts no files, keeps its closing line.
+
 ## Terminal status
 
 A runner's `execute()` returns a `TaskOutcome`, which carries the run's terminal status and

@@ -360,6 +360,21 @@ All notable changes to this project are documented here. The format follows
 - **UI — The media panel's Metadata line has no shadow.** The line that names where a title's
   details came from, such as "Metadata from Sonarr, Plex, and TMDB", is drawn without the dark
   shadow around its letters.
+- **Settings — The starter rule Wrong Media Server Match looks at every media server.** It takes
+  the place of Wrong Plex Match, which looked at Plex alone, and tags a series where Plex, Jellyfin,
+  or Emby shows a file as another episode than the one its name says. A Wrong Plex Match rule you
+  added and never changed looks at every media server after the update and keeps its name and its
+  tag, and one you changed stays as you left it.
+- **Tasks — A canceled run says on the Task Dashboard what it did before it stopped.** The line
+  under the task's name reads "Canceled before any file was renamed." or "Canceled after 3 files
+  were renamed.", in the task's own words, a dry run says how many files it found that would
+  change, and a finder says how many files it checked, where the row said only Canceled before.
+- **UI — Compare Episodes names a file Sonarr has no record of by the title its file name holds.**
+  Such a file was listed by its whole file name, so a row read "Pokemon (1997) - S21E01 -
+  [HDTV-1080p][8bit][x265][AAC 2.0] - A Dream Encounter.mkv" beside episodes named by their
+  titles. It reads "A Dream Encounter" now, and a file name that holds no title still names the
+  file.
+
 - **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
   Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
   Events history, the Updates section, and the status of the tools now change only the rows that
@@ -1531,6 +1546,18 @@ All notable changes to this project are documented here. The format follows
   A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
   checks a rule against the whole schema, such as the names of tables and the list of what a new
   database starts over, so a problem a landing would find shows in the check first.
+- **Internal — A worktree's preview updates the shared database copy only with develop's schema
+  steps.** On the main checkout's data root, `tools/preview-server.php` compares each schema step's
+  file with develop's and refuses to start a worktree with a step develop does not have, a copy newer
+  than the worktree's code, or another database at another schema in `TABULARR_DB_PATH`, naming both
+  schemas and the private data root to use instead. A worktree level with develop still brings an
+  older copy up, as the main checkout would. While the preview runs, the app holds to the steps the
+  tool compared and shows a page that says why, instead of starting a migration, when a merge
+  changes them.
+- **Docs — The guides say how a worktree's preview treats the shared database copy.**
+  docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy", the developer guide, and
+  CLAUDE.md say which worktree may update the copy, what the tool refuses, and how to try a worktree
+  with its own steps on a private data root that holds a copy of the database.
 - **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
   batch of files a scan saves used to make Tabularr count the whole view again, so on a library
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
@@ -1749,6 +1776,44 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
+  Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
+  ends within 10.0 s of the video", which is true of no track. It is skipped now as "The file has
+  no subtitle track" or "The file has no audio track".
+- **Library — A file whose title two episodes share takes the one beside its neighbors.** Jersey
+  Shore: Family Vacation's S09E05 "Back to School" names TheTVDB's and TMDB's S08E01 and S08E23,
+  and stayed without a match while the file before it took S08E22. It now takes S08E23, and a
+  title whose neighbors point to none of its episodes still waits for you in Compare Episodes.
+- **UI — A long file name in the Task Monitor ends before the Files button.** A name a rename
+  changed near its start, such as one whose special character was replaced, lost its beginning
+  and ran under the Files button at 1024 pixels. It now starts at its beginning and ends in an
+  ellipsis before the button, as every other long name does.
+- **Tasks — A run that waits in the queue shows every stage it has not finished as waiting.** A
+  run that went back to the queue to wait for a file in use kept the Stages list of its last look,
+  such as "Process files: running 1/30", while its header and footer said Queued. Each stage it
+  had not finished reads waiting now, and a finished stage stays done, for every task.
+- **Connections — A Sonarr or Radarr report of a file missing while it is on disk joins the rescan
+  that already waits for its title.** The rescan it queued started a run of its own, which ended at
+  once saying "Task run 12 already waits for the title". The report now adds the title to the
+  run that waits, as a library scan's request does.
+- **UI — Retry Deferred Files on a Task Dashboard row is drawn with the retry icon.** It was drawn
+  with the pause icon, and it now has the icon the Task Monitor's Retry Deferred button has.
+- **UI — A folder picker says when the share that holds every library path does not answer.** The
+  top of a folder picker said "No library paths are configured." or "No accessible root paths.",
+  which sent a person to Settings for a path that was already there. It now says that the drive
+  or share that holds the path did not answer, and names the path, as a folder inside it does.
+
+- **Docs — The manual and the guides say what Tabularr does in eleven places where they did not.**
+  Scan and Update says a media server is read again 1, 5, and 15 minutes after a scan, and then
+  through Get Recent Changes from Managers and Servers. Dry Runs names the *Blocked* tab. The notes
+  on a title's language or original title say that Rename Title Folders to Match Media Manager
+  names a folder as Sonarr or Radarr does, so the choice renames files, not folders. Filename
+  Tokens and Rename from MediaInfo name every token and option that waits for Detailed MediaInfo,
+  Move Files shows an example the dialog allows, Embed Subtitles counts the three files of its
+  example, Names and Episode Numbers in Each App says that Set Episode Order in Media Servers sets
+  the order in Jellyfin and Emby too, and Triggers says when a Bazarr call waits. The topic docs
+  for developers have the same kind of fixes, among them the cast rules of Jellyfin and Emby, the
+  data folder on a Mac, and the tag sync of every media server.
 - **UI — Saving or deleting a library keeps the Libraries page as it was.** The list of
   libraries changes only the library that changed, so a library you opened stays open and the
   focus stays where it was, which a finished Change Media Location keeps as well.

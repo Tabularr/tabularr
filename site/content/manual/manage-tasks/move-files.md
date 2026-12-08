@@ -102,7 +102,7 @@ The task moves the video first and its subtitles, NFO file, and pictures after i
 
 ## Examples
 
-*Move to Folder…* on two episodes, to a season folder that already holds a file of the second one's name. The first episode's subtitle goes with it.
+*Move to Folder…* on two episodes, to a season folder where another program writes a file of the second one's name after the move starts. The first episode's subtitle goes with it. Had that file been there when you chose the folder, the dialog would have named it and moved nothing.
 
 | File | Destination | Result |
 |---|---|---|

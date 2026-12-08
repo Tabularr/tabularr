@@ -160,6 +160,9 @@ class WebKernel
     /** The startup banner's background line when the database cannot be opened. */
     private const string HELD_FOR_UNAVAILABLE_DATABASE_SUMMARY = 'Background runner not started, because the database cannot be opened.';
 
+    /** The startup banner's background line when a worktree's preview is held away from the shared database copy. */
+    private const string HELD_FOR_SHARED_COPY_SUMMARY = 'Background runner not started, because this preview is held away from the shared database copy.';
+
     /** The startup banner's background line when the database has only its old file name. */
     private const string HELD_FOR_RENAMED_DATABASE_SUMMARY = 'Background runner not started, because the database file needs its new name.';
 
@@ -214,6 +217,13 @@ class WebKernel
 
         /** @var array<string, mixed> $server */
         $server = $_SERVER;
+
+        // A worktree's preview was held away from the shared database copy before anything opened
+        // it, so the page that says why answers, and nothing past this line runs.
+        $sharedCopy = $this->bootstrap->sharedCopyRefusal();
+        if ($sharedCopy !== null) {
+            return $this->sharedCopyResponse($request, $sharedCopy);
+        }
 
         // The start stopped before opening a database, so nothing past this line may run. The
         // recovery page answers instead, under the same header policy as every other page.
@@ -454,6 +464,23 @@ class WebKernel
     }
 
     /**
+     * Answers while a worktree's preview is held away from the main checkout's database copy,
+     * with the page that names both schemas and the way to try the code anyway. A monitor and a
+     * script get a 503, as for the other refusals that wait for a person.
+     */
+    private function sharedCopyResponse(Request $request, string $message): Response
+    {
+        return $this->preContainerRefusalResponse(
+            $request,
+            $message,
+            'shared_copy_held',
+            'shared_database_copy_held',
+            'This preview leaves the shared database copy alone',
+            'pages/shared-copy-held.php',
+        );
+    }
+
+    /**
      * The refusal for a database directory that holds the database under its old file name
      * alone, or null. A pass is remembered, so a worker asks once.
      */
@@ -690,7 +717,7 @@ class WebKernel
         // migration runner is done. A database below the floor or from a newer release stops
         // initialize() the same way, and only a restart on a replaced database ends that wait.
         if ($this->bootstrap->migrationPending() || $this->bootstrap->databaseRefused()
-            || $this->bootstrap->databaseUnavailable() !== null) {
+            || $this->bootstrap->databaseUnavailable() !== null || $this->bootstrap->sharedCopyRefusal() !== null) {
             return;
         }
 
@@ -782,6 +809,9 @@ class WebKernel
         if ($this->bootstrap->databaseUnavailable() !== null) {
             return sprintf('background=%s', self::HELD_FOR_UNAVAILABLE_DATABASE_SUMMARY);
         }
+        if ($this->bootstrap->sharedCopyRefusal() !== null) {
+            return sprintf('background=%s', self::HELD_FOR_SHARED_COPY_SUMMARY);
+        }
         if ($this->bootstrap->databaseRefused()) {
             return sprintf('background=%s', self::HELD_AT_MIGRATION_GATE_SUMMARY);
         }
@@ -861,6 +891,14 @@ class WebKernel
             $scriptName = $config->getScriptName();
             // Bootstrap already said why the start stopped, and the banner reads the database.
             if ($this->bootstrap->databaseUnavailable() !== null) {
+                return false;
+            }
+            // The banner reads the database, so a preview held away from the shared copy writes
+            // why in its place, which its console shows.
+            $sharedCopy = $this->bootstrap->sharedCopyRefusal();
+            if ($sharedCopy !== null) {
+                \App\Core\Logging\BootError::log($sharedCopy, $scriptName);
+
                 return false;
             }
             $container = $this->bootstrap->getContainer();

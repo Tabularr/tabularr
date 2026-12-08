@@ -29,7 +29,7 @@ A video file is a container that holds several streams, called tracks: usually o
 
 1. It asks the library for the videos with a track of the kind *Tracks to Compare* names, an audio track, a subtitle track, or either, that ends more than *Track Overrun Tolerance* after the longest video track. A video no scan has read yet is missed, unless the run reads the disk: a run a trigger starts, or one with *File List Source* set to *Disk*. A run that names files checks those files instead.
 2. It reads the tracks from the library's media information, or with MediaInfo when the library has none.
-3. It takes the duration of the longest video track. A file with no video duration is skipped.
+3. It takes the duration of the longest video track. A file with no video duration is skipped, and so is a file with no track of the kind *Tracks to Compare* names when that is *Audio* or *Subtitles*, such as a file with no subtitle track in a run that compares subtitles.
 4. A track of the kind *Tracks to Compare* names counts when it ends more than *Track Overrun Tolerance* after the video. A track of the other kind is not compared.
 5. A file with such a track is listed as *Long track*, with each of those tracks and how far it runs past the video under *Past the video*. A track of the compared kind that has no duration is named under *No duration to check*.
 6. Any other file is listed as *Within video*.

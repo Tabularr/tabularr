@@ -54,8 +54,10 @@ row per namespace, so every process sees the same numbers.
   follows.
 - `beginRequest()` clears the version memo, so the next `get()` reads the versions once. The
   web kernel calls it at the start of every request. Every long-running loop calls it once
-  per iteration: the background runner per tick, the task worker per job, the MediaInfo
-  worker, the scan CLI runner, and each enrichment lane.
+  per iteration: the background runner per tick, the task worker per job, the scan CLI
+  runner, and each enrichment lane. A task that has to see a setting changed while it runs
+  calls it before each such check, as the metadata lock, Set Episode Order, and watch history
+  restore tasks do, and a database restore calls it once the restored file is open.
 
 `CacheVersionRepository` bumps with one statement,
 `INSERT … ON CONFLICT DO UPDATE SET version = version + 1 … RETURNING version`, run through

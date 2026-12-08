@@ -1109,6 +1109,17 @@ another episode by chance does not decide, as the next paragraph says, a generic
 "Episode 5" names nothing, and on an order TheTVDB marks randomized the title's matches stay reviews
 as every other match does.
 
+A title that names several episodes of the provider letter for letter, and none of them in the
+file's own season, takes the one that stands beside the episode its nearest neighbor's title took,
+as far from it as the two files stand apart, through `EpisodeMatchRun::byTitleBeside()`. Jersey
+Shore: Family Vacation's S09E05 "Back to School" names S08E01 and S08E23, and S09E04's title took
+S08E22, so the file is a copy of S08E23. A neighbor counts only where its own title is its episode's
+name letter for letter in at least three words and its match is not a review, because The Great
+British Bake Off names its weeks alike every season, and a title such as "Botanical Week" names too
+little to point at another season's week. The pass never takes the episode from a file that holds
+it, and a title whose neighbors point to none of its episodes, or to two, stays without a match for
+a person to answer in Compare Episodes.
+
 A file's name can hold the title of another episode by chance, as `Show - S01E03 - Pilot Program.mkv`
 does beside an episode named "Pilot", and two checks keep Sonarr's episode for such a file. Sonarr's
 episode stays where another file holds the named episode by its own name and by Sonarr alike, because

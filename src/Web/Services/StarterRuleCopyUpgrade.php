@@ -52,7 +52,7 @@ use Override;
 final readonly class StarterRuleCopyUpgrade implements TitleTagStarterCopies
 {
     /** The version of {@see RetiredStarterRuleForms} an install upgrades its copies to. */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     /** The version an install has upgraded its copies to, 0 before the first. */
     public const string SETTING_KEY = 'title_tags.starter_copies_version';

@@ -573,7 +573,7 @@ continue.
 
 | Trigger | Tag work |
 |---|---|
-| With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force Plex phase or Plex Sync does the same for covered Plex connections. Only connections on this schedule and with mode on are queued by the trigger. |
+| With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force media server phase, or the sync task of Plex, Jellyfin, or Emby, does the same for the covered connections of that server. Only connections on this schedule and with mode on are queued by the trigger. |
 | Own schedule | One `sync-title-tags` schedule row runs for the connection at its saved interval. Settings → System Schedules owns its interval and pause. |
 | Plain library scan | No full app tag sync is queued and no remote tag catalog is read. Existing inbound links can reconcile only the titles in the scan's changed-title ledger, and then every enabled rule runs over those titles alone. Their pushes wait for the next reconcile. An empty ledger does no tag work. |
 | Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection. |
@@ -584,7 +584,8 @@ Schedules names the reason. It resumes when the connection is enabled again. Cha
 connection's app type removes its tag links, pulled assignments, queued pushes, skips,
 former links, sync settings, and own schedule. The local tags remain.
 An Off Sonarr, Radarr, or Lidarr connection refreshes its catalog, roles, and rules when its
-own schedule fires. An Off Plex connection with no link has no tag work on its own schedule.
+own schedule fires, and an Off Plex, Jellyfin, or Emby connection refreshes its catalog, even
+with no link, and does no other tag work.
 
 ## Configuration transfer
 

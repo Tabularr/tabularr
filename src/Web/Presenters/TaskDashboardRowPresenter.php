@@ -229,6 +229,24 @@ final class TaskDashboardRowPresenter
     }
 
     /**
+     * The line under the task's name on the row of a canceled run, which says what the run did
+     * before it stopped, or '' for any other run and for a system task. "Canceled" alone does
+     * not tell a person whether the run changed anything, and the run's last log line only
+     * repeats it.
+     *
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function canceledLine(TaskJob $job, array $resultSnapshots, TaskResultPresenter $resultPresenter): string
+    {
+        if ($job->status !== JobLifecycle::Canceled->value) {
+            return '';
+        }
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+
+        return $resultPresenter->canceledSentence($job, $snapshot->profile, $snapshot->wording);
+    }
+
+    /**
      * The gray line under the title of a row with no folders to list: a running run's last
      * line, which is its progress, or a finished run's closing line, or '' when that closing
      * line says only what the status or the notice above it already says. A run that completed

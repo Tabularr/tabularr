@@ -910,7 +910,7 @@ it as a stranger's set, and a set the reader refuses is left out and logged.
 `remux-by-file-name`, and listed under the group of its first tag. Each starter names the files
 it looks at by the groups its conditions are about: `@video, @disc` for a starter on a video's
 tracks, because a disc image holds the same tracks, `@video, @audio, @disc` for Atmos, which a
-music file can carry too, `@video` alone for Remux by File Name and Wrong Plex Match, because a disc
+music file can carry too, `@video` alone for Remux by File Name and Wrong Media Server Match, because a disc
 image is no remux and a media server does not match one to an episode, and none for Anime by
 Folder and Missing Episodes, which ask about a title's folder and its seasons.
 
@@ -940,7 +940,10 @@ file extensions: the forms before version 2 have none, which looked at every fil
 version 2 look at `@video`, so a copy someone gave file extensions of their own stays as it is. A rule whose conditions or modes a person changed
 stays as it is, and so does a person's own rule that reads the same as an earlier form but has
 neither the starter's description nor its name. The name, the On switch, and the output tags are
-never changed. A starter whose conditions change adds its earlier form to that list, with the
+never changed. A starter that takes the place of another lists the forms of the one it replaces
+under its own ID, as Wrong Media Server Match, which reads the *Episode Match* of Plex, Jellyfin, and
+Emby, lists both forms of Wrong Plex Match, which read Plex's alone and which version 4 retires, so an
+unchanged copy of Wrong Plex Match keeps its name and tag and looks at every media server. A starter whose conditions change adds its earlier form to that list, with the
 version that retires it as `retired_in`, and raises `StarterRuleCopyUpgrade::VERSION`, which the
 setting `title_tags.starter_copies_version` holds per install, so the upgrade runs once. When a
 read or a write of the upgrade fails, the worker sets the setting back to the version the install
