@@ -80,7 +80,7 @@ Jellyfin and Emby take a title's tags only as part of the whole title, so Tabula
 
 ### Jellyfin's tags include TMDB keywords
 
-Jellyfin fills a title's tags with the keywords TMDB gives it, such as *new york city* or *sitcom*, so a Jellyfin connection holds many more tags than you made yourself. Set its sync's *Tags* to *Only Matching* before you turn its *Mode* to *Automatic*, or each keyword becomes a tag here.
+Jellyfin fills a title's tags with the keywords TMDB gives it, such as “new york city” or “sitcom”, so a Jellyfin connection holds many more tags than you made yourself. Set its sync's *Tags* to *Only Matching* before you turn its *Mode* to *Automatic*, or each keyword becomes a tag here.
 
 ## Examples
 
