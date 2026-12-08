@@ -56,6 +56,39 @@ final class PlexmatchPlanner
         return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), $right, $doubles, $unsure, count($wanted) - count($lines), $own);
     }
 
+    /**
+     * The lines of exactly the files Plex shows as the wrong episode, each at the number Plex's own
+     * listing has its episode at, for a series whose order has every file at its own number while
+     * Plex shows some wrong. A file keeps no line where another file keeps that number, as in
+     * {@see plan()}, and every other file keeps its own number.
+     *
+     * @param list<PlexmatchSourceFile> $files
+     * @param array<string, array{int, int}> $places The number of each file Plex shows wrong, by its path in the series folder.
+     */
+    public static function shownWrong(array $files, array $places): PlexmatchPlan
+    {
+        $wanted = [];
+        $kept = [];
+        $own = [];
+        $unsure = 0;
+        foreach ($files as $file) {
+            if ($file->named && count($file->ownPlaces) === 1) {
+                $own[$file->path] = $file->ownPlaces[0];
+            }
+            $place = $places[$file->path] ?? null;
+            if ($place === null || !$file->holdsOneEpisode() || self::breaksTheLine($file->path)) {
+                $unsure += $place !== null ? 1 : 0;
+                $kept[] = $file;
+                continue;
+            }
+            $wanted[] = ['file' => $file, 'line' => new PlexmatchLine($file->path, $place[0], $place[1])];
+        }
+        $lines = self::withoutTaken($wanted, $kept);
+        usort($lines, static fn(PlexmatchLine $a, PlexmatchLine $b): int => strnatcmp($a->path, $b->path));
+
+        return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure, 0, $unsure, count($wanted) - count($lines), $own);
+    }
+
     /** A name with a control character cannot stand on one line of the file. */
     private static function breaksTheLine(string $path): bool
     {

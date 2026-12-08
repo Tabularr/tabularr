@@ -36,6 +36,13 @@ final class FakeShowOrders implements MediaServerShowOrders
     /** @var array<array-key, list<ServerEpisode>> by remote id of the show */
     public array $shown = [];
 
+    /**
+     * The title of each episode the listings name, by its guid, 'Title of' the guid where none is set.
+     *
+     * @var array<string, string>
+     */
+    public array $titles = [];
+
     /** @var list<string> what was asked, as "set 900 tvdbDvd" and "refresh 901" */
     public array $asked = [];
 
@@ -149,7 +156,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         $episodes = [];
         foreach ($this->lists[$orderId] ?? [] as $code => $guid) {
             [$season, $number] = sscanf($code, 'S%dE%d') ?? [0, 0];
-            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, 'Title of ' . $guid);
+            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, $this->titles[$guid] ?? 'Title of ' . $guid);
         }
 
         return $episodes === [] ? Result::dependencyFailure('Plex\'s metadata service lists no episodes of this series in the order.') : Result::successWithArray($episodes);

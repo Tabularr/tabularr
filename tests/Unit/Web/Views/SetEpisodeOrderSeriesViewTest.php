@@ -187,6 +187,26 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         self::assertStringContainsString('<th>Jellyfin Shows</th>', $html);
     }
 
+    /** Where only hints fix the files Plex shows wrong, the top offers Write .plexmatch Files for the series. */
+    public function testWhereOnlyHintsFixTheFilesTheTopOffersWritePlexmatchFiles(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tmdbAiring', null, 2);
+        $plan = new EpisodeOrderPlan(7, [$show], 'tmdbAiring', ['900' => [self::shown('2', 'Bushwhacked', 'The Train Job'), self::shown('3', 'The Train Job', 'Bushwhacked')]]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], 'tmdbAiring', '', $plan),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'serverName' => 'Plex Main',
+            'allowed'    => true,
+            'fix'        => new EpisodeOrderFix('', '', '', ['No order fixes them.', 'Hints do.'], true),
+        ]);
+
+        self::assertStringContainsString('<span data-set-order-hints><button type="button" class="btn btn--sm btn--primary btn--holds-press" hx-post="/ui/title/7/episode-ways/write-plexmatch" hx-target="closest [data-set-order-hints]"', $html);
+        self::assertStringContainsString(' Write Files</button></span>', $html);
+        self::assertStringNotContainsString('set-episode-order.choose-order', $html);
+    }
+
     /** An order chosen that is not the one shown now keeps the list of what the change does, and marks no row. */
     public function testAnotherOrderKeepsTheListOfWhatTheChangeDoes(): void
     {

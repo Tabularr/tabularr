@@ -359,6 +359,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=scan-libraries-btn', 'none'],
         ],
         'partials/set-episode-order/series.php' => [
+            ['hx-target=closest [data-set-order-hints]', 'innerHTML'],
             ['hx-target=closest [data-set-order-refresh]', 'innerHTML'],
         ],
         'partials/settings-bundle-modals.php' => [

@@ -39,15 +39,41 @@ final class EpisodeOrderFixTest extends TestCase
         self::assertSame(' has every file at its own episode number, and Plex Main lists it for this series, so in it Plex Main shows that file as the right episode.', EpisodeOrderFix::of($row, 'plex_main', 1, new DateFormatter())?->sentences[0]);
     }
 
-    public function testWherePlexListsNoSuchOrderItSaysWhatToDoInPlex(): void
+    public function testWherePlexListsNoSuchOrderItOffersTheHintsOrSaysWhatToDoInPlex(): void
     {
         $fix = EpisodeOrderFix::of(self::row([self::tabularr(1), self::plex(1, [1])]), 'plex_main', 3, new DateFormatter());
 
         self::assertNotNull($fix);
-        self::assertSame(['', ''], [$fix->order, $fix->wish]);
-        self::assertSame('No order Plex Main lists for this series has every file at its own episode number, so no order fixes those files in Plex.', $fix->sentences[0]);
-        self::assertContains('Where Plex matched the series to the wrong show, Fix Match on the series in Plex matches it again.', $fix->sentences);
-        self::assertContains('A file shows right in Plex once its name holds the number its episode has in the order Plex Main shows, and Rename Files to Episode Order on the series\' card renames the files to the numbers of the order Tabularr uses.', $fix->sentences);
+        self::assertSame(['', '', true], [$fix->order, $fix->wish, $fix->writesHints]);
+        self::assertSame([
+            'No order Plex Main lists for this series has every file at its own episode number, so no order fixes those files in Plex.',
+            'Write .plexmatch Files writes a .plexmatch file into the series\' folder that tells Plex the episode of each of those files, and Plex reads it at its next scan of the folder.',
+        ], $fix->sentences);
+
+        $nfo = EpisodeOrderFix::of(self::row([self::tabularr(1), self::plex(1, [1], readsNfo: true)]), 'plex_main', 3, new DateFormatter());
+        self::assertFalse($nfo?->writesHints, 'A library that reads NFO files gets no hints.');
+        self::assertSame([
+            'No order Plex Main lists for this series has every file at its own episode number, so no order fixes those files in Plex.',
+            'Where Plex matched the series to the wrong show, Fix Match on the series in Plex matches it again.',
+            'A file shows right in Plex once its name holds the number its episode has in the order Plex Main shows, and Rename Files to Episode Order on the series\' card renames the files to the numbers of the order Tabularr uses.',
+        ], $nfo->sentences);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG: where the order Plex shows has every file at its own number
+     * and Plex still shows files wrong, Plex lists those episodes at other numbers than the provider,
+     * as with A Million Little Things, so no order is offered even where Tabularr counts another as
+     * fitting, and the hints for exactly those files are.
+     */
+    public function testWhereTheOrderShownFitsAndPlexShowsFilesWrongOnlyTheHintsFixThem(): void
+    {
+        $fix = EpisodeOrderFix::of(self::row([self::tabularr(0), self::plex(0, [0, 1])]), 'plex_main', 2, new DateFormatter());
+
+        self::assertSame(['', true], [$fix?->order, $fix?->writesHints]);
+        self::assertSame([
+            'Every file has its own episode number in the order Plex Main shows, but Plex Main lists the episodes of those files at other numbers, so no order Plex Main lists fixes them.',
+            'Write .plexmatch Files writes a .plexmatch file into the series\' folder that tells Plex the episode of each of those files, and Plex reads it at its next scan of the folder.',
+        ], $fix?->sentences);
     }
 
     public function testJellyfinAndEmbyGetTheirOwnSetAndTheirOwnWords(): void
@@ -64,12 +90,9 @@ final class EpisodeOrderFixTest extends TestCase
         }
     }
 
-    /** The order the server shows now is never offered as the fix, even where it fits, and a server the row lacks has none. */
-    public function testTheOrderShownNowIsNotTheFixAndAnotherServerHasNone(): void
+    /** A server the row lacks has no fix. */
+    public function testAServerTheRowLacksHasNone(): void
     {
-        $fix = EpisodeOrderFix::of(self::row([self::tabularr(0), self::plex(0, [0, 1])]), 'plex_main', 1, new DateFormatter());
-
-        self::assertSame('', $fix?->order);
         self::assertNull(EpisodeOrderFix::of(self::row([self::tabularr(0), self::plex(0, [0, 1])]), 'another', 1, new DateFormatter()));
     }
 
@@ -89,9 +112,9 @@ final class EpisodeOrderFixTest extends TestCase
     }
 
     /** @param list<int|null> $lists */
-    private static function plex(int $line, array $lists): EpisodeOrderUser
+    private static function plex(int $line, array $lists, bool $readsNfo = false): EpisodeOrderUser
     {
-        return (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', $line))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', $lists, true, connectionKey: 'plex_main');
+        return (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', $line))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', $lists, true, $readsNfo, connectionKey: 'plex_main');
     }
 
     /**

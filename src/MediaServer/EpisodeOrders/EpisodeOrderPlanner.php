@@ -101,35 +101,97 @@ final class EpisodeOrderPlanner
      */
     public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId): Result
     {
-        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $lists = [];
         $planned = [];
         foreach ($shows as $show) {
-            $effective = $show->effectiveOrderId($orderId);
-            if (!isset($lists[$effective])) {
-                // A server that numbers each episode by its file lists no order, and the provider's
-                // order Tabularr stores names the episode at each number.
-                $list = $show->numbersByFile
-                    ? $this->targets->listing($server->connection, $target->titleId, $show, $effective)
-                    : $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
-                if ($list->isFailure()) {
-                    return $list;
-                }
-                $lists[$effective] = self::byNumber($list->getValue());
+            $read = $this->planShow($server, $target, $show, $show->effectiveOrderId($orderId), $lists);
+            if ($read->isFailure()) {
+                return $read;
             }
-            $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
-            if ($episodes->isFailure()) {
-                return $episodes;
-            }
-            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
-            if ($held->isFailure()) {
-                return $held;
-            }
-            $planned[$show->remoteId] = self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode);
+            $planned[$show->remoteId] = $read->getValue();
         }
 
         return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned), '', LogLevel::Debug);
+    }
+
+    /**
+     * Where the server's own listing of the order it shows the series in now has the episode each
+     * file holds that the server shows as another episode or as none, by the file's local path, as
+     * `[season, number]`. The listing is the server's, not the provider's, so a server that lists two
+     * episodes the other way round from TMDB and TheTVDB gets the numbers it reads them at. A file
+     * whose episode the listing holds at no number, or at more than one, has none, because a hint
+     * could not say which.
+     *
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<array<string, array{int, int}>>
+     */
+    public function shownWrongPlaces(OrderServer $server, OrderTarget $target, array $shows): Result
+    {
+        $mapper = new PathMapper($server->connection->pathMappings);
+        $lists = [];
+        $places = [];
+        foreach ($shows as $show) {
+            $effective = $show->effectiveOrderId();
+            $read = $this->planShow($server, $target, $show, $effective, $lists);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue() as $episode) {
+                if ($episode->held === null || ($episode->shownNow !== ShownAs::Another && $episode->shownNow !== ShownAs::Unmatched)) {
+                    continue;
+                }
+                $at = array_values(array_unique(array_map(
+                    static fn(ServerEpisode $listed): string => $listed->code(),
+                    array_filter($lists[$effective], static fn(ServerEpisode $listed): bool => ShownAs::of($episode->held, $listed) === ShownAs::Right),
+                )));
+                if (count($at) !== 1) {
+                    continue;
+                }
+                $listed = $lists[$effective][$at[0]];
+                foreach ($episode->now->paths as $path) {
+                    $local = $mapper->toLocal($path);
+                    if ($local !== null) {
+                        $places[PathNormalizer::normalize($local)] = [$listed->season, $listed->number];
+                    }
+                }
+            }
+        }
+
+        return Result::successWithArray($places, '', LogLevel::Debug);
+    }
+
+    /**
+     * One library's files in an order, with the listing of that order kept in `$lists` by the order,
+     * so the libraries that show the series in one order ask for it once.
+     *
+     * @param array<string, array<string, ServerEpisode>> $lists
+     * @return Result<list<PlannedEpisode>>
+     */
+    private function planShow(OrderServer $server, OrderTarget $target, ServerShow $show, string $effective, array &$lists): Result
+    {
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        if (!isset($lists[$effective])) {
+            // A server that numbers each episode by its file lists no order, and the provider's
+            // order Tabularr stores names the episode at each number.
+            $list = $show->numbersByFile
+                ? $this->targets->listing($server->connection, $target->titleId, $show, $effective)
+                : $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
+            if ($list->isFailure()) {
+                return $list;
+            }
+            $lists[$effective] = self::byNumber($list->getValue());
+        }
+        $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+        if ($episodes->isFailure()) {
+            return $episodes;
+        }
+        $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
+        $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+        if ($held->isFailure()) {
+            return $held;
+        }
+
+        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode), '', LogLevel::Debug);
     }
 
     /**

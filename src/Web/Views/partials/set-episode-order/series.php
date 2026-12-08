@@ -12,6 +12,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderFix;
+use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
@@ -58,9 +59,14 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             $fix->order !== ''               => $optionName($fix->order) . ViewEscape::escape($fix->sentences[0] ?? ''),
             default                          => ViewEscape::escape(implode(' ', $fix->sentences)),
         };
-        $choose = $fix !== null && $fix->wish !== '' && $wrongNow > 0
-            ? '<button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.choose-order" data-set-order-choose="' . ViewEscape::escape($fix->wish) . '">' . ViewEscape::escape($fix->setLabel) . '</button>'
-            : '';
+        $hintsBusy = Icon::BusySpinner->html('fa-spin pm-busy');
+        $choose = match (true) {
+            $fix === null || $wrongNow === 0 => '',
+            $fix->wish !== ''                => '<button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.choose-order" data-set-order-choose="' . ViewEscape::escape($fix->wish) . '">' . ViewEscape::escape($fix->setLabel) . '</button>',
+            // The run's line takes the button's place, and the card is drawn again once the run ends.
+            $fix->writesHints                => '<span data-set-order-hints><button type="button" class="btn btn--sm btn--primary btn--holds-press" hx-post="/ui/title/' . (int) $preview->titleId . '/episode-ways/' . EpisodeOrderWayAction::WritePlexmatch->value . '" hx-target="closest [data-set-order-hints]" hx-swap="innerHTML" hx-disabled-elt="this" hx-indicator="closest [data-set-order-hints]" data-tooltip="Starts Write .plexmatch Files on this series">' . $hintsBusy . ' Write Files</button></span>',
+            default                          => '',
+        };
         ?>
         <?= Callout::html(
             '<span data-set-order-now-count>' . ViewEscape::escape($preview->shownWrongSentence($serverName)) . '</span>' . ($fixHtml === '' ? '' : ' <span data-set-order-now-fix>' . $fixHtml . '</span>'),
@@ -135,7 +141,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         $filterCounts = $preview->filterCounts();
         $firstLibrary = $plan->shows !== [] ? $plan->shows[0]->remoteId : '';
         $filters = $orderNow
-            ? [['', 'All'], ['shown', 'Wrong Episodes']]
+            ? [['', 'All'], ['shown', 'Shown Wrong']]
             : [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
         ?>
         <div class="list-toolbar so-toolbar">

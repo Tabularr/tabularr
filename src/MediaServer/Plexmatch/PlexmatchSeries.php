@@ -20,7 +20,20 @@ final readonly class PlexmatchSeries
         public bool $tmdbAired,
         /** Whether the files fit TheTVDB's Aired order. */
         public bool $tvdbAiredFits,
+        /**
+         * How many of its files each media server showed as the wrong episode or as no episode at
+         * its last sync, by the key of the server's connection.
+         *
+         * @var array<string, int>
+         */
+        public array $shownWrong = [],
     ) {}
+
+    /** @param array<string, int> $shownWrong */
+    public function withShownWrong(array $shownWrong): self
+    {
+        return clone($this, ['shownWrong' => $shownWrong]);
+    }
 
     /** @param array<string, mixed> $row */
     public static function fromRow(array $row): self
