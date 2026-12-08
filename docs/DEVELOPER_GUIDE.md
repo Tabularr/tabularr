@@ -275,7 +275,7 @@ it with a fresh copy of a real library from time to time, usually at an older sc
 So a worktree's preview there updates the copy only with the schema steps develop has, as the main
 checkout would, and the tool enforces it rather than a rule in a brief, because a worktree that
 applied its own step 311 while develop held another step 311 left the copy at a schema no other
-checkout could read, a backup the owner had not asked for, and backups pruned by retention.
+checkout could read, a backup nobody had asked for, and backups pruned by retention.
 `tools/preview-server.php` compares the file of each of the worktree's main and runtime schema
 steps with develop's file at the same path. It refuses to start when one differs or develop lacks
 it, when the copy is newer than the worktree's code, and when `TABULARR_DB_PATH` names another

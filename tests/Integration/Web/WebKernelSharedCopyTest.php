@@ -116,7 +116,11 @@ final class WebKernelSharedCopyTest extends TestCase
         self::assertSame([], $this->fingerprints($this->root . '/backups'), 'No backup was made, and retention removed none.');
     }
 
-    /** Each file in the folder, by name, with a hash of its bytes. @return array<string, string> */
+    /**
+     * Each file in the folder, by name, with a hash of its bytes.
+     *
+     * @return array<string, string>
+     */
     private function fingerprints(string $folder): array
     {
         $hashes = [];

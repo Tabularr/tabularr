@@ -75,7 +75,7 @@ final readonly class DatabaseFileInspector
         try {
             $db = new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI);
         } catch (\Exception $e) {
-            $this->logger?->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logFailedOpen($path, $e);
 
             return null;
         }
@@ -127,7 +127,7 @@ final readonly class DatabaseFileInspector
                 ? new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI)
                 : new SqliteConnection($path, SQLITE3_OPEN_READONLY);
         } catch (\Exception $e) {
-            $this->logger?->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logFailedOpen($path, $e);
 
             return new DatabaseFileInspection($path, DatabaseFileState::Unopenable, self::withoutPrefix($e->getMessage()));
         }
@@ -186,6 +186,14 @@ final readonly class DatabaseFileInspector
 
         return 'file:' . (str_starts_with($path, '/') ? '//' : '')
             . implode('/', array_map(rawurlencode(...), explode('/', $path))) . '?immutable=1';
+    }
+
+    /** Says at debug that a read-only open failed, when this inspector has a log. */
+    private function logFailedOpen(string $path, \Exception $e): void
+    {
+        if ($this->logger !== null) {
+            $this->logger->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        }
     }
 
     /** SQLite's message without the wrapper's "Unable to open database: " prefix. */
