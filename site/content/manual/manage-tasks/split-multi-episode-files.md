@@ -168,7 +168,7 @@ Each cut has to fall at least a minute after the one before it. Two black screen
 
 ### Episodes with no black screen between them
 
-Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, and the parts wait in *Staged Files* for a check, even with *Auto-accept Output* on. In a file with a chapter every few minutes, a cut can land on a scene change, so play each part from its start to check where the episode begins before you accept.
+Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, the parts follow *Auto-accept Output*, and the file's row says which chapter mark the cut took. In a file with a chapter every few minutes, a cut can land on a scene change, so keep *Auto-accept Output* off for such a show and play each part from its start to check where the episode begins before you accept.
 
 With no chapter mark either, the file is not split, and the task monitor says "No black screen or chapter mark near 11:47, so the file is not split". To cut such a file at the exact share of the runtime, run the task on it again with *Allow Unconfirmed Cuts* on. Keep *Auto-accept Output* off for that run when you want to play the parts from their start before they replace the original.
 
