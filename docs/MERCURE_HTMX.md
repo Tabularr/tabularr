@@ -387,8 +387,8 @@ A region that a task's events refresh carries `data-live-morph`, and `app/live-m
 every HTMX swap into it with `app/dom-morph` rather than replacing it. A refresh then changes
 only the nodes whose markup changed, so a row's hover, an open row menu, a menu button's open
 state in its `aria-expanded`, and a built combobox survive a task's start, end, and progress ticks. The Schedules and System Schedules lists, the
-sidebar Task Activity, the topbar's task count and its alerts, and the Tasks page's Active Now
-and history regions opt in, and a new region that task events refresh opts in too. The region's `hx-select` and
+sidebar Task Activity, the topbar's task count and its alerts, the Tasks page's Active Now
+and history regions, and the Staged Files page opt in, and a new region that task events refresh opts in too. The region's `hx-select` and
 `hx-select-oob` apply as HTMX would apply them. An error, a refused swap, and a response with
 `hx-swap-oob` parts are left to HTMX.
 
@@ -396,7 +396,13 @@ A patch pairs elements by ID and pairs the rest by position, so each item of a l
 region carries an ID of its own, such as `sidebar-task-<job>` and `sched-row-<schedule>`.
 Without one, an item that ends hands its node to the next, and a bar slides from one task's
 percent to another's. An element a script builds, such as a row's kebab, keeps its inside while
-its own attributes are unchanged, so everything its build reads is in those attributes. A
+its own attributes are unchanged, so everything its build reads is in those attributes. An
+element marked `data-script-filled`, whose inside a fetch of its own fills, such as a staged
+row's Changes panel, is kept the same way, so it records that it was filled in a class, which a
+patch neither compares nor writes. A state the reader gives an element that the markup also
+renders, such as a staged row's open panel, which the markup renders `hidden`, is written over by
+the patch, so the page's script keeps that state and draws it again in its `htmx:afterSwap`
+listener, which still runs after a patch. A
 kebab's name is in its configuration for that reason. A region's error answer keeps the
 attributes that refresh it, because a patch copies them onto the live region.
 

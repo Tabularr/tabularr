@@ -6,6 +6,8 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {confirmAsk} from 'app/confirm';
 import {installStagedFiles, SEARCH_DELAY_MS, sizeChange, stagedFilesState} from 'app/staged-files';
+// The app installs the live morph once for every page, as main.js does by importing it.
+import 'app/live-morph';
 
 vi.mock('app/confirm', () => ({confirmAsk: vi.fn(async () => ({confirmed: false, checkboxChecked: false}))}));
 
@@ -50,9 +52,10 @@ function selectAll() {
     return all;
 }
 
-describe('the Staged files page', () => {
-    beforeAll(() => installActionDelegation());
+// Clicks reach the page's actions through the one delegation the app installs.
+beforeAll(() => installActionDelegation());
 
+describe('the Staged files page', () => {
     beforeEach(() => {
         window.htmx = {trigger: vi.fn()};
     });
@@ -242,5 +245,123 @@ describe('the Staged files page', () => {
         document.querySelector('[data-action="staged.reject-selected"]').click();
         await vi.waitFor(() => expect(confirmAsk).toHaveBeenCalledTimes(1));
         expect(confirmAsk.mock.calls[0][0].message).toBe(message);
+    });
+});
+
+/**
+ * The page's content as the server renders it for a live refresh: the totals, the run menu,
+ * and one row a staged file, each with its Outputs and Changes panels closed.
+ *
+ * @param {number[]} ids
+ */
+function liveContent(ids) {
+    const row = (id) => `<div class="sf-item" data-staged-row data-id="${id}" id="staged-row-${id}" data-original-bytes="1000" data-output-bytes="900">
+        <div class="sf-row" role="row">
+            <span role="cell"><input type="checkbox" class="sf-check" data-action-change="staged.select"></span>
+            <span role="cell" class="sf-actions">
+                <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="outputs" aria-expanded="false">Outputs</button>
+                <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="changes" aria-expanded="false">Changes</button>
+            </span>
+        </div>
+        <div class="sf-fold" data-panel="outputs" hidden><div><button type="button" class="btn btn--sm" data-action="staged.play-nothing">Part 1</button></div></div>
+        <div class="sf-fold" data-panel="changes" hidden><div data-changes-url="/partials/staged/${id}/changes" data-script-filled><p>Comparing with the original…</p></div></div>
+    </div>`;
+    return `<dl class="sf-totals"><dd data-waiting>${ids.length} files</dd></dl>
+        <input type="hidden" name="page" value="1" data-staged-param>
+        <div class="sf-runs"><button type="button" class="search-field-toggle" data-action="staged.toggle-runs" aria-haspopup="true" aria-expanded="false">All Runs</button>
+            <div class="menu sf-runs-menu" role="menu" hidden><button type="button" class="menu-item">All Runs <b>${ids.length}</b></button></div></div>
+        <div class="sf-list">
+            <div class="list-head sf-list-head"><input type="checkbox" class="sf-check" data-action-change="staged.select-all"></div>
+            ${ids.map(row).join('')}
+        </div>
+        <div class="bulk-bar" data-staged-bulk hidden><strong data-bulk-count></strong><span data-bulk-size></span></div>`;
+}
+
+/**
+ * Answers a live refresh of the page as HTMX does: the swap events around the response, with the
+ * page's own live morph patching it, and a plain swap only when nothing patched it.
+ *
+ * @param {HTMLElement} root
+ * @param {string} html
+ */
+function liveRefresh(root, html) {
+    const detail = {target: root, serverResponse: html, shouldSwap: true, isError: false};
+    root.dispatchEvent(new CustomEvent('htmx:beforeSwap', {bubbles: true, detail}));
+    if (detail.swapOverride !== 'none') {
+        root.innerHTML = detail.serverResponse;
+    }
+    root.dispatchEvent(new CustomEvent('htmx:afterSwap', {bubbles: true, detail: {target: root}}));
+}
+
+describe('a live refresh of the Staged files page', () => {
+    beforeEach(() => {
+        window.htmx = {
+            trigger: vi.fn(),
+            process: vi.fn(),
+            ajax: vi.fn((method, url, {target}) => {
+                target.innerHTML = '<p data-loaded-changes>Audio track 2 removed</p>';
+            }),
+        };
+        document.body.innerHTML = `<div class="sf-page" id="staged-files" data-staged-page data-live-morph>${liveContent([3, 2, 1])}</div>`;
+        installStagedFiles();
+    });
+
+    afterEach(() => {
+        stagedFilesState.selected = new Set();
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        delete window.htmx;
+        document.body.innerHTML = '';
+    });
+
+    it('keeps what the person is looking at when a run stages a new file', () => {
+        const root = document.getElementById('staged-files');
+        const outputsToggle = root.querySelector('#staged-row-2 [data-panel="outputs"].sf-toggle');
+        outputsToggle.click();
+        outputsToggle.focus();
+        root.querySelector('#staged-row-3 [data-panel="changes"].sf-toggle').click();
+        const select = root.querySelector('#staged-row-3 .sf-row .sf-check');
+        select.checked = true;
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+        root.querySelector('[data-action="staged.toggle-runs"]').click();
+        const row2 = root.querySelector('#staged-row-2');
+        const playButton = row2.querySelector('[data-panel="outputs"].sf-fold button');
+
+        // A run staged row 4, and row 1 was accepted elsewhere.
+        liveRefresh(root, liveContent([4, 3, 2]));
+
+        expect(root.querySelector('#staged-row-2')).toBe(row2);
+        expect(row2.querySelector('[data-panel="outputs"].sf-fold').hidden).toBe(false);
+        expect(row2.querySelector('[data-panel="outputs"].sf-fold button')).toBe(playButton);
+        expect(outputsToggle.getAttribute('aria-expanded')).toBe('true');
+        expect(row2.classList.contains('is-open')).toBe(true);
+        expect(document.activeElement).toBe(outputsToggle);
+
+        const row3 = root.querySelector('#staged-row-3');
+        expect(row3.querySelector('[data-panel="changes"].sf-fold').hidden).toBe(false);
+        expect(row3.querySelector('[data-loaded-changes]')).not.toBeNull();
+        expect(window.htmx.ajax).toHaveBeenCalledTimes(1);
+        expect(row3.querySelector('.sf-row .sf-check').checked).toBe(true);
+        expect(row3.classList.contains('is-selected')).toBe(true);
+
+        expect(root.querySelector('.sf-runs-menu').hidden).toBe(false);
+        expect(root.querySelector('[data-action="staged.toggle-runs"]').getAttribute('aria-expanded')).toBe('true');
+
+        const row4 = root.querySelector('#staged-row-4');
+        expect(row4).not.toBeNull();
+        expect(row4.querySelector('[data-panel="outputs"].sf-fold').hidden).toBe(true);
+        expect(root.querySelector('#staged-row-1')).toBeNull();
+        expect([...root.querySelectorAll('[data-staged-row]')].map((element) => element.dataset.id)).toEqual(['4', '3', '2']);
+        expect(root.querySelector('[data-waiting]').textContent).toBe('3 files');
+    });
+
+    it('forgets the panel of a row that left, so it does not open when the row comes back', () => {
+        const root = document.getElementById('staged-files');
+        root.querySelector('#staged-row-1 [data-panel="outputs"].sf-toggle').click();
+
+        liveRefresh(root, liveContent([3, 2]));
+        liveRefresh(root, liveContent([3, 2, 1]));
+
+        expect(root.querySelector('#staged-row-1 [data-panel="outputs"].sf-fold').hidden).toBe(true);
+        expect(root.querySelector('#staged-row-1').classList.contains('is-open')).toBe(false);
     });
 });
