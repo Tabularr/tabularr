@@ -1525,6 +1525,20 @@ All notable changes to this project are documented here. The format follows
   docs/RUNNING_LOCALLY.md "A worktree preview on the shared copy", the developer guide, and
   CLAUDE.md say which worktree may update the copy, what the tool refuses, and how to try a worktree
   with its own steps on a private data root that holds a copy of the database.
+- **Internal — The main checkout's data root names the checkout whose code owns its database copy,
+  so a script a worktree runs there is held as its preview is.** `tools/preview-server.php` writes
+  `shared-copy.json` into the main checkout's data root, naming the main checkout, and every start
+  on a root with that file, web or command line, holds code from any other git checkout to the
+  schema steps develop has before anything opens the database. A worktree's `bin/migrate.php` or
+  `bin/run.php` run with `TABULARR_DATA_DIR` at that root exits with code 1 and the reason when the
+  worktree holds a step develop lacks, the copy is newer than its code, or `TABULARR_DB_PATH` names
+  another database at another schema, and writes no backup and runs no retention there. A data
+  root without the file, which is every install's, is checked by nothing.
+- **Internal — A started worker preview notices when the main checkout brings the shared copy past
+  its code.** A worktree's `tabularr-worker` preview reads the copy's two schema versions at every
+  request and shows the page "This preview leaves the shared database copy alone" from the next
+  request on, as a `php -S` preview does, and compares the schema steps again only when those
+  versions or the step files' modification times change.
 - **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
   batch of files a scan saves used to make Tabularr count the whole view again, so on a library
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5

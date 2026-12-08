@@ -61,7 +61,7 @@ It sets `TABULARR_DATA_DIR` to the main checkout's data root unless the environm
 and it finds the main checkout from git, so `launch.json` names no path on any machine. A
 worktree whose main checkout has no `config.json` yet is refused rather than given an empty
 root, and a worktree whose schema steps are not all develop's is refused there, as "A worktree
-preview on the shared copy" below describes.
+on the shared copy" below describes.
 
 ## Preview isolation
 
@@ -145,7 +145,7 @@ shape its answers. `STAND_IN_RECORDS` names an SQLite file of the records to ser
 
 Never copy the main checkout's `config.json` or database into that folder, because they name the
 real services and `tabularr-private` runs jobs. A copy of the database belongs on a root of its own
-that runs none, as "A worktree preview on the shared copy" below describes. To test on seeded rows, run `tests/Visual/prepare-fixture.php` with
+that runs none, as "A worktree on the shared copy" below describes. To test on seeded rows, run `tests/Visual/prepare-fixture.php` with
 `VISUAL_FIXTURE_DIR` set to a scratch folder and `VISUAL_PORT` to the preview's port. Then pass the
 folder with `--data-root=<folder>` and set `TABULARR_DB_PATH` to its `tabularr.db`.
 
@@ -163,31 +163,51 @@ The runner's schedules run on a private root too, and so do the media tools' ver
 preview on `php -S` publishes nothing even with `--with-jobs`, so use `tabularr-worker` with
 `--data-root` to test live updates.
 
-## A worktree preview on the shared copy
+## A worktree on the shared copy
 
 The main checkout's data root names a database copy that every checkout on the machine shares,
 and the maintainer replaces that copy with a fresh copy of a real library from time to time,
-usually at an older schema than develop. A worktree's preview there may bring the copy up to its
-own schema only with the schema steps develop has, as the main checkout would, because a step
-develop does not have leaves the copy at a schema no other checkout reads. Two branches can each
-hold a different step with one number, so `tools/preview-server.php` compares each main and
-runtime step's file with develop's file at the same path, not the numbers, and when develop does
-not exist it compares with master.
+usually at an older schema than develop. A worktree's code there, in a preview or in a script that
+a session runs with `TABULARR_DATA_DIR` at that root, may bring the copy up to its own schema only
+with the schema steps develop has, as the main checkout would, because a step develop does not
+have leaves the copy at a schema no other checkout reads. Two branches can each hold a different
+step with one number, so each main and runtime step's file is compared with develop's file at the
+same path, not the numbers, and with master when develop does not exist.
 
-| A worktree's preview on the shared root | What happens |
+The data root says so itself. `tools/preview-server.php` writes `shared-copy.json` into the main
+checkout's data root whenever it starts a preview there, from the main checkout or from a worktree,
+and the file names the main checkout as the checkout whose code owns the copy. On a root with that
+file, every start, web or command line, asks `App\Core\Database\Migration\SharedCopyGuard` before
+anything opens the database, and the guard holds code from any other git checkout to the rule
+above. A data root without the file, which is every install's, is never held, and neither is an
+installed app's program folder, which is not a git checkout. A main checkout whose data root has
+never served a preview gets the file by hand, with the main checkout's folder in place of `<main>`:
+
+```bash
+echo '{"reference_checkout": "<main>"}' > "<main>/data/shared-copy.json"
+```
+
+| A worktree's code on the shared root | What happens |
 |---|---|
 | Every step is develop's, and the copy is at the code's schema | It starts, and nothing changes the copy. |
-| Every step is develop's, and the copy is older | It starts, and the app brings the copy up, with the backup before the update, as the main checkout would. |
-| A step develop does not have, or has in another form | The tool refuses to start, names each such step, and names both schemas. |
-| A copy newer than the worktree's code | The tool refuses to start and names both schemas, and merging develop is the fix. |
-| `TABULARR_DB_PATH` names another database at another schema | The tool refuses to start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
-| A merge changes the steps while the preview runs | Each request answers 503 with a page that says why, and nothing opens the database until the preview restarts and compares the steps again. |
+| Every step is develop's, and the copy is older | It starts, and it brings the copy up, with the backup before the update, as the main checkout would. |
+| A step develop does not have, or has in another form | It does not start, and it names each such step and both schemas. |
+| A copy newer than the worktree's code | It does not start, and it names both schemas. Merging develop is the fix. |
+| `TABULARR_DB_PATH` names another database at another schema | It does not start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
+| The main checkout brings the copy past the code of a preview that is running | The next request answers 503 with the page that says why. |
+| A merge changes the worktree's steps while its preview runs | The next start compares them again. A `php -S` preview starts again at every request, and a worker preview restarts when a file changes. |
 
-The tool names the steps it compared in `TABULARR_SHARED_COPY_STEPS`, and
-`App\Core\Database\Migration\SharedCopyGuard` holds the app to them at every start, before anything
-opens the database. The main checkout's own preview, and `tabularr-master`, which serves the main
-checkout's code, are not held, because the copy is theirs. Never update, restore, or prune the
-shared copy or its backups by hand from a worktree.
+"It does not start" looks different at each entry point. The preview tool refuses before it starts
+the server, a server that is already running answers every request with 503 and the page "This
+preview leaves the shared database copy alone", with `/api/health` status `shared_copy_held`, and a
+script such as `bin/migrate.php` or `bin/run.php` exits with code 1 and writes the reason to its
+log. None of them opens the database, starts `bin/migrate.php`, makes a backup, or runs backup
+retention. A worker preview, `tabularr-worker`, reads the copy's two schema versions at every
+request and compares the steps again only when those or the step files' modification times change,
+so it costs one read-only open of each database file per request. The main checkout's own previews
+and scripts, and `tabularr-master`, which serves the main checkout's code, are not held, because
+the copy is theirs. Never update, restore, or prune the shared copy or its backups by hand from a
+worktree.
 
 A worktree with a step develop does not have runs on a private data root that holds its own copy:
 
@@ -205,6 +225,7 @@ A worktree with a step develop does not have runs on a private data root that ho
    starts read only, and turns on `development_mode` and `skip_update_backup`, so bringing the
    copy up makes no backup. No option before the `--` allows requests or jobs, which matters here,
    because the copy holds the real connections, schedules, queued jobs, and notification targets.
+   A script runs on the same folder with `TABULARR_DATA_DIR` set to it.
 4. Stop the preview and delete the folder when the check is done.
 
 ## The Desktop shape
@@ -261,7 +282,8 @@ Six figures is a real library, and single digits or zero is a development databa
 Booting locally against a real library migrates it. `SchemaMigrator` runs on boot and upgrades
 the file in place whenever `PRAGMA user_version` trails `SCHEMA_VERSION`, which is a write to a
 multi-gigabyte file with no prompt. A worktree's preview on the main checkout's data root does it
-only with develop's schema steps, as "A worktree preview on the shared copy" above says. Anywhere
+only with develop's schema steps, and so does a script run there from a worktree, as "A worktree
+on the shared copy" above says. Anywhere
 else, check the gap before the first boot after a schema change, and back up, or switch to a
 disposable copy as below:
 

@@ -135,12 +135,14 @@ The app runs and its database can be queried on a development machine.
   never pass `--with-services` or `--with-jobs` on the shared data root unasked.
 - A worktree preview server gets the main checkout's data root from `tools/preview-server.php`,
   which every app configuration in `.claude/launch.json` starts through.
-- A worktree's preview on that shared root updates its database copy only with the schema steps
-  develop has. The tool refuses to start when the worktree holds a step develop lacks, or a copy
-  newer than its code, and the app shows a page instead of updating when a merge changes the
-  steps while it runs. Try such a worktree on a private data root with its own copy, as
-  [docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md) "A worktree preview on the shared copy" says,
-  and never update, restore, or prune the shared copy or its backups by hand.
+- A worktree's code on that shared root, in a preview or in a `bin/` script run with
+  `TABULARR_DATA_DIR` there, updates its database copy only with the schema steps develop has,
+  because the root's `shared-copy.json` names the main checkout. A worktree that holds a step
+  develop lacks, or meets a copy newer than its code, does not start: the preview tool refuses, a
+  running server shows a page, and a script exits with code 1. Try such a worktree on a private
+  data root with its own copy, as [docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md) "A worktree
+  on the shared copy" says, and never update, restore, or prune the shared copy or its backups by
+  hand.
 - Assert a row count before you believe any local browser check. A blank `db_dir`, a missing
   `TABULARR_DATA_DIR` and a fresh data root all render every page with empty lists.
 - Verify a user-visible change end to end in the browser, and use a clean virtual machine for
