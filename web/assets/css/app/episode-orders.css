@@ -128,14 +128,14 @@
 
 .eo-order-pick select.control.eo-order {
     max-width: calc(540px + var(--eo-mark-room));
-    padding-right: calc(24px + var(--space-2) + var(--eo-mark-room));
+    padding-right: calc(24px + var(--space-6) + var(--space-2) + var(--eo-mark-room));
 }
 
-/* The marks stand a gap before the line that opens the small picker's 24px chevron cell. */
+/* The marks stand a clear gap before the small picker's 24px chevron cell, so they read as part of the box's text rather than of its button. */
 .eo-order-pick__users {
     position: absolute;
     top: 50%;
-    right: calc(24px + var(--space-3));
+    right: calc(24px + var(--space-6));
     transform: translateY(-50%);
     cursor: pointer;
 }
