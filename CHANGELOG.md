@@ -1713,6 +1713,12 @@ All notable changes to this project are documented here. The format follows
   Episode Matching card says so before *Set in Plex…*. A .plexmatch file Tabularr did not write is
   never touched.
 
+- **Connections — Closest Order of Each Series counts the orders of the provider each server reads the series from.**
+  A Jellyfin or Emby series that its server reads from TVDB was offered a TMDB order, or none,
+  because only TMDB's orders were counted. *Set Episode Order in Media Servers* now offers the
+  TVDB order that fits such a series best, keeps TMDB's for a series read from TMDB, and when no
+  order of that provider is counted yet, it says which provider and which media server.
+
 - **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
   The rows below move up into the place of the row that left, while each other title and card
   keeps its open Details and the order it was opened on, and the focus moves to the same button

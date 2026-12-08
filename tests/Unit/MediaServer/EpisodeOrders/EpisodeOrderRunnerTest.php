@@ -650,7 +650,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     public function testBestIsTheOrderThatFitsTheMostFiles(): void
     {
-        self::assertSame(['Some Show' => 'No TMDB order is counted for this series yet.'], $this->setOrder('best')->left);
+        self::assertSame(['Some Show' => "No TMDB order is counted yet, and no episode Plex shows of this series holds a provider's ID."], $this->setOrder('best')->left);
     }
 
     public function testAFailedRequestThatPlexTookAnywayStaysRecorded(): void

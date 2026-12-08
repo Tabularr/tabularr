@@ -14,6 +14,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 
 /**
  * Says what a change of a series' order does on its media server, from what the server and its
@@ -64,22 +65,24 @@ final class EpisodeOrderPlanner
      * server's Aired order. A failure says why it has none.
      *
      * @param non-empty-list<ServerShow> $shows
-     * @param string $serverLabel The name of the server's type, such as Plex, which a refusal names.
+     * @param string $serverLabel The name of the server's type, such as Plex or Jellyfin, which a refusal names.
      * @return Result<string>
      */
-    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere = false, string $serverLabel = 'Plex'): Result
+    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere, string $serverLabel): Result
     {
         $show = $shows[0];
+        $best = $wish->kind === OrderWishKind::Best ? self::bestId($target, $show) : null;
         $orderId = match ($wish->kind) {
             OrderWishKind::Order   => $wish->orderId,
             OrderWishKind::Library => '',
-            OrderWishKind::Best    => $this->bestOf($target, $show),
+            OrderWishKind::Best    => $best ?? '',
             OrderWishKind::Pin     => $show->libraryOrderId,
             OrderWishKind::Undo    => $change->orderBefore ?? '',
             OrderWishKind::Now     => $show->orderId,
         };
         $problem = match (true) {
-            $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => 'No TMDB order is counted for this series yet.',
+            $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => self::noneCounted($target, $serverLabel),
+            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order that fits this series best.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
@@ -195,21 +198,48 @@ final class EpisodeOrderPlanner
     }
 
     /**
-     * The server's id of the TMDB order that fits a series best, '' where none is counted: the id
-     * of the order the show lists as that TMDB order, or else the id Plex gives it.
+     * The server's id of the order that fits a series best, of the provider the server reads the
+     * series from, '' where none is counted or the server has no id for it: the id of the order the
+     * show lists as that order, or else the id Plex gives it.
      */
     public function bestOf(OrderTarget $target, ?ServerShow $show = null): string
     {
-        $listed = $target->bestOrder === '' || $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => $order->tmdb === $target->bestOrder);
+        return self::bestId($target, $show) ?? '';
+    }
+
+    /**
+     * {@see bestOf()}, null where none is counted or the server has no id for the order. Jellyfin
+     * and Emby list each order by what it names of TMDB's and of TVDB's orders, and Plex names
+     * TMDB's by `tmdbAiring` and its groups' ids, and TVDB's aired, DVD, and absolute orders by ids
+     * of its own, and none of TVDB's alternates.
+     */
+    private static function bestId(OrderTarget $target, ?ServerShow $show): ?string
+    {
+        if ($target->bestOrder === '') {
+            return null;
+        }
+        $tvdb = $target->provider() === ExternalIdScheme::Tvdb;
+        $listed = $show === null ? null : array_find($show->orders, static fn(ShowOrder $order): bool => ($tvdb ? $order->tvdb : $order->tmdb) === $target->bestOrder);
         if ($listed !== null) {
             return $listed->id;
         }
-
-        return match ($target->bestOrder) {
-            ''                         => '',
-            EpisodeOrder::Aired->value => 'tmdbAiring',
-            default                    => ServerShow::GROUP_PREFIX . $target->bestOrder,
+        $id = match (true) {
+            $tvdb                                              => ServerShow::orderIdOf(ExternalIdScheme::Tvdb, EpisodeOrder::tryFrom($target->bestOrder) ?? EpisodeOrder::Alternate),
+            $target->bestOrder === EpisodeOrder::Aired->value  => ServerShow::orderIdOf(ExternalIdScheme::Tmdb, EpisodeOrder::Aired),
+            default                                            => ServerShow::orderIdOf(ExternalIdScheme::Tmdb, EpisodeOrder::Alternate, $target->bestOrder),
         };
+
+        return $id !== '' ? $id : null;
+    }
+
+    /** Why a series has no best fit yet, which names the provider whose orders are counted for it and the server. */
+    private static function noneCounted(OrderTarget $target, string $serverLabel): string
+    {
+        $provider = $target->provider()->label();
+
+        return $target->readsFrom === null
+            ? 'No ' . $provider . ' order is counted yet, and no episode ' . $serverLabel . " shows of this series holds a provider's ID."
+            : 'No ' . $provider . ' order is counted yet, and ' . $serverLabel . ' reads this series from ' . $provider . '.';
     }
 
     /** @param non-empty-list<ServerShow> $shows */

@@ -4,28 +4,55 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
-/** A series of the app on a media server: what the server calls its items, and which TMDB order fits it best. */
+use App\MetadataProvider\Models\ExternalIdScheme;
+
+/**
+ * A series of the app on a media server: what the server calls its items, which provider the
+ * server reads its episodes from, and which order of that provider fits it best.
+ */
 final readonly class OrderTarget
 {
     /**
      * @param list<string> $remoteIds The server's ids of its items in the libraries the app syncs.
-     * @param string $bestOrder The TMDB order that fits best: an episode group's id, `aired`, or '' where none is counted.
+     * @param string $bestOrder The order of {@see provider()} that fits best, or '' where none is
+     *                          counted: of TMDB an episode group's id or `aired`, and of TVDB its
+     *                          season type, such as `aired`, `dvd`, or `altdvd`.
+     * @param ExternalIdScheme|null $readsFrom The provider the server reads the series' episodes from,
+     *                                         as the IDs on the episodes it shows say, or null where
+     *                                         they say neither TMDB nor TVDB.
      */
     public function __construct(
         public int $titleId,
         public string $name,
         public array $remoteIds,
         public string $bestOrder = '',
+        public ?ExternalIdScheme $readsFrom = null,
     ) {}
 
     /**
+     * The provider whose orders the best fit is counted from: the one the server reads the series
+     * from, or TMDB where the episodes it shows say neither, because every media server offers
+     * TMDB's aired order.
+     */
+    public function provider(): ExternalIdScheme
+    {
+        return self::countedFrom($this->readsFrom);
+    }
+
+    /** {@see provider()} for a series a server reads from the provider given, or from neither for null. */
+    public static function countedFrom(?ExternalIdScheme $readsFrom): ExternalIdScheme
+    {
+        return $readsFrom === ExternalIdScheme::Tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb;
+    }
+
+    /**
      * The key the Set Episode Order in Media Servers dialog keeps its summary of the series under for a
-     * wish. A summary of the best fit names the order that fitted best when it was drawn, so its
-     * key holds that order, and a summary drawn before Tabularr counted another order as the best
-     * fit is never found, because the dialog would send the order it names.
+     * wish. A summary of the best fit names the provider and the order that fitted best when it was
+     * drawn, so its key holds both, and a summary drawn before Tabularr counted another order as the
+     * best fit is never found, because the dialog would send the order it names.
      */
     public function summaryKey(string $wish): string
     {
-        return $wish === OrderWishKind::Best->value ? $wish . ':' . $this->bestOrder : $wish;
+        return $wish === OrderWishKind::Best->value ? $wish . ':' . $this->provider()->value . ':' . $this->bestOrder : $wish;
     }
 }

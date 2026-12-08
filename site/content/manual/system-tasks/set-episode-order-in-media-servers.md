@@ -137,7 +137,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 | Option | What it does |
 |---|---|
 | *New Order* | The orders Plex offers for this series, and *Library Default* |
-| *Closest Order of Each Series* | The TMDB order with the most files at the same episode number, where Plex offers it |
+| *Closest Order of Each Series* | The order with the most files at the same episode number, of TMDB or of TVDB, whichever the media server reads the series from, where the server offers it |
 | *TVDB as Now* | What *Pin to TVDB* does |
 | *Preserve Watch History for This Series* | Saves every account's marks on the series before the change and puts back what the change moved. It shows only when the change can move watch history, and with several series it covers only those whose change can |
 | *Choose Several* | Shows a box before each series of the list, so *Review* moves to the second step for every checked series rather than for the one whose page is open |

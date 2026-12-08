@@ -1200,7 +1200,7 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 
 | Class | Does |
 |---|---|
-| `OrderTargetRepository` | Names the server's items of the app's series, and the order the dialog's best fit sets on each, which is the stored TMDB order with the most files at their own episode numbers, or TMDB's Aired order where its episodes fit and no other is stored, because Plex lists only TMDB's orders. |
+| `OrderTargetRepository` | Names the server's items of the app's series, the provider the server reads each from (`providerOf()`, by the TMDB or TVDB IDs on the episodes it shows), and the order the dialog's best fit sets on each, which is that provider's stored order with the most files at their own episode numbers, or its Aired order where its episodes fit and no other is stored. A series whose episodes hold neither ID is counted by TMDB's orders, because every server offers TMDB's Aired order. `EpisodeOrderPlanner::bestOf()` turns the order into the server's ID for it, and a refusal names the provider and the server. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
@@ -1280,7 +1280,7 @@ while another step shows, so Back keeps its scroll and every check and choice.
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
-  series from a page it does not show. A summary of Closest Order of Each Series is kept under the order
+  series from a page it does not show. A summary of Closest Order of Each Series is kept under the provider and the order
   Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn
   before a provider fetch changed the closest order is never used: the dialog counts the series as not
   read yet and sends Closest Order of Each Series for it, which the run works out from what Tabularr
