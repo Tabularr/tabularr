@@ -56,7 +56,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         self::assertStringContainsString('<table class="pm-seasons pm-seasons--orders" style="--pm-users-icons: 1">', $body);
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $body);
-        self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
+        self::assertMatchesRegularExpression('~<th scope="row" class="pm-seasons__name">\s*(?:<\?php.*?\?>)?\s*<span class="pm-seasons__name-line">\s*<span class="pm-seasons__label"><bdi>On Disk</bdi></span>~', $body);
         self::assertMatchesRegularExpression('~<span class="pm-seasons__label"><bdi>TMDB Seasons &lt;i&gt;</bdi></span>\s*<small[^>]*>Closest</small>~', $body, 'Anyone on TMDB names a group, so its name is escaped and isolated.');
         // OWNER-ORDER-USED-BY-ICONS: each app's icon stands on the order it uses, with its reason as its tooltip, and OWNER-USED-BY-NO-BLANK-SLOTS: a row keeps no place for an app that uses another order.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);

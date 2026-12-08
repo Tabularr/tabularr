@@ -267,6 +267,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
         self::assertStringContainsString('<span class="pm-seasons__pick-name">TMDB <bdi>' . $hebrew . '</bdi></span>', $html);
+        self::assertStringContainsString('data-tooltip="Shows what TMDB ' . $hebrew . ' would do"', $html, 'A name cut with an ellipsis is whole in its tooltip.');
+        self::assertMatchesRegularExpression('~<span class="pm-seasons__name-line">\s*<button[^>]*pm-seasons__pick--card[^>]*>.*?</button>\s*<small[^>]*>Closest</small> <small class="pm-seasons__tag" data-season-tag></small></span>~s', $html, 'The name and its tags stand on one line together.');
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
         self::assertMatchesRegularExpression('/\.pm-seasons__pick-name > bdi \{[^}]*text-overflow: ellipsis;/', $css, 'The own name ends in an ellipsis in its own direction.');
     }
@@ -419,7 +421,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The order of TMDB or TVDB with the most files at the same episode number\. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show\.">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The order of TMDB or TVDB with the most files at the same episode number\. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show\.">Closest</small> <small class="pm-seasons__tag" data-season-tag></small></span>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');

@@ -48,3 +48,33 @@ describe("an episode order's name in a way out on Episode Matching", () => {
         expect(name["overflow-wrap"]).toBe("anywhere");
     });
 });
+
+/**
+ * EPISODE-MATCHING-WRONG-FILE-DIALOG item 4: the name column of a season table with columns, on a
+ * card and on a series' Order tab, is as wide as an order's name of about 30 characters with its
+ * Closest tag, rather than a fixed 22rem that left a wide gap before Used By. A longer name ends in
+ * an ellipsis on its one line, and the Closest tag and the comparison picker's tag stay whole
+ * beside it.
+ */
+describe("the name column of an Episode Matching season table", () => {
+    it("is as wide as a name of about 30 characters with its Closest tag", () => {
+        const name = declared(".pm-seasons--orders .pm-seasons__name");
+
+        expect(name.width).toBe("calc(30ch + 4.5rem)");
+        expect(name["min-width"]).toBe(name.width);
+        expect(name["max-width"]).toBe(name.width);
+        expect(name["white-space"]).toBe("nowrap");
+    });
+
+    it("cuts a longer name with an ellipsis on its one line and keeps the tags whole", () => {
+        const line = declared(".pm-seasons__name-line");
+        const label = declared(".pm-seasons__name-line > .pm-seasons__label");
+        const tag = declared(".pm-seasons__name-line > small");
+
+        expect(line.display).toBe("flex");
+        expect(line["min-width"]).toBe("0");
+        expect(label["min-width"]).toBe("0");
+        expect(label["text-overflow"]).toBe("ellipsis");
+        expect(tag.flex).toBe("none");
+    });
+});
