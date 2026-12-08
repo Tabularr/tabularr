@@ -159,13 +159,7 @@ class Bootstrap
      */
     public function initialize(array $customConfig = [], ?string $configJsonPath = null): Config
     {
-        if ($this->isInitialized && !$this->clearedWrongTooNewState()) {
-            // A started worker asks again at each request, because the main checkout may have
-            // brought the shared database copy past this code since the start.
-            if ($this->sharedCopyWatch !== null && $this->container !== null) {
-                $this->sharedCopyRefusal = $this->sharedCopyWatch->refusal($this->resolve($this->container, SharedCopyGuard::class));
-            }
-
+        if ($this->isInitialized && !$this->clearedWrongTooNewState() && !$this->sharedCopyFellBehind()) {
             return $this->config ?? throw new \LogicException('Config not available after initialization.');
         }
 
@@ -901,6 +895,41 @@ class Bootstrap
             $state->markTooNew($schema, SchemaMigrator::SCHEMA_VERSION)->log($this->resolve($container, ResultHandler::class), __METHOD__);
             $this->reportRefusedDatabase($container, SchemaMigrator::newerSchemaRefusal($schema, $mainPath));
         }
+
+        return true;
+    }
+
+    /**
+     * Asks the shared database copy's watch again at a started worker's request, and says whether
+     * this process's start must run again because the copy is older than this code.
+     *
+     * A worker starts once, so the copy on a data root that holds the shared-copy marker can change
+     * under it: the main checkout can bring it past a worktree's code, which the watch then holds,
+     * and a person can swap in an older copy. The start then runs again, as it does after
+     * {@see clearedWrongTooNewState()}, with every connection reopened, so the copy is brought up
+     * the way the worker's own start would bring it up, and a worktree's code only when develop has
+     * every one of its steps. A root without the marker has no watch, so an install pays nothing.
+     */
+    private function sharedCopyFellBehind(): bool
+    {
+        if ($this->sharedCopyWatch === null || $this->container === null) {
+            return false;
+        }
+        $this->sharedCopyRefusal = $this->sharedCopyWatch->refusal($this->resolve($this->container, SharedCopyGuard::class));
+        if ($this->sharedCopyRefusal !== null || !$this->sharedCopyWatch->isBehind()) {
+            return false;
+        }
+
+        // Notice, because a copy swapped in on a development machine's shared root is no fault.
+        $this->resolve($this->container, LoggerInterface::class)->notice(sprintf(
+            'The database copy is at an older schema than this code\'s v%d, as a copy swapped in while Tabularr runs can be, so Tabularr brings it up before it serves it: %s',
+            SchemaMigrator::SCHEMA_VERSION,
+            $this->config === null ? '' : self::databasePaths($this->config)[0],
+        ), LogCategory::forClass(self::class));
+        $this->isInitialized = false;
+        $this->resolve($this->container, DatabaseEpoch::class)->bump()
+            ->log($this->resolve($this->container, ResultHandler::class), __METHOD__);
+        $this->resolve($this->container, ReplaceableDatabase::class)->reopenIfReplaced();
 
         return true;
     }

@@ -84,12 +84,15 @@ final readonly class SharedCopyGuard
     }
 
     /**
-     * The watch a started worker asks at each request, or null when the code is not held on
-     * `$dataRoot`, so an install never pays for one.
+     * The watch a started worker asks at each request, or null when `$dataRoot` holds no marker, so
+     * an install never pays for one. The checkout the marker names gets a watch too, which only
+     * reads the copy's schemas, so its worker brings up an older copy a person swaps in.
      */
     public function watch(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?SharedCopyWatch
     {
-        return self::holds($dataRoot, $codeRoot) ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath) : null;
+        return self::referenceCheckout($dataRoot) !== null
+            ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath, self::holds($dataRoot, $codeRoot))
+            : null;
     }
 
     /**

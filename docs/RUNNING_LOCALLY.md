@@ -195,6 +195,7 @@ echo '{"reference_checkout": "<main>"}' > "<main>/data/shared-copy.json"
 | A copy newer than the worktree's code | It does not start, and it names both schemas. Merging develop is the fix. |
 | `TABULARR_DB_PATH` names another database at another schema | It does not start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
 | The main checkout brings the copy past the code of a preview that is running | The next request answers 503 with the page that says why. |
+| An older copy is swapped in while a worker preview runs | The next request starts the worker again, which brings the copy up as its own start would, when every step is develop's. |
 | A merge changes the worktree's steps while its preview runs | The next start compares them again. A `php -S` preview starts again at every request, and a worker preview restarts when a file changes. |
 
 "It does not start" looks different at each entry point. The preview tool refuses before it starts
@@ -206,7 +207,10 @@ retention. A worker preview, `tabularr-worker`, reads the copy's two schema vers
 request and compares the steps again only when those or the step files' modification times change,
 so it costs one read-only open of each database file per request. The main checkout's own previews
 and scripts, and `tabularr-master`, which serves the main checkout's code, are not held, because
-the copy is theirs. Never update, restore, or prune the shared copy or its backups by hand from a
+the copy is theirs. Their worker reads the two versions at every request too, so when a person
+swaps in an older copy while it runs, the next request starts the worker again and brings the copy
+up with every step, with the backup before the update, rather than serve it at an older schema
+until a restart. Never update, restore, or prune the shared copy or its backups by hand from a
 worktree.
 
 A worktree with a step develop does not have runs on a private data root that holds its own copy:

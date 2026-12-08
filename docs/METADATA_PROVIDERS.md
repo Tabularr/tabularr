@@ -1365,10 +1365,13 @@ own. Only the Aired row keeps names and dates.
   `mediaserver_titles.remote_episode_orders_json` with TMDB's ID for each. A show Plex has not
   refreshed lists none of TMDB's. `episode_order_read_at` says when Tabularr last read the order
   Plex shows the show in, written apart from the row's values so a sync that reads the same order
-  journals no change. Compare Episodes names that time and asks Plex nothing when it opens, and
-  Set in Plex reads the show from Plex when it is pressed, never from a kept read, and keeps what
-  it read through `MediaServerTitleRepository::recordShownOrder()`, so an order changed in Plex
-  itself never keeps Set in Plex off. Nothing sets an order on a media server.
+  journals no change. Compare Episodes asks no media server anything when it opens: its footer
+  offers the Set of each media server that holds the show, from the panels of the show's Episode
+  Matching card (`EpisodeCompareServer`), so it offers Set in Plex, Set in Jellyfin, and Set in Emby
+  in the card's states, and each opens Set Episode Order in Media Servers on its server, which
+  reads the show again where the server says it changed. A Set from `/ui/title/{id}/set-episode-order/direct`
+  keeps what it read through `MediaServerTitleRepository::recordShownOrder()`. Nothing sets an
+  order on a media server.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 
