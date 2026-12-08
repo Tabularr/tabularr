@@ -44,7 +44,7 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
 class MetadataProviderEpisodeRepository
 {
     /** Owes the title's episode map a rebuild, which counts its files in the order again. */
-    public const string MAP_RESET = 'episodes_fit = NULL, episodes_at_number = NULL, episodes_at_another = NULL, '
+    public const string MAP_RESET = 'episodes_fit = NULL, episodes_at_number = NULL, episodes_at_another = NULL, episodes_at_special = NULL, '
         . 'episodes_without_match = NULL, episodes_to_review = NULL, newest_episode_fits = NULL, episode_map_key = NULL';
 
     /** What the stored episodes were asked with, cleared with them. */

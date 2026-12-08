@@ -25,6 +25,7 @@ final readonly class EpisodeMapWrite
         public int $withoutMatch,
         public int $toReview,
         public ?bool $newestFits = null,
+        public int $atSpecial = 0,
     ) {}
 
     /** Whether every file outside the specials is the episode of its own number. */

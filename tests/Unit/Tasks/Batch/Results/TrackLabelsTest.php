@@ -42,6 +42,19 @@ final class TrackLabelsTest extends TestCase
         ], (new TrackLabels(new LanguageUtils()))->withDurations($record));
     }
 
+    /** Each kind on its own keeps the number it has among every track of that kind. */
+    public function testEachKindOnItsOwnNamesOnlyItsTracks(): void
+    {
+        $record = new MediaInfoRecord(
+            audioTracks: [new MediaInfoAudio(duration: 60.0, language: 'eng'), new MediaInfoAudio()],
+            textTracks: [new MediaInfoText(duration: 85.0, language: 'fr')],
+        );
+        $labels = new TrackLabels(new LanguageUtils());
+
+        self::assertSame([['Audio 1 (English)', 60.0], ['Audio 2', null]], $labels->audioWithDurations($record));
+        self::assertSame([['Subtitle 1 (French)', 85.0]], $labels->subtitlesWithDurations($record));
+    }
+
     public function testAFileWithNoAudioOrSubtitleTracksHasNoLabels(): void
     {
         self::assertSame([], (new TrackLabels(new LanguageUtils()))->withDurations(new MediaInfoRecord()));

@@ -84,7 +84,7 @@ what MediaInfo does not store, or asks a media manager, and each one appears in 
 | `find-abnormal-episode-bitrate` | Visible | Compares bitrate with the season mean and records bitrate deviations. |
 | `find-abnormal-episode-duration` | Visible | Computes a trimmed mean and duration deviations. |
 | `find-mixed-*` | Visible | Computes group comparisons and custom result columns. |
-| `find-tracks-longer-than-video` | Visible | Compares each audio and subtitle track's duration with the longest video track and records the longest overrun. |
+| `find-tracks-longer-than-video` | Visible | Compares the duration of each audio track, each subtitle track, or both, as Tracks to Compare chooses, with the longest video track and records the longest overrun. |
 | `find-audio-start-offsets`, `find-video-start-offsets` | Visible | Reads start timestamps directly from container metadata. |
 | `find-untracked-episode-files` | Visible | Compares filesystem files with Sonarr's records. |
 | `find-upgradable-format-score` | Visible | Queries media-manager profiles and calculates upgrade scores. |

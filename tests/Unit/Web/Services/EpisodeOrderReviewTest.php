@@ -741,11 +741,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
+        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1, episodes_at_special = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
 
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
         self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
         self::assertSame(['alternate:g1', 'aired:', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $row->lines));
+        self::assertSame('1 at another number, which is a special', $row->lines[2]->elsewhere(), 'The stored count of TVDB specials reaches the card.');
         self::assertSame('g1', $row->best()?->label);
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
@@ -1050,6 +1051,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $compared['held'],
             'The episode a sure match holds wrongly is offered too.',
         );
+        self::assertSame('The Amber Gate', $compared['rows'][0]->name, "A file goes by Sonarr's name.");
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Sonarr Differs\"]' WHERE media_entry_id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - [WEBDL-1080p] - The Salt Road -GROUP.mkv' WHERE id = 1101");
+        $row = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0];
+        self::assertSame(['The Salt Road', ''], [$row->name, $row->date], "Where the file's own name names another episode than Sonarr's, the file goes by its own name.");
     }
 
     /**
@@ -1111,7 +1118,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             self::assertEquals($rows, $parts, $value);
             self::assertSame($sentence, $line->sentence());
         };
-        $agree('aired:', '1 of 3 at the same episode number');
+        $agree('aired:', '1 of 3 at the same episode number, 1 at another number');
         $agree('alternate:g1', '2 of 3 at the same episode number');
         self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()), 'The best fit of now comes first.');
         self::assertTrue($this->review()->linesFor(1)->getValue()[0]->best);
@@ -1131,7 +1138,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
 
-        self::assertSame('1 of 3 at the same episode number', $compared['lines'][0]->sentence());
+        self::assertSame('1 of 3 at the same episode number, 1 at another number', $compared['lines'][0]->sentence());
     }
 
     /** A provider that holds no episodes any longer leaves no match, so its orders hold no count of one. */

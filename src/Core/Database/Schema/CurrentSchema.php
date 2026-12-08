@@ -1539,6 +1539,10 @@ final class CurrentSchema
         }
         // When Tabularr last read the episode order each show is in. See V309EpisodeOrderReadAt.
         $this->ddl->addColumnIfMissing('mediaserver_titles', 'episode_order_read_at', self::MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT);
+        // How many of the files at another number are specials in each order. See V311EpisodeTitleMatches.
+        foreach (self::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
+            $this->ddl->addColumnIfMissing($table, $column, 'INTEGER');
+        }
     }
 
     /**
@@ -3112,6 +3116,17 @@ SQL;
      * order the server shows the show in, as a UTC date and time, null where it has not read it.
      */
     public const string MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT = 'TEXT';
+
+    /**
+     * The column of each table that keeps how many of an order's files at another number are
+     * episodes the order lists only among its specials, null while the order is not counted.
+     *
+     * @var array<string, string>
+     */
+    public const array EPISODE_ORDER_SPECIALS_COLUMNS = [
+        'metadataprovider_titles'         => 'episodes_at_special',
+        'metadataprovider_episode_orders' => 'at_special',
+    ];
 
     /**
      * The MediaInfo fields common enough to leave `misc_json` for a column of their own, by

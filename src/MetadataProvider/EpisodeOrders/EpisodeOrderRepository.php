@@ -33,7 +33,7 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
 class EpisodeOrderRepository
 {
     private const string COLUMNS = 'o.id, o.media_title_id, o.connection_id, o.service, o.episode_order, o.order_id, o.name, o.seasons_json,
-                    o.at_number, o.at_another, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
+                    o.at_number, o.at_another, o.at_special, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
 
     /**
      * The start of the condition that a media server in use lists the order for the series, as
@@ -215,7 +215,7 @@ class EpisodeOrderRepository
                     'INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, fetched_at, created_at, updated_at)
                      VALUES (:media_title_id, :connection_id, :service, :episode_order, :order_id, :name, :members, :seasons, :now, :now, :now)
                      ON CONFLICT (media_title_id, connection_id, episode_order, order_id) DO UPDATE SET name = excluded.name, members_json = excluded.members_json,
-                        seasons_json = excluded.seasons_json, at_number = NULL, at_another = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL,
+                        seasons_json = excluded.seasons_json, at_number = NULL, at_another = NULL, at_special = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL,
                         failure = NULL, failures = 0, next_try_at = NULL, fetched_at = excluded.fetched_at, updated_at = excluded.updated_at'
                         . ($recheck ? ' WHERE name IS NOT excluded.name OR members_json IS NOT excluded.members_json
                             OR seasons_json IS NOT excluded.seasons_json OR failure IS NOT NULL' : ''),
@@ -345,11 +345,12 @@ class EpisodeOrderRepository
         $written = $this->transactions->runImmediate(function () use ($scores, &$failure): int|false {
             foreach ($scores as ['order' => $order, 'score' => $score]) {
                 $saved = $this->runner->execute(
-                    'UPDATE metadataprovider_episode_orders SET at_number = :same, at_another = :other, needs_review = :review,
+                    'UPDATE metadataprovider_episode_orders SET at_number = :same, at_another = :other, at_special = :specials, needs_review = :review,
                             without_match = :missing, newest_fits = :newest_fits, score_key = :score_key WHERE id = :id',
                     [
                         ':same'        => [$score->same, SQLITE3_INTEGER],
                         ':other'       => [$score->other, SQLITE3_INTEGER],
+                        ':specials'    => [$score->specials, SQLITE3_INTEGER],
                         ':review'      => [$score->review, SQLITE3_INTEGER],
                         ':missing'     => [$score->missing, SQLITE3_INTEGER],
                         ':newest_fits' => $score->newestFits === null ? [null, SQLITE3_NULL] : [$score->newestFits ? 1 : 0, SQLITE3_INTEGER],

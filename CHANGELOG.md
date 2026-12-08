@@ -33,6 +33,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
+  Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
+  subtitle track never lists a file, and with Subtitles, a long audio track never does, and the
+  library search, the per-file check, and the No duration to check tags all follow the choice.
+  Audio and Subtitles is the default, so a schedule, a trigger, or a preset that does not set
+  the option lists the same files as before.
+
 - **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
   Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
   series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
@@ -357,6 +364,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — The name column of an Episode Matching card's season table is as wide as a name of about
   30 characters with its Closest tag.** A longer order name ends in an ellipsis and shows in full
   when you point at it, and the tag beside it always shows whole.
+- **Tasks — Find Tracks Longer Than Video names the kind of track it compared.** A file listed
+  as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
+  or "Every audio and subtitle track" when the run compares both, rather than "Every track".
+
 - **UI — Live updates patch more of the page in place.** The notice that the first library scan
   runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
   library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
@@ -1720,6 +1731,32 @@ All notable changes to this project are documented here. The format follows
 - **UI — Plex's panel on an Episode Matching card offers Refresh in Plex.** Where Plex has not
   listed TMDB's orders for the series yet, the panel asks Plex to refresh the series itself, and
   says what to do in Plex only where Tabularr cannot ask.
+- **Library — A file's own episode title decides which episode it holds.** Where a file's name
+  names one of the provider's episodes, by the same name or one very like it, such as "The End"
+  for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
+  Emby put it on the episode at its number. Baywatch (1989) was under Episode: No Match because its
+  files follow the DVD order: the file named "Panic at Malibu Pier" is now the special it names,
+  and "In Deep" through "The End" are season 1's first 21 episodes, on TVDB and TMDB alike. The
+  episode's name, date, and plot in Tabularr then come from the provider rather than from a media
+  server that shows the episode at the file's number. A title that names another episode by chance,
+  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number,
+  and so does a title that is Sonarr's name for the episode at that number, such as Food Wars' "The
+  New Totsuki Elite Ten", which TMDB names otherwise. "AP vs. Disastro II" is the second of its name,
+  not "AP vs Disastro".
+- **Library — A file whose title names an episode elsewhere is matched to it.** A file whose title
+  names an episode in another season, a special, or a season numbered by year is matched to that
+  episode where its own number names none, as in Pokémon, Horizon, and Jersey Shore: Family
+  Vacation, and two files that hold the two halves of one episode are both matched to it, as
+  Survivor's season 33 finale is, even with no "(1)" and "(2)" in their names. A title such as
+  "Episode 5" names nothing.
+- **Library — Episode Matching follows the new matches after the update, with nothing to start.**
+  Each series is matched again by the daily Prune History and Logs task, or sooner by the next
+  library scan, so every series' orders count its files again and it moves to the group those
+  counts give. An order's sentence in Compare Episodes, and Tabularr's panel on a series' card,
+  say how many files are at another number and how many of those are specials. A media server
+  that shows a file as the episode at its number while the file's title names another is counted
+  as showing it wrong, and so is one that shows a second copy of an episode, which waits for
+  review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
 - **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
   tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
   focus moves to the next token's Revoke button.

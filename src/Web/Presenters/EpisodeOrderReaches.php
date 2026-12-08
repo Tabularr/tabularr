@@ -150,7 +150,7 @@ final class EpisodeOrderReaches
             return match ($user->state) {
                 EpisodeOrderUser::WAITING => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::WORKING, 'Tabularr fetches the episodes of this series in this order.'),
                 EpisodeOrderUser::FAILED  => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, $user->why, EpisodeOrderWayAction::UseOrder),
-                default                   => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::DONE, self::noCount($row->lines[$card], '') === null ? 'Tabularr numbers this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number.' : 'Tabularr numbers this series by this order.'),
+                default                   => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::DONE, self::noCount($row->lines[$card], '') === null ? 'Tabularr numbers this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number' . self::elsewhere($row->lines[$card]) . '.' : 'Tabularr numbers this series by this order.'),
             };
         }
         $no = self::noCount($row->lines[$card], 'what this order would do');
@@ -160,7 +160,15 @@ final class EpisodeOrderReaches
                 : new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, $no[0], $no[1]);
         }
 
-        return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, 'Tabularr would number this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number.', EpisodeOrderWayAction::UseOrder);
+        return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, 'Tabularr would number this series by this order, which has ' . self::atNumber($row->lines[$card]) . ' at the same episode number' . self::elsewhere($row->lines[$card]) . '.', EpisodeOrderWayAction::UseOrder);
+    }
+
+    /** The end of Tabularr's sentence that says how many files are at another number, and how many of those are specials, or '' when none is. */
+    private static function elsewhere(EpisodeOrderLine $line): string
+    {
+        $elsewhere = $line->elsewhere();
+
+        return $elsewhere === '' ? '' : ', and ' . $elsewhere;
     }
 
     /** How many of the files an order has at the same episode number, counted as the season table counts them, such as "7 of the 10 files" or "all 10 files". */

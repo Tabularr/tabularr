@@ -106,14 +106,22 @@ final class V284FetchTimesCountedWhenSetTest extends TestCase
         }
     }
 
-    /** @return list<string> The columns of `metadataprovider_titles`, generated ones included, with their types. */
+    /**
+     * The columns of `metadataprovider_titles`, generated ones included, with their types. A column
+     * a later step adds is left out, because the fresh database this test strips back to V283 has it
+     * before the columns the step adds again, where a database that migrates has it after them.
+     *
+     * @return list<string>
+     */
     private function titleColumns(): array
     {
-        $rows = $this->db->query("SELECT name || ' ' || type || ' ' || hidden AS c FROM pragma_table_xinfo('metadataprovider_titles') ORDER BY cid");
+        $rows = $this->db->query("SELECT name || ' ' || type || ' ' || hidden AS c, name FROM pragma_table_xinfo('metadataprovider_titles') ORDER BY cid");
         self::assertNotFalse($rows);
         $columns = [];
         while ($row = $rows->fetchArray(SQLITE3_ASSOC)) {
-            $columns[] = RowCast::string($row['c']);
+            if (RowCast::string($row['name']) !== CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS['metadataprovider_titles']) {
+                $columns[] = RowCast::string($row['c']);
+            }
         }
         $rows->finalize();
 
