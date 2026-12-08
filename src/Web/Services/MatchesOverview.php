@@ -200,11 +200,6 @@ class MatchesOverview implements SharedCountSource
     }
 
     /**
-     * The media server connections that are turned on, such as Plex, Jellyfin, and Emby, whether or
-     * not Tabularr has read their series yet. It reads the connections Tabularr keeps in memory, so it
-     * asks no server.
-     */
-    /**
      * Whether a Plex connection is turned on, read or not, which the overview's line about moving
      * Plex libraries needs. Plex is the media server whose shows follow the order set on them rather
      * than the numbers of their files, so its type is the one {@see MediaServerShowOrdersRegistry}
@@ -217,6 +212,11 @@ class MatchesOverview implements SharedCountSource
         return array_any($this->connections->getEnabledConnections(), static fn(Connection $connection): bool => in_array($connection->type, $types, true));
     }
 
+    /**
+     * How many media server connections are turned on, such as Plex, Jellyfin, and Emby, whether or
+     * not Tabularr has read their series yet. It reads the connections Tabularr keeps in memory, so it
+     * asks no server.
+     */
     private function serversConnected(): int
     {
         return count(array_filter(
@@ -228,7 +228,7 @@ class MatchesOverview implements SharedCountSource
     /**
      * Whether Episodes is on, how many series each of its groups holds, and the counts of
      * Media Server Matching, all from one read of the stored groups. Without what was set, the
-     * groups leave out Set in Tabularr and Set in Plex, which the top bar never counts.
+     * groups leave out Set by You and Set in Media Servers, which the top bar never counts.
      *
      * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
      */
