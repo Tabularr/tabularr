@@ -750,9 +750,10 @@ class EpisodeOrderReview
      * the series' Episode Matching card shows for that server on the order compared, so Compare
      * Episodes offers Set in Plex, Set in Jellyfin, and Set in Emby as the card does, with the
      * card's states. `$dates` words the dates those panels name, such as the day Plex stopped
-     * offering TVDB's orders.
+     * offering TVDB's orders. `usedBy` holds the apps that use the order compared, as the card's
+     * Used By column shows them on that order's row, so the order's box carries their icons.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, servers: list<EpisodeCompareServer>, usedBy: list<EpisodeOrderUser>}>
      */
     public function compare(int $titleId, string $service, string $value, ?DateFormatter $dates = null): Result
     {
