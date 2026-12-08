@@ -1348,8 +1348,7 @@
             "field": "original_language",
             "operator": "eq",
             "values": [
-              "Norwegian Bokmål",
-              "Norwegian Bokmal"
+              "Norwegian Bokmål"
             ],
             "connector": "and",
             "enabled": true
