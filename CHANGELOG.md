@@ -1639,7 +1639,10 @@ All notable changes to this project are documented here. The format follows
   and "In Deep" through "The End" are season 1's first 21 episodes, on TVDB and TMDB alike. The
   episode's name, date, and plot in Tabularr then come from the provider rather than from a media
   server that shows the episode at the file's number. A title that names another episode by chance,
-  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number.
+  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number,
+  and so does a title that is Sonarr's name for the episode at that number, such as Food Wars' "The
+  New Totsuki Elite Ten", which TMDB names otherwise. "AP vs. Disastro II" is the second of its name,
+  not "AP vs Disastro".
 - **Library — A file whose title names an episode elsewhere is matched to it.** A file whose title
   names an episode in another season, a special, or a season numbered by year is matched to that
   episode where its own number names none, as in Pokémon, Horizon, and Jersey Shore: Family
