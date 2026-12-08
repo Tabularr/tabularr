@@ -36,7 +36,11 @@ final readonly class DatabaseFileInspector
     /** SQLite's open flag for a `file:` name with parameters, which PHP has no constant for. */
     private const int SQLITE_OPEN_URI = 0x40;
 
-    public function __construct(private LoggerInterface $logger) {}
+    /**
+     * @param LoggerInterface|null $logger null for a tool that reads a database before the app
+     *                                     starts, such as `tools/preview-server.php`, which has no log
+     */
+    public function __construct(private ?LoggerInterface $logger) {}
 
     public function inspect(string $path): DatabaseFileInspection
     {
@@ -71,7 +75,7 @@ final readonly class DatabaseFileInspector
         try {
             $db = new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI);
         } catch (\Exception $e) {
-            $this->logger->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger?->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }
@@ -123,7 +127,7 @@ final readonly class DatabaseFileInspector
                 ? new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI)
                 : new SqliteConnection($path, SQLITE3_OPEN_READONLY);
         } catch (\Exception $e) {
-            $this->logger->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger?->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return new DatabaseFileInspection($path, DatabaseFileState::Unopenable, self::withoutPrefix($e->getMessage()));
         }

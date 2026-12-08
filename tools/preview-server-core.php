@@ -6,7 +6,9 @@ use App\Config\AppDataRoot;
 use App\Config\Writing\ConfigJsonStore;
 use App\Core\Http\StandInServices;
 use App\Core\Platform\HostPlatform;
+use App\Core\Database\MainDatabase;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Utils\Json;
 
 /**
  * The rules behind `tools/preview-server.php`, kept free of side effects so that
@@ -22,6 +24,12 @@ use App\Core\Process\ProcessSwitch;
  */
 final class PreviewServer
 {
+    /**
+     * The branches whose schema steps a worktree's preview on the main checkout's data root may
+     * apply to the shared database copy, of which the first that exists counts.
+     */
+    public const array TRUNKS = ['develop', 'master'];
+
     /** The placeholder in a command argument that stands for the main checkout. */
     public const string MAIN_PLACEHOLDER = '{main}';
 
@@ -202,12 +210,116 @@ final class PreviewServer
         if (trim($env) !== '') {
             return false;
         }
+
+        return !self::samePath($appRoot, $mainCheckout, $caseInsensitive);
+    }
+
+    /**
+     * The checkout whose code the command serves: the main checkout when an argument names
+     * {@see MAIN_PLACEHOLDER}, as `tabularr-master` does, and this checkout otherwise.
+     *
+     * @param list<string> $command
+     */
+    public static function codeRoot(array $command, string $appRoot, string $mainCheckout): string
+    {
+        foreach ($command as $argument) {
+            if (str_contains($argument, self::MAIN_PLACEHOLDER)) {
+                return $mainCheckout;
+            }
+        }
+
+        return $appRoot;
+    }
+
+    /**
+     * Whether the preview serves a worktree's code on the main checkout's own data root, whose
+     * database copy only the schema steps the trunk has may update.
+     */
+    public static function borrowsMainRoot(string $dataRoot, string $codeRoot, string $mainCheckout, HostPlatform $platform, string $home, bool $caseInsensitive): bool
+    {
+        return !self::samePath($codeRoot, $mainCheckout, $caseInsensitive)
+            && self::samePath($dataRoot, AppDataRoot::defaultRootFor($platform, $mainCheckout, $home), $caseInsensitive);
+    }
+
+    /**
+     * The main database file a data root opens: `TABULARR_DB_PATH` when set, else `tabularr.db` in
+     * the `db_dir` its config.json names, else in `<data root>/databases`, as `Config::getDbDir()`
+     * resolves it once the app runs.
+     */
+    public static function databasePath(string $dataRoot, string $configJson, string $envPath): string
+    {
+        if (trim($envPath) !== '') {
+            return trim($envPath);
+        }
+        $document = Json::decodeValue(Json::withoutBom($configJson), $jsonError);
+        $global = is_array($document) && is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
+        $directory = is_string($global['db_dir'] ?? null) ? trim($global['db_dir']) : '';
+
+        return rtrim($directory !== '' ? $directory : rtrim($dataRoot, '/\\') . '/databases', '/\\') . '/' . MainDatabase::DEFAULT_FILE_NAME;
+    }
+
+    /**
+     * Each file's blob, by its path, from the lines `git ls-tree -r <branch> -- <folder>` prints.
+     *
+     * @return array<string, string>
+     */
+    public static function treeBlobs(string $lsTree): array
+    {
+        $blobs = [];
+        foreach (preg_split('/\R/', $lsTree) ?: [] as $line) {
+            if (preg_match('/^\d+ blob ([0-9a-f]+)\t(.+)$/', $line, $match) === 1) {
+                $blobs[$match[2]] = $match[1];
+            }
+        }
+
+        return $blobs;
+    }
+
+    /**
+     * `$file` relative to `$root`, with forward slashes as git writes it, or null when the file
+     * lies outside the root.
+     */
+    public static function relativeTo(string $root, string $file, bool $caseInsensitive): ?string
+    {
+        $root = rtrim(str_replace('\\', '/', $root), '/') . '/';
+        $file = str_replace('\\', '/', $file);
+        $inside = $caseInsensitive ? stripos($file, $root) === 0 : str_starts_with($file, $root);
+
+        return $inside ? substr($file, strlen($root)) : null;
+    }
+
+    /**
+     * The schema steps whose file the trunk does not hold, or holds with other contents, by
+     * class name. Two branches can each hold a different step with one version number, so the
+     * file's contents decide, and not the number.
+     *
+     * @param array<string, string|null> $stepFiles each step's file relative to the checkout, by class name
+     * @param array<string, string> $trunkBlobs each file's blob on the trunk, by path
+     * @param array<string, string> $treeBlobs each step file's blob in this checkout, by path
+     * @return list<string>
+     */
+    public static function stepsTrunkLacks(array $stepFiles, array $trunkBlobs, array $treeBlobs): array
+    {
+        $lacking = [];
+        foreach ($stepFiles as $class => $path) {
+            $blob = $path === null ? null : ($treeBlobs[$path] ?? null);
+            if ($blob === null || ($trunkBlobs[$path] ?? null) !== $blob) {
+                $lacking[] = $class;
+            }
+        }
+
+        return $lacking;
+    }
+
+    /** Whether two paths name one folder, ignoring the separators and, where asked, the case. */
+    private static function samePath(string $first, string $second, bool $caseInsensitive): bool
+    {
         $normalize = static function (string $path) use ($caseInsensitive): string {
-            $path = rtrim(str_replace('\\', '/', $path), '/');
+            $path = rtrim(str_replace('\\', '/', trim($path)), '/');
             return $caseInsensitive ? strtolower($path) : $path;
         };
 
-        return $normalize($appRoot) !== $normalize($mainCheckout);
+        return $normalize($first) === $normalize($second);
     }
 
     /**

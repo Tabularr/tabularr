@@ -36,6 +36,7 @@ final class PageHeadsKeepToastsClearTest extends TestCase
         'pages/migration.php',
         'pages/no-account.php',
         'pages/restore-offer.php',
+        'pages/shared-copy-held.php',
         'pages/startup-failed.php',
     ];
 

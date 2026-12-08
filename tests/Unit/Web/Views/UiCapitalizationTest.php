@@ -142,6 +142,9 @@ final class UiCapitalizationTest extends TestCase
             'src/Web/Views/pages/disk-full.php' => [
                 "The disk that holds X 's data is full" => $message,
             ],
+            'src/Web/Views/pages/shared-copy-held.php' => [
+                'This preview leaves the shared database copy alone' => $message,
+            ],
             'src/Web/Views/pages/restore-offer.php' => [
                 'I understand that everything X recorded since this backup is lost.' => 'The checkbox is a sentence the person agrees to before the restore.',
             ],
