@@ -1934,7 +1934,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $missing = $this->createTemporaryDirectory('retry-not-there') . '/retry-not-there';
         $this->libraryRepo->method('listPathStrings')
             ->willReturn(Result::successWithArray([$missing]));
-        $this->rootGuard->recordProbe($missing, 2_301.0);
+        $this->rootGuard->recordChildProbe($missing, 2_301.0);
 
         $skipped = $this->controller->pathReachability($this->mockRequest([]))->getBody();
         self::assertStringContainsString('1&nbsp;library path was not checked', $skipped);
@@ -1953,7 +1953,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $missing = $this->createTemporaryDirectory('already-marked') . '/already-marked';
         $this->libraryRepo->method('listPathStrings')
             ->willReturn(Result::successWithArray([$missing]));
-        $this->rootGuard->recordProbe($missing, 2_301.0);
+        $this->rootGuard->recordChildProbe($missing, 2_301.0);
 
         $body = $this->controller->pathReachability($this->mockRequest([]))->getBody();
 
@@ -1973,7 +1973,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $second = $root . '/second-not-there';
         $this->libraryRepo->method('listPathStrings')
             ->willReturn(Result::successWithArray([$first, $second]));
-        $this->rootGuard->answerSlowlyFor($first);
+        $this->rootGuard->stopAnsweringFor($first);
 
         $body = $this->controller->pathReachability($this->mockRequest([]))->getBody();
 
@@ -2009,7 +2009,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $missing = $this->createTemporaryDirectory('no-extra-probes') . '/no-extra-probes';
         $this->libraryRepo->method('listPathStrings')
             ->willReturn(Result::successWithArray([$missing]));
-        $this->rootGuard->recordProbe($missing, 2_301.0);
+        $this->rootGuard->recordChildProbe($missing, 2_301.0);
         $probesAfterMarking = $this->rootGuard->probes;
 
         $this->controller->pathReachability($this->mockRequest([]));
@@ -2024,7 +2024,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $present = $this->createTemporaryDirectory('recovered');
         $this->libraryRepo->method('listPathStrings')
             ->willReturn(Result::successWithArray([$present]));
-        $this->rootGuard->recordProbe($present, 2_301.0);
+        $this->rootGuard->recordChildProbe($present, 2_301.0);
 
         self::assertStringContainsString(
             'was not checked',

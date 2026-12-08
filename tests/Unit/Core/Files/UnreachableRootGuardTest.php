@@ -210,10 +210,58 @@ final class UnreachableRootGuardTest extends TestCase
         self::assertTrue($guard->shouldProbe('//nas/media/b.mkv'));
     }
 
+    /**
+     * A disk that answered is busy, not silent. On a server whose library pool was busy with a
+     * scan and three subtitle tasks, one stat took 311 ms, and the mark that followed refused every
+     * file of the library to Edit Subtitles and to playback for five minutes.
+     *
+     * @return list<array{string}>
+     */
+    public static function slowlyAnsweredPaths(): array
+    {
+        return [['/media/media/Movies/Dark of the Sun (1968)/a.en.sdh.srt'], ['//nas/media/Movies/a.en.sdh.srt']];
+    }
+
+    #[DataProvider('slowlyAnsweredPaths')]
+    public function testARootThatAnsweredSlowlyIsNotMarked(string $path): void
+    {
+        $logger = new SpyLogger();
+        $guard = $this->guard($logger);
+        $guard->recordProbe($path, 311.0);
+
+        self::assertTrue($guard->shouldProbe(dirname($path) . '/b.mkv'));
+        self::assertFalse($guard->isMarked($path));
+        self::assertSame([], $guard->markedRoots());
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+    }
+
+    /** The disk's own answers, asked in this process, each taking 311 ms, mark nothing either. */
+    public function testALocalDiskThatAnswersEachQuestionSlowlyKeepsAnswering(): void
+    {
+        $folder = $this->createTemporaryDirectory('tabularr-guard-busy');
+        file_put_contents($folder . '/a.srt', 'abc');
+        $clock = new class implements \App\Core\Utils\MonotonicClock {
+            private float $now = 1_000.0;
+
+            public function now(): float
+            {
+                return $this->now += 0.311;
+            }
+        };
+        $logger = new SpyLogger();
+        $guard = new UnreachableRootGuard($logger, $clock, $this->disk, $this->noMountTable(), null, static fn(): int => 3);
+
+        for ($request = 0; $request < 3; $request++) {
+            self::assertSame([0 => true, 1 => true], $guard->ask([[DiskOps::IS_FILE, $folder . '/a.srt'], [DiskOps::READABLE, $folder . '/a.srt']]));
+        }
+        self::assertSame([], $guard->markedRoots());
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+    }
+
     public function testASlowProbeSkipsEveryOtherPathOnTheSameRoot(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         self::assertFalse($guard->shouldProbe('//nas/media/b.mkv'));
         self::assertFalse($guard->shouldProbe('//nas/media/deep/c.mkv'));
@@ -222,11 +270,12 @@ final class UnreachableRootGuardTest extends TestCase
     public function testAnExplicitRetryBypassesTheCooldownOnce(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         $guard->retryNow(['//nas/media/library']);
 
         self::assertTrue($guard->shouldProbe('//nas/media/library'));
+        $guard->recordChildProbe('//nas/media/library', 2_301.0);
         self::assertFalse(
             $guard->shouldProbe('//nas/media/another-library'),
             'The bypass is one probe for the root, not a permanent removal of its bound.',
@@ -253,7 +302,7 @@ final class UnreachableRootGuardTest extends TestCase
     {
         $guard = $this->guard();
         $guard->recordProbe('F:/Youtube/a.mkv', 0.2);
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         self::assertTrue($guard->shouldProbe('F:/Youtube/b.mkv'));
         self::assertFalse($guard->shouldProbe('//nas/media/b.mkv'));
@@ -261,14 +310,14 @@ final class UnreachableRootGuardTest extends TestCase
 
     /**
      * The exemption is the last answer rather than a permanent grant. A share that was up
-     * when the page loaded and is unplugged afterwards would otherwise keep its bypass of
+     * when the page loaded and stops answering afterwards would otherwise keep its bypass of
      * the window budget and cost a timeout on every later row.
      */
-    public function testARootThatProvedFastLosesItsExemptionOnceItAnswersSlowly(): void
+    public function testARootThatProvedFastLosesItsExemptionOnceItStopsAnswering(): void
     {
         $guard = $this->guard();
         $guard->recordProbe('//nas/media/a.mkv', 1.0);
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         $this->clock->advance(SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS + 1);
         $guard->recordProbe('//other/share/a.mkv', SettingsRegistry::UNREACHABLE_ROOT_BUDGET_MS + 1);
@@ -301,7 +350,7 @@ final class UnreachableRootGuardTest extends TestCase
     public function testAMarkedRootIsProbedAgainOnceItsRetryWindowPasses(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('/srv/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('/srv/media/a.mkv', 2_301.0);
         self::assertFalse($guard->shouldProbe('/srv/media/b.mkv'));
 
         $this->clock->advance(SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS + 1);
@@ -520,8 +569,8 @@ final class UnreachableRootGuardTest extends TestCase
         $logger = new SpyLogger();
         $guard = $this->guard($logger);
 
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
-        $guard->recordProbe('//nas/media/b.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/b.mkv', 2_301.0);
 
         $warnings = $logger->messagesAt(LogLevel::Warning);
 
@@ -541,10 +590,10 @@ final class UnreachableRootGuardTest extends TestCase
         $logger = new SpyLogger();
         $guard = $this->guard($logger);
 
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $this->clock->advance(SettingsRegistry::UNREACHABLE_ROOT_RETRY_SECONDS + 1);
         self::assertTrue($guard->shouldProbe('//nas/media/a.mkv'));
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         self::assertCount(1, $logger->messagesAt(LogLevel::Warning));
         self::assertCount(1, $logger->messagesAt(LogLevel::Debug));
@@ -556,7 +605,7 @@ final class UnreachableRootGuardTest extends TestCase
         $logger = new SpyLogger();
         $guard = $this->guard($logger);
 
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $guard->recordProbe('//nas/media/a.mkv', 1.0);
         $guard->recordProbe('//nas/media/b.mkv', 1.0);
 
@@ -582,7 +631,7 @@ final class UnreachableRootGuardTest extends TestCase
     public function testASkippedDirectoryProbeAnswersNull(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         self::assertNull($guard->directoryExists('//nas/media/somewhere'));
     }
@@ -611,7 +660,7 @@ final class UnreachableRootGuardTest extends TestCase
     public function testASkippedFileProbeAnswersNull(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
 
         self::assertNull($guard->fileExists('//nas/media/b.mkv'));
     }
@@ -637,7 +686,7 @@ final class UnreachableRootGuardTest extends TestCase
     public function testASkippedProbeReportsNothing(): void
     {
         $guard = new RecordingUnreachableRootGuard(new SpyLogger(), $this->clock, $this->noMountTable());
-        $guard->recordProbe('//nas/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('//nas/media/a.mkv', 2_301.0);
         $guard->recorded = [];
 
         $guard->fileExists('//nas/media/b.mkv');
@@ -651,7 +700,7 @@ final class UnreachableRootGuardTest extends TestCase
         $guard = $this->guard();
         self::assertSame([], $guard->markedRoots());
 
-        $guard->recordProbe('/srv/media/a.mkv', 2_301.0);
+        $guard->recordChildProbe('/srv/media/a.mkv', 2_301.0);
         $guard->recordProbe('/data/a.mkv', 0.2);
 
         self::assertSame(['/srv'], array_keys($guard->markedRoots()));
@@ -880,11 +929,11 @@ final class UnreachableRootGuardTest extends TestCase
         self::assertFalse($watches[1]->ended);
     }
 
-    /** A share marked by a probe in this process gets a watch at the next question about it. */
+    /** A share marked by a question that got no answer gets a watch at the next question about it. */
     public function testAShareMarkedByAProbeIsWatchedFromTheNextQuestion(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media', 5_000.0);
+        $guard->recordChildProbe('//nas/media', 5_000.0);
 
         self::assertFalse($guard->shouldProbe('//nas/media/a.mkv'));
         self::assertSame(['//nas/media'], $this->disk->watched);
@@ -998,7 +1047,7 @@ final class UnreachableRootGuardTest extends TestCase
     public function testReadingTheMarksWatchesAShareMarkedFromOutside(): void
     {
         $guard = $this->guard();
-        $guard->recordProbe('//nas/media', 3_000.0);
+        $guard->recordChildProbe('//nas/media', 3_000.0);
 
         self::assertTrue($guard->isMarked('//nas/media/a.mkv'));
         self::assertSame(['//nas/media'], $this->disk->watched);

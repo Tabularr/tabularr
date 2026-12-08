@@ -538,6 +538,11 @@ to reach.
   200 stats took 13 to 28 s, and the old rule marked the share at every block, so the mark
   flapped and each flap held a request 3 s. Each wait counts from the request's question, so
   the time Windows takes to start the child on a busy computer is part of it.
+  A local disk is asked in the request's own process, and an answer from it marks nothing
+  however long it took, because a busy disk still serves its files. On 2026-12-08 a ZFS pool on
+  a server's own disks, busy with a library scan and three subtitle tasks, took 311 ms for one
+  stat, and the mark that answer used to set refused every file of the library to Edit
+  Subtitles and to playback for five minutes.
   A child that had not started within the 3 s leaves that page's answer out and marks nothing,
   because with three busy processes per core a Windows PHP start took a median 6 s on
   2026-11-12, and every such start marked a healthy share. The child that ran out of patience
