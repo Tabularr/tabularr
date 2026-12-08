@@ -751,7 +751,7 @@ class EpisodeOrderReview
      * shows. `plexReadAt` is when Tabularr last read the order Plex shows the series in, null
      * where it has not, which Compare Episodes says and never asks Plex for.
      *
-     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string, plexReadAt: string|null}>
+     * @return Result<array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, usedInTabularr: bool, wish: string, plexReadAt: string|null}>
      */
     public function compare(int $titleId, string $service, string $value): Result
     {
@@ -786,6 +786,9 @@ class EpisodeOrderReview
             'held'     => $held,
             'answered'  => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
             'setInPlex' => array_any($lines->getValue(), static fn(EpisodeOrderLine $one): bool => $one->offered !== ''),
+            // Each provider's line of the order its title row holds is in use, and Tabularr numbers
+            // the series by one provider's.
+            'usedInTabularr' => $line->inUse && ($line->service === $this->service(ExternalIdScheme::Tvdb)) === self::numberedByTvdb($row),
             'wish'      => $line->offered === EpisodeOrderLine::OFFERED ? $line->plexWish($line->service === $this->service(ExternalIdScheme::Tvdb) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb) : '',
             'plexReadAt' => RowCast::nullableString($row['episode_order_read_at'] ?? null),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

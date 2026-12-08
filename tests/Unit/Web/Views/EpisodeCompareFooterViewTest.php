@@ -97,7 +97,7 @@ final class EpisodeCompareFooterViewTest extends TestCase
     /** @return array<string, mixed> */
     private static function compared(EpisodeOrderLine $line, string $wish, bool $setInPlex, ?string $plexReadAt = null): array
     {
-        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'wish' => $wish, 'plexReadAt' => $plexReadAt];
+        return ['title' => 'Show', 'service' => 'tmdb', 'provider' => 'TMDB', 'value' => $line->value, 'lines' => [$line], 'rows' => [], 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'usedInTabularr' => $line->inUse, 'wish' => $wish, 'plexReadAt' => $plexReadAt];
     }
 
     private static function footer(EpisodeOrderLine $line, string $wish, bool $setInPlex = true, ?string $plexReadAt = null): string

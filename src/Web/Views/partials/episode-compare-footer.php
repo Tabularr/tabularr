@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
  * Beside a body drawn again for another order the footer replaces the one drawn before, out of band.
  *
  * @var int $titleId
- * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, setInPlex: bool, wish: string, plexReadAt?: string|null} $compared
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, setInPlex: bool, usedInTabularr: bool, wish: string, plexReadAt?: string|null} $compared
  * @var DateFormatter|null $dateFormatter
  * @var bool $footerOob Whether the footer replaces the one drawn before.
  * @var string $footerNotice What Set in Tabularr or its Undo did, or ''.
@@ -37,7 +37,7 @@ $footerFailed = (bool) ($footerFailed ?? false);
 $footerUndo = $footerUndo ?? null;
 $compareLine = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
 $plexReadAt = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter->dateAndTime($compared['plexReadAt'] ?? null) : null;
-$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['setInPlex'], $compared['wish'], $plexReadAt === null ? '' : 'on ' . $plexReadAt['date'] . ' at ' . $plexReadAt['time']);
+$footer = $compareLine === null ? null : EpisodeCompareFooter::of($compareLine, $compared['setInPlex'], $compared['wish'], $plexReadAt === null ? '' : 'on ' . $plexReadAt['date'] . ' at ' . $plexReadAt['time'], $compared['usedInTabularr']);
 $sentence = $footerNotice !== '' ? OrderNamedText::of($footerNotice) : OrderNamedText::joined($footer?->usedInTabularr === true ? $footer->tabularrText() : '', $footer?->plexSentenceText() ?? '');
 $orderVals = ['service' => $compared['service'], 'order' => $compared['value'], 'from' => 'compare'];
 ?>

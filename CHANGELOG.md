@@ -1740,6 +1740,12 @@ All notable changes to this project are documented here. The format follows
   stored a second time, because its episodes are stored already. A card offers Fetch Other Orders
   until its series' orders are fetched, and its note says why an order failed in every view.
 
+- **UI — Compare Episodes offers Set in Tabularr on the other provider's order.**
+  For a series Tabularr numbers by TMDB, Compare Episodes on TVDB's Aired order said Tabularr
+  numbered the series by it already and turned Set in Tabularr off, and the same for TMDB's order
+  of a series Tabularr numbers by TVDB. It now says so only for the order Tabularr numbers the
+  series by.
+
 - **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
   When the server matched two or more series folders to one show, it listed only one of them to
   Tabularr, so the others had episodes from the server but no series, and their Episode Matching

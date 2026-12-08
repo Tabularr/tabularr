@@ -1079,6 +1079,24 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Compare Episodes says Tabularr numbers the series by the order compared only for the order of
+     * the provider Tabularr numbers it by, because each provider's title row holds an order of its
+     * own, so TVDB's Aired order of a series Tabularr numbers by TMDB's still offers Set in Tabularr.
+     */
+    public function testCompareEpisodesSaysTabularrUsesOnlyTheOrderOfTheProviderItNumbersBy(): void
+    {
+        $this->series(1, fits: 1);
+        $this->tvdb(1, fits: 1);
+
+        $tmdb = $this->review()->compare(1, self::TMDB, 'aired:');
+        $tvdb = $this->review()->compare(1, 'thetvdb', 'aired:');
+
+        self::assertTrue($tmdb->isSuccess(), $tmdb->getMessage());
+        self::assertTrue($tvdb->isSuccess(), $tvdb->getMessage());
+        self::assertSame([true, false], [$tmdb->getValue()['usedInTabularr'], $tvdb->getValue()['usedInTabularr']]);
+    }
+
+    /**
      * Compare Episodes offers Set in Plex for a series whose Plex offers episode orders, and opens
      * it with the order compared where Plex lists that order (F331 item 1). A series no Plex offers
      * orders for has no such button.
