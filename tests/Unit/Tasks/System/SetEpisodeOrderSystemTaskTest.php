@@ -47,12 +47,12 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $request = new OrderRequest([213 => OrderWish::forOrder('tvdbDvd')], false, false);
 
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of the order gives 2 files another episode or none: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll.",
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         $report->outcomes['2 Broke Girls (2011)'] = new OrderOutcome('All as saved', OrderOutcome::GOOD)->withShown($shown);
         self::assertSame(
-            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of the order gives 2 files another episode or none: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll. Watch history: all as saved.",
+            "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll. Watch history: all as saved.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
     }

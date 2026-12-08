@@ -59,30 +59,35 @@ final readonly class OrderShown
         return new self($label, $listedWrong, $waiting);
     }
 
-    /** The sentence that names the files the server's list gives another episode, '' for none. */
+    /**
+     * The sentence that names the files the server's list of the order puts at another episode or
+     * leaves out, such as "Plex's list of this order puts 2 files at another episode or leaves them
+     * out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll", '' for none.
+     */
     public function listedWrongText(): string
     {
-        return $this->listedWrong === [] ? ''
-            : $this->label . '\'s list of the order gives ' . CountFormatter::withNoun(count($this->listedWrong), 'file', 'files') . ' another episode or none: ' . self::named($this->listedWrong);
+        $count = count($this->listedWrong);
+
+        return $count === 0 ? ''
+            : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out: ' . self::named($this->listedWrong);
     }
 
-    /** The sentence that says how many files wait for the server, '' for none. */
+    /** The sentence that says how many files the server does not show in the new order yet, '' for none. */
     public function waitingText(): string
     {
         $count = count($this->waiting);
 
         return $count === 0 ? ''
-            : CountFormatter::withNoun($count, 'file waits', 'files wait') . ' for ' . $this->label . ' to show ' . ($count === 1 ? 'it' : 'them')
-                . ' in the new order, and Tabularr reads the series again after 1, 5, and 15 minutes';
+            : $this->label . ' does not show ' . CountFormatter::withNoun($count, 'file', 'files') . ' in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change';
     }
 
-    /** The sentence that names the files the server still shows otherwise after its last read, '' for none. */
+    /** The sentence that names the files the server still shows elsewhere after its last read, '' for none. */
     public function stillText(): string
     {
         $count = count($this->waiting);
 
         return $count === 0 ? ''
-            : $this->label . ' still shows ' . CountFormatter::withNoun($count, 'file', 'files') . ' otherwise than its list of the order gives ' . ($count === 1 ? 'it' : 'them')
+            : $this->label . ' still shows ' . CountFormatter::withNoun($count, 'file', 'files') . ' elsewhere than its list of this order puts ' . ($count === 1 ? 'it' : 'them')
                 . ': ' . self::named(array_map(static fn(OrderWaitingFile $file): string => $file->label, $this->waiting));
     }
 

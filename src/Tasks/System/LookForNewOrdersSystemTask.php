@@ -16,6 +16,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
@@ -29,10 +30,11 @@ use Override;
 
 /**
  * Look for New Orders, from the Set Episode Order in Media Servers dialog: for each series, Tabularr fetches
- * its orders from TMDB and TVDB again and asks Plex to refresh it, which is when Plex adds an order
- * TMDB offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
+ * its orders from TMDB and TVDB again and asks the run's media server to refresh it, which is when Plex
+ * adds an order TMDB offers, and forgets what the dialog read of it, so the dialog reads it from the
+ * server again.
  *
- * It runs as a job rather than in the web request, because each series asks TMDB, TVDB, and Plex,
+ * It runs as a job rather than in the web request, because each series asks TMDB, TVDB, and the server,
  * and a dialog of twenty series would hold a web worker while every other page waited for one.
  * Each series is a progress line the dialog shows over Mercure, and the closing sentence says what
  * was done.
@@ -106,7 +108,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             return $stopped;
         }
         $problems = array_values(array_unique(array_filter($problems, static fn(string $problem): bool => $problem !== '')));
-        $message = self::sentence($fetched, $refreshed, $allowed, $problems, array_keys($providers));
+        $message = self::sentence(OrderServer::labelOf($connection), $fetched, $refreshed, $allowed, $problems, array_keys($providers));
 
         return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0, $problems !== []), $message)
             ->withCategory(LogCategory::forClass(self::class));
@@ -120,14 +122,16 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 
     /**
      * The closing sentence: how many series the metadata providers answered again and which
-     * providers those were, what became of the refresh Plex was asked for, and each problem once. A
-     * connection that allows the refresh but got none means Plex did not take the request, and the
-     * problems after it say why.
+     * providers those were, what became of the refresh the media server was asked for, and each
+     * problem once. A connection that allows the refresh but got none means the server did not take
+     * the request, and the problems after it say why.
      *
+     * @param string $label The name of the server's type, such as Plex or Jellyfin, which the dialog's
+     *                      Read Again button names too.
      * @param list<string> $problems
      * @param list<string> $providers The names of the providers that answered, such as TMDB and TVDB.
      */
-    public static function sentence(int $fetched, int $refreshed, bool $allowed, array $problems, array $providers = []): string
+    public static function sentence(string $label, int $fetched, int $refreshed, bool $allowed, array $problems, array $providers = []): string
     {
         $sentences = [];
         if ($fetched > 0) {
@@ -135,10 +139,10 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . $from . ' again.';
         }
         $sentences[] = match (true) {
-            $refreshed > 0 => 'Tabularr asked Plex to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
-                . '. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again.',
-            $allowed => 'Plex did not take the request to refresh the series.',
-            default  => 'Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.',
+            $refreshed > 0 => 'Tabularr asked ' . $label . ' to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
+                . '. ' . $label . ' takes a few seconds for each series, so an order it adds after that shows when you press Read Again from ' . $label . ' or open the dialog again.',
+            $allowed => $label . ' did not take the request to refresh the series.',
+            default  => 'Tabularr did not ask ' . $label . ' to refresh the series, because Allow Setting Episode Orders is off in its connection.',
         };
 
         return implode(' ', [...$sentences, ...$problems]);

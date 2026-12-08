@@ -131,8 +131,10 @@ final class ScanScopeResolver
      * @param list<string> $silentFolders Roots {@see LibraryRootWait} gave up on. Every entry
      *        inside one is refused before anything opens it, because the first call that does
      *        waits in the kernel for as long as its share is silent.
+     * @param list<string> $markedFolders Those of them refused at once because their share was
+     *        already marked as not answering, whose entries say so rather than name the wait.
      */
-    public function resolve(array $silentFolders = []): ScanScope
+    public function resolve(array $silentFolders = [], array $markedFolders = []): ScanScope
     {
         return $this->resolveScope(
             array_values($this->runOptions->getDirectories()),
@@ -140,6 +142,7 @@ final class ScanScopeResolver
             $this->runOptions->isRunAll(),
             $silentFolders,
             false,
+            $markedFolders,
         );
     }
 
@@ -149,16 +152,18 @@ final class ScanScopeResolver
      *
      * @param list<string> $folders
      * @param list<string> $silentFolders As {@see resolve()} takes them.
+     * @param list<string> $markedFolders As {@see resolve()} takes them.
      */
-    public function resolveFolders(array $folders, array $silentFolders = []): ScanScope
+    public function resolveFolders(array $folders, array $silentFolders = [], array $markedFolders = []): ScanScope
     {
-        return $this->resolveScope($folders, [], false, $silentFolders, true);
+        return $this->resolveScope($folders, [], false, $silentFolders, true, $markedFolders);
     }
 
     /**
      * @param list<string> $configuredDirectories
      * @param list<string> $configuredFiles
      * @param list<string> $silentFolders
+     * @param list<string> $markedFolders
      */
     private function resolveScope(
         array $configuredDirectories,
@@ -166,6 +171,7 @@ final class ScanScopeResolver
         bool  $runAll,
         array $silentFolders,
         bool  $walkAsNamed,
+        array $markedFolders = [],
     ): ScanScope {
         // The scope is spelled before anything else. Everything downstream compares it
         // against stored paths, in the live-file snapshot, the start-of-scan dedupe, the
@@ -193,7 +199,7 @@ final class ScanScopeResolver
                 continue;
             }
             if (self::insideAny($file, $silentFolders)) {
-                $unavailable[] = new UnreachableDirectory($file, PathAnswerWait::givenUpReason($file, $this->silentFolderLimitSeconds));
+                $unavailable[] = new UnreachableDirectory($file, $this->silentReason($file, $markedFolders));
                 continue;
             }
             $automount = $this->shareMounts->idleAutomountCovering($file);
@@ -243,7 +249,7 @@ final class ScanScopeResolver
                 continue;
             }
             if (self::insideAny($directory, $silentFolders)) {
-                $unavailable[] = new UnreachableDirectory($directory, PathAnswerWait::givenUpReason($directory, $this->silentFolderLimitSeconds));
+                $unavailable[] = new UnreachableDirectory($directory, $this->silentReason($directory, $markedFolders));
                 continue;
             }
             // The root wait asked every folder, which mounted any automounted share holding it.
@@ -488,6 +494,19 @@ final class ScanScopeResolver
     public function sharesMountedInside(array $roots): array
     {
         return $this->shareMounts->sharesMountedInside($roots);
+    }
+
+    /**
+     * Why a folder the root wait gave up on was refused: its share was already marked as not
+     * answering, or it stayed silent for the whole wait.
+     *
+     * @param list<string> $markedFolders
+     */
+    private function silentReason(string $path, array $markedFolders): string
+    {
+        return self::insideAny($path, $markedFolders)
+            ? LibraryRootWait::MARKED_REASON
+            : PathAnswerWait::givenUpReason($path, $this->silentFolderLimitSeconds);
     }
 
     /**

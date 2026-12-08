@@ -56,7 +56,8 @@ final class MatchingSettingsTest extends TestCase
      * Tabularr's answer on episode numbers names every step that comes before a library path's
      * order, as `EpisodeOrderChain` resolves it, and the guide's case on wrong episode names
      * says it in the same words, so neither tells a person that a path's order wins where an
-     * order of the series' own decides.
+     * order of the series' own decides. The chain takes a show's own order from every media
+     * server in use, so the answer names Jellyfin and Emby beside Plex.
      */
     public function testTabularrsEpisodeOrderNamesWhatComesBeforeAPathInSetupAndTheGuide(): void
     {
@@ -65,7 +66,7 @@ final class MatchingSettingsTest extends TestCase
         $sentences = preg_split('/(?<=\.) /', $answer[MatchingSettings::TABULARR]);
         self::assertIsArray($sentences);
         $before = $sentences[1] ?? '';
-        foreach (['Sonarr', 'Plex', 'NFO file'] as $step) {
+        foreach (['Sonarr', 'Plex', 'Jellyfin', 'Emby', 'NFO file'] as $step) {
             self::assertStringContainsString($step, $before, 'The order of a series in ' . $step . ' comes before a library path\'s.');
         }
         self::assertStringContainsString($before, str_replace('*', '', (string) file_get_contents(self::GUIDE)), 'The guide says what comes before a path\'s order as Setup does.');

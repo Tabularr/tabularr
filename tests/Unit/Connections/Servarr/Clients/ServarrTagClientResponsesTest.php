@@ -44,7 +44,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         $names = self::client($fixture)->getTagRoleNames(self::context($type), $role);
 
         self::assertSame([3 => 'No x265', 4 => ''], $names);
-        self::assertSame([['get', "https://fixture.invalid/api/$version/$endpoint", ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], $fixture->requests);
+        self::assertSame([['get', "https://fixture.invalid/api/$version/$endpoint", ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]]], $fixture->requests);
         self::assertSame([], $fixture->diagnostics());
     }
 
@@ -98,7 +98,7 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[true, null, '', null, 'info', [['id' => 2, 'label' => 'anime', 'seriesIds' => [7, 8]], ['id' => 3, 'movieIds' => []]]],
-                [['get', 'https://fixture.invalid/api/v3/tag/detail', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], []],
+                [['get', 'https://fixture.invalid/api/v3/tag/detail', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -110,7 +110,7 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[true, null, '1 auto tagging rule(s) read.', 'ServarrTagClient', 'debug', [['id' => 1, 'name' => 'NOT X265', 'removeTagsAutomatically' => true, 'tags' => [3]]]],
-                [['get', 'https://fixture.invalid/api/v1/autotagging', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], []],
+                [['get', 'https://fixture.invalid/api/v1/autotagging', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -205,9 +205,9 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[['id' => 1, 'label' => 'old']], [true, null, 'Remote tag created.', 'ServarrTagClient', 'debug', 9], [['id' => 9, 'label' => 'new']],
-                [['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+                [['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]],
                     ['post', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['label' => 'New'], []],
-                    ['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]]],
+                    ['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]]]],
             [$before, Fixture::result($created), $after, $fixture->requests],
         );
     }

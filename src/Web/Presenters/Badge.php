@@ -23,7 +23,7 @@ final readonly class Badge
      * @param BadgeTone                    $tone       The fill, the edge and the text color.
      * @param bool                         $small      The size for a dense row.
      * @param bool                         $mono       The code font, for a codec, a language or a path.
-     * @param bool                         $wrap       Let a long label wrap rather than truncate.
+     * @param bool                         $wrap       Let a long value, such as a path, wrap with a small corner; never a sentence.
      * @param bool                         $fit        Shrink to the room the row leaves and end a cut label with an ellipsis.
      * @param Icon|null                    $icon       An icon before the label.
      * @param bool                         $dot        The live state dot before the label.
@@ -70,7 +70,7 @@ final readonly class Badge
      * @param BadgeTone                    $tone       The fill, the edge and the text color.
      * @param bool                         $small      The size for a dense row.
      * @param bool                         $mono       The code font, for a codec, a language or a path.
-     * @param bool                         $wrap       Let a long label wrap rather than truncate.
+     * @param bool                         $wrap       Let a long value, such as a path, wrap with a small corner; never a sentence.
      * @param bool                         $fit        Shrink to the room the row leaves and end a cut label with an ellipsis.
      * @param array<string, string|true>   $attributes The badge's own attributes, such as a title.
      * @param string                       $extra      Further classes on the badge, such as a hook.

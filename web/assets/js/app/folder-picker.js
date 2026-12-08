@@ -603,13 +603,34 @@ export function createFolderPicker(config) {
             updateFooter();
         } catch {
             if (!destroyed && seq === loadSeq) {
-                levelEl.innerHTML = emptyLineHtml("Failed to load folder contents.", {icon: "error-alert", error: true});
+                showLoadError();
             }
         } finally {
             if (!destroyed && seq === loadSeq) {
                 levelEl.classList.remove("is-loading");
             }
         }
+    }
+
+    /**
+     * Puts the error of a level that did not load in place of the rows and keeps the crumbs and
+     * the Up button above it, as the server draws its own errors, so the person goes back up
+     * without closing the picker. Nothing on it can be chosen as the current folder.
+     */
+    function showLoadError() {
+        if (!levelEl) {
+            return;
+        }
+        const error = emptyLineHtml("Failed to load folder contents.", {icon: "error-alert", error: true});
+        const rows = levelEl.querySelector("[data-fp-rows]");
+        if (rows instanceof HTMLElement) {
+            rows.innerHTML = error;
+            rows.dataset.parentPath = "";
+        } else {
+            levelEl.innerHTML = error;
+        }
+        currentParentPath = "";
+        updateFooter();
     }
 
     /** @param {MouseEvent} event */

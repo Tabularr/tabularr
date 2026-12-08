@@ -22,6 +22,11 @@ final readonly class FileUseVerdict
         public FileUseCause $cause = FileUseCause::Other,
         /** The connection type that holds the file, set only with a cause that carries one. */
         public ?string $connectionType = null,
+        /**
+         * What the program that holds the file does with it, as the words that follow its name in
+         * a sentence such as "Tdarr has staged to replace", or empty when the probe does not say.
+         */
+        public string $action = '',
     ) {}
 
     public static function free(string $source): self
@@ -29,7 +34,7 @@ final readonly class FileUseVerdict
         return new self(FileUseState::Free, $source, '');
     }
 
-    public static function inUse(string $source, string $reason, FileUseCause $cause = FileUseCause::Other, ?string $connectionType = null): self
+    public static function inUse(string $source, string $reason, FileUseCause $cause = FileUseCause::Other, ?string $connectionType = null, string $action = ''): self
     {
         return new self(
             FileUseState::InUse,
@@ -37,6 +42,7 @@ final readonly class FileUseVerdict
             $reason,
             $cause,
             connectionType: $cause->carriesConnectionType() ? $connectionType : null,
+            action: $action,
         );
     }
 

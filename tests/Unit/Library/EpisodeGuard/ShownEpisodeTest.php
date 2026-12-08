@@ -48,4 +48,17 @@ final class ShownEpisodeTest extends TestCase
     {
         self::assertNull((new ShownEpisode(1, true, false, 'Pizza Delivery', '2024-01-01', ['Boating School / Pizza Delivery'], ['2024-06-01'], null))->kind());
     }
+
+    /**
+     * Happy Endings' file titled "Of Mice and Jazz-Kwon-Do" is shown by Plex as "Dave of the Dead",
+     * which aired the same night. Where the file's own name names the episode, a server's other ID
+     * and name make it wrong, though the dates agree.
+     */
+    public function testAFileWhoseNameNamesTheEpisodeIsShownWrongOnTheSameDay(): void
+    {
+        $shown = static fn(bool $titleNamed): ?ShownEpisodeKind => (new ShownEpisode(1, true, false, 'Dave of the Dead', '2011-05-04', ['Of Mice & Jazz-Kwon-Do'], ['2011-05-04'], null, 7, $titleNamed))->kind();
+
+        self::assertNull($shown(false), 'A date that agrees leaves the server alone.');
+        self::assertSame(ShownEpisodeKind::Another, $shown(true));
+    }
 }

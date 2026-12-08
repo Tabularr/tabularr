@@ -59,7 +59,7 @@ final class OrderWishTest extends TestCase
         self::assertEquals(new OrderOutcome('1 mark moved', 'warning'), OrderOutcome::of(self::report([WatchRestoreAction::Change]), false));
         self::assertEquals(new OrderOutcome('1 mark put back, 1 mark not put back', 'warning'), OrderOutcome::of(self::report([WatchRestoreAction::Change, WatchRestoreAction::PlayedSince]), true));
         $shown = OrderOutcome::of(self::report([WatchRestoreAction::Change, WatchRestoreAction::Change]), true)->withShown(new OrderShown('Plex', ['S01E11 Secrets and Lies']));
-        self::assertSame(["2 marks put back. Plex's list of the order gives 1 file another episode or none: S01E11 Secrets and Lies", 'good', '2 marks put back'], [$shown->text, $shown->kind, $shown->marks], 'What the list of the order gives a file is no warning.');
+        self::assertSame(["2 marks put back. Plex's list of this order puts 1 file at another episode or leaves it out: S01E11 Secrets and Lies", 'good', '2 marks put back'], [$shown->text, $shown->kind, $shown->marks], 'What the list of the order gives a file is no warning.');
         $unread = self::report([WatchRestoreAction::Same]);
         $unread->addUnread(new UnreadWatchAccount('Morgan', 'Gone.', '4', true));
         self::assertEquals(new OrderOutcome('Morgan could not be read', 'warning', false), OrderOutcome::of($unread, true));

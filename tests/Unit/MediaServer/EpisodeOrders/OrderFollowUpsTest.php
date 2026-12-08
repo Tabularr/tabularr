@@ -44,7 +44,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
             self::assertSame(1, $this->service()->run());
             self::assertSame(1, $this->owed(), 'The files still wait after read ' . $read . '.');
             self::assertSame(
-                '3 files wait for Plex to show them in the new order, and Tabularr reads the series again after 1, 5, and 15 minutes',
+                'Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change',
                 $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome,
             );
             $this->due();
@@ -54,7 +54,31 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, $this->owed());
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertNotNull($change);
-        self::assertSame('Plex still shows 3 files otherwise than its list of the order gives them: S01E02 Two, S02E01 Three, and S02E02 Four', $change->outcome);
+        self::assertSame('Plex still shows 3 files elsewhere than its list of this order puts them: S01E02 Two, S02E01 Three, and S02E02 Four', $change->outcome);
+        self::assertSame('warning', $change->outcomeKind);
+    }
+
+    /**
+     * The files the server's own list of the order puts at another episode stay named after the
+     * last file that waited shows, and so does the warning tone that Set in Media Servers draws their
+     * row in, because a person has to look at those files whatever the reads found.
+     */
+    public function testTheNamedFilesKeepTheirWarningToneAfterTheWaitEnds(): void
+    {
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://new-a'];
+        $this->orders->lags = true;
+        $ran = $this->runner()->run($this->connection(), new OrderRequest([1 => self::wish('order:tvdbAiring')], false, false), static function (): void {}, static fn(): bool => false);
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame('warning', $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcomeKind, 'The run draws the named files in the warning tone.');
+        $this->due();
+        $this->orders->catchUp();
+
+        self::assertSame(1, $this->service()->run());
+
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertNotNull($change);
+        self::assertStringStartsWith("Plex's list of this order puts 3 files at another episode or leaves them out", $change->outcome);
         self::assertSame('warning', $change->outcomeKind);
     }
 

@@ -249,7 +249,9 @@ class ServarrLookupClient extends AbstractServarrClient
             . $idType . ':' . $externalId;
 
         $this->logger->debug(sprintf('requestLookup: GET %s', UrlRedactor::redact($url)), LogCategory::forClass(self::class));
-        $lookupResult = $this->getJsonList($context, $url, 'Error looking up ' . $idType . ' ID ' . $externalId, $failureLevel);
+        // The manager asks its metadata service before it answers a lookup, so the read keeps the
+        // limit of any request rather than the read limit of a title it already holds.
+        $lookupResult = $this->getJsonList($context, $url, 'Error looking up ' . $idType . ' ID ' . $externalId, $failureLevel, SettingsRegistry::HTTP_TIMEOUT_SECONDS);
         if ($lookupResult === null) {
             return null;
         }

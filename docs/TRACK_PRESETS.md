@@ -504,7 +504,7 @@ preset from one that settles, so the launch looks at what the plan does instead.
 `TrackEditLaunchPlanner::compile()` takes `repeats` for a launch that
 `TaskExecutionContext::runsAgainOverTheSameFiles()` says runs again over the same files: a
 schedule's, from Run Now too, a trigger's, an API call's, and one Tabularr starts itself. It asks
-`TrackEditRepeatGuard::leftUnsettled()` of each file whose plan changes it, which predicts the
+`TrackEditRepeatGuard::look()` of each file whose plan changes it, which predicts the
 file as the plan leaves it with
 `TrackEditSecondRun::fileAfter()`, compiles the presets again on that file, and asks
 `TrackEditSecondRun::changesFile()` whether the second plan still changes it. One run ahead is the

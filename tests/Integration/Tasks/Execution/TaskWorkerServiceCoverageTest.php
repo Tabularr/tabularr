@@ -213,6 +213,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
                     ($this->built)();
                 }
             }]),
+            new \App\Tasks\Execution\RunWait(),
         );
     }
 

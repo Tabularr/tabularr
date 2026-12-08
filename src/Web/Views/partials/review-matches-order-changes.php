@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\MediaServer\EpisodeOrders\OrderChange;
-use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\OrderChangeResult;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -31,7 +31,8 @@ $dateFormatter = $dateFormatter ?? null;
             <td class="data-table__fit data-table__muted" data-so-label="Order Before"><?= ViewEscape::name($change->orderBeforeName) ?></td>
             <td class="data-table__fit" data-so-label="Order Now"><?= ViewEscape::name($change->orderAfterName) ?></td>
             <td class="data-table__fit data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
-            <td class="data-table__fit so-result"<?= $change->outcome === '' ? '' : ' data-so-label="Result"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
+            <?php $result = OrderChangeResult::of($change); ?>
+            <td class="data-table__fit so-result"<?= $result === null ? '' : ' data-so-label="Result"' ?>><?php if ($result !== null): ?><?= Badge::html($result->word, $result->tone, small: true) ?><span class="so-result__text"><?= ViewEscape::escape($result->sentence) ?></span><?php endif; ?></td>
             <td class="data-table__actions">
                 <?php if ($change->titleId === null): ?>
                     <?= Badge::html('No longer in the library', BadgeTone::Muted, small: true) ?>

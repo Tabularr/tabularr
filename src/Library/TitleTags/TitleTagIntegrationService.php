@@ -63,7 +63,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
     private const string PULL_VALUES_TABLE_EXACT = 'CREATE TEMP TABLE pull_values (value TEXT NOT NULL,
         mapping_id INTEGER NOT NULL, PRIMARY KEY (value, mapping_id)) WITHOUT ROWID';
 
-    /** The values naming a Plex link's label, matched without letter case. */
+    /** The values naming a media server link's tag, matched without letter case. */
     private const string PULL_VALUES_TABLE_WITHOUT_CASE = 'CREATE TEMP TABLE pull_values (value TEXT NOT NULL,
         mapping_id INTEGER NOT NULL, PRIMARY KEY (value, mapping_id)) WITHOUT ROWID';
 
@@ -80,7 +80,7 @@ final class TitleTagIntegrationService implements TitleTagInboundSync
            AND NOT (m.remote_key <> '' AND m.remote_key NOT GLOB '*[^0-9]*')
            AND UNICODE_LOWER(st.name) = UNICODE_LOWER(CASE WHEN m.remote_key LIKE 'name:%' THEN substr(m.remote_key, 6) ELSE m.remote_key END)";
 
-    /** A Plex link's key, and the label name its catalog holds under that id. */
+    /** A media server link's key, and the tag name its catalog holds under that id. */
     private const string PULL_VALUES_MEDIA_SERVER = 'INSERT OR IGNORE INTO temp.pull_values (value, mapping_id)
         SELECT m.remote_key, m.id FROM temp.pull_links l JOIN tag_mappings m ON m.id = l.mapping_id
         UNION ALL

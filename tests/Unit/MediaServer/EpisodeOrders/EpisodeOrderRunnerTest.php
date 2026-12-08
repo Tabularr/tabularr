@@ -11,6 +11,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
@@ -858,8 +859,9 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertNotNull($setAt);
         self::assertSame(['episodes 900'], array_values(array_filter(array_slice($this->orders->reads, $setAt), static fn(string $read): bool => str_starts_with($read, 'episodes'))), 'One read after the change.');
-        self::assertSame("Plex's list of the order gives 3 files another episode or none: S01E02 Two, S02E01 Three, and S02E02 Four", $report->outcomes['Some Show']->text);
+        self::assertSame("Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four", $report->outcomes['Some Show']->text);
         self::assertSame('', $report->outcomes['Some Show']->kind, 'A file the list gives another episode was named before the change, so it is no warning.');
+        self::assertSame(OrderOutcome::WARNING, $this->rows('SELECT outcome_kind FROM mediaserver_order_changes')[0]['outcome_kind'] ?? null, 'The row of Set in Media Servers draws the named files in the warning tone, because a person has to look at them.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_follow_ups'), 'Nothing waits for Plex.');
     }
 
@@ -898,7 +900,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame(['Some Show'], $report->set);
         self::assertSame([], $report->left);
-        self::assertSame('3 files wait for Plex to show them in the new order, and Tabularr reads the series again after 1, 5, and 15 minutes', $report->outcomes['Some Show']->text);
+        self::assertSame('Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change', $report->outcomes['Some Show']->text);
         self::assertSame('', $report->outcomes['Some Show']->kind);
         self::assertSame(
             [['reads' => 0, 'files' => 3]],
@@ -919,9 +921,9 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         $report = $this->setOrder('order:tvdbAiring');
 
-        self::assertStringStartsWith("Plex's list of the order gives 3 files another episode or none", $report->outcomes['Some Show']->text);
+        self::assertStringStartsWith("Plex's list of this order puts 3 files at another episode or leaves them out", $report->outcomes['Some Show']->text);
         self::assertSame(
-            [['files' => 1, 'rest' => "Plex's list of the order gives 3 files another episode or none: S01E02 Two, S02E01 Three, and S02E02 Four"]],
+            [['files' => 1, 'rest' => "Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four"]],
             array_map(static fn(array $row): array => ['files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null))), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows('SELECT waiting_json, outcome_rest FROM runtime.mediaserver_order_follow_ups')),
         );
     }

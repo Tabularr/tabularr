@@ -147,6 +147,7 @@ final class ExecutableTaskFactoryTest extends TestCase
             self::createStub(LoggerInterface::class),
             new \App\Core\Logging\TaskLogCapture(),
             self::createStub(TaskLogRepository::class),
+            new \App\Tasks\Execution\RunWait(),
         );
         $jobSettings = self::createStub(\App\Tasks\Execution\History\JobSettingsRepository::class);
         $jobSettings->method('record')->willReturn(\App\Core\Models\Result::success('ok'));

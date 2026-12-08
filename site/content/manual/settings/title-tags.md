@@ -70,7 +70,7 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 *Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
 
-A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, which has none. The dialog never changes a connection's rules.
+A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, Jellyfin, and Emby, which have none. The dialog never changes a connection's rules.
 
 A copy of a series in a second root folder shows the series' tags, but Sonarr only knows one of the two folders. A tag sent from the copy would change the series there, along with every release profile or indexer tied to that tag, so the copy sends no tags. *Save Tags* names the folder Sonarr knows, and a link's change on the copy waits under its section with the same note. Change the tags from the title in that folder. Radarr works the same way.
 
@@ -141,7 +141,7 @@ A warning mark sits beside the connection tag on the tag's row, and {page:Settin
 | *Keep New Name* | Keeps the link under the linked connection's new name. Use it when you renamed the tag there. It isn't offered when the linked connection has no tag with that number. |
 | *Link Another Tag* | Links another connection tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
 
-*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and Plex links follow the label's name. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
+*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and the links of Plex, Jellyfin, and Emby follow the tag's name there. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
 
 ## Merge or delete a tag
 
@@ -424,7 +424,7 @@ Switching a connection on from *Off* opens this preview first, because the first
 
 ## Pitfalls and quirks
 
-A tag waiting for a Plex connection that is paused because it answers as another server, as [Connections](connections.md#a-media-server-that-answers-as-another-server) says, is not sent until you clear or keep that data, and the wait spends none of its tries.
+A tag waiting for a Plex, Jellyfin, or Emby connection that is paused because it answers as another server, as [Connections](connections.md#a-media-server-that-answers-as-another-server) says, is not sent until you clear or keep that data, and the wait spends none of its tries.
 
 Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog but doesn't undo them.
 

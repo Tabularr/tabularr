@@ -1,0 +1,5203 @@
+{
+ "thetvdb": {
+  "names": [
+   "Baywatch"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 479772,
+    "season": 0,
+    "number": 2,
+    "absolute": 808,
+    "name": "Hawaiian Wedding",
+    "date": "2003-02-28",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 479773,
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "name": "Panic at Malibu Pier",
+    "date": "1989-04-23",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 254684,
+    "season": 1,
+    "number": 1,
+    "absolute": 661,
+    "name": "In Deep",
+    "date": "1989-09-22",
+    "seconds": 5711.659,
+    "items": [
+     550193
+    ],
+    "file": "Baywatch (1989) - S01E01 - [CMv1][SDTV][AAC 2.0][x265] - Panic at Malibu Pier.mkv",
+    "server": [
+     "25932"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254685,
+    "season": 1,
+    "number": 2,
+    "absolute": 663,
+    "name": "Heat Wave",
+    "date": "1989-09-29",
+    "seconds": 2800.085,
+    "items": [
+     550194
+    ],
+    "file": "Baywatch (1989) - S01E02 - [CMv1][SDTV][AAC 2.0][x265] - In Deep.mkv",
+    "server": [
+     "25933"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254686,
+    "season": 1,
+    "number": 3,
+    "absolute": 666,
+    "name": "Second Wave",
+    "date": "1989-10-13",
+    "seconds": 2786.197,
+    "items": [
+     550195
+    ],
+    "file": "Baywatch (1989) - S01E03 - [CMv1][SDTV][AAC 2.0][x265] - Heat Wave.mkv",
+    "server": [
+     "25934"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254687,
+    "season": 1,
+    "number": 4,
+    "absolute": 668,
+    "name": "Message in a Bottle",
+    "date": "1989-10-20",
+    "seconds": 2833.195,
+    "items": [
+     550196
+    ],
+    "file": "Baywatch (1989) - S01E04 - [CMv1][SDTV][AAC 2.0][x265] - Second Wave.mkv",
+    "server": [
+     "25935"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254688,
+    "season": 1,
+    "number": 5,
+    "absolute": 669,
+    "name": "The Sky Is Falling",
+    "date": "1989-10-27",
+    "seconds": 2836.566,
+    "items": [
+     550197
+    ],
+    "file": "Baywatch (1989) - S01E05 - [CMv1][SDTV][AAC 2.0][x265] - Message in a Bottle.mkv",
+    "server": [
+     "25936"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254689,
+    "season": 1,
+    "number": 6,
+    "absolute": 672,
+    "name": "The Drowning Pool",
+    "date": "1989-11-03",
+    "seconds": 2890.795,
+    "items": [
+     550198
+    ],
+    "file": "Baywatch (1989) - S01E06 - [CMv1][SDTV][AAC 2.0][x265] - The Sky Is Falling.mkv",
+    "server": [
+     "25937"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254690,
+    "season": 1,
+    "number": 7,
+    "absolute": 674,
+    "name": "Rookie School",
+    "date": "1989-11-10",
+    "seconds": 2918.698,
+    "items": [
+     550199
+    ],
+    "file": "Baywatch (1989) - S01E07 - [CMv1][SDTV][AAC 2.0][x265] - The Drowning Pool.mkv",
+    "server": [
+     "25938"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254691,
+    "season": 1,
+    "number": 8,
+    "absolute": 676,
+    "name": "Cruise Ship",
+    "date": "1989-11-24",
+    "seconds": 2921.579,
+    "items": [
+     550200
+    ],
+    "file": "Baywatch (1989) - S01E08 - [CMv1][SDTV][AAC 2.0][x265] - Rookie School.mkv",
+    "server": [
+     "25939"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254692,
+    "season": 1,
+    "number": 9,
+    "absolute": 679,
+    "name": "The Cretin of the Shallows",
+    "date": "1989-12-01",
+    "seconds": 2832.619,
+    "items": [
+     550201
+    ],
+    "file": "Baywatch (1989) - S01E09 - [CMv1][SDTV][AAC 2.0][x265] - Cruise Ship.mkv",
+    "server": [
+     "25940"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254693,
+    "season": 1,
+    "number": 10,
+    "absolute": 682,
+    "name": "Shelter Me",
+    "date": "1989-12-08",
+    "seconds": 2867.413,
+    "items": [
+     550202
+    ],
+    "file": "Baywatch (1989) - S01E10 - [CMv1][SDTV][AAC 2.0][x265] - The Cretin of the Shallows.mkv",
+    "server": [
+     "25941"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254694,
+    "season": 1,
+    "number": 11,
+    "absolute": 684,
+    "name": "The Reunion",
+    "date": "1989-12-15",
+    "seconds": 2922.667,
+    "items": [
+     550203
+    ],
+    "file": "Baywatch (1989) - S01E11 - [CMv1][SDTV][AAC 2.0][x265] - Shelter Me.mkv",
+    "server": [
+     "25942"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254695,
+    "season": 1,
+    "number": 12,
+    "absolute": 686,
+    "name": "Armored Car",
+    "date": "1990-01-05",
+    "seconds": 2891.114,
+    "items": [
+     550204
+    ],
+    "file": "Baywatch (1989) - S01E12 - [CMv1][SDTV][AAC 2.0][x265] - The Reunion.mkv",
+    "server": [
+     "25943"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254696,
+    "season": 1,
+    "number": 13,
+    "absolute": 688,
+    "name": "Home Cort",
+    "date": "1990-01-12",
+    "seconds": 2923.499,
+    "items": [
+     550205
+    ],
+    "file": "Baywatch (1989) - S01E13 - [CMv1][SDTV][AAC 2.0][x265] - Armored Car.mkv",
+    "server": [
+     "25944"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254697,
+    "season": 1,
+    "number": 14,
+    "absolute": 690,
+    "name": "We Need a Vacation",
+    "date": "1990-01-26",
+    "seconds": 2921.749,
+    "items": [
+     550206
+    ],
+    "file": "Baywatch (1989) - S01E14 - [CMv1][SDTV][AAC 2.0][x265] - Home Cort.mkv",
+    "server": [
+     "25945"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254698,
+    "season": 1,
+    "number": 15,
+    "absolute": 691,
+    "name": "Muddy Waters",
+    "date": "1990-02-02",
+    "seconds": 2865.813,
+    "items": [
+     550207
+    ],
+    "file": "Baywatch (1989) - S01E15 - [CMv1][SDTV][AAC 2.0][x265] - We Need a Vacation.mkv",
+    "server": [
+     "25946"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254699,
+    "season": 1,
+    "number": 16,
+    "absolute": 693,
+    "name": "Snake Eyes",
+    "date": "1990-02-09",
+    "seconds": 2866.389,
+    "items": [
+     550208
+    ],
+    "file": "Baywatch (1989) - S01E16 - [CMv1][SDTV][AAC 2.0][x265] - Muddy Waters.mkv",
+    "server": [
+     "25947"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254700,
+    "season": 1,
+    "number": 17,
+    "absolute": 696,
+    "name": "Eclipse",
+    "date": "1990-02-23",
+    "seconds": 2814.57,
+    "items": [
+     550209
+    ],
+    "file": "Baywatch (1989) - S01E17 - [CMv1][SDTV][AAC 2.0][x265] - Snake Eyes.mkv",
+    "server": [
+     "25948"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254701,
+    "season": 1,
+    "number": 18,
+    "absolute": 698,
+    "name": "Shark Derby",
+    "date": "1990-03-02",
+    "seconds": 2866.262,
+    "items": [
+     550210
+    ],
+    "file": "Baywatch (1989) - S01E18 - [CMv1][SDTV][AAC 2.0][x265] - Eclipse.mkv",
+    "server": [
+     "25949"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254702,
+    "season": 1,
+    "number": 19,
+    "absolute": 700,
+    "name": "The Big Race",
+    "date": "1990-03-16",
+    "seconds": 2864.725,
+    "items": [
+     550211
+    ],
+    "file": "Baywatch (1989) - S01E19 - [CMv1][SDTV][AAC 2.0][x265] - Shark Derby.mkv",
+    "server": [
+     "25950"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254703,
+    "season": 1,
+    "number": 20,
+    "absolute": 701,
+    "name": "Old Friends",
+    "date": "1990-03-30",
+    "seconds": 2867.222,
+    "items": [
+     550212
+    ],
+    "file": "Baywatch (1989) - S01E20 - [CMv1][SDTV][AAC 2.0][x265] - The Big Race.mkv",
+    "server": [
+     "25951"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254704,
+    "season": 1,
+    "number": 21,
+    "absolute": 703,
+    "name": "The End?",
+    "date": "1990-04-06",
+    "seconds": 2867.733,
+    "items": [
+     550213
+    ],
+    "file": "Baywatch (1989) - S01E21 - [CMv1][SDTV][AAC 2.0][x265] - Old Friends.mkv",
+    "server": [
+     "25952"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254705,
+    "season": 1,
+    "number": 22,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2866.922,
+    "items": [
+     550214
+    ],
+    "file": "Baywatch (1989) - S01E22 - [CMv1][SDTV][AAC 2.0][x265] - The End.mkv",
+    "server": [
+     "25952"
+    ],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "876311",
+    "name": "Hawaiian Wedding",
+    "date": "2003-02-28",
+    "seconds": 6000
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "4230872",
+    "name": "Panic at Malibu Pier",
+    "date": "1989-04-23",
+    "seconds": 7800
+   },
+   {
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "id": "25932",
+    "name": "In Deep",
+    "date": "1989-09-22",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "id": "25933",
+    "name": "Heat Wave",
+    "date": "1989-09-29",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "id": "25934",
+    "name": "Second Wave",
+    "date": "1989-10-13",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "id": "25935",
+    "name": "Message in a Bottle",
+    "date": "1989-10-20",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "id": "25936",
+    "name": "The Sky Is Falling",
+    "date": "1989-10-27",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "id": "25937",
+    "name": "The Drowning Pool",
+    "date": "1989-11-03",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "id": "25938",
+    "name": "Rookie School",
+    "date": "1989-11-10",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "id": "25939",
+    "name": "Cruise Ship",
+    "date": "1989-11-24",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "id": "25940",
+    "name": "The Cretin of the Shallows",
+    "date": "1989-12-01",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "id": "25941",
+    "name": "Shelter Me",
+    "date": "1989-12-08",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "id": "25942",
+    "name": "The Reunion",
+    "date": "1989-12-15",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "id": "25943",
+    "name": "Armored Car",
+    "date": "1990-01-05",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "id": "25944",
+    "name": "Home Cort",
+    "date": "1990-01-12",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 14,
+    "absolute": null,
+    "id": "25945",
+    "name": "We Need a Vacation",
+    "date": "1990-01-26",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 15,
+    "absolute": null,
+    "id": "25946",
+    "name": "Muddy Waters",
+    "date": "1990-02-02",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 16,
+    "absolute": null,
+    "id": "25947",
+    "name": "Snake Eyes",
+    "date": "1990-02-09",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 17,
+    "absolute": null,
+    "id": "25948",
+    "name": "Eclipse",
+    "date": "1990-02-23",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 18,
+    "absolute": null,
+    "id": "25949",
+    "name": "Shark Derby",
+    "date": "1990-03-02",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 19,
+    "absolute": null,
+    "id": "25950",
+    "name": "The Big Race",
+    "date": "1990-03-16",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 20,
+    "absolute": null,
+    "id": "25951",
+    "name": "Old Friends",
+    "date": "1990-03-30",
+    "seconds": 2700
+   },
+   {
+    "season": 1,
+    "number": 21,
+    "absolute": null,
+    "id": "25952",
+    "name": "The End?",
+    "date": "1990-04-06",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 1,
+    "absolute": null,
+    "id": "25953",
+    "name": "Nightmare Bay (1)",
+    "date": "1991-09-23",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 2,
+    "absolute": null,
+    "id": "25954",
+    "name": "Nightmare Bay (2)",
+    "date": "1991-09-23",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 3,
+    "absolute": null,
+    "id": "25955",
+    "name": "The One That Got Away",
+    "date": "1991-09-30",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 4,
+    "absolute": null,
+    "id": "25956",
+    "name": "Money, Honey",
+    "date": "1991-10-07",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 5,
+    "absolute": null,
+    "id": "25957",
+    "name": "The Fabulous Buchannon Boys",
+    "date": "1991-10-14",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 6,
+    "absolute": null,
+    "id": "25958",
+    "name": "Point of Attack",
+    "date": "1991-10-21",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 7,
+    "absolute": null,
+    "id": "25959",
+    "name": "Sandcastles",
+    "date": "1991-11-28",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 8,
+    "absolute": null,
+    "id": "25960",
+    "name": "Thin or Die",
+    "date": "1991-11-04",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 9,
+    "absolute": null,
+    "id": "25961",
+    "name": "The Trophy (1)",
+    "date": "1991-11-11",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 10,
+    "absolute": null,
+    "id": "25962",
+    "name": "The Trophy (2)",
+    "date": "1991-11-18",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 11,
+    "absolute": null,
+    "id": "25963",
+    "name": "If Looks Could Kill",
+    "date": "1991-11-25",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 12,
+    "absolute": null,
+    "id": "25964",
+    "name": "Reunion",
+    "date": "1992-01-27",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 13,
+    "absolute": null,
+    "id": "25965",
+    "name": "War of Nerves",
+    "date": "1992-02-03",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 14,
+    "absolute": null,
+    "id": "25966",
+    "name": "Big Monday",
+    "date": "1992-02-10",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 15,
+    "absolute": null,
+    "id": "25967",
+    "name": "Sea of Flames",
+    "date": "1992-02-17",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 16,
+    "absolute": null,
+    "id": "25968",
+    "name": "Now, Sit Right Back and You'll Hear a Tale",
+    "date": "1992-02-24",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 17,
+    "absolute": null,
+    "id": "25969",
+    "name": "The Chamber",
+    "date": "1992-03-02",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 18,
+    "absolute": null,
+    "id": "25970",
+    "name": "Shark's Cove",
+    "date": "1992-04-20",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 19,
+    "absolute": null,
+    "id": "25971",
+    "name": "The Lost Treasure of Tower 12",
+    "date": "1992-04-27",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 20,
+    "absolute": null,
+    "id": "25972",
+    "name": "The Big Spill",
+    "date": "1992-05-04",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 21,
+    "absolute": null,
+    "id": "25973",
+    "name": "Game of Chance",
+    "date": "1992-05-11",
+    "seconds": 2700
+   },
+   {
+    "season": 2,
+    "number": 22,
+    "absolute": null,
+    "id": "25974",
+    "name": "The Summer of '85",
+    "date": "1992-05-18",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 1,
+    "absolute": null,
+    "id": "25975",
+    "name": "River of No Return (1)",
+    "date": "1992-09-14",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 2,
+    "absolute": null,
+    "id": "25976",
+    "name": "River of No Return (2)",
+    "date": "1992-09-21",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 3,
+    "absolute": null,
+    "id": "25977",
+    "name": "Tequila Bay",
+    "date": "1992-09-28",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 4,
+    "absolute": null,
+    "id": "25978",
+    "name": "Rookie of the Year",
+    "date": "1992-10-05",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 5,
+    "absolute": null,
+    "id": "25979",
+    "name": "Pier Pressure",
+    "date": "1992-10-12",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 6,
+    "absolute": null,
+    "id": "25980",
+    "name": "Showdown at Malibu Beach High",
+    "date": "1992-10-19",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 7,
+    "absolute": null,
+    "id": "25981",
+    "name": "Point Doom",
+    "date": "1992-10-26",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 8,
+    "absolute": null,
+    "id": "25982",
+    "name": "Princess of Tides",
+    "date": "1992-11-02",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 9,
+    "absolute": null,
+    "id": "25983",
+    "name": "Masquerade",
+    "date": "1992-11-09",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 10,
+    "absolute": null,
+    "id": "25984",
+    "name": "Lifeguards Can't Jump",
+    "date": "1992-11-16",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 11,
+    "absolute": null,
+    "id": "25985",
+    "name": "Dead of Summer",
+    "date": "1992-11-23",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 12,
+    "absolute": null,
+    "id": "25986",
+    "name": "A Matter of Life and Death",
+    "date": "1993-01-04",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 13,
+    "absolute": null,
+    "id": "25987",
+    "name": "Island of Romance",
+    "date": "1993-01-11",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 14,
+    "absolute": null,
+    "id": "25988",
+    "name": "Strangers Among Us",
+    "date": "1993-01-18",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 15,
+    "absolute": null,
+    "id": "25989",
+    "name": "Vacation (1)",
+    "date": "1993-01-25",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 16,
+    "absolute": null,
+    "id": "25990",
+    "name": "Vacation (2)",
+    "date": "1993-02-01",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 17,
+    "absolute": null,
+    "id": "25991",
+    "name": "The Tower",
+    "date": "1993-02-08",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 18,
+    "absolute": null,
+    "id": "25992",
+    "name": "Stakeout at Surfrider Beach",
+    "date": "1993-02-15",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 19,
+    "absolute": null,
+    "id": "25993",
+    "name": "Shattered (1)",
+    "date": "1993-04-19",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 20,
+    "absolute": null,
+    "id": "25994",
+    "name": "Shattered (2)",
+    "date": "1993-04-26",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 21,
+    "absolute": null,
+    "id": "25995",
+    "name": "Kicks",
+    "date": "1993-05-03",
+    "seconds": 2700
+   },
+   {
+    "season": 3,
+    "number": 22,
+    "absolute": null,
+    "id": "25996",
+    "name": "Fatal Exchange",
+    "date": "1993-05-10",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 1,
+    "absolute": null,
+    "id": "25997",
+    "name": "Race Against Time (1)",
+    "date": "1993-09-20",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 2,
+    "absolute": null,
+    "id": "25998",
+    "name": "Race Against Time (2)",
+    "date": "1993-09-20",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 3,
+    "absolute": null,
+    "id": "25999",
+    "name": "Lover's Cove",
+    "date": "1993-09-27",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 4,
+    "absolute": null,
+    "id": "26000",
+    "name": "Blindside",
+    "date": "1993-10-04",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 5,
+    "absolute": null,
+    "id": "26001",
+    "name": "Sky Rider",
+    "date": "1993-10-11",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 6,
+    "absolute": null,
+    "id": "26002",
+    "name": "Tentacles (1)",
+    "date": "1993-10-18",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 7,
+    "absolute": null,
+    "id": "26003",
+    "name": "Tentacles (2)",
+    "date": "1993-10-25",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 8,
+    "absolute": null,
+    "id": "26004",
+    "name": "Submersion",
+    "date": "1993-11-01",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 9,
+    "absolute": null,
+    "id": "26005",
+    "name": "Ironman Buchannon",
+    "date": "1993-11-08",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 10,
+    "absolute": null,
+    "id": "26006",
+    "name": "Tower of Power",
+    "date": "1993-11-15",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 11,
+    "absolute": null,
+    "id": "26007",
+    "name": "The Child Inside",
+    "date": "1993-11-22",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 12,
+    "absolute": null,
+    "id": "26008",
+    "name": "Second Time Around",
+    "date": "1994-01-17",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 13,
+    "absolute": null,
+    "id": "26009",
+    "name": "The Red Knights",
+    "date": "1994-01-24",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 14,
+    "absolute": null,
+    "id": "26010",
+    "name": "Coronado Del Sol (1)",
+    "date": "1994-01-31",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 15,
+    "absolute": null,
+    "id": "26011",
+    "name": "Coronado Del Sol (2)",
+    "date": "1994-02-07",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 16,
+    "absolute": null,
+    "id": "26012",
+    "name": "Mirror, Mirror",
+    "date": "1994-02-14",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 17,
+    "absolute": null,
+    "id": "26013",
+    "name": "The Falcon Manifesto",
+    "date": "1994-02-21",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 18,
+    "absolute": null,
+    "id": "26014",
+    "name": "Rescue Bay",
+    "date": "1994-02-28",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 19,
+    "absolute": null,
+    "id": "26015",
+    "name": "Western Exposure",
+    "date": "1994-04-25",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 20,
+    "absolute": null,
+    "id": "26016",
+    "name": "The Life You Save",
+    "date": "1994-05-02",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 21,
+    "absolute": null,
+    "id": "26017",
+    "name": "Trading Places",
+    "date": "1994-05-09",
+    "seconds": 2700
+   },
+   {
+    "season": 4,
+    "number": 22,
+    "absolute": null,
+    "id": "26018",
+    "name": "Guys & Dolls",
+    "date": "1994-05-16",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 1,
+    "absolute": null,
+    "id": "26019",
+    "name": "Livin' on the Fault Line (1)",
+    "date": "1994-10-01",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 2,
+    "absolute": null,
+    "id": "26020",
+    "name": "Livin' on the Fault Line (2)",
+    "date": "1994-10-08",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 3,
+    "absolute": null,
+    "id": "26021",
+    "name": "Aftershock",
+    "date": "1994-10-15",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 4,
+    "absolute": null,
+    "id": "26022",
+    "name": "Baja Run",
+    "date": "1994-10-22",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 5,
+    "absolute": null,
+    "id": "26023",
+    "name": "Air Buchannon",
+    "date": "1994-10-29",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 6,
+    "absolute": null,
+    "id": "26024",
+    "name": "Short Sighted",
+    "date": "1994-11-05",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 7,
+    "absolute": null,
+    "id": "26025",
+    "name": "Someone to Baywatch Over You",
+    "date": "1994-11-12",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 8,
+    "absolute": null,
+    "id": "26026",
+    "name": "K-GAS, the Groove Yard of Solid Gold",
+    "date": "1994-11-19",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 9,
+    "absolute": null,
+    "id": "26027",
+    "name": "Red Wind",
+    "date": "1994-11-26",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 10,
+    "absolute": null,
+    "id": "26028",
+    "name": "I Spike",
+    "date": "1994-12-03",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 11,
+    "absolute": null,
+    "id": "26029",
+    "name": "Silent Night, Baywatch Night (1)",
+    "date": "1994-12-10",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 12,
+    "absolute": null,
+    "id": "26030",
+    "name": "Silent Night, Baywatch Night (2)",
+    "date": "1994-12-17",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 13,
+    "absolute": null,
+    "id": "26031",
+    "name": "Rubber Ducky",
+    "date": "1995-02-04",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 14,
+    "absolute": null,
+    "id": "26032",
+    "name": "Homecoming",
+    "date": "1995-02-11",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 15,
+    "absolute": null,
+    "id": "26033",
+    "name": "Seize the Day",
+    "date": "1995-02-18",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 16,
+    "absolute": null,
+    "id": "26034",
+    "name": "A Little Help",
+    "date": "1995-02-25",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 17,
+    "absolute": null,
+    "id": "26035",
+    "name": "Father's Day",
+    "date": "1995-03-04",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 18,
+    "absolute": null,
+    "id": "26036",
+    "name": "Fire with Fire",
+    "date": "1995-04-29",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 19,
+    "absolute": null,
+    "id": "26037",
+    "name": "Deep Trouble",
+    "date": "1995-05-06",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 20,
+    "absolute": null,
+    "id": "26038",
+    "name": "Promised Land",
+    "date": "1995-05-13",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 21,
+    "absolute": null,
+    "id": "26039",
+    "name": "The Runaways",
+    "date": "1995-05-20",
+    "seconds": 2700
+   },
+   {
+    "season": 5,
+    "number": 22,
+    "absolute": null,
+    "id": "26040",
+    "name": "Wet and Wild",
+    "date": "1995-05-27",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 1,
+    "absolute": null,
+    "id": "26041",
+    "name": "Trapped Beneath the Sea (1)",
+    "date": "1995-09-30",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 2,
+    "absolute": null,
+    "id": "26042",
+    "name": "Trapped Beneath the Sea (2)",
+    "date": "1995-10-07",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 3,
+    "absolute": null,
+    "id": "26043",
+    "name": "Hot Stuff",
+    "date": "1995-10-14",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 4,
+    "absolute": null,
+    "id": "26044",
+    "name": "Surf's Up",
+    "date": "1995-10-21",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 5,
+    "absolute": null,
+    "id": "26045",
+    "name": "To Everything There Is a Season",
+    "date": "1995-10-28",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 6,
+    "absolute": null,
+    "id": "26046",
+    "name": "Leap of Faith",
+    "date": "1995-11-04",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 7,
+    "absolute": null,
+    "id": "26047",
+    "name": "Face of Fear",
+    "date": "1995-11-11",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 8,
+    "absolute": null,
+    "id": "26048",
+    "name": "Hit and Run",
+    "date": "1995-11-18",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 9,
+    "absolute": null,
+    "id": "26049",
+    "name": "Home Is Where the Heat Is",
+    "date": "1995-11-25",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 10,
+    "absolute": null,
+    "id": "26050",
+    "name": "Sweet Dreams",
+    "date": "1995-12-02",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 11,
+    "absolute": null,
+    "id": "26051",
+    "name": "The Incident",
+    "date": "1996-01-20",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 12,
+    "absolute": null,
+    "id": "26052",
+    "name": "Beauty and the Beast",
+    "date": "1996-02-03",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 13,
+    "absolute": null,
+    "id": "26053",
+    "name": "Desperate Encounter",
+    "date": "1996-02-10",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 14,
+    "absolute": null,
+    "id": "26054",
+    "name": "Baywatch Angels",
+    "date": "1996-02-17",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 15,
+    "absolute": null,
+    "id": "26055",
+    "name": "Bash at the Beach",
+    "date": "1996-02-24",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 16,
+    "absolute": null,
+    "id": "26056",
+    "name": "Free Fall",
+    "date": "1996-03-02",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 17,
+    "absolute": null,
+    "id": "26057",
+    "name": "Sail Away",
+    "date": "1996-03-23",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 18,
+    "absolute": null,
+    "id": "26058",
+    "name": "Lost and Found",
+    "date": "1996-03-30",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 19,
+    "absolute": null,
+    "id": "26059",
+    "name": "Forbidden Paradise (1)",
+    "date": "1996-04-27",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 20,
+    "absolute": null,
+    "id": "26060",
+    "name": "Forbidden Paradise (2)",
+    "date": "1996-05-04",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 21,
+    "absolute": null,
+    "id": "26061",
+    "name": "Last Wave",
+    "date": "1996-05-11",
+    "seconds": 2700
+   },
+   {
+    "season": 6,
+    "number": 22,
+    "absolute": null,
+    "id": "26062",
+    "name": "Go for the Gold",
+    "date": "1996-05-18",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 1,
+    "absolute": null,
+    "id": "26063",
+    "name": "Shark Fever",
+    "date": "1996-09-28",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 2,
+    "absolute": null,
+    "id": "26064",
+    "name": "The Contest",
+    "date": "1996-10-05",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 3,
+    "absolute": null,
+    "id": "26065",
+    "name": "Liquid Assets",
+    "date": "1996-10-07",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 4,
+    "absolute": null,
+    "id": "26066",
+    "name": "Windswept",
+    "date": "1996-10-14",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 5,
+    "absolute": null,
+    "id": "26067",
+    "name": "Scorcher",
+    "date": "1996-10-21",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 6,
+    "absolute": null,
+    "id": "26068",
+    "name": "Beachblast",
+    "date": "1996-10-28",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 7,
+    "absolute": null,
+    "id": "26069",
+    "name": "Guess Who's Coming to Dinner",
+    "date": "1996-11-04",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 8,
+    "absolute": null,
+    "id": "26070",
+    "name": "Let the Games Begin",
+    "date": "1996-11-11",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 9,
+    "absolute": null,
+    "id": "26071",
+    "name": "Buried",
+    "date": "1996-11-18",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 10,
+    "absolute": null,
+    "id": "26072",
+    "name": "Search & Rescue",
+    "date": "1997-01-13",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 11,
+    "absolute": null,
+    "id": "26073",
+    "name": "Heal the Bay",
+    "date": "1997-01-27",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 12,
+    "absolute": null,
+    "id": "26074",
+    "name": "Bachelor of the Month",
+    "date": "1997-02-03",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 13,
+    "absolute": null,
+    "id": "26075",
+    "name": "Chance of a Lifetime",
+    "date": "1997-02-10",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 14,
+    "absolute": null,
+    "id": "26076",
+    "name": "Talk Show",
+    "date": "1997-02-17",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 15,
+    "absolute": null,
+    "id": "26077",
+    "name": "Life Guardian",
+    "date": "1997-02-24",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 16,
+    "absolute": null,
+    "id": "26078",
+    "name": "Matters of the Heart",
+    "date": "1997-03-03",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 17,
+    "absolute": null,
+    "id": "26079",
+    "name": "Rendezvous",
+    "date": "1997-04-07",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 18,
+    "absolute": null,
+    "id": "26080",
+    "name": "Hot Water",
+    "date": "1997-04-14",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 19,
+    "absolute": null,
+    "id": "26081",
+    "name": "Trial by Fire",
+    "date": "1997-04-21",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 20,
+    "absolute": null,
+    "id": "26082",
+    "name": "Baywatch at Sea World",
+    "date": "1997-04-28",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 21,
+    "absolute": null,
+    "id": "26083",
+    "name": "Golden Girls",
+    "date": "1997-05-05",
+    "seconds": 2700
+   },
+   {
+    "season": 7,
+    "number": 22,
+    "absolute": null,
+    "id": "26084",
+    "name": "Nevermore",
+    "date": "1997-05-12",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "id": "26085",
+    "name": "Rookie Summer",
+    "date": "1997-09-22",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "id": "26086",
+    "name": "Next Generation",
+    "date": "1997-09-27",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "id": "26087",
+    "name": "The Choice",
+    "date": "1997-10-06",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "id": "26088",
+    "name": "Memorial Day",
+    "date": "1997-10-13",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "id": "26089",
+    "name": "Charlie",
+    "date": "1997-10-20",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "id": "26090",
+    "name": "Lifeguard Confidential",
+    "date": "1997-10-27",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "id": "26091",
+    "name": "Out of the Blue",
+    "date": "1997-11-03",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "id": "26092",
+    "name": "Eel Niño",
+    "date": "1997-11-10",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "id": "26093",
+    "name": "Homecoming",
+    "date": "1997-11-17",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "id": "26094",
+    "name": "Missing",
+    "date": "1997-11-24",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "id": "26095",
+    "name": "Hijacked",
+    "date": "1997-12-01",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "id": "26096",
+    "name": "No Way Out",
+    "date": "1998-01-26",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "id": "26097",
+    "name": "Countdown",
+    "date": "1998-02-02",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "id": "26098",
+    "name": "Surf City",
+    "date": "1998-02-09",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "id": "26099",
+    "name": "To the Max",
+    "date": "1998-02-16",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "id": "26100",
+    "name": "Night of the Dolphin",
+    "date": "1998-02-23",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "id": "26101",
+    "name": "Full Throttle",
+    "date": "1998-03-02",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "id": "26102",
+    "name": "Quarantine",
+    "date": "1998-04-20",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "id": "26103",
+    "name": "Diabolique",
+    "date": "1998-04-27",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "id": "26104",
+    "name": "Bon Voyage",
+    "date": "1998-05-04",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "id": "26105",
+    "name": "White Thunder at Glacier Bay (1)",
+    "date": "1998-05-11",
+    "seconds": 2700
+   },
+   {
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "id": "26106",
+    "name": "White Thunder at Glacier Bay (2)",
+    "date": "1998-05-18",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 1,
+    "absolute": null,
+    "id": "26107",
+    "name": "Crash (1)",
+    "date": "1998-09-21",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 2,
+    "absolute": null,
+    "id": "26108",
+    "name": "Crash (2)",
+    "date": "1998-09-28",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 3,
+    "absolute": null,
+    "id": "26109",
+    "name": "Sharks, Lies & Videotape",
+    "date": "1998-10-05",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 4,
+    "absolute": null,
+    "id": "26110",
+    "name": "Dolphin Quest",
+    "date": "1998-10-12",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 5,
+    "absolute": null,
+    "id": "26111",
+    "name": "The Natural",
+    "date": "1998-10-19",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 6,
+    "absolute": null,
+    "id": "26112",
+    "name": "Drop Zone",
+    "date": "1998-10-26",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 7,
+    "absolute": null,
+    "id": "26113",
+    "name": "Hot Summer Night",
+    "date": "1998-11-02",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 8,
+    "absolute": null,
+    "id": "26114",
+    "name": "Swept Away",
+    "date": "1998-11-09",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 9,
+    "absolute": null,
+    "id": "26115",
+    "name": "The Swimmer",
+    "date": "1998-11-16",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 10,
+    "absolute": null,
+    "id": "26116",
+    "name": "Friends Forever",
+    "date": "1998-11-23",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 11,
+    "absolute": null,
+    "id": "26117",
+    "name": "The Edge",
+    "date": "1998-12-14",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 12,
+    "absolute": null,
+    "id": "26118",
+    "name": "The Big Blue",
+    "date": "1999-01-11",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 13,
+    "absolute": null,
+    "id": "26119",
+    "name": "Come Fly with Me",
+    "date": "1999-01-18",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 14,
+    "absolute": null,
+    "id": "26120",
+    "name": "Boys Will Be Boys",
+    "date": "1999-02-01",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 15,
+    "absolute": null,
+    "id": "26121",
+    "name": "Baywatch Grand Prix",
+    "date": "1999-02-08",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 16,
+    "absolute": null,
+    "id": "26122",
+    "name": "Baywatch Down Under (1)",
+    "date": "1999-02-15",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 17,
+    "absolute": null,
+    "id": "26123",
+    "name": "Baywatch Down Under (2)",
+    "date": "1999-02-22",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 18,
+    "absolute": null,
+    "id": "26124",
+    "name": "Water Dance",
+    "date": "1999-03-22",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 19,
+    "absolute": null,
+    "id": "26125",
+    "name": "Double Jeopardy",
+    "date": "1999-04-26",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 20,
+    "absolute": null,
+    "id": "26126",
+    "name": "Wave Rage",
+    "date": "1999-05-03",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 21,
+    "absolute": null,
+    "id": "26127",
+    "name": "Galaxy Girls",
+    "date": "1999-05-10",
+    "seconds": 2700
+   },
+   {
+    "season": 9,
+    "number": 22,
+    "absolute": null,
+    "id": "26128",
+    "name": "Castles in the Sand",
+    "date": "1999-05-17",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 1,
+    "absolute": null,
+    "id": "26129",
+    "name": "Aloha, Baywatch",
+    "date": "1999-09-20",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 2,
+    "absolute": null,
+    "id": "26130",
+    "name": "Mahalo, Hawaii",
+    "date": "1999-09-27",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 3,
+    "absolute": null,
+    "id": "26131",
+    "name": "Weak Link",
+    "date": "1999-10-04",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 4,
+    "absolute": null,
+    "id": "26132",
+    "name": "Shark Island",
+    "date": "1999-10-11",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 5,
+    "absolute": null,
+    "id": "26134",
+    "name": "Strike Team",
+    "date": "1999-10-18",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 6,
+    "absolute": null,
+    "id": "26135",
+    "name": "Sunday in Kauai",
+    "date": "1999-10-25",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 7,
+    "absolute": null,
+    "id": "26136",
+    "name": "Risk to Death",
+    "date": "1999-11-01",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 8,
+    "absolute": null,
+    "id": "26137",
+    "name": "Father of the Groom",
+    "date": "1999-11-08",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 9,
+    "absolute": null,
+    "id": "26138",
+    "name": "The Hunt",
+    "date": "1999-11-15",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 10,
+    "absolute": null,
+    "id": "26139",
+    "name": "Gold from the Deep",
+    "date": "1999-11-22",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 11,
+    "absolute": null,
+    "id": "26140",
+    "name": "Bent",
+    "date": "1999-12-06",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 12,
+    "absolute": null,
+    "id": "26141",
+    "name": "Path of Least Resistance",
+    "date": "1999-12-13",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 13,
+    "absolute": null,
+    "id": "26142",
+    "name": "Liquid Visions",
+    "date": "2000-01-17",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 14,
+    "absolute": null,
+    "id": "26143",
+    "name": "Lines in the Sand",
+    "date": "2000-01-31",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 15,
+    "absolute": null,
+    "id": "26144",
+    "name": "The Hero",
+    "date": "2000-02-07",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 16,
+    "absolute": null,
+    "id": "26145",
+    "name": "Thunder Tide",
+    "date": "2000-02-14",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 17,
+    "absolute": null,
+    "id": "26146",
+    "name": "Breath of Life",
+    "date": "2000-02-21",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 18,
+    "absolute": null,
+    "id": "26147",
+    "name": "Big Island Heat",
+    "date": "2000-03-13",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 19,
+    "absolute": null,
+    "id": "26148",
+    "name": "Maui Xterra",
+    "date": "2000-04-24",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 20,
+    "absolute": null,
+    "id": "26149",
+    "name": "Baywatch O'Hana",
+    "date": "2000-05-01",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 21,
+    "absolute": null,
+    "id": "26150",
+    "name": "The Last Rescue",
+    "date": "2000-05-08",
+    "seconds": 2700
+   },
+   {
+    "season": 10,
+    "number": 22,
+    "absolute": null,
+    "id": "26151",
+    "name": "The Killing Machine",
+    "date": "2000-05-15",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 1,
+    "absolute": null,
+    "id": "26152",
+    "name": "Soul Survivor",
+    "date": "2000-10-02",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 2,
+    "absolute": null,
+    "id": "26153",
+    "name": "A Knife in the Heart",
+    "date": "2000-10-09",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 3,
+    "absolute": null,
+    "id": "26154",
+    "name": "Bad Boyz",
+    "date": "2000-10-16",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 4,
+    "absolute": null,
+    "id": "26155",
+    "name": "Dangerous Games",
+    "date": "2000-10-23",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 5,
+    "absolute": null,
+    "id": "26156",
+    "name": "Stone Cold",
+    "date": "2000-10-30",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 6,
+    "absolute": null,
+    "id": "26157",
+    "name": "Broken Promises",
+    "date": "2000-11-06",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 7,
+    "absolute": null,
+    "id": "26158",
+    "name": "Dream Girl",
+    "date": "2000-11-13",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 8,
+    "absolute": null,
+    "id": "26159",
+    "name": "The Cage",
+    "date": "2000-11-20",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 9,
+    "absolute": null,
+    "id": "26160",
+    "name": "Ben",
+    "date": "2000-11-27",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 10,
+    "absolute": null,
+    "id": "26161",
+    "name": "Ties That Bind",
+    "date": "2000-12-04",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 11,
+    "absolute": null,
+    "id": "26162",
+    "name": "Black Widow",
+    "date": "2000-12-11",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 12,
+    "absolute": null,
+    "id": "26163",
+    "name": "The Ex-Files",
+    "date": "2001-01-29",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 13,
+    "absolute": null,
+    "id": "26164",
+    "name": "The Stalker",
+    "date": "2001-02-05",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 14,
+    "absolute": null,
+    "id": "26165",
+    "name": "Father Faust",
+    "date": "2001-02-12",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 15,
+    "absolute": null,
+    "id": "26166",
+    "name": "A Good Man in a Storm",
+    "date": "2001-02-19",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 16,
+    "absolute": null,
+    "id": "26167",
+    "name": "My Father the Hero",
+    "date": "2001-02-26",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 17,
+    "absolute": null,
+    "id": "26168",
+    "name": "Boiling Point",
+    "date": "2001-04-09",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 18,
+    "absolute": null,
+    "id": "26169",
+    "name": "The Return of Jessie",
+    "date": "2001-04-16",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 19,
+    "absolute": null,
+    "id": "26170",
+    "name": "Trapped",
+    "date": "2001-04-23",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 20,
+    "absolute": null,
+    "id": "26171",
+    "name": "Dead Reckoning",
+    "date": "2001-04-30",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 21,
+    "absolute": null,
+    "id": "26172",
+    "name": "Makapu'u Lighthouse",
+    "date": "2001-05-07",
+    "seconds": 2700
+   },
+   {
+    "season": 11,
+    "number": 22,
+    "absolute": null,
+    "id": "26173",
+    "name": "Rescue Me",
+    "date": "2001-05-14",
+    "seconds": 2700
+   }
+  ]
+ },
+ "themoviedb": {
+  "names": [
+   "Baywatch"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 479772,
+    "season": 0,
+    "number": 2,
+    "absolute": 808,
+    "name": "Hawaiian Wedding",
+    "date": "2003-02-28",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 479773,
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "name": "Panic at Malibu Pier",
+    "date": "1989-04-23",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 254684,
+    "season": 1,
+    "number": 1,
+    "absolute": 661,
+    "name": "In Deep",
+    "date": "1989-09-22",
+    "seconds": 5711.659,
+    "items": [
+     550193
+    ],
+    "file": "Baywatch (1989) - S01E01 - [CMv1][SDTV][AAC 2.0][x265] - Panic at Malibu Pier.mkv",
+    "server": [
+     "305338"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254685,
+    "season": 1,
+    "number": 2,
+    "absolute": 663,
+    "name": "Heat Wave",
+    "date": "1989-09-29",
+    "seconds": 2800.085,
+    "items": [
+     550194
+    ],
+    "file": "Baywatch (1989) - S01E02 - [CMv1][SDTV][AAC 2.0][x265] - In Deep.mkv",
+    "server": [
+     "305332"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254686,
+    "season": 1,
+    "number": 3,
+    "absolute": 666,
+    "name": "Second Wave",
+    "date": "1989-10-13",
+    "seconds": 2786.197,
+    "items": [
+     550195
+    ],
+    "file": "Baywatch (1989) - S01E03 - [CMv1][SDTV][AAC 2.0][x265] - Heat Wave.mkv",
+    "server": [
+     "305335"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254687,
+    "season": 1,
+    "number": 4,
+    "absolute": 668,
+    "name": "Message in a Bottle",
+    "date": "1989-10-20",
+    "seconds": 2833.195,
+    "items": [
+     550196
+    ],
+    "file": "Baywatch (1989) - S01E04 - [CMv1][SDTV][AAC 2.0][x265] - Second Wave.mkv",
+    "server": [
+     "305334"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254688,
+    "season": 1,
+    "number": 5,
+    "absolute": 669,
+    "name": "The Sky Is Falling",
+    "date": "1989-10-27",
+    "seconds": 2836.566,
+    "items": [
+     550197
+    ],
+    "file": "Baywatch (1989) - S01E05 - [CMv1][SDTV][AAC 2.0][x265] - Message in a Bottle.mkv",
+    "server": [
+     "305337"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254689,
+    "season": 1,
+    "number": 6,
+    "absolute": 672,
+    "name": "The Drowning Pool",
+    "date": "1989-11-03",
+    "seconds": 2890.795,
+    "items": [
+     550198
+    ],
+    "file": "Baywatch (1989) - S01E06 - [CMv1][SDTV][AAC 2.0][x265] - The Sky Is Falling.mkv",
+    "server": [
+     "305336"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254690,
+    "season": 1,
+    "number": 7,
+    "absolute": 674,
+    "name": "Rookie School",
+    "date": "1989-11-10",
+    "seconds": 2918.698,
+    "items": [
+     550199
+    ],
+    "file": "Baywatch (1989) - S01E07 - [CMv1][SDTV][AAC 2.0][x265] - The Drowning Pool.mkv",
+    "server": [
+     "305333"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254691,
+    "season": 1,
+    "number": 8,
+    "absolute": 676,
+    "name": "Cruise Ship",
+    "date": "1989-11-24",
+    "seconds": 2921.579,
+    "items": [
+     550200
+    ],
+    "file": "Baywatch (1989) - S01E08 - [CMv1][SDTV][AAC 2.0][x265] - Rookie School.mkv",
+    "server": [
+     "305340"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254692,
+    "season": 1,
+    "number": 9,
+    "absolute": 679,
+    "name": "The Cretin of the Shallows",
+    "date": "1989-12-01",
+    "seconds": 2832.619,
+    "items": [
+     550201
+    ],
+    "file": "Baywatch (1989) - S01E09 - [CMv1][SDTV][AAC 2.0][x265] - Cruise Ship.mkv",
+    "server": [
+     "305339"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254693,
+    "season": 1,
+    "number": 10,
+    "absolute": 682,
+    "name": "Shelter Me",
+    "date": "1989-12-08",
+    "seconds": 2867.413,
+    "items": [
+     550202
+    ],
+    "file": "Baywatch (1989) - S01E10 - [CMv1][SDTV][AAC 2.0][x265] - The Cretin of the Shallows.mkv",
+    "server": [
+     "305345"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254694,
+    "season": 1,
+    "number": 11,
+    "absolute": 684,
+    "name": "The Reunion",
+    "date": "1989-12-15",
+    "seconds": 2922.667,
+    "items": [
+     550203
+    ],
+    "file": "Baywatch (1989) - S01E11 - [CMv1][SDTV][AAC 2.0][x265] - Shelter Me.mkv",
+    "server": [
+     "305350"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254695,
+    "season": 1,
+    "number": 12,
+    "absolute": 686,
+    "name": "Armored Car",
+    "date": "1990-01-05",
+    "seconds": 2891.114,
+    "items": [
+     550204
+    ],
+    "file": "Baywatch (1989) - S01E12 - [CMv1][SDTV][AAC 2.0][x265] - The Reunion.mkv",
+    "server": [
+     "305343"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254696,
+    "season": 1,
+    "number": 13,
+    "absolute": 688,
+    "name": "Home Cort",
+    "date": "1990-01-12",
+    "seconds": 2923.499,
+    "items": [
+     550205
+    ],
+    "file": "Baywatch (1989) - S01E13 - [CMv1][SDTV][AAC 2.0][x265] - Armored Car.mkv",
+    "server": [
+     "305348"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254697,
+    "season": 1,
+    "number": 14,
+    "absolute": 690,
+    "name": "We Need a Vacation",
+    "date": "1990-01-26",
+    "seconds": 2921.749,
+    "items": [
+     550206
+    ],
+    "file": "Baywatch (1989) - S01E14 - [CMv1][SDTV][AAC 2.0][x265] - Home Cort.mkv",
+    "server": [
+     "305346"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254698,
+    "season": 1,
+    "number": 15,
+    "absolute": 691,
+    "name": "Muddy Waters",
+    "date": "1990-02-02",
+    "seconds": 2865.813,
+    "items": [
+     550207
+    ],
+    "file": "Baywatch (1989) - S01E15 - [CMv1][SDTV][AAC 2.0][x265] - We Need a Vacation.mkv",
+    "server": [
+     "305342"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254699,
+    "season": 1,
+    "number": 16,
+    "absolute": 693,
+    "name": "Snake Eyes",
+    "date": "1990-02-09",
+    "seconds": 2866.389,
+    "items": [
+     550208
+    ],
+    "file": "Baywatch (1989) - S01E16 - [CMv1][SDTV][AAC 2.0][x265] - Muddy Waters.mkv",
+    "server": [
+     "305347"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254700,
+    "season": 1,
+    "number": 17,
+    "absolute": 696,
+    "name": "Eclipse",
+    "date": "1990-02-23",
+    "seconds": 2814.57,
+    "items": [
+     550209
+    ],
+    "file": "Baywatch (1989) - S01E17 - [CMv1][SDTV][AAC 2.0][x265] - Snake Eyes.mkv",
+    "server": [
+     "305341"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254701,
+    "season": 1,
+    "number": 18,
+    "absolute": 698,
+    "name": "Shark Derby",
+    "date": "1990-03-02",
+    "seconds": 2866.262,
+    "items": [
+     550210
+    ],
+    "file": "Baywatch (1989) - S01E18 - [CMv1][SDTV][AAC 2.0][x265] - Eclipse.mkv",
+    "server": [
+     "305349"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254702,
+    "season": 1,
+    "number": 19,
+    "absolute": 700,
+    "name": "The Big Race",
+    "date": "1990-03-16",
+    "seconds": 2864.725,
+    "items": [
+     550211
+    ],
+    "file": "Baywatch (1989) - S01E19 - [CMv1][SDTV][AAC 2.0][x265] - Shark Derby.mkv",
+    "server": [
+     "305344"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254703,
+    "season": 1,
+    "number": 20,
+    "absolute": 701,
+    "name": "Old Friends",
+    "date": "1990-03-30",
+    "seconds": 2867.222,
+    "items": [
+     550212
+    ],
+    "file": "Baywatch (1989) - S01E20 - [CMv1][SDTV][AAC 2.0][x265] - The Big Race.mkv",
+    "server": [
+     "305351"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254704,
+    "season": 1,
+    "number": 21,
+    "absolute": 703,
+    "name": "The End?",
+    "date": "1990-04-06",
+    "seconds": 2867.733,
+    "items": [
+     550213
+    ],
+    "file": "Baywatch (1989) - S01E21 - [CMv1][SDTV][AAC 2.0][x265] - Old Friends.mkv",
+    "server": [
+     "305352"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 254705,
+    "season": 1,
+    "number": 22,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2866.922,
+    "items": [
+     550214
+    ],
+    "file": "Baywatch (1989) - S01E22 - [CMv1][SDTV][AAC 2.0][x265] - The End.mkv",
+    "server": [],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "305530",
+    "name": "Hawaiian Wedding",
+    "date": "2003-02-28",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "5105755",
+    "name": "Episode 2",
+    "date": "1989-04-23",
+    "seconds": 60
+   },
+   {
+    "season": 1,
+    "number": 1,
+    "absolute": null,
+    "id": "305331",
+    "name": "Panic at Malibu Pier",
+    "date": "1989-04-23",
+    "seconds": 5700
+   },
+   {
+    "season": 1,
+    "number": 2,
+    "absolute": null,
+    "id": "305338",
+    "name": "In Deep",
+    "date": "1989-09-22",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 3,
+    "absolute": null,
+    "id": "305332",
+    "name": "Heat Wave",
+    "date": "1989-09-29",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 4,
+    "absolute": null,
+    "id": "305335",
+    "name": "Second Wave",
+    "date": "1989-10-13",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 5,
+    "absolute": null,
+    "id": "305334",
+    "name": "Message in a Bottle",
+    "date": "1989-10-20",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 6,
+    "absolute": null,
+    "id": "305337",
+    "name": "The Sky is Falling",
+    "date": "1989-10-27",
+    "seconds": 2880
+   },
+   {
+    "season": 1,
+    "number": 7,
+    "absolute": null,
+    "id": "305336",
+    "name": "The Drowning Pool",
+    "date": "1989-11-03",
+    "seconds": 2880
+   },
+   {
+    "season": 1,
+    "number": 8,
+    "absolute": null,
+    "id": "305333",
+    "name": "Rookie School",
+    "date": "1989-11-10",
+    "seconds": 2880
+   },
+   {
+    "season": 1,
+    "number": 9,
+    "absolute": null,
+    "id": "305340",
+    "name": "Cruise Ship",
+    "date": "1989-11-24",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 10,
+    "absolute": null,
+    "id": "305339",
+    "name": "The Cretin of the Shallows",
+    "date": "1989-12-01",
+    "seconds": 2820
+   },
+   {
+    "season": 1,
+    "number": 11,
+    "absolute": null,
+    "id": "305345",
+    "name": "Shelter Me",
+    "date": "1989-12-08",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 12,
+    "absolute": null,
+    "id": "305350",
+    "name": "The Reunion",
+    "date": "1989-12-15",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 13,
+    "absolute": null,
+    "id": "305343",
+    "name": "Armored Car",
+    "date": "1990-01-05",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 14,
+    "absolute": null,
+    "id": "305348",
+    "name": "Home Cort",
+    "date": "1990-01-12",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 15,
+    "absolute": null,
+    "id": "305346",
+    "name": "We Need a Vacation",
+    "date": "1990-01-26",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 16,
+    "absolute": null,
+    "id": "305342",
+    "name": "Muddy Waters",
+    "date": "1990-02-02",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 17,
+    "absolute": null,
+    "id": "305347",
+    "name": "Snake Eyes",
+    "date": "1990-02-09",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 18,
+    "absolute": null,
+    "id": "305341",
+    "name": "Eclipse",
+    "date": "1990-02-23",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 19,
+    "absolute": null,
+    "id": "305349",
+    "name": "Shark Derby",
+    "date": "1990-03-02",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 20,
+    "absolute": null,
+    "id": "305344",
+    "name": "The Big Race",
+    "date": "1990-03-16",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 21,
+    "absolute": null,
+    "id": "305351",
+    "name": "Old Friends",
+    "date": "1990-03-30",
+    "seconds": 2520
+   },
+   {
+    "season": 1,
+    "number": 22,
+    "absolute": null,
+    "id": "305352",
+    "name": "The End?",
+    "date": "1990-04-06",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 1,
+    "absolute": null,
+    "id": "305489",
+    "name": "Nightmare Bay (1)",
+    "date": "1991-09-23",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 2,
+    "absolute": null,
+    "id": "305487",
+    "name": "Nightmare Bay (2)",
+    "date": "1991-09-23",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 3,
+    "absolute": null,
+    "id": "305486",
+    "name": "The One That Got Away",
+    "date": "1991-09-30",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 4,
+    "absolute": null,
+    "id": "305488",
+    "name": "Money, Honey",
+    "date": "1991-10-07",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 5,
+    "absolute": null,
+    "id": "305495",
+    "name": "The Fabulous Buchannon Boys",
+    "date": "1991-10-14",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 6,
+    "absolute": null,
+    "id": "305499",
+    "name": "Point of Attack",
+    "date": "1991-10-21",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 7,
+    "absolute": null,
+    "id": "305498",
+    "name": "Sandcastles",
+    "date": "1991-11-28",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 8,
+    "absolute": null,
+    "id": "305491",
+    "name": "Thin or Die",
+    "date": "1991-11-04",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 9,
+    "absolute": null,
+    "id": "305492",
+    "name": "The Trophy (1)",
+    "date": "1991-11-11",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 10,
+    "absolute": null,
+    "id": "305493",
+    "name": "The Trophy (2)",
+    "date": "1991-11-18",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 11,
+    "absolute": null,
+    "id": "305496",
+    "name": "If Looks Could Kill",
+    "date": "1991-11-25",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 12,
+    "absolute": null,
+    "id": "305497",
+    "name": "Reunion",
+    "date": "1992-01-27",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 13,
+    "absolute": null,
+    "id": "305490",
+    "name": "War of Nerves",
+    "date": "1992-02-03",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 14,
+    "absolute": null,
+    "id": "305494",
+    "name": "Big Monday",
+    "date": "1992-02-10",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 15,
+    "absolute": null,
+    "id": "305500",
+    "name": "Sea of Flames",
+    "date": "1992-02-17",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 16,
+    "absolute": null,
+    "id": "305506",
+    "name": "Now, Sit Right Back and You'll Hear a Tale",
+    "date": "1992-02-24",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 17,
+    "absolute": null,
+    "id": "305504",
+    "name": "The Chamber",
+    "date": "1992-03-02",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 18,
+    "absolute": null,
+    "id": "305505",
+    "name": "Sharks Cove",
+    "date": "1992-04-20",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 19,
+    "absolute": null,
+    "id": "305502",
+    "name": "The Lost Treasure of Tower 12",
+    "date": "1992-04-27",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 20,
+    "absolute": null,
+    "id": "305503",
+    "name": "The Big Spill",
+    "date": "1992-05-04",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 21,
+    "absolute": null,
+    "id": "305501",
+    "name": "Game of Chance",
+    "date": "1992-05-11",
+    "seconds": 2520
+   },
+   {
+    "season": 2,
+    "number": 22,
+    "absolute": null,
+    "id": "305507",
+    "name": "The Summer of '85",
+    "date": "1992-05-18",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 1,
+    "absolute": null,
+    "id": "305399",
+    "name": "River of No Return (1)",
+    "date": "1992-09-14",
+    "seconds": 2460
+   },
+   {
+    "season": 3,
+    "number": 2,
+    "absolute": null,
+    "id": "305401",
+    "name": "River of No Return (2)",
+    "date": "1992-09-21",
+    "seconds": 2400
+   },
+   {
+    "season": 3,
+    "number": 3,
+    "absolute": null,
+    "id": "305402",
+    "name": "Tequila Bay",
+    "date": "1992-09-28",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 4,
+    "absolute": null,
+    "id": "305398",
+    "name": "Rookie of the Year",
+    "date": "1992-10-05",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 5,
+    "absolute": null,
+    "id": "305400",
+    "name": "Pier Pressure",
+    "date": "1992-10-12",
+    "seconds": 2460
+   },
+   {
+    "season": 3,
+    "number": 6,
+    "absolute": null,
+    "id": "305403",
+    "name": "Showdown at Malibu Beach High",
+    "date": "1992-10-19",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 7,
+    "absolute": null,
+    "id": "305404",
+    "name": "Point Doom",
+    "date": "1992-10-26",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 8,
+    "absolute": null,
+    "id": "305405",
+    "name": "Princess of Tides",
+    "date": "1992-11-02",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 9,
+    "absolute": null,
+    "id": "305397",
+    "name": "Masquerade",
+    "date": "1992-11-09",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 10,
+    "absolute": null,
+    "id": "305407",
+    "name": "Lifeguards Can't Jump",
+    "date": "1992-11-16",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 11,
+    "absolute": null,
+    "id": "305408",
+    "name": "Dead of Summer",
+    "date": "1992-11-23",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 12,
+    "absolute": null,
+    "id": "305410",
+    "name": "A Matter of Life and Death",
+    "date": "1993-01-04",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 13,
+    "absolute": null,
+    "id": "305409",
+    "name": "Island of Romance",
+    "date": "1993-01-11",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 14,
+    "absolute": null,
+    "id": "305406",
+    "name": "Strangers Among Us",
+    "date": "1993-01-18",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 15,
+    "absolute": null,
+    "id": "305412",
+    "name": "Vacation (1)",
+    "date": "1993-01-25",
+    "seconds": 2160
+   },
+   {
+    "season": 3,
+    "number": 16,
+    "absolute": null,
+    "id": "305413",
+    "name": "Vacation (2)",
+    "date": "1993-02-01",
+    "seconds": 2460
+   },
+   {
+    "season": 3,
+    "number": 17,
+    "absolute": null,
+    "id": "305417",
+    "name": "The Tower",
+    "date": "1993-02-08",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 18,
+    "absolute": null,
+    "id": "305414",
+    "name": "Stakeout at Surfrider Beach",
+    "date": "1993-02-15",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 19,
+    "absolute": null,
+    "id": "305411",
+    "name": "Shattered (1)",
+    "date": "1993-04-19",
+    "seconds": 2460
+   },
+   {
+    "season": 3,
+    "number": 20,
+    "absolute": null,
+    "id": "305415",
+    "name": "Shattered (2)",
+    "date": "1993-04-26",
+    "seconds": 2460
+   },
+   {
+    "season": 3,
+    "number": 21,
+    "absolute": null,
+    "id": "305418",
+    "name": "Kicks",
+    "date": "1993-05-03",
+    "seconds": 2520
+   },
+   {
+    "season": 3,
+    "number": 22,
+    "absolute": null,
+    "id": "305416",
+    "name": "Fatal Exchange",
+    "date": "1993-05-10",
+    "seconds": 2520
+   },
+   {
+    "season": 4,
+    "number": 1,
+    "absolute": null,
+    "id": "305310",
+    "name": "Race Against Time (1)",
+    "date": "1993-09-20",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 2,
+    "absolute": null,
+    "id": "305309",
+    "name": "Race Against Time (2)",
+    "date": "1993-09-20",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 3,
+    "absolute": null,
+    "id": "305312",
+    "name": "Lover's Cove",
+    "date": "1993-09-27",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 4,
+    "absolute": null,
+    "id": "305311",
+    "name": "Blindside",
+    "date": "1993-10-04",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 5,
+    "absolute": null,
+    "id": "305318",
+    "name": "Sky Rider",
+    "date": "1993-10-11",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 6,
+    "absolute": null,
+    "id": "305315",
+    "name": "Tentacles (1)",
+    "date": "1993-10-18",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 7,
+    "absolute": null,
+    "id": "305313",
+    "name": "Tentacles (2)",
+    "date": "1993-10-25",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 8,
+    "absolute": null,
+    "id": "305314",
+    "name": "Submersion",
+    "date": "1993-11-01",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 9,
+    "absolute": null,
+    "id": "305321",
+    "name": "Ironman Buchannon",
+    "date": "1993-11-08",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 10,
+    "absolute": null,
+    "id": "305316",
+    "name": "Tower of Power",
+    "date": "1993-11-15",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 11,
+    "absolute": null,
+    "id": "305320",
+    "name": "The Child Inside",
+    "date": "1993-11-22",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 12,
+    "absolute": null,
+    "id": "305322",
+    "name": "Second Time Around",
+    "date": "1994-01-17",
+    "seconds": 2340
+   },
+   {
+    "season": 4,
+    "number": 13,
+    "absolute": null,
+    "id": "305319",
+    "name": "The Red Knights",
+    "date": "1994-01-24",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 14,
+    "absolute": null,
+    "id": "305317",
+    "name": "Coronado Del Sol (1)",
+    "date": "1994-01-31",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 15,
+    "absolute": null,
+    "id": "305326",
+    "name": "Coronado Del Sol (2)",
+    "date": "1994-02-07",
+    "seconds": 2340
+   },
+   {
+    "season": 4,
+    "number": 16,
+    "absolute": null,
+    "id": "305327",
+    "name": "Mirror, Mirror",
+    "date": "1994-02-14",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 17,
+    "absolute": null,
+    "id": "305330",
+    "name": "The Falcon Manifesto",
+    "date": "1994-02-21",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 18,
+    "absolute": null,
+    "id": "305328",
+    "name": "Rescue Bay",
+    "date": "1994-02-28",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 19,
+    "absolute": null,
+    "id": "305325",
+    "name": "Western Exposure",
+    "date": "1994-04-25",
+    "seconds": 2400
+   },
+   {
+    "season": 4,
+    "number": 20,
+    "absolute": null,
+    "id": "305324",
+    "name": "The Life You Save",
+    "date": "1994-05-02",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 21,
+    "absolute": null,
+    "id": "305329",
+    "name": "Trading Places",
+    "date": "1994-05-09",
+    "seconds": 2460
+   },
+   {
+    "season": 4,
+    "number": 22,
+    "absolute": null,
+    "id": "305323",
+    "name": "Guys & Dolls",
+    "date": "1994-05-16",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 1,
+    "absolute": null,
+    "id": "305446",
+    "name": "Livin' on the Fault Line (1)",
+    "date": "1994-09-26",
+    "seconds": 2280
+   },
+   {
+    "season": 5,
+    "number": 2,
+    "absolute": null,
+    "id": "305450",
+    "name": "Livin' on the Fault Line (2)",
+    "date": "1994-10-03",
+    "seconds": 2400
+   },
+   {
+    "season": 5,
+    "number": 3,
+    "absolute": null,
+    "id": "305447",
+    "name": "Aftershock",
+    "date": "1994-10-10",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 4,
+    "absolute": null,
+    "id": "305444",
+    "name": "Baja Run",
+    "date": "1994-10-17",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 5,
+    "absolute": null,
+    "id": "305445",
+    "name": "Air Buchannon",
+    "date": "1994-10-24",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 6,
+    "absolute": null,
+    "id": "305449",
+    "name": "Short Sighted",
+    "date": "1994-10-31",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 7,
+    "absolute": null,
+    "id": "305448",
+    "name": "Someone to Baywatch Over You",
+    "date": "1994-11-07",
+    "seconds": 2520
+   },
+   {
+    "season": 5,
+    "number": 8,
+    "absolute": null,
+    "id": "305442",
+    "name": "K-GAS The Groove Yard of Solid Gold",
+    "date": "1994-11-14",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 9,
+    "absolute": null,
+    "id": "305451",
+    "name": "Red Wind",
+    "date": "1994-11-21",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 10,
+    "absolute": null,
+    "id": "305443",
+    "name": "I Spike",
+    "date": "1994-11-28",
+    "seconds": 2400
+   },
+   {
+    "season": 5,
+    "number": 11,
+    "absolute": null,
+    "id": "305453",
+    "name": "Silent Night, Baywatch Night (1)",
+    "date": "1994-12-05",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 12,
+    "absolute": null,
+    "id": "305454",
+    "name": "Silent Night, Baywatch Night (2)",
+    "date": "1994-12-12",
+    "seconds": 2400
+   },
+   {
+    "season": 5,
+    "number": 13,
+    "absolute": null,
+    "id": "305452",
+    "name": "Rubber Ducky",
+    "date": "1995-01-30",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 14,
+    "absolute": null,
+    "id": "305461",
+    "name": "Homecoming",
+    "date": "1995-02-06",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 15,
+    "absolute": null,
+    "id": "305462",
+    "name": "Seize the Day",
+    "date": "1995-02-13",
+    "seconds": 2520
+   },
+   {
+    "season": 5,
+    "number": 16,
+    "absolute": null,
+    "id": "305463",
+    "name": "A Little Help",
+    "date": "1995-02-20",
+    "seconds": 2520
+   },
+   {
+    "season": 5,
+    "number": 17,
+    "absolute": null,
+    "id": "305456",
+    "name": "Father's Day",
+    "date": "1995-02-27",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 18,
+    "absolute": null,
+    "id": "305459",
+    "name": "Fire with Fire",
+    "date": "1995-04-24",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 19,
+    "absolute": null,
+    "id": "305458",
+    "name": "Deep Trouble",
+    "date": "1995-05-01",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 20,
+    "absolute": null,
+    "id": "305457",
+    "name": "Promised Land",
+    "date": "1995-05-08",
+    "seconds": 2460
+   },
+   {
+    "season": 5,
+    "number": 21,
+    "absolute": null,
+    "id": "305455",
+    "name": "The Runaways",
+    "date": "1995-05-15",
+    "seconds": 1920
+   },
+   {
+    "season": 5,
+    "number": 22,
+    "absolute": null,
+    "id": "305460",
+    "name": "Wet 'n' Wild",
+    "date": "1995-05-22",
+    "seconds": 2520
+   },
+   {
+    "season": 6,
+    "number": 1,
+    "absolute": null,
+    "id": "305465",
+    "name": "Trapped Beneath the Sea (1)",
+    "date": "1995-09-25",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 2,
+    "absolute": null,
+    "id": "305464",
+    "name": "Trapped Beneath the Sea (2)",
+    "date": "1995-10-02",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 3,
+    "absolute": null,
+    "id": "305467",
+    "name": "Hot Stuff",
+    "date": "1995-10-09",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 4,
+    "absolute": null,
+    "id": "305466",
+    "name": "Surf's Up",
+    "date": "1995-10-16",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 5,
+    "absolute": null,
+    "id": "305469",
+    "name": "To Everything There Is a Season",
+    "date": "1995-10-23",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 6,
+    "absolute": null,
+    "id": "305468",
+    "name": "Leap of Faith",
+    "date": "1995-10-30",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 7,
+    "absolute": null,
+    "id": "305470",
+    "name": "Face of Fear",
+    "date": "1995-11-06",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 8,
+    "absolute": null,
+    "id": "305472",
+    "name": "Hit and Run",
+    "date": "1995-11-13",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 9,
+    "absolute": null,
+    "id": "305471",
+    "name": "Home Is Where the Heat Is",
+    "date": "1995-11-20",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 10,
+    "absolute": null,
+    "id": "305473",
+    "name": "Sweet Dreams",
+    "date": "1995-11-27",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 11,
+    "absolute": null,
+    "id": "305476",
+    "name": "The Incident",
+    "date": "1996-01-15",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 12,
+    "absolute": null,
+    "id": "305474",
+    "name": "Beauty and the Beast",
+    "date": "1996-01-29",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 13,
+    "absolute": null,
+    "id": "305478",
+    "name": "Desperate Encounter",
+    "date": "1996-02-05",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 14,
+    "absolute": null,
+    "id": "305475",
+    "name": "Baywatch Angels",
+    "date": "1996-02-12",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 15,
+    "absolute": null,
+    "id": "305477",
+    "name": "Bash at the Beach",
+    "date": "1996-02-19",
+    "seconds": 2340
+   },
+   {
+    "season": 6,
+    "number": 16,
+    "absolute": null,
+    "id": "305479",
+    "name": "Free Fall",
+    "date": "1996-02-26",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 17,
+    "absolute": null,
+    "id": "305480",
+    "name": "Sail Away",
+    "date": "1996-03-18",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 18,
+    "absolute": null,
+    "id": "305482",
+    "name": "Lost and Found",
+    "date": "1996-03-25",
+    "seconds": 2220
+   },
+   {
+    "season": 6,
+    "number": 19,
+    "absolute": null,
+    "id": "305481",
+    "name": "Forbidden Paradise (1)",
+    "date": "1996-04-22",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 20,
+    "absolute": null,
+    "id": "305483",
+    "name": "Forbidden Paradise (2)",
+    "date": "1996-04-29",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 21,
+    "absolute": null,
+    "id": "305485",
+    "name": "Last Wave",
+    "date": "1996-05-06",
+    "seconds": 2400
+   },
+   {
+    "season": 6,
+    "number": 22,
+    "absolute": null,
+    "id": "305484",
+    "name": "Go for the Gold",
+    "date": "1996-05-13",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 1,
+    "absolute": null,
+    "id": "305354",
+    "name": "Shark Fever",
+    "date": "1996-09-23",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 2,
+    "absolute": null,
+    "id": "305356",
+    "name": "The Contest",
+    "date": "1996-09-30",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 3,
+    "absolute": null,
+    "id": "305353",
+    "name": "Liquid Assets",
+    "date": "1996-10-07",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 4,
+    "absolute": null,
+    "id": "305355",
+    "name": "Windswept",
+    "date": "1996-10-14",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 5,
+    "absolute": null,
+    "id": "305357",
+    "name": "Scorcher",
+    "date": "1996-10-21",
+    "seconds": 2280
+   },
+   {
+    "season": 7,
+    "number": 6,
+    "absolute": null,
+    "id": "305364",
+    "name": "Beachblast",
+    "date": "1996-10-28",
+    "seconds": 2220
+   },
+   {
+    "season": 7,
+    "number": 7,
+    "absolute": null,
+    "id": "305359",
+    "name": "Guess Who's Coming to Dinner",
+    "date": "1996-11-04",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 8,
+    "absolute": null,
+    "id": "305362",
+    "name": "Let the Games Begin",
+    "date": "1996-11-11",
+    "seconds": 2280
+   },
+   {
+    "season": 7,
+    "number": 9,
+    "absolute": null,
+    "id": "305366",
+    "name": "Buried",
+    "date": "1996-11-18",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 10,
+    "absolute": null,
+    "id": "305363",
+    "name": "Search & Rescue",
+    "date": "1997-01-13",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 11,
+    "absolute": null,
+    "id": "305360",
+    "name": "Heal the Bay",
+    "date": "1997-01-27",
+    "seconds": 2280
+   },
+   {
+    "season": 7,
+    "number": 12,
+    "absolute": null,
+    "id": "305365",
+    "name": "Bachelor of the Month",
+    "date": "1997-02-03",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 13,
+    "absolute": null,
+    "id": "305358",
+    "name": "Chance of a Lifetime",
+    "date": "1997-02-10",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 14,
+    "absolute": null,
+    "id": "305361",
+    "name": "Talk Show",
+    "date": "1997-02-17",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 15,
+    "absolute": null,
+    "id": "305370",
+    "name": "Life Guardian",
+    "date": "1997-02-24",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 16,
+    "absolute": null,
+    "id": "305371",
+    "name": "Matters of the Heart",
+    "date": "1997-03-03",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 17,
+    "absolute": null,
+    "id": "305368",
+    "name": "Rendezvous",
+    "date": "1997-04-07",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 18,
+    "absolute": null,
+    "id": "305369",
+    "name": "Hot Water",
+    "date": "1997-04-14",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 19,
+    "absolute": null,
+    "id": "305374",
+    "name": "Trial by Fire",
+    "date": "1997-04-21",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 20,
+    "absolute": null,
+    "id": "305367",
+    "name": "Baywatch at Sea World",
+    "date": "1997-04-28",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 21,
+    "absolute": null,
+    "id": "305373",
+    "name": "Golden Girls",
+    "date": "1997-05-05",
+    "seconds": 2400
+   },
+   {
+    "season": 7,
+    "number": 22,
+    "absolute": null,
+    "id": "305372",
+    "name": "Nevermore",
+    "date": "1997-05-12",
+    "seconds": 2400
+   },
+   {
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "id": "305376",
+    "name": "Rookie Summer",
+    "date": "1997-09-22",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "id": "305375",
+    "name": "Next Generation",
+    "date": "1997-09-27",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "id": "305381",
+    "name": "The Choice",
+    "date": "1997-10-06",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "id": "305379",
+    "name": "Memorial Day",
+    "date": "1997-10-13",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "id": "305385",
+    "name": "Charlie",
+    "date": "1997-10-20",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "id": "305380",
+    "name": "Lifeguard Confidential",
+    "date": "1997-10-27",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "id": "305377",
+    "name": "Out of the Blue",
+    "date": "1997-11-03",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "id": "305384",
+    "name": "Eel Nino",
+    "date": "1997-11-10",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "id": "305386",
+    "name": "Homecoming",
+    "date": "1997-11-17",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "id": "305382",
+    "name": "Missing",
+    "date": "1997-11-24",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "id": "305378",
+    "name": "Hijacked",
+    "date": "1997-12-01",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "id": "305383",
+    "name": "No Way Out",
+    "date": "1998-01-26",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "id": "305388",
+    "name": "Countdown",
+    "date": "1998-02-02",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "id": "305394",
+    "name": "Surf City",
+    "date": "1998-02-09",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "id": "305393",
+    "name": "To the Max",
+    "date": "1998-02-16",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "id": "305389",
+    "name": "Night of the Dolphin",
+    "date": "1998-02-23",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "id": "305391",
+    "name": "Full Throttle",
+    "date": "1998-03-02",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "id": "305392",
+    "name": "Quarantine",
+    "date": "1998-04-20",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "id": "305387",
+    "name": "Diabolique",
+    "date": "1998-04-27",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "id": "305396",
+    "name": "Bon Voyage",
+    "date": "1998-05-04",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "id": "305390",
+    "name": "White Thunder at Glacier Bay (1)",
+    "date": "1998-05-11",
+    "seconds": 2280
+   },
+   {
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "id": "305395",
+    "name": "White Thunder at Glacier Bay (2)",
+    "date": "1998-05-18",
+    "seconds": 2400
+   },
+   {
+    "season": 9,
+    "number": 1,
+    "absolute": null,
+    "id": "305287",
+    "name": "Crash (1)",
+    "date": "1998-09-21",
+    "seconds": 2400
+   },
+   {
+    "season": 9,
+    "number": 2,
+    "absolute": null,
+    "id": "305288",
+    "name": "Crash (2)",
+    "date": "1998-09-28",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 3,
+    "absolute": null,
+    "id": "305293",
+    "name": "Sharks, Lies & Videotape",
+    "date": "1998-10-05",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 4,
+    "absolute": null,
+    "id": "305291",
+    "name": "Dolphin Quest",
+    "date": "1998-10-12",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 5,
+    "absolute": null,
+    "id": "305296",
+    "name": "The Natural",
+    "date": "1998-10-19",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 6,
+    "absolute": null,
+    "id": "305297",
+    "name": "Drop Zone",
+    "date": "1998-10-26",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 7,
+    "absolute": null,
+    "id": "305298",
+    "name": "Hot Summer Night",
+    "date": "1998-11-02",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 8,
+    "absolute": null,
+    "id": "305294",
+    "name": "Swept Away",
+    "date": "1998-11-09",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 9,
+    "absolute": null,
+    "id": "305295",
+    "name": "The Swimmer",
+    "date": "1998-11-16",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 10,
+    "absolute": null,
+    "id": "305290",
+    "name": "Friends Forever",
+    "date": "1998-11-23",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 11,
+    "absolute": null,
+    "id": "305292",
+    "name": "The Edge",
+    "date": "1998-12-14",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 12,
+    "absolute": null,
+    "id": "305289",
+    "name": "The Big Blue",
+    "date": "1999-01-11",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 13,
+    "absolute": null,
+    "id": "305304",
+    "name": "Come Fly with Me",
+    "date": "1999-01-18",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 14,
+    "absolute": null,
+    "id": "305299",
+    "name": "Boys Will Be Boys",
+    "date": "1999-02-01",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 15,
+    "absolute": null,
+    "id": "305307",
+    "name": "Baywatch Grand Prix",
+    "date": "1999-02-08",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 16,
+    "absolute": null,
+    "id": "305301",
+    "name": "Baywatch Down Under (1)",
+    "date": "1999-02-15",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 17,
+    "absolute": null,
+    "id": "305302",
+    "name": "Baywatch Down Under (2)",
+    "date": "1999-02-22",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 18,
+    "absolute": null,
+    "id": "305306",
+    "name": "Water Dance",
+    "date": "1999-03-22",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 19,
+    "absolute": null,
+    "id": "305300",
+    "name": "Double Jeopardy",
+    "date": "1999-04-26",
+    "seconds": 2460
+   },
+   {
+    "season": 9,
+    "number": 20,
+    "absolute": null,
+    "id": "305303",
+    "name": "Wave Rage",
+    "date": "1999-05-03",
+    "seconds": 2520
+   },
+   {
+    "season": 9,
+    "number": 21,
+    "absolute": null,
+    "id": "305308",
+    "name": "Galaxy Girls",
+    "date": "1999-05-10",
+    "seconds": 2460
+   },
+   {
+    "season": 9,
+    "number": 22,
+    "absolute": null,
+    "id": "305305",
+    "name": "Castles in the Sand",
+    "date": "1999-05-17",
+    "seconds": 2400
+   },
+   {
+    "season": 10,
+    "number": 1,
+    "absolute": null,
+    "id": "305421",
+    "name": "Aloha, Baywatch",
+    "date": "1999-09-20",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 2,
+    "absolute": null,
+    "id": "305419",
+    "name": "Mahalo, Hawaii",
+    "date": "1999-09-27",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 3,
+    "absolute": null,
+    "id": "305420",
+    "name": "Weak Link",
+    "date": "1999-10-04",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 4,
+    "absolute": null,
+    "id": "305427",
+    "name": "Shark Island",
+    "date": "1999-10-11",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 5,
+    "absolute": null,
+    "id": "305429",
+    "name": "Strike Team",
+    "date": "1999-10-18",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 6,
+    "absolute": null,
+    "id": "305423",
+    "name": "Sunday in Kauai",
+    "date": "1999-10-25",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 7,
+    "absolute": null,
+    "id": "305430",
+    "name": "Risk to Death",
+    "date": "1999-11-01",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 8,
+    "absolute": null,
+    "id": "305431",
+    "name": "Father of the Groom",
+    "date": "1999-11-08",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 9,
+    "absolute": null,
+    "id": "305428",
+    "name": "The Hunt",
+    "date": "1999-11-15",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 10,
+    "absolute": null,
+    "id": "305424",
+    "name": "Gold from the Deep",
+    "date": "1999-11-22",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 11,
+    "absolute": null,
+    "id": "305425",
+    "name": "Bent",
+    "date": "1999-12-06",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 12,
+    "absolute": null,
+    "id": "305422",
+    "name": "Path of Leist Resistance",
+    "date": "1999-12-13",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 13,
+    "absolute": null,
+    "id": "305432",
+    "name": "Liquid Visions",
+    "date": "2000-01-17",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 14,
+    "absolute": null,
+    "id": "305433",
+    "name": "Lines in the Sand",
+    "date": "2000-01-31",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 15,
+    "absolute": null,
+    "id": "305438",
+    "name": "The Hero",
+    "date": "2000-02-07",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 16,
+    "absolute": null,
+    "id": "305440",
+    "name": "Thunder Tide",
+    "date": "2001-02-14",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 17,
+    "absolute": null,
+    "id": "305437",
+    "name": "Breath of Life",
+    "date": "2000-02-21",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 18,
+    "absolute": null,
+    "id": "305436",
+    "name": "Big Island Heat",
+    "date": "2000-03-13",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 19,
+    "absolute": null,
+    "id": "305439",
+    "name": "Maui Xterra",
+    "date": "2000-04-24",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 20,
+    "absolute": null,
+    "id": "305435",
+    "name": "Baywatch O'Hana",
+    "date": "2000-05-01",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 21,
+    "absolute": null,
+    "id": "305434",
+    "name": "Last Rescue",
+    "date": "2000-05-08",
+    "seconds": 2520
+   },
+   {
+    "season": 10,
+    "number": 22,
+    "absolute": null,
+    "id": "305441",
+    "name": "Killing Machine",
+    "date": "2000-05-15",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 1,
+    "absolute": null,
+    "id": "305508",
+    "name": "Soul Survivor",
+    "date": "2000-10-02",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 2,
+    "absolute": null,
+    "id": "305509",
+    "name": "A Knife in the Heart",
+    "date": "2000-10-09",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 3,
+    "absolute": null,
+    "id": "305510",
+    "name": "Bad Boyz",
+    "date": "2000-10-16",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 4,
+    "absolute": null,
+    "id": "305511",
+    "name": "Dangerous Games",
+    "date": "2000-10-23",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 5,
+    "absolute": null,
+    "id": "305517",
+    "name": "Stone Cold",
+    "date": "2000-10-30",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 6,
+    "absolute": null,
+    "id": "305516",
+    "name": "Broken Promises",
+    "date": "2000-11-06",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 7,
+    "absolute": null,
+    "id": "305518",
+    "name": "Dream Girl",
+    "date": "2000-11-13",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 8,
+    "absolute": null,
+    "id": "305512",
+    "name": "The Cage",
+    "date": "2000-11-20",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 9,
+    "absolute": null,
+    "id": "305519",
+    "name": "Ben",
+    "date": "2000-11-27",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 10,
+    "absolute": null,
+    "id": "305520",
+    "name": "Ties That Bind",
+    "date": "2000-12-04",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 11,
+    "absolute": null,
+    "id": "305521",
+    "name": "Black Widow",
+    "date": "2000-12-11",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 12,
+    "absolute": null,
+    "id": "305515",
+    "name": "The Ex-Files",
+    "date": "2001-01-29",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 13,
+    "absolute": null,
+    "id": "305513",
+    "name": "The Stalker",
+    "date": "2001-02-05",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 14,
+    "absolute": null,
+    "id": "305514",
+    "name": "Father Faust",
+    "date": "2001-02-12",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 15,
+    "absolute": null,
+    "id": "305523",
+    "name": "A Good Man in a Storm",
+    "date": "2001-02-19",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 16,
+    "absolute": null,
+    "id": "305525",
+    "name": "My Father the Hero",
+    "date": "2001-02-26",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 17,
+    "absolute": null,
+    "id": "305526",
+    "name": "Boiling Point",
+    "date": "2001-04-09",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 18,
+    "absolute": null,
+    "id": "305524",
+    "name": "The Return of Jessie",
+    "date": "2001-04-16",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 19,
+    "absolute": null,
+    "id": "305522",
+    "name": "Trapped",
+    "date": "2001-04-23",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 20,
+    "absolute": null,
+    "id": "305529",
+    "name": "Dead Reckoning",
+    "date": "2001-04-30",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 21,
+    "absolute": null,
+    "id": "305527",
+    "name": "Makapu'u Lighthouse",
+    "date": "2001-05-07",
+    "seconds": 2520
+   },
+   {
+    "season": 11,
+    "number": 22,
+    "absolute": null,
+    "id": "305528",
+    "name": "Rescue Me",
+    "date": "2001-05-14",
+    "seconds": 2520
+   }
+  ]
+ }
+}

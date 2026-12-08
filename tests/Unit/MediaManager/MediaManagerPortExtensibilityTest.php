@@ -113,6 +113,8 @@ final class MediaManagerPortExtensibilityTest extends TestCase
             new MediaManagerRescanLauncher(self::createStub(TaskHandler::class), new TaskRegistry(), new FileUseInspector([]), $config, new SpyLogger(), (new \Tests\Support\Tasks\RescanHoldsFactory())->repository, new ResultHandler($logger)),
             new \App\Tasks\Execution\TaskRunOptions(),
             self::createStub(\App\Tasks\Execution\TaskDeadline::class),
+            new \App\Tasks\Execution\RunWait(),
+            new \App\Core\Utils\DateFormatterFactory($config, new \App\Config\Automatic\AutomaticSettings()),
         );
     }
 }

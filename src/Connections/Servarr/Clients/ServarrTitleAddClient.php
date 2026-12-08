@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrValidationError;
 use App\Core\Logging\LogCategory;
@@ -80,7 +81,8 @@ class ServarrTitleAddClient extends AbstractServarrClient
     public function lookup(ServarrContext $context, string $term): Result
     {
         $url = $context->getApiPrefix() . '/' . $context->getEndpoint() . '/lookup?term=' . rawurlencode($term);
-        $rows = $this->getJsonList($context, $url, 'Error looking up ' . $term);
+        // The manager asks its metadata service before it answers, so the read keeps the limit of any request.
+        $rows = $this->getJsonList($context, $url, 'Error looking up ' . $term, timeoutSeconds: SettingsRegistry::HTTP_TIMEOUT_SECONDS);
         if ($rows === null) {
             return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer the lookup of ' . $term . '.')
                 ->withCategory(LogCategory::forClass(self::class));

@@ -2692,7 +2692,8 @@ class MetadataMergeService
                        me.number AS entry_number, (SELECT nv.number FROM media_volumes nv WHERE nv.id = me.media_volume_id) AS volume_number,
                        me.name, me.release_date, me.duration, me.summary_id,
                        mme.id AS s_row_id, CASE WHEN sd.id IS NULL THEN mme.title END AS s_name, CASE WHEN sd.id IS NULL THEN mme.release_date END AS s_release_date,
-                       mme.duration AS s_duration, CASE WHEN sd.id IS NULL THEN mme.summary_id END AS s_summary_id'
+                       mme.duration AS s_duration, CASE WHEN sd.id IS NULL THEN mme.summary_id END AS s_summary_id,
+                       sd.id IS NOT NULL AS sonarr_differs'
             . ',
                        ' . implode(', ', $select) . '
                 FROM media_entries me
@@ -2703,7 +2704,8 @@ class MetadataMergeService
                                                                         WHERE x.media_entry_id = me.id AND j.value = :sonarr_differs LIMIT 1)'
             . implode('', $joins)
             . $where;
-        // Sonarr's name, date, and plot are of another episode where the file's own name names this one.
+        // Sonarr's name, date, and plot are of another episode where the file's own name names this one,
+        // and so are a media server's when it follows Sonarr's number, so the providers come first then.
         $memberBindings[':sonarr_differs'] = [EpisodeProof::SonarrDiffers->label(), SQLITE3_TEXT];
 
         return [$sql, $memberBindings];
@@ -2727,8 +2729,12 @@ class MetadataMergeService
         }
         $row = NfoOwnRow::prepared(self::maskedEntry($row), NfoOwnRow::ENTRY, $this->sourcesHolding($row, $precedence));
         $fields = [];
+        $differs = RowCast::int($row['sonarr_differs'] ?? null) === 1;
         foreach (self::memberFieldMap() as $canonicalField => $sourceColumns) {
             $order = $orders[$canonicalField] ?? $precedence;
+            if ($differs && $canonicalField !== 'duration') {
+                $order = self::providersFirst($order);
+            }
             $value = self::withoutZeroDuration(
                 $canonicalField,
                 $this->pickValue($row, $sourceColumns, $canonicalField === 'name' ? self::episodeNameOrder($order, $row) : $order, false),
@@ -2755,6 +2761,25 @@ class MetadataMergeService
         }
 
         return ['member_id' => $memberId, 'fields' => $fields, 'summary_only' => $changed === ['summary_id']];
+    }
+
+    /**
+     * An order with the metadata providers ahead of every other source, each group in its own order.
+     * An entry whose file's own name names another episode than Sonarr's takes its name, date, and
+     * summary from the providers, which match the episode the name names, because Sonarr's are
+     * masked and a media server that follows Sonarr's number shows the episode at that number,
+     * such as Plex showing "In Deep" for a file named for "Panic at Malibu Pier". Its runtime is
+     * the file's, so the duration keeps the order it has.
+     *
+     * @param list<string> $order
+     * @return list<string>
+     */
+    private static function providersFirst(array $order): array
+    {
+        $providers = ConnectionRole::MetadataProvider->types();
+        $first = array_values(array_filter($order, static fn(string $source): bool => in_array($source, $providers, true)));
+
+        return [...$first, ...array_values(array_diff($order, $first))];
     }
 
     /**

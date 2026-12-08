@@ -33,6 +33,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
+  Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
+  subtitle track never lists a file, and with Subtitles, a long audio track never does, and the
+  library search, the per-file check, and the No duration to check tags all follow the choice.
+  Audio and Subtitles is the default, so a schedule, a trigger, or a preset that does not set
+  the option lists the same files as before.
+
 - **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
   Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
   series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
@@ -347,6 +354,33 @@ All notable changes to this project are documented here. The format follows
   Library Access page, and its link and its menu item carry the same name. The button on the
   notice that new subtitles arrived is named Open New Subtitles, because it opens the New
   Subtitles view.
+- **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
+  of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
+  as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
+  files at another episode or leaves them out: S06E06, S06E07." A managed tool that cannot run on
+  the Managed Tools section of Settings says Not available in its badge and names the programs
+  Tabularr cannot find in a line below it. A badge that wraps a long value, such as a path, takes a
+  small corner instead of a round end.
+- **UI — Setup's comparison of the apps' settings and the guides name Jellyfin and Emby where a rule
+  holds for every media server.** An order set for a show in Plex, Jellyfin, or Emby comes before a
+  library path's Episode Order, and the names and episode numbers guide, the Scan & Update guide,
+  and Split Multi-Episode Files say so for all three servers.
+- **Tasks — Find Tracks Longer Than Video names the kind of track it compared.** A file listed
+  as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
+  or "Every audio and subtitle track" when the run compares both, rather than "Every track".
+
+- **Connections — A Sonarr, Radarr, or Lidarr that never answers holds a task for 30 seconds on
+  each title, not two minutes.** A read of one title or one setting, such as a series, its
+  episode files, or its tags, now waits 30 seconds for the answer, so a manager that accepts the
+  connection and never answers, as a frozen one does, costs Add Release Group Tags and every other
+  task 30 seconds for each title it asks about. A manager that is slow but working still answers
+  in time: the slowest read measured on a small machine took 3.4 seconds. A lookup the manager
+  forwards to its metadata service, a rename preview, and a command still wait two minutes,
+  because each does long work before it answers.
+- **Processing — Split Multi-Episode Files says how far apart two cuts that fall too close are.**
+  A file left whole because two cuts fall less than a minute apart now says the gap in seconds and
+  both times to the tenth of a second, such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and
+  12:39.9", where it said the same time twice for cuts a fraction of a second apart.
 - **UI — Live updates patch more of the page in place.** The notice that the first library scan
   runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
   library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
@@ -1685,6 +1719,75 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Events history no longer refreshes into the save status of the Events settings.**
   The history draws again in its own place after an action, as do the other lists that sit inside
   a settings form.
+- **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
+  files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
+  of the title as deferred and in use for no reason it named. The run now skips the title once,
+  with a sentence such as "The Voice (2011) waits for S26E07, which is still being copied into its
+  folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they
+  are done.", which names each file that holds the title, why, and the program when Tabularr knows
+  it, and names a folder only when no file in it is in use. Only the files in use are deferred,
+  each with its own cause.
+- **Tasks — A title Ask Connections to Rescan waits for is one run on the Tasks page.** Each copied
+  file made a scan queue another run, and each run found the title still held and queued one more,
+  so the Tasks page filled with orange Nothing done rows. The run now waits as the same run: its
+  row goes back to Queued, says what the title waits for and when the run looks again, and shows
+  the run's result once the files settle. A scan that asks for the same title meanwhile joins that
+  run, the 12-hour limit still sends the rescan, and the row offers no Retry deferred files button,
+  because the run looks again by itself. A run of the task whose files were all in use, such as a
+  dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
+  sentence that says what holds the title.
+- **Library — A file's own episode title decides which episode it holds.** Where a file's name
+  names one of the provider's episodes, by the same name or one very like it, such as "The End"
+  for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
+  Emby put it on the episode at its number. Baywatch (1989) was under Episode: No Match because its
+  files follow the DVD order: the file named "Panic at Malibu Pier" is now the special it names,
+  and "In Deep" through "The End" are season 1's first 21 episodes, on TVDB and TMDB alike. The
+  episode's name, date, and plot in Tabularr then come from the provider rather than from a media
+  server that shows the episode at the file's number. A title that names another episode by chance,
+  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number,
+  and so does a title that is Sonarr's name for the episode at that number, such as Food Wars' "The
+  New Totsuki Elite Ten", which TMDB names otherwise. "AP vs. Disastro II" is the second of its name,
+  not "AP vs Disastro".
+- **Library — A file whose title names an episode elsewhere is matched to it.** A file whose title
+  names an episode in another season, a special, or a season numbered by year is matched to that
+  episode where its own number names none, as in Pokémon, Horizon, and Jersey Shore: Family
+  Vacation, and two files that hold the two halves of one episode are both matched to it, as
+  Survivor's season 33 finale is, even with no "(1)" and "(2)" in their names. A title such as
+  "Episode 5" names nothing.
+- **Library — Episode Matching follows the new matches after the update, with nothing to start.**
+  Each series is matched again by the daily Prune History and Logs task, or sooner by the next
+  library scan, so every series' orders count its files again and it moves to the group those
+  counts give. An order's sentence in Compare Episodes, and Tabularr's panel on a series' card,
+  say how many files are at another number and how many of those are specials. A media server
+  that shows a file as the episode at its number while the file's title names another is counted
+  as showing it wrong, and so is one that shows a second copy of an episode, which waits for
+  review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
+- **Connections — Look for New Orders names the media server it asked to refresh, and the series
+  each problem is about.** A run on a Jellyfin or Emby connection said it asked Plex to refresh the
+  series and pointed to Read Again from Plex, and a problem such as "Jellyfin matched this series to
+  nothing" named no series. The closing sentence now names the connection's server, each problem
+  starts with its series' name, and the task's option is called Media Server Connection.
+- **Library — A library scan no longer waits for a share already marked as not answering.** When
+  Tabularr has already found that a library's share does not answer, a scan of a folder there goes
+  on without it at once, says so in the scan's progress, and treats nothing indexed there as
+  deleted. Once the share answers again, Tabularr scans each folder it passed over while the share
+  was silent.
+- **Library — Norwegian Bokmål is spelled with its å everywhere.** A title's original language, or a
+  language Sonarr or Radarr lists for a file, stored as "Norwegian Bokmal" is rewritten to
+  "Norwegian Bokmål" when you update, so a filter offers the language once and New Subtitles names it the way
+  the rest of Tabularr does. The Original Language Audio style template lists it once.
+- **UI — Save Tags for a title removed while its dialog was open says the title is gone.** Saving
+  the tags of a title that a purge removed from the library while the Tags dialog was open now
+  says "This title is no longer in the library." and keeps the dialog open, where it said the tags
+  were saved, closed the dialog, and saved nothing.
+- **UI — A primary button's keyboard focus is as easy to see as any other button's.** A primary,
+  warning, or danger button reached with the keyboard now shows an outline that stands clear of
+  its fill, in light and dark, where the ring blended into the button's own color.
+- **UI — A folder picker that cannot list a folder keeps its crumbs above the error.** The path
+  you were in stays at the top of the picker with the reason below it, so you can step back to a
+  folder above, where the error replaced the whole picker. A folder on a share that stops
+  answering while the picker lists it now says that the drive or share did not answer, where it
+  said the folder had no subfolders.
 - **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
   tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
   focus moves to the next token's Revoke button.

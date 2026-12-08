@@ -89,8 +89,8 @@ final readonly class ScanChangeAbsorber
         $row = $this->scanProgressReporterFactory->changedFolders($progress ?? $this->scanProgressReporterFactory->inert());
         $row->begin($walking);
 
-        $silentFolders = $this->libraryRootWait->await($folders, new NullScanProgressListener());
-        $scope = $this->scanScopeResolver->resolveFolders($folders, $silentFolders)->withWatchedFiles($read === null ? [] : $read->files);
+        $rootWait = $this->libraryRootWait->awaitRoots($folders, new NullScanProgressListener());
+        $scope = $this->scanScopeResolver->resolveFolders($folders, $rootWait['givenUp'], $rootWait['marked'])->withWatchedFiles($read === null ? [] : $read->files);
         if ($scope->directories === [] && $scope->files === []) {
             $this->logger->verbose(sprintf(
                 'None of the %s that changed during the scan could be opened. %s',
