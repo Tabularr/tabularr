@@ -578,7 +578,7 @@ final readonly class EpisodeOrderReviewRow
             return $plain(self::NOT_READ);
         }
         if ($shows->wrong() === 0) {
-            return $plain($shows->wrongSpecialsAlone() ? CountFormatter::format($shows->specials) . self::NBSP . ($shows->specials === 1 ? 'special' : 'specials') . self::NBSP . 'wrong' : self::ALL_RIGHT);
+            return $plain($shows->wrongSpecialsAlone() ? CountFormatter::withNoun($shows->specials, 'special', 'specials') . ' wrong' : self::ALL_RIGHT);
         }
         $values = array_values(array_filter([
             $shows->another > 0 ? CountFormatter::format($shows->another) . self::NBSP . 'wrong' : '',
