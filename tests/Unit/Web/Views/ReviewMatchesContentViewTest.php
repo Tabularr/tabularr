@@ -247,6 +247,23 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A series Plex holds whose only orders are TVDB's, because it has no TMDB match, still has the
+     * In Plex column, which says whether Plex offers TVDB's order, as it does beside In Jellyfin and
+     * In Emby, rather than leave Plex out of the table while its icon stands under Used By.
+     */
+    public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
+        $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
+
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+    }
+
+    /**
      * OWNER-ORDER-CARD-ONE-ORDER: a card of Episode Matching opens closed in the list. Each order's
      * name is a button that opens the card on it, with no menu and no tip, no row is washed or
      * bold, and the card says its finding and that a click on a name shows what the order would
