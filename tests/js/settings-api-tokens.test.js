@@ -382,11 +382,9 @@ describe('readPathMappingRows()', () => {
     });
 });
 
+// PageStaysInPlaceTest fails on any reload in settings-api-tokens.js, so these tests prove the
+// other half: the cards are drawn again in place, and a card that stays is the same element.
 describe('a token change redraws the list in place', () => {
-    const realLocation = window.location;
-    /** @type {import('vitest').Mock} */
-    let reload;
-
     /**
      * The API Tokens section as the Security page renders it, one card per token.
      *
@@ -413,13 +411,14 @@ describe('a token change redraws the list in place', () => {
     }
 
     /**
-     * Answers the create and revoke posts, and the page render the list is drawn from.
+     * Answers the create and revoke posts under /ui/, and the page render the list is drawn from
+     * at any other address.
      *
      * @param {string} rendered the page the server renders after the change
      */
     function serve(rendered) {
         globalThis.fetch = vi.fn((url) => {
-            if (String(url).startsWith('/settings/security')) {
+            if (!String(url).startsWith('/ui/')) {
                 return Promise.resolve({ok: true, status: 200, text: () => Promise.resolve('<!doctype html><html><body>' + rendered + '</body></html>')});
             }
             return Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {model: {id: 3}, token: 'tbr_new'}})});
@@ -428,20 +427,13 @@ describe('a token change redraws the list in place', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        reload = vi.fn();
-        Object.defineProperty(window, 'location', {
-            configurable: true,
-            writable: true,
-            value: {reload, pathname: '/settings/security', search: '', origin: 'http://localhost', href: 'http://localhost/settings/security'},
-        });
     });
 
     afterEach(() => {
-        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
         delete globalThis.fetch;
     });
 
-    it('draws the new card without reloading, and keeps the cards that were there', async () => {
+    it('draws the new card in place, and keeps the cards that were there', async () => {
         document.body.innerHTML = page([{id: 1, label: 'Sonarr', active: true}]);
         const kept = document.getElementById('api-token-1');
         serve(section([{id: 1, label: 'Sonarr', active: true}, {id: 3, label: 'Radarr', active: true}]));
@@ -451,7 +443,6 @@ describe('a token change redraws the list in place', () => {
         document.getElementById('api-token-create-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
 
         await vi.waitFor(() => expect(document.getElementById('api-token-3')).not.toBeNull());
-        expect(reload).not.toHaveBeenCalled();
         expect(document.getElementById('api-token-1')).toBe(kept);
         expect(document.getElementById('api-token-create-modal').hidden).toBe(true);
     });
@@ -466,7 +457,6 @@ describe('a token change redraws the list in place', () => {
         /** @type {HTMLElement} */ (document.querySelector('#api-token-1 .js-api-token-revoke')).click();
 
         await vi.waitFor(() => expect(document.querySelector('#api-token-1 .js-api-token-revoke')).toBeNull());
-        expect(reload).not.toHaveBeenCalled();
         expect(document.getElementById('api-token-2')).toBe(kept);
         expect(document.getElementById('api-token-show-revoked').getAttribute('aria-expanded')).toBe('true');
         expect(document.getElementById('api-token-1').hidden).toBe(false);
