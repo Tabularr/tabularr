@@ -226,7 +226,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ];
         $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
-        $button = static fn(string $connection, string $type, string $text): string => '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"><span class="pm-reach__wrong">' . $text . '</span></button>';
 
         $open = $card('themoviedb|alternate:g1');
         self::assertStringContainsString('<p class="pm-reach__fact">' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode.') . '</p>', $open);

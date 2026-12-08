@@ -77,7 +77,7 @@ $group = $row->group;
 $wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');
 $wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
     ? ViewEscape::escape($text)
-    : '<button type="button" class="btn btn--link" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
+    : '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
         . ' data-tooltip="' . ViewEscape::escape($wrongTip($type)) . '"><span class="pm-reach__wrong">' . ViewEscape::escape($text) . '</span></button>';
 $cardDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '');

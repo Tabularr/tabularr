@@ -288,6 +288,15 @@
     outline-offset: 2px;
 }
 
+/* A link button that stands inside a sentence, such as a media server's line that it shows files as
+   the wrong episode on an Episode Matching card, wraps with the sentence rather than keep its words
+   on one line, which would run it over the next panel. */
+.btn--inline {
+    display: inline;
+    white-space: normal;
+    text-align: start;
+}
+
 /* A secondary action beside the primary one, such as Apply beside Save Preset. */
 .btn--secondary {
     --ctl-bg: var(--ctl-secondary-bg);

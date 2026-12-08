@@ -13,16 +13,20 @@ import {describe, expect, it} from "vitest";
  */
 const SHEET = path.resolve(import.meta.dirname, "..", "..", "web/assets/css/app/provider-match.css");
 
+/** The button component's own sheet, which holds the link button that wraps inside a sentence. */
+const BUTTONS = path.resolve(import.meta.dirname, "..", "..", "web/assets/css/app/buttons.css");
+
 /**
  * The declarations of a rule at the root of the sheet.
  *
  * @param {string} selector
+ * @param {string} [sheet] The stylesheet, provider-match.css unless another is named.
  * @returns {Record<string, string>}
  */
-function declared(selector) {
+function declared(selector, sheet = SHEET) {
     /** @type {Record<string, string>} */
     const values = {};
-    postcss.parse(readFileSync(SHEET, "utf8")).walkRules((rule) => {
+    postcss.parse(readFileSync(sheet, "utf8")).walkRules((rule) => {
         if (rule.parent?.type === "root" && rule.selectors.includes(selector)) {
             rule.walkDecls((decl) => {
                 values[decl.prop] = decl.value;
@@ -76,5 +80,22 @@ describe("the name column of an Episode Matching season table", () => {
         expect(label["min-width"]).toBe("0");
         expect(label["text-overflow"]).toBe("ellipsis");
         expect(tag.flex).toBe("none");
+    });
+});
+
+/**
+ * EPISODE-MATCHING-WRONG-FILE-DIALOG: a media server's line that it shows files as the wrong
+ * episode, such as "Lab Plex shows 20 files as the wrong episode and 1 file as no episode.", is a
+ * link button, and a button keeps its words on one line. In a panel a quarter of the card wide, the
+ * line ran over the next panel (guest 1089, 2 Broke Girls), so the line wraps like the sentence it
+ * stands in, in the panel and in the card's note alike.
+ */
+describe("a media server's line that it shows files as the wrong episode", () => {
+    it("wraps like the sentence it stands in", () => {
+        const line = declared(".btn--inline", BUTTONS);
+
+        expect(line.display).toBe("inline");
+        expect(line["white-space"]).toBe("normal");
+        expect(line["text-align"]).toBe("start");
     });
 });
