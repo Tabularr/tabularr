@@ -162,7 +162,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -192,6 +192,9 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             <?php endforeach; ?>
                         </span>
                     <?php endif; ?>
+                    <?php foreach ($row['notes'] as $note): ?>
+                        <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($note) ?></span>
+                    <?php endforeach; ?>
                 </span>
                 <div role="cell" class="sf-size sf-size--<?= ViewEscape::escape($size['state']) ?>">
                     <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>

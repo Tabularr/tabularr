@@ -42,6 +42,25 @@ describe('morphChildren()', () => {
         expect(list.querySelector('#a')).toBe(a);
     });
 
+    it('never takes a kept element out of the page when an element before it leaves or one arrives', async () => {
+        // A browser moves focus off an element taken out of the page, even for the moment of a
+        // move, so a person working in a row after one that left would lose their place.
+        const list = document.createElement('div');
+        document.body.appendChild(list);
+        list.innerHTML = '\n<p id="a">a</p>\n<p id="b">b</p>\n<p id="c">c</p>\n<p id="d">d</p>\n';
+        const removed = [];
+        const observer = new MutationObserver((records) => records.forEach((record) => removed.push(...Array.from(record.removedNodes))));
+        observer.observe(list, {childList: true});
+
+        morphChildren(list, fragment('\n<p id="new">new</p>\n<p id="b">b</p>\n<p id="d">d</p>\n'));
+        await Promise.resolve();
+        observer.disconnect();
+        list.remove();
+
+        expect(list.innerHTML).toBe('\n<p id="new">new</p>\n<p id="b">b</p>\n<p id="d">d</p>\n');
+        expect(removed.filter((node) => node instanceof Element).map((node) => node.id)).toEqual(['a', 'c']);
+    });
+
     it('keeps the open state a reader gave a details element', () => {
         const list = document.createElement('div');
         list.innerHTML = '<details><summary>More</summary><span>x</span></details>';

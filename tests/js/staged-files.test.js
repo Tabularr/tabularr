@@ -260,7 +260,8 @@ function liveContent(ids) {
             <span role="cell"><input type="checkbox" class="sf-check" data-action-change="staged.select"></span>
             <span role="cell" class="sf-actions">
                 <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="outputs" aria-expanded="false">Outputs</button>
-                <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="changes" aria-expanded="false">Changes</button>
+                <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="changes" data-row-action="changes" aria-expanded="false">Changes</button>
+                <button type="button" class="btn btn--sm sf-accept" data-action="staged.accept" data-row-action="accept">Accept</button>
             </span>
         </div>
         <div class="sf-fold" data-panel="outputs" hidden><div><button type="button" class="btn btn--sm" data-action="staged.play-nothing">Part 1</button></div></div>
@@ -363,5 +364,50 @@ describe('a live refresh of the Staged files page', () => {
 
         expect(root.querySelector('#staged-row-1 [data-panel="outputs"].sf-fold').hidden).toBe(true);
         expect(root.querySelector('#staged-row-1').classList.contains('is-open')).toBe(false);
+    });
+    it('puts the focus on the same control of the row that took the place of a row that left', () => {
+        const root = document.getElementById('staged-files');
+        root.querySelector('#staged-row-2 [data-row-action="changes"]').focus();
+
+        // Row 2 was accepted elsewhere while a run staged row 4 above the others.
+        liveRefresh(root, liveContent([4, 3, 1]));
+
+        expect(document.activeElement).toBe(root.querySelector('#staged-row-1 [data-row-action="changes"]'));
+    });
+
+    it('puts the focus on the row before when the last row leaves', () => {
+        const root = document.getElementById('staged-files');
+        root.querySelector('#staged-row-1 [data-row-action="accept"]').focus();
+
+        liveRefresh(root, liveContent([3, 2]));
+
+        expect(document.activeElement).toBe(root.querySelector('#staged-row-2 [data-row-action="accept"]'));
+    });
+
+    it('leaves the focus where it is when its row stays', () => {
+        const root = document.getElementById('staged-files');
+        const search = document.createElement('input');
+        document.body.appendChild(search);
+        search.focus();
+
+        liveRefresh(root, liveContent([3, 1]));
+
+        expect(document.activeElement).toBe(search);
+    });
+
+    it('moves the focus to the next row when its own Accept starts accepting the row', async () => {
+        const fetch = vi.fn(async () => new Response(JSON.stringify({ok: true, data: {job_ids: [24]}}), {status: 200}));
+        vi.stubGlobal('fetch', fetch);
+        try {
+            const root = document.getElementById('staged-files');
+            const accept = root.querySelector('#staged-row-3 [data-row-action="accept"]');
+            accept.focus();
+            accept.click();
+
+            await vi.waitFor(() => expect(accept.disabled).toBe(true));
+            expect(document.activeElement).toBe(root.querySelector('#staged-row-2 [data-row-action="accept"]'));
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

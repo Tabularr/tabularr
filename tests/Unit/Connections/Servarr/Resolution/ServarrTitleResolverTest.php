@@ -90,7 +90,9 @@ final class ServarrTitleResolverTest extends TestCase
         $tags = self::createStub(ServarrTagClient::class);
         $tags->method('getAllTagsMap')->willReturn(['id' => [1 => 'old', 2 => 'current'], 'full' => []]);
         $action = new ServarrTagProcessor($logger, $http, self::createStub(StringUtils::class), $items, $tags);
-        self::assertSame([2], array_column($action->getTags($context, 5), 'id'));
+        $read = $action->getTags($context, 5);
+        self::assertNotNull($read, 'The item was read, so its tags are known.');
+        self::assertSame([2], array_column($read, 'id'));
     }
 
     /** @return iterable<string, array{int, int, ?string, string, bool}> */

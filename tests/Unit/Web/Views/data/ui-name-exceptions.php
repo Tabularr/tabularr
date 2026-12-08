@@ -255,11 +255,6 @@ return [
         'why' => 'Get Latest from All Libraries names a group of tasks that the names of the help pages do not hold, so the page cannot mark it.',
     ],
     [
-        'name' => 'Staged Files',
-        'sentence' => 'waiting in Staged Files',
-        'why' => 'The words are a line the task monitor shows, which the page quotes as the monitor writes it.',
-    ],
-    [
         'name' => 'Completed',
         'sentence' => 'Completed with errors',
         'why' => 'Completed with errors is the state a run ends in, which names no control.',

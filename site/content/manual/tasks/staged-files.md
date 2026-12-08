@@ -68,9 +68,9 @@ A split that {task:0dd0c39e} installs straight away records itself here first, a
 
 The top of the page adds up what is waiting: the number of files, the size of the originals and of the new files, and the difference. The chips under it show one task's files, or the ones that need a look. *All Runs* narrows the list to one run, the search box finds a file by name, and the column headings sort the list. The chips, *All Runs*, and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page.
 
-The page keeps up with a run while you work on it. A file a run stages appears as a new row, the totals and the chips count it, and a file accepted or rejected somewhere else leaves the list. Every other row stays as you left it, so an open *Outputs* or *Changes* panel stays open, a new file you are playing keeps playing, and an open *All Runs* menu stays open.
+The page keeps up with a run while you work on it. A file a run stages appears as a new row, the totals and the chips count it, and a file accepted or rejected somewhere else leaves the list. Every other row stays as you left it, so an open *Outputs* or *Changes* panel stays open, a new file you are playing keeps playing, and an open *All Runs* menu stays open. When the row you are on with the keyboard leaves, or you press its *Accept*, the focus moves to the same button on the next row, so you can work down the list with the keyboard alone.
 
-Each row shows the task and its run, the file, what the task changed, and the size before and after.
+Each row shows the task and its run, the file, what the task changed, and the size before and after. Below the file name, a row says what the [task monitor](task-monitor.md) says below the same file, such as a split cut at a chapter mark or at the exact half, so you can tell which split to check before you open it.
 
 | Control | Does |
 |---|---|

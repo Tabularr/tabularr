@@ -7,6 +7,7 @@ namespace App\Tasks\User\Manage;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -19,6 +20,7 @@ use App\MediaManager\MediaManagerTitleTagger;
 use App\MediaManager\MediaManagerTitleTaggers;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -47,8 +49,35 @@ use App\Tasks\Logging\BatchLogPresenter;
  * holds no group, as a file imported a second before its import trigger started the run has,
  * is looked up in Sonarr or Radarr itself.
  */
-abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator
+abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator, RunStartProcessorInterface
 {
+    /**
+     * What Sonarr or Radarr answered this run for each title's files, keyed by the title's folder,
+     * or by the file's folder when Tabularr knows no title for it, with null where it holds no
+     * item for the title and false where it did not answer. A run asks once a title, so a
+     * manager that does not answer costs one wait a title.
+     *
+     * @var array<string, array<string, string>|false|null>
+     */
+    private array $askedGroups = [];
+
+    /**
+     * The titles whose tags Sonarr or Radarr did not answer for this run, keyed as
+     * `$askedGroups` is, so the title's later files fail without another wait.
+     *
+     * @var array<string, true>
+     */
+    private array $unansweredTags = [];
+
+    /**
+     * The tags a dry run would leave on each title it would change, keyed as `$askedGroups` is.
+     * A dry run writes nothing, so the title's later files read these in place of the tags Sonarr
+     * or Radarr still holds, and a tag the run would add is counted once, as a real run adds it.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $projectedTags = [];
+
     /** @var list<string> */
     public const array DEFAULT_TAG_LIST = [];
 
@@ -78,6 +107,19 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so Add Release Group Tags has no group to tag.')]
     private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
+
+    /**
+     * The failure of a file whose release group Sonarr or Radarr did not answer for, which a retry
+     * can fix. The line after it names the connection.
+     */
+    private const string NO_ANSWER = 'The media manager did not answer when Tabularr asked for the release group of this file';
+
+    /**
+     * The failure of a file whose title's tags Sonarr or Radarr did not answer for, which a retry
+     * can fix. Read as no tags, the title would pass over its Opt-Out Tag. The line after it names
+     * the connection.
+     */
+    private const string NO_TAGS_ANSWER = 'The media manager did not answer when Tabularr asked for the tags of this title';
 
     public function __construct(
         Config           $config,
@@ -118,7 +160,13 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         if ($tagger === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_MEDIA_MANAGER));
         }
-        $currentTags = $tagger->tagLabels($filePath);
+        $title = self::titleKey($taskRunFile);
+        $currentTags = isset($this->unansweredTags[$title]) ? null : ($this->projectedTags[$title] ?? $tagger->tagLabels($filePath));
+        if ($currentTags === null) {
+            $this->unansweredTags[$title] = true;
+
+            return Result::dependencyFailure(self::NO_TAGS_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+        }
 
         $this->logger->debug(sprintf(
             'Current tags on title (%s): %s',
@@ -147,6 +195,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
+        if ($releaseGroup === false) {
+            return Result::dependencyFailure(self::NO_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+        }
         $added = $this->tagsReleaseGroups()
             ? $this->processReleaseGroup($releaseGroup, $filePath, $currentTags)
             : $this->processStreamingService($this->releaseFactsParser->parse($filename, $this->streamingServices())->streamingService, $filePath, $currentTags);
@@ -166,6 +217,8 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         // facts. Recording a fact here would put a change into the durable event log that
         // never happened.
         if ($this->runOptions->isDryRun()) {
+            $this->projectedTags[$title] = array_values(array_unique([...$currentTags, ...$addedTags]));
+
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())->markWouldChange()->report($this->tagReport($addedTags, $removedTags, $currentTags, $filePath))->build(),
             );
@@ -227,13 +280,14 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     }
 
     /**
-     * The release group Sonarr or Radarr records for the file, or null when it records none or
-     * does not track the file. A run of library files names each file's row, and a file a run
-     * reached by path alone is looked up by it. When Tabularr's stored copy holds no group for
-     * the file, as for a file the media manager imported a second before its import trigger
-     * started this run, the media manager is asked for the title's files, once.
+     * The release group Sonarr or Radarr records for the file, null when it records none or
+     * does not track the file, or false when it did not answer. A run of library files names each
+     * file's row, and a file a run reached by path alone is looked up by it. When Tabularr's
+     * stored copy holds no group for the file, as for a file the media manager imported a second
+     * before its import trigger started this run, the media manager is asked for the title's
+     * files, once a run.
      */
-    private function recordedReleaseGroup(TaskRunFile $file): ?string
+    private function recordedReleaseGroup(TaskRunFile $file): string|false|null
     {
         $path = $file->getRealPath();
         $mediaFileId = $file->getMediaFileId();
@@ -246,8 +300,14 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
             return $stored;
         }
 
-        $groups = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath')?->fileReleaseGroups($path) ?? [];
-        foreach ($groups as $recordedPath => $group) {
+        $title = self::titleKey($file);
+        if (!array_key_exists($title, $this->askedGroups)) {
+            $this->askedGroups[$title] = $this->askedReleaseGroups($title, $path);
+        }
+        if ($this->askedGroups[$title] === false) {
+            return false;
+        }
+        foreach ($this->askedGroups[$title] ?? [] as $recordedPath => $group) {
             if (self::namesFile((string) $recordedPath, $path)) {
                 $this->logger->verbose(sprintf(
                     'Tabularr holds no release group for the file yet, so %s was asked, and it records "%s".',
@@ -260,6 +320,42 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         }
 
         return null;
+    }
+
+    /**
+     * The release group Sonarr or Radarr records for each file of the title, null when it holds
+     * no item for the title, or false when it did not answer. Its file list answers null for both
+     * of the last two, so the paths of the title's files, whose answer tells a title it does not
+     * hold from a request that got no answer, are asked for only then.
+     *
+     * @return array<string, string>|false|null
+     */
+    private function askedReleaseGroups(string $title, string $path): array|false|null
+    {
+        $reader = $this->router->serviceFor($this->fileReaders, $path, 'getFilesByTitlePath');
+        $groups = $reader?->fileReleaseGroups($path);
+        if ($reader === null || $groups !== null) {
+            return $groups;
+        }
+        $known = $reader->knownFilePaths($title)->log($this->resultHandler, __METHOD__);
+
+        // A folder with no external id is refused as an invalid argument, which is no lost request.
+        return $known->isFailure() && !$known->isInvalidArgumentFailure() ? false : null;
+    }
+
+    /** Each run asks Sonarr or Radarr afresh. */
+    #[\Override]
+    public function beforeRun(array $files): void
+    {
+        $this->askedGroups = [];
+        $this->unansweredTags = [];
+        $this->projectedTags = [];
+    }
+
+    /** The key of the file's title in this run: the title's folder, or the file's folder when Tabularr knows no title for it. */
+    private static function titleKey(TaskRunFile $file): string
+    {
+        return $file->getTitlePath() ?? dirname($file->getRealPath());
     }
 
     /**
