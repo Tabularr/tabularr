@@ -124,6 +124,7 @@ class ShownEpisodeRepository
                 $manager === [] ? $episodes['dates'] : [$manager['date'], ...$episodes['dates']],
                 ShownEpisodeKind::tryFrom(RowCast::string($row['shown_episode'] ?? null)),
                 RowCast::int($row['entry_id'] ?? null),
+                $manager === [],
             );
         }, $rows->getValue()), 'Media server episodes read.', LogLevel::Debug);
     }

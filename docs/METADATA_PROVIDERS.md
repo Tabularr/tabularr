@@ -1647,7 +1647,10 @@ files a media server shows wrong. It asks no server.
 
 - An episode's names and dates are those of its sure match and Sonarr's, except where the match
   carries `Sonarr Differs`, because Sonarr's are then of the episode at the file's number, so a server
-  that shows a file as Sonarr's episode while the file's own name names another shows it wrong.
+  that shows a file as Sonarr's episode while the file's own name names another shows it wrong. Such
+  a file is `another` where the server's ID and name disagree, whatever its date, because the file's
+  own name is the proof, and two episodes of a double episode night share a date, as Happy Endings'
+  "Of Mice & Jazz-Kwon-Do" and "Dave of the Dead" do.
 - All three parts have to disagree for `another`. A server's ID alone may be the server's, and an ID
   that agrees is no proof. On the lab's 12,465 files under TMDB's order, whose answer is known, it
   marked 1,217 of 1,587 wrong episodes, 3,643 of 3,993 unmatched ones, and none of 6,273 right
