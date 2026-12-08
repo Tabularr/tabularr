@@ -1631,6 +1631,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file's own episode title decides which episode it holds.** Where a file's name
+  names one of the provider's episodes, by the same name or one very like it, such as "The End"
+  for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
+  Emby put it on the episode at its number. Baywatch (1989) was under Episode: No Match because its
+  files follow the DVD order: the file named "Panic at Malibu Pier" is now the special it names,
+  and "In Deep" through "The End" are season 1's first 21 episodes, on TVDB and TMDB alike. The
+  episode's name, date, and plot in Tabularr then come from the provider rather than from a media
+  server that shows the episode at the file's number. A title that names another episode by chance,
+  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number.
+- **Library — A file whose title names an episode elsewhere is matched to it.** A file whose title
+  names an episode in another season, a special, or a season numbered by year is matched to that
+  episode where its own number names none, as in Pokémon, Horizon, and Jersey Shore: Family
+  Vacation, and two files that hold the two halves of one episode are both matched to it, as
+  Survivor's season 33 finale is, even with no "(1)" and "(2)" in their names. A title such as
+  "Episode 5" names nothing.
+- **Library — Episode Matching follows the new matches after the update, with nothing to start.**
+  Each series is matched again by the daily Prune History and Logs task, or sooner by the next
+  library scan, so every series' orders count its files again and it moves to the group those
+  counts give. An order's sentence in Compare Episodes, and Tabularr's panel on a series' card,
+  say how many files are at another number and how many of those are specials. A media server
+  that shows a file as the episode at its number while the file's title names another is counted
+  as showing it wrong.
 - **Library — Choosing the episode order a series' episodes are stored in already takes effect.**
   When you chose an order in Metadata Choices, or with Set in Tabularr under Episode Matching, and
   the series' episodes were already stored in that order, for example TMDB Aired, Tabularr asked

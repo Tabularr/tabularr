@@ -117,6 +117,30 @@ final class MetadataMergeTextsTest extends LibraryMutationDatabaseTest
         self::assertSame([['season' => 4, 'episode' => 5, 'name' => 'Episode 1 / Episode 2']], $this->seasonAndEpisodeSummaries(), 'A file of two episodes takes the first one\'s plot.');
     }
 
+    /**
+     * A file whose own name names another episode than Sonarr's takes the name and plot of the
+     * provider's episode its name names, over a media server that shows the episode at Sonarr's
+     * number, and a media server's name stands again once the match no longer says Sonarr differs.
+     */
+    public function testAnEpisodeSonarrNumbersWronglyTakesTheProvidersNameOverAMediaServers(): void
+    {
+        $this->providerText();
+        $this->exec("UPDATE media_titles SET kind = 'series'");
+        $this->seasonAndEpisode();
+        $this->provider(4, 'themoviedb', 'NULL, NULL');
+        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . self::NOW . "', episodes_fetched_at = '" . self::NOW . "', episode_order = 'aired', episode_map_key = NULL");
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, summary_id, fetched_at, created_at, updated_at) VALUES (1, 4, 'themoviedb', 0, 3, 'e1', 'Panic at Malibu Pier', 4, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at) VALUES (20, 'themoviedb', 'person', 'e1', '[\"e1\"]', '[\"Sonarr Differs\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, title, summary_id, created_at, updated_at) VALUES (20, 2, 'plex', 'e', 'In Deep', 2, '" . self::NOW . "', '" . self::NOW . "')");
+
+        $this->merge()->log(new ResultHandler($this->logger));
+        self::assertSame([['season' => null, 'episode' => 4, 'name' => 'Panic at Malibu Pier']], $this->seasonAndEpisodeSummaries(), 'Plex follows Sonarr\'s number, so its "In Deep" is of another episode.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[]'");
+        $this->merge()->log(new ResultHandler($this->logger));
+        self::assertSame([['season' => null, 'episode' => 2, 'name' => 'In Deep']], $this->seasonAndEpisodeSummaries(), 'Without the proof the media server ranks ahead of the provider again.');
+    }
+
     public function testAFieldsOwnOrderWins(): void
     {
         $this->manager('summary_id, original_title', "1, 'Le Film'");

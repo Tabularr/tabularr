@@ -1552,6 +1552,7 @@ class EpisodeOrderReview
             $review,
             RowCast::int($row[$prefix . 'without_match'] ?? null),
             null,
+            specials: RowCast::int($row[$prefix . 'at_special'] ?? null),
         );
     }
 

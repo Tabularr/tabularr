@@ -55,6 +55,22 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(['Some Show', 'S01E02', 'Salt and Copper', 'Landfall', 'Plex'], [$row->title, $row->numberLabel(), $row->holds, $row->shows, $row->connectionName]);
     }
 
+    /**
+     * A file Sonarr numbers as S01E01 whose own name names "Landfall" holds Landfall, so Plex,
+     * which shows it as Sonarr's "The Amber Gate", shows it wrong once the match says Sonarr
+     * differs, and Sonarr's name and date no longer count as the file's.
+     */
+    public function testAServerThatShowsSonarrsEpisodeShowsItWrongWhereTheFilesNameNamesAnother(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4' WHERE media_entry_id = 101");
+        self::assertSame(2, $this->check());
+        self::assertNull($this->marks()[101], 'Sonarr\'s name is the one Plex shows.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Sonarr Differs\"]' WHERE media_entry_id = 101");
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
+    }
+
     public function testAMarkGoesWhenTheServerAgrees(): void
     {
         $this->check();

@@ -1081,13 +1081,31 @@ date are the media manager's, and the file name is read for a name where the man
 media server's name and date are never the file's, because the server may have matched the number.
 
 Sonarr puts a file on the episode of its number in its own order, so a show whose files follow another
-order, as a DVD order, carries Sonarr's name and date of another episode on most of them. Where the
-file's own name names one of the provider's episodes, no media server names another, and Sonarr's name,
-else its date, names a third, the run sets Sonarr's name and date aside and reads the file's name, and
-the match carries `Sonarr Differs`. The merge then takes no name, date, or plot of Sonarr for that
-episode, so the media servers and the provider give them. A file whose name names nothing, and a media
-server alone, never overrule Sonarr, because Plex numbers a file without a name in the order of its
-library, which is TMDB's after December 3, 2026, and may be another than the file's.
+order, as a DVD order, carries Sonarr's name and date of another episode on most of them, and a media
+server that numbers the file as Sonarr does shows that episode too, with its ID. Where the file's own
+name names one of the provider's episodes, Sonarr's name, else its date, names a third, and no media
+server names another than those two, the run sets Sonarr's name and date aside, and also every media
+server's ID of Sonarr's episode, and reads the file's name, and the match carries `Sonarr Differs`.
+Those all follow the file's number, so none of them is a proof of it, while the runtime, which does
+not follow the number, still counts. The merge then takes no name, date, or plot of Sonarr for that
+episode, and takes the provider's ahead of every media server's, because a server that follows
+Sonarr's number shows Sonarr's episode. Baywatch's season 1 file named "Panic at Malibu Pier" took
+"In Deep" so, which Sonarr gave through the merge's order and Plex gave again after Sonarr was set
+aside. A file whose name names nothing, and a media server alone, never overrule Sonarr, because Plex
+numbers a file without a name in the order of its library, which is TMDB's after December 3, 2026,
+and may be another than the file's.
+
+A file's own episode title, the words after its number with the release's tags taken off, decides
+its match where it names exactly one of the provider's episodes, by the same name or one at least
+0.85 alike, such as "The End" for "The End?". `EpisodeMatchRun::titleTarget()` reads it. The title
+also matches an episode in another season, in the specials, or in a season numbered by year, where
+the file's own number names no episode in its season or the title's episode is a special, and two
+files whose titles name the same episode with no part are its two halves where they are consecutive,
+as "Pilot (1)" and "Pilot (2)" are, through `halfTarget()`. Such a title takes the episode from a file
+that holds it only by its number or by a server, and that file is matched again. A title that names
+another episode by chance does not decide, as the next paragraph says, a generic title such as
+"Episode 5" names nothing, and on an order TheTVDB marks randomized the title's matches stay reviews
+as every other match does.
 
 A file's name can hold the title of another episode by chance, as `Show - S01E03 - Pilot Program.mkv`
 does beside an episode named "Pilot", and two checks keep Sonarr's episode for such a file. Sonarr's
@@ -1166,8 +1184,11 @@ count of what a run reads.
 step that changes a title's files, names, or provider list rebuilds its map, and a scan that merges
 nothing builds nothing. It sends no request. `metadataprovider_titles.episode_map_key` is a hash of
 everything the map of the title compared, so a title whose inputs are the same is left as it is, and
-`EpisodeMapBuilder::VERSION` is part of it. A migration that raises the version owes a merge of the
-library through `scan_owed_merges`, which the next scan repays.
+`EpisodeMapBuilder::VERSION` is part of it. A migration that raises the version owes the merges that
+build the maps again, of the whole library through `scan_owed_merges`, which the next scan repays, or
+of each series whose episodes a provider listed through `media_title_owed_merges`, which the daily
+Prune History and Logs task and the last merge of every scan repay, as `V311EpisodeTitleMatches`
+does for the matches a file's own title decides.
 
 `EpisodeIdConversions` asks for a Converted ID in the provider's own pass, over the series whose
 episodes that pass wrote: a file the map gives none of the provider's episodes, sure on a provider
@@ -1177,7 +1198,7 @@ the map's row and is asked again only when the other provider's ID changes or af
 
 The map also counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
 `episodes_to_review`, and `episodes_without_match`, and `episodes_fit` is 1 when all are at their own
-number. A file whose match a person has to judge is in `episodes_to_review` alone, unless its number
+number. `episodes_at_special` counts the files of `episodes_at_another` whose episode is a special. A file whose match a person has to judge is in `episodes_to_review` alone, unless its number
 joins it. A count an update added is null until the title's next merge, and the views say it is not
 counted yet. A season row
 is `joined` where most of the files of its number are its episodes, which is what a season's name
@@ -1222,6 +1243,7 @@ own. Only the Aired row keeps names and dates.
 |---|---|
 | `at_number` | Has the file's own number in the order |
 | `at_another` | Has another number there |
+| `at_special` | Of `at_another`, is listed only among the specials |
 | `needs_review` | Is for a person to say |
 | `without_match` | Is not in the order, or no match is known |
 
@@ -1236,8 +1258,10 @@ own. Only the Aired row keeps names and dates.
   A review that joins at its own number stands there, so its order can fit. A score counted now
   keeps those files apart as `reviewAtNumber`. The sentence of an order counts them at the same
   episode number, as the counts a merge stores do, so a card of Metadata Matches, the Order tab, and
-  Compare Episodes give one count, and it ends with how many of them are still to review, such as
-  "143 of 144 at the same episode number, 1 to review". The filters of Compare Episodes show them as
+  Compare Episodes give one count. It then says how many are at another number and how many of
+  those are specials, and ends with how many of them are still to review, such as
+  "20 of 22 at the same episode number, 2 at another number, 1 of them a special, 1 to review".
+  Tabularr's panel on a card says the same of the order it opens. The filters of Compare Episodes show them as
   Needs Review. On an aired order TheTVDB marks randomized the stored counts
   leave them out, which [The episode map](#the-episode-map) describes.
 - Set Episode Order in Media Servers counts another thing: how Plex shows each file in the order, judged by
@@ -1621,6 +1645,9 @@ files a media server shows wrong. It asks no server.
 | `another` | An ID the server gives names another episode than a sure match or a person's answer, its name is like none of the episode's names, and its date is more than two days from each |
 | `unmatched` | The server matched the file to no episode, while the map is sure of it and one of its names says something. Plex says so with a `local://` guid. Another server says so with no ID and no date for the file, where it holds an ID for another episode of the series |
 
+- An episode's names and dates are those of its sure match and Sonarr's, except where the match
+  carries `Sonarr Differs`, because Sonarr's are then of the episode at the file's number, so a server
+  that shows a file as Sonarr's episode while the file's own name names another shows it wrong.
 - All three parts have to disagree for `another`. A server's ID alone may be the server's, and an ID
   that agrees is no proof. On the lab's 12,465 files under TMDB's order, whose answer is known, it
   marked 1,217 of 1,587 wrong episodes, 3,643 of 3,993 unmatched ones, and none of 6,273 right

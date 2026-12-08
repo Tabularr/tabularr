@@ -628,17 +628,26 @@ final class EpisodeMatchRunTest extends TestCase
 
     /**
      * Shows that Sonarr numbers as their files do, where one file's name holds the title of another
-     * episode by chance, with the file of that other episode in the library and without it.
+     * episode by chance, with the file of that other episode in the library and without it, and with
+     * a media server that shows each file as the episode of its number, as Sonarr does, and without one.
      *
-     * @return iterable<string, array{0: list<string>, 1: array<int, string>, 2: list<int>}> The episodes' names, the file names that differ from them by number, and the episodes with no file.
+     * @return iterable<string, array{0: list<string>, 1: array<int, string>, 2: list<int>, 3: bool}> The episodes' names, the file names that differ from them by number, the episodes with no file, and whether a server shows each file.
      */
     public static function chanceTitles(): iterable
     {
-        yield 'a respelled name holds the title Pilot' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], []];
-        yield 'a shortened name holds the title Home' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], []];
-        yield 'a name with a typing error ends in the title Phoenix' => [['Phoenix', 'Wings', 'Aftermath', 'Landing', 'Takeoff'], [4 => 'Show - S01E04 - Landng Phoenix.mkv'], []];
-        yield 'a respelled name holds the title of an episode with no file' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1]];
-        yield 'a shortened name holds the title of an episode with no file' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], [1]];
+        $shows = [
+            'a respelled name holds the title Pilot' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], []],
+            'a shortened name holds the title Home' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], []],
+            'a name with a typing error ends in the title Phoenix' => [['Phoenix', 'Wings', 'Aftermath', 'Landing', 'Takeoff'], [4 => 'Show - S01E04 - Landng Phoenix.mkv'], []],
+            'a respelled name holds the title of an episode with no file' => [['Pilot', 'Wings', 'The Pilot Programs', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1]],
+            'a shortened name holds the title of an episode with no file' => [['Home', 'Wings', 'Coming Home Again', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Coming Home.mkv'], [1]],
+        ];
+        foreach ($shows as $label => [$names, $fileNames, $withoutFile]) {
+            yield $label => [$names, $fileNames, $withoutFile, false];
+            yield $label . ', with a server' => [$names, $fileNames, $withoutFile, true];
+        }
+        // A server that shows Sonarr's episode keeps it where the name only holds another title, however unlike Sonarr's name is.
+        yield 'a name holds the title Pilot and a word, with a server' => [['Pilot', 'Wings', 'Night Flight', 'Landing', 'Takeoff'], [3 => 'Show - S01E03 - Pilot Program.mkv'], [1], true];
     }
 
     /**
@@ -647,7 +656,7 @@ final class EpisodeMatchRunTest extends TestCase
      * @param list<int> $withoutFile
      */
     #[DataProvider('chanceTitles')]
-    public function testSonarrsEpisodeStandsWhereAFileNameHoldsAnotherTitleByChance(array $names, array $fileNames, array $withoutFile): void
+    public function testSonarrsEpisodeStandsWhereAFileNameHoldsAnotherTitleByChance(array $names, array $fileNames, array $withoutFile, bool $served): void
     {
         $files = [];
         $targets = [];
@@ -656,7 +665,7 @@ final class EpisodeMatchRunTest extends TestCase
             $date = gmdate('Y-m-d', 1577836800 + 604800 * $n);
             $targets[] = self::episode(1, $n, $name, $date);
             if (!in_array($n, $withoutFile, true)) {
-                $files[] = self::file(1, $n, $name, $date, fileName: $fileNames[$n] ?? sprintf('Show - S01E%02d - %s.mkv', $n, $name));
+                $files[] = self::file(1, $n, $name, $date, fileName: $fileNames[$n] ?? sprintf('Show - S01E%02d - %s.mkv', $n, $name), serverIds: $served ? ['1x' . $n] : []);
             }
         }
 

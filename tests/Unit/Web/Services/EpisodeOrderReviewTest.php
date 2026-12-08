@@ -1094,7 +1094,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             self::assertEquals($rows, $parts, $value);
             self::assertSame($sentence, $line->sentence());
         };
-        $agree('aired:', '1 of 3 at the same episode number');
+        $agree('aired:', '1 of 3 at the same episode number, 1 at another number');
         $agree('alternate:g1', '2 of 3 at the same episode number');
         self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()), 'The best fit of now comes first.');
         self::assertTrue($this->review()->linesFor(1)->getValue()[0]->best);
@@ -1114,7 +1114,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
 
-        self::assertSame('1 of 3 at the same episode number', $compared['lines'][0]->sentence());
+        self::assertSame('1 of 3 at the same episode number, 1 at another number', $compared['lines'][0]->sentence());
     }
 
     /** A provider that holds no episodes any longer leaves no match, so its orders hold no count of one. */
