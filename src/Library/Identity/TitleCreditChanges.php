@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Identity;
 
 /**
- * The writes that turn a title's stored credits into the credits a Plex sync brings, so
+ * The writes that turn a title's stored credits into the credits a media server sync brings, so
  * {@see PeopleRepository::replaceTitlePeople()} writes only what differs.
  *
  * Invariants:
@@ -13,15 +13,17 @@ namespace App\Library\Identity;
  *   one it lists with another character or billing is updated. A listed credit with nothing
  *   stored is inserted. A stored credit that matches is not written.
  * - A provider's credit the sync lists becomes the sync's, through an update that clears the
- *   provider columns, and every other provider credit is deleted, because Plex outranks a
- *   metadata provider. Where a credit no provider wrote holds the same person in the same role,
+ *   provider columns, and every other provider credit is deleted, because a media server outranks
+ *   a metadata provider. Where a credit no provider wrote holds the same person in the same role,
  *   as when a provider's cast was stored beside the cast of a Plex that was off, that credit takes
  *   the listing and the provider's is deleted.
- * - A sync that lists no credits deletes only the credits no provider wrote.
- * - A credit the sync writes names the sync's media server connection, except a credit another
- *   server in use wrote, which keeps its own, so two servers that hold a title do not take its
- *   credits from each other on every pass. A credit whose server is empty, off, or deleted is
- *   taken over.
+ * - A credit another media server connection in use wrote is that server's, and the sync neither
+ *   deletes nor rewrites it, whether it lists the person or not, so Plex and Jellyfin that both hold
+ *   a title each keep their own cast and do not take its credits from each other on every pass. A
+ *   person both list is stored once, as the credit of the server that wrote it first.
+ * - A sync that lists no credits deletes only the credits no provider and no other server in use wrote.
+ * - A credit the sync writes names the sync's media server connection, and a credit whose server
+ *   is empty, off, or deleted is taken over.
  */
 final readonly class TitleCreditChanges
 {
@@ -53,10 +55,12 @@ final readonly class TitleCreditChanges
                 $incoming[TitleCreditRow::keyOf($link['person_id'], $link['role_kind'])] = $link;
             }
         }
+        $another = static fn(TitleCreditRow $row): bool => $row->providerConnectionId === null && $row->serverInUse
+            && $row->serverConnectionId !== null && $row->serverConnectionId !== $serverConnectionId;
         if ($incoming === []) {
             $deletes = array_values(array_map(
                 static fn(TitleCreditRow $row): int => $row->id,
-                array_filter($stored, static fn(TitleCreditRow $row): bool => $row->providerConnectionId === null),
+                array_filter($stored, static fn(TitleCreditRow $row): bool => $row->providerConnectionId === null && !$another($row)),
             ));
 
             return new self($deletes, [], []);
@@ -67,22 +71,25 @@ final readonly class TitleCreditChanges
             }
         }
 
-        // A person a provider's cast and a Plex cast both credit is stored once by each, so the
+        // A person a provider's cast and a server's cast both credit is stored once by each, so the
         // credit no provider wrote takes the listing and the provider's goes, whichever was read first.
         usort($stored, static fn(TitleCreditRow $a, TitleCreditRow $b): int => ($a->providerConnectionId !== null) <=> ($b->providerConnectionId !== null));
         $deletes = [];
         $updates = [];
         foreach ($stored as $row) {
             $link = $incoming[$row->key()] ?? null;
+            if ($another($row)) {
+                unset($incoming[$row->key()]);
+                continue;
+            }
             if ($link === null) {
                 $deletes[] = $row->id;
                 continue;
             }
             unset($incoming[$row->key()]);
-            $server = $row->serverConnectionId !== null && $row->serverInUse ? $row->serverConnectionId : $serverConnectionId;
             if ($row->providerConnectionId !== null || $row->characterName !== $link['character_name'] || $row->sortOrder !== $link['sort_order']
-                || $row->serverConnectionId !== $server) {
-                $updates[] = ['id' => $row->id, 'character_name' => $link['character_name'], 'sort_order' => $link['sort_order'], 'server_connection_id' => $server];
+                || $row->serverConnectionId !== $serverConnectionId) {
+                $updates[] = ['id' => $row->id, 'character_name' => $link['character_name'], 'sort_order' => $link['sort_order'], 'server_connection_id' => $serverConnectionId];
             }
         }
 

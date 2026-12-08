@@ -343,7 +343,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
     private static function nothingSynced(?array $connectionIds): string
     {
         return $connectionIds === null
-            ? 'Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, or Plex connection is turned on.'
+            ? 'Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.'
             : 'Completed: no tags were synced, because the chosen connection is turned off or deleted.';
     }
 

@@ -27,6 +27,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Connections — Sync Title Tags reaches Jellyfin and Emby.** Title tags link to the tags of
+  Jellyfin and Emby as they link to Plex labels, so a tag you add in Tabularr reaches the movie or
+  series on the server, and a tag added on the server comes into Tabularr when it syncs. Each server
+  has a card on the Title Tags settings page with the same Off, Review, and Automatic modes, and
+  the Edit Title Tags dialog shows a section for each. A tag the server holds already is written
+  in the server's own spelling. Jellyfin's tags include the keywords it reads from TMDB, so set
+  the connection's Tags to Only Matching before you set its Mode to Automatic.
+- **Connections — Jellyfin and Emby bring cast and crew with their photos.** Get Latest from
+  Jellyfin and Get Latest from Emby read the actors, with their characters and order, and the
+  directors, writers, and producers of each movie and series, and the Cast tab shows them with the
+  photos the server holds. A plain scan fills in a title that has no cast yet, and Scan & Update
+  reads the cast again. Each server's cast stays its own, so turning a server off or clearing its
+  data removes only the cast it brought.
+
 - **Processing — New Subtitles works out each subtitle's alerts in the background.** Once a
   subtitle is listed on New Subtitles, whether a scan, the folder watcher, Bazarr, a task, or List
   Existing Subtitles listed it, the system task Read New Subtitles reads it, ten at a time and the
@@ -294,6 +308,11 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library at most once a run, also
+  when it read only what changed.** A library read by its changes since the last read counts as
+  read for the rest of the run, as a library read whole does, so a later part of the same changes
+  does not read it again.
 
 - **UI — Show Folder Values is off by default.** Folder rows in Folder View show their folder's name
   across the row and no longer show what the files inside them share, because the table looks

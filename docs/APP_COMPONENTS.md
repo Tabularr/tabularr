@@ -217,7 +217,9 @@ A pass over one connection runs in this order:
    new file whose title the feed did not name, because the server has not scanned it yet.
 4. The adapter walks the library. A complete walk joins the sweep scope and stores its
    watermark when no page failed. A narrowed walk, which proved its own coverage, joins
-   neither. A complete walk the adapter marks as sweepable, which on a pass that does not
+   neither. A walk that answered every change of the library up to its start, a complete walk
+   or a Jellyfin or Emby filtered walk that proved itself, has the library's folders noted for
+   Get Recent Changes from Managers and Servers when no page failed. A complete walk the adapter marks as sweepable, which on a pass that does not
    sweep is a Jellyfin or Emby full walk the count check started and that saw every item,
    has that one library's stale rows removed before its watermark is stored. Before each
    library after the first, the pipeline asks the request's `mayGoOn` check, when the caller

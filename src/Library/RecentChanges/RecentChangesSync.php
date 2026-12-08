@@ -289,8 +289,9 @@ class RecentChangesSync
                 : sprintf('Reading the recent changes of %s: %s read.', $place, CountFormatter::withNoun($read, 'changed item', 'changed items')));
         };
         $counted = false;
-        // The libraries this run walked in full, by their folders on this machine, each with the
-        // newest change stamp the read had taken before the walk began, which the walk answered.
+        // The libraries this run walked, by their folders on this machine, where each walk answered
+        // every change of its library up to its start, a whole walk or a filtered walk that proved
+        // itself, each with the newest change stamp the read had taken before the walk began.
         // docs/LIBRARY_SCAN_CONTRACT.md "A run walks a library at most once" states the rule.
         /** @var array<string, int|null> $walked */
         $walked = [];

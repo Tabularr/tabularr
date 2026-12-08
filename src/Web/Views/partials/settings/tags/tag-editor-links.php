@@ -174,7 +174,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
     <?php elseif ($addConnection === null): ?>
         <div class="card card--sm ttag-link-form">
             <?php if ($connections === []): ?>
-                <?= EmptyState::open(small: true, tag: 'p') ?>No Sonarr, Radarr, Lidarr, or Plex connection is enabled.<?= EmptyState::close('p') ?>
+                <?= EmptyState::open(small: true, tag: 'p') ?>No Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is enabled.<?= EmptyState::close('p') ?>
             <?php endif; ?>
             <div class="ttag-link-connections" role="group" aria-label="Connection">
                 <?php foreach ($connections as $connection): ?>

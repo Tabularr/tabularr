@@ -21,7 +21,7 @@ use App\Web\Query\TagPageSummary;
 /**
  * The app cards of the Title Tags page, an HTMX island.
  *
- * One card per Sonarr, Radarr, Lidarr and Plex connection: its mode as a segmented control,
+ * One card per Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection: its mode as a segmented control,
  * Sync now while it is on, the gear that opens its sync settings, how many of the app's tags
  * are linked here, and when it last synced or what stopped it. A mode change and Sync now answer with this island again, so
  * the card they concern shows their refusal or their notice.
@@ -63,7 +63,7 @@ require __DIR__ . '/_header-sub.php';
         <?php // It states what is true until a connection is added, so it is no tip a person dismisses.?>
         <div class="ttag-apps__none">
             <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
-                <span>No Sonarr, Radarr, Lidarr, or Plex connection is turned on. To sync the tags of one of them, add a connection to it on the <?= AppLink::html(SettingsDestination::Connections) ?> page, or turn on a connection that is already there.</span>
+                <span>No Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on. To sync the tags of one of them, add a connection to it on the <?= AppLink::html(SettingsDestination::Connections) ?> page, or turn on a connection that is already there.</span>
             <?= Callout::close() ?>
         </div>
     <?php endif; ?>

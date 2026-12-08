@@ -75,6 +75,33 @@ final class PeopleRepositoryTest extends TestCase
         self::assertContains('SEARCH people USING INDEX idx_people_name_nocase (name=?)', $plan, implode(' | ', $plan));
     }
 
+    /**
+     * A Jellyfin or Emby credit finds its person by name and takes no key. Its photo address fills
+     * a person with none, replaces one only where the sync allows it, which it does for its own
+     * connection's address and not for another server's, and never replaces a Plex person's
+     * photo. A later Plex credit with a key adopts the row and gives it Plex's photo.
+     */
+    public function testAServerPersonIsFoundByNameAndKeepsAPhotoTheSyncMayNotReplace(): void
+    {
+        $people = $this->people();
+        $own = static fn(string $stored): bool => str_starts_with($stored, 'jellyfin://jellyfin_main/');
+
+        $id = $people->findOrCreateServerPerson('Ava Stone', 'jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=a', $own);
+        self::assertSame($id, $people->findOrCreateServerPerson('AVA STONE', 'jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=b', $own));
+        self::assertSame('jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=b', $this->scalar('SELECT photo_url FROM people WHERE id = ' . $id), 'its own address moves with the photo');
+
+        self::assertSame($id, $people->findOrCreateServerPerson('Ava Stone', 'emby://emby_main/Items/9/Images/Primary?tag=c', static fn(string $stored): bool => str_starts_with($stored, 'emby://emby_main/')));
+        self::assertSame('jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=b', $this->scalar('SELECT photo_url FROM people WHERE id = ' . $id), 'another server in use keeps its address');
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM people WHERE mediaserver_person_key IS NULL AND id = ' . $id), 'a server credit gives no key');
+
+        self::assertSame($id, $people->findOrCreatePlexPerson('Ava Stone', 'plex-7', 'https://metadata-static.plex.tv/ava.jpg'));
+        self::assertSame($id, $people->findOrCreateServerPerson('Ava Stone', 'jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=d', static fn(string $stored): bool => true));
+        self::assertSame('https://metadata-static.plex.tv/ava.jpg', $this->scalar('SELECT photo_url FROM people WHERE id = ' . $id), 'a Plex person keeps the photo Plex gave');
+        self::assertSame('plex-7', $this->scalar('SELECT mediaserver_person_key FROM people WHERE id = ' . $id));
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM people'));
+        self::assertSame(0, $people->findOrCreateServerPerson('  ', null, $own));
+    }
+
     public function testPlexKeyWinsOverAConflictingName(): void
     {
         $people = $this->people();

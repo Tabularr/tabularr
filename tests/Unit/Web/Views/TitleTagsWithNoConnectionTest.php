@@ -8,7 +8,7 @@ use App\Web\Query\TagPageSummary;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Settings → Title Tags with no Sonarr, Radarr, Lidarr, or Plex connection says so once, in an
+ * Settings → Title Tags with no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection says so once, in an
  * info callout as wide as the page.
  *
  * The page lists one card for each connection in a grid of columns at least 220 px wide. The

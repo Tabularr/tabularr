@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Jellyfin\Tags;
+
+use App\Config\Model\MediaKind;
+use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
+use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
+use App\Library\TitleTags\Remote\RemoteTagConnection;
+use App\Library\TitleTags\Remote\RemoteTagGateway;
+use App\Library\TitleTags\Remote\RemoteTagIdentity;
+use App\Library\TitleTags\Remote\RemoteTagItem;
+use App\Library\TitleTags\Remote\RemoteTagItemState;
+use App\Library\TitleTags\Remote\RemoteTagOperation;
+use App\Library\TitleTags\Remote\RemoteTagSnapshot;
+use Override;
+
+/**
+ * Jellyfin and Emby tag writes and reads.
+ *
+ * A `RemoteTagIdentity` key here is the tag's name, which is what
+ * `mediaserver_titles.labels_json` stores, and its catalog id is the name too, because Jellyfin
+ * gives a tag no id and Emby's id names nothing a write takes. Both servers find a title by a tag
+ * without letter case but store on each item the spelling its update sent, so a name is matched
+ * without letter case here as it is in the mirror.
+ *
+ * A tag is written into each item on its own, through the item update that
+ * {@see JellyfinFamilyApiClient::updateItemTags()} makes, which reads the item, changes its tags,
+ * posts the whole item back, and reads it again. Each item costs three requests, and the answer
+ * read back is reported, so a tag the server did not keep is no change. A tag needs nothing
+ * created ahead of the write, because the server adds a tag to its catalog when an item carries
+ * it. The catalog is one request for the whole server, and it gives the spelling that a tag the
+ * server holds already is written in. Membership is not read here, because no route answers it
+ * for every tag at once, and the library sync reads each title's tags.
+ */
+final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
+{
+    public function __construct(
+        private readonly JellyfinFamilyApiClient $apiClient,
+    ) {}
+
+    #[Override]
+    public function types(): array
+    {
+        return JellyfinFamilySyncService::familyTypes();
+    }
+
+    #[Override]
+    public function membershipComesFromLibrarySync(): bool
+    {
+        return true;
+    }
+
+    /**
+     * The tag a mapping or the title editor names, keyed by the name it was given and labeled
+     * with the spelling the server holds already. The title editor names a media server's tag
+     * in lowercase, and Jellyfin and Emby store the spelling an update sends, so {@see apply()}
+     * writes the label, and a tag the server does not have yet keeps the spelling it was given.
+     * The catalog costs one request, which {@see JellyfinFamilyApiClient::getTagNames()} measures.
+     *
+     * @return Result<RemoteTagIdentity>
+     */
+    #[Override]
+    public function ensureRemoteTag(RemoteTagConnection $target, string $remoteKey, string $remoteLabel): Result
+    {
+        $name = trim($remoteKey) !== '' ? trim($remoteKey) : trim($remoteLabel);
+        if ($name === '') {
+            return Result::invalidArgumentFailure('This mapping names no remote tag.', LogLevel::Error)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $user = $this->administrator($target);
+        if ($user->isFailure()) {
+            return $user;
+        }
+        $names = $this->apiClient->getTagNames($target->baseUrl, $target->credential, $target->type === 'emby', $user->getValue());
+        if ($names->isFailure()) {
+            return $names;
+        }
+        $spelling = $name;
+        foreach ($names->getValue() as $held) {
+            if (mb_strtolower($held) === mb_strtolower($name)) {
+                $spelling = $held;
+                break;
+            }
+        }
+
+        return Result::successWithObject(new RemoteTagIdentity($name, $spelling), 'Tag resolved.', LogLevel::Debug);
+    }
+
+    /**
+     * @param list<RemoteTagItem> $items
+     * @return Result<RemoteTagApplyOutcome>
+     */
+    #[Override]
+    public function apply(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items, RemoteTagOperation $operation): Result
+    {
+        $user = $this->administrator($target);
+        if ($user->isFailure()) {
+            return $user;
+        }
+        $userId = $user->getValue();
+        $emby = $target->type === 'emby';
+        $wanted = mb_strtolower($tag->key);
+        $spelling = mb_strtolower($tag->label) === $wanted ? $tag->label : $tag->key;
+
+        $accepted = [];
+        $reported = [];
+        $reverted = [];
+        $errors = [];
+        $unaddressable = 0;
+        foreach ($items as $item) {
+            $remoteId = trim($item->remoteId);
+            if ($remoteId === '' || !self::takesTags($item->libraryType)) {
+                $unaddressable++;
+                continue;
+            }
+            $written = $this->apiClient->updateItemTags($target->baseUrl, $target->credential, $emby, $userId, $remoteId, $spelling, $operation === RemoteTagOperation::Add);
+            if ($written->isFailure()) {
+                $errors[] = $written->getMessage();
+                continue;
+            }
+            // The tags as the server holds them, with the pushed tag in the mapping's spelling.
+            $held = array_map(static fn(string $name): string => mb_strtolower($name) === $wanted ? $tag->key : $name, $written->getValue());
+            $accepted[] = $item->mediaTitleId;
+            $reported[] = new RemoteTagItemState($item->mediaTitleId, $remoteId, $held);
+            if (in_array($tag->key, $held, true) !== ($operation === RemoteTagOperation::Add)) {
+                $reverted[] = $item->mediaTitleId;
+            }
+        }
+        if ($unaddressable > 0) {
+            $errors[] = sprintf('%s got no tag, because Tabularr sends a tag only to a movie or a series with an item ID.', CountFormatter::withNoun($unaddressable, 'title', 'titles'));
+        }
+        $message = sprintf('%s the tag on %s item(s).', $operation === RemoteTagOperation::Add ? 'Added' : 'Removed', CountFormatter::format(count($accepted)));
+        $outcome = new RemoteTagApplyOutcome($accepted, $errors === [] ? null : implode(' ', $errors), $reported, $reverted);
+
+        return $errors === []
+            ? Result::successWithObject($outcome, $message, LogLevel::Debug)
+            : Result::successWithObject($outcome, implode(' ', $errors), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The server's tag catalog in one request, with no membership. Membership comes from
+     * `mediaserver_titles.labels_json`, which the library sync writes from each title's tags.
+     *
+     * @return Result<RemoteTagSnapshot>
+     */
+    #[Override]
+    public function readSnapshot(RemoteTagConnection $target): Result
+    {
+        $user = $this->administrator($target);
+        if ($user->isFailure()) {
+            return $user;
+        }
+        $names = $this->apiClient->getTagNames($target->baseUrl, $target->credential, $target->type === 'emby', $user->getValue());
+        if ($names->isFailure()) {
+            return $names;
+        }
+        $catalog = array_map(static fn(string $name): RemoteTagIdentity => new RemoteTagIdentity($name, $name), $names->getValue());
+
+        return Result::successWithObject(
+            new RemoteTagSnapshot($catalog, [], false),
+            sprintf('%s tag(s) read from %s.', CountFormatter::format(count($catalog)), LogText::name($target->name)),
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * The administrator whose view the reads and writes take, because Emby reads an item whole
+     * only for a user, and a user's view of a library holds every title only for an administrator.
+     *
+     * @return Result<string>
+     */
+    private function administrator(RemoteTagConnection $target): Result
+    {
+        if ($target->baseUrl === '' || $target->credential === '') {
+            return Result::commandFailure('No usable address or API key for ' . LogText::name($target->name) . '.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $user = $this->apiClient->getAdministratorUserId($target->baseUrl, $target->credential);
+        if ($user->isFailure()) {
+            return $user;
+        }
+        $userId = $user->getValue();
+
+        return $userId === null
+            ? Result::commandFailure(LogText::name($target->name) . ' has no administrator that is turned on, so Tabularr cannot read or change its tags.')
+                ->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithString($userId, 'Administrator read.', LogLevel::Debug);
+    }
+
+    /**
+     * Whether a title row's `library_type` is one Tabularr sends tags to, which is a movie or a
+     * series, as {@see \App\Library\TitleTags\Remote\TitleTagMappingScopeSql::takesLabels()} reaches.
+     */
+    private static function takesTags(?string $libraryType): bool
+    {
+        return match (MediaKind::fromTitleKind(strtolower((string) $libraryType))) {
+            MediaKind::Movie, MediaKind::Series => true,
+            MediaKind::Music, null => false,
+        };
+    }
+}

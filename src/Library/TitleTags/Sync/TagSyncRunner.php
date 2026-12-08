@@ -15,7 +15,7 @@ use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
  * The per-connection half of a reconcile: read each connection's tags, sync the new ones, and
  * record the run.
  *
- * Every enabled connection whose tags Tabularr syncs, Sonarr, Radarr, Lidarr, and Plex, is read
+ * Every enabled connection whose tags Tabularr syncs, Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, is read
  * whatever its mode, so its sync settings name its tags before its sync is turned on, and the roles
  * and rules that the Edit Title Tags warnings read stay current. Each read is one request for the
  * whole app, because a Plex read is its label catalog alone, and the Plex sync reads which titles

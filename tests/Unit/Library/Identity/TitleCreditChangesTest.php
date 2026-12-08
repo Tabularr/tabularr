@@ -84,8 +84,8 @@ final class TitleCreditChangesTest extends TestCase
 
     /**
      * A sync records its media server connection on every credit it writes, and takes over a matching
-     * credit whose server is empty or not in use, but leaves one that another server in use wrote, so
-     * two servers that hold the title do not write it in turns.
+     * credit whose server is empty or not in use, but leaves one that another server in use wrote as it
+     * is, its character and billing included, so two servers that hold the title do not write it in turns.
      */
     public function testTheSyncTakesOverACreditWhoseServerIsEmptyOrNotInUse(): void
     {
@@ -109,7 +109,6 @@ final class TitleCreditChangesTest extends TestCase
         self::assertSame([
             ['id' => 1, 'character_name' => 'Hero', 'sort_order' => 0, 'server_connection_id' => 5],
             ['id' => 3, 'character_name' => 'Rival', 'sort_order' => 2, 'server_connection_id' => 5],
-            ['id' => 5, 'character_name' => 'Another', 'sort_order' => 4, 'server_connection_id' => 4],
         ], $changes->updates);
         self::assertSame([], $changes->deletes);
         self::assertSame([], $changes->inserts);
@@ -137,6 +136,46 @@ final class TitleCreditChangesTest extends TestCase
         self::assertSame([1, 2], $changes->deletes);
         self::assertSame([], $changes->updates);
         self::assertSame([], $changes->inserts);
+    }
+
+    /**
+     * Plex and Jellyfin can both hold a title, and each keeps its own cast. A Jellyfin sync deletes
+     * only its own credits it no longer lists and the credits of a server that is off, and leaves
+     * every credit Plex in use wrote, whether Jellyfin lists that person or not.
+     */
+    public function testASyncLeavesTheCreditsAnotherServerInUseWrote(): void
+    {
+        $changes = TitleCreditChanges::between(
+            [
+                self::stored(1, 10, 'actor', 'Walter White', 0, server: 4, serverInUse: true),
+                self::stored(2, 11, 'actor', 'Jesse Pinkman', 1, server: 4, serverInUse: true),
+                self::stored(3, 12, 'actor', 'Skyler White', 2, server: 7, serverInUse: true),
+                self::stored(4, 13, 'actor', 'Hank Schrader', 3, server: 7, serverInUse: true),
+                self::stored(5, 14, 'actor', 'Saul Goodman', 4, server: 6, serverInUse: false),
+            ],
+            [self::link(10, 'actor', 'Walter White / Heisenberg', 0), self::link(12, 'actor', 'Skyler White', 1), self::link(15, 'actor', 'Marie Schrader', 2)],
+            true,
+            7,
+        );
+
+        self::assertNotNull($changes);
+        self::assertSame([4, 5], $changes->deletes, 'its own unlisted credit and the credit of a server that is off go');
+        self::assertSame([['id' => 3, 'character_name' => 'Skyler White', 'sort_order' => 1, 'server_connection_id' => 7]], $changes->updates);
+        self::assertSame([self::link(15, 'actor', 'Marie Schrader', 2)], $changes->inserts);
+    }
+
+    /** A sync that lists nobody keeps the credits another server in use wrote, as it keeps a provider's. */
+    public function testAnEmptyListingKeepsTheCreditsAnotherServerInUseWrote(): void
+    {
+        $changes = TitleCreditChanges::between(
+            [self::stored(1, 10, 'actor', null, 0, server: 4, serverInUse: true), self::stored(2, 11, 'actor', null, 1, server: 7, serverInUse: true), self::stored(3, 12, 'actor', null, 2)],
+            [],
+            true,
+            7,
+        );
+
+        self::assertNotNull($changes);
+        self::assertSame([2, 3], $changes->deletes);
     }
 
     private static function stored(int $id, int $person, string $role, ?string $character, int $order, ?int $provider = null, ?int $server = null, bool $serverInUse = false): TitleCreditRow

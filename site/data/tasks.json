@@ -1909,7 +1909,7 @@
         },
         "15411cb5": {
             "label": "Sync Title Tags",
-            "description": "Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, and Plex, which adds and removes tags on both sides. Unknown metadata never removes a tag.",
+            "description": "Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, which adds and removes tags on both sides. Unknown metadata never removes a tag.",
             "notice": "",
             "category": "system",
             "labels": [

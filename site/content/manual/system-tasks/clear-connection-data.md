@@ -60,7 +60,7 @@ These stay, whatever supplied them:
 - the matches you confirmed
 - the record of what a restore from [the trash](../tasks/trash.md) should monitor again in Sonarr, Radarr, or Lidarr
 
-The cast of a title that another Plex connection also holds stays too.
+The cast another media server wrote stays too, so clearing Jellyfin keeps the cast Plex gave a title, and so does the cast of a title that another connection to the same kind of server also holds.
 
 ## What overrides it
 

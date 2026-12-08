@@ -283,10 +283,10 @@ that text read back is no source of Plex's own. The sync keeps the IDs of those 
 connection as `mediaserver.provider_agent_libraries`, and in them the merge reads none of the fields
 `MediaServerProviderEcho` lists from Plex's rows, while the row's IDs and ratings still count. The row
 itself stays, unlike an `echoes_nfo` row, because Plex Series or Plex Movie matched the item and its IDs
-are Plex's own. `TitleCastEcho` treats Plex's cast there as an echo too, and a read of Plex keeps a
-metadata provider's credits of a title whose every Plex item is an echo, in such a library or read
-from an NFO file Tabularr wrote. Only the items of a Plex connection that is on count there, because
-a Plex that is off gives the title no cast.
+are Plex's own. `TitleCastEcho` treats Plex's cast there as an echo too, and a read of Plex,
+Jellyfin, or Emby keeps a metadata provider's credits of a title whose every item of those servers
+is an echo, in such a library or read from an NFO file Tabularr wrote. Only the items of a
+connection in use count there, because a server that is off gives the title no cast.
 [METADATA_PROVIDERS.md "What it answers"](METADATA_PROVIDERS.md#what-it-answers) has the rest.
 
 ## An item that matched another work
@@ -343,13 +343,14 @@ On the third purge's database the rule flags 76 items: Plex 56, Jellyfin 15, and
 the IMDb ID it flagged 135, and 59 of those held the manager's or a provider's IMDb ID. Judging
 the whole table takes about 1.4 s.
 
-A Plex item newly judged another work owes its title a fetch with credits from every usable
-metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`. The
-provider's stored answer can be current and hold no credits, because a title with a Plex cast
-asks for none. The next provider pass that covers the title fetches it with credits even so, so the
-title shows the provider's cast. A judgment from the sync, one from the merge, and a
-clear of a Plex connection's data owe it.
-Jellyfin and Emby write no cast, so their items owe nothing.
+A Plex, Jellyfin, or Emby item newly judged another work owes its title a fetch with credits from
+every usable metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`.
+The provider's stored answer can be current and hold no credits, because a title with a server's
+cast asks for none. The next provider pass that covers the title fetches it with credits even so,
+so the title shows the provider's cast. A judgment from the sync, one from the merge, and a clear of
+a server connection's data owe it. The merge's clear takes only the cast of the server whose items
+all matched another work, so a title Plex and Jellyfin both hold keeps the cast of the one whose
+item is the title.
 
 ## Which servers serve a path
 

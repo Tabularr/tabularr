@@ -285,7 +285,10 @@ class MediaServerAnotherWorkRepository
      * matched another work, as the sync clears it, and the people only that cast named. The
      * sync judges an item when it writes it, which in a first scan can be before the media
      * manager and the metadata providers write the ids that decide it. A metadata provider's
-     * credits stay.
+     * credits stay, and so do the credits another server wrote, because a title Plex and
+     * Jellyfin both hold keeps Plex's cast when every Jellyfin item matched another work. A
+     * credit that names no server goes only when no item of a server that writes cast still
+     * feeds the title.
      *
      * @param list<int> $titleIds
      * @return Result<int>
@@ -293,6 +296,10 @@ class MediaServerAnotherWorkRepository
     private function clearCastNoItemFeeds(array $titleIds): Result
     {
         $deleted = 0;
+        $castServices = implode(', ', array_map(
+            static fn(MediaServerService $service): string => $service->sqlLiteral(),
+            array_filter(MediaServerService::cases(), static fn(MediaServerService $service): bool => $service->writesCast()),
+        ));
         foreach (MediaServerService::cases() as $service) {
             if (!$service->writesCast()) {
                 continue;
@@ -305,6 +312,11 @@ class MediaServerAnotherWorkRepository
                 'DELETE FROM media_title_people WHERE id IN (
                      SELECT c.id FROM media_title_people c
                       WHERE ' . $in->sql . ' AND ' . $roles->sql . ' AND c.provider_connection_id IS NULL
+                        AND (EXISTS (SELECT 1 FROM connections sc WHERE sc.id = c.server_connection_id AND sc.type = ' . $service->sqlLiteral() . ')
+                             OR (c.server_connection_id IS NULL
+                                 AND NOT EXISTS (SELECT 1 FROM mediaserver_titles o
+                                                  WHERE o.media_title_id = c.media_title_id AND o.service IN (' . $castServices . ')
+                                                    AND o.matched_another_work = 0)))
                         AND EXISTS (SELECT 1 FROM mediaserver_titles t
                                      WHERE t.media_title_id = c.media_title_id AND t.service = ' . $service->sqlLiteral() . '
                                        AND t.matched_another_work = 1)

@@ -96,10 +96,10 @@ final class MediaServerSyncStats
     private array $readFolders = [];
 
     /**
-     * The folders on this machine of the server libraries this run walked in full with no failed
-     * page, which Get Recent Changes from Managers and Servers keeps for the rest of its run, so a
-     * later part of the same changes does not walk the same library again. See
-     * {@see noteWalkedFolders()}.
+     * The folders on this machine of the server libraries whose walk in this run answered every
+     * change up to its start with no failed page, which Get Recent Changes from Managers and
+     * Servers keeps for the rest of its run, so a later part of the same changes does not walk the
+     * same library again. See {@see noteWalkedFolders()}.
      *
      * @var array<string, true>
      */
@@ -278,8 +278,11 @@ final class MediaServerSyncStats
     }
 
     /**
-     * Notes the folders on this machine of a server library this run walked to its last page with
-     * no failed page, so the walk saw every item the library held when its first page answered.
+     * Notes the folders on this machine of a server library whose walk read every page and
+     * answered every change of the library up to its start, either a whole walk, which saw every
+     * item the library held when its first page answered, or a narrowed walk that read every item
+     * saved since the last walk that covered the library, see
+     * {@see \App\MediaServer\Sync\MediaServerLibraryWalk}.
      *
      * @param list<string> $folders
      */

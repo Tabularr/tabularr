@@ -62,7 +62,7 @@ final class SettingsTextClaimsTest extends TestCase
     {
         $text = $this->text('partials/settings/tags/apps.php');
 
-        self::assertStringContainsString('No Sonarr, Radarr, Lidarr, or Plex connection is turned on.', $text);
+        self::assertStringContainsString('No Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.', $text);
         self::assertStringContainsString('or turn on a connection that is already there.', $text);
     }
 

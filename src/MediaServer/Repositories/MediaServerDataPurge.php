@@ -28,9 +28,12 @@ use App\MetadataProvider\MetadataProviderIdChanges;
  * of its service holds.
  *
  * A server's cast is the credits in {@see MediaServerAnotherWorkRepository::CAST_ROLES} with no
- * provider connection. The Plex sync alone writes those: a metadata provider's credit names its
- * connection, and a file's tags credit performers. Each title that loses a row is owed a merge,
- * and one that loses its cast a metadata provider fetch with credits.
+ * provider connection that a connection of the server's type wrote, which `server_connection_id`
+ * names: a metadata provider's credit names its connection, and a file's tags credit performers.
+ * A credit that names no server, which an older sync wrote, counts as the server's only while no
+ * item of another server that writes cast feeds its title, so clearing a Jellyfin never takes the
+ * cast a Plex wrote. Each title that loses a row is owed a merge, and one that loses its cast a
+ * metadata provider fetch with credits.
  */
 final class MediaServerDataPurge implements ConnectionDataPurge
 {
@@ -215,13 +218,13 @@ final class MediaServerDataPurge implements ConnectionDataPurge
         while (true) {
             $allocator = new SqlPlaceholderAllocator();
             $roles = SqlFragment::inList('c.role_kind', MediaServerAnotherWorkRepository::CAST_ROLES, $allocator);
-            /* sql-identifier: $owedOnly is a literal */
+            /* sql-identifier: $owedOnly and serviceCredit() are literals */
             $titles = $this->rows->runner()->fetchColumnList(
                 'SELECT DISTINCT c.media_title_id FROM media_title_people c
-                  WHERE c.provider_connection_id IS NULL AND ' . $roles->sql . '
+                  WHERE c.provider_connection_id IS NULL AND ' . $roles->sql . ' AND ' . self::serviceCredit(sweep: true) . '
                     AND NOT EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = c.media_title_id AND t.service = :service)' . $owedOnly . '
                   LIMIT ' . SettingsRegistry::CONNECTION_CLEAR_TITLE_CHUNK,
-                [...$roles->bindings, ':service' => [$service->value, SQLITE3_TEXT]],
+                [...$roles->bindings, ':service' => [$service->value, SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
                 'titles with cast no row names',
                 LogCategory::forClass(self::class),
             );
@@ -270,6 +273,29 @@ final class MediaServerDataPurge implements ConnectionDataPurge
     }
 
     /**
+     * Whether the credit `c` is the service's: one the cleared connection or another connection
+     * of `:service` wrote, or one that names no server. A credit that names no server counts on a
+     * title the connection held while no item of another server that writes cast feeds the title,
+     * and in the sweep of titles no row names while no connection of another such server keeps its
+     * data, because nothing then tells whose it is. It reads `:service` and `:connection_id`.
+     */
+    private static function serviceCredit(bool $sweep = false): string
+    {
+        $others = implode(', ', array_map(
+            static fn(MediaServerService $service): string => $service->sqlLiteral(),
+            array_filter(MediaServerService::cases(), static fn(MediaServerService $service): bool => $service->writesCast()),
+        ));
+        $unnamed = $sweep
+            ? 'NOT EXISTS (SELECT 1 FROM connections oc WHERE oc.id <> :connection_id AND oc.type IN (' . $others . ') AND oc.type <> :service AND ' . MissingConnectionSql::keepsData('oc') . ')'
+            : 'NOT EXISTS (SELECT 1 FROM mediaserver_titles o WHERE o.media_title_id = c.media_title_id AND o.service IN (' . $others . ')
+                                        AND o.service <> :service AND o.matched_another_work = 0)';
+
+        return '(c.server_connection_id = :connection_id
+                 OR EXISTS (SELECT 1 FROM connections sc WHERE sc.id = c.server_connection_id AND sc.type = :service)
+                 OR (c.server_connection_id IS NULL AND ' . $unnamed . '))';
+    }
+
+    /**
      * The service's credits, as `c`, of the given titles or of every title the connection holds,
      * leaving out each title another connection of the service holds as its own work, which is
      * a live one or one missing from config.json, whose data stays.
@@ -292,7 +318,7 @@ final class MediaServerDataPurge implements ConnectionDataPurge
             'FROM (SELECT DISTINCT own.media_title_id FROM ' . ($titleIds === null ? 'mediaserver_titles own' : '(SELECT id AS media_title_id FROM media_titles) own')
             . ' WHERE ' . $titles->sql . ' AND NOT EXISTS (' . $heldElsewhere . ')) held
                CROSS JOIN media_title_people c ON c.media_title_id = held.media_title_id
-              WHERE ' . $roles->sql . ' AND c.provider_connection_id IS NULL',
+              WHERE ' . $roles->sql . ' AND c.provider_connection_id IS NULL AND ' . self::serviceCredit(),
             [
                 ...$titles->bindings,
                 ...$roles->bindings,

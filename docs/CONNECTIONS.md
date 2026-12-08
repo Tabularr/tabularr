@@ -93,7 +93,7 @@ in it, so static code, views, and SQL helpers may read it.
 | `metadataDescription` | No | A media server's line under its metadata priority row. Defaults to `null`, which names the fields every media server fills. |
 | `remoteIdLabel` | No | The detail panel's label for a media server's item handle. Defaults to `Item ID`. |
 | `internalGuidSchemes` | No | A `list<string>` of GUID schemes for internal media server handles the detail panel hides. Defaults to `[]`. Schemes match case-insensitively at the start, followed by `://`. |
-| `writesCast` | No | Whether a media server's sync writes a title's cast into `media_title_people`. The merge then deletes that cast from a title whose items of the server all matched another work. Defaults to `false`. Plex declares it. |
+| `writesCast` | No | Whether a media server's sync writes a title's cast into `media_title_people`. The merge then deletes that cast from a title whose items of the server all matched another work. Defaults to `false`. Plex, Jellyfin, and Emby declare it. |
 | `incrementalWalk` | No | Whether a media server's walk resumes from an incremental baseline. Its Get Latest preset then raises `ScanGates::fullMediaServerWalk`, and the browser confirms the action first. Defaults to `false`. Jellyfin and Emby declare it. |
 | `updateDescription` | No | The description of a media server's Get Latest task. Defaults to `null`, which says the server's data is refreshed and names the work the task leaves out, the other media servers among it. |
 | `syncOptions` | No | A `list<MediaServerSyncOption>` of the options a media server's Get Latest from All Libraries task offers before its time limit, each the `MediaServerSyncRequest` field its adapter reads. Defaults to `[]`. Plex declares its file checks and episode details. |
@@ -946,9 +946,12 @@ it, so a stopped process owes the rest.
 - A purge yields each step after it commits, and running it again deletes what is left.
 - A step that deletes a title's, volume's, or entry's row owes its title a merge in the same
   transaction, see METADATA_SOURCES.md [A source's data goes away](METADATA_SOURCES.md#a-sources-data-goes-away).
-- A server's cast is the credits in the four cast roles with no `provider_connection_id`, because
-  the Plex sync alone writes those. A title another live or missing connection of the service holds
-  keeps it.
+- A server's cast is the credits in the four cast roles with no `provider_connection_id` that a
+  connection of the service wrote, which `server_connection_id` names, so clearing a Jellyfin keeps
+  the cast a Plex wrote. A credit that names no server, which an older Plex sync wrote, goes with a
+  title the connection held only while no item of another server that writes cast feeds the title,
+  and with a title no row names only while no other such server keeps its data. A title another
+  live or missing connection of the service holds keeps it.
 - The fill records and change cursors go too, so a cleared or re-added connection is read again
   from the start.
 - The library paths, tag links and settings, trash restore records, and confirmed matches stay.

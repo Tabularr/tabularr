@@ -16,7 +16,7 @@ Use it after you changed something in Emby, such as a corrected match. [How the 
 
 ## What it does
 
-Tags and matches you change in Emby reach Tabularr only when it reads them again. A plain scan reads only what changed, while this task reads every title.
+Tags, cast, and matches you change in Emby reach Tabularr only when it reads them again. A plain scan reads only what changed, while this task reads every title.
 
 ## How it works
 
@@ -24,7 +24,8 @@ Tags and matches you change in Emby reach Tabularr only when it reads them again
 
 1. It picks the Emby libraries that overlap a library path set to that server.
 2. It reads every item of every library the run covers, ignoring the date of the last read, and removes the records of items the server no longer lists under those paths.
-3. It applies the metadata priority order again to the titles it updated.
+3. It reads the cast and crew of each movie and series it read, with the photos the server holds.
+4. It applies the metadata priority order again to the titles it updated.
 
 ### Undo
 

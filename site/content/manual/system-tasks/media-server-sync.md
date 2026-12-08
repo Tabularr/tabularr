@@ -24,7 +24,7 @@ covers:
 1. It reads every library it covers on each connection that is turned on, whatever the server says about when things last changed.
 2. It records the titles and files it read, and removes the records of items the server no longer lists.
 3. It applies the metadata priority order again to those titles. An open *Media Table* then updates each row whose values changed, and leaves the other rows alone.
-4. It reads the tags of the titles it updated, and queues {task:15411cb5} for a connection whose tag sync runs along with it. Only Plex has one.
+4. It reads the tags of the titles it updated, and queues {task:15411cb5} for a connection whose tag sync runs along with it, which a connection of Plex, Jellyfin, or Emby can have.
 
 None of them changes a media file or goes through the folders on disk.
 

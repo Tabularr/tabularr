@@ -347,7 +347,7 @@ final class TitleTagEditorControllerTest extends TestCase
         yield 'blank name' => [['connection_id' => '2', 'remote_name' => '', 'direction' => 'inbound'], 'Name the connection tag to link.'];
         foreach (['missing' => null, 'malformed' => 'bad', 'unknown' => '999'] as $kind => $id) {
             yield 'connection ' . $kind => [['connection_id' => $id, 'remote_name' => 'kids', 'direction' => 'inbound'],
-                'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
+                'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection.'];
         }
     }
 

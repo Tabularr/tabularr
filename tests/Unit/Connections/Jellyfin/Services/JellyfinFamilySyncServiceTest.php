@@ -146,6 +146,75 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
+     * A walk that refreshes reads the cast and crew of each title it wrote, by ID and with no
+     * other field, and writes them as this connection's credits: each person with the role, the
+     * character, the billing, and the address of the photo on this connection.
+     */
+    public function testAWalkWritesTheCastOfEachTitleItWrote(): void
+    {
+        $api = $this->apiWithMovies([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]);
+        $asked = [];
+        $api->method('getPeopleByIds')->willReturnCallback(static function (string $b, string $t, array $ids) use (&$asked): Result {
+            $asked[] = $ids;
+
+            return Result::successWithArray(['jf-1' => ['Id' => 'jf-1', 'People' => [
+                ['Name' => 'Ava Stone', 'Id' => 'p1', 'Role' => 'Captain', 'Type' => 'Actor', 'PrimaryImageTag' => 'abc123'],
+                ['Name' => 'Ben Hale', 'Id' => 'p2', 'Role' => 'Pilot', 'Type' => 'Actor'],
+                ['Name' => 'Cleo Park', 'Id' => 'p3', 'Type' => 'Director'],
+            ]]]);
+        });
+
+        $this->syncAll($api);
+
+        self::assertSame([['jf-1']], $asked);
+        $rows = $this->db()->query(
+            'SELECT p.name, c.role_kind, c.character_name, c.sort_order, c.server_connection_id, c.provider_connection_id, p.photo_url, p.mediaserver_person_key
+               FROM media_title_people c JOIN people p ON p.id = c.person_id WHERE c.media_title_id = 1 ORDER BY c.role_kind, c.sort_order',
+        );
+        self::assertNotFalse($rows);
+        $credits = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $credits[] = $row;
+        }
+        self::assertSame([
+            ['name' => 'Ava Stone', 'role_kind' => 'actor', 'character_name' => 'Captain', 'sort_order' => 0, 'server_connection_id' => 1, 'provider_connection_id' => null, 'photo_url' => 'jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=abc123', 'mediaserver_person_key' => null],
+            ['name' => 'Ben Hale', 'role_kind' => 'actor', 'character_name' => 'Pilot', 'sort_order' => 1, 'server_connection_id' => 1, 'provider_connection_id' => null, 'photo_url' => null, 'mediaserver_person_key' => null],
+            ['name' => 'Cleo Park', 'role_kind' => 'director', 'character_name' => null, 'sort_order' => 0, 'server_connection_id' => 1, 'provider_connection_id' => null, 'photo_url' => null, 'mediaserver_person_key' => null],
+        ], $credits);
+    }
+
+    /**
+     * A plain pass reads the cast only of a title that shows none yet. A title that shows Plex's
+     * cast keeps it, and the server is not asked, because asking costs and refreshing is Scan &
+     * Update's job. The credits of Plex stay whole in a refresh too, beside Jellyfin's own.
+     */
+    public function testAPlainPassAsksNoCastOfATitleThatShowsOneAndARefreshKeepsPlexs(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex_main', 'Plex', 'plex')");
+        $db->exec("INSERT INTO people (id, name, mediaserver_person_key, created_at, updated_at) VALUES (50, 'Dana Fox', '9001', '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, character_name, sort_order, server_connection_id, created_at, updated_at)
+                   VALUES (1, 50, 'actor', 'Medic', 0, 3, '{$this->old}', '{$this->old}')");
+        $api = $this->apiWithMovies([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]);
+        $asked = 0;
+        $api->method('getPeopleByIds')->willReturnCallback(static function () use (&$asked): Result {
+            $asked++;
+
+            return Result::successWithArray(['jf-1' => ['Id' => 'jf-1', 'People' => [['Name' => 'Ava Stone', 'Id' => 'p1', 'Role' => 'Captain', 'Type' => 'Actor']]]]);
+        });
+
+        $this->syncConnection($this->service($api), $this->connection(), ['/media/Movies'], false);
+        self::assertSame(0, $asked, 'a plain pass asks nothing of a title that shows a cast');
+
+        $this->syncAll($api);
+        self::assertSame(1, $asked);
+        self::assertSame(
+            'Ava Stone:1,Dana Fox:3',
+            $this->scalar('SELECT GROUP_CONCAT(p.name || \':\' || c.server_connection_id, \',\') FROM (SELECT * FROM media_title_people ORDER BY person_id DESC) c JOIN people p ON p.id = c.person_id WHERE c.media_title_id = 1'),
+        );
+    }
+
+    /**
      * A movie whose file the app does not track gets NO satellite row at all. The sync
      * decorates the library, it never mirrors Jellyfin.
      */
@@ -3010,6 +3079,43 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
+     * A filtered walk that proved itself read every item the server saved since the last walk that
+     * covered the library began, and that walk read every item saved before it, so the filtered
+     * walk answered every change of the library up to its own start. The pass notes the library's
+     * folders as it notes those of a whole walk, which Get Recent Changes from Managers and
+     * Servers relies on to read the library at most once a run. Measured on the lab on 2026-12-08,
+     * where Jellyfin listed 60 movies saved since the cursor and the filtered walk read all 60.
+     */
+    public function testAProvenFilteredWalkNotesItsLibraryAsAWholeWalkDoes(): void
+    {
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 1, lastWalkedAt: $this->recentDate());
+
+        $bounds = [];
+        $stats = $this->syncIncremental($this->apiWithIncrementalWalk(probedTotal: 1, items: [], bounds: $bounds));
+
+        self::assertNotContains(null, $bounds, 'The library is not walked in full.');
+        self::assertSame(['/media/Movies'], $stats->walkedFolders());
+    }
+
+    /**
+     * A filtered walk that leaves items the server has not saved yet for the next run read only
+     * part of what the library holds, so the pass does not note the library.
+     */
+    public function testAFilteredWalkThatWaitsForUnsavedItemsDoesNotNoteItsLibrary(): void
+    {
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 1, lastWalkedAt: $this->recentDate());
+
+        $bounds = [];
+        $stats = $this->syncIncremental($this->apiWithIncrementalWalk(probedTotal: 2, items: [], bounds: $bounds, newest: [
+            ['Id' => 'jf-unsaved', 'DateCreated' => gmdate('Y-m-d\TH:i:s\Z', 1786000900)],
+            ['Id' => 'jf-old', 'DateCreated' => gmdate('Y-m-d\TH:i:s\Z', 1785000000)],
+        ]));
+
+        self::assertNotContains(null, $bounds, 'The library is not walked in full.');
+        self::assertSame([], $stats->walkedFolders());
+    }
+
+    /**
      * The bound that goes out is the stored watermark MINUS the overlap margin, while
      * the tally compares against the RAW one.
      *
@@ -4603,6 +4709,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $api->method('getLibraries')->willReturn(Result::successWithArray([]));
         // A server with no segment provider, whose episodes' markers stay empty.
         $api->method('getMediaSegmentProviders')->willReturn(Result::successWithArray([]));
+        // A server that answers no item's people, so a title's credits stay as they are.
+        $api->method('getPeopleByIds')->willReturn(Result::successWithArray([]));
 
         $logger ??= self::createStub(LoggerInterface::class);
         $mainDatabase = $this->createMainDatabase();
@@ -4610,6 +4718,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getEnabledConnections')->willReturn([$connection]);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://' . $connection->address . ':' . $connection->port);
+        $registry->method('getConnection')->willReturnCallback(static fn(string $key): ?Connection => $key === $connection->id ? $connection : null);
 
         // ConnectionRepository is final. Use the real one against the seeded row.
         $connectionRepository = new ConnectionRepository($mainDatabase, new SqliteRunnerFactory(), $logger, new MediaServerSweepRepository($mainDatabase, new SqliteRunnerFactory(), $logger), new \App\Connections\Registry\ConnectionDataClearRepository($mainDatabase, $logger, new SqliteRunnerFactory()));
@@ -4666,6 +4775,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             $folderWatch ?? self::createStub(\App\MediaServer\FolderWatchStatusStore::class),
             new MediaServerSweepRepository($mainDatabase, $factory, $logger),
             new MediaServerEntryRepository($mainDatabase, $factory, $logger),
+            new \App\Library\Identity\PeopleRepository($mainDatabase, $factory, $logger),
+            $registry,
         );
         $this->pipelines[$service] = $pipeline;
 
