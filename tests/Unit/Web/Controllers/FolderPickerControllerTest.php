@@ -195,6 +195,23 @@ final class FolderPickerControllerTest extends TestCase
     }
 
     /**
+     * The crumb labels of the captured view data, with the current one marked by a star.
+     *
+     * @return list<string>
+     */
+    private function crumbLabels(): array
+    {
+        $crumbs = $this->renderedData()['crumbs'];
+        self::assertIsArray($crumbs);
+        $labels = [];
+        foreach ($crumbs as $crumb) {
+            self::assertIsArray($crumb);
+            $labels[] = Cast::toString($crumb['label'] ?? null) . (($crumb['isCurrent'] ?? false) === true ? '*' : '');
+        }
+        return $labels;
+    }
+
+    /**
      * Pull the child-row names out of the captured view data.
      *
      * @return list<string>
@@ -238,7 +255,7 @@ final class FolderPickerControllerTest extends TestCase
 
         $response = $controller->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '//attacker/share/x']));
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
         self::assertSame([], $disk->asked);
     }
 
@@ -289,7 +306,7 @@ final class FolderPickerControllerTest extends TestCase
         $controller->shellPartial(new Request('GET', '/partials/folder-picker', ['scope' => 'outside-libraries']));
         self::assertSame(['outside'], $this->childNames());
         $response = $controller->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['scope' => 'outside-libraries', 'path' => $this->lib1]));
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
         $controller->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['scope' => 'outside-libraries', 'path' => $this->outside]));
         self::assertSame($this->outside, $this->renderedData()['parentPath']);
     }
@@ -426,7 +443,7 @@ final class FolderPickerControllerTest extends TestCase
             'base'      => $this->outside,
         ]));
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
     }
 
     // childrenPartial
@@ -439,9 +456,10 @@ final class FolderPickerControllerTest extends TestCase
             'path' => $this->outside,
         ]));
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
-        // The renderer is never reached for a rejected path.
-        self::assertNull($this->rendered);
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
+        // A rejected path lists nothing and offers nothing to choose.
+        self::assertSame([], $this->renderedData()['children']);
+        self::assertSame('', $this->renderedData()['parentPath']);
     }
 
     /**
@@ -474,9 +492,52 @@ final class FolderPickerControllerTest extends TestCase
             'path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies',
         ]));
 
-        self::assertStringContainsString(FolderPickerController::STORAGE_SILENT, $response->getBody());
-        self::assertStringNotContainsString('outside the allowed paths', $response->getBody());
-        self::assertNull($this->rendered);
+        self::assertSame('RENDERED:partials/folder-picker-rows.php', $response->getBody());
+        self::assertSame(FolderPickerController::STORAGE_SILENT, $this->renderedData()['errorMessage']);
+        self::assertSame([], $this->renderedData()['children']);
+    }
+
+    /**
+     * A folder the picker cannot list keeps the crumbs of the way there above the error, built
+     * from the configured library path without asking the share, so the person goes back up
+     * without closing the picker.
+     */
+    public function testAFolderWhoseStorageDidNotAnswerKeepsItsCrumbsAboveTheError(): void
+    {
+        $this->roots([$this->lib1]);
+
+        $this->controller(null, \Tests\Support\Files\ProbeGuardFactory::skipping($this->lib1))->childrenPartial(new Request('GET', '/partials/folder-picker/children', [
+            'path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies',
+        ]));
+
+        self::assertSame(['Library Paths', 'lib1', 'Movies*'], $this->crumbLabels());
+        self::assertSame('', $this->renderedData()['parentPath'], 'nothing can be chosen as the current folder');
+    }
+
+    /** A path outside the roots keeps a crumb back to the roots above the error. */
+    public function testAPathOutsideTheRootsKeepsACrumbBackToTheRoots(): void
+    {
+        $this->roots([$this->lib1]);
+
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => $this->outside]));
+
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
+        self::assertSame(['Library Paths', 'outside*'], $this->crumbLabels());
+    }
+
+    /** With no root to reach, the error still stands under the crumb of the roots, and Run Task's Libraries crumb. */
+    public function testNoAccessibleRootsKeepTheCrumbsAboveTheError(): void
+    {
+        $this->roots([]);
+
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'multi' => '1', 'library_level' => '1']));
+
+        self::assertSame('No accessible root paths.', $this->renderedData()['errorMessage']);
+        self::assertSame(['Libraries', 'Library Paths*'], $this->crumbLabels());
+
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'multi' => '1', 'library_level' => '1', 'level' => 'libraries']));
+
+        self::assertSame(['Libraries*'], $this->crumbLabels(), 'the error stands under the level the person opened');
     }
 
     public function testChildrenReportsNoAccessibleRoots(): void
@@ -487,8 +548,8 @@ final class FolderPickerControllerTest extends TestCase
             'path' => $this->lib1,
         ]));
 
-        self::assertStringContainsString('No accessible root paths', $response->getBody());
-        self::assertNull($this->rendered);
+        self::assertSame('RENDERED:partials/folder-picker-rows.php', $response->getBody());
+        self::assertSame('No accessible root paths.', $this->renderedData()['errorMessage']);
     }
 
     public function testChildrenListsAValidPathWithinTheRoots(): void
@@ -718,8 +779,8 @@ final class FolderPickerControllerTest extends TestCase
             ]),
         );
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
-        self::assertNull($this->rendered);
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
+        self::assertSame([], $this->renderedData()['children']);
     }
 
     /**
@@ -744,7 +805,7 @@ final class FolderPickerControllerTest extends TestCase
             ]),
         );
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
     }
 
     /** A directory a settings field already names stays navigable, or the picker loses it. */
@@ -945,8 +1006,10 @@ final class FolderPickerControllerTest extends TestCase
 
         $response = $controller->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => $folder, 'scope' => $scope]));
 
-        self::assertStringNotContainsString('RENDERED', $response->getBody());
-        self::assertNull($this->rendered);
+        // The refusal lists nothing and offers nothing to choose.
+        self::assertNotSame('', $this->renderedData()['errorMessage']);
+        self::assertSame([], $this->renderedData()['children']);
+        self::assertSame('', $this->renderedData()['parentPath']);
 
         $controller->shellPartial(new Request('GET', '/partials/folder-picker', ['initial' => '/home/pat', 'scope' => $scope]));
 
@@ -963,7 +1026,7 @@ final class FolderPickerControllerTest extends TestCase
             'scope' => 'request-chosen-root',
         ]));
 
-        self::assertStringContainsString('outside the allowed paths', $response->getBody());
-        self::assertNull($this->rendered);
+        self::assertSame('That folder is outside the allowed paths.', $this->renderedData()['errorMessage']);
+        self::assertSame([], $this->renderedData()['children']);
     }
 }

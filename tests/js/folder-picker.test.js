@@ -397,6 +397,26 @@ describe('loadLevel error handling and racing', () => {
         expect(container.textContent).not.toContain('Fatal error page');
     });
 
+    // A level that did not load keeps the crumbs and the Up button of the level the person was
+    // on above the error, so they go back up without closing the picker, and nothing on it can
+    // be chosen as the current folder.
+    it('keeps the crumbs above the error when a level does not load', async () => {
+        container = buildContainer({selectCurrent: true});
+        globalThis.fetch = vi.fn(() => Promise.reject(new Error('offline')));
+        const picker = createFolderPicker({container});
+
+        picker.navigateTo('/media/Movies/Alpha');
+        await tick();
+        await tick();
+
+        const level = container.querySelector('[data-fp-level]');
+        expect(level.querySelector('[data-fp-breadcrumb] [data-fp-up]')).not.toBeNull();
+        expect(level.querySelector('[data-fp-rows] .empty-state--error')?.textContent).toContain('Failed to load folder contents.');
+        expect(level.querySelector('[data-fp-folder]')).toBeNull();
+        expect(level.querySelector('[data-fp-rows]').dataset.parentPath).toBe('');
+        expect(container.querySelector('[data-fp-select-current]').disabled).toBe(true);
+    });
+
     it('a stale slow response cannot clobber a newer navigation', async () => {
         container = buildContainer();
 
