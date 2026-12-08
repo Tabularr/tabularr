@@ -42,21 +42,31 @@ function previewServerFail(string $message): void
  * What git printed for the arguments in `$checkout`, given `$input` on its standard input, or
  * null when git could not run or failed.
  *
+ * The input goes through a file, because git answers each line it reads as it reads it, and a
+ * pipe that this process is still writing while git's answers fill the other pipe holds both
+ * processes waiting on each other.
+ *
  * @param list<string> $arguments
  */
 function previewServerGit(string $checkout, array $arguments, string $input = ''): ?string
 {
-    $git = proc_open(['git', '-C', $checkout, ...$arguments], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-    if (!is_resource($git)) {
+    $inputFile = tempnam(sys_get_temp_dir(), 'preview-git-');
+    if ($inputFile === false || file_put_contents($inputFile, $input) === false) {
         return null;
     }
-    fwrite($pipes[0], $input);
-    fclose($pipes[0]);
-    $output = (string) stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
+    try {
+        $git = proc_open(['git', '-C', $checkout, ...$arguments], [0 => ['file', $inputFile, 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($git)) {
+            return null;
+        }
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
 
-    return proc_close($git) === 0 ? $output : null;
+        return proc_close($git) === 0 ? $output : null;
+    } finally {
+        @unlink($inputFile);
+    }
 }
 
 $argv = $GLOBALS['argv'] ?? [];
