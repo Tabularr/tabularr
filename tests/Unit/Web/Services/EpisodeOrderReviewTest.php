@@ -924,7 +924,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * D6: a series that only a Jellyfin server holds has no In Plex column and no Plex line, even
+     * A series that only a Jellyfin server holds has no In Plex column and no Plex line, even
      * though Jellyfin stores the list of orders it offers as Plex does, because the server line and
      * the In Plex column read only a server that offers a list of orders to choose from.
      */
