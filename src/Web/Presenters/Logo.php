@@ -10,8 +10,7 @@ use App\Connections\Registry\ConnectionTypes;
  * A service's or a site's logo, from `web/assets/img/logos`.
  *
  * Each logo has a file for a light ground, `-on-dark` for a dark one and `-mono`, a one-color
- * silhouette, and logo.css shows the one the theme or the place calls for. A logo in
- * {@see self::PUBLISHER_FILE_ONLY_KEYS} has only the first. The markup is a
+ * silhouette, and logo.css shows the one the theme or the place calls for. The markup is a
  * span rather than an image, because an image cannot change its file with the theme. Its
  * place sizes it, through the class passed here. The browser's twin is app/logo.
  *
@@ -36,13 +35,6 @@ final class Logo
      * names as its logo.
      */
     public const array NOTIFICATION_SERVICE_KEYS = ['apprise', 'discord', 'ntfy'];
-
-    /**
-     * The logos whose publisher forbids a changed mark, so each has the publisher's one file and
-     * no `-on-dark` or `-mono`. logo.css draws that file on every ground and in place of the
-     * silhouette. TMDB's terms forbid changing its logo.
-     */
-    public const array PUBLISHER_FILE_ONLY_KEYS = ['tmdb'];
 
     /**
      * Every logo's key: the sites and tools, the notification services, and each connection

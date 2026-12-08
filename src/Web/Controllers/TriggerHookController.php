@@ -33,6 +33,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleChecks\BazarrSubtitleArrivals;
 use App\Tasks\System\CleanUpAfterUpgradesLauncher;
 use App\Tasks\System\MediaManagerRescanLauncher;
+use App\Tasks\System\RescanAsks;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerHookPath;
 use App\Tasks\Triggers\TriggerOutcome;
@@ -671,8 +672,9 @@ final class TriggerHookController
      * {@see SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS} after the latest report for
      * the title, because a rescan running while the reports still arrive loses to the scan
      * sending them. It runs with the options of a rescan the app starts by itself, so a title a
-     * move is still copying waits until the copy settles. A file that is gone from disk was
-     * really deleted and asks for nothing.
+     * move is still copying waits until the copy settles. A title a run already waits for, because
+     * a file of it is in use, joins that run, as a scan's ask does, so one wait stays one run. A
+     * file that is gone from disk was really deleted and asks for nothing.
      *
      * @param list<array{file: string, title: string}> $missing
      */
@@ -694,7 +696,14 @@ final class TriggerHookController
         }
 
         $jobIds = [];
+        $asks = RescanAsks::fromOptions($this->rescanLauncher->runOptions());
         foreach ($titles as $title) {
+            $waiting = $this->rescanLauncher->runWaitingFor($title, $asks);
+            if ($waiting !== null) {
+                $jobIds[] = $waiting;
+                $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so its rescan joins task run #' . $waiting . ', which already waits for the title.', LogCategory::forClass(self::class));
+                continue;
+            }
             $result = $this->taskLifecycleService->launchDelayed([
                 'task_key' => $this->taskRegistry->keyFor(AskConnectionsToRescan::class),
                 'target_paths' => [$title],

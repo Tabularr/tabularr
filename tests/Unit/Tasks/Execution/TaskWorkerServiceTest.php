@@ -285,6 +285,10 @@ final class TaskWorkerServiceTest extends TestCase
         $endedStatus = [];
         $repo = self::createStub(TaskJobRepository::class);
         $repo->method('watchedFiles')->willReturn(Result::successWithArray(['/media/TV/Show/a.mkv'], '', LogLevel::Debug));
+        $repo->method('progressStages')->willReturn(Result::successWithObject(new \App\Core\Progress\StageSnapshot([
+            new \App\Core\Progress\Stage('read', 'Read files', \App\Core\Progress\StageState::Done, 30, 30),
+            new \App\Core\Progress\Stage('process', 'Process files', \App\Core\Progress\StageState::Pending),
+        ]), '', LogLevel::Debug));
         $repo->method('getById')->willReturnCallback(static function (int $id) use ($row, &$endedStatus): Result {
             $read = self::assertSucceeded(TaskJob::fromRow(['id' => $id, 'status' => $endedStatus[$id] ?? 'running'] + $row));
 
@@ -898,8 +902,9 @@ final class TaskWorkerServiceTest extends TestCase
 
     /**
      * A run whose task asks to wait goes back to the queue as the same run, with the time it
-     * looks again and the line its row shows meanwhile. It has not ended, so it gets no terminal
-     * write and no end on the Events page.
+     * looks again and the line its row shows meanwhile, and the open pages get the checklist it
+     * stored for the wait, so a Stages list shows its unfinished stages as waiting. It has not
+     * ended, so it gets no terminal write and no end on the Events page.
      */
     public function testARunThatAsksToWaitGoesBackToTheQueueAsTheSameRun(): void
     {
@@ -907,7 +912,8 @@ final class TaskWorkerServiceTest extends TestCase
         $published = [];
         $this->publisherForRun = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
         $this->publisherForRun->method('publishTaskEvent')->willReturnCallback(static function (int $jobId, \App\Realtime\Mercure\Events\TaskProgressEvent $event) use (&$published): Result {
-            $published[] = $event->toArray()['status'] ?? null;
+            $stages = $event->toArray()['stages'] ?? null;
+            $published[] = [$event->toArray()['status'] ?? null, is_array($stages) ? $stages['stages'] ?? null : null];
 
             return Result::success('', LogLevel::Debug);
         });
@@ -923,7 +929,10 @@ final class TaskWorkerServiceTest extends TestCase
         $this->assertSame([42, DbClock::fromTimestamp($at), 'The Voice (2011) waits for S26E07. This run looks again at 3:42 PM.'], $this->returnedToQueue);
         $this->assertNull($this->markFinished, 'A run that waits has not ended.');
         $this->assertSame(['task.started'], $this->recordedTypes());
-        $this->assertSame(['queued'], $published, 'The open pages change the row in place to the run that waits.');
+        $this->assertSame([['queued', [
+            ['key' => 'read', 'label' => 'Read files', 'state' => 'done', 'done' => 30, 'total' => 30, 'note' => '', 'elapsed_ms' => null, 'figure' => ''],
+            ['key' => 'process', 'label' => 'Process files', 'state' => 'pending', 'done' => null, 'total' => null, 'note' => '', 'elapsed_ms' => null, 'figure' => ''],
+        ]]], $published, 'The open pages change the row and its Stages list in place to the run that waits.');
         $this->publisherForRun = null;
     }
 

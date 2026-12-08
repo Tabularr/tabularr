@@ -1,0 +1,2860 @@
+{
+ "thetvdb": {
+  "names": [
+   "Jersey Shore: Family Vacation"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 482659,
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Hottest Hookups",
+    "date": "2018-03-15",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482660,
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Biggest Blow-Ups",
+    "date": "2018-03-22",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482661,
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Snookiest Moments",
+    "date": "2018-03-29",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482662,
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Craziest Couplings",
+    "date": "2018-03-29",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482663,
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "name": "After The Show",
+    "date": "2018-04-19",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482664,
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "name": "After The Show",
+    "date": "2018-06-28",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482665,
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "name": "Most Jersiest Moments",
+    "date": "2018-07-05",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482666,
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "name": "Jersey Shore: Family Vacation Part 2 Exclusive Sneak Peek",
+    "date": "2018-08-16",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482667,
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "name": "A Very Jersey Friendsgiving",
+    "date": "2018-11-15",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482668,
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "name": "Reunion - Back to the Jersey Shore",
+    "date": "2018-12-13",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482669,
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "name": "Jersey Shore Yule Log",
+    "date": "2018-12-13",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482670,
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "name": "Unseen Moments You Can't Unsee",
+    "date": "2018-12-20",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482671,
+    "season": 0,
+    "number": 13,
+    "absolute": null,
+    "name": "10 Fist Pumping Years",
+    "date": "2019-11-07",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482672,
+    "season": 0,
+    "number": 14,
+    "absolute": null,
+    "name": "Road to Vacation: Last Season's Jerziest Moments",
+    "date": "2020-11-05",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482673,
+    "season": 0,
+    "number": 15,
+    "absolute": null,
+    "name": "Road to Vacation: An UnShoregettable Wedding",
+    "date": "2020-11-12",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482674,
+    "season": 0,
+    "number": 16,
+    "absolute": null,
+    "name": "The Season Beshore the Season",
+    "date": "2021-05-27",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482675,
+    "season": 0,
+    "number": 17,
+    "absolute": null,
+    "name": "12 Days of Jerzmas",
+    "date": "2021-12-16",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482676,
+    "season": 0,
+    "number": 18,
+    "absolute": null,
+    "name": "Jerztory: How Jersey Shore Changed TV",
+    "date": "2022-09-08",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482677,
+    "season": 0,
+    "number": 19,
+    "absolute": null,
+    "name": "Deena’s All Star Family Fun Dinner",
+    "date": "2023-05-25",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482678,
+    "season": 0,
+    "number": 20,
+    "absolute": null,
+    "name": "Gym, Tan, Rewind: Jersey Shore Watchback",
+    "date": "2023-12-14",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 259971,
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "name": "Back To School",
+    "date": "2025-05-29",
+    "seconds": 2599.594,
+    "items": [
+     555480
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E01 - [WEBDL-1080p][AAC 2.0][x265] - Back To School -EDITH.mkv",
+    "server": [
+     "11090938"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259972,
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "name": "Running? for Pizza!",
+    "date": "2025-06-05",
+    "seconds": 2532.479,
+    "items": [
+     555481
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E02 - [WEBDL-1080p][AAC 2.0][x265] - Running for Pizza! -EDITH.mkv",
+    "server": [
+     "11167089"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259973,
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "name": "Family Meeting",
+    "date": "2025-06-12",
+    "seconds": 2531.2,
+    "items": [
+     555482
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E03 - [WEBDL-1080p][AAC 2.0][x265] - Family Meeting -EDITH.mkv",
+    "server": [
+     "11167090"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259974,
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "name": "South Jersey",
+    "date": "2025-06-19",
+    "seconds": 2534.528,
+    "items": [
+     555483
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E04 - [WEBDL-1080p][AAC 2.0][x265] - South Jersey -EDITH.mkv",
+    "server": [
+     "11167091"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259975,
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "name": "Down To Farm",
+    "date": "2025-06-26",
+    "seconds": 2523.776,
+    "items": [
+     555484
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E05 - [WEBDL-1080p][AAC 2.0][x265] - Down To Farm -EDITH.mkv",
+    "server": [
+     "11167092"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259976,
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "name": "Eggcellent",
+    "date": "2025-07-03",
+    "seconds": 2534.272,
+    "items": [
+     555485
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E06 - [WEBDL-1080p][AAC 2.0][x265] - Eggcellent -EDITH.mkv",
+    "server": [
+     "11207651"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259977,
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "name": "Baby Making Cologne",
+    "date": "2025-07-10",
+    "seconds": 2532.608,
+    "items": [
+     555486
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E07 - [WEBDL-1080p][AAC 2.0][x265] - Baby Making Cologne -EDITH.mkv",
+    "server": [
+     "11227247"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259978,
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "name": "Jamaica Bound",
+    "date": "2025-07-17",
+    "seconds": 2534.058,
+    "items": [
+     555487
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E08 - [WEBDL-1080p][AAC 2.0][x265] - Jamaica Bound -EDITH.mkv",
+    "server": [
+     "11247486"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259979,
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "name": "Jamaican Heat",
+    "date": "2025-07-24",
+    "seconds": 2532.394,
+    "items": [
+     555488
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E09 - [WEBDL-1080p][AAC 2.0][x265] - Jamaican Heat -EDITH.mkv",
+    "server": [
+     "11247487"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259980,
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "name": "Jamaican Beef",
+    "date": "2025-07-31",
+    "seconds": 2533.29,
+    "items": [
+     555489
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E10 - [WEBDL-1080p][AAC 2.0][x265] - Jamaican Beef -EDITH.mkv",
+    "server": [
+     "11267129"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259981,
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "name": "Guido Bobsled Team",
+    "date": "2025-08-07",
+    "seconds": 2508.448,
+    "items": [
+     555490
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E11 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Guido Bobsled Team -RAWR.mkv",
+    "server": [
+     "11267770"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259982,
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "name": "Last Shot At Love With Vinny G",
+    "date": "2025-08-14",
+    "seconds": 2532.01,
+    "items": [
+     555491
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E12 - [WEBDL-1080p][AAC 2.0][x265] - Last Shot At Love With Vinny G -EDITH.mkv",
+    "server": [
+     "11275287"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259983,
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "name": "Come On Eileen",
+    "date": "2025-08-21",
+    "seconds": 2490.666,
+    "items": [
+     555492
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E13 - [WEBDL-1080p][AAC 2.0][x265] - Come On Eileen -EDITH.mkv",
+    "server": [
+     "11275283"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259984,
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "name": "Angelina's Revenge",
+    "date": "2025-08-28",
+    "seconds": 2506.41,
+    "items": [
+     555493
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E14 - [WEBDL-1080p][AAC 2.0][x265] - Angelinas Revenge -EDITH.mkv",
+    "server": [
+     "11303767"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259985,
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "name": "1209 Ocean Terrace",
+    "date": "2025-09-04",
+    "seconds": 2515.968,
+    "items": [
+     555494
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E15 - [WEBDL-1080p][AAC 2.0][x265] - 1209 Ocean Terrace -EDITH.mkv",
+    "server": [
+     "11315434"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259986,
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "name": "Happy Anniversary",
+    "date": "2025-09-11",
+    "seconds": 2533.845,
+    "items": [
+     555495
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E16 - [WEBDL-1080p][AAC 2.0][x265] - Happy Anniversary -EDITH.mkv",
+    "server": [
+     "11315436"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259987,
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "name": "Reunion Part 1",
+    "date": "2025-09-18",
+    "seconds": 2467.711,
+    "items": [
+     555496
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E17 - [WEBDL-1080p][AAC 2.0][x265] - Reunion Part 1 -EDITH.mkv",
+    "server": [
+     "11333680"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259988,
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "name": "Reunion Part 2",
+    "date": "2025-09-25",
+    "seconds": 2494.123,
+    "items": [
+     555497
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E18 - [WEBDL-1080p][AAC 2.0][x265] - Reunion Part 2 -EDITH.mkv",
+    "server": [
+     "11333681"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259989,
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "name": "Lordy Lordy Look Who’s Forty",
+    "date": "2026-05-07",
+    "seconds": 2584.096,
+    "items": [
+     555498
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E19 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Lordy Lordy Look Whos Forty -RAWR.mkv",
+    "server": [
+     "11792117"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259990,
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "name": "Say Yes to the Dress",
+    "date": "2026-05-14",
+    "seconds": 2493.6,
+    "items": [
+     555499
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E20 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Say Yes to the Dress -RAWR.mkv",
+    "server": [
+     "11792118"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259991,
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "name": "Take Me Out to the Ballgame",
+    "date": "2026-05-21",
+    "seconds": 2438.944,
+    "items": [
+     555500
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E21 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Take Me Out to the Ballgame -RAWR.mkv",
+    "server": [
+     "11792119"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259992,
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "name": "The Mayor of Tendie Town",
+    "date": "2026-05-28",
+    "seconds": 2518.784,
+    "items": [
+     555501
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E22 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Mayor of Tendie Town -RAWR.mkv",
+    "server": [
+     "11792120"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259993,
+    "season": 8,
+    "number": 23,
+    "absolute": null,
+    "name": "Back to School",
+    "date": "2026-06-04",
+    "seconds": 2491.456,
+    "items": [
+     555502
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E23 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Back to School -RAWR.mkv",
+    "server": [
+     "11661449"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259994,
+    "season": 8,
+    "number": 24,
+    "absolute": null,
+    "name": "Meatballs VS Boston",
+    "date": "2026-06-11",
+    "seconds": 2521.472,
+    "items": [
+     555503
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E24 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Meatballs VS Boston -RAWR.mkv",
+    "server": [
+     "11661450"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259995,
+    "season": 8,
+    "number": 25,
+    "absolute": null,
+    "name": "The Jamptons",
+    "date": "2026-06-18",
+    "seconds": 2519.328,
+    "items": [
+     555504
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E25 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Jamptons -RAWR.mkv",
+    "server": [
+     "11661452"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259996,
+    "season": 8,
+    "number": 26,
+    "absolute": null,
+    "name": "Double Booked",
+    "date": "2026-06-25",
+    "seconds": 2520.48,
+    "items": [
+     555505
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E26 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Double Booked -RAWR.mkv",
+    "server": [
+     "11661454"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259997,
+    "season": 8,
+    "number": 27,
+    "absolute": null,
+    "name": "BDS Event Planning",
+    "date": "2026-07-02",
+    "seconds": 2516.832,
+    "items": [
+     555506
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E27 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - BDS Event Planning -RAWR.mkv",
+    "server": [
+     "11661456"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259998,
+    "season": 8,
+    "number": 28,
+    "absolute": null,
+    "name": "It's a Boy!",
+    "date": "2026-07-09",
+    "seconds": 2496.672,
+    "items": [
+     555507
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E28 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Its a Boy! -RAWR.mkv",
+    "server": [
+     "11661458"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259999,
+    "season": 8,
+    "number": 29,
+    "absolute": null,
+    "name": "Diapers and DMs",
+    "date": "2026-07-16",
+    "seconds": 2517.568,
+    "items": [
+     555508
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E29 - [AMZN][WEBDL-720p][EAC3 2.0][x265] - Diapers and DMs -RAWR.mkv",
+    "server": [
+     "11661460"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260000,
+    "season": 8,
+    "number": 30,
+    "absolute": null,
+    "name": "Battle of the Paddles",
+    "date": "2026-07-23",
+    "seconds": 2519.424,
+    "items": [
+     555509
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E30 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBA -RAWR.mkv",
+    "server": [
+     "11661462"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260001,
+    "season": 8,
+    "number": 31,
+    "absolute": null,
+    "name": "No Longer Under Construction...",
+    "date": "2026-07-30",
+    "seconds": 2492.096,
+    "items": [
+     555510
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E31 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBA -RAWR.mkv",
+    "server": [
+     "11661464"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260002,
+    "season": 8,
+    "number": 32,
+    "absolute": null,
+    "name": "The Situation & Ronnie",
+    "date": "2026-08-06",
+    "seconds": 2508.544,
+    "items": [
+     555511
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E32 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Situation and Ronnie -RAWR.mkv",
+    "server": [
+     "11661467"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260003,
+    "season": 8,
+    "number": 33,
+    "absolute": null,
+    "name": "New Beginnings",
+    "date": "2026-08-13",
+    "seconds": 2517.664,
+    "items": [
+     555512
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E33 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - New Beginnings -RAWR.mkv",
+    "server": [
+     "11661468"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260004,
+    "season": 8,
+    "number": 34,
+    "absolute": null,
+    "name": "The Calm Before The Roast",
+    "date": "2026-08-20",
+    "seconds": 2515.968,
+    "items": [
+     555513
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E34 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Calm Before The Roast -RAWR.mkv",
+    "server": [
+     "11661469"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260005,
+    "season": 8,
+    "number": 35,
+    "absolute": null,
+    "name": "The Jersey Shore Roast",
+    "date": "2026-08-27",
+    "seconds": 2515.264,
+    "items": [
+     555514
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E35 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Jersey Shore Roast -RAWR.mkv",
+    "server": [
+     "11661470"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260006,
+    "season": 8,
+    "number": 36,
+    "absolute": null,
+    "name": "40, Forever, and Farewell",
+    "date": "2026-09-03",
+    "seconds": 2514.048,
+    "items": [
+     555515
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E36 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - 40 Forever and Farewell -RAWR.mkv",
+    "server": [
+     "11661471"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 260007,
+    "season": 9,
+    "number": 1,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2584.096,
+    "items": [
+     555516
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E01 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Lordy Lordy Look Whos Forty -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260008,
+    "season": 9,
+    "number": 2,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2493.6,
+    "items": [
+     555517
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E02 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBD -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260009,
+    "season": 9,
+    "number": 4,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2518.784,
+    "items": [
+     555518
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E04 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Mayor of Tendie Town -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260010,
+    "season": 9,
+    "number": 5,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2491.456,
+    "items": [
+     555519
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E05 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Back to School -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "6604451",
+    "name": "Road to Vacation: Jersey Shore’s Hottest Hookups",
+    "date": "2018-03-15",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "6614034",
+    "name": "Road to Vacation: Jersey Shore’s Biggest Blow-Ups",
+    "date": "2018-03-22",
+    "seconds": 2400
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "6614834",
+    "name": "Road to Vacation: Jersey Shore’s Snookiest Moments",
+    "date": "2018-03-29",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "id": "6614841",
+    "name": "Road to Vacation: Jersey Shore’s Craziest Couplings",
+    "date": "2018-03-29",
+    "seconds": 2400
+   },
+   {
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "id": "6657554",
+    "name": "After The Show",
+    "date": "2018-04-19",
+    "seconds": 1200
+   },
+   {
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "id": "6744779",
+    "name": "After The Show",
+    "date": "2018-06-28",
+    "seconds": 1200
+   },
+   {
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "id": "6750777",
+    "name": "Most Jersiest Moments",
+    "date": "2018-07-05",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "id": "6794157",
+    "name": "Jersey Shore: Family Vacation Part 2 Exclusive Sneak Peek",
+    "date": "2018-08-16",
+    "seconds": 2400
+   },
+   {
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "id": "6910814",
+    "name": "A Very Jersey Friendsgiving",
+    "date": "2018-11-15",
+    "seconds": 4920
+   },
+   {
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "id": "6919972",
+    "name": "Reunion - Back to the Jersey Shore",
+    "date": "2018-12-13",
+    "seconds": 1260
+   },
+   {
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "id": "6941128",
+    "name": "Jersey Shore Yule Log",
+    "date": "2018-12-13",
+    "seconds": 3600
+   },
+   {
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "id": "6949177",
+    "name": "Unseen Moments You Can't Unsee",
+    "date": "2018-12-20",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 13,
+    "absolute": null,
+    "id": "7429884",
+    "name": "10 Fist Pumping Years",
+    "date": "2019-11-07",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 14,
+    "absolute": null,
+    "id": "8034139",
+    "name": "Road to Vacation: Last Season's Jerziest Moments",
+    "date": "2020-11-05",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 15,
+    "absolute": null,
+    "id": "8044552",
+    "name": "Road to Vacation: An UnShoregettable Wedding",
+    "date": "2020-11-12",
+    "seconds": 2460
+   },
+   {
+    "season": 0,
+    "number": 16,
+    "absolute": null,
+    "id": "8456690",
+    "name": "The Season Beshore the Season",
+    "date": "2021-05-27",
+    "seconds": 3600
+   },
+   {
+    "season": 0,
+    "number": 17,
+    "absolute": null,
+    "id": "8892969",
+    "name": "12 Days of Jerzmas",
+    "date": "2021-12-16",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 18,
+    "absolute": null,
+    "id": "9332100",
+    "name": "Jerztory: How Jersey Shore Changed TV",
+    "date": "2022-09-08",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 19,
+    "absolute": null,
+    "id": "9938382",
+    "name": "Deena’s All Star Family Fun Dinner",
+    "date": "2023-05-25",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 20,
+    "absolute": null,
+    "id": "10192208",
+    "name": "Gym, Tan, Rewind: Jersey Shore Watchback",
+    "date": "2023-12-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "id": "11090938",
+    "name": "Back To School",
+    "date": "2025-05-29",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "id": "11167089",
+    "name": "Running? for Pizza!",
+    "date": "2025-06-05",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "id": "11167090",
+    "name": "Family Meeting",
+    "date": "2025-06-12",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "id": "11167091",
+    "name": "South Jersey",
+    "date": "2025-06-19",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "id": "11167092",
+    "name": "Down To Farm",
+    "date": "2025-06-26",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "id": "11207651",
+    "name": "Eggcellent",
+    "date": "2025-07-03",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "id": "11227247",
+    "name": "Baby Making Cologne",
+    "date": "2025-07-10",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "id": "11247486",
+    "name": "Jamaica Bound",
+    "date": "2025-07-17",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "id": "11247487",
+    "name": "Jamaican Heat",
+    "date": "2025-07-24",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "id": "11267129",
+    "name": "Jamaican Beef",
+    "date": "2025-07-31",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "id": "11267770",
+    "name": "Guido Bobsled Team",
+    "date": "2025-08-07",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "id": "11275287",
+    "name": "Last Shot At Love With Vinny G",
+    "date": "2025-08-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "id": "11275283",
+    "name": "Come On Eileen",
+    "date": "2025-08-21",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "id": "11303767",
+    "name": "Angelina's Revenge",
+    "date": "2025-08-28",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "id": "11315434",
+    "name": "1209 Ocean Terrace",
+    "date": "2025-09-04",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "id": "11315436",
+    "name": "Happy Anniversary",
+    "date": "2025-09-11",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "id": "11333680",
+    "name": "Reunion Part 1",
+    "date": "2025-09-18",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "id": "11333681",
+    "name": "Reunion Part 2",
+    "date": "2025-09-25",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "id": "11792117",
+    "name": "Lordy Lordy Look Who’s Forty",
+    "date": "2026-05-07",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "id": "11792118",
+    "name": "Say Yes to the Dress",
+    "date": "2026-05-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "id": "11792119",
+    "name": "Take Me Out to the Ballgame",
+    "date": "2026-05-21",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "id": "11792120",
+    "name": "The Mayor of Tendie Town",
+    "date": "2026-05-28",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 23,
+    "absolute": null,
+    "id": "11661449",
+    "name": "Back to School",
+    "date": "2026-06-04",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 24,
+    "absolute": null,
+    "id": "11661450",
+    "name": "Meatballs VS Boston",
+    "date": "2026-06-11",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 25,
+    "absolute": null,
+    "id": "11661452",
+    "name": "The Jamptons",
+    "date": "2026-06-18",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 26,
+    "absolute": null,
+    "id": "11661454",
+    "name": "Double Booked",
+    "date": "2026-06-25",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 27,
+    "absolute": null,
+    "id": "11661456",
+    "name": "BDS Event Planning",
+    "date": "2026-07-02",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 28,
+    "absolute": null,
+    "id": "11661458",
+    "name": "It's a Boy!",
+    "date": "2026-07-09",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 29,
+    "absolute": null,
+    "id": "11661460",
+    "name": "Diapers and DMs",
+    "date": "2026-07-16",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 30,
+    "absolute": null,
+    "id": "11661462",
+    "name": "Battle of the Paddles",
+    "date": "2026-07-23",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 31,
+    "absolute": null,
+    "id": "11661464",
+    "name": "No Longer Under Construction...",
+    "date": "2026-07-30",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 32,
+    "absolute": null,
+    "id": "11661467",
+    "name": "The Situation & Ronnie",
+    "date": "2026-08-06",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 33,
+    "absolute": null,
+    "id": "11661468",
+    "name": "New Beginnings",
+    "date": "2026-08-13",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 34,
+    "absolute": null,
+    "id": "11661469",
+    "name": "The Calm Before The Roast",
+    "date": "2026-08-20",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 35,
+    "absolute": null,
+    "id": "11661470",
+    "name": "The Jersey Shore Roast",
+    "date": "2026-08-27",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 36,
+    "absolute": null,
+    "id": "11661471",
+    "name": "40, Forever, and Farewell",
+    "date": "2026-09-03",
+    "seconds": 2520
+   }
+  ]
+ },
+ "themoviedb": {
+  "names": [
+   "Jersey Shore: Family Vacation"
+  ],
+  "absolute": false,
+  "files": [
+   {
+    "entry": 482659,
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Hottest Hookups",
+    "date": "2018-03-15",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482660,
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Biggest Blow-Ups",
+    "date": "2018-03-22",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482661,
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Snookiest Moments",
+    "date": "2018-03-29",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482662,
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "name": "Road to Vacation: Jersey Shore’s Craziest Couplings",
+    "date": "2018-03-29",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482663,
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "name": "After The Show",
+    "date": "2018-04-19",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482664,
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "name": "After The Show",
+    "date": "2018-06-28",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482665,
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "name": "Most Jersiest Moments",
+    "date": "2018-07-05",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482666,
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "name": "Jersey Shore: Family Vacation Part 2 Exclusive Sneak Peek",
+    "date": "2018-08-16",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482667,
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "name": "A Very Jersey Friendsgiving",
+    "date": "2018-11-15",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482668,
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "name": "Reunion - Back to the Jersey Shore",
+    "date": "2018-12-13",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482669,
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "name": "Jersey Shore Yule Log",
+    "date": "2018-12-13",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482670,
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "name": "Unseen Moments You Can't Unsee",
+    "date": "2018-12-20",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482671,
+    "season": 0,
+    "number": 13,
+    "absolute": null,
+    "name": "10 Fist Pumping Years",
+    "date": "2019-11-07",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482672,
+    "season": 0,
+    "number": 14,
+    "absolute": null,
+    "name": "Road to Vacation: Last Season's Jerziest Moments",
+    "date": "2020-11-05",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482673,
+    "season": 0,
+    "number": 15,
+    "absolute": null,
+    "name": "Road to Vacation: An UnShoregettable Wedding",
+    "date": "2020-11-12",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482674,
+    "season": 0,
+    "number": 16,
+    "absolute": null,
+    "name": "The Season Beshore the Season",
+    "date": "2021-05-27",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482675,
+    "season": 0,
+    "number": 17,
+    "absolute": null,
+    "name": "12 Days of Jerzmas",
+    "date": "2021-12-16",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482676,
+    "season": 0,
+    "number": 18,
+    "absolute": null,
+    "name": "Jerztory: How Jersey Shore Changed TV",
+    "date": "2022-09-08",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482677,
+    "season": 0,
+    "number": 19,
+    "absolute": null,
+    "name": "Deena’s All Star Family Fun Dinner",
+    "date": "2023-05-25",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 482678,
+    "season": 0,
+    "number": 20,
+    "absolute": null,
+    "name": "Gym, Tan, Rewind: Jersey Shore Watchback",
+    "date": "2023-12-14",
+    "seconds": null,
+    "items": [],
+    "file": "",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 259971,
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "name": "Back To School",
+    "date": "2025-05-29",
+    "seconds": 2599.594,
+    "items": [
+     555480
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E01 - [WEBDL-1080p][AAC 2.0][x265] - Back To School -EDITH.mkv",
+    "server": [
+     "5545037"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259972,
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "name": "Running? for Pizza!",
+    "date": "2025-06-05",
+    "seconds": 2532.479,
+    "items": [
+     555481
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E02 - [WEBDL-1080p][AAC 2.0][x265] - Running for Pizza! -EDITH.mkv",
+    "server": [
+     "6273097"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259973,
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "name": "Family Meeting",
+    "date": "2025-06-12",
+    "seconds": 2531.2,
+    "items": [
+     555482
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E03 - [WEBDL-1080p][AAC 2.0][x265] - Family Meeting -EDITH.mkv",
+    "server": [
+     "6295405"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259974,
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "name": "South Jersey",
+    "date": "2025-06-19",
+    "seconds": 2534.528,
+    "items": [
+     555483
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E04 - [WEBDL-1080p][AAC 2.0][x265] - South Jersey -EDITH.mkv",
+    "server": [
+     "6310218"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259975,
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "name": "Down To Farm",
+    "date": "2025-06-26",
+    "seconds": 2523.776,
+    "items": [
+     555484
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E05 - [WEBDL-1080p][AAC 2.0][x265] - Down To Farm -EDITH.mkv",
+    "server": [
+     "6330063"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259976,
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "name": "Eggcellent",
+    "date": "2025-07-03",
+    "seconds": 2534.272,
+    "items": [
+     555485
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E06 - [WEBDL-1080p][AAC 2.0][x265] - Eggcellent -EDITH.mkv",
+    "server": [
+     "6347194"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259977,
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "name": "Baby Making Cologne",
+    "date": "2025-07-10",
+    "seconds": 2532.608,
+    "items": [
+     555486
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E07 - [WEBDL-1080p][AAC 2.0][x265] - Baby Making Cologne -EDITH.mkv",
+    "server": [
+     "6362225"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259978,
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "name": "Jamaica Bound",
+    "date": "2025-07-17",
+    "seconds": 2534.058,
+    "items": [
+     555487
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E08 - [WEBDL-1080p][AAC 2.0][x265] - Jamaica Bound -EDITH.mkv",
+    "server": [
+     "6378293"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259979,
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "name": "Jamaican Heat",
+    "date": "2025-07-24",
+    "seconds": 2532.394,
+    "items": [
+     555488
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E09 - [WEBDL-1080p][AAC 2.0][x265] - Jamaican Heat -EDITH.mkv",
+    "server": [
+     "6392945"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259980,
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "name": "Jamaican Beef",
+    "date": "2025-07-31",
+    "seconds": 2533.29,
+    "items": [
+     555489
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E10 - [WEBDL-1080p][AAC 2.0][x265] - Jamaican Beef -EDITH.mkv",
+    "server": [
+     "6412301"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259981,
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "name": "Guido Bobsled Team",
+    "date": "2025-08-07",
+    "seconds": 2508.448,
+    "items": [
+     555490
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E11 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Guido Bobsled Team -RAWR.mkv",
+    "server": [
+     "6425134"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259982,
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "name": "Last Shot At Love With Vinny G",
+    "date": "2025-08-14",
+    "seconds": 2532.01,
+    "items": [
+     555491
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E12 - [WEBDL-1080p][AAC 2.0][x265] - Last Shot At Love With Vinny G -EDITH.mkv",
+    "server": [
+     "6438688"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259983,
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "name": "Come On Eileen",
+    "date": "2025-08-21",
+    "seconds": 2490.666,
+    "items": [
+     555492
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E13 - [WEBDL-1080p][AAC 2.0][x265] - Come On Eileen -EDITH.mkv",
+    "server": [
+     "6460736"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259984,
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "name": "Angelina's Revenge",
+    "date": "2025-08-28",
+    "seconds": 2506.41,
+    "items": [
+     555493
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E14 - [WEBDL-1080p][AAC 2.0][x265] - Angelinas Revenge -EDITH.mkv",
+    "server": [
+     "6477918"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259985,
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "name": "1209 Ocean Terrace",
+    "date": "2025-09-04",
+    "seconds": 2515.968,
+    "items": [
+     555494
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E15 - [WEBDL-1080p][AAC 2.0][x265] - 1209 Ocean Terrace -EDITH.mkv",
+    "server": [
+     "6493456"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259986,
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "name": "Happy Anniversary",
+    "date": "2025-09-11",
+    "seconds": 2533.845,
+    "items": [
+     555495
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E16 - [WEBDL-1080p][AAC 2.0][x265] - Happy Anniversary -EDITH.mkv",
+    "server": [
+     "6511860"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259987,
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "name": "Reunion Part 1",
+    "date": "2025-09-18",
+    "seconds": 2467.711,
+    "items": [
+     555496
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E17 - [WEBDL-1080p][AAC 2.0][x265] - Reunion Part 1 -EDITH.mkv",
+    "server": [
+     "6529884"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259988,
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "name": "Reunion Part 2",
+    "date": "2025-09-25",
+    "seconds": 2494.123,
+    "items": [
+     555497
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E18 - [WEBDL-1080p][AAC 2.0][x265] - Reunion Part 2 -EDITH.mkv",
+    "server": [
+     "6543708"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259989,
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "name": "Lordy Lordy Look Who’s Forty",
+    "date": "2026-05-07",
+    "seconds": 2584.096,
+    "items": [
+     555498
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E19 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Lordy Lordy Look Whos Forty -RAWR.mkv",
+    "server": [
+     "7226091"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259990,
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "name": "Say Yes to the Dress",
+    "date": "2026-05-14",
+    "seconds": 2493.6,
+    "items": [
+     555499
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E20 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Say Yes to the Dress -RAWR.mkv",
+    "server": [
+     "7254660"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259991,
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "name": "Take Me Out to the Ballgame",
+    "date": "2026-05-21",
+    "seconds": 2438.944,
+    "items": [
+     555500
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E21 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Take Me Out to the Ballgame -RAWR.mkv",
+    "server": [
+     "7277264"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259992,
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "name": "The Mayor of Tendie Town",
+    "date": "2026-05-28",
+    "seconds": 2518.784,
+    "items": [
+     555501
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E22 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Mayor of Tendie Town -RAWR.mkv",
+    "server": [
+     "7277271"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259993,
+    "season": 8,
+    "number": 23,
+    "absolute": null,
+    "name": "Back to School",
+    "date": "2026-06-04",
+    "seconds": 2491.456,
+    "items": [
+     555502
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E23 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Back to School -RAWR.mkv",
+    "server": [
+     "7336262"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259994,
+    "season": 8,
+    "number": 24,
+    "absolute": null,
+    "name": "Meatballs VS Boston",
+    "date": "2026-06-11",
+    "seconds": 2521.472,
+    "items": [
+     555503
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E24 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Meatballs VS Boston -RAWR.mkv",
+    "server": [
+     "7362729"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259995,
+    "season": 8,
+    "number": 25,
+    "absolute": null,
+    "name": "The Jamptons",
+    "date": "2026-06-18",
+    "seconds": 2519.328,
+    "items": [
+     555504
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E25 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Jamptons -RAWR.mkv",
+    "server": [
+     "7386036"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259996,
+    "season": 8,
+    "number": 26,
+    "absolute": null,
+    "name": "Double Booked",
+    "date": "2026-06-25",
+    "seconds": 2520.48,
+    "items": [
+     555505
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E26 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Double Booked -RAWR.mkv",
+    "server": [
+     "7409640"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259997,
+    "season": 8,
+    "number": 27,
+    "absolute": null,
+    "name": "BDS Event Planning",
+    "date": "2026-07-02",
+    "seconds": 2516.832,
+    "items": [
+     555506
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E27 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - BDS Event Planning -RAWR.mkv",
+    "server": [
+     "7430177"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259998,
+    "season": 8,
+    "number": 28,
+    "absolute": null,
+    "name": "It's a Boy!",
+    "date": "2026-07-09",
+    "seconds": 2496.672,
+    "items": [
+     555507
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E28 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Its a Boy! -RAWR.mkv",
+    "server": [
+     "7463888"
+    ],
+    "converted": ""
+   },
+   {
+    "entry": 259999,
+    "season": 8,
+    "number": 29,
+    "absolute": null,
+    "name": "Diapers and DMs",
+    "date": "2026-07-16",
+    "seconds": 2517.568,
+    "items": [
+     555508
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E29 - [AMZN][WEBDL-720p][EAC3 2.0][x265] - Diapers and DMs -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260000,
+    "season": 8,
+    "number": 30,
+    "absolute": null,
+    "name": "Battle of the Paddles",
+    "date": "2026-07-23",
+    "seconds": 2519.424,
+    "items": [
+     555509
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E30 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBA -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260001,
+    "season": 8,
+    "number": 31,
+    "absolute": null,
+    "name": "No Longer Under Construction...",
+    "date": "2026-07-30",
+    "seconds": 2492.096,
+    "items": [
+     555510
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E31 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBA -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260002,
+    "season": 8,
+    "number": 32,
+    "absolute": null,
+    "name": "The Situation & Ronnie",
+    "date": "2026-08-06",
+    "seconds": 2508.544,
+    "items": [
+     555511
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E32 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Situation and Ronnie -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260003,
+    "season": 8,
+    "number": 33,
+    "absolute": null,
+    "name": "New Beginnings",
+    "date": "2026-08-13",
+    "seconds": 2517.664,
+    "items": [
+     555512
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E33 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - New Beginnings -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260004,
+    "season": 8,
+    "number": 34,
+    "absolute": null,
+    "name": "The Calm Before The Roast",
+    "date": "2026-08-20",
+    "seconds": 2515.968,
+    "items": [
+     555513
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E34 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Calm Before The Roast -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260005,
+    "season": 8,
+    "number": 35,
+    "absolute": null,
+    "name": "The Jersey Shore Roast",
+    "date": "2026-08-27",
+    "seconds": 2515.264,
+    "items": [
+     555514
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E35 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Jersey Shore Roast -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260006,
+    "season": 8,
+    "number": 36,
+    "absolute": null,
+    "name": "40, Forever, and Farewell",
+    "date": "2026-09-03",
+    "seconds": 2514.048,
+    "items": [
+     555515
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S08E36 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - 40 Forever and Farewell -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260007,
+    "season": 9,
+    "number": 1,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2584.096,
+    "items": [
+     555516
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E01 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Lordy Lordy Look Whos Forty -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260008,
+    "season": 9,
+    "number": 2,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2493.6,
+    "items": [
+     555517
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E02 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - TBD -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260009,
+    "season": 9,
+    "number": 4,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2518.784,
+    "items": [
+     555518
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E04 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - The Mayor of Tendie Town -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   },
+   {
+    "entry": 260010,
+    "season": 9,
+    "number": 5,
+    "absolute": null,
+    "name": "",
+    "date": null,
+    "seconds": 2491.456,
+    "items": [
+     555519
+    ],
+    "file": "Jersey Shore - Family Vacation (2018) - S09E05 - [AMZN][WEBDL-1080p][EAC3 2.0][x265] - Back to School -RAWR.mkv",
+    "server": [],
+    "converted": ""
+   }
+  ],
+  "episodes": [
+   {
+    "season": 0,
+    "number": 1,
+    "absolute": null,
+    "id": "1466380",
+    "name": "Road to Vacation: Jersey Shore’s Hottest Hookups",
+    "date": "2018-03-15",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 2,
+    "absolute": null,
+    "id": "1466381",
+    "name": "Road to Vacation: Jersey Shore’s Biggest Blow-Ups",
+    "date": "2018-03-22",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 3,
+    "absolute": null,
+    "id": "1466382",
+    "name": "Road to Vacation: Jersey Shore’s Snookiest Moments",
+    "date": "2018-03-29",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 4,
+    "absolute": null,
+    "id": "1466383",
+    "name": "Road to Vacation: Jersey Shore’s Craziest Couplings",
+    "date": "2018-03-29",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 5,
+    "absolute": null,
+    "id": "2625254",
+    "name": "After The Show",
+    "date": "2018-04-19",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 6,
+    "absolute": null,
+    "id": "2625252",
+    "name": "After The Show",
+    "date": "2018-06-28",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 7,
+    "absolute": null,
+    "id": "1927148",
+    "name": "Most Jersiest Moments",
+    "date": "2018-07-05",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 8,
+    "absolute": null,
+    "id": "2625284",
+    "name": "Jersey Shore: Family Vacation Part 2 Exclusive Sneak Peek",
+    "date": "2018-08-16",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 9,
+    "absolute": null,
+    "id": "2625285",
+    "name": "A Very Jersey Friendsgiving",
+    "date": "2018-11-15",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 10,
+    "absolute": null,
+    "id": "1927149",
+    "name": "After Show - Back to the Jersey Shore",
+    "date": "2018-12-13",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 11,
+    "absolute": null,
+    "id": "1927147",
+    "name": "Unseen Moments You Can't Unsee",
+    "date": "2018-12-20",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 12,
+    "absolute": null,
+    "id": "2630290",
+    "name": "10 Fist-Pumping Years",
+    "date": "2019-11-07",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 13,
+    "absolute": null,
+    "id": "2630315",
+    "name": "Road to Vacation: Last Season's Jerziest Moments",
+    "date": "2020-11-05",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 14,
+    "absolute": null,
+    "id": "2630337",
+    "name": "Road to Vacation: An UnShoregettable Wedding",
+    "date": "2020-11-12",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 15,
+    "absolute": null,
+    "id": "2987757",
+    "name": "The Season Beshore The Season",
+    "date": "2021-05-29",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 16,
+    "absolute": null,
+    "id": "3390222",
+    "name": "12 Days Of Jerzmas",
+    "date": "2021-12-16",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 17,
+    "absolute": null,
+    "id": "3937616",
+    "name": "Jerztory: How Jersey Shore Changed TV",
+    "date": "2022-09-08",
+    "seconds": 2520
+   },
+   {
+    "season": 0,
+    "number": 18,
+    "absolute": null,
+    "id": "4990925",
+    "name": "Gym, Tan, Rewind: Jersey Shore Watchback",
+    "date": "2023-12-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 1,
+    "absolute": null,
+    "id": "5545037",
+    "name": "Back to School",
+    "date": "2025-05-29",
+    "seconds": 2580
+   },
+   {
+    "season": 8,
+    "number": 2,
+    "absolute": null,
+    "id": "6273097",
+    "name": "Running...for Pizza!",
+    "date": "2025-06-05",
+    "seconds": 2460
+   },
+   {
+    "season": 8,
+    "number": 3,
+    "absolute": null,
+    "id": "6295405",
+    "name": "Family Meeting",
+    "date": "2025-06-12",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 4,
+    "absolute": null,
+    "id": "6310218",
+    "name": "South Jersey",
+    "date": "2025-06-19",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 5,
+    "absolute": null,
+    "id": "6330063",
+    "name": "Down to Farm",
+    "date": "2025-06-26",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 6,
+    "absolute": null,
+    "id": "6347194",
+    "name": "Eggcellent",
+    "date": "2025-07-03",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 7,
+    "absolute": null,
+    "id": "6362225",
+    "name": "Baby Making Cologne",
+    "date": "2025-07-10",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 8,
+    "absolute": null,
+    "id": "6378293",
+    "name": "Jamaica Bound",
+    "date": "2025-07-17",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 9,
+    "absolute": null,
+    "id": "6392945",
+    "name": "Jamaican Heat",
+    "date": "2025-07-24",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 10,
+    "absolute": null,
+    "id": "6412301",
+    "name": "Jamaican Beef",
+    "date": "2025-07-31",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 11,
+    "absolute": null,
+    "id": "6425134",
+    "name": "Guido Bobsled Team",
+    "date": "2025-08-07",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 12,
+    "absolute": null,
+    "id": "6438688",
+    "name": "Last Shot at Love With Vinny G",
+    "date": "2025-08-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 13,
+    "absolute": null,
+    "id": "6460736",
+    "name": "Come On Eileen",
+    "date": "2025-08-21",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 14,
+    "absolute": null,
+    "id": "6477918",
+    "name": "Angelina's Revenge",
+    "date": "2025-08-28",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 15,
+    "absolute": null,
+    "id": "6493456",
+    "name": "1209 Ocean Terrace",
+    "date": "2025-09-04",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 16,
+    "absolute": null,
+    "id": "6511860",
+    "name": "Happy Anniversary",
+    "date": "2025-09-11",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 17,
+    "absolute": null,
+    "id": "6529884",
+    "name": "Reunion (1)",
+    "date": "2025-09-18",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 18,
+    "absolute": null,
+    "id": "6543708",
+    "name": "Reunion (2)",
+    "date": "2025-09-25",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 19,
+    "absolute": null,
+    "id": "7226091",
+    "name": "Lordy Lordy Look Who's Forty",
+    "date": "2026-05-07",
+    "seconds": 2580
+   },
+   {
+    "season": 8,
+    "number": 20,
+    "absolute": null,
+    "id": "7254660",
+    "name": "Say Yes to the Dress",
+    "date": "2026-05-14",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 21,
+    "absolute": null,
+    "id": "7277264",
+    "name": "Take Me Out to the Ballgame",
+    "date": "2026-05-21",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 22,
+    "absolute": null,
+    "id": "7277271",
+    "name": "The Mayor of Tendie Town",
+    "date": "2026-05-28",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 23,
+    "absolute": null,
+    "id": "7336262",
+    "name": "Back to School",
+    "date": "2026-06-04",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 24,
+    "absolute": null,
+    "id": "7362729",
+    "name": "Meatballs vs. Boston",
+    "date": "2026-06-11",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 25,
+    "absolute": null,
+    "id": "7386036",
+    "name": "The Jamptons",
+    "date": "2026-06-18",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 26,
+    "absolute": null,
+    "id": "7409640",
+    "name": "Double Booked",
+    "date": "2026-06-25",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 27,
+    "absolute": null,
+    "id": "7430177",
+    "name": "BDS Event Planning",
+    "date": "2026-07-02",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 28,
+    "absolute": null,
+    "id": "7463888",
+    "name": "It's a Boy!",
+    "date": "2026-07-09",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 29,
+    "absolute": null,
+    "id": "7463895",
+    "name": "Diapers and DMs",
+    "date": "2026-07-16",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 30,
+    "absolute": null,
+    "id": "7463897",
+    "name": "Battle of the Paddles",
+    "date": "2026-07-23",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 31,
+    "absolute": null,
+    "id": "7463898",
+    "name": "No Longer Under Construction…",
+    "date": "2026-07-30",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 32,
+    "absolute": null,
+    "id": "7463899",
+    "name": "The Situation & Ronnie",
+    "date": "2026-08-06",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 33,
+    "absolute": null,
+    "id": "7463900",
+    "name": "New Beginnings",
+    "date": "2026-08-13",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 34,
+    "absolute": null,
+    "id": "7463901",
+    "name": "The Calm Before The Roast",
+    "date": "2026-08-20",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 35,
+    "absolute": null,
+    "id": "7463902",
+    "name": "The Jersey Shore Roast",
+    "date": "2026-08-27",
+    "seconds": 2520
+   },
+   {
+    "season": 8,
+    "number": 36,
+    "absolute": null,
+    "id": "7463903",
+    "name": "40, Forever, and Farewell",
+    "date": "2026-09-03",
+    "seconds": 2520
+   }
+  ]
+ }
+}

@@ -588,7 +588,7 @@ final class TriggerControllerTest extends TestCase
 
         $html = $this->controller->listPartial(new Request('GET', '/ui/settings/triggers/list'))->getBody();
 
-        self::assertSame(1, preg_match('/<tr class="triggers-row is-disabled"[^>]*data-trigger-name="Retimes".*?<\/tr>/s', $html, $row), $html);
+        self::assertSame(1, preg_match('/<tr [^>]*class="triggers-row is-disabled"[^>]*data-trigger-name="Retimes".*?<\/tr>/s', $html, $row), $html);
         $row = $row[0] ?? '';
         self::assertStringContainsString(htmlspecialchars('A trigger cannot start Retime Subtitle Files, because it changes each file by a judgment a person makes about that file, such as how far to move its subtitles or where to split it. The trigger stays off, and you can change its task or delete it.', ENT_QUOTES), $row);
         self::assertStringNotContainsString(' checked', $row);
@@ -623,7 +623,7 @@ final class TriggerControllerTest extends TestCase
 
         $html = $this->controller->listPartial(new Request('GET', '/ui/settings/triggers/list'))->getBody();
 
-        self::assertSame(1, preg_match('/<tr class="triggers-row is-disabled"[^>]*data-trigger-name="Old trigger".*?<\/tr>/s', $html, $row), $html);
+        self::assertSame(1, preg_match('/<tr [^>]*class="triggers-row is-disabled"[^>]*data-trigger-name="Old trigger".*?<\/tr>/s', $html, $row), $html);
         $row = $row[0] ?? '';
         self::assertStringContainsString(htmlspecialchars('A trigger cannot start ' . $label . ', because it works on ' . $target . ' and not on the files that just changed, so every call from another app would do all of its work again. The trigger stays off, and you can change its task or delete it.', ENT_QUOTES), $row);
         self::assertStringNotContainsString(' checked', $row);

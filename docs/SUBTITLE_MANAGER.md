@@ -310,7 +310,7 @@ mapper lays them under a run's own options.
 - The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
   preview does the same. ASS to SRT runs none.
 - The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
-  39 whole patterns in 19 sections. A section is one category of one kind, and its name
+  44 whole patterns in 19 sections. A section is one category of one kind, and its name
   lowercased is its option. `SubtitleRegexCategoryCatalogTest` keeps the file, the task
   fields, and `SubtitleCleaningOptions::REGEX_CATEGORY_DEFAULTS` equal.
 - `SubtitleAdDetector` reads a person's strings before the shipped patterns. A string
@@ -1402,7 +1402,8 @@ included.
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
   for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
-- Only MKV is extractable, because mkvextract opens Matroska alone.
+- An MKV's tracks are extracted with mkvextract, which opens Matroska alone, and its WebVTT
+  tracks, which mkvextract refuses, and every other container's tracks with ffmpeg.
 - An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
   default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
 - A subtitle that cannot be read is a failure of its file with the system's reason, through

@@ -679,27 +679,28 @@
     min-width: 0;
 }
 
-/* One line, cut in the middle: the head ellipsizes and the tail, the episode title or
-   the part a rename changed, is always shown. */
+/* One line in two parts: the head, which holds the show, the episode number, and the quality
+   tags, and the tail, which holds the episode title or the part a rename changed. Each part takes
+   its own width while the two fit. When they do not, the row's width is shared between them, each
+   part keeping its own width up to half of it, so a short tail is still shown whole beside a cut
+   head, and a tail wider than the row, as a rename that changed a character early in the name
+   makes, ends in an ellipsis before the buttons rather than pushing the head out of the row. */
 .tmr-name {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, max-content);
     min-width: 0;
     color: var(--text-emphasis);
     font-size: var(--text-label);
     line-height: 1.4;
 }
 
-/* A flex item drops the white space at its edges unless it is preserved, and the tail
+/* A grid item drops the white space at its edges unless it is preserved, and the tail
    starts with the space of its " - " separator. */
-.tmr-name-head {
+.tmr-name-head,
+.tmr-name-tail {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: pre;
-}
-
-.tmr-name-tail {
-    flex-shrink: 0;
     white-space: pre;
 }
 

@@ -8,6 +8,7 @@ use App\Core\Utils\Json;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\Logo;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -22,7 +23,9 @@ use App\Web\Presenters\ViewEscape;
  * In an Episode Matching card, `$seasonPicks` is true: each order's name is a button that opens
  * the card on that order, which washes its row in the accent highlight, and clicked again closes
  * it, so the order the card's panels are about is the washed row and no row is ever bold. The tip
- * that says so stands once before the first card, in `review-matches-orders.php`. Each
+ * that says so stands once before the first card, in `review-matches-orders.php`. A name that
+ * starts with TMDB or TVDB has that provider's small square mark before it, inside the line's own
+ * height, so the two providers' orders can be told apart at a glance. Each
  * order's name is isolated, because a TMDB episode group's name is written by anyone on TMDB and
  * may run right to left. The columns after the names say which apps use each order, how many
  * files each order holds at their own numbers, TheTVDB's row included, and whether each media
@@ -102,6 +105,16 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 $lineIndex = $rowIndex - 1;
                 $pick = $picks && ($line['service'] ?? '') !== '' ? ($seasonCardOrders[$lineIndex] ?? '') : '';
                 $isCard = $picks && $seasonCardLine !== null && $lineIndex === $seasonCardLine;
+                // On a card, the mark of the provider an order's name starts with, TMDB's or TVDB's.
+                $mark = '';
+                if ($picks) {
+                    $named = ($line['provider'] ?? '') !== '' ? ($line['provider'] ?? '') . ' ' : $line['label'];
+                    $mark = match (true) {
+                        str_starts_with($named, 'TMDB ') => Logo::html('tmdb', class: 'pm-seasons__mark'),
+                        str_starts_with($named, 'TVDB ') => Logo::html('tvdb', class: 'pm-seasons__mark'),
+                        default                          => '',
+                    };
+                }
                 ?>
                 <tr<?= $isCard ? ' class="is-card-order"' : ($rowIndex === 0 ? ' class="pm-seasons__disk"' : '') ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
@@ -109,11 +122,11 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <span class="pm-seasons__name-line"><?php if ($pick !== ''): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="<?= $isCard ? 'true' : 'false' ?>" hx-get="/partials/title/<?= (int) $seasonTitleId ?>/episode-order-card" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $isCard ? '' : $pick]) ?? '{}') ?>"
                                     hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order"
-                                    data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
+                                    data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?= $mark ?><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0 && !$seasonInfo): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= ($line['wishConnection'] ?? '') !== '' ? ' data-set-order-connection="' . ViewEscape::escape($line['wishConnection'] ?? '') . '"' : '' ?> data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in ' . (($line['wishServer'] ?? '') !== '' ? $line['wishServer'] ?? '' : 'Plex') . ' with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::name($line['label']) ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"<?= ($line['wishConnection'] ?? '') !== '' ? ' data-set-order-connection="' . ViewEscape::escape($line['wishConnection'] ?? '') . '"' : '' ?> data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in ' . (($line['wishServer'] ?? '') !== '' ? $line['wishServer'] ?? '' : 'Plex') . ' with ' . $line['label'] . ' chosen') ?>"><?= $mark ?><?= ViewEscape::name($line['label']) ?></button>
                         <?php else: ?>
-                            <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= ViewEscape::name($line['label']) ?></span>
+                            <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= $mark ?><?= ViewEscape::name($line['label']) ?></span>
                         <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
                     </th>
                     <?php if ($columns): ?>

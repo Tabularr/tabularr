@@ -375,6 +375,37 @@ final class FolderPickerControllerTest extends TestCase
         self::assertSame('No library paths are configured.', $this->renderedData()['errorMessage']);
     }
 
+    /**
+     * A picker whose every library path is on a share that does not answer says that the share
+     * at that path did not answer, as a folder inside it does, rather than that no library path
+     * is configured, which sent a person to Settings for a path that is already there. The top
+     * level of a picker over the roots says it too.
+     */
+    public function testAPickerWhoseEveryLibraryPathIsOnASilentShareSaysTheShareDidNotAnswer(): void
+    {
+        $this->roots([$this->lib1]);
+        $silent = 'The drive or share that holds ' . $this->lib1 . ' did not answer, so its folders cannot be listed. Check that it is connected, then try again.';
+
+        $this->controller(null, \Tests\Support\Files\ProbeGuardFactory::skipping($this->lib1))->shellPartial(new Request('GET', '/partials/folder-picker'));
+        $shell = $this->renderedData()['errorMessage'];
+        $this->controller(null, \Tests\Support\Files\ProbeGuardFactory::skipping($this->lib1))->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'multi' => '1']));
+
+        self::assertSame([$silent, $silent, []], [$shell, $this->renderedData()['errorMessage'], $this->renderedData()['children']]);
+    }
+
+    /** Several library paths on shares that do not answer are each named. */
+    public function testAPickerWhoseLibraryPathsAreOnSilentSharesNamesEachPath(): void
+    {
+        $this->roots([$this->lib1, $this->lib2]);
+
+        $this->controller(null, \Tests\Support\Files\ProbeGuardFactory::skipping($this->lib1, $this->lib2))->shellPartial(new Request('GET', '/partials/folder-picker', ['multi' => '1']));
+
+        self::assertSame(
+            'The drives or shares that hold ' . $this->lib1 . ' and ' . $this->lib2 . ' did not answer, so their folders cannot be listed. Check that they are connected, then try again.',
+            $this->renderedData()['errorMessage'],
+        );
+    }
+
     public function testShellPassesTheRequestedSizesToThePartial(): void
     {
         $this->roots([$this->lib1]);

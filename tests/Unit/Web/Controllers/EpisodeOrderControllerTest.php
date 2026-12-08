@@ -157,7 +157,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $controller = $this->controller($orders);
 
         $tab = $controller->tab($this->get())->getBody();
-        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML">', $tab);
+        self::assertStringContainsString('<div class="eo-block" id="episode-orders-1" hx-get="/partials/title/1/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML" data-live-morph>', $tab);
         self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<span class="pm-users__app" data-tooltip="Tabularr fetches the episodes of this series in TMDB Seasons \(your choice\)[^"]*"><span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="[^"]*" data-order-waiting><i class="[^"]*fa-spin spinner"~s', $tab, 'The spinner stands in Tabularr\'s place on the chosen order\'s row.');
 
         self::assertStringContainsString('<div class="eo-block" id="episode-orders-1">', $controller->tab($this->get())->getBody(), 'A tab that waits for nothing draws itself again for nothing.');

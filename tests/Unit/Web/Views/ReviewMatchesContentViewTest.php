@@ -336,7 +336,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<span class="pm-seasons__pick-name">TMDB <bdi>' . $hebrew . '</bdi></span>', $html);
+        self::assertStringContainsString('<span class="pm-seasons__pick-name"><span class="logo pm-seasons__mark" data-logo="tmdb" aria-hidden="true"></span>TMDB <bdi>' . $hebrew . '</bdi></span>', $html, 'TMDB\'s mark stands before the name, inside the button.');
         self::assertStringContainsString('data-tooltip="Shows what TMDB ' . $hebrew . ' would do"', $html, 'A name cut with an ellipsis is whole in its tooltip.');
         self::assertMatchesRegularExpression('~<span class="pm-seasons__name-line">\s*<button[^>]*pm-seasons__pick--card[^>]*>.*?</button>\s*<small[^>]*>Closest</small> <small class="pm-seasons__tag" data-season-tag></small></span>~s', $html, 'The name and its tags stand on one line together.');
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
@@ -723,7 +723,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertSame(1, preg_match('~<div class="pm-rematch-panel" id="pm-rematch-panel-7-thetvdb" hidden>(.*?)<form class="pm-rematch"~s', $html, $panel), 'The row has its Rematch panel.');
         self::assertSame(1, preg_match('~<table class="pm-details pm-details--signals pm-details-only">.*?<thead>(.*?)</thead>~s', $panel[1] ?? '', $head), 'The candidate has its table.');
         self::assertStringContainsString('data-logo="tvdb"', $head[1] ?? '', 'The candidates are TheTVDB\'s.');
-        self::assertStringNotContainsString('tmdb-attribution', $head[1] ?? '');
+        self::assertStringNotContainsString('data-logo="tmdb"', $head[1] ?? '');
     }
 
     public function testTheStatusPillStandsWithTheTitleAndNotAmongTheButtons(): void
@@ -825,7 +825,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $table = $matched[1] ?? '';
         self::assertSame(1, preg_match('~<thead>(.*?)</thead>~s', $table, $headMatch));
         $head = $headMatch[1] ?? '';
-        self::assertStringContainsString('<th scope="col"><img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB"></th>', $head, 'The logo names the provider, so no word stands beside it.');
+        self::assertStringContainsString('<th scope="col"><span class="logo pm-details-mark" data-logo="tmdb" role="img" aria-label="TMDB"></span></th>', $head, 'The logo names the provider, so no word stands beside it.');
         self::assertSame(6, substr_count($head, '<th'), 'Signal, This Title, the arrow, the provider, the sign, and Match.');
         self::assertStringNotContainsString('fa-', $head, 'The heading carries no arrow or sign.');
         $bodyRows = substr_count($table, '<tr', (int) strpos($table, '<tbody>'));
@@ -993,13 +993,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--two pm-details-only">', $onlyTvdb);
         self::assertSame(1, substr_count($onlyTvdb, '<col class="pm-details-col--mark">'), 'One record column, with its gap.');
         self::assertStringContainsString('aria-label="TVDB"', $onlyTvdb);
-        self::assertStringNotContainsString('alt="TMDB"', $onlyTvdb, 'The provider with no record has no column.');
+        self::assertStringNotContainsString('aria-label="TMDB"', $onlyTvdb, 'The provider with no record has no column.');
         self::assertStringNotContainsString('Not matched', $onlyTvdb);
         self::assertSame(1, preg_match('~<tfoot>\s*<tr><td class="pm-comparison-note" colspan="4">(.*?)</td></tr>\s*</tfoot>~s', $onlyTvdb, $note));
         self::assertSame('Tabularr holds no TMDB record of this title.', trim($note[1] ?? ''));
 
         $onlyTmdb = $render(['thetvdb' => null, 'themoviedb' => $record]);
-        self::assertStringContainsString('alt="TMDB"', $onlyTmdb);
+        self::assertStringContainsString('aria-label="TMDB"', $onlyTmdb);
         self::assertStringNotContainsString('aria-label="TVDB"', $onlyTmdb);
         self::assertStringContainsString('Tabularr holds no TVDB record of this title.', $onlyTmdb);
 

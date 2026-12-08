@@ -26,10 +26,13 @@ use SplFileInfo;
  * Open button. Or the address is a download, which the browser saves and the page stays.
  * Another window's address, such as a sign-in popup's, is not this page and is not found.
  *
- * The second half finds every element in `src/Web` whose `hx-trigger` names
- * `live-updates-opened`, which MERCURE_HTMX.md "Architecture" makes every region a live event
- * refreshes name, and fails on each one that carries no `data-live-morph`, so its refresh would
- * replace it whole, unless {@see self::LIVE_REGIONS_REPLACED_WHOLE} names its file with a reason.
+ * The second half finds every element in `src/Web` whose `hx-trigger` names an event that an
+ * action or a live update raises, such as `refresh`, a `*-refresh` event an action fires, or a
+ * live event `from:body`, and fails on each one whose swapped element carries no
+ * `data-live-morph`, so its refresh would replace it whole, unless
+ * {@see self::REFRESHED_REGIONS_REPLACED_WHOLE} names its file with a reason. The events a person
+ * causes on the element itself, such as `click`, `change`, and `input`, and the page's own
+ * `load` draw what the person asked for and are not refreshes.
  * A live update a script handles without HTMX is outside this check and is reviewed by hand.
  */
 final class PageStaysInPlaceTest extends TestCase
@@ -37,6 +40,14 @@ final class PageStaysInPlaceTest extends TestCase
     private const string WHOLE_APP = 'The whole app changed under the page';
     private const string NAMED = 'A control whose name says it goes somewhere';
     private const string DOWNLOAD = 'A download, which leaves the page where it is';
+
+    /**
+     * The `hx-trigger` events a person causes on the page, and the page's own arrival, which
+     * draw what the person asked for rather than refresh what is there.
+     *
+     * @var list<string>
+     */
+    private const array PERSONS_OWN_EVENTS = ['load', 'revealed', 'intersect', 'click', 'dblclick', 'change', 'input', 'submit', 'keyup', 'keydown', 'search', 'focus', 'blur', 'toggle', 'mouseenter', 'mouseleave'];
 
     /** The walk must find at least this many script files, or it read nothing. */
     private const int MIN_JS_FILES = 300;
@@ -110,10 +121,10 @@ final class PageStaysInPlaceTest extends TestCase
             ['window.location.assign(HELD_LIBRARIES_URL)', 1, self::NAMED, 'The Open Status button of the toast about libraries on hold.'],
         ],
         'web/assets/js/app/library-access.js' => [
-            ['window.location.assign(LIBRARY_ACCESS_URL)', 1, self::NAMED, 'The Change Access button of the toast about a refusal opens the Library Access switch. Its name is an open pick.'],
+            ['window.location.assign(LIBRARY_ACCESS_URL)', 1, self::NAMED, 'The Open Library Access button of the toast about a refusal opens the Library Access switch, as its name says.'],
         ],
         'web/assets/js/app/subtitle-arrival-toast.js' => [
-            ['window.location.assign(url)', 1, self::NAMED, 'The Review button of the toast about new subtitles opens New Subtitles. Its name is an open pick.'],
+            ['window.location.assign(url)', 1, self::NAMED, 'The Open New Subtitles button of the toast about new subtitles opens the New Subtitles page, as its name says.'],
         ],
         'web/assets/js/app/tag-set-arrival.js' => [
             ['location.assign(`/settings/tags#tag-set-review=', 1, self::NAMED, "The website's Send to Tabularr address, which the person opened, opens the tag set's review on the Title Tags page."],
@@ -136,18 +147,54 @@ final class PageStaysInPlaceTest extends TestCase
     ];
 
     /**
-     * Live regions that a refresh replaces whole, by file: how many there are and why each holds
-     * nothing a person could lose.
+     * Refreshed regions that a refresh replaces whole, by file: how many there are and why each
+     * holds nothing a person could lose.
      *
      * @var array<string, array{int, string}>
      */
-    private const array LIVE_REGIONS_REPLACED_WHOLE = [
+    private const array REFRESHED_REGIONS_REPLACED_WHOLE = [
         'src/Web/Views/pages/media-table.php' => [1, 'The wrap holds the Scan button alone, whose menu lives outside it, so a refresh loses no fold, text, or selection.'],
         'src/Web/Views/partials/settings/libraries/master-detail.php' => [1, 'The wrap holds the Scan button alone, whose menu lives outside it, so a refresh loses no fold, text, or selection.'],
         'src/Web/Views/partials/topbar-health.php' => [1, 'The badge is one button whose list opens in a popover outside it.'],
-        'src/Web/Views/partials/settings/status/health.php' => [1, "Its refresh carries the top bar's health badge out of band, which app/live-morph leaves to HTMX, and it comes only when Setup saves a webhook or live updates reconnect. Patching it in place is an open pick."],
-        'src/Web/Views/partials/settings/tags/apps.php' => [1, "Its refresh carries the page's header line out of band, which app/live-morph leaves to HTMX, and its cards hold no field or fold. Patching it in place is an open pick."],
         'src/Web/Views/partials/library-stats-panel.php' => [1, 'The watcher only starts the refresh, whose answer lands in #library-stats-panel-loader, which carries data-live-morph.'],
+        'src/Web/Views/partials/setup/connections.php' => [1, "app/setup-connections holds each row's typed fields, choices, and connecting state between the answer and the swap, and puts them back on the new rows, so the redraw keeps what the person typed."],
+        'src/Web/Views/partials/track-preset-builder/_custom-rule-ctl.php' => [1, "The drag handle's move is the person's own edit, which redraws the rule's section as the builder's buttons do, and its answer names the handle that takes the focus."],
+        'src/Web/Views/partials/track-preset-builder/_setting-names.php' => [1, "The drag handle's move is the person's own edit, which redraws the setting's section as the builder's buttons do, and its answer names the handle that takes the focus."],
+        'src/Web/Views/partials/track-preset-builder/_setting-order.php' => [1, "The drag handle's move is the person's own edit, which redraws the setting's section as the builder's buttons do, and its answer names the handle that takes the focus."],
+    ];
+
+    /**
+     * The rows of the lists that a refresh patches in place, by file: a piece of the row's
+     * opening tag and the attribute that tag must carry. A patch pairs elements by id, so a row
+     * without one hands its node, its focus, and its open fold to whichever row takes its place.
+     * A row menu that a script builds is kept across a patch while its attributes are unchanged,
+     * so it carries the row's name in `data-menu-name`, and a rename builds it again.
+     *
+     * @var array<string, list<array{string, string}>>
+     */
+    private const array PATCHED_LIST_ROWS = [
+        'src/Web/Views/partials/settings/notifications/target-list.php' => [['class="notifications-row', 'id='], ['class="notifications-actions-combo"', 'data-menu-name=']],
+        'src/Web/Views/partials/settings/script-tasks/script-task-list.php' => [['class="script-tasks-row', 'id=']],
+        'src/Web/Views/partials/settings/task-presets/preset-list.php' => [['class="data-table__group"', 'id='], ['class="task-presets-row"', 'id='], ['class="task-presets-actions-combo"', 'data-menu-name=']],
+        'src/Web/Views/partials/settings/triggers/trigger-list.php' => [['class="triggers-row', 'id='], ['class="triggers-actions-combo"', 'data-menu-name=']],
+        'src/Web/Views/partials/trash-table.php' => [['data-trash-row=', 'id=']],
+        'src/Web/Views/partials/events-table.php' => [['<tr id="event-<', 'id='], ['class="data-table__detail"', 'id=']],
+        'src/Web/Views/partials/backup-list-table.php' => [['<tr id="backup-', 'id=']],
+        'src/Web/Views/partials/settings/backups/library-list-table.php' => [['<tr id="library-list-', 'id=']],
+        'src/Web/Views/partials/settings/backups/watch-history-table.php' => [['<tr id="watch-history-save-', 'id=']],
+        'src/Web/Views/partials/settings/tags/apps.php' => [['class="card card--sm ttag-sync-app ', 'id=']],
+        'src/Web/Views/partials/settings/tags/nav.php' => [['class="section-nav-item ttag-nav-item', 'id=']],
+        'src/Web/Views/partials/settings/libraries/master-detail.php' => [
+            ['settings-master-item is-active"', 'id='],
+            ['settings-master-item"', 'id='],
+            ['class="library-detail library-detail-single"', 'id='],
+            ['library-detail-single library-paths-head"', 'id='],
+            ['<tbody ', 'id='],
+            ['class="library-path-row"', 'id='],
+            ['class="lib-scan-combo', 'data-menu-name='],
+            ['class="path-actions-combo"', 'data-menu-name='],
+            ['library-detail-danger"', 'id='],
+        ],
     ];
 
     public function testTheWalkReadsTheWholeApp(): void
@@ -175,12 +222,31 @@ final class PageStaysInPlaceTest extends TestCase
             "return Response::html('')->withHeader('HX-Refresh', 'true');",
             '?><script>window.location.reload();</script>',
         ]))));
-        self::assertSame([2, 5], self::liveRegionsReplacedWhole(implode("\n", [
+        self::assertSame([2, 5, 6, 7, 8, 10, 16], self::refreshedRegionsReplacedWhole(implode("\n", [
             '<div id="a" hx-get="/a"',
             ' hx-trigger="x from:body, live-updates-opened from:body">',
             '<div id="b" hx-trigger="live-updates-opened from:body" data-live-morph>',
             "<?php \$kept = ['hx-trigger' => 'live-updates-opened from:body', 'data-live-morph' => true]; ?>",
             "<?php \$lost = ['hx-trigger' => 'live-updates-opened from:body']; ?>",
+            '<div id="c" hx-get="/c" hx-trigger="load, refresh" hx-swap="innerHTML">',
+            '<div id="d" hx-trigger="notes-refresh">',
+            '<div id="e" hx-trigger="<?= $triggers ?>" hx-swap="outerHTML">',
+            '<input name="q" hx-get="/q" hx-trigger="input changed delay:300ms, search">',
+            "<?php \$built = ['hx-trigger' => \$events]; ?>",
+            '<select hx-get="/s" hx-trigger="change, load">',
+            '<div id="f" hx-trigger="load, refresh" <?= $on ? "data-x" : "" ?> data-live-morph>',
+            '<form hx-post="/g" hx-trigger="change, pane-pause" hx-swap="none">',
+            '<button hx-get="/h" hx-trigger="list-refresh" hx-target="#list">',
+            '<div id="list" data-live-morph></div>',
+            '<button hx-get="/i" hx-trigger="list-refresh" hx-target="#elsewhere">',
+        ])));
+        self::assertSame([1, 4], self::refreshedRegionsWithoutATarget(implode("\n", [
+            '<div id="a" hx-get="/a" hx-trigger="load, refresh" data-live-morph>',
+            '<div id="b" hx-get="/b" hx-trigger="refresh" hx-target="this" data-live-morph>',
+            '<div id="c" hx-trigger="refresh" data-live-morph>',
+            "<?php \$attributes = ['hx-get' => '/d', 'hx-trigger' => 'load, refresh', 'data-live-morph' => true]; ?>",
+            "<?php \$aimed = ['hx-get' => '/e', 'hx-trigger' => 'refresh', 'hx-target' => 'this']; ?>",
+            '<input name="q" hx-get="/q" hx-trigger="input changed delay:300ms">',
         ])));
     }
 
@@ -228,18 +294,18 @@ final class PageStaysInPlaceTest extends TestCase
             . "never raise a count without a reason for the new line:\n  " . implode("\n  ", $miscounted));
     }
 
-    public function testEveryLiveRegionIsPatchedInPlace(): void
+    public function testEveryRefreshedRegionIsPatchedInPlace(): void
     {
         $unlisted = [];
         $miscounted = [];
         $seen = [];
         foreach (self::files('src/Web', '.php') as $file) {
-            $lines = self::liveRegionsReplacedWhole((string) file_get_contents(self::root() . '/' . $file));
+            $lines = self::refreshedRegionsReplacedWhole((string) file_get_contents(self::root() . '/' . $file));
             if ($lines === []) {
                 continue;
             }
             $seen[$file] = true;
-            $listed = self::LIVE_REGIONS_REPLACED_WHOLE[$file] ?? null;
+            $listed = self::REFRESHED_REGIONS_REPLACED_WHOLE[$file] ?? null;
             if ($listed === null) {
                 foreach ($lines as $line) {
                     $unlisted[] = $file . ':' . $line;
@@ -250,14 +316,53 @@ final class PageStaysInPlaceTest extends TestCase
                 $miscounted[] = sprintf('%s: %d listed and %d found', $file, $listed[0], count($lines));
             }
         }
-        foreach (array_diff_key(self::LIVE_REGIONS_REPLACED_WHOLE, $seen) as $file => $listed) {
-            $miscounted[] = $file . ' is listed but holds no live region that is replaced whole.';
+        foreach (array_diff_key(self::REFRESHED_REGIONS_REPLACED_WHOLE, $seen) as $file => $listed) {
+            $miscounted[] = $file . ' is listed but holds no refreshed region that is replaced whole.';
         }
 
         self::assertSame([], $unlisted, "These live regions are replaced whole by each refresh, which closes folds and menus,\n"
             . "drops typed text and a selection, and resets the scroll inside them. Add data-live-morph,\n"
             . "or list the file with the reason it holds nothing a person could lose:\n  " . implode("\n  ", $unlisted));
-        self::assertSame([], $miscounted, "The live region allowlist no longer matches the views:\n  " . implode("\n  ", $miscounted));
+        self::assertSame([], $miscounted, "The refreshed region allowlist no longer matches the views:\n  " . implode("\n  ", $miscounted));
+    }
+
+    public function testEveryRefreshedRegionNamesItsOwnTarget(): void
+    {
+        $found = [];
+        foreach (self::files('src/Web', '.php') as $file) {
+            foreach (self::refreshedRegionsWithoutATarget((string) file_get_contents(self::root() . '/' . $file)) as $line) {
+                $found[] = $file . ':' . $line;
+            }
+        }
+
+        self::assertSame([], $found, "These refreshed regions name no hx-target, so they take the one an ancestor names, and a\n"
+            . "settings form around them sends each refresh into its save status instead of the region.\n"
+            . "Add hx-target=\"this\" with hx-disinherit=\"hx-target\", so the controls inside keep their own:\n  " . implode("\n  ", $found));
+    }
+
+    public function testEveryRowOfAPatchedListCarriesItsId(): void
+    {
+        $missing = [];
+        foreach (self::PATCHED_LIST_ROWS as $file => $rules) {
+            $source = (string) file_get_contents(self::root() . '/' . $file);
+            foreach ($rules as [$piece, $attribute]) {
+                $found = 0;
+                for ($at = strpos($source, $piece); $at !== false; $at = strpos($source, $piece, $at + 1)) {
+                    $found++;
+                    [$start, $end] = self::tagAround($source, $at);
+                    // The name starts after a space or a quote, so `data-connection-id=` is no `id=`.
+                    if (preg_match('/(?<![\w-])' . preg_quote($attribute, '/') . '/', substr($source, $start, $end - $start)) !== 1) {
+                        $missing[] = sprintf('%s:%d  %s has no %s', $file, substr_count(substr($source, 0, $at), "\n") + 1, $piece, rtrim($attribute, '='));
+                    }
+                }
+                if ($found === 0) {
+                    $missing[] = $file . ' holds no ' . $piece . ', so its entry no longer matches the view.';
+                }
+            }
+        }
+
+        self::assertSame([], $missing, "A row of a list that a refresh patches in place needs an id, and a row menu a script builds needs\n"
+            . "the row's name, or the patch gives one row's node, focus, and fold to another:\n  " . implode("\n  ", $missing));
     }
 
     /**
@@ -340,38 +445,178 @@ final class PageStaysInPlaceTest extends TestCase
     }
 
     /**
-     * The lines of the live regions in a view that carry no `data-live-morph`.
+     * The lines of the refreshed regions in a view that carry no `data-live-morph`.
      *
-     * A live region is an element whose opening tag names `live-updates-opened`. In markup the
-     * tag runs from the `<` and a letter before the name to the first `>` after it that closes no
-     * PHP tag and no arrow. A name in PHP code, such as an attribute array, belongs to the PHP
-     * block around it, which then carries the attribute too.
+     * A refreshed region is an element whose `hx-trigger` names an event that something other
+     * than the person's own input on the page raises: an action's `refresh`, a live event, an
+     * event `from:body`, or a trigger the view builds in code, whose events this cannot read.
+     * The events a person causes directly, such as `click`, `change`, and `input`, and the
+     * page's own `load`, `revealed`, and `intersect`, draw what the person asked for and are
+     * not refreshes. The tag runs as {@see self::tagAround()} finds it.
      *
      * @return list<int>
      */
-    private static function liveRegionsReplacedWhole(string $source): array
+    private static function refreshedRegionsReplacedWhole(string $source): array
     {
         $lines = [];
-        $at = 0;
-        while (($at = strpos($source, 'live-updates-opened', $at)) !== false) {
-            $before = substr($source, 0, $at);
-            $phpOpen = strrpos($before, '<?');
-            $phpClose = strrpos($before, '?>');
-            if ($phpOpen !== false && ($phpClose === false || $phpOpen > $phpClose)) {
-                $start = $phpOpen;
-                $end = strpos($source, '?>', $at);
-                $end = $end === false ? strlen($source) : $end;
-            } else {
-                $start = preg_match_all('/<[a-zA-Z]/', $before, $opens, PREG_OFFSET_CAPTURE) > 0 ? $opens[0][count($opens[0]) - 1][1] : 0;
-                $end = preg_match('/(?<![?=\-])>/', $source, $close, PREG_OFFSET_CAPTURE, $at) === 1 ? (int) $close[0][1] : strlen($source);
+        foreach (self::refreshTags($source) as $line => $tag) {
+            if (!str_contains(self::swappedTag($source, $tag), 'data-live-morph')) {
+                $lines[] = $line;
             }
-            if (!str_contains(substr($source, $start, $end - $start), 'data-live-morph')) {
-                $lines[] = substr_count(substr($source, 0, $at), "\n") + 1;
-            }
-            $at = $end;
         }
 
         return $lines;
+    }
+
+    /**
+     * The opening tags of the refreshed regions in a view, by the line their `hx-trigger` is on.
+     * A region whose answer swaps nothing, `hx-swap="none"`, is left out.
+     *
+     * @return array<int, string>
+     */
+    private static function refreshTags(string $source): array
+    {
+        $tags = [];
+        $found = preg_match_all('/hx-trigger\s*=\s*(["\'])|([\'"])hx-trigger\2\s*=>\s*/', $source, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
+        foreach ($found > 0 ? $matches : [] as $match) {
+            $at = (int) $match[0][1];
+            $valueStart = $at + strlen($match[0][0]);
+            $value = self::triggerValue($source, $valueStart, isset($match[1][0]) && $match[1][0] !== '' ? $match[1][0] : null);
+            if (!self::namesARefresh($value)) {
+                continue;
+            }
+            [$start, $end] = self::tagAround($source, $at);
+            $tag = substr($source, $start, $end - $start);
+            if (preg_match('/hx-swap\s*=\s*["\']none["\']/', $tag) === 1) {
+                continue;
+            }
+            $tags[substr_count(substr($source, 0, $at), "\n") + 1] = $tag;
+        }
+
+        return $tags;
+    }
+
+    /**
+     * The lines of the refreshed regions in a view that send a request and name no `hx-target`.
+     * Such a region takes the target its nearest ancestor names, so a settings form around it
+     * sends each refresh into the form's save status and the region never changes. A region
+     * whose trigger only raises a request elsewhere, with no verb of its own, is not counted.
+     * The region names `hx-disinherit="hx-target"` beside it, so the controls inside keep
+     * targeting themselves rather than the region, but only the target is checked here.
+     *
+     * @return list<int>
+     */
+    private static function refreshedRegionsWithoutATarget(string $source): array
+    {
+        $lines = [];
+        foreach (self::refreshTags($source) as $line => $tag) {
+            if (preg_match('/hx-(?:get|post|put|patch|delete)\b/', $tag) === 1 && preg_match('/hx-target\b/', $tag) !== 1) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The opening tag of the element a refresh swaps: the tag itself, or the tag of the element
+     * its `hx-target` names by id when the view holds that element too. A target the view does
+     * not hold is returned as nothing, so the region counts as replaced whole.
+     */
+    private static function swappedTag(string $source, string $tag): string
+    {
+        if (preg_match('/hx-target\s*=\s*["\']#([\w-]+)["\']/', $tag, $target) !== 1) {
+            return $tag;
+        }
+        $id = strpos($source, 'id="' . $target[1] . '"');
+        if ($id === false) {
+            return '';
+        }
+        [$start, $end] = self::tagAround($source, $id);
+
+        return substr($source, $start, $end - $start);
+    }
+
+    /**
+     * The text of an `hx-trigger` value that starts at `$at`. In markup it runs to its closing
+     * quote, past any PHP echo inside it. In a PHP array it is the string literal after the
+     * arrow, and any other expression is returned as `<?` so it counts as unreadable.
+     */
+    private static function triggerValue(string $source, int $at, ?string $quote): string
+    {
+        if ($quote === null) {
+            $quote = $source[$at] ?? '';
+            if ($quote !== "'" && $quote !== '"') {
+                return '<?';
+            }
+            $at++;
+        }
+        $value = '';
+        $length = strlen($source);
+        while ($at < $length && $source[$at] !== $quote) {
+            if (substr($source, $at, 2) === '<?') {
+                $close = strpos($source, '?>', $at);
+                $close = $close === false ? $length : $close + 2;
+                $value .= substr($source, $at, $close - $at);
+                $at = $close;
+                continue;
+            }
+            $value .= $source[$at];
+            $at++;
+        }
+
+        return $value;
+    }
+
+    /** Whether an `hx-trigger` value names an event that refreshes the region, as {@see self::refreshedRegionsReplacedWhole()} defines one. */
+    private static function namesARefresh(string $value): bool
+    {
+        if (str_contains($value, '<?') || str_contains($value, 'from:body')) {
+            return true;
+        }
+        foreach (explode(',', $value) as $part) {
+            $event = preg_replace('/\[.*$/', '', strtok(trim($part), " \t\n") ?: '');
+            if ($event !== '' && !in_array($event, self::PERSONS_OWN_EVENTS, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Where the opening tag around the attribute at `$at` starts and ends. In markup the tag
+     * runs from the `<` and a letter before it to the first `>` after it that closes no PHP tag
+     * and no arrow. An attribute in PHP code, such as an attribute array, belongs to the PHP
+     * block around it, which then carries the other attributes too.
+     *
+     * @return array{int, int}
+     */
+    private static function tagAround(string $source, int $at): array
+    {
+        $before = substr($source, 0, $at);
+        $phpOpen = strrpos($before, '<?');
+        $phpClose = strrpos($before, '?>');
+        if ($phpOpen !== false && ($phpClose === false || $phpOpen > $phpClose)) {
+            $end = strpos($source, '?>', $at);
+
+            return [$phpOpen, $end === false ? strlen($source) : $end];
+        }
+        $start = preg_match_all('/<[a-zA-Z]/', $before, $opens, PREG_OFFSET_CAPTURE) > 0 ? $opens[0][count($opens[0]) - 1][1] : 0;
+        $end = strlen($source);
+        for ($cursor = $at; $cursor < strlen($source); $cursor++) {
+            if (substr($source, $cursor, 2) === '<?') {
+                $close = strpos($source, '?>', $cursor);
+                $cursor = $close === false ? strlen($source) : $close + 1;
+                continue;
+            }
+            if ($source[$cursor] === '>' && !in_array($source[$cursor - 1] ?? '', ['?', '=', '-'], true)) {
+                $end = $cursor;
+                break;
+            }
+        }
+
+        return [$start, $end];
     }
 
     /** @return list<string> the files under `$dir` with the extension, relative to the root */

@@ -167,7 +167,7 @@ With no rule yet, the page says what a rule does and offers *Starter Rules* and 
 
 *Starter Rules* lists the rules Tabularr ships, such as 4K, Dolby Vision, HDR10+, Remux by File
 Name, Anime by Folder, No English Subtitles, Commentary Track, Low Bitrate 1080p, Dual Audio,
-Atmos, Missing Episodes, and Wrong Plex Match. *Add* saves one with its tag, switched off, and
+Atmos, Missing Episodes, and Wrong Media Server Match. *Add* saves one with its tag, switched off, and
 shows the titles it would tag under its row. Turn it on to tag them. A tag here with the same
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
@@ -262,17 +262,21 @@ Tags a title with a video file or a disc image that has no English subtitle trac
 
 In the sentence: *any file* and `@video, @disc`. The two rules on *No Track* look for a file without the track, rather than for a file with another track: a file matches when none of its subtitle tracks is English and not forced. *Language Normalized* reads *English* for every English tag, such as `en`, `eng`, `en-US`, and `en-GB`, where *Language* holds the tag as the file has it, so `en` there misses `en-US`. *Forced* `≠` *Yes* counts a track whose file doesn't say whether it is forced, such as a TV recording's closed captions, as English subtitles. `@video, @disc` keeps a music album out, because it has no video and so needs no subtitles, and it leaves out a subtitle file and a cover image beside a video, which MediaInfo doesn't read. `@disc` takes in a disc image, such as an ISO file, whose subtitle tracks MediaInfo reads as it reads a video's. *Video Count* leaves out a file with a video extension that holds no picture. A video MediaInfo has read and that has no subtitle track has no English subtitles, so it is tagged. A video MediaInfo hasn't read yet leaves its title undecided until it has. A series is tagged when one of its episodes has no English subtitles, so the tag says which series to look at. These are the rules of the No English Subtitles [filter template](../media-table/filters.md), so the tag and the filter find the same titles.
 
-Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Plex Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
+Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Media Server Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
 
-#### A wrong Plex episode match
+#### A media server shows another episode
 
-Tags a series where Plex shows a file as another episode than the one its name says.
+Tags a series where a media server shows a file as another episode than the one its name says.
 
-| Column | Operator | Value |
-|---|---|---|
-| Plex Episode / Track › *Episode Match* | `=` | *Shows Another Episode* |
+| Column | Operator | Value | And/Or |
+|---|---|---|---|
+| Plex Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | Or |
+| Jellyfin Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | Or |
+| Emby Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | |
 
-In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. *Not Matched* finds the files Plex hasn't matched at all.
+In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. A server you haven't connected has no *Episode Match* to read, so the rule looks at the ones you have. *Not Matched* finds the files a server hasn't matched at all.
+
+A rule you added as Wrong Plex Match, which looked at Plex alone, looks at every media server after the update, as long as you haven't changed it. It keeps its name and its tag. A rule you changed stays as you left it.
 
 #### A season with missing episodes
 

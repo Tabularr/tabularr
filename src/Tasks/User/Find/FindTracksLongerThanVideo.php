@@ -115,6 +115,12 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     #[SkipReason(when: 'No video track of the file carries a duration, so there is nothing to compare.', blocked: true)]
     private const string NO_VIDEO_DURATION = 'The file has no video duration';
 
+    #[SkipReason(when: '*Tracks to Compare* is Audio, and the file has no audio track, so there is nothing to compare.', blocked: true)]
+    private const string NO_AUDIO_TRACK = 'The file has no audio track';
+
+    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare.', blocked: true)]
+    private const string NO_SUBTITLE_TRACK = 'The file has no subtitle track';
+
     #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_BOTH = 'Every audio and subtitle track ends within {tolerance} of the video';
 
@@ -189,6 +195,14 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
             self::TRACKS_SUBTITLES => $this->trackLabels->subtitlesWithDurations($record),
             default                => $this->trackLabels->withDurations($record),
         };
+        // "Every subtitle track ends within" would be true of no track at all, so a file
+        // without a track of the one chosen kind is skipped rather than called within.
+        if ($compared === [] && $tracks === self::TRACKS_AUDIO) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_AUDIO_TRACK));
+        }
+        if ($compared === [] && $tracks === self::TRACKS_SUBTITLES) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_SUBTITLE_TRACK));
+        }
         $overruns = [];
         $undated = [];
         foreach ($compared as [$name, $duration]) {

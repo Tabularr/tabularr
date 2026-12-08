@@ -39,4 +39,13 @@ final class ProviderCreditTest extends TestCase
             $html,
         );
     }
+
+    /** A provider whose terms ask for its logo in the credit shows its square mark, named for a screen reader. */
+    public function testACreditWithALogoShowsTheSquareMark(): void
+    {
+        self::assertSame(
+            '<span class="provider-credit">Candidates from <span class="logo provider-credit-logo" data-logo="tmdb" role="img" aria-label="TMDB"></span></span>',
+            ProviderCredit::html('Candidates', 'TMDB', 'tmdb'),
+        );
+    }
 }

@@ -21,7 +21,7 @@ every task's label, handle, and key.
 Installers remove retired task source files before provisioning or starting the application.
 Task discovery reads PHP files from disk, so an old file left by a copy operation can register
 an obsolete task or reference a class whose source has been removed. The `.deb`, the `.rpm`,
-and the Windows installer run the cleanup.
+the Arch package, and the Windows installer run the cleanup.
 
 For an installation updated by copying files, stop the application, copy the new build, then
 run the cleanup before restarting:
@@ -88,6 +88,7 @@ what MediaInfo does not store, or asks a media manager, and each one appears in 
 | `find-audio-start-offsets`, `find-video-start-offsets` | Visible | Reads start timestamps directly from container metadata. |
 | `find-untracked-episode-files` | Visible | Compares filesystem files with Sonarr's records. |
 | `find-upgradable-format-score` | Visible | Queries media-manager profiles and calculates upgrade scores. |
+| `show-custom-format-score` | Visible | Reads each file's custom format score and the formats behind it from Sonarr or Radarr. |
 
 `TaskRegistryTest` holds both halves of this table to the registry.
 

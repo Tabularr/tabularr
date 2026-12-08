@@ -156,9 +156,12 @@ the rows that record what Sonarr or Radarr said.
 ## Tokens that wait for Detailed MediaInfo
 
 A token that renders from a MediaInfo field a fast read can get wrong makes its rename wait for
-the file's detailed read. `TemplateDetailedMediaInfoNeed` maps each such token to its field: the
-audio codec tokens, `{MediaInfo AudioChannels}`, the two dynamic range tokens, and the
-`{group.field}` tokens of those columns. A template with none of them never waits.
+the file's detailed read. `TemplateDetailedMediaInfoNeed` maps each such token to its field.
+The naming tokens are the audio codec tokens with `{MediaInfo Simple}` and `{MediaInfo Full}`,
+which hold the audio codec, `{MediaInfo AudioChannels}`, and the two dynamic range tokens. The
+`{group.field}` tokens are those of the audio format, channel layout, bit rate, delay, and service
+kind columns, and of the video frame rate, frame count, delay, and HDR format columns, such as
+`{audio.bit_rate}` or `{video.frame_rate}`. A template with none of them never waits.
 [MEDIAINFO_PARSE_SPEED.md](MEDIAINFO_PARSE_SPEED.md#tasks-that-need-detailed-mediainfo) has the
 rule and what a waiting file's run does.
 

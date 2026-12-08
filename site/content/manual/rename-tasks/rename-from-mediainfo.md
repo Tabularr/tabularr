@@ -92,7 +92,7 @@ The audio tag is replaced only when it looks like `[CODEC 5.1]` with a codec the
 
 ### A file can wait for its Detailed MediaInfo
 
-With *Track for Audio Tag* set, this task writes the audio codec of a track into the name. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the commercial name of a DTS, TrueHD, or Dolby Digital track empty, so this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A file with only AAC, Opus, or FLAC audio never waits. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
+With *Update Audio Tag* on, as it is by default, this task writes the audio codec of the track *Track for Audio Tag* picks into the name. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the commercial name of a DTS, TrueHD, or Dolby Digital track empty, so this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A file with only AAC, Opus, or FLAC audio never waits. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
 
 ### Folders beside a video
 

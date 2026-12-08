@@ -29,6 +29,8 @@ use App\Web\Presenters\ViewEscape;
 $reload = [
     'id'         => 'mediainfo-waiting',
     'hx-get'     => '/settings/libraries/mediainfo-waiting',
+    'hx-target' => 'this',
+    'hx-disinherit' => 'hx-target',
     'hx-trigger' => 'scan-state-changed from:body, active-task-count-changed from:body delay:500ms, live-updates-opened from:body',
     'hx-swap'    => 'outerHTML',
     'data-live-morph' => true,

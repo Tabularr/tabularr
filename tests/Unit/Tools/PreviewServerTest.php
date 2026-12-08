@@ -85,6 +85,49 @@ final class PreviewServerTest extends TestCase
         self::assertFalse(PreviewServer::needsExistingRoot('C:/temp/fresh', 'S:/trees/feature', 'C:/work/tabularr', true));
     }
 
+    /** `tabularr-master` serves the main checkout's code from any worktree, so that code is the main checkout's. */
+    public function testTheCodeRootIsTheMainCheckoutWhenTheCommandNamesIt(): void
+    {
+        $plain = ['php', '-S', '127.0.0.1:8811', '-t', 'web', 'web/router.php'];
+        $main = ['php', '-S', '127.0.0.1:8481', '-t', '{main}/web', '{main}/web/router.php'];
+
+        self::assertSame('S:/trees/feature', PreviewServer::codeRoot($plain, 'S:/trees/feature', 'C:/work/tabularr'));
+        self::assertSame('C:/work/tabularr', PreviewServer::codeRoot($main, 'S:/trees/feature', 'C:/work/tabularr'));
+    }
+
+    /**
+     * Only the main checkout's own data root carries the marker that names the main checkout. A
+     * private root does not, and on a Mac that root is the one under the home folder.
+     */
+    public function testOnlyTheMainCheckoutsOwnRootIsTheMainRoot(): void
+    {
+        $platform = HostPlatform::Windows;
+
+        self::assertTrue(PreviewServer::isMainRoot('C:/work/tabularr/data', 'C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::isMainRoot('c:\\Work\\Tabularr\\data\\', 'C:/work/tabularr', $platform, '', true));
+        self::assertFalse(PreviewServer::isMainRoot('S:/temp/tabularr-preview-data/feature', 'C:/work/tabularr', $platform, '', true));
+        self::assertFalse(PreviewServer::isMainRoot('S:/trees/feature/data', 'C:/work/tabularr', $platform, '', true));
+        self::assertTrue(PreviewServer::isMainRoot('/home/me/Library/Application Support/Tabularr', '/work/tabularr', HostPlatform::MacOs, '/home/me', false));
+    }
+
+    public function testTheDatabasePathResolvesAsTheAppResolvesIt(): void
+    {
+        $config = '{"global_config": {"db_dir": "C:/home/me/databases/"}}';
+
+        self::assertSame('C:/home/me/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', $config, ''));
+        self::assertSame('C:/work/tabularr/data/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data/', '{"global_config": {"db_dir": ""}}', ''));
+        self::assertSame('C:/work/tabularr/data/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', '', ''));
+        self::assertSame('C:/work/var/local/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', $config, ' C:/work/var/local/tabularr.db '));
+        self::assertSame('C:/home/me/databases/tabularr.db', PreviewServer::databasePath('C:/work/tabularr/data', "\u{FEFF}" . $config, ''));
+    }
+
+    /** A database `TABULARR_DB_PATH` names is told apart from the root's own copy by its path. */
+    public function testPathsCompareAcrossSeparatorsAndCase(): void
+    {
+        self::assertTrue(PreviewServer::samePath('C:/home/me/databases/tabularr.db', 'c:\\Home\\me\\databases\\tabularr.db', true));
+        self::assertFalse(PreviewServer::samePath('C:/work/var/local/tabularr.db', 'C:/home/me/databases/tabularr.db', true));
+    }
+
     public function testTheMainCheckoutMatchesAcrossSeparatorsAndCaseWhereTheHostIgnoresCase(): void
     {
         self::assertFalse(PreviewServer::needsExistingRoot('', 'c:\\Work\\Tabularr\\', 'C:/work/tabularr', true));

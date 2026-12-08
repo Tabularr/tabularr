@@ -101,7 +101,7 @@ $footerNext = match (true) {
     default                             => '',
 };
 ?>
-<div class="modal-footer modal-footer--split" id="task-monitor-footer"
+<div class="modal-footer modal-footer--split" id="task-monitor-footer" data-live-morph
      data-job-status="<?= ViewEscape::escape($footerStatus) ?>"
      data-nothing-done="<?= $footerNothingDone ? '1' : '0' ?>"
      data-on-mount="task-monitor.mount-footer"

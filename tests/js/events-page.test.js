@@ -8,10 +8,11 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {initEventsPage} from 'app/events-page';
+import {patchLiveRegion} from 'app/live-morph';
 
 describe('events-page live updates', () => {
     beforeEach(() => {
-        window.htmx = {trigger: vi.fn()};
+        window.htmx = {trigger: vi.fn(), process: vi.fn()};
         document.body.innerHTML = `
             <div id="events-filters">
                 <input type="hidden" name="level" value="info">
@@ -83,5 +84,38 @@ describe('events-page live updates', () => {
         expect(detail?.hidden).toBe(true);
         expect(chevron.getAttribute('aria-expanded')).toBe('false');
         expect(message.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('keeps an open detail open, and its row the same node, when a live refresh patches the table', () => {
+        const row = (id, message) => `
+            <tr id="event-${id}"><td>
+                <button type="button" class="events-message" data-event-toggle aria-expanded="false"
+                        aria-controls="event-detail-${id}">${message}</button>
+            </td><td>
+                <button type="button" class="btn btn--icon btn--quiet" data-event-toggle="chevron"
+                        aria-expanded="false" aria-controls="event-detail-${id}"
+                        aria-label="Show event details">Chevron</button>
+            </td></tr>
+            <tr id="event-detail-${id}" class="data-table__detail" hidden><td>Detail ${id}</td></tr>`;
+        const table = document.getElementById('events-table');
+        table.innerHTML = `<table><tbody>${row(1, 'Older')}</tbody></table>`;
+        const chevron = table.querySelector('[aria-controls="event-detail-1"][data-event-toggle="chevron"]');
+        chevron.click();
+        chevron.focus();
+
+        patchLiveRegion(table, `<table><tbody>${row(2, 'Newer')}${row(1, 'Older')}</tbody></table>`);
+        table.dispatchEvent(new CustomEvent('htmx:afterSwap', {bubbles: true}));
+
+        const detail = document.getElementById('event-detail-1');
+        expect(detail?.hidden).toBe(false);
+        expect(chevron.isConnected).toBe(true);
+        expect(chevron.getAttribute('aria-expanded')).toBe('true');
+        expect(chevron.getAttribute('aria-label')).toBe('Hide event details');
+        expect(document.activeElement).toBe(chevron);
+        expect(document.getElementById('event-detail-2')?.hidden).toBe(true);
+
+        chevron.click();
+        expect(detail?.hidden).toBe(true);
+        expect(chevron.getAttribute('aria-expanded')).toBe('false');
     });
 });

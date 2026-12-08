@@ -1,6 +1,6 @@
 /* The credit beside a metadata provider's images or data: a muted line naming what came from
-   it, then its mark, linked where the provider's terms ask for a link. `App\Web\Presenters\ProviderCredit` draws every one. The mark keeps its own colors
-   and proportions and stays smaller than the app's marks, as TMDB's terms require. A link under
+   it, then its mark, linked where the provider's terms ask for a link. `App\Web\Presenters\ProviderCredit` draws every one. The mark is the provider's
+   square logo at 16px, the size of the app's small icons. A link under
    the pointer or the keyboard takes the text color and an underline rather than the accent, which
    disappears into a band over artwork, and a ground of its own names its text color in
    --provider-credit-link-hover. */
@@ -16,9 +16,8 @@
 }
 
 .provider-credit-logo {
-    display: block;
-    height: 10px;
-    width: auto;
+    width: 16px;
+    height: 16px;
 }
 
 .provider-credit-name {

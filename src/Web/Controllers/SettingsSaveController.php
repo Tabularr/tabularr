@@ -621,12 +621,12 @@ final class SettingsSaveController
      * none. This is the first of the three narrow extension points {@see saveScalarPage()}
      * offers.
      *
-     * Six pages have one. Each refuses a value while the user is still looking at the
+     * Seven pages have one. Each refuses a value while the user is still looking at the
      * field rather than letting whatever runs next discover it, which would be a malformed
      * glob hours into a scan, a version tag the renamer cannot build, task results kept
      * longer than the task record they belong to, a notification link to no address, a
-     * working directory that is not there, or library lists written where a scan indexes
-     * them. The refusal text is the status line the user
+     * working directory that is not there, a tool path the app refuses to run, a Plex
+     * address it cannot use, or library lists written where a scan indexes them. The refusal text is the status line the user
      * reads, so it is returned rather than thrown.
      *
      * @param array<string, array{type: string, category: string}> $fields

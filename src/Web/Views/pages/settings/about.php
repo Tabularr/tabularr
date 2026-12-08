@@ -70,7 +70,7 @@ $creditRow = static fn(ProjectCredit $credit): string => '<div class="settings-r
                         <strong>TMDB</strong>
                         <span class="settings-row-desc">This application uses <a class="reference-link" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span>
                     </div>
-                    <div class="settings-row-value"><img class="status-credit-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB" width="108" height="14"></div>
+                    <div class="settings-row-value"><?= Logo::html('tmdb', 'TMDB', 'status-credit-mark') ?></div>
                 </div>
                 <div class="settings-row" data-setting-key="about.thetvdb">
                     <div class="settings-row-key">

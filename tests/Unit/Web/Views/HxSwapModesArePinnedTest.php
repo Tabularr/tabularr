@@ -430,7 +430,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=library-form', 'innerHTML'],
         ],
         'partials/settings/libraries/master-detail.php' => [
-            ['hx-target=this', 'innerHTML'],
+            ['id=library-reachability', 'innerHTML'],
             ['id=scan-libraries-btn-wrap', 'innerHTML'],
             ['hx-target=this', 'none'],
         ],
@@ -574,7 +574,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=ttag-nav', 'outerHTML'],
             // New Group, beside the Groups heading, opens the group dialog.
             ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
-            ['hx-target=#ttag-pane', 'outerHTML'],
+            ['id=(php)', 'outerHTML'],
         ],
         'partials/settings/tags/pane-app.php' => [
             // Import and Restore answer with the pane, and the Off card's two modes answer
@@ -706,7 +706,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/first-scan-actions.php' => [
             // The step's buttons draw themselves again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-first-scan-actions', 'outerHTML'],
         ],
         'partials/setup/first-scan.php' => [
             ['hx-get=/setup/first-scan/estimate', 'outerHTML'],
@@ -723,11 +723,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/rail.php' => [
             // The rail draws itself again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-rail', 'outerHTML'],
         ],
         'partials/setup/summary.php' => [
             // The Summary draws itself again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-summary', 'outerHTML'],
         ],
         'partials/sidebar-scan-activity.php' => [
             ['id=sidebar-scan-activity', 'outerHTML'],

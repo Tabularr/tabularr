@@ -62,10 +62,11 @@ $isContainer = (bool) ($isContainer ?? false);
                 <i class="<?= Icon::CopyOutline->classes() ?>" aria-hidden="true"></i>
             </button>
         <?= Callout::close() ?>
-        <?php // app/settings-script-tasks fires script-tasks-refresh after a write and on each script_tasks.updated event.?>
-        <div id="script-tasks-list"
+        <?php // app/settings-script-tasks fires script-tasks-refresh after a write and on each script_tasks.updated event,
+        // and data-live-morph patches each answer in place, so only the rows that changed are drawn again.?>
+        <div id="script-tasks-list" data-live-morph
              hx-get="/settings/script-tasks/list"
-             hx-trigger="script-tasks-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="script-tasks-refresh"
              hx-swap="innerHTML">
             <?php include __DIR__ . '/../../partials/settings/script-tasks/script-task-list.php'; ?>
         </div>

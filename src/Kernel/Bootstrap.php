@@ -44,6 +44,8 @@ use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\Migration\SharedCopyGuard;
+use App\Core\Database\Migration\SharedCopyWatch;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Database\RuntimeDatabase;
@@ -125,6 +127,18 @@ class Bootstrap
     /** Why the last {@see initialize()} stopped before opening a database, or null. */
     private ?DatabaseUnavailable $databaseUnavailable = null;
 
+    /**
+     * Why the last {@see initialize()} held a worktree's preview away from the shared database
+     * copy, before anything opened it, or null. See {@see SharedCopyGuard}.
+     */
+    private ?string $sharedCopyRefusal = null;
+
+    /**
+     * What a started worker asks at each request about the shared database copy, or null when
+     * this code is not held on its data root, as on every install. See {@see SharedCopyWatch}.
+     */
+    private ?SharedCopyWatch $sharedCopyWatch = null;
+
     /** The reason this process last logged for an unavailable database, so a worker logs it once. */
     private string $reportedUnavailable = '';
 
@@ -146,6 +160,12 @@ class Bootstrap
     public function initialize(array $customConfig = [], ?string $configJsonPath = null): Config
     {
         if ($this->isInitialized && !$this->clearedWrongTooNewState()) {
+            // A started worker asks again at each request, because the main checkout may have
+            // brought the shared database copy past this code since the start.
+            if ($this->sharedCopyWatch !== null && $this->container !== null) {
+                $this->sharedCopyRefusal = $this->sharedCopyWatch->refusal($this->resolve($this->container, SharedCopyGuard::class));
+            }
+
             return $this->config ?? throw new \LogicException('Config not available after initialization.');
         }
 
@@ -174,6 +194,28 @@ class Bootstrap
 
             return $config;
         }
+        // A worktree's code on a data root whose marker names another checkout, the main
+        // checkout's root, stops here when its schema steps are not develop's or the copy is newer
+        // than its code, before the file check below, which may apply a parked restore or set a
+        // damaged runtime.db aside in the shared root. Nothing is written, so the next request
+        // asks again, and only the page, or a command's log and exit code, says why.
+        $sharedCopyGuard = $this->resolve($container, SharedCopyGuard::class);
+        $this->sharedCopyWatch ??= $sharedCopyGuard->watch(
+            AppDataRoot::resolve(),
+            AppDataRoot::programRoot(),
+            self::databasePaths($config)[0],
+            MainDatabase::configuredPathFor($config),
+        );
+        $this->sharedCopyRefusal = $this->sharedCopyWatch?->refusal($sharedCopyGuard);
+        if ($this->sharedCopyRefusal !== null) {
+            if (self::isRealCli()) {
+                $this->resolve($container, LoggerInterface::class)->error($this->sharedCopyRefusal, LogCategory::forClass(self::class));
+                exit(1);
+            }
+
+            return $config;
+        }
+
         $unavailable = $this->checkDatabaseFiles($container, $config);
         $this->databaseUnavailable = $unavailable;
         if ($unavailable !== null) {
@@ -827,7 +869,16 @@ class Bootstrap
     public function migrationPending(): bool
     {
         return $this->deferMigrations && !$this->isInitialized && $this->container !== null
-            && $this->databaseUnavailable === null && !$this->databaseRefused;
+            && $this->databaseUnavailable === null && !$this->databaseRefused && $this->sharedCopyRefusal === null;
+    }
+
+    /**
+     * Why the last {@see initialize()} held a worktree's preview away from the shared database
+     * copy, or null. The caller then answers with the page that says why and starts nothing.
+     */
+    public function sharedCopyRefusal(): ?string
+    {
+        return $this->sharedCopyRefusal;
     }
 
     /**

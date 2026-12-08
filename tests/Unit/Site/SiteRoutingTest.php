@@ -424,7 +424,7 @@ final class SiteRoutingTest extends TestCase
             }
         }
         self::assertStringContainsString('<img data-logo src="/assets/logos/sonarr-on-dark.svg" alt="Sonarr">', $body);
-        self::assertStringContainsString('<img src="/assets/logos/tmdb.svg" alt="TMDB">', $body, 'TMDB draws its one approved file in both themes.');
+        self::assertStringContainsString('<img data-logo src="/assets/logos/tmdb-on-dark.svg" alt="TMDB">', $body, 'TMDB has a file for each theme, as every other logo has.');
     }
 
     public function testTheAboutPageCarriesTheMetadataProvidersAttribution(): void
@@ -432,7 +432,7 @@ final class SiteRoutingTest extends TestCase
         $body = $this->get('/about')->body;
 
         self::assertStringContainsString('This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.', $body);
-        self::assertStringContainsString('<a href="https://www.themoviedb.org" rel="noopener"><img src="/assets/logos/tmdb.svg" alt="TMDB"></a>', $body);
+        self::assertStringContainsString('<a href="https://www.themoviedb.org" rel="noopener"><img data-logo src="/assets/logos/tmdb-on-dark.svg" alt="TMDB"></a>', $body);
         self::assertStringContainsString('<a href="https://thetvdb.com" rel="noopener">TheTVDB</a>', $body);
     }
 

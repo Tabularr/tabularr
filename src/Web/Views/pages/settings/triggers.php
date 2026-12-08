@@ -190,10 +190,11 @@ $presetComboConfig = [
     </header>
 
     <div class="settings-page-main">
-        <?php // app/settings-triggers fires triggers-refresh after every write.?>
-        <div id="triggers-list"
+        <?php // app/settings-triggers fires triggers-refresh after every write, and data-live-morph patches
+        // each answer in place, so only the rows that changed are drawn again.?>
+        <div id="triggers-list" data-live-morph
              hx-get="/settings/triggers/list"
-             hx-trigger="triggers-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="triggers-refresh"
              hx-swap="innerHTML">
             <?php include __DIR__ . '/../../partials/settings/triggers/trigger-list.php'; ?>
         </div>

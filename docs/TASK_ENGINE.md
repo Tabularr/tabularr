@@ -578,10 +578,14 @@ whose files are still being copied, asks `RunWait::waitUntil()` for a time to lo
 sentence that says why. When the task returns without a failure, `TaskWorkerService` calls
 `TaskJobLifecycleRepository::returnToQueue()`, which sets the same job back to `queued` with that
 time in `not_before` and the sentence in `latest_log_line`, clears its worker, its time limit and
-its progress, and releases its path locks. The write changes the row only while the run is
-`running` with no stop asked, so a Stop that came first ends the run as usual. The worker then
-publishes the `queued` progress event, which changes the run's row in place on every open page,
-and the run holds no worker and no place under Max Parallel Workers while it waits. The drain
+its progress, and releases its path locks. It stores the run's stage checklist as
+`StageSnapshot::waiting()` gives it, so every stage the run had not finished reads waiting and a
+finished stage stays done, and `TaskJobRepository::progressStages()` reads a queued run's
+checklist the same way, for a run stored before this rule. The write changes the row only while
+the run is `running` with no stop asked, so a Stop that came first ends the run as usual. The
+worker then publishes the `queued` progress event with that checklist, which changes the run's
+row and its Stages list in place on every open page, and the run holds no worker and no place
+under Max Parallel Workers while it waits. The drain
 claims it again once `not_before` passes.
 
 A run claimed again keeps its first `started_at`, because `markClaimedRunning()` writes it only

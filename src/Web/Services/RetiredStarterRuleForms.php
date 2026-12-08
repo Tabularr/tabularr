@@ -38,6 +38,12 @@ namespace App\Web\Services;
  * keep the video files alone, because a disc image is no remux and a media server does not match
  * one to an episode.
  *
+ * Version 4 retires Wrong Plex Match, which looked only at Plex's Episode Match, so a library that
+ * Jellyfin or Emby serves had no starter for a file its server shows as another episode. Wrong
+ * Media Server Match takes its place and looks at the Episode Match of Plex, Jellyfin, and Emby, so
+ * both forms of Wrong Plex Match are listed under it, and an unchanged copy keeps its name and tag
+ * and looks at every media server.
+ *
  * A form without `file_extensions` looked at every file, so its file extensions are empty.
  *
  * @phpstan-type RetiredStarterForm array{name: string, retired_in: int<1, max>, description: string, assignment_mode: string, file_match_mode: string, file_extensions?: string, conditions: list<array<string, mixed>>}
@@ -279,13 +285,24 @@ final class RetiredStarterRuleForms
                 ],
             ],
         ],
-        'wrong-plex-match' => [
+        'wrong-media-server-match' => [
             [
                 'name'            => 'Wrong Plex Match',
                 'retired_in'      => 2,
                 'description'     => 'Tags a series where Plex shows a file as another episode than the one its name says.',
                 'assignment_mode' => 'maintain',
                 'file_match_mode' => 'any_file',
+                'conditions'      => [
+                    ['source' => 'plex_entry', 'field' => 'shown_episode', 'operator' => 'eq', 'values' => ['another']],
+                ],
+            ],
+            [
+                'name'            => 'Wrong Plex Match',
+                'retired_in'      => 4,
+                'description'     => 'Tags a series where Plex shows a file as another episode than the one its name says.',
+                'assignment_mode' => 'maintain',
+                'file_match_mode' => 'any_file',
+                'file_extensions' => '@video',
                 'conditions'      => [
                     ['source' => 'plex_entry', 'field' => 'shown_episode', 'operator' => 'eq', 'values' => ['another']],
                 ],

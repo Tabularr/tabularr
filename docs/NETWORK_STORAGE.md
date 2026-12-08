@@ -458,7 +458,9 @@ to reach.
 - A sleeping NAS looks like a deleted library. A missing library path is a warning at boot
   and a failed run for the library scan, never a fatal one, but the Settings page refuses to
   save or re-save a path while the share is down, because it verifies existence at the point
-  of entry. Wake the share first.
+  of entry. The refusal offers *Add Anyway*, which saves that one path as it is, and
+  `ConfigNormalizer` exempts only the paths a person acknowledged that way, so another broken
+  path in the same save is still refused. Otherwise wake the share first.
 - Boot ordering matters. The service is `delayedAutoStart`, which is the reason it comes up
   after the network rather than alongside it. A NAS that takes minutes to wake can still
   lose the first scheduled scan after a reboot.

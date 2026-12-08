@@ -585,9 +585,9 @@ $__pageLayout = match (true) {
                 require __DIR__ . '/partials/mem-summary.php';
                 ?>
             </button>
-            <div class="popover popover--end mem-widget-panel" id="mem-panel" hidden
+            <div class="popover popover--end mem-widget-panel" id="mem-panel" hidden data-live-morph
                  hx-get="/partials/mem-widget-panel"
-                 hx-trigger="refresh"
+                 hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh"
                  hx-swap="innerHTML"></div>
         </div>
         <?= HelpButton::topbar($__settingsActiveNav, $helpTopics ?? null) ?>
@@ -958,7 +958,7 @@ $__pageLayout = match (true) {
             <div class="sidebar-foot">
                 <div id="sidebar-scan-activity"
                      hx-get="/partials/scan-activity"
-                     hx-trigger="load, refresh"
+                     hx-target="this" hx-disinherit="hx-target" hx-trigger="load, refresh"
                      hx-swap="outerHTML"
                      data-live-morph
                      style="display:none"></div>
@@ -1081,7 +1081,7 @@ $playerAssets = [
 ];
 ?>
 <?php
-$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'live-morph', 'region-refresh', 'control-registry', 'library-view', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'library-scope', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
+$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'focus-place', 'live-morph', 'region-refresh', 'control-registry', 'library-view', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'library-scope', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
         'settings-watch-history', 'settings-plex-provider', 'settings-task-option-values',
         'set-episode-order',
         'recheck-button', 'actions', 'builder-actions', 'builder-keys', 'task-monitor-actions',

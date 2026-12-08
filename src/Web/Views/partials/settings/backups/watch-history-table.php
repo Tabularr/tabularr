@@ -71,7 +71,7 @@ $size = static fn(int $bytes): string => $byteFormatter !== null ? $byteFormatte
             $failed = array_filter($save->unread, static fn(UnreadWatchAccount $account): bool => $account->failed) !== [];
             $why = implode("\n", array_map(static fn(UnreadWatchAccount $account): string => $account->name . ': ' . $account->reason, $save->unread));
             ?>
-            <tr>
+            <tr id="watch-history-save-<?= ViewEscape::escape(hash('xxh3', $save->name)) ?>">
                 <td class="data-table__fit"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($save->savedAt) : '' ?></td>
                 <td class="data-table__fill">
                     <span class="data-table__line"><?= ViewEscape::name($save->connectionName) ?>, <?= ViewEscape::escape($save->isOfTitles() ? ListWords::firstAndMore($save->titles) : 'everything') ?></span>

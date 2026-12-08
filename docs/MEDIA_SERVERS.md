@@ -192,14 +192,14 @@ the rule that no session outlives the dialog.
   names "Deprecated - TheTVDB (Aired)", and in one set to The Movie Database, `tmdbAiring`, it follows
   TMDB's aired order. Plex does not choose an order by the files: files numbered by the other order
   stayed unmatched. The Episode Matching area of Metadata Matches names it as the Set
-  Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
+  Episode Order in Media Servers dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
   and the card then says only that the show follows its library's default.
 - `mediaserver_titles.remote_episode_orders_json` holds every order the server offers for the show,
   each with its ID, its name, and the TMDB order it stands for, in the shape `ShowOrder::listJson()`
   writes. It is NULL where the server offers none, as Jellyfin and Emby do. A scan writes it when it
   fills a show, and `EpisodeOrderPlanner::shows()` writes it again whenever the Set Episode Order in
-  Plex dialog or its task reads the show, because Plex adds TMDB's episode groups of a show only when
+  Media Servers dialog or its task reads the Plex show, because Plex adds TMDB's episode groups of a show only when
   it refreshes the show, and a plain scan writes the list again only for a show it found new or
   changed, or one in a folder the scan was asked to scan, as `MediaServerUpdateScope` says. Scan &
   Update writes it for every show. An answer with no order keeps the list.
