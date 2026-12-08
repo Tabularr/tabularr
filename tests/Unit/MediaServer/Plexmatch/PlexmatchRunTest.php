@@ -757,7 +757,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         $result = $this->plexmatchRun()->write($this->folder);
 
         self::assertRefused(PlexmatchRefusal::Busy, $result);
-        self::assertSame(['Set Episode Order in Plex is working on it. Run this again when that has ended.'], $result->details);
+        self::assertSame(['Set Episode Order in Media Servers is working on it. Run this again when that has ended.'], $result->details);
         self::assertRefused(PlexmatchRefusal::Busy, $this->plexmatchRun()->remove($this->folder));
         self::assertNull($this->file());
         self::assertSame([], $this->saves());
