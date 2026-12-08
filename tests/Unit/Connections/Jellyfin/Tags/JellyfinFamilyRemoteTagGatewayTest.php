@@ -114,6 +114,7 @@ final class JellyfinFamilyRemoteTagGatewayTest extends TestCase
         $api->method('updateItemTags')->willReturn(Result::successWithArray(['family']));
 
         $outcome = (new JellyfinFamilyRemoteTagGateway($api))->apply(self::target('jellyfin'), new RemoteTagIdentity('Kids', 'Kids'), [new RemoteTagItem(1, 'abc', 'lib', 'movie')], RemoteTagOperation::Remove);
+        self::assertTrue($outcome->isSuccess());
 
         self::assertSame([1], $outcome->getValue()->keptTitleIds());
         self::assertNull($outcome->getValue()->error);

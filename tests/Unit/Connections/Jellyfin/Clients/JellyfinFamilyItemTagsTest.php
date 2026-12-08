@@ -26,6 +26,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
             ->willReturn(self::json(['Genres' => ['Drama'], 'Tags' => ['family', ' Family Night ', 'family'], 'Years' => [2020]]));
 
         $names = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->getTagNames('http://jf:8096', 'key', false, 'u1');
+        self::assertTrue($names->isSuccess(), $names->getMessage());
 
         self::assertSame(['family', 'Family Night'], $names->getValue());
     }
@@ -38,6 +39,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
             ->willReturn(self::json(['Items' => [['Name' => 'Tabularr Probe', 'Id' => '7707']], 'TotalRecordCount' => 1]));
 
         $names = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->getTagNames('http://emby:8097/emby', 'key', true, 'u2');
+        self::assertTrue($names->isSuccess(), $names->getMessage());
 
         self::assertSame(['Tabularr Probe'], $names->getValue());
     }
@@ -64,6 +66,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
             });
 
         $tags = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->updateItemTags('http://jf:8096', 'key', false, 'u1', 'abc', 'Kids', true);
+        self::assertTrue($tags->isSuccess(), $tags->getMessage());
 
         self::assertSame(['family', 'Kids'], $tags->getValue());
         self::assertSame('{"Name":"Show","Id":"abc","Tags":["family","Kids"],"LockedFields":[],"ImageBlurHashes":{},"CommunityRating":7.0,"People":[{"Name":"Ava"}]}', $posted);
@@ -87,6 +90,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
             });
 
         $tags = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->updateItemTags('http://emby:8097/emby', 'key', true, 'u2', '4844', 'tabularr probe', false);
+        self::assertTrue($tags->isSuccess(), $tags->getMessage());
 
         self::assertSame(['Kids'], $tags->getValue());
         self::assertSame('{"Name":"Show","Id":"4844","TagItems":[{"Name":"Kids","Id":7710}]}', $posted);
@@ -100,6 +104,7 @@ final class JellyfinFamilyItemTagsTest extends TestCase
         $http->expects(self::never())->method('request');
 
         $tags = (new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http))->updateItemTags('http://jf:8096', 'key', false, 'u1', 'abc', 'Kids', true);
+        self::assertTrue($tags->isSuccess(), $tags->getMessage());
 
         self::assertSame(['KIDS'], $tags->getValue());
     }

@@ -171,6 +171,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             'SELECT p.name, c.role_kind, c.character_name, c.sort_order, c.server_connection_id, c.provider_connection_id, p.photo_url, p.mediaserver_person_key
                FROM media_title_people c JOIN people p ON p.id = c.person_id WHERE c.media_title_id = 1 ORDER BY c.role_kind, c.sort_order',
         );
+        self::assertNotFalse($rows);
         $credits = [];
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
             $credits[] = $row;
