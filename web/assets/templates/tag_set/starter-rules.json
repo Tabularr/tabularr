@@ -194,8 +194,8 @@
         "media_panel": true
       },
       {
-        "key": "wrong-plex-match",
-        "label": "Wrong Plex Match",
+        "key": "wrong-media-server-match",
+        "label": "Wrong Media Server Match",
         "description": "",
         "color": "style-orange",
         "icon": "fa-triangle-exclamation",
@@ -476,10 +476,10 @@
         ]
       },
       {
-        "name": "Wrong Plex Match",
-        "description": "Tags a series where Plex shows a file as another episode than the one its name says.",
+        "name": "Wrong Media Server Match",
+        "description": "Tags a series where a media server shows a file as another episode than the one its name says.",
         "tags": [
-          "wrong-plex-match"
+          "wrong-media-server-match"
         ],
         "assignment_mode": "maintain",
         "file_match_mode": "any_file",
@@ -487,6 +487,24 @@
         "conditions": [
           {
             "source": "plex_entry",
+            "field": "shown_episode",
+            "operator": "eq",
+            "values": [
+              "another"
+            ],
+            "connector": "or"
+          },
+          {
+            "source": "jellyfin_entry",
+            "field": "shown_episode",
+            "operator": "eq",
+            "values": [
+              "another"
+            ],
+            "connector": "or"
+          },
+          {
+            "source": "emby_entry",
             "field": "shown_episode",
             "operator": "eq",
             "values": [

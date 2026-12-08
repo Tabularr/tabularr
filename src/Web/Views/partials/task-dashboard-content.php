@@ -653,6 +653,13 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     // the log modal. Counts-bearing tasks keep their path stack.
                     $logLine = $rowPresenter->lastLine($job, $jobLabel, $noticeText);
                     $closingLine = $rowPresenter->closingLineBeforeFolders($job, $jobLabel, isset($systemTasks[$job->taskKey]), $noticeText);
+                    // A canceled run says under its name what it did before it stopped, in place of
+                    // its last log line, which only says Canceled again.
+                    $canceledLine = $rowPresenter->canceledLine($job, $resultSnapshots, $resultPresenter);
+                    if ($canceledLine !== '') {
+                        $logLine = $canceledLine;
+                        $closingLine = $canceledLine;
+                    }
                     $rowProgress = max(0, min(100, $job->percent));
                     ?>
                     <div id="td-history-job-<?= (int) $job->id ?>"
@@ -832,7 +839,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                         hx-swap="none" hx-disabled-elt="this"
                                         data-hx-after-request="task-monitor.retried"
                                         <?php endif; ?>>
-                                    <i class="fa-solid fa-circle-pause"></i>
+                                    <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                             <?php endif; ?>
                             <?php

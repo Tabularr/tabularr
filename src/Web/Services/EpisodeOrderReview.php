@@ -1744,15 +1744,16 @@ class EpisodeOrderReview
             $match = $matches[$file->entryId] ?? null;
             $state = $match->state ?? EpisodeMatchState::None;
             $shown = array_values(array_filter(array_map(static fn(string $id): ?array => $byId[$id] ?? null, $match->providerIds ?? []), is_array(...)));
-            // Sonarr's name and date are of the episode at the file's number where the file's own name names another, so the file goes by the title its name holds.
+            // Sonarr's name and date are of the episode at the file's number where the file's own name names another, so the file goes by the title its name holds, as a file Sonarr has no record of does.
             $sonarrDiffers = $match !== null && EpisodeProof::SonarrDiffers->in($match->proofs);
+            $titleInName = EpisodeMatchRun::titleText($file->fileName);
             $rows[] = new EpisodeCompareRow(
                 $file->entryId,
                 self::numberOf($file),
                 match (true) {
-                    $sonarrDiffers && EpisodeMatchRun::titleText($file->fileName) !== '' => EpisodeMatchRun::titleText($file->fileName),
-                    $file->name !== '' && !$sonarrDiffers                              => $file->name,
-                    default                                                            => $file->fileName,
+                    ($sonarrDiffers || $file->name === '') && $titleInName !== '' => $titleInName,
+                    $file->name !== '' && !$sonarrDiffers                         => $file->name,
+                    default                                                       => $file->fileName,
                 },
                 $sonarrDiffers ? '' : $file->date ?? '',
                 implode(', ', array_map(static fn(array $member): string => self::place($members, $member), $shown)),

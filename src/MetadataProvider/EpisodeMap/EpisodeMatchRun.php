@@ -62,6 +62,12 @@ final class EpisodeMatchRun
     /** The most files that may hold one episode between them, as the halves of a double episode do. */
     private const int SHARED_MOST = 4;
 
+    /**
+     * The most files with no episode that a title several episodes have looks past on each side for
+     * a neighbor whose title took one, see {@see titledNeighbor()}.
+     */
+    private const int BESIDE_SKIPPED = 2;
+
     /** The least files a name matched that show both sides name the series' episodes alike. */
     private const int NAMED_LEAST = 3;
 
@@ -165,6 +171,9 @@ final class EpisodeMatchRun
     /** @var array<int, true> Entries that gave their episode up to a file whose title names it, see {@see byTitleElsewhere()}. */
     private array $released = [];
 
+    /** @var array{array<int, list<int>>, array<int, int>}|null See {@see fileOrder()}. */
+    private ?array $fileOrder = null;
+
     /**
      * @param list<FileEpisode> $files
      * @param list<MetadataProviderEpisode> $listed
@@ -257,6 +266,7 @@ final class EpisodeMatchRun
         }
         $this->doubtShiftedDates();
         $this->byTitleElsewhere();
+        $this->byTitleBeside();
         $this->byOwnNumber();
         $this->byServerId(false);
 
@@ -622,11 +632,161 @@ final class EpisodeMatchRun
                 $found[$t][] = $e;
             }
         }
+        $this->takeByTitle($found);
+    }
+
+    /**
+     * A file that no pass gave an episode and whose own title names several episodes of the
+     * provider, by the one of them that stands beside the episodes its neighbors' titles took, as
+     * Jersey Shore: Family Vacation's S09E05 "Back to School" is S08E23 after S09E04's title took
+     * S08E22, while S08E01 has that name too. The pass runs again while it gives files an episode,
+     * because a file it gives one is the neighbor of the next. A title whose neighbors point to none
+     * of its episodes says nothing about which it is, so its file waits for a person.
+     */
+    private function byTitleBeside(): void
+    {
+        do {
+            $found = [];
+            foreach ($this->files as $e => $file) {
+                if (!isset($this->chosen[$e]) && $file->fileName !== '' && $this->titleTarget($e, $file) === null) {
+                    $t = $this->besideTarget($e, $file);
+                    if ($t !== null) {
+                        $found[$t][] = $e;
+                    }
+                }
+            }
+            $before = count($this->chosen);
+            $this->takeByTitle($found, false);
+        } while (count($this->chosen) > $before);
+    }
+
+    /**
+     * The one of the episodes the file's own title names that stands as far from the episode its
+     * nearest titled neighbor on either side holds as the two files stand apart, where only one does.
+     * A titled neighbor is a file of the same season whose own title is that episode's name letter
+     * for letter, in enough words to be sure alone, see {@see nameByTitle()}.
+     */
+    private function besideTarget(int $e, FileEpisode $file): ?int
+    {
+        $candidates = $this->titleCandidates($e, $file);
+        if (count($candidates) < 2) {
+            return null;
+        }
+        $pointed = [];
+        foreach ([-1, 1] as $side) {
+            $neighbor = $this->titledNeighbor($e, $file, $side);
+            if ($neighbor === null) {
+                continue;
+            }
+            [$step, $place] = $neighbor;
+            foreach ($candidates as $t) {
+                if (($this->places[$t] ?? null) === $place - $step) {
+                    $pointed[$t] = true;
+                }
+            }
+        }
+
+        return count($pointed) === 1 ? array_key_first($pointed) : null;
+    }
+
+    /**
+     * The nearest file on one side of the entry in its own season, by its number, that holds an
+     * episode, as how many numbers it stands from the entry, negative before it, and that episode's
+     * place among the numbered seasons, where the file's own title is surely that one episode. Up to
+     * {@see BESIDE_SKIPPED} files with no episode between them are passed over, as Jersey Shore's
+     * S09E02 "TBD" is.
+     *
+     * @param -1|1 $side
+     * @return array{int, int}|null
+     */
+    private function titledNeighbor(int $e, FileEpisode $file, int $side): ?array
+    {
+        $this->fileOrder ??= $this->fileOrder();
+        [$season, $at] = $this->fileOrder;
+        $row = $season[$file->seasonNumber ?? 0] ?? [];
+        $index = $at[$e] ?? null;
+        for ($step = 1; $index !== null && $step <= self::BESIDE_SKIPPED + 1; $step++) {
+            $this->comparisons++;
+            $n = $row[$index + $step * $side] ?? null;
+            if ($n === null) {
+                return null;
+            }
+            $held = $this->chosen[$n] ?? [];
+            if ($held === []) {
+                continue;
+            }
+
+            return count($held) === 1 && isset($this->named[$n]) && !isset($this->unsure[$n]) && $this->titleTarget($n, $this->files[$n]) === $held[0] && isset($this->places[$held[0]])
+                ? [$this->files[$n]->number - $file->number, $this->places[$held[0]]]
+                : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * The entries with a file of each season in the order of their numbers, and each entry's
+     * position there.
+     *
+     * @return array{array<int, list<int>>, array<int, int>}
+     */
+    private function fileOrder(): array
+    {
+        $season = [];
+        foreach ($this->files as $e => $file) {
+            if ($file->fileName !== '' && $file->seasonNumber !== null) {
+                $season[$file->seasonNumber][] = $e;
+            }
+        }
+        $at = [];
+        foreach ($season as $number => $es) {
+            usort($es, fn(int $a, int $b): int => $this->files[$a]->number <=> $this->files[$b]->number);
+            $season[$number] = $es;
+            foreach ($es as $position => $e) {
+                $at[$e] = $position;
+            }
+        }
+
+        return [$season, $at];
+    }
+
+    /**
+     * The episodes the file's own title is the name of, letter for letter, which the file may name
+     * from where it stands: those of its own season where any there has the name, and else all.
+     *
+     * @return list<int>
+     */
+    private function titleCandidates(int $e, FileEpisode $file): array
+    {
+        $title = $this->titles[$e];
+        if ($title->generic) {
+            return [];
+        }
+        $this->byKey ??= $this->groupByKey($this->names);
+        $exact = $this->byKey[$title->key] ?? [];
+        $own = array_values(array_filter($exact, fn(int $t): bool => $this->targets[$t]->seasonNumber === $file->seasonNumber));
+
+        return array_values(array_filter($own !== [] ? $own : $exact, fn(int $t): bool => $this->reachable($file, $t)));
+    }
+
+    /**
+     * Gives each file the episode its own title names, by target, sharing it with the files that hold
+     * it, after taking it back from a holder whose own title names another. Where the title alone does
+     * not decide the episode, as in {@see byTitleBeside()}, no holder gives it up, and an episode such
+     * a holder keeps is not given.
+     *
+     * @param array<int, list<int>> $found
+     */
+    private function takeByTitle(array $found, bool $takesFromOthers = true): void
+    {
         foreach ($found as $t => $es) {
             $halves = array_any($es, fn(int $e): bool => $this->titles[$e]->part !== null);
             // Copies of one episode may stand anywhere, and the parts of one stand in a row.
             if ((count($es) > 1 && (count($es) > self::SHARED_MOST || ($halves && !$this->consecutiveFiles($es))))
                 || array_any($this->holders[$t] ?? [], fn(int $held): bool => isset($this->answers[$this->files[$held]->entryId]))) {
+                continue;
+            }
+            if (!$takesFromOthers && array_any($this->holders[$t] ?? [], fn(int $held): bool => $this->namesAnother($held, $t))) {
                 continue;
             }
             foreach ($this->holders[$t] ?? [] as $held) {

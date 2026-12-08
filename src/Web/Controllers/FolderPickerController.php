@@ -8,6 +8,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathGuard;
 use App\Core\Utils\PathNormalizer;
@@ -136,10 +137,11 @@ final class FolderPickerController
         ];
 
         if ($roots === []) {
-            $this->logger->warning('shellPartial: no accessible roots', LogCategory::forClass(self::class));
-            $viewData['errorMessage'] = $scope === self::SCOPE_LIBRARIES
+            $silent = $this->silentRootsMessage($scope);
+            $this->logger->log($silent === null ? LogLevel::Warning : LogLevel::Notice, 'shellPartial: no accessible roots' . ($silent === null ? '' : ', because their storage did not answer'), LogCategory::forClass(self::class));
+            $viewData['errorMessage'] = $silent ?? ($scope === self::SCOPE_LIBRARIES
                 ? 'No library paths are configured.'
-                : 'No server folders are accessible.';
+                : 'No server folders are accessible.');
             $viewData['crumbs'] = $this->errorCrumbs('', [], $scope, $libraryLevel);
             return Response::html($this->viewRenderer->render('partials/folder-picker.php', $viewData));
         }
@@ -194,8 +196,9 @@ final class FolderPickerController
             return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
         }
         if ($roots === []) {
-            $this->logger->warning('childrenPartial: no accessible roots', LogCategory::forClass(self::class));
-            return $this->errorLevel('No accessible root paths.', '', [], $scope, $libraryLevel, $level);
+            $silent = $this->silentRootsMessage($scope);
+            $this->logger->log($silent === null ? LogLevel::Warning : LogLevel::Notice, 'childrenPartial: no accessible roots' . ($silent === null ? '' : ', because their storage did not answer'), LogCategory::forClass(self::class));
+            return $this->errorLevel($silent ?? 'No accessible root paths.', '', [], $scope, $libraryLevel, $level);
         }
 
         if ($path === '') {
@@ -224,6 +227,34 @@ final class FolderPickerController
         }
 
         return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', $listed));
+    }
+
+    /**
+     * What a picker with no root to list says when every configured library path is on storage
+     * that gave no answer, naming each path, as {@see STORAGE_SILENT} says for a folder inside
+     * one, or null when that is not why. Saying that no path is configured would send a person
+     * to Settings for a path that is already there. The paths are read as configured, so the
+     * silent storage is not asked again, and a picker outside the libraries lists none of them.
+     */
+    private function silentRootsMessage(string $scope): ?string
+    {
+        $configured = $scope === self::SCOPE_OUTSIDE_LIBRARIES ? [] : $this->guard->configuredLibraryRoots();
+        if ($configured === []) {
+            return null;
+        }
+        foreach ($configured as $root) {
+            if (!$this->rootGuard->isMarked($root)) {
+                return null;
+            }
+        }
+        $paths = array_map(self::nativeSpelling(...), $configured);
+        $named = count($paths) < 3
+            ? implode(' and ', $paths)
+            : implode(', ', array_slice($paths, 0, -1)) . ', and ' . $paths[count($paths) - 1];
+
+        return count($paths) === 1
+            ? sprintf('The drive or share that holds %s did not answer, so its folders cannot be listed. Check that it is connected, then try again.', $named)
+            : sprintf('The drives or shares that hold %s did not answer, so their folders cannot be listed. Check that they are connected, then try again.', $named);
     }
 
     /**
