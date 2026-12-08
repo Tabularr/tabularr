@@ -15876,6 +15876,32 @@
             },
             "options": [
                 {
+                    "key": "tracks_to_compare",
+                    "label": "Tracks to Compare",
+                    "type": "select",
+                    "description": "Audio compares only the audio tracks with the video, Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both.",
+                    "default": "both",
+                    "names": [
+                        "Audio and Subtitles",
+                        "Subtitles",
+                        "Audio"
+                    ],
+                    "choices": [
+                        {
+                            "value": "both",
+                            "label": "Audio and Subtitles"
+                        },
+                        {
+                            "value": "audio",
+                            "label": "Audio"
+                        },
+                        {
+                            "value": "subtitles",
+                            "label": "Subtitles"
+                        }
+                    ]
+                },
+                {
                     "key": "tolerance_seconds",
                     "label": "Track Overrun Tolerance",
                     "type": "number",
@@ -15935,8 +15961,16 @@
                     "when": "No video track of the file carries a duration, so there is nothing to compare."
                 },
                 {
-                    "reason": "Every track ends within {tolerance} of the video",
-                    "when": "Every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "reason": "Every audio and subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every audio track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
                 }
             ]
         },
