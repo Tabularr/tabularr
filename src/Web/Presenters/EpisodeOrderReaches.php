@@ -38,7 +38,7 @@ final class EpisodeOrderReaches
             return [];
         }
         $tvdb = $row->isTvdb($line);
-        $panels = [self::tabularr($row, $card, $tvdb)];
+        $panels = [self::tabularr($row, $card)];
         $plex = array_values(array_filter(self::servers($row), static fn(EpisodeOrderUser $server): bool => $server->kind === EpisodeOrderUser::SHOW_ORDER));
         foreach ($plex as $server) {
             $panels[] = self::plex($row, $server, $line, $card, $tvdb, $dates, $today);
@@ -119,16 +119,17 @@ final class EpisodeOrderReaches
         );
     }
 
-    private static function tabularr(EpisodeOrderReviewRow $row, int $card, bool $tvdb): EpisodeOrderReach
+    /**
+     * Tabularr's panel, the same for an order of TMDB and of TheTVDB: Done on the order Tabularr
+     * numbers the series by, Working while it fetches the episodes in the order a person set, and
+     * otherwise Set in Tabularr, which saves the order as the Episode Order of the series' Metadata
+     * Choices.
+     */
+    private static function tabularr(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
     {
         $name = 'Tabularr';
         $user = self::tabularrUser($row);
-        $onIt = $user !== null && $user->line === $card;
-        // Episode Matching sets no TVDB order in Tabularr, so a TVDB order's panel is done only while Tabularr already numbers the series by it, and a failed fetch of one leaves nothing to set.
-        if ($tvdb && (!$onIt || $user->state === EpisodeOrderUser::FAILED)) {
-            return new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::NOT_POSSIBLE, 'Episode Matching sets only TMDB\'s orders in Tabularr, and the series\' Metadata Choices set any other.');
-        }
-        if ($onIt) {
+        if ($user !== null && $user->line === $card) {
             return match ($user->state) {
                 EpisodeOrderUser::WAITING => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::WORKING, 'Tabularr fetches the episodes of this series in this order.'),
                 EpisodeOrderUser::FAILED  => new EpisodeOrderReach(EpisodeOrderReach::TABULARR, $name, EpisodeOrderReach::ACTION, $user->why, EpisodeOrderWayAction::UseOrder),

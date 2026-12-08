@@ -571,7 +571,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
         $choices = $this->createMock(EpisodeOrderChoices::class);
-        $choices->expects(self::once())->method('chosenValue')->with(1, 'themoviedb')->willReturn(Result::successWithString('aired:'));
+        $choices->expects(self::once())->method('chosenValue')->with(1)->willReturn(Result::successWithString('aired:'));
         $choices->expects(self::once())->method('choose')->with(1, 'themoviedb', 'alternate:g1')
             ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1', 'card_order' => 'themoviedb|alternate:g1']))->getBody();

@@ -4,35 +4,38 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Model\MetadataSource;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\ValueObjects\ScanGates;
+use App\Library\MetadataChoices\MetadataChoicePart;
+use App\Library\MetadataChoices\MetadataChoicePatch;
 use App\MetadataProvider\EpisodeOrderChain;
 use App\MetadataProvider\MetadataProviderEpisodesRegistry;
 use App\MetadataProvider\Models\MetadataProviderEpisodeState;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
+use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 use App\Web\Presenters\EpisodeOrderPanel;
 
 /**
- * A person's episode order choice for a series on one metadata provider that serves episodes, from
- * Set in Tabularr on Metadata Matches and in Compare Episodes: the save that records the choice as
- * an {@see EpisodeOrderPanel} and fetches the series again in it, and its Undo.
- *
- * The fetch runs as a Get Latest from that provider scoped to the title's folder, so it inherits
- * the scan's merge rules and its queue, and the panel never waits on the provider. The title is owed
- * first, so a refused task leaves it to the provider's next pass.
+ * A person's episode order choice for a series, TMDB's or TheTVDB's, from Set in Tabularr on
+ * Metadata Matches and in Compare Episodes, and its Undo. Each saves the Episode Order of the
+ * series' Metadata Choices through {@see MetadataChoiceEditor::save()}, the same save the dialog
+ * makes for one series, so an order chosen here takes back any other provider's order, puts its
+ * provider first for the series, and asks that provider for the series' episodes again in the
+ * background, exactly as choosing it in the dialog does.
  */
 class EpisodeOrderChoices
 {
-    /** The words that say a choice's refetch was not queued, which the reason follows. */
-    private const string NOT_QUEUED = 'the refetch could not be queued: ';
+    /** The words an Undo's sentence takes from Set in Tabularr's where the save left something undone. */
+    private const string SAVED_BUT = 'Saved, but ';
 
     /** What follows a provider's name where choosing its order put it first for the series. */
     private const string FIRST_NOW = " is now the series' first source.";
@@ -43,58 +46,48 @@ class EpisodeOrderChoices
         private readonly EpisodeOrderChain $chain,
         private readonly MetadataProviderEpisodesRegistry $episodeServices,
         private readonly ProviderAvailability $availability,
-        private readonly LibraryScanService $scans,
-        private readonly EpisodeOrderFirstSource $firstSource,
-        private readonly OwedProviderFetches $owed,
+        private readonly MetadataChoiceEditor $editor,
+        private readonly MercurePublisher $mercure,
         private readonly ResultHandler $resultHandler,
     ) {}
 
     /**
-     * The order a person chose for a series on a provider, as {@see choose()} takes it, or
-     * Automatic where none is chosen. Use reads it before it chooses, so its Undo can choose it
-     * again.
+     * The Episode Order the series' Metadata Choices show, as the dialog posts it: one provider's
+     * order as its type and the order's value joined by `|`, or '' for the default. Set in Tabularr
+     * reads it before it saves, so its Undo can save it again.
      *
      * @return Result<string>
      */
-    public function chosenValue(int $titleId, string $service): Result
+    public function chosenValue(int $titleId): Result
     {
-        $chosen = $this->choices->chosenOrders($service, [$titleId]);
-        if ($chosen->isFailure()) {
-            return $chosen;
-        }
-        $order = $chosen->getValue()[$titleId] ?? null;
+        $fields = $this->fields($titleId);
 
-        return Result::successWithString($order === null ? EpisodeOrderPanel::AUTOMATIC : $order->order->value . ':' . $order->providerOrderId, 'Chosen order read.', LogLevel::Debug);
+        return $fields->isFailure() ? $fields : Result::successWithString($fields->getValue()[MetadataChoicePart::EpisodeOrder->value], 'Chosen order read.', LogLevel::Debug);
     }
 
     /**
-     * Takes back a Use: chooses again the order chosen before it and saves again the first source
-     * it moved, so the series is as it was.
+     * Takes back a Set in Tabularr: saves again the Episode Order the series' Metadata Choices
+     * showed before it, and the first source it moved, so the series is as it was.
      *
-     * @param string $before The order chosen before, as {@see chosenValue()} gives it.
-     * @param string|null $firstSource The first source before, '' for the default, or null where Use moved none.
+     * @param string $service The provider whose order Set in Tabularr chose, which the sentence names.
+     * @param string $before The Episode Order before, as {@see chosenValue()} gives it, where '' and
+     *     {@see EpisodeOrderPanel::AUTOMATIC} are the default.
+     * @param string|null $firstSource The first source before, '' for the default, or null where Set in Tabularr moved none.
      * @return Result<string> What the Undo did, in a sentence.
      */
     public function undoUse(int $titleId, string $service, string $before, ?string $firstSource): Result
     {
-        $chosen = $this->choose($titleId, $service, $before);
-        if ($chosen->isFailure()) {
-            return $chosen;
-        }
-        if ($firstSource !== null) {
-            $put = $this->firstSource->putBack($titleId, $firstSource);
-            if ($put->isFailure()) {
-                return $put;
-            }
-        }
+        $parts = $firstSource === null ? [MetadataChoicePart::EpisodeOrder] : [MetadataChoicePart::EpisodeOrder, MetadataChoicePart::FirstSource];
+        $order = in_array($before, ['', EpisodeOrderPanel::AUTOMATIC], true) ? null : $before;
+        $chosen = $this->save($titleId, $service, new MetadataChoicePatch($parts, MetadataSource::tryFrom($firstSource ?? ''), null, null, $order));
 
-        return self::undone($chosen->getValue());
+        return $chosen->isFailure() ? $chosen : self::undone($chosen->getValue());
     }
 
     /**
-     * What an Undo of Use says it did, from the panel of the order it chose again. The refetch of
-     * the series' episodes is promised only where it was queued, and otherwise the sentence says
-     * why it could not be, as Use's own sentence does.
+     * What an Undo of Set in Tabularr says it did, from the panel of the provider it chose for.
+     * The refetch of the series' episodes is promised only where it was queued, and otherwise the
+     * sentence says why it could not be, as Set in Tabularr's own sentence does.
      *
      * @return Result<string>
      */
@@ -103,21 +96,21 @@ class EpisodeOrderChoices
         if (!$chosen->noticeIsError) {
             return Result::successWithString('Undone. Tabularr numbers this series as it did before, and ' . $chosen->providerLabel . ' fetches its episodes again in the background.', 'Use undone.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        // The first source that choosing the order moved is put back after it, so its sentence is left out.
-        $notice = str_replace(' ' . $chosen->providerLabel . self::FIRST_NOW, '', $chosen->notice);
-        $at = strpos($notice, self::NOT_QUEUED);
+        $at = strpos($chosen->notice, self::SAVED_BUT);
 
         return Result::successWithString(
-            'Undone, and the order chosen before is saved again' . ($at === false ? '. ' . $notice : ', but ' . substr($notice, $at)),
+            'Undone, and the order chosen before is saved again' . ($at === false ? '. ' . $chosen->notice : ', but ' . substr($chosen->notice, $at + strlen(self::SAVED_BUT))),
             'Use undone without a refetch.',
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Records a person's choice of order, or Automatic, and queues the title's refetch. An order also
-     * puts its provider first for the series, as the Metadata Choices dialog does.
+     * Saves one provider's order, or the default, as the series' Episode Order in its Metadata
+     * Choices, which puts that provider first for the series and asks it for the episodes again.
+     * The panel's `undo` holds the first source the series had before where the save moved it.
      *
+     * @param string $value The order's value, as {@see EpisodeOrderPanel::valueOf()} writes it, or {@see EpisodeOrderPanel::AUTOMATIC}.
      * @return Result<EpisodeOrderPanel>
      */
     public function choose(int $titleId, string $service, string $value): Result
@@ -137,20 +130,38 @@ class EpisodeOrderChoices
         if ($order === false) {
             return self::invalid('The provider offers no such order for this series.');
         }
-        $saved = $this->choices->chooseOrder($titleId, $service, $order);
+
+        return $this->save($titleId, $service, new MetadataChoicePatch([MetadataChoicePart::EpisodeOrder], episodeOrder: $order === null ? null : $service . '|' . EpisodeOrderPanel::valueOf($order)));
+    }
+
+    /**
+     * Saves the patch through the Metadata Choices dialog's own save and says what it did.
+     *
+     * @return Result<EpisodeOrderPanel>
+     */
+    private function save(int $titleId, string $service, MetadataChoicePatch $patch): Result
+    {
+        $before = $this->fields($titleId);
+        if ($before->isFailure()) {
+            return $before;
+        }
+        $saved = $this->editor->save([$titleId], $patch);
         if ($saved->isFailure()) {
             return $saved;
         }
-
-        $first = $order === null
-            ? Result::successWithArray(['before' => null], 'The first source stays.', LogLevel::Debug)
-            : $this->firstSource->follow($titleId, $service);
-        if ($first->isFailure()) {
-            return $first;
+        $after = $this->fields($titleId);
+        if ($after->isFailure()) {
+            return $after;
         }
-
-        $this->owed->owe($service, [$titleId])->log($this->resultHandler, __METHOD__);
-        $launched = $this->scans->launchForFolders([$held->titlePath], ScanGates::forcePopulateMetadataProvider($service), 'manual');
+        $wanted = $patch->episodeOrder ?? '';
+        if ($after->getValue()[MetadataChoicePart::EpisodeOrder->value] !== $wanted) {
+            return Result::databaseFailure('The episode order of this series could not be saved.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $firstBefore = $before->getValue()[MetadataChoicePart::FirstSource->value];
+        $moved = $firstBefore !== $after->getValue()[MetadataChoicePart::FirstSource->value] ? $firstBefore : null;
+        if ($moved !== null) {
+            $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forTitles([$titleId]))->log($this->resultHandler, __METHOD__);
+        }
         $panel = $this->panel($titleId, $service);
         if ($panel->isFailure()) {
             return $panel;
@@ -159,13 +170,37 @@ class EpisodeOrderChoices
         if (!$built instanceof EpisodeOrderPanel) {
             return self::invalid('The title is not a series.');
         }
-        $moved = $first->getValue()['before'];
+        $done = $saved->getValue();
         $says = $moved === null ? '' : ' ' . $built->providerLabel . self::FIRST_NOW;
-        $notice = $launched->isSuccess()
-            ? $built->withNotice('Saved. ' . $built->providerLabel . ' fetches this series\' episodes again in the background.' . $says, undo: $moved)
-            : $built->withNotice('Saved, but ' . self::NOT_QUEUED . rtrim(ReaderMessage::of($launched), '.') . '.' . $says, true, $moved);
+        $notice = match (true) {
+            $done->titleIds === [] => $built->withNotice('Nothing changed, because the series has this episode order already.'),
+            $done->warns           => $built->withNotice(self::SAVED_BUT . (string) preg_replace('/^The /', 'the ', implode(' ', $done->problems)) . $says, true, $moved),
+            default                => $built->withNotice('Saved. ' . $built->providerLabel . ' fetches this series\' episodes again in the background.' . $says, undo: $moved),
+        };
 
         return Result::successWithObject($notice, 'Episode order chosen.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The values of the Episode Order and First Source fields of the series' Metadata Choices, as
+     * the dialog shows them for one title, '' for the default of each.
+     *
+     * @return Result<array<string, string>> Keyed by {@see MetadataChoicePart} value.
+     */
+    private function fields(int $titleId): Result
+    {
+        $dialog = $this->editor->dialog([$titleId]);
+        if ($dialog->isFailure()) {
+            return $dialog;
+        }
+        $values = [MetadataChoicePart::EpisodeOrder->value => '', MetadataChoicePart::FirstSource->value => ''];
+        foreach ($dialog->getValue()->fields as $field) {
+            if (array_key_exists($field['part'], $values)) {
+                $values[$field['part']] = $field['value'];
+            }
+        }
+
+        return Result::successWithArray($values, 'Choices read.', LogLevel::Debug);
     }
 
     /** @return Result<EpisodeOrderPanel|null> */

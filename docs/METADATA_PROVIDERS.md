@@ -910,8 +910,9 @@ TheTVDB's official order fit 42 of the 43 Filipino series TMDB's did not, and 52
 sample of 1,000, measured 2026-11-14, so TheTVDB ranks ahead of TMDB in the shipped source order
 and no TMDB episode group is picked on its own. The detail panel's Order tab shows the order,
 its source, and where the files stand in it, in the season table of the series' card on Metadata
-Matches, and choosing another order, in Metadata Choices or with Set in Tabularr on that card, queues
-a Get Latest from that provider for the title's folder.
+Matches, and choosing another order, of TMDB or of TheTVDB, in Metadata Choices or with Set in
+Tabularr on that card, queues the owed pass of each provider whose order moved, which fetches the
+series again in its order.
 
 ### The order Tabularr numbers a series by
 
@@ -1340,8 +1341,8 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) for the dedicated item.
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
-  lists the rows of `metadataprovider_title_choices` with an `episode_order_chosen_at`, the newest
-  first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
+  lists the rows of `metadataprovider_title_choices` of TMDB and TheTVDB with an
+  `episode_order_chosen_at`, the newest first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
   chooses Automatic again and draws the page again in place.
 - What a person reads never says an order fits. It says how many files the order has at the same
   episode number, the words of Same Episode Number, the order with the most is Closest, and the
@@ -1379,7 +1380,9 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   button stands only where the task would write a file. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
-- Set in Tabularr in the Tabularr panel saves the choice and draws the card again open on its order
+- Set in Tabularr in the Tabularr panel, offered on an order of TMDB and of TheTVDB alike, saves
+  the order as the series' Episode Order through `MetadataChoiceEditor::save()`, the Metadata Choices
+  dialog's own save, which `EpisodeOrderChoices` calls, and draws the card again open on its order
   through `EpisodeOrderController::useOnCard()`, with a toast that says what changed and an Undo
   in the panel that posts the order and the first source the series had before to `undo-use`, which
   `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()` reads the one row, so
@@ -1430,9 +1433,12 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   series' Order tab, the Episode Order column's tooltip, and the default line of the Metadata
   Choices dialog use the same words.
 - The icons follow a Set in Tabularr or a Set in Plex the moment it is saved. Tabularr's icon
-  stands on the order `EpisodeOrderChain` resolves now, and while a person's order differs from
-  the stored `episode_order_request`, the fetch the choice queued has not written it yet, so the
-  icon is the spinner, `EpisodeOrderUser::WAITING`. A fetch that
+  stands on the order `EpisodeOrderChain` resolves now for the provider a person chose, TMDB or
+  TheTVDB, and while that order differs from the provider row's stored `episode_order_request`,
+  the fetch the choice queued has not written it yet, so the icon is the spinner,
+  `EpisodeOrderUser::WAITING`. A TheTVDB order also waits while TMDB's row still holds the TMDB order
+  a person chose before, because `MetadataProviderNumberingRow` numbers the series by TMDB's row
+  until TMDB is fetched again. A fetch that
   failed after the order was set clears the stored request and says why, and the icon is the
   failure's mark, `EpisodeOrderUser::FAILED`, as long as the choice is older than the provider row's
   last change. A Plex server that the newest real run of Set Episode Order in Media Servers is setting has

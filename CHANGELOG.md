@@ -349,6 +349,14 @@ All notable changes to this project are documented here. The format follows
   TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
   provider with the most files at the same episode number. The In Plex column and every line about
   Plex show only where a Plex server holds the series.
+- **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
+  series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
+  Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
+  Sonarr numbers its files. It saves the order as the series' Episode Order in Metadata Choices,
+  exactly as choosing it there does: it takes back an order chosen for the other provider, makes
+  the order's provider the series' first source, and fetches the series' episodes from it again,
+  and Undo puts back the order and the first source the series had before. Episode: Set by You
+  lists TVDB's orders you set beside TMDB's.
 - **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
   Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
   Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs

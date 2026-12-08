@@ -330,16 +330,18 @@ class EpisodeOrderReviewRepository
      * library reads NFO files, the provider it reads the show's episodes from, TMDB when one of its
      * episodes carries a TMDB ID, else TVDB when one carries a TheTVDB ID, else '', and the newest
      * Set Episode Order run that sets it there. A server that holds a series in two libraries
-     * answers once, for its first row. `tabularr` holds when a person last set the series' TMDB order
-     * and when its TMDB rows last changed, which tells a fetch that failed from one that waits. A
+     * answers once, for its first row. `tabularr` holds, for TMDB and for TheTVDB by provider type, when a
+     * person last set the series' order of that provider and when its rows of that provider last
+     * changed, which tells a fetch that failed from one that waits. A
      * series no app holds is left out.
      *
      * @param non-empty-list<int> $titleIds
      * @param string $tmdb The provider type of TMDB.
+     * @param string $tvdb The provider type of TheTVDB.
      * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array{chosenAt: string, changedAt: string}}>>
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
      */
-    public function appOrders(array $titleIds, string $tmdb, string $setOrderTask): Result
+    public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask): Result
     {
         $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning row subquery is a literal built from constants */
@@ -377,13 +379,13 @@ class EpisodeOrderReviewRepository
         }
         $at = SqlBoundList::in('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $tabularr = $this->runner->fetchAll(
-            'SELECT p.media_title_id, MAX(p.updated_at) AS changed_at,
+            'SELECT p.media_title_id, p.service, MAX(p.updated_at) AS changed_at,
                     (SELECT c.episode_order_chosen_at FROM metadataprovider_title_choices c WHERE c.media_title_id = p.media_title_id AND c.service = p.service) AS chosen_at
                FROM metadataprovider_titles p
-              WHERE ' . $at->sql . ' AND p.service = :tmdb
-              GROUP BY p.media_title_id',
-            $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT]],
-            'when the TMDB order of the series was set and fetched',
+              WHERE ' . $at->sql . ' AND p.service IN (:tmdb, :tvdb)
+              GROUP BY p.media_title_id, p.service',
+            $at->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'when the TMDB and TheTVDB orders of the series were set and fetched',
             LogCategory::forClass(self::class),
         );
         if ($tabularr->isFailure()) {
@@ -395,7 +397,7 @@ class EpisodeOrderReviewRepository
         }
         $out = [];
         foreach ($tabularr->getValue() as $row) {
-            $out[RowCast::int($row['media_title_id'] ?? null)]['tabularr'] = [
+            $out[RowCast::int($row['media_title_id'] ?? null)]['tabularr'][RowCast::string($row['service'] ?? null)] = [
                 'chosenAt'  => RowCast::string($row['chosen_at'] ?? null),
                 'changedAt' => RowCast::string($row['changed_at'] ?? null),
             ];

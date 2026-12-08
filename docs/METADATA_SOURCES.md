@@ -377,8 +377,10 @@ reads the titles, says what a change does, and saves it, and `MetadataChoicesCon
   selection offers Aired, DVD, and Absolute, and each series takes the first provider in its source order that
   offers the order, with a first source saved beside it ahead. A series none offers it for keeps its own.
 - An order puts its provider first, unless the first source is set in the same save. `MetadataChoicePlans` decides
-  both for the preview and the save. An order chosen with Set in Tabularr in Metadata Matches does the same
-  through `EpisodeOrderFirstSource`, and its note offers to take the first source back. Taking an order back
+  both for the preview and the save. An order of TMDB or TheTVDB chosen with Set in Tabularr in Metadata Matches
+  is saved through the same `MetadataChoiceEditor::save()` by `EpisodeOrderChoices`, as an Episode
+  Order patch of one series, so it does exactly what the dialog does, and its Undo saves the Episode
+  Order and the First Source the dialog showed before. Taking an order back
   leaves the first source.
 - A moved order is due like a moved language, so the save queues the `Owed` pass of the providers whose order moved.
 - The detail panel reads `MetadataChoicePanels`, one read for a movie with no choices, and for a series one of its

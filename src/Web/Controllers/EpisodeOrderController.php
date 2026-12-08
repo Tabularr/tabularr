@@ -198,7 +198,7 @@ final class EpisodeOrderController
     {
         $service = $request->getStringInput('service');
         $order = $request->getStringInput('order');
-        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $before = $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
         $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
@@ -221,7 +221,7 @@ final class EpisodeOrderController
         $service = $request->getStringInput('service');
         $order = $request->getStringInput('order');
         $at = self::pressedAt($request);
-        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $before = $this->choices->chosenValue($titleId)->log($this->resultHandler, __METHOD__);
         $chosen = $this->choices->choose($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
         $used = self::used($chosen);
         $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;

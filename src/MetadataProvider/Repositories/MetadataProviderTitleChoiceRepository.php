@@ -17,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
@@ -178,17 +179,18 @@ class MetadataProviderTitleChoiceRepository
     }
 
     /**
-     * One page of the series whose episode order a person set in Tabularr on one provider, newest
-     * first, which Set in Tabularr of Episode Matching lists. A search keeps the series whose name,
+     * One page of the series whose episode order a person set in Tabularr on one of the given
+     * providers, newest first, which Set in Tabularr of Episode Matching lists. A search keeps the series whose name,
      * year, or folder holds its text. Each holds what the provider's row that stores the series'
      * episodes says of them, so the list can say while they are fetched in the order and why the
      * fetch failed.
      *
+     * @param list<string> $services The provider types, such as `themoviedb` and `thetvdb`.
      * @return Result<list<PersonOrderChoice>>
      */
-    public function chosenOrdersPage(string $service, int $limit, int $offset, ?TitleSearch $search = null): Result
+    public function chosenOrdersPage(array $services, int $limit, int $offset, ?TitleSearch $search = null): Result
     {
-        $where = self::chosenWhere($service, $search);
+        $where = self::chosenWhere($services, $search);
         /* sql-identifier: the winning row subquery is literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
             'SELECT c.media_title_id, c.service, c.episode_order, c.episode_order_group, c.episode_order_name, c.episode_order_chosen_at,
@@ -235,11 +237,12 @@ class MetadataProviderTitleChoiceRepository
     /**
      * How many series {@see chosenOrdersPage()} lists over every page.
      *
+     * @param list<string> $services The provider types.
      * @return Result<int>
      */
-    public function chosenOrdersCount(string $service, ?TitleSearch $search = null): Result
+    public function chosenOrdersCount(array $services, ?TitleSearch $search = null): Result
     {
-        $where = self::chosenWhere($service, $search);
+        $where = self::chosenWhere($services, $search);
         $row = $this->runner->fetchOne(
             'SELECT COUNT(*) AS n FROM metadataprovider_title_choices c JOIN media_titles mt ON mt.id = c.media_title_id WHERE ' . $where->sql,
             $where->bindings,
@@ -250,14 +253,18 @@ class MetadataProviderTitleChoiceRepository
         return $row->isFailure() ? $row : Result::successWithInt(RowCast::int(($row->getValue() ?? [])['n'] ?? null), 'Orders a person set counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** The condition of an episode order a person set on one provider, kept to a search where one is given. */
-    private static function chosenWhere(string $service, ?TitleSearch $search): SqlFragment
+    /**
+     * The condition of an episode order a person set on one of the providers, kept to a search where one is given.
+     *
+     * @param list<string> $services
+     */
+    private static function chosenWhere(array $services, ?TitleSearch $search): SqlFragment
     {
         $searched = $search?->condition('mt', ':chosen_search');
 
         return new SqlFragment(
-            'c.service = :service AND c.episode_order IS NOT NULL AND c.episode_order_chosen_at IS NOT NULL' . ($searched === null ? '' : ' AND ' . $searched->sql),
-            [':service' => [$service, SQLITE3_TEXT], ...($searched->bindings ?? [])],
+            'c.service IN (SELECT value FROM json_each(:services)) AND c.episode_order IS NOT NULL AND c.episode_order_chosen_at IS NOT NULL' . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [':services' => [Json::encodeValue(array_values($services)) ?? '[]', SQLITE3_TEXT], ...($searched->bindings ?? [])],
         );
     }
 

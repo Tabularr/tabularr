@@ -44,6 +44,7 @@ use App\MetadataProvider\MetadataProviderEpisodesRegistry;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
@@ -51,6 +52,7 @@ use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderMatchKind;
 use App\MetadataProvider\Models\MetadataProviderTitle;
 use App\MetadataProvider\Models\MetadataProviderTitleWrite;
+use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Presenters\EpisodeCompareRow;
@@ -1949,16 +1951,47 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A TheTVDB order a person set with Set in Tabularr puts Tabularr's spinner on its row until
+     * TheTVDB's episodes are fetched in it and TMDB's rows no longer hold the TMDB order the person
+     * set before, because Tabularr numbers the series by TMDB's order until then, and the icon then
+     * stands on it.
+     */
+    public function testATvdbOrderAPersonSetWaitsForItsFetchAndThenTabularrNumbersBy(): void
+    {
+        $tmdb = new EpisodeOrderLine(self::TMDB, 'TMDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $dvd = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], null, false);
+        $wanted = ['thetvdb' => new ResolvedEpisodeOrder(EpisodeOrder::Dvd, EpisodeOrderSource::User), self::TMDB => new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::MediaManager)];
+        $row = [
+            'id' => 1, 'episode_order' => 'aired', 'episode_order_request' => 'aired', 'episode_order_source' => 'user', 'episode_order_fell_back' => 0,
+            'tvdb_order' => 'aired', 'tvdb_order_request' => 'aired', 'tvdb_order_source' => 'media_manager', 'tvdb_order_fell_back' => 0, 'numbered_by_tvdb' => 0,
+        ];
+
+        $fetching = $this->tabularrOn($row, [$tmdb, $dvd], $wanted);
+        self::assertNotNull($fetching);
+        self::assertSame([1, EpisodeOrderUser::WAITING, 'Tabularr fetches the episodes of this series in TVDB DVD (your choice), and numbers the series by that order once the fetch has finished.'], [$fetching->line, $fetching->state, $fetching->why]);
+
+        $behind = $this->tabularrOn(['tvdb_order' => 'dvd', 'tvdb_order_request' => 'dvd', 'tvdb_order_source' => 'user'] + $row, [$tmdb, $dvd], $wanted);
+        self::assertSame([1, EpisodeOrderUser::WAITING], [$behind?->line, $behind?->state], 'TMDB\'s rows still hold the order the person set before.');
+
+        $failed = $this->tabularrOn(['tvdb_order_request' => null, 'fetch_failure' => 'TheTVDB answered 500.'] + $row, [$tmdb, $dvd], $wanted);
+        self::assertSame([1, EpisodeOrderUser::FAILED, 'Tabularr could not fetch the episodes of this series in TVDB DVD: TheTVDB answered 500.'], [$failed?->line, $failed?->state, $failed?->why]);
+
+        $numbered = $this->tabularrOn(['episode_order_source' => 'media_manager', 'tvdb_order' => 'dvd', 'tvdb_order_request' => 'dvd', 'tvdb_order_source' => 'user', 'numbered_by_tvdb' => 1] + $row, [$tmdb, new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], null, true)], $wanted);
+        self::assertSame([1, '', 'Tabularr numbers this series by TVDB DVD (your choice).'], [$numbered?->line, $numbered?->state, $numbered?->why]);
+    }
+
+    /**
      * Tabularr's icon among the apps a card's Used By column names for this row of the grouping
      * and these orders, for a series whose files Sonarr names.
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
+     * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider the chain resolves now, by provider type.
      */
-    private function tabularrOn(array $row, array $lines): ?EpisodeOrderUser
+    private function tabularrOn(array $row, array $lines, array $wanted = []): ?EpisodeOrderUser
     {
         $source = (new \ReflectionMethod(EpisodeOrderReview::class, 'orderSource'))->invoke(null, $row, 'Sonarr');
-        $users = (new \ReflectionMethod(EpisodeOrderReview::class, 'users'))->invoke($this->review(), $row, $lines, [], RowCast::string($source), null, 'Sonarr');
+        $users = (new \ReflectionMethod(EpisodeOrderReview::class, 'users'))->invoke($this->review(), $row, $lines, [], RowCast::string($source), $wanted, 'Sonarr');
         self::assertIsArray($users);
 
         return array_find($users, static fn(mixed $user): bool => $user instanceof EpisodeOrderUser && $user->logo === EpisodeOrderUser::TABULARR);

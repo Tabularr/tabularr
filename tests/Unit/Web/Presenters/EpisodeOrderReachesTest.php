@@ -84,10 +84,12 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(1)]), 0, 0));
         self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::WAITING)]), 0, 0));
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(0, EpisodeOrderUser::FAILED)]), 0, 0), 'A fetch that failed offers Set in Tabularr again.');
-        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], self::state(self::row($lines, [self::tabularr(0)]), 2, 0), 'Episode Matching sets no TVDB order in Tabularr.');
-        self::assertSame([EpisodeOrderReach::DONE, null], self::state(self::row($lines, [self::tabularr(2)]), 2, 0), 'A TVDB order Tabularr already numbers the series by is done, not impossible.');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(0)]), 2, 0), 'A TVDB order is set in Tabularr as a TMDB order is.');
+        $tvdb = self::row($lines, [self::tabularr(0)])->reaches(2, new DateFormatter())[0];
+        self::assertSame('Tabularr would number this series by this order, which has all 10 files at the same episode number.', $tvdb->why);
+        self::assertSame([EpisodeOrderReach::DONE, null], self::state(self::row($lines, [self::tabularr(2)]), 2, 0));
         self::assertSame([EpisodeOrderReach::WORKING, null], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::WAITING)]), 2, 0));
-        self::assertSame([EpisodeOrderReach::NOT_POSSIBLE, null], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::FAILED)]), 2, 0), 'Set in Tabularr offers no TVDB order, so a failed fetch of one offers none either.');
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::UseOrder], self::state(self::row($lines, [self::tabularr(2, EpisodeOrderUser::FAILED)]), 2, 0), 'A failed fetch of a TVDB order offers Set in Tabularr again.');
     }
 
     public function testEachPlexIsDoneSetOrNotPossibleWithWhy(): void

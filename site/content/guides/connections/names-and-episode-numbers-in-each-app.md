@@ -113,7 +113,7 @@ Sonarr names your files in its own order, and Tabularr and each media server fin
 
 Set the order that matches the files, because the files are named already. The *Episode Matching* area of {page:ReviewMatches} lists the series whose files are not at the same episode numbers in the order Tabularr uses or the order a media server shows, and its card names the order of TMDB or TVDB that has every file at its number. Click that order's name on the card, and set it in each place:
 
-- *Set in Tabularr* in the card's *Tabularr* panel makes Tabularr number the series by that order. *Episode Order* in the series' [Metadata choices](/manual/media-table/metadata-choices) sets the same order.
+- *Set in Tabularr* in the card's *Tabularr* panel makes Tabularr number the series by that order, whether it is TMDB's or TVDB's, and Tabularr then fetches the series' episodes again in it. Choose TVDB's *Aired* order for a series whose files Sonarr names, because Sonarr numbers episodes by it. *Episode Order* in the series' [Metadata choices](/manual/media-table/metadata-choices) sets the same order, because Set in Tabularr saves it there.
 - *Set in Plex…* in the card's panel of a Plex server sets the order in Plex, and {task:79e7bc1a} sets many series at once. Plex offers only TMDB's orders, and [Plex after TVDB](plex-after-thetvdb.md) explains the choices.
 - *Set in Jellyfin…* or *Set in Emby…* in the card's panel of that server sets the order under Display order there, where the server lists it. Where it does not, the panel says why, and when the server reads the series' episodes from the other provider, it says what to change in the library's settings.
 
