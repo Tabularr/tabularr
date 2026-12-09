@@ -121,7 +121,8 @@ final class MoveDialogViewTest extends TestCase
         self::assertStringNotContainsString('ctx-dialog-move-preview', $html);
         self::assertStringNotContainsString('<dt>Result</dt>', $html);
         self::assertStringNotContainsString('class="ctx-dialog-note"', $html);
-        self::assertStringContainsString('1 file across 1 folder', $html);
+        // The fold names what the Folders button acts on.
+        self::assertStringContainsString('<summary class="ctx-dialog-affected-summary">1 Folder</summary>', $html);
         self::assertStringContainsString('Ask Connections to Rescan', $html);
         self::assertStringContainsString('name="ask_connections_to_rescan"', $html);
         self::assertStringContainsString('Ask connections to rescan', $html);

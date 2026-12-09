@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 /** The preview resolves live ids before dividing shown from hidden. */
 final class SelectionTrashResolverTest extends TestCase
 {
-    public function testShownIsAnIntersectionAndHiddenSampleIsRelativeSortedAndCapped(): void
+    public function testShownIsAnIntersectionAndEveryFileCarriesWhetherTheFiltersHideIt(): void
     {
         $browser = $this->createStub(MediaTableService::class);
         $browser->method('fetchSelectionIds')->willReturn(Result::successWithArray([1, 99]));
@@ -50,14 +50,16 @@ final class SelectionTrashResolverTest extends TestCase
         self::assertSame(1, $value['shown']['count']);
         self::assertSame([1], $value['shown']['ids']);
         self::assertSame(14, $value['hidden']['count']);
-        self::assertSame([
-            'Explicit.mkv', 'Season/E02.mkv', 'Season/E03.mkv', 'Season/E04.mkv',
-            'Season/E05.mkv', 'Season/E06.mkv', 'Season/E07.mkv', 'Season/E08.mkv',
-            'Season/E09.mkv', 'Season/E10.mkv',
-        ], $value['hidden']['sample']);
+        self::assertSame('/other/Explicit.mkv', $value['hidden']['paths'][0]);
+        self::assertCount(14, $value['hidden']['paths']);
+        self::assertContains(['path' => '/show/Season/E01.mkv', 'hidden' => false], $value['entries']);
+        self::assertContains(['path' => '/show/Season/E02.mkv', 'hidden' => true], $value['entries']);
+        self::assertCount(15, $value['entries']);
+        // One file per directory of the files the table shows.
+        self::assertSame(['/show/Season/E01.mkv'], $value['shownPaths']);
         self::assertSame(SelectionHash::ofIds($value['all']['ids']), $value['all']['hash']);
         self::assertSame(SelectionHash::ofIds([1]), $value['shown']['hash']);
-        // One file per directory, hidden files included, because a Trash all empties those too.
+        // One file per directory, hidden files included, because Folders empties those too.
         self::assertSame(['/other/Explicit.mkv', '/show/Season/E01.mkv'], $value['paths']);
     }
 
@@ -102,25 +104,5 @@ final class SelectionTrashResolverTest extends TestCase
         $checked = $resolver->resolve($request, [7], []);
         self::assertTrue($checked->isSuccess());
         self::assertSame(['checked' => true, 'count' => 0, 'complete' => true], $checked->getValue()['untracked']);
-    }
-
-    public function testHiddenSamplesAreSortedBeforeTheCapAndUseTheClosestFolder(): void
-    {
-        $browser = self::createStub(MediaTableService::class);
-        $browser->method('fetchSelectionIds')->willReturn(Result::successWithArray([]));
-        $scope = self::createStub(MediaFileScopeRepository::class);
-        $scope->method('streamLiveFilesByIds')->willReturn(true);
-        $scope->method('streamLiveFilesByFolderPaths')->willReturnCallback(static function (array $folders, callable $onFile): bool {
-            for ($id = 12; $id > 0; $id--) {
-                $onFile($id, '/show/Season/E' . sprintf('%02d', $id) . '.mkv');
-            }
-            return true;
-        });
-        $counter = new UntrackedFileCounter($scope, self::createStub(UnreachableRootGuard::class), self::createStub(MonotonicClock::class), self::createStub(\App\Config\Registry\LibraryRegistry::class));
-        $resolver = new SelectionTrashResolver($browser, $scope, $counter, self::createStub(ResultHandler::class));
-        $result = $resolver->resolve(new Request('POST', '/selection'), [], ['/show', '/show/Season'], false);
-
-        self::assertTrue($result->isSuccess());
-        self::assertSame(array_map(static fn(int $id): string => 'E' . sprintf('%02d', $id) . '.mkv', range(1, 10)), $result->getValue()['hidden']['sample']);
     }
 }

@@ -11,7 +11,11 @@ import {appState} from "app/state";
  * block, a tree folder's listing and a row added or removed over Mercure.
  *
  * A folder is selected as a unit, by its path rather than by its expanded file ids, so it
- * stays right while its files are not all held and after a library scan changes them.
+ * stays right while its files are not all held and after a library scan changes them. It stands
+ * for the whole folder only while the table shows every file it holds. While a filter, a search,
+ * or a run's results hide some of them, app/folder-coverage asks the server as the folder is
+ * checked and puts the files of it the table shows in its place, so the folder reads as partly
+ * checked and every action on the selection takes those files.
  */
 
 /**
@@ -29,6 +33,7 @@ import {appState} from "app/state";
  *
  * @typedef {object} SelectionView
  * @property {() => Iterable<SelectionRow>} fileRows the file rows it holds
+ * @property {() => string[]} [heldFolderPaths] the paths of the folder rows it holds
  * @property {() => SelectionRow[] | null} allRows every row in order, or null while it does
  *   not hold them all
  * @property {() => number} totalRows how many rows the table has
@@ -37,6 +42,22 @@ import {appState} from "app/state";
 
 /** @type {SelectionView | null} */
 let selectionView = null;
+
+/**
+ * What hears of each folder checked as a unit, which app/folder-coverage sets, or null.
+ *
+ * @type {((paths: string[]) => void) | null}
+ */
+let folderCheckedListener = null;
+
+/**
+ * Sets what hears of each folder checked as a unit, or clears it with null.
+ *
+ * @param {((paths: string[]) => void) | null} listener
+ */
+export function setFolderCheckedListener(listener) {
+    folderCheckedListener = listener;
+}
 
 /**
  * Registers the selection view, or clears it. A clear that names a view clears only that
@@ -202,6 +223,7 @@ function selectFolder(path) {
     appState.selectedFolderPaths.add(p);
     // The held rows are checked at once, and the rest of the folder's files as their rows arrive.
     materializeLoadedDescendants(p);
+    folderCheckedListener?.([p]);
 }
 
 /** @param {string} path */
@@ -271,7 +293,9 @@ function deriveFolderCheckboxState(folderPath) {
         return "unchecked";
     }
     if (appState.selectAllMatching) {
-        return "checked";
+        // A select all takes the filter's matches, which are not all of a folder the table does
+        // not show whole.
+        return appState.folderCoverage.get(path)?.whole === false ? "indeterminate" : "checked";
     }
     for (const sel of appState.selectedFolderPaths) {
         if (isPathWithin(path, sel)) {
@@ -289,6 +313,25 @@ function deriveFolderCheckboxState(folderPath) {
         }
     }
     return "unchecked";
+}
+
+/**
+ * Whether every file the table shows of a folder it does not show whole is checked, which is as
+ * checked as such a folder gets. Its box reads as partly checked, a click on it clears those
+ * files, and the header box counts it as checked.
+ *
+ * @param {string} folderPath
+ * @returns {boolean}
+ */
+function folderShownFilesAllChecked(folderPath) {
+    const coverage = appState.folderCoverage.get(normalizePath(folderPath));
+    if (coverage === undefined || coverage.whole) {
+        return false;
+    }
+    if (appState.selectAllMatching) {
+        return true;
+    }
+    return coverage.shown.size > 0 && [...coverage.shown.keys()].every((id) => appState.selectedRowIds.has(id));
 }
 
 /**
@@ -355,7 +398,7 @@ function syncMasterFromView(masterCb, view) {
     if (!checked && hasAnySelection()) {
         const rows = view.allRows();
         checked = rows !== null && rows.length > 0 && rows.every((row) => row.kind === "folder"
-            ? deriveFolderCheckboxState(row.path) === "checked"
+            ? deriveFolderCheckboxState(row.path) === "checked" || folderShownFilesAllChecked(row.path)
             : appState.selectedRowIds.has(Number(row.id)));
         indeterminate = !checked;
     }
@@ -397,6 +440,7 @@ export {
     deriveFolderCheckboxState,
     deselectFile,
     deselectFolder,
+    folderShownFilesAllChecked,
     getSelectionPayload,
     getSelectedFileIds,
     hasAnySelection,

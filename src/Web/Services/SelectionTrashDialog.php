@@ -21,18 +21,21 @@ use App\Web\Http\Request;
 /**
  * Describes the Delete dialog's Files, Folders and Titles modes for one selection.
  *
- * Files is the selection as the table filters it. Folders widens it to the folders the
- * selection is in, and only at a title folder or below. Titles widens it to every live file
- * of each title it touches, and ignores the filters, because a title is deleted whole.
+ * Files is exactly the checked files the table shows, and never a file its filters hide, so a
+ * folder whose files the filters hide in part stands for the files the table shows of it.
+ * Folders widens the selection to the folders it is in, only at a title folder or below, and
+ * takes every file those folders hold, the hidden ones included. Titles widens it to every live
+ * file of each title it touches, and ignores the filters, because a title is deleted whole.
  *
- * @phpstan-type Resolution array{all: array{ids: list<int>, count: int, hash: string}, shown: array{ids: list<int>, count: int, hash: string}, hidden: array{count: int, sample: list<string>}, untracked: array{checked: bool, count: int, complete: bool}, paths: list<string>}
+ * @phpstan-import-type Resolution from SelectionTrashResolver
+ * @phpstan-import-type Listing from SelectionFileListing
  * @phpstan-import-type Answer from MediaManagerUpdateOptionsResolver
  * @phpstan-import-type AskAnswer from AskConnectionsOptionsResolver
  * @phpstan-type TitleRow array{id: int, name: string, path: string, fileCount: int, selectedCount: int}
  * @phpstan-type Description array{
  *     mode: string,
- *     files: array{resolution: Resolution, reason: string, ask: AskAnswer, unmonitor: Answer},
- *     folders: array{folders: list<string>, resolution: Resolution|null, reason: string, ask: AskAnswer, unmonitor: Answer},
+ *     files: array{resolution: Resolution, listing: Listing, reason: string, ask: AskAnswer, unmonitor: Answer},
+ *     folders: array{folders: list<string>, resolution: Resolution|null, listing: Listing, hiddenNote: string, reason: string, ask: AskAnswer, unmonitor: Answer},
  *     titles: array{titles: list<TitleRow>, fileIds: list<int>, hash: string, outside: int, reason: string, removal: Answer, ask: AskAnswer}
  * }
  */
@@ -88,7 +91,7 @@ final class SelectionTrashDialog
 
         $folderRoots = self::minimalRoots([
             ...$folders,
-            ...array_map(static fn(string $path): string => dirname($path), $filesResolution['paths']),
+            ...array_map(static fn(string $path): string => dirname($path), $filesResolution['shownPaths']),
         ]);
         $foldersReason = $this->foldersReason($folderRoots);
         $foldersResolution = null;
@@ -116,20 +119,28 @@ final class SelectionTrashDialog
         }
         $titles = $titlesResult->getValue();
 
-        $filesAnswers = $this->askConnectionsOptions->resolveWithUnmonitor($filesResolution['paths']);
+        $filesAnswers = $this->askConnectionsOptions->resolveWithUnmonitor($filesResolution['shownPaths']);
         $foldersAnswers = $foldersResolution === null
             ? $filesAnswers
             : $this->askConnectionsOptions->resolveWithUnmonitor($foldersResolution['paths']);
         $titlePaths = array_values(array_filter(array_column($titles['titles'], 'path'), static fn(string $path): bool => $path !== ''));
 
         $titlesReason = $titles['titles'] === [] ? 'No file in this selection belongs to a title.' : '';
-        $filesReason = $filesResolution['all']['count'] > 0 ? '' : 'No file in this selection is in the library.';
+        $filesReason = match (true) {
+            $filesResolution['all']['count'] === 0 => 'No file in this selection is in the library.',
+            $filesResolution['shown']['count'] === 0 => 'The filters hide every file in this selection.',
+            default => '',
+        };
         $reasons = ['files' => $filesReason, 'folders' => $foldersReason, 'titles' => $titlesReason];
+        // A folder is whole only when the table shows every file it holds, so a selection of
+        // folders the filters show part of reads as the files the table shows.
+        $wholeFolders = $filesResolution['hidden']['count'] === 0;
 
         return Result::successWithArray([
-            'mode' => self::openingMode($reasons, $requestedMode, $fileIds, $folders, $titleIds),
+            'mode' => self::openingMode($reasons, $requestedMode, $fileIds, $wholeFolders ? $folders : [], $titleIds),
             'files' => [
                 'resolution' => $filesResolution,
+                'listing' => SelectionFileListing::of(array_values(array_filter($filesResolution['entries'], static fn(array $entry): bool => !$entry['hidden']))),
                 'reason' => $filesReason,
                 'ask' => $filesAnswers['ask'],
                 'unmonitor' => $filesAnswers['unmonitor'],
@@ -137,6 +148,8 @@ final class SelectionTrashDialog
             'folders' => [
                 'folders' => $folderRoots,
                 'resolution' => $foldersResolution,
+                'listing' => SelectionFileListing::of($foldersResolution['entries'] ?? []),
+                'hiddenNote' => SelectionFileListing::hiddenSentence(count($folderRoots), SelectionFileListing::kindCounts($foldersResolution['hidden']['paths'] ?? [])),
                 'reason' => $foldersReason,
                 'ask' => $foldersAnswers['ask'],
                 'unmonitor' => $foldersAnswers['unmonitor'],
@@ -157,7 +170,7 @@ final class SelectionTrashDialog
      */
     public static function modeSwitch(array $description): array
     {
-        $fileCount = $description['files']['resolution']['all']['count'];
+        $fileCount = $description['files']['resolution']['shown']['count'];
         $folders = $description['folders']['folders'];
         $titles = $description['titles']['titles'];
 
@@ -169,7 +182,7 @@ final class SelectionTrashDialog
                     'label' => 'Files',
                     'enabled' => $description['files']['reason'] === '',
                     'reason' => $description['files']['reason'],
-                    'help' => 'Moves the selected files to the trash.',
+                    'help' => 'Moves the selected files the table shows to the trash, and no file the filters hide.',
                     'sourceLabel' => CountFormatter::withNoun($fileCount, 'file', 'files'),
                 ],
                 [
@@ -177,7 +190,7 @@ final class SelectionTrashDialog
                     'label' => 'Folders',
                     'enabled' => $description['folders']['reason'] === '',
                     'reason' => $description['folders']['reason'],
-                    'help' => 'Moves every library file in the folders the selection is in to the trash.',
+                    'help' => 'Moves every library file in the folders the selection is in to the trash, the files the filters hide included.',
                     'sourceLabel' => count($folders) === 1 ? basename($folders[0]) : CountFormatter::withNoun(count($folders), 'folder', 'folders'),
                 ],
                 [
@@ -193,22 +206,23 @@ final class SelectionTrashDialog
     }
 
     /**
-     * The files each mode covers, which is 0 for a mode that cannot run.
+     * The files each mode covers, which is 0 for a mode that cannot run. Files covers the files
+     * the table shows, and Folders every file of its folders.
      *
      * @param array<string, mixed> $description From {@see describe()}.
      * @return array{files: int, folders: int, titles: int}
      */
     public static function fileCounts(array $description): array
     {
-        $covered = static function (string $mode) use ($description): int {
+        $covered = static function (string $mode, string $part) use ($description): int {
             $resolution = (array) (((array) ($description[$mode] ?? []))['resolution'] ?? []);
 
-            return Cast::toInt(((array) ($resolution['all'] ?? []))['count'] ?? 0);
+            return Cast::toInt(((array) ($resolution[$part] ?? []))['count'] ?? 0);
         };
 
         return [
-            'files'   => $covered('files'),
-            'folders' => $covered('folders'),
+            'files'   => $covered('files', 'shown'),
+            'folders' => $covered('folders', 'all'),
             'titles'  => count((array) (((array) ($description['titles'] ?? []))['fileIds'] ?? [])),
         ];
     }
@@ -318,7 +332,8 @@ final class SelectionTrashDialog
     /**
      * The asked-for mode when it can run, else the one the selection reads as. A selection that
      * reads as a mode that cannot run opens on the first that can, or on its own when none can,
-     * so the dialog says why in the selection's own terms.
+     * so the dialog says why in the selection's own terms. A selection reads as Folders only
+     * when it is whole folders, so the caller passes no folder for one the filters show part of.
      *
      * @param array{files: string, folders: string, titles: string} $reasons Why each mode cannot run, or empty.
      * @param list<int> $fileIds

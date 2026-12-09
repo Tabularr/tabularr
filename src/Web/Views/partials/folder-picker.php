@@ -62,9 +62,6 @@ $libraries = (array) ($libraries ?? []);
             <span class="folder-picker__selected-count" data-fp-count></span>
             <button type="button" class="folder-picker__clear" data-fp-clear hidden>Clear</button>
         </span>
-        <button type="button" class="btn btn--sm btn--ghost folder-picker__select-all" data-fp-select-all hidden>
-            Select All
-        </button>
         <?php if (!$multi): ?>
             <button type="button" class="btn btn--sm btn--primary folder-picker__select-current"
                     data-fp-select-current<?= $selectCurrent ? '' : ' hidden' ?>>

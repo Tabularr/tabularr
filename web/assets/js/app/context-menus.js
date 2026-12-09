@@ -3172,11 +3172,12 @@ function openFolderRenameDialog(folderPath, _currentFolderName) {
 }
 
 /**
- * Opens a dialog on the files and folders an action on rows of the Media Table takes. While a
- * filter, a search, or a run's results narrow the table, a folder stands for the files of it
- * the table shows, as Run Task takes them, so the dialog names those files and no folder, or
- * the action says no file matches. Anywhere else a folder stands whole, and the dialog opens at
- * once.
+ * Opens a dialog on the files and folders an action on rows of the Media Table takes. A folder
+ * stands whole only while the table shows every file it holds. While a filter, a search, or a
+ * run's results hide some of its files, it stands for the files of it the table shows, as Run
+ * Task takes them, so the dialog names those files and not the folder, or the action says no
+ * file matches. `narrowed` says a folder became its files, which opens the dialog on Files.
+ * Anywhere else a folder stands whole, and the dialog opens at once.
  *
  * @param {(number|string)[]} fileIds
  * @param {string[]} folderPaths
@@ -3193,7 +3194,7 @@ function withRowActionTargets(fileIds, folderPaths, open) {
             setActionsStatus(targets.error, "error");
             return;
         }
-        open({...targets, narrowed: targets.folderPaths.length === 0});
+        open({...targets, narrowed: targets.folderPaths.length < folderPaths.length});
     });
 }
 
@@ -3248,7 +3249,7 @@ function openMoveDialog(fileIds, folderPaths = [], operationMode = "", titleLock
  * @param {boolean} titleLocked
  */
 function loadMoveDialog(fileIds, folderPaths, operationMode, titleLocked) {
-    const params = buildPathSelectionParams(fileIds, folderPaths);
+    const params = withTableFilters(buildPathSelectionParams(fileIds, folderPaths));
     if (operationMode !== "") {
         params.set("operation_mode", operationMode);
     }
@@ -3256,6 +3257,18 @@ function loadMoveDialog(fileIds, folderPaths, operationMode, titleLocked) {
         params.set("title_locked", "1");
     }
     loadCtxDialog("/partials/ctx-dialog/move", params);
+}
+
+/**
+ * The selection's parameters with the table's filters before them, so Move and Copy tell the
+ * files the table shows from the ones its filters hide, as the Delete dialog does.
+ * @param {URLSearchParams} params
+ * @returns {URLSearchParams}
+ */
+function withTableFilters(params) {
+    const filtered = selectionFilterParams();
+    params.forEach((value, key) => filtered.append(key, value));
+    return filtered;
 }
 
 /**
@@ -3278,7 +3291,7 @@ function openCopyDialog(fileIds, folderPaths = [], operationMode = "") {
  * @param {"files"|"folders"|"titles"|""} operationMode
  */
 function loadCopyDialog(fileIds, folderPaths, operationMode) {
-    const params = buildPathSelectionParams(fileIds, folderPaths);
+    const params = withTableFilters(buildPathSelectionParams(fileIds, folderPaths));
     if (operationMode !== "") {
         params.set("operation_mode", operationMode);
     }
@@ -3726,6 +3739,16 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
         }
     }
 
+    // The button names what the mode acts on, such as "Move 5 Folders (66 Files)", and
+    // Folders, which takes the files the filters hide too, is red.
+    const submitButton = dialog.querySelector("[data-path-operation-submit]");
+    if (submitButton instanceof HTMLButtonElement && selectedOption.dataset.submitLabel) {
+        submitButton.textContent = selectedOption.dataset.submitLabel;
+        const danger = selectedOption.dataset.submitTone === "danger";
+        submitButton.classList.toggle("btn--danger", danger);
+        submitButton.classList.toggle("btn--primary", !danger);
+    }
+
     if (clearCollision) {
         const status = dialog.querySelector(".inline-status--error");
         if (status?.textContent?.trim().startsWith("Cannot continue:")) {
@@ -3980,9 +4003,9 @@ function wireCtxDialogHtmxEvents() {
     });
 
     // ctx:selectionTrashed is fired by POST /partials/ctx-dialog/trash once Move to Trash or
-    // Delete Title is launched. `folderPaths` holds the folders or titles the run empties.
-    //
-    // Trash Selected leaves the hidden files selected, so only the rows on screen drop. A
+    // Delete Title is launched. `fileIds` and `folderPaths` are the rows that leave, the files
+    // and the folders or titles the run empties, and `selectedFolders` the checked folders the
+    // selection lets go of, which stay on the table when the filters hide files of them. A
     // title keeps its identity in the database, which docs/MEDIA_IDENTITY.md states.
     document.body.addEventListener("ctx:selectionTrashed", (e) => {
         const detail = /** @type {*} */ (e).detail || {};
@@ -3998,14 +4021,9 @@ function wireCtxDialogHtmxEvents() {
         setActionsStatus(detail.mode === "titles"
             ? `Deleting ${countText(Number(detail.titleCount || 0), "title", "titles")}. Trashing ${files}…`
             : `Trashing ${files}` + (jobId ? ` (#${jobId})` : "") + "…", "busy");
-        if (detail.scope === "shown") {
-            const shown = fileIds.filter((id) => getMediaRowById(id) !== null);
-            dropFilesFromSelection(shown);
-            pendRemoval(jobId, shown);
-            return;
-        }
+        const selectedFolders = (Array.isArray(detail.selectedFolders) ? detail.selectedFolders : []).map(String);
         dropFilesFromSelection(fileIds);
-        folderPaths.forEach((path) => dropFolderFromSelection(path));
+        new Set([...folderPaths, ...selectedFolders]).forEach((path) => dropFolderFromSelection(path));
         pendRemoval(jobId, fileIds, folderPaths);
     });
 

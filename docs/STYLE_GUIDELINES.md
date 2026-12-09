@@ -1751,7 +1751,7 @@ Each button in a row has one role, and the role decides its class and its place.
 |---|---|---|---|
 | Commit | `btn--primary` | Last in the end group | Save, Move, Save & Close, Run & Monitor |
 | Commit that warns | `btn--primary-warning` | Last in the end group | Dry run & Monitor |
-| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash All, Merge and delete, Delete and Remove from Sonarr |
+| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash 5 Folders (66 Files), Merge and delete, Delete and Remove from Sonarr |
 | Alternative commit | `btn--secondary` | Before the commit | Save and Apply beside Save & Close, Run beside Run & Monitor |
 | Other action | `btn--ghost` | Before the alternative commits | Copy to Clipboard, Test Connection, Preview |
 | Dismiss | `btn--ghost` | First in the end group | Cancel, Close |
@@ -1769,9 +1769,11 @@ The looks:
   confirm it is the solid `btn--primary-danger`. A row may hold two destructive commits, and
   only a confirm's last one is solid.
 - Red marks every destructive action, whether or not it comes back, so a move to the trash is
-  red too. Move to Trash and Trash All are `btn--danger`, and Trash Selected before Trash All is
-  the `btn--secondary` alternative commit. Orange stays for a commit that destroys nothing but
-  has a cost to weigh, such as a dry run.
+  red too. Each Trash button of the Delete dialog, such as Trash 15 Files, is `btn--danger`.
+  Red also marks a commit that reaches files the person cannot see, so the Folders button of
+  Move to Folder and Copy to Folder, which takes the files the table's filters hide, is
+  `btn--danger`. Orange stays for a commit that destroys nothing but has a cost to weigh, such
+  as a dry run.
 - A bare `.btn` with no variant does not appear in an action row. It stays for controls
   inside a dialog's body.
 - Two buttons that replace each other, such as a wizard's Next and Done, count as one.

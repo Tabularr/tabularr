@@ -274,6 +274,7 @@ final class FolderPickerController
             'level'        => '',
             'libraryId'    => 0,
             'errorMessage' => $message,
+            'libraryLevel' => $libraryLevel,
         ]));
     }
 
@@ -297,8 +298,7 @@ final class FolderPickerController
             return $this->buildCrumbs($normalized, $crumbRoots, $scope, true, $libraryLevel, null);
         }
 
-        $crumbs = $libraryLevel ? [self::librariesCrumb(false)] : [];
-        $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => $normalized === '', 'level' => '', 'library' => 0];
+        $crumbs = [['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => $normalized === '', 'level' => '', 'library' => 0]];
         if ($normalized !== '') {
             $crumbs[] = ['label' => $this->rootLabel($normalized), 'path' => $normalized, 'isCurrent' => true, 'level' => '', 'library' => 0];
         }
@@ -334,7 +334,7 @@ final class FolderPickerController
      * when `$path` is empty, and `$libraryId` is the library a folder level was opened from.
      *
      * @param list<string> $roots
-     * @return array{children: list<array{name: string, path: string, libraryName?: string}>|list<array{name: string, path: string, libraryId: int, paths: list<string>}>, crumbs: list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>, parentPath: string, level: string, libraryId: int}
+     * @return array{children: list<array{name: string, path: string, libraryNames?: list<string>}>|list<array{name: string, path: string, libraryId: int, paths: list<string>}>, crumbs: list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>, parentPath: string, level: string, libraryId: int, multi: bool, libraryLevel: bool}
      */
     private function buildLevel(string $path, array $roots, string $scope, bool $multi, bool $libraryLevel = false, string $level = '', int $libraryId = 0): array
     {
@@ -345,7 +345,7 @@ final class FolderPickerController
                 'parentPath' => '',
                 'level'      => self::LEVEL_LIBRARIES,
                 'libraryId'  => 0,
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         $library = $libraryLevel && $libraryId > 0 ? $this->library($libraryId, $roots) : null;
@@ -356,20 +356,17 @@ final class FolderPickerController
                 'parentPath' => '',
                 'level'      => self::LEVEL_LIBRARY,
                 'libraryId'  => $library['id'],
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         if ($path === '' && ($multi || count($roots) > 1)) {
-            $crumbs = $libraryLevel ? [self::librariesCrumb(false)] : [];
-            $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0];
-
             return [
                 'children'   => $this->destinationRows($this->rootRows($roots, $scope), $scope),
-                'crumbs'     => $crumbs,
+                'crumbs'     => [['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0]],
                 'parentPath' => '',
                 'level'      => '',
                 'libraryId'  => 0,
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         $target = $path === '' ? $roots[0] : $path;
@@ -385,7 +382,19 @@ final class FolderPickerController
             'parentPath' => $target,
             'level'      => '',
             'libraryId'  => $library['id'] ?? 0,
-        ];
+        ] + self::levelShape($multi, $libraryLevel);
+    }
+
+    /**
+     * What the rows partial draws besides the rows: whether the list's header row has the check
+     * box that checks every row shown, which a picker of several folders has, and whether the bar
+     * above the list has the switch between Libraries and Library Paths.
+     *
+     * @return array{multi: bool, libraryLevel: bool}
+     */
+    private static function levelShape(bool $multi, bool $libraryLevel): array
+    {
+        return ['multi' => $multi, 'libraryLevel' => $libraryLevel];
     }
 
     /** The crumb of the roots list: Library Paths for the libraries scope, Computer for the rest. */
@@ -475,11 +484,11 @@ final class FolderPickerController
     }
 
     /**
-     * The roots as rows. On Library Paths a path whose folder name another path shares also
-     * names its library, so two folders called Movies can be told apart.
+     * The roots as rows. On Library Paths each row names the libraries its path belongs to, which
+     * the list shows in its Library column, so every path reads as part of its library.
      *
      * @param list<string> $roots
-     * @return list<array{name: string, path: string, libraryName?: string}>
+     * @return list<array{name: string, path: string, libraryNames?: list<string>}>
      */
     private function rootRows(array $roots, string $scope): array
     {
@@ -488,21 +497,17 @@ final class FolderPickerController
             return $rows;
         }
 
-        $counts = array_count_values(array_map(static fn(array $row): string => mb_strtolower($row['name']), $rows));
-        if ($counts === [] || max($counts) < 2) {
-            return $rows;
-        }
-
+        /** @var array<string, list<string>> $owners */
         $owners = [];
         foreach ($this->guard->librariesWithRoots() as $library) {
             foreach ($library['roots'] as $root) {
-                $owners[$root] = $library['name'];
+                if (!in_array($library['name'], $owners[$root] ?? [], true)) {
+                    $owners[$root][] = $library['name'];
+                }
             }
         }
         foreach ($rows as $index => $row) {
-            if ($counts[mb_strtolower($row['name'])] > 1 && isset($owners[$row['path']])) {
-                $rows[$index]['libraryName'] = $owners[$row['path']];
-            }
+            $rows[$index]['libraryNames'] = $owners[$row['path']] ?? [];
         }
 
         return $rows;
@@ -567,11 +572,11 @@ final class FolderPickerController
             return [];
         }
 
+        // A folder opened from a library goes back through Libraries and that library. Any other
+        // goes back through Library Paths, and the switch beside the crumbs leads to Libraries.
         $crumbs = [];
-        if ($libraryLevel) {
-            $crumbs[] = self::librariesCrumb(false);
-        }
         if ($library !== null) {
+            $crumbs[] = self::librariesCrumb(false);
             $crumbs[] = self::libraryCrumb($library, false);
         } elseif ($multi || count($roots) > 1) {
             $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => false, 'level' => '', 'library' => 0];

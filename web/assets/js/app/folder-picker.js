@@ -15,11 +15,15 @@
  * called once on load and again after an HTMX swap brings one in. `getFolderPicker(id)` and
  * `getFolderPickerFromElement(el)` find an existing instance.
  *
- * Run Task's picker asks for the Libraries level with `libraryLevel`. Its Library Paths list
- * then has a Libraries crumb above it, where each library's check box checks every path the
- * library holds and its arrow opens the list of those paths. The selection stays a set of
- * paths, so a check made on any level shows on the others, and the line under the list names
- * the libraries whose paths are all checked.
+ * Each list starts with a header row that names its columns. In a picker of several folders its
+ * check box checks every row shown, or clears them all when every one is checked, and it reads
+ * as checked, partly checked, or clear from the rows shown.
+ *
+ * Run Task's picker asks for the Libraries level with `libraryLevel`. A switch beside the
+ * breadcrumb then leads between Libraries and Library Paths. On Libraries each library's check
+ * box checks every path the library holds and its arrow opens the list of those paths. The
+ * selection stays a set of paths, so a check made on any level shows on the others, and the line
+ * under the list names the libraries whose paths are all checked.
  */
 
 import {isolate} from "app/core";
@@ -335,7 +339,6 @@ export function createFolderPicker(config) {
     const footerEl = /** @type {HTMLElement | null} */ (container.querySelector("[data-fp-footer]"));
     const countEl = /** @type {HTMLElement | null} */ (container.querySelector("[data-fp-count]"));
     const clearBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("[data-fp-clear]"));
-    const selectAllBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("[data-fp-select-all]"));
     const selectCurrentBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("[data-fp-select-current]"));
     const hiddenInput = /** @type {HTMLInputElement | null} */ (container.querySelector("[data-fp-hidden]"));
 
@@ -430,6 +433,7 @@ export function createFolderPicker(config) {
             return;
         }
         decorateLibraries();
+        decorateHead();
         levelEl.querySelectorAll("[data-fp-folder]").forEach((row) => {
             const path = row.getAttribute("data-path") || "";
             const isSelected = selected.has(path);
@@ -458,14 +462,34 @@ export function createFolderPicker(config) {
         return [...folders, ...libraryPaths];
     }
 
-    function updateSelectAllButton() {
-        if (!selectAllBtn || !isMulti) {
+    /**
+     * The header row's state: checked when every row shown is checked, partly checked when some
+     * are or a library shown is partly checked, and clear otherwise.
+     * @returns {"checked" | "partial" | "unchecked"}
+     */
+    function shownRowsState() {
+        const visible = visibleFolderPaths();
+        if (visible.length > 0 && visible.every((path) => selected.has(path))) {
+            return "checked";
+        }
+        const partialLibrary = levelEl?.querySelector("[data-fp-library].is-partial") ?? null;
+        return partialLibrary !== null || visible.some((path) => selected.has(path)) ? "partial" : "unchecked";
+    }
+
+    /** Draws the header row's check box from the rows shown. */
+    function decorateHead() {
+        const head = levelEl?.querySelector("[data-fp-head]");
+        const box = head?.querySelector("[data-fp-select-all]");
+        if (!(head instanceof HTMLElement) || !(box instanceof HTMLButtonElement)) {
             return;
         }
-        selectAllBtn.hidden = false;
-        const visible = visibleFolderPaths();
-        const allVisibleSelected = visible.length > 0 && visible.every((path) => selected.has(path));
-        selectAllBtn.textContent = allVisibleSelected ? "Deselect All" : "Select All";
+        const state = shownRowsState();
+        head.classList.toggle("is-selected", state === "checked");
+        head.classList.toggle("is-partial", state === "partial");
+        box.setAttribute("aria-pressed", state === "checked" ? "true" : state === "partial" ? "mixed" : "false");
+        const noun = currentPlace.level === "libraries" ? "library" : "folder";
+        box.setAttribute("aria-label", `${state === "checked" ? "Clear" : "Select"} every ${noun} in this list`);
+        box.disabled = visibleFolderPaths().length === 0;
     }
 
     function updateFooter() {
@@ -487,7 +511,6 @@ export function createFolderPicker(config) {
         if (hiddenInput) {
             hiddenInput.value = Array.from(selected).join(",");
         }
-        updateSelectAllButton();
         if (selectCurrentBtn) {
             selectCurrentBtn.hidden = !canSelectCurrent;
             selectCurrentBtn.disabled = currentParentPath === "";
@@ -652,6 +675,11 @@ export function createFolderPicker(config) {
             return;
         }
 
+        if (isMulti && target.closest("[data-fp-select-all]")) {
+            toggleSelectAllVisible();
+            return;
+        }
+
         const libraryRow = target.closest("[data-fp-library]");
         if (libraryRow instanceof HTMLElement) {
             if (target.closest("[data-fp-checkbox]")) {
@@ -682,9 +710,6 @@ export function createFolderPicker(config) {
 
     if (levelEl) {
         levelEl.addEventListener("click", onLevelClick);
-    }
-    if (selectAllBtn && isMulti) {
-        selectAllBtn.addEventListener("click", toggleSelectAllVisible);
     }
     if (clearBtn && isMulti) {
         clearBtn.addEventListener("click", clearSelection);
@@ -727,9 +752,6 @@ export function createFolderPicker(config) {
             destroyed = true;
             if (levelEl) {
                 levelEl.removeEventListener("click", onLevelClick);
-            }
-            if (selectAllBtn) {
-                selectAllBtn.removeEventListener("click", toggleSelectAllVisible);
             }
             if (clearBtn) {
                 clearBtn.removeEventListener("click", clearSelection);

@@ -93,6 +93,8 @@ window.appState = {
     selectedRowIds: new Set(),
     selectedFolderPaths: new Set(),
     selectedFileIdToPath: new Map(),
+    folderCoverage: new Map(),
+    folderCoverageKey: '',
     selectAllMatching: false,
     selectMode: false,
     lastCheckedRowId: null,
