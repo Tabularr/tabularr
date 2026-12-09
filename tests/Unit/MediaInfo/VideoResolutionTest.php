@@ -240,11 +240,7 @@ final class VideoResolutionTest extends TestCase
             $width = $row['w'] === null ? null : Cast::toInt($row['w']);
             $height = $row['h'] === null ? null : Cast::toInt($row['h']);
             $fps = Cast::toFloatOrNull($row['fps']);
-            try {
-                $php = VideoResolution::label($width, $height, $fps);
-            } catch (\Throwable $error) {
-                $php = $error::class;
-            }
+            $php = VideoResolution::label($width, $height, $fps);
             if ($php !== $row['label']) {
                 $wrong[] = sprintf('%sx%s at %s: PHP %s, SQL %s', $width ?? 'null', $height ?? 'null', $fps ?? 'null', $php ?? 'null', Cast::toStringOrNull($row['label']) ?? 'null');
             }

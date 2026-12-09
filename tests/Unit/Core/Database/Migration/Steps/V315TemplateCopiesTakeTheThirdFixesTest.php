@@ -153,8 +153,10 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
     public function testAChangedCopyARenamedCopyAndAPersonsOwnPresetStay(): void
     {
         $marks = self::atV314()['style/yes-and-no-marks'];
-        $changed = $marks['config'];
-        $changed['styles'][0]['decoration']['iconColor'] = 'style-purple';
+        $changed = Cast::toStringKeyedArray($marks['config']);
+        $styles = array_map(Cast::toStringKeyedArray(...), Cast::toList($changed['styles']));
+        $styles[0]['decoration'] = ['iconColor' => 'style-purple'] + Cast::toStringKeyedArray($styles[0]['decoration']);
+        $changed['styles'] = $styles;
         $basics = self::atV314()['column/file-basics'];
         $this->import([
             ['type' => 'style', 'name' => 'Yes and No Marks', 'config' => $changed, 'description' => $marks['description']],
