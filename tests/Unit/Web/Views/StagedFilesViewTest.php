@@ -141,24 +141,7 @@ final class StagedFilesViewTest extends TestCase
         foreach (['p1.mkv', 'p2.mkv', 's1.srt', 's2.srt', 'v1.sup', 'v2.sup'] as $temp) {
             file_put_contents($season . '/.tmp/' . $temp, $temp);
         }
-        $split = static fn(int $id, array $subtitles): StagedOutput => new StagedOutput(
-            id: $id,
-            jobId: 12,
-            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
-            mediaFileId: 40 + $id,
-            sourcePath: $season . '/Show S01E01-E02.mkv',
-            sourceSize: 2000,
-            sourceMtime: 1,
-            files: [
-                new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
-                new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
-                ...$subtitles,
-                new StagedFile($season . '/Show S01E01-E02.mkv', '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
-            ],
-            bytes: 1990,
-            stagedAt: '2026-09-24 10:00:00',
-        );
-        $html = $this->render([$split(7, [
+        $html = $this->render([$this->split($season, 7, [
             new StagedFile($season . '/.tmp/s1.srt', $season . '/Show S01E01.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Show S01E01-E02.en.srt'),
             new StagedFile($season . '/.tmp/s2.srt', $season . '/Show S01E02.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Show S01E01-E02.en.srt'),
             new StagedFile($season . '/.tmp/v1.sup', $season . '/Subs/Show S01E01/3_English.sup', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Subs/Show S01E01-E02/3_English.sup'),
@@ -189,9 +172,36 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('aria-label="Copy the full path of Show S01E01.en.srt"', $outputs);
         self::assertStringNotContainsString('.tmp/', $outputs, 'a temp path never reaches the page');
 
-        $bare = $this->panel($this->render([$split(8, [])]), 'outputs');
+        $bare = $this->panel($this->render([$this->split($season, 8, [])]), 'outputs');
         self::assertStringNotContainsString('sf-out-row--subtitle', $bare, 'a split with no subtitle file shows no subtitle line');
         self::assertStringNotContainsString('goes to the trash with the original', $bare);
+    }
+
+    /**
+     * A staged split of "Show S01E01-E02.mkv" into two parts, with `$subtitles` between the
+     * parts and the original's archive entry, as the task stages them.
+     *
+     * @param list<StagedFile> $subtitles
+     */
+    private function split(string $season, int $id, array $subtitles): StagedOutput
+    {
+        return new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40 + $id,
+            sourcePath: $season . '/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                ...$subtitles,
+                new StagedFile($season . '/Show S01E01-E02.mkv', '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            ],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        );
     }
 
     /** The markup of a row's panel, from its opening to the next panel or row. */

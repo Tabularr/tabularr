@@ -381,6 +381,8 @@ final class StagedFilesPresenter
      */
     private static function withPartSubtitles(array $outputs, array $subtitles): array
     {
+        $claimed = [];
+        $unclaimed = [];
         foreach ($subtitles as $subtitle) {
             $path = PathNormalizer::toUnix($subtitle['path']);
             $owner = null;
@@ -403,10 +405,10 @@ final class StagedFilesPresenter
                 }
             }
             if ($owner === null) {
-                $outputs[] = $subtitle;
+                $unclaimed[] = $subtitle;
                 continue;
             }
-            $outputs[$owner]['subtitles'][] = [
+            $claimed[$owner][] = [
                 // The path from the part's folder takes the separator the full path shows.
                 'name'    => str_contains($subtitle['path'], '\\') ? str_replace('/', '\\', $label) : $label,
                 'path'    => $subtitle['path'],
@@ -414,8 +416,13 @@ final class StagedFilesPresenter
                 'missing' => $subtitle['missing'],
             ];
         }
+        $listed = [];
+        foreach ($outputs as $at => $output) {
+            $output['subtitles'] = $claimed[$at] ?? [];
+            $listed[] = $output;
+        }
 
-        return $outputs;
+        return [...$listed, ...$unclaimed];
     }
 
     /**
