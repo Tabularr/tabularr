@@ -112,6 +112,77 @@ final class CueTextTransformerTest extends TestCase
         $this->assertSame('♪ La la', $this->transform('♪♪ La la'));
     }
 
+    /**
+     * A bracket or a parenthesis typed again just before its closing one is the typo, and not a
+     * pair around nothing, so the stray opening one goes and the closing one stays, as in cue 407
+     * of the Last Hit subtitle the owner fixed. Its mirror, a stray closing one typed just after
+     * the opening one, goes the same way, and a pair around nothing that nothing else needs goes
+     * whole.
+     */
+    #[DataProvider('emptyPairs')]
+    public function testAPairAroundNothingNeverTakesTheClosingBracketTheSourceNeeds(string $input, string $expected): void
+    {
+        self::assertSame($expected, $this->transform($input));
+        self::assertSame($expected, $this->repairOnly($input), 'Repair Text Errors alone does the same.');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function emptyPairs(): iterable
+    {
+        yield 'a stray opening bracket before the closing one' => ['[tense orchestral music[]', '[tense orchestral music]'];
+        yield 'a stray opening parenthesis before the closing one' => ['(laughing()', '(laughing)'];
+        yield 'a stray opening bracket after a space' => ['[door creaks []', '[door creaks]'];
+        yield 'a stray bracket on the second line of a cue' => ["[tense\nmusic[]", "[tense\nmusic]"];
+        yield 'a stray closing bracket after the opening one' => ['[]tense orchestral music]', '[tense orchestral music]'];
+        yield 'a pair around nothing between words' => ['Hello [] there', 'Hello there'];
+        yield 'a pair around nothing after a closed pair' => ['[music] () Hello', '[music] Hello'];
+    }
+
+    /**
+     * No rule leaves a bracket or a parenthesis open that the source closed: a doubled closing
+     * parenthesis that closes two parentheses stays, and a doubled bracket around one word still
+     * becomes one.
+     */
+    #[DataProvider('nestedBrackets')]
+    public function testNoRuleLeavesABracketOpenThatTheSourceClosed(string $input, string $expected): void
+    {
+        self::assertSame($expected, $this->transform($input));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function nestedBrackets(): iterable
+    {
+        yield 'nested parentheses' => ['(sighs (quietly))', '(sighs (quietly))'];
+        yield 'nested brackets' => ['[music [faint]]', '[music [faint]]'];
+        yield 'a doubled pair of brackets' => ['[[music]]', '[music]'];
+        yield 'a doubled opening bracket' => ['[[music]', '[music]'];
+        yield 'a doubled closing parenthesis' => ['(music))', '(music)'];
+    }
+
+    /**
+     * A closing note and the opening note of the next song stay two notes, so the cue keeps a note
+     * at each end of both songs, and a note typed twice at the start or the end of a song is one.
+     */
+    #[DataProvider('noteRuns')]
+    public function testANoteThatClosesASongAndOneThatOpensTheNextStayTwo(string $input, string $expected): void
+    {
+        self::assertSame($expected, $this->transform($input));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function noteRuns(): iterable
+    {
+        yield 'two songs with a space between' => ['♪ First song ♪ ♪ Second song ♪', '♪ First song ♪ ♪ Second song ♪'];
+        yield 'two songs written together' => ['♪ First song ♪♪ Second song ♪', '♪ First song ♪ ♪ Second song ♪'];
+        yield 'a note typed twice at the end' => ['♪ La la ♪♪', '♪ La la ♪'];
+        yield 'a note typed twice at the start of the second line' => ["♪ La la ♪\n♪♪ Da da ♪", "♪ La la ♪\n♪ Da da ♪"];
+    }
+
+    private function repairOnly(string $text): string
+    {
+        return $this->transformer->transform($this->line, $text, new SubFixerOptions(['restyle-text' => 0]));
+    }
+
     public function testCollapsesOverlongEllipsis(): void
     {
         $this->assertSame('Wait...', $this->transform('Wait.....'));

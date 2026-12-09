@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Web\Presenters\NewSubtitleAlert;
+use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitleRowText;
 use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Services\SubtitleManager\SubtitleAction;
@@ -69,6 +70,9 @@ readonly class NewSubtitleStrip
      *
      * `walk` is the rows of the dialog's walk, which Checked and Ignore send, `left` how many of
      * them still wait, and `total` how many it holds, which the count beside Checked shows.
+     * `walkAlerts` names, for each row of the walk that waits and has an alert a step fixes, those
+     * steps with the labels of the alerts each answers, so the dialog marks in its bar the steps
+     * that fix an alert of any subtitle it has selected, and not only of the one it previews.
      * `missing` is how many subtitles of the selection Review was pressed on the dialog could not
      * show, because its tree does not hold them, which the strip says and Checked and Ignore send on.
      *
@@ -76,13 +80,24 @@ readonly class NewSubtitleStrip
      * @param bool $readMissing Whether to read the facts of a subtitle nothing has read yet.
      * @param list<int> $walk The rows of the dialog's walk, or none when Review did not open it.
      * @param int $missing How many subtitles of the selection Review was pressed on the dialog could not show.
-     * @return array{newSubtitleId: int, alerts: list<NewSubtitleAlert>, steps: list<string>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk: list<int>, left: int, total: int, missing: int}|null
+     * @return array{newSubtitleId: int, alerts: list<NewSubtitleAlert>, steps: list<string>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk: list<int>, walkAlerts: list<array{id: int, steps: array<string, list<string>>}>, left: int, total: int, missing: int}|null
      */
     public function fields(int $newSubtitleId, string $done = '', bool $readMissing = false, array $walk = [], int $missing = 0): ?array
     {
-        $row = $this->page->rowsByIds([$newSubtitleId], $readMissing)[0] ?? null;
+        $rows = [];
+        foreach ($this->page->rowsByIds(array_values(array_unique([$newSubtitleId, ...$walk])), $readMissing) as $read) {
+            $rows[$read->listing->id] = $read;
+        }
+        $row = $rows[$newSubtitleId] ?? null;
         if ($row === null) {
             return null;
+        }
+        $walkAlerts = [];
+        foreach ($walk as $id) {
+            $steps = isset($rows[$id]) ? self::alertSteps($rows[$id]) : [];
+            if ($steps !== []) {
+                $walkAlerts[] = ['id' => $id, 'steps' => $steps];
+            }
         }
         $sync = null;
         foreach ($row->alerts->alerts as $alert) {
@@ -114,10 +129,36 @@ readonly class NewSubtitleStrip
             'request' => $row->requestLine(),
             'refusal' => $row->refusal,
             'walk' => $walk,
+            'walkAlerts' => $walkAlerts,
             'left' => count($this->page->waitingAmong($walk === [] ? [$newSubtitleId] : $walk)),
             'total' => max(1, count($walk)),
             'missing' => max(0, $missing),
         ];
+    }
+
+    /**
+     * Each step of Edit Subtitles that fixes an alert of a row that waits, by its action's value,
+     * with the labels of the alerts it answers that the strip shows, which are none for the alert
+     * of why the row waits again. A row that does not wait has none.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function alertSteps(NewSubtitlePageRow $row): array
+    {
+        if ($row->status !== NewSubtitlesView::Waiting) {
+            return [];
+        }
+        $steps = [];
+        foreach ($row->alerts->steps() as $step) {
+            $steps[$step->value] = [];
+        }
+        foreach ($row->alerts->asking() as $alert) {
+            if ($alert->step !== null && isset($steps[$alert->step->value]) && !in_array($alert->label, $steps[$alert->step->value], true)) {
+                $steps[$alert->step->value][] = $alert->label;
+            }
+        }
+
+        return $steps;
     }
 
     /**

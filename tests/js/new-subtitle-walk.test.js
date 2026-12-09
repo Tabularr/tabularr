@@ -1,6 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-vi.mock("app/subtitle-tree", () => ({managerRoot: () => document.getElementById("subtitle-manager"), showSource: vi.fn()}));
+vi.mock("app/subtitle-tree", () => ({
+    managerRoot: () => document.getElementById("subtitle-manager"),
+    showSource: vi.fn(),
+    selectedRows: () => Array.from(document.querySelectorAll('.sm-row-track[aria-checked="true"]')),
+}));
 
 const {ALERT_STEP_CLASS, WALK_EVENT, followElsewhere, followWalk, labelCheckedRows, markAlertSteps, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
 const {showSource} = await import("app/subtitle-tree");
@@ -216,5 +220,46 @@ describe("the steps that fix the alerts", () => {
         document.getElementById("new-subtitles-strip")?.remove();
         markAlertSteps();
         expect(marked()).toEqual([]);
+    });
+
+    /**
+     * The bar of a Review of a selection: three subtitles in the tree, the walk through them in the
+     * footer, and a strip that previews the first and names the steps of every subtitle that waits.
+     *
+     * @param {string[]} selected the tree rows that are checked
+     */
+    function selectionBar(selected) {
+        bar("fix");
+        const root = /** @type {HTMLElement} */ (document.getElementById("subtitle-manager"));
+        root.insertAdjacentHTML("beforeend", ["a", "b", "c"].map((source) => `<div class="sm-row-track" data-source="${source}" aria-checked="${selected.includes(source)}"></div>`).join("")
+            + `<div hidden data-new-subtitle-walk='${JSON.stringify({steps: [7, 8, 9], sources: {7: "a", 8: "b", 9: "c"}, checked: []})}'></div>`);
+        document.getElementById("new-subtitles-strip")?.setAttribute("data-walk-alerts", JSON.stringify([
+            {id: 7, steps: {fix: ["Text errors"]}},
+            {id: 8, steps: {clean: ["Ads found"], fix: ["Long lines", "Text errors"], sync: []}},
+            {id: 9, steps: {name: ["No language"]}},
+        ]));
+    }
+
+    it("marks the steps that fix an alert of every selected subtitle, not only of the one the preview shows", () => {
+        selectionBar(["a", "b"]);
+
+        markAlertSteps();
+
+        expect(marked()).toEqual(["Clean", "Fix", "More", "Basic Sync"]);
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("data-tooltip")).toBe("This step answers the alerts Text errors and Long lines in 2 of the selected subtitles.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="clean"]')?.getAttribute("data-tooltip")).toBe("This step answers the alert Ads found.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="sync"]')?.getAttribute("data-tooltip")).toBe("This step answers an alert of the selected subtitle.");
+    });
+
+    it("follows the selection when the person changes it", () => {
+        selectionBar(["a", "b"]);
+        markAlertSteps();
+        document.querySelector('.sm-row-track[data-source="b"]')?.setAttribute("aria-checked", "false");
+        const rows = Array.from(document.querySelectorAll('.sm-row-track[aria-checked="true"]'));
+
+        document.getElementById("subtitle-manager")?.dispatchEvent(new CustomEvent("subtitles:selection", {detail: {rows, hidden: 0}}));
+
+        expect(marked()).toEqual(["Fix"]);
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("data-tooltip")).toBe("This step answers the alert Text errors.\nSelect subtitles first");
     });
 });

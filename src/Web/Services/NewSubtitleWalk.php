@@ -18,6 +18,9 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
  * order, and goes on in the tree's order, back round to the steps before the start, so Checked
  * moves on to the next subtitle that still waits and closes the dialog only when none is left.
  *
+ * The dialog selects the subtitles Review named and only those, and the walk moves the preview, not
+ * the selection, because the selection is the person's.
+ *
  * A subtitle of the tree whose row is checked is not a step, because nothing is left to do for it,
  * and it is listed among the checked rows, whose tree rows the dialog labels Checked.
  *
@@ -107,6 +110,29 @@ final readonly class NewSubtitleWalk
     public function start(): int
     {
         return $this->ids[0] ?? 0;
+    }
+
+    /**
+     * The tree rows of the subtitles Review named, which the dialog opens with selected, so a step
+     * acts on every one of them and on none of their videos' other subtitles: each row of a
+     * Review of a selection, or the one row of a row's own Review. The start comes first, which
+     * the preview opens on, and the rest follow in the order the page lists them. A named row the
+     * tree does not hold, or one that is ignored, has no tree row and is left out.
+     *
+     * @param list<int> $asked The rows Review was pressed on, in the order the page lists them.
+     * @return list<string>
+     */
+    public function selectedSources(array $asked): array
+    {
+        $selected = [];
+        foreach ([$this->start(), ...$asked] as $id) {
+            $source = $this->sources[$id] ?? '';
+            if ($source !== '' && !in_array($source, $selected, true)) {
+                $selected[] = $source;
+            }
+        }
+
+        return $selected;
     }
 
     /** The tree row of the start, or empty when the tree does not hold it. */
