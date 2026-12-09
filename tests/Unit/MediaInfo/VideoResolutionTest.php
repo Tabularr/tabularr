@@ -189,6 +189,63 @@ final class VideoResolutionTest extends TestCase
         self::assertSame('480p', VideoResolution::ofRecord($mimeCover));
 
         self::assertNull(VideoResolution::ofRecord(new MediaInfoRecord()));
-        self::assertNull(VideoResolution::ofRecord(new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'MJPEG', width: 600, height: 800)])));
+        self::assertNull(VideoResolution::ofRecord(new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'MJPEG', width: 600, height: 800, frameCount: 1)])));
+    }
+
+    /**
+     * The SQL form gives the PHP form's label for the sizes the grid leaves out: odd widths and
+     * heights, each size turned on its side as a rotated frame is stored, one side missing or zero,
+     * negative sides, sides far past any picture up to the largest whole number, and frame rates
+     * either side of the rounding that tells PAL from NTSC.
+     */
+    public function testTheSqlFormGivesThePhpFormsLabelForOddHugeAndOneSidedSizes(): void
+    {
+        $sizes = [];
+        mt_srand(480);
+        for ($i = 0; $i < 20_000; $i++) {
+            $width = 2 * mt_rand(0, 4500) + 1;
+            $height = 2 * mt_rand(0, 2500) + 1;
+            $sizes[] = [$width, $height];
+            $sizes[] = [$height, $width];
+        }
+        foreach ([100_000, 1 << 31, 1 << 40, 1 << 59, PHP_INT_MAX] as $huge) {
+            foreach ([[$huge, 1080], [1080, $huge], [$huge, 0], [0, $huge], [$huge, null], [-5, $huge], [$huge, $huge]] as $size) {
+                $sizes[] = $size;
+            }
+        }
+        foreach ([[-1, -1], [-1920, 1080], [1920, -1080], [0, 0], [null, 0], [1, 1], [1, null]] as $size) {
+            $sizes[] = $size;
+        }
+
+        $db = new SQLite3(':memory:');
+        $db->exec('CREATE TABLE t (w INTEGER, h INTEGER, fps REAL)');
+        $db->exec('BEGIN');
+        $insert = $db->prepare('INSERT INTO t (w, h, fps) VALUES (:w, :h, :fps)');
+        self::assertNotFalse($insert);
+        foreach ($sizes as [$width, $height]) {
+            foreach ([null, 24.5, 24.499999, 25.0, 49.5, 50.4999, 50.5, 29.97] as $fps) {
+                $insert->bindValue(':w', $width, $width === null ? SQLITE3_NULL : SQLITE3_INTEGER);
+                $insert->bindValue(':h', $height, $height === null ? SQLITE3_NULL : SQLITE3_INTEGER);
+                $insert->bindValue(':fps', $fps, $fps === null ? SQLITE3_NULL : SQLITE3_FLOAT);
+                $insert->execute();
+                $insert->reset();
+            }
+        }
+        $db->exec('COMMIT');
+
+        $rows = $db->query('SELECT w, h, fps, ' . VideoResolution::labelSql('w', 'h', 'fps') . ' AS label FROM t');
+        self::assertNotFalse($rows);
+        $wrong = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $width = $row['w'] === null ? null : Cast::toInt($row['w']);
+            $height = $row['h'] === null ? null : Cast::toInt($row['h']);
+            $fps = Cast::toFloatOrNull($row['fps']);
+            $php = VideoResolution::label($width, $height, $fps);
+            if ($php !== $row['label']) {
+                $wrong[] = sprintf('%sx%s at %s: PHP %s, SQL %s', $width ?? 'null', $height ?? 'null', $fps ?? 'null', $php ?? 'null', Cast::toStringOrNull($row['label']) ?? 'null');
+            }
+        }
+        self::assertSame([], array_slice($wrong, 0, 20));
+        self::assertSame('8K', VideoResolution::label(PHP_INT_MAX, PHP_INT_MAX));
     }
 }

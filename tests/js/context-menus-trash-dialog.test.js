@@ -1,6 +1,6 @@
 /**
- * The Delete dialog's part in context-menus.js: the GET that opens it, the focus and busy
- * button in the anchor, and the status line its launch event writes.
+ * The Delete dialog's part in context-menus.js: the GET that opens it, the focus it leaves on
+ * the dialog, the busy button in the anchor, and the status line its launch event writes.
  *
  * The payloads below have the shape SelectionTrashController::submit() fires as
  * `ctx:selectionTrashed`, which tests/Unit/Web/Controllers/SelectionTrashControllerTest.php
@@ -119,17 +119,28 @@ describe('the Delete dialog in the anchor', () => {
 
     const settle = () => document.getElementById('ctx-dialog-anchor').dispatchEvent(new CustomEvent('htmx:afterSettle', {bubbles: true}));
 
-    it('takes the focus to the button the dialog commits with', () => {
+    // modal-focus.js focusInto() gives an opening dialog the focus, on the dialog itself, so
+    // Enter or Space trashes nothing until a person chooses a button.
+    const focusDialog = () => {
+        const dialog = /** @type {HTMLElement} */ (document.querySelector('[role="dialog"]'));
+        dialog.setAttribute('tabindex', '-1');
+        dialog.focus();
+        return dialog;
+    };
+
+    it('keeps the focus on the dialog, never on the button it commits with', () => {
+        const dialog = focusDialog();
         settle();
 
-        expect(document.activeElement?.textContent).toBe('Delete Title');
+        expect(document.activeElement).toBe(dialog);
     });
 
-    it('takes the focus to Cancel while every commit waits', () => {
+    it('keeps the focus on the dialog while every commit waits, rather than on Cancel', () => {
         /** @type {HTMLButtonElement} */ (document.querySelector('[data-trash-titles-submit]')).disabled = true;
+        const dialog = focusDialog();
         settle();
 
-        expect(document.activeElement?.textContent).toBe('Cancel');
+        expect(document.activeElement).toBe(dialog);
     });
 
     it('shows the clicked button busy, not a hidden one of another mode', () => {

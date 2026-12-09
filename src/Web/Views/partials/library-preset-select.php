@@ -56,6 +56,7 @@ $comboConfig = [
         'className'     => 'combobox--flat combobox--viewport-menu',
         'icon'          => Icon::LibraryPreset->classes(),
         'title'         => 'Libraries',
+        'ariaLabel'     => 'Libraries',
         'multiSelect'   => $multipleLibrarySelection,
         'checkmark'     => true,
         'closeOnSelect' => !$multipleLibrarySelection,

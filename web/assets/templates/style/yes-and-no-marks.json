@@ -428,7 +428,7 @@
         ],
         "decoration": {
           "icon": "fa-check",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -450,7 +450,7 @@
         ],
         "decoration": {
           "icon": "fa-xmark",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -472,7 +472,7 @@
         ],
         "decoration": {
           "icon": "fa-check",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -494,7 +494,7 @@
         ],
         "decoration": {
           "icon": "fa-xmark",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true

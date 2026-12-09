@@ -834,6 +834,13 @@ rows shown as membership in those tables, or as an inline subquery of the same f
 statement that runs without them. `MediaTableIndexHints` decides from the membership's size
 whether a page walks the sort index.
 
+A dialog that asks which selected files the table shows, such as Delete, Move, or Copy, runs the
+inline form, and `MediaTableQueryBuilder::buildSelectionQuery()` gives it the selection's files as
+a scope, so the subquery asks only about the folders and titles that hold them rather than reading
+every file the filter matches, which took about 2 seconds a question on a library of 700,000 files.
+Each of those dialogs asks once for everything it lists. `SelectionAlsoShowPlanTest` holds the
+statement to seeks.
+
 ### Kept match sets
 
 Up to `SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS`, 4, match sets are stored in
