@@ -427,7 +427,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -449,7 +449,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -471,7 +471,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -493,7 +493,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true

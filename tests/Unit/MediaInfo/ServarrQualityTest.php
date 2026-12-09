@@ -148,4 +148,16 @@ final class ServarrQualityTest extends TestCase
         self::assertNull(ServarrQuality::nameIn('Show.S01E01.DVD.x264-GROUP'));
         self::assertNull(ServarrQuality::nameIn('Show - S01E01 [1080p]'));
     }
+
+    /**
+     * A quality name with no resolution is spelled as Sonarr and Radarr spell it, so a file named
+     * `[DVD]` is given DVD and never the first name of their lists.
+     */
+    public function testAQualityNameWithNoResolutionKeepsItsOwnName(): void
+    {
+        foreach (['DVD', 'DVD-R', 'Raw-HD', 'BR-DISK', 'CAM', 'TELESYNC', 'TELECINE', 'WORKPRINT', 'DVDSCR', 'REGIONAL', 'SDTV'] as $name) {
+            self::assertSame($name, ServarrQuality::nameIn('Show - S01E01 [' . $name . ']'), $name);
+            self::assertSame($name, ServarrQuality::nameIn('Show - S01E01 [' . strtolower($name) . ' Proper]'), strtolower($name));
+        }
+    }
 }

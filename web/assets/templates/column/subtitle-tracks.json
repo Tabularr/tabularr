@@ -23,7 +23,7 @@
     },
     {
       "key": "general.text_count",
-      "label": "#",
+      "label": "Subtitle Tracks",
       "width": "auto",
       "format": "auto",
       "pinned": false,

@@ -67,6 +67,27 @@ final class SelectionFolderCoverageTest extends TestCase
         self::assertSame([6], $answer['ids']);
     }
 
+    /**
+     * A dialog asks the table once about more than the selection, the folders its files are in
+     * included, and hands the answer over, so the coverage asks nothing and keeps only the files
+     * that are checked or under a checked folder.
+     */
+    public function testAnAnswerAboutMoreThanTheSelectionKeepsOnlyTheSelectionsFiles(): void
+    {
+        $table = $this->createMock(MediaTableService::class);
+        $table->expects(self::never())->method('fetchTaskSelection');
+        $coverage = new SelectionFolderCoverage($table, $this->scope());
+        $answer = ['narrows' => true, 'ids' => [2, 3, 6, 7]];
+
+        $files = $coverage->cover(new Request('POST', '/x'), [1, 2], [], $answer)->getValue();
+        $folders = $coverage->cover(new Request('POST', '/x'), [6], ['/tv/Frasier/Season 09'], $answer)->getValue();
+
+        self::assertSame([2], $files['ids']);
+        self::assertSame([2, 3, 6], $folders['ids'], 'Season 09 holds a hidden video, so it stands for its shown subtitles.');
+        self::assertSame([], $folders['folders']);
+        self::assertSame([6, 7], $coverage->shownUnder($answer['ids'], ['/movies/Eesha (2025)'])->getValue());
+    }
+
     /** While nothing narrows the table, every folder stands whole and nothing is read. */
     public function testEveryFolderStandsWholeWhileNothingNarrowsTheTable(): void
     {
@@ -97,6 +118,13 @@ final class SelectionFolderCoverageTest extends TestCase
     {
         $table = $this->createStub(MediaTableService::class);
         $table->method('fetchTaskSelection')->willReturn(Result::successWithArray(['narrows' => $narrows, 'ids' => $shown]));
+
+        return new SelectionFolderCoverage($table, $this->scope());
+    }
+
+    /** The live files of {@see self::LIVE}, streamed by folder. */
+    private function scope(): MediaFileScopeRepository
+    {
         $scope = $this->createStub(MediaFileScopeRepository::class);
         $scope->method('streamLiveFilesByFolderPaths')->willReturnCallback(
             static function (array $folders, callable $onFile): bool {
@@ -112,6 +140,6 @@ final class SelectionFolderCoverageTest extends TestCase
             },
         );
 
-        return new SelectionFolderCoverage($table, $scope);
+        return $scope;
     }
 }
