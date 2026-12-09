@@ -115,7 +115,7 @@ final class CueTextTransformerTest extends TestCase
     /**
      * A bracket or a parenthesis typed again just before its closing one is the typo, and not a
      * pair around nothing, so the stray opening one goes and the closing one stays, as in cue 407
-     * of the Last Hit subtitle the owner fixed. Its mirror, a stray closing one typed just after
+     * of the Last Hit subtitle a user fixed. Its mirror, a stray closing one typed just after
      * the opening one, goes the same way, and a pair around nothing that nothing else needs goes
      * whole.
      */

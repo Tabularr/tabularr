@@ -84,13 +84,17 @@ readonly class NewSubtitleStrip
      */
     public function fields(int $newSubtitleId, string $done = '', bool $readMissing = false, array $walk = [], int $missing = 0): ?array
     {
-        $rows = [];
-        foreach ($this->page->rowsByIds(array_values(array_unique([$newSubtitleId, ...$walk])), $readMissing) as $read) {
-            $rows[$read->listing->id] = $read;
-        }
-        $row = $rows[$newSubtitleId] ?? null;
+        $row = $this->page->rowsByIds([$newSubtitleId], $readMissing)[0] ?? null;
         if ($row === null) {
             return null;
+        }
+        // The other rows of the walk are read from the facts already known, because reading the
+        // missing ones would read every video's tracks each time the strip is drawn. A row whose
+        // facts are not read yet has no alert a step fixes until they are.
+        $others = array_values(array_diff($walk, [$newSubtitleId]));
+        $rows = [$newSubtitleId => $row];
+        foreach ($others === [] ? [] : $this->page->rowsByIds($others) as $read) {
+            $rows[$read->listing->id] = $read;
         }
         $walkAlerts = [];
         foreach ($walk as $id) {

@@ -31,21 +31,22 @@ final class NewSubtitleStripTest extends TestCase
     public function testAStripOfAWalkNamesTheAlertStepsOfEverySubtitleOfTheWalkThatWaits(): void
     {
         $asked = [];
+        $rows = [
+            7 => self::row(7, NewSubtitleReason::New),
+            8 => self::row(8, NewSubtitleReason::VideoChanged),
+            9 => self::row(9, NewSubtitleReason::VideoChanged, NewSubtitlesView::Checked),
+        ];
         $page = self::createStub(NewSubtitlesPage::class);
-        $page->method('rowsByIds')->willReturnCallback(static function (array $ids) use (&$asked): array {
-            $asked = $ids;
+        $page->method('rowsByIds')->willReturnCallback(static function (array $ids, bool $readMissing = false) use (&$asked, $rows): array {
+            $asked[] = [$ids, $readMissing];
 
-            return [
-                self::row(7, NewSubtitleReason::New),
-                self::row(8, NewSubtitleReason::VideoChanged),
-                self::row(9, NewSubtitleReason::VideoChanged, NewSubtitlesView::Checked),
-            ];
+            return array_values(array_filter($rows, static fn(NewSubtitlePageRow $row): bool => in_array($row->listing->id, $ids, true)));
         });
         $page->method('waitingAmong')->willReturn([7, 8]);
 
-        $fields = (new NewSubtitleStrip($page, self::createStub(ViewRenderer::class)))->fields(7, walk: [7, 8, 9]);
+        $fields = (new NewSubtitleStrip($page, self::createStub(ViewRenderer::class)))->fields(7, readMissing: true, walk: [7, 8, 9]);
 
-        self::assertSame([7, 8, 9], $asked, 'One read gets the strip\'s row and every row of the walk.');
+        self::assertSame([[[7], true], [[8, 9], false]], $asked, 'Only the strip\'s own row reads the facts nothing has read, and the rest of the walk comes from the facts already known, because reading them would read every video\'s tracks on each drawing of the strip.');
         self::assertNotNull($fields);
         self::assertSame([], $fields['steps'], 'The strip\'s own row has no alert a step fixes.');
         self::assertSame([['id' => 8, 'steps' => ['sync' => []]]], $fields['walkAlerts'], 'The row whose video changed is answered by Basic Sync, whose alert the strip writes as its sentence and not as a label.');

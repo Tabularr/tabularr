@@ -391,7 +391,7 @@ final class FixPreviewTest extends TestCase
 
     /**
      * Repair Text Errors keeps the closing bracket of a sound description that has a stray
-     * opening bracket typed before it, as cue 407 of the Last Hit subtitle the owner fixed had,
+     * opening bracket typed before it, as cue 407 of the Last Hit subtitle a user fixed had,
      * and takes the stray bracket away, under the defaults where Restyle Punctuation and Capitals
      * is off and nothing balances a bracket afterwards.
      */
