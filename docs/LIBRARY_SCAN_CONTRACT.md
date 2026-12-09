@@ -2217,10 +2217,15 @@ only the titles it names outside those libraries:
   carries no stamp, is answered by the walk and is not read again. It counts among the titles the
   run read. A change with no stamp comes from Jellyfin or Emby, whose cursor moves no further than
   the server's clock at the read's first page, which came before the walk, so a change saved
-  after it is listed again by the next read. Such a change is not counted as seen, because nothing
-  tells whether the server saved it before the walk passed the item or after, and Jellyfin keys a
-  change by the item's etag, which a save changes, so the next read lists the same key. Counted as
-  seen, it was passed over by every later read until the server saved the item once more.
+  after it is listed again by the next read. Jellyfin and Emby key a change by the item's ID and
+  etag, which every save of the item changes, so a walk that serves the run asks for each item's
+  etag and keeps that key in `MediaServerSyncStats::readKeys()`. A change with no stamp is counted
+  as seen when the walk kept its key, because the walk read the item as the change names it, and is
+  otherwise not counted as seen, because the server saved the item after the walk passed it, or the
+  walk kept no key for it, and the next read lists that key again. Counted as seen, such a change
+  was passed over by every later read until the server saved the item once more. A run keeps at
+  most `MediaServerReadKeys::LIMIT` keys, about 20 MB, and a key past it leaves its change to the
+  next run.
 - A title in a walked library with a change stamped in that moment's second or after it is left
   to the next read, because a stamp counts whole seconds, so a change in that second may have
   been saved after the walk began and after the walk passed the item. Its later changes are not taken in, and the
@@ -4393,7 +4398,8 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAFloodOfChangesInOneLibraryIsWalkedOnceAndTheCursorMovesPastIt` | nine parts of 1,000 changed titles in one library walk it once, the later parts read only a title in another library, and the cursor moves past the flood |
 | `RecentChangesSyncTest::testAChangeAfterTheWalkBeganIsLeftToTheNextRunWithTheCursorAtTheWalk` | a title changed after the walk began is not read, the cursor stops at the walk's moment, and the next run reads it |
 | `RecentChangesSyncTest::testTheWalksMomentOutlivesARunThatStopsBeforeTheReadFinishes` | a run that stops after the walk keeps its moment, so the run that finishes the read stops the cursor there |
-| `RecentChangesSyncTest::testAChangeWithNoStampThatAWalkAnsweredIsReadByTheNextRun` | a Jellyfin change a walk answered in a later part is not counted as seen, so the next run that lists it again reads it |
+| `RecentChangesSyncTest::testAChangeWithNoStampThatAWalkAnsweredIsReadByTheNextRun` | a Jellyfin change a walk answered in a later part, whose key the walk did not keep, is not counted as seen, so the next run that lists it again reads it |
+| `RecentChangesSyncTest::testAChangeWithNoStampIsSeenWhenTheWalkReadItsEtag` | a later part's change whose key the walk read counts as seen, and one the server saved after the walk passed the item is read by the next run |
 | `MediaServerSyncPipelineTest::testAPassNotesTheFoldersOfOnlyTheLibrariesWhoseWalkAnsweredEveryChange` | a pass notes a library as walked only after a walk that answered every change up to its start with no failed page |
 | `JellyfinFamilySyncServiceTest::testAFilteredWalkThatWaitsForUnsavedItemsNotesItsLibrary` | a filtered walk that leaves items Jellyfin has not saved yet to the next run notes its library |
 | `JellyfinFamilySyncServiceTest::testACheckOfEachShowNotesItsLibrary` | the check of each show after a filtered walk whose count differs notes its library |

@@ -192,9 +192,12 @@ Each file row draws its status lane in its select cell. Folder rows have none.
   file result as it is and clears a row the run never reached. The file in flight takes the
   run's own end when it completed or failed, and clears when it was canceled or only some of
   its files failed.
-- A row with a run's result draws that run's own icon in the state's colors, for `updated`,
-  `unchanged`, and `blocked`. Every other state's glyph says where the run stands. The icon is the
-  task's, which `task.progress` carries as `task_icon`.
+- A task state draws the run's own task icon in every state, from `queued` to `failed`, and the
+  state shows in the chip's fill and its hover text, as
+  [STYLE_GUIDELINES.md "Task status lane"](STYLE_GUIDELINES.md#task-status-lane) sets out. The
+  icon is the task's, which `task.progress` carries as `task_icon`. A state's own glyph is drawn
+  only while the page does not know the run's task, and for the states no task draws, `missing`,
+  `awaiting-scan`, `match`, and `stale`.
 - `blocked` is a file the task would have worked on and something stopped it, apart from one that
   needed nothing or that an option left out. Its hover text starts with "Blocked."
   `BatchItemProcessor` asks `BlockedReasons`, as
@@ -202,8 +205,14 @@ Each file row draws its status lane in its select cell. Folder rows have none.
 - The lane's hover text lists every state in that order, and `app/grid-tooltips` shows it
   beside the cell. A label grows out of the chip for 1.5 s when a run reaches the file, has done
   something there, or fails there, and when the pointer comes over the chip. It is the task's name
-  until the run has a result, and then what the run did, such as "Converted MP4 to MKV". A click on the chip opens the task log,
-  and Open Task Log under the row menu's View does the same.
+  until the run has a result, and then what the run did, such as "Converted MP4 to MKV". The hover
+  text ends with "Select to see what the task did."
+- A click on the chip opens a small card beside it, one at a time, which
+  `GET /partials/task-file-card/{jobId}?media_file_id=&lane=` draws from the run's own row in its
+  file history. `TaskFileCard` says in plain words what the run did to that file: the task, when
+  the run ended, the result with its reason, the old and new name of a renamed file, and the
+  report's tags. Open the Task Log at its foot opens the run's log, and Open Task Log under the
+  row menu's View opens it too.
 - While a filter narrows the table, a row whose `filter_match` is false is dimmed. A fetched
   row keeps the old mark when it carries none, which is what the server sends for a season or
   title field. A row that matched and comes back unmatched is marked as one that stopped

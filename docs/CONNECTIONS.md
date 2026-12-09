@@ -118,6 +118,8 @@ keys"](PACKAGING.md#the-provider-keys) covers the stamping.
 | `scopeCosts` | No | A `ConnectionScopeCosts` with a media server's measured cost of fetching one item by ID and of walking one file, which a scoped pass weighs before fetching, and the walk cost a plain scan's bar spends on a library an earlier scan left unsettled. Defaults to the slowest measured fetch, the cheapest measured walk, and the slowest measured scan walk. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-scoped-pass-fetches-known-titles-by-id-unless-a-walk-costs-less) has the measurements. |
 | `updateTaskKey` | No | The task key of a media server's Get Latest task, minted once like any task key. Defaults to `null`. Each shipped media server declares one. |
 | `syncTaskKey` | No | The task key of a media server's Get Latest from All Libraries task, minted once like any task key. Defaults to `null`. Each shipped media server declares one. |
+| `updateTaskIcon` | No | The Font Awesome glyph of a media server's or a metadata provider's Get Latest task. Defaults to `null`, which draws `fa-photo-film` for a media server and `fa-database` for a provider. A shipped type names a glyph no other task uses, as STYLE_GUIDELINES.md "Task icons" asks, and `TaskIconRuleTest` fails on one that another task has. |
+| `syncTaskIcon` | No | The Font Awesome glyph of a media server's Get Latest from All Libraries task. Defaults to `null`, which draws `fa-photo-film`. A shipped type names a glyph no other task uses, as STYLE_GUIDELINES.md "Task icons" asks, and `TaskIconRuleTest` fails on one that another task has. |
 | `autoTagRulesOnWrite` | No | Whether the app's own tag editor applies its auto tagging rules before it answers. Defaults to `true`. Lidarr declares `false`, so the tag editor warns that its rules apply at the next artist refresh. |
 | `changes` | No | A `list<ConnectionChange>`, the connection's permissions: what Tabularr can change in the service when one is on, such as Allow Writing Watch History. The dialog draws a switch for each under a heading such as Plex Permissions, off at first. Defaults to `[]`. Plex, Jellyfin, and Emby declare Allow Writing Watch History, and Plex Allow Setting Episode Orders, Allow Changing Library Agents, and Allow Locking Metadata. A task that makes a change only one type offers declares it in `connectionChange`, and only a connection of that type serves the task. |
 | `textNeedsOwnKey` | No | Whether a metadata provider's text is handed to another program, as the Tabularr Metadata Provider hands Plex what the app shows of shows and movies, only when the connection's own key fetched it. Where such a provider wins a field without that key, the field goes only as the identical value of a source that may be handed on, and otherwise it is left out. Defaults to `false`. TheTVDB declares `true`. [METADATA_PROVIDERS.md "What it answers"](METADATA_PROVIDERS.md#what-it-answers) has the rule. |
@@ -342,8 +344,10 @@ A `ConnectionChangeFeed` gives each change the service's own time for it in
 `ConnectionChange::$stamp`, or null when the service gives none, as Jellyfin and Emby do. Get
 Recent Changes from Managers and Servers reads a media server's library at most once a run, and
 the stamp is what tells a change that read answered from one the service made after the read
-began. A change with no stamp in a library the run read already is therefore not counted as seen,
-so the next run reads it again when the service lists it again, which it does for every change it
+began. A change with no stamp in a library the run read already is counted as seen only when the
+read kept the change's own key for the item, which Jellyfin and Emby build from the item's etag, so
+it names the version of the item the read saw. Any other such change is not counted as seen, so
+the next run reads it again when the service lists it again, which it does for every change it
 made after this run began reading its changes. LIBRARY_SCAN_CONTRACT.md
 [A run walks a library at most once](LIBRARY_SCAN_CONTRACT.md#a-run-walks-a-library-at-most-once)
 holds the rule.
@@ -869,6 +873,9 @@ changes, each with the reason it stays.
    described in "The ports".
 2. Write `<Name>Module` implementing `ConnectionModule`. Its `descriptors()` returns one
    descriptor per type, and its `services()` lists the classes that implement the role's ports.
+   A media server or a metadata provider names the icons of its Get Latest tasks in
+   `updateTaskIcon` and, for a media server, `syncTaskIcon`, each a glyph no other task uses,
+   because `TaskIconRuleTest` fails when two tasks share one.
 3. Implement the ports of the role from "The ports". Every type implements `ConnectionTester`,
    which `ConnectionsDefinitionsTest` checks.
 4. Add `<Name>Module::class` to `ConnectionsDefinitions::MODULES` among its role: media managers

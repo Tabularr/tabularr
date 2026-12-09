@@ -39,6 +39,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A click on a task's chip in the media table says what the task did to that file.** The
+  chip in a row's status lane opens a small card beside it, which names the task, says when the run
+  ended, and says in plain words what the run did to that file: its old and new name when the task
+  renamed it, or why the task left it, could not change it, or failed on it. The card's Open the
+  Task Log link opens the run's log, which the click opened before, and the chip's hover text ends
+  with "Select to see what the task did."
 - **UI — A filter on a year can count back from this year.** A year field, such as Release Year or
   a media server's Year, takes this year, last year, or a number of years before this one, such as
   5 years ago, in a filter, a style, and a tag rule, so a filter of recent years keeps up with the
@@ -390,6 +396,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
+  task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
+  as a failed chip already was, so a renamed file no longer shows a black icon on the bright
+  highlight color. A blocked or unchanged chip keeps a pale fill with text that is easy to read.
+  The same colors draw the chip, the label that grows out of it, and the chip on a Posters view
+  card, in the light and the dark theme, and a working chip no longer spins.
+- **UI — Each task has an icon of its own that says what it does to a file.** No two tasks share
+  an icon any more, so the chip in the media table names the task that ran, and tasks of one kind,
+  such as the rename tasks, use icons from one family. Rename from MediaInfo shows a pen and ruler
+  rather than the tag Add Release Group Tags now shows, and the chip shows the task's icon in every
+  state, waiting, working, and failed included, with the state in its color and its hover text.
+  The new icons show in the media table, the Run Task dialog, the task monitor, and the Task
+  Presets page.
 - **UI — Library Links, Metadata Compare, and Release Dates Compare show Jellyfin and Emby beside
   Plex.** Each of the three column templates shows the same Jellyfin and Emby columns beside each
   Plex column, under headers that name the server, such as Jellyfin Title and Emby Release, and
@@ -1963,6 +1982,15 @@ All notable changes to this project are documented here. The format follows
   said "All 4 libraries and 2 other folders are selected." Checking a folder now clears the checks
   inside it, the folders inside it show as checked with a box that cannot be cleared on its own,
   and the line under the list and the run name each chosen folder once.
+- **Connections — Get Recent Changes from Managers and Servers no longer reads a Jellyfin or Emby title
+  twice after a flood.** A walk of a library now notes which version of each item it read, so the next
+  run passes over a change the walk already read and reads only a title the server saved again after
+  the walk passed it. On a lab library flooded with 1,100 saved episodes, the next run named 39 and 26
+  titles where it named 149 before.
+- **UI — A menu or a calendar stops following its field once both have left the page.** Closing a
+  dialog while one of its menus or its calendar was open left the page following a field that was no
+  longer there, on every frame, until the page was reloaded.
+
 - **UI — The date popover in the filter builder stays beside its value.** The popover with the date
   field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
   and covered the value. It now moves with the value, and closes when the value scrolls out of the

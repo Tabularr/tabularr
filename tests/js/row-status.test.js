@@ -314,22 +314,22 @@ describe("applyRowStatus()", () => {
         pendingJobStatusMap.set("13", {mappedStatus: "scanning", taskKey: "x", label: "Scan & Update"});
         const row = fileRow(' data-row-status="updated" data-task-job-id="12" data-task-label="Extract Audio"');
         applyRowStatus(row, "13", "failed");
-        expect(laneTooltipText(row)).toBe("Scan & Update failed on this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Scan & Update failed on this file. Select to see what the task did.");
         expect(row.getAttribute("data-task-job-id")).toBe("13");
     });
 
     it("does not keep the last run's name for a run whose name is not known yet", () => {
         const row = fileRow(' data-row-status="updated" data-task-job-id="12" data-task-label="Extract Audio"');
         applyRowStatus(row, "13", "failed");
-        expect(laneTooltipText(row)).toBe("A task failed on this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("A task failed on this file. Select to see what the task did.");
     });
 
     it("gives back the last result when the run that took the row over has none", () => {
         const row = fileRow(' data-row-status="updated" data-task-job-id="12" data-task-label="Extract Audio"');
         applyRowStatus(row, "13", "scanning", {label: "Scan & Update"});
-        expect(laneTooltipText(row)).toBe("Scan & Update is running on this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Scan & Update is running on this file. Select to see what the task did.");
         applyRowStatus(row, "13", "idle");
-        expect(laneTooltipText(row)).toBe("Extract Audio updated this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Extract Audio updated this file. Select to see what the task did.");
         expect(row.getAttribute("data-task-job-id")).toBe("12");
     });
 
@@ -344,7 +344,7 @@ describe("applyRowStatus()", () => {
         pendingJobStatusMap.set("12", {mappedStatus: "completed", taskKey: "x", label: "Extract Audio"});
         const row = fileRow(' data-row-status="updated" data-task-job-id="13" data-task-label="Remux"');
         expect(applyRowStatus(row, "12", "scanning")).toBe(false);
-        expect(laneTooltipText(row)).toBe("Remux updated this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Remux updated this file. Select to see what the task did.");
     });
 });
 
@@ -378,7 +378,7 @@ describe("settleRowsOfEndedRun()", () => {
         queueRowStatus(row, "t", "12");
         expect(row.getAttribute("data-row-status")).toBe("queued");
         settleRowsOfEndedRun("12", "completed");
-        expect(laneTooltipText(row)).toBe("Remux updated this file. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Remux updated this file. Select to see what the task did.");
     });
 });
 
@@ -395,7 +395,7 @@ describe("laneTooltipText()", () => {
         ["no-op", "Edit Tracks left this file unchanged."],
     ])("names the task for %s", (status, sentence) => {
         const row = fileRow(` data-row-status="${status}" data-task-job-id="12" data-task-label="Edit Tracks"`);
-        expect(laneTooltipText(row)).toBe(sentence + " Select to open the task log.");
+        expect(laneTooltipText(row)).toBe(sentence + " Select to see what the task did.");
     });
 
     it("offers the log only when the row names a job", () => {
@@ -590,7 +590,7 @@ describe("queueAffectedRowsForTask()", () => {
 
         queueAffectedRowsForTask("edit-tracks", [5], [], "71");
 
-        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(5)))).toBe("Edit Tracks is waiting to run on this file. Select to open the task log.");
+        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(5)))).toBe("Edit Tracks is waiting to run on this file. Select to see what the task did.");
     });
 
     it("queues nothing on a page with no grid", () => {
@@ -679,15 +679,20 @@ describe("the task label", () => {
         expect(label()).toBe("Convert to MKV");
     });
 
-    it("draws the task's own icon once the run has a result, and the state's glyph until then", () => {
+    it("draws the task's own icon in every state a task draws", () => {
         const row = fileRow();
         const icon = () => grid.store.get("34").laneIcon;
-        applyRowStatus(row, "12", "scanning", {label: "Library Scan", icon: "fa-rotate"});
-        expect(icon()).toBeUndefined();
-        applyRowStatus(row, "12", "completed", {reason: "Read MediaInfo"});
-        expect(icon()).toBe("fa-rotate");
+        for (const status of ["queued", "scanning", "completed", "updated", "unchanged", "skipped", "no-op", "blocked", "deferred"]) {
+            applyRowStatus(row, "12", status, {label: "Library Scan", icon: "fa-magnifying-glass"});
+            expect(icon(), status).toBe("fa-magnifying-glass");
+        }
         applyRowStatus(row, "13", "failed", {label: "Edit Tracks", icon: "fa-sliders"});
-        expect(icon()).toBeUndefined();
+        expect(icon()).toBe("fa-sliders");
+    });
+
+    it("draws the state's glyph while the page does not know the run's task", () => {
+        applyRowStatus(fileRow(), "12", "failed");
+        expect(grid.store.get("34").laneIcon).toBeUndefined();
     });
 
     it("takes the icon from the run's progress when its result came first", () => {
@@ -732,7 +737,7 @@ describe("deferred lane results", () => {
     it("names the deferral cause, opens the task label and records the cause", async () => {
         const row = fileRow(' data-row-status="queued" data-task-label="Edit Tracks" data-task-job-id="42"');
         applyRowStatus(row, "42", "deferred", {reason: "modified 2 s ago"});
-        expect(laneTooltipText(row)).toBe("Edit Tracks did not change this file: modified 2 s ago. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Edit Tracks did not change this file: modified 2 s ago. Select to see what the task did.");
         await Promise.resolve();
         expect(isOpen()).toBe(true);
         expect(laneStateByFileId.get("34")?.reason).toBe("modified 2 s ago");
@@ -741,7 +746,7 @@ describe("deferred lane results", () => {
     it("explains a deferral without a supplied reason", () => {
         const row = fileRow();
         applyRowStatus(row, "42", "deferred", {label: "Edit Tracks"});
-        expect(laneTooltipText(row)).toBe("Edit Tracks put off this file because another program was using it. Select to open the task log.");
+        expect(laneTooltipText(row)).toBe("Edit Tracks put off this file because another program was using it. Select to see what the task did.");
     });
 });
 

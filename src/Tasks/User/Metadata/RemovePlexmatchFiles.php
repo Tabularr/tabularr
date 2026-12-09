@@ -50,7 +50,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable  : Schedulable::UndoesAChoice,
     triggerable  : Triggerable::UndoesAChoice,
     description  : 'Each .plexmatch that Tabularr wrote is emptied, Plex scans the series, and the file is then deleted. Plex shows the series by its files\' own numbers again, and a file someone else wrote or changed stays. One that was left in a folder with no video is deleted too.',
-    icon         : 'fa-eraser',
+    icon         : 'fa-file-circle-minus',
     category     : 'metadata',
     defaults     : [
         'include_extensions'       => ['@video'],

@@ -4,6 +4,7 @@ import {getTaskDefByKey} from "app/task-picker";
 import {taskLogUrl} from "app/task-log";
 import {trackFolderTaskJob} from "app/folder-task-totals";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
+import {openMenu} from "app/menu-controller";
 
 const log = createLogger("row-status", "Row fetch and sidebar response failures");
 
@@ -207,12 +208,6 @@ function laneStateOfStatus(status) {
 }
 
 /**
- * The lane states whose chip shows the icon of the run's own task. Every other state's glyph
- * says where the run stands.
- */
-const TASK_ICON_STATES = new Set(["updated", "unchanged", "blocked"]);
-
-/**
  * The row attribute and the hover text of each state the server knows, which
  * RowLaneState::serverHoverText() writes on the server too.
  * @type {Record<string, {attribute: string, text: string}>}
@@ -333,7 +328,7 @@ function laneTooltipText(row) {
         }
         const task = row.getAttribute("data-task-label") || "A task";
         const sentence = TASK_STATUS_TEXT[rowStatusOf(row)](task, row.getAttribute("data-task-reason") || "");
-        return row.hasAttribute("data-task-job-id") ? sentence + " Select to open the task log." : sentence;
+        return row.hasAttribute("data-task-job-id") ? sentence + " Select to see what the task did." : sentence;
     });
     const reason = nonMatchText(row);
     if (reason !== "") {
@@ -486,13 +481,14 @@ function chipTextOf(record) {
 }
 
 /**
- * The icon a row's chip shows in place of its state's glyph: the run's own task's, once the run
- * has a result for the file.
+ * The icon a row's chip shows in place of its state's glyph: the run's own task's, in every state
+ * a task draws, so a chip always says which task it is and its fill says where the task stands.
+ * The state's glyph shows only while the page does not know the task's icon.
  * @param {LaneRecord} record
  * @returns {string}
  */
 function chipIconOf(record) {
-    return TASK_ICON_STATES.has(LANE_STATE_BY_ROW_STATUS[record.status] ?? "") ? record.icon : "";
+    return LANE_STATE_BY_ROW_STATUS[record.status] ? record.icon : "";
 }
 
 /**
@@ -572,6 +568,80 @@ function openRowTaskLog(row) {
     return true;
 }
 
+/** The gap between a chip and the card it opens, and the card's least distance from the window's edge. */
+const CARD_GAP = 4;
+const CARD_MARGIN = 8;
+
+/**
+ * The card a chip opened, while it is open.
+ * @type {{element: HTMLElement, handle: import("app/menu-controller").MenuHandle} | null}
+ */
+let openCard = null;
+
+/** Closes the card a chip opened, if one is open. */
+function closeRowTaskCard() {
+    const card = openCard;
+    openCard = null;
+    card?.handle.release();
+    card?.element.remove();
+}
+
+/**
+ * Places a card under the place it opened from, or over it when the window has no room below,
+ * and inside the window's width.
+ *
+ * @param {HTMLElement} element
+ * @param {DOMRect} at
+ */
+function placeCard(element, at) {
+    const height = element.offsetHeight;
+    const width = element.offsetWidth;
+    const below = at.bottom + CARD_GAP;
+    const top = below + height <= window.innerHeight - CARD_MARGIN ? below : Math.max(CARD_MARGIN, at.top - CARD_GAP - height);
+    const left = Math.max(CARD_MARGIN, Math.min(at.left, window.innerWidth - CARD_MARGIN - width));
+    element.style.top = top + "px";
+    element.style.left = left + "px";
+}
+
+/**
+ * Opens the card that says what a row's run did to its file, at the chip. The server writes the
+ * card from the run's own result, and its Open the Task Log button opens the log for
+ * troubleshooting. A click outside the card or Escape closes it.
+ *
+ * @param {LaneRow} row
+ * @param {DOMRect} at where the chip is on the page
+ * @returns {boolean} Whether the row names a run.
+ */
+function openRowTaskCard(row, at) {
+    const jobId = row.getAttribute("data-task-job-id") || "";
+    if (jobId === "") {
+        return false;
+    }
+    closeRowTaskCard();
+    const element = document.createElement("div");
+    element.className = "popover popover--fixed";
+    element.dataset.taskFileCard = row.id;
+    document.body.append(element);
+    placeCard(element, at);
+    element.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest("[data-task-file-card-log]")) {
+            closeRowTaskCard();
+            openRowTaskLog(row);
+        }
+    });
+    const card = {element, handle: openMenu({element, dismiss: closeRowTaskCard})};
+    openCard = card;
+    const lane = laneStateOfStatus(rowStatusOf(row)) ?? "";
+    const query = new URLSearchParams({media_file_id: row.id, lane});
+    const loaded = window.htmx?.ajax("GET", `/partials/task-file-card/${encodeURIComponent(jobId)}?${query}`, {target: element, swap: "innerHTML"});
+    void Promise.resolve(loaded).then(() => {
+        if (openCard === card) {
+            placeCard(element, at);
+        }
+    });
+    return true;
+}
+
 /** Binds the lane to every canvas grid the page builds. */
 function initRowLaneActions() {
     onMediaGrid(bindGridLanes);
@@ -579,9 +649,9 @@ function initRowLaneActions() {
 
 /**
  * Binds the lane to a new canvas grid: its rows take the task state their files had, a click
- * on a task chip opens the task log, and a pointer that comes to rest on a chip opens its
- * task label. The click handler prevents the
- * grid's default, so neither the checkbox nor the detail panel take it.
+ * on a task chip opens the card of what the run did to the file, and a pointer that comes to rest
+ * on a chip opens its task label. The click handler prevents the grid's default, so neither the
+ * checkbox nor the detail panel take it.
  *
  * @param {MediaGrid} grid
  */
@@ -601,7 +671,9 @@ function bindGridLanes(grid) {
             return;
         }
         event.preventDefault();
-        openRowTaskLog(row);
+        const cell = grid.cellRect(event.index, "__select");
+        const pointer = event.event;
+        openRowTaskCard(row, cell ?? new DOMRect(pointer?.clientX ?? 0, pointer?.clientY ?? 0, 0, 0));
     });
 }
 
@@ -962,6 +1034,7 @@ export {
     laneStateOfStatus,
     laneTooltipText,
     normalizeTaskPath,
+    openRowTaskCard,
     openRowTaskLog,
     pendingJobStatusMap,
     popLaneLabel,

@@ -61,7 +61,7 @@ use DI\NotFoundException;
     stagesOutput : true,
     description  : 'MKV files with ASS subtitles are remuxed when their track statistics carry a language tag, which stops some TVs from playing the subtitles. mkvmerge 21 to 55 wrote these tags.',
     changeVerb   : 'remuxed',
-    icon         : 'fa-closed-captioning',
+    icon         : 'fa-display',
     category     : 'subtitles',
     defaults     : [
         'include_extensions' => ['mkv'],

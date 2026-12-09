@@ -48,7 +48,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     description  : 'Embedded subtitle cues that extend past the video duration in MKV files are trimmed.',
-    icon         : 'fa-scissors',
+    icon         : 'fa-crop-simple',
     category     : 'subtitles',
     defaults     : [
         ...TrackTaskOption::DEFAULTS,

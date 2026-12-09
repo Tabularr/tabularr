@@ -80,7 +80,7 @@ use App\Tasks\User\Manage\MovedAlong;
     description  : 'A series\' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.',
     experimental : 'The task renames only the series Sonarr does not manage, because Sonarr cannot yet be told to use another episode order and would rename the files back to TVDB\'s numbers.',
     changeVerb   : 'renamed',
-    icon         : 'fa-i-cursor',
+    icon         : 'fa-arrow-down-short-wide',
     category     : 'rename',
     defaults     : [
         'include_extensions'                    => ['@video'],

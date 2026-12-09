@@ -41,7 +41,7 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists files with a video track that starts at or after the configured offset.',
-    icon         : 'fa-hourglass-start',
+    icon         : 'fa-backward-step',
     category     : 'find',
     defaults     : [
         'check_file_use'   => false,

@@ -37,6 +37,7 @@ final class DashboardPartialRoutes
         // Task preset HTMX partials
         $router->get('/partials/task-picker-preset-bar', fn(Request $request): Response => $taskPartialsController->pickerPresetBarPartial($request));
         $router->get('/partials/task-log/{id}', fn(Request $request): Response => $taskPartialsController->taskLogPartial($request));
+        $router->get('/partials/task-file-card/{id}', fn(Request $request): Response => $taskPartialsController->taskFileCardPartial($request));
 
         // Task monitor partials
         $router->get('/partials/task-monitor/{id}', fn(Request $request): Response => $taskPartialsController->taskMonitorPartial($request));

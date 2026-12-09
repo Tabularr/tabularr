@@ -19,7 +19,7 @@ use App\Tasks\Contracts\Triggerable;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists episode files whose bitrate differs from the season average beyond the configured limit.',
-    icon         : 'fa-ruler',
+    icon         : 'fa-gauge',
     category     : 'find',
     defaults     : [
         'check_file_use'    => false,

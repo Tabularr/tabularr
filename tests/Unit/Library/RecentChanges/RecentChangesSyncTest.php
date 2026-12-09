@@ -1262,6 +1262,71 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
+     * A walk that kept the key of each item it read tells a change it read from a save the server
+     * made after it passed the item, because Jellyfin and Emby key a change by the item's etag,
+     * which every save changes. A later part's change whose key the walk read counts as seen, so
+     * the next run, whose read lists it again, does not read it, and a change the server saved
+     * after the walk passed the item carries an etag the walk did not read, so the next run reads it.
+     */
+    public function testAChangeWithNoStampIsSeenWhenTheWalkReadItsEtag(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->libraryPaths = ['/lib'];
+        $this->storeCursor(self::NOW - 4_000, [], 'jellyfin_main');
+        $this->holdMovies(2_000);
+        $firstPage = self::NOW - 200;
+        $parts = [];
+        for ($part = 0; $part < 2; $part++) {
+            $changes = [];
+            for ($i = $part * 1000; $i < ($part + 1) * 1000; $i++) {
+                $changes[] = new ConnectionChange($i . ':etag-' . $i, null, [sprintf('/lib/Movie %d/Movie %d.mkv', $i, $i)], titleItemId: (string) $i);
+            }
+            $parts[] = Result::successWithObject($part === 0
+                ? new ConnectionChangePage($changes, null, ['resume_start' => '1000'], false)
+                : new ConnectionChangePage($changes, $firstPage, ['order' => 'series']));
+        }
+        $this->answers = $parts;
+        /** @var \ArrayObject<int, list<string>> $passes */
+        $passes = new \ArrayObject();
+        /** @var \ArrayObject<int, bool> $kept */
+        $kept = new \ArrayObject();
+        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes, $kept): array {
+            $titles = $request->pendingTitlePaths['jellyfin_main'] ?? [];
+            $passes[] = $titles;
+            $kept[] = $request->keepsReadKeys;
+            $stats = new MediaServerSyncStats();
+            if ($request->keepsReadKeys) {
+                $stats->keepReadKeys();
+            }
+            if (count($titles) > 100) {
+                $stats->noteWalkedFolders(['/lib']);
+                // The walk read every movie as the feed lists it, but Movie 1500 before the
+                // server saved it once more.
+                for ($i = 0; $i < 2_000; $i++) {
+                    $stats->noteReadKey($i === 1500 ? '1500:etag-before' : $i . ':etag-' . $i);
+                }
+            }
+
+            return ['jellyfin_main' => $stats];
+        });
+
+        $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'probe: the first part walked the library');
+        self::assertSame([true], $kept->getArrayCopy(), 'The read asks the walk to keep the keys it read.');
+
+        // The next read lists Movie 1200 again as the walk read it, and Movie 1500, which the
+        // server saved after the walk passed it.
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('1200:etag-1200', null, ['/lib/Movie 1200/Movie 1200.mkv'], titleItemId: '1200'),
+            new ConnectionChange('1500:etag-1500', null, ['/lib/Movie 1500/Movie 1500.mkv'], titleItemId: '1500'),
+        ], self::NOW + 700, ['order' => 'series']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame(['/lib/Movie 1500'], $passes[1] ?? null, 'The next run reads only the movie the server saved after the walk.');
+    }
+
+    /**
      * Holds `$count` movies, `/lib/Movie 0` on, each with one live file.
      */
     private function holdMovies(int $count): void

@@ -34,7 +34,10 @@ use App\MediaServer\MusicSectionMode;
  * {@see MediaServerFeedTitles} says. `$walkCovers` holds, keyed by connection config key, what the
  * change feed of each connection a scan read up to the present lets that connection's walk leave
  * out of its checks for new files, as {@see MediaServerWalkCover} says. A connection with no cover
- * keeps those checks whole.
+ * keeps those checks whole. `$keepsReadKeys` keeps in each connection's
+ * {@see \App\MediaServer\Support\MediaServerSyncStats} the change key of every item a walk read,
+ * which Get Recent Changes from Managers and Servers compares with the changes a later part of its
+ * run names, as {@see \App\MediaServer\Support\MediaServerReadKeys} says.
  */
 final readonly class MediaServerSyncRequest
 {
@@ -56,5 +59,6 @@ final readonly class MediaServerSyncRequest
         public array                 $feedTitles = [],
         /** @var array<string, MediaServerWalkCover> */
         public array                 $walkCovers = [],
+        public bool                  $keepsReadKeys = false,
     ) {}
 }

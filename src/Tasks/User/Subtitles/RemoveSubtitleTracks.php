@@ -34,7 +34,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     leavesDiscTreesWhole: true,
     changeVerb: 'edited',
     category: 'subtitles',
-    icon: 'fa-closed-captioning',
+    icon: 'fa-comment-slash',
     description: 'Subtitle tracks are removed from MKV, MP4, M4V, and MOV files by language, format, and role. Each file keeps its container.',
     notice: ['message' => 'A file can be left with no subtitle tracks.', 'type' => 'warning'],
     requiresOneOf: ['languages_to_keep', 'languages_to_remove', 'formats_to_keep', 'formats_to_remove', 'remove_sdh', 'remove_commentary', 'remove_untagged', TrackTaskOption::POSITIONS],

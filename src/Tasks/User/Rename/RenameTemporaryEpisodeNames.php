@@ -36,7 +36,7 @@ use App\Tasks\Execution\TaskRunOptions;
     renamesOnly : true,
     description: 'Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.',
     changeVerb: 'renamed',
-    icon: 'fa-pen',
+    icon: 'fa-heading',
     category: 'rename',
     defaults: [
         'skip_processed' => false,
