@@ -346,6 +346,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library once a run while the server
+  still saves new items or a TV library's count of episodes differs.** A flood of changes larger
+  than one part of 1,000 titles read such a library again for every part, because a read that
+  waited for items the server had not saved yet, or that checked a TV library show by show, did
+  not count as a read of the library. Both read every change the server lists up to their start,
+  so they count now, and the later parts read only the titles they name in other libraries. A
+  title of such a library that the server saved again after the read passed it is read by the next
+  run, because Jellyfin and Emby give no time for a change to tell it from one the read answered.
+
 - **UI — TMDB shows its square logo everywhere, at the size of TheTVDB's.** TMDB's wide logo is
   gone, and TMDB has a square logo for a light ground, one for a dark ground, and one in a single
   color, as every other service has, so the dark theme shows TMDB's logo for a dark ground. Settings
