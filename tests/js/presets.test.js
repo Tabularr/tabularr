@@ -4,6 +4,8 @@
  * Mirrors: web/assets/js/app/presets.js
  */
 
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
     collectFilterParams,
@@ -469,8 +471,22 @@ describe('filter button sources', () => {
         const t = await toolbar();
         expect(t.input.value).toBe('Show All');
         expect(t.wrapper.classList.contains('combobox--muted-label')).toBe(false);
-        expect(t.combo.getOptions()[0].label).toBe('No preset');
+        expect(t.combo.getOptions()[0].label).toBe('No Preset');
         expect(t.input.title).toBe('Show All');
+        t.cleanup();
+    });
+
+    /**
+     * The page draws the menu first, from partials/filter-preset-select.php, and the first live
+     * update draws it again here, so the first option keeps the page's label and its case.
+     */
+    it('names the first option as the page draws it', async () => {
+        const partial = readFileSync(path.resolve(import.meta.dirname, '../../src/Web/Views/partials/filter-preset-select.php'), 'utf8');
+        const pageLabel = partial.match(/'value'\s*=>\s*'__none__',\s*'label'\s*=>\s*'([^']+)'/)?.[1];
+        expect(pageLabel).toBe('No Preset');
+        const t = await toolbar({}, '7');
+        t.render();
+        expect(t.combo.getOptions()[0].label).toBe(pageLabel);
         t.cleanup();
     });
 
@@ -495,7 +511,7 @@ describe('filter button sources', () => {
         expect(t.wrapper.classList.contains('combobox--muted-label')).toBe(true);
         expect(t.input.title).toBe(tooltip);
         expect(t.combo.getValue()).toBe('__none__');
-        expect(t.combo.getOptions()[0].label).toBe('No preset');
+        expect(t.combo.getOptions()[0].label).toBe('No Preset');
         t.cleanup();
     });
 

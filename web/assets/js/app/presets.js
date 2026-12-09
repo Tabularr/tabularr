@@ -524,7 +524,7 @@ function renderFilterPresetSelect() {
         const sorted = toolbarPresets(appState.filterPresets, [nextValue]);
         /** @type {import("app/combobox").ComboboxOption[]} */
         const opts = [];
-        opts.push({value: SHOW_ALL_FILTER_PRESET_ID, label: formatSystemPresetLabel("No preset"), optClass: "combobox-option--system"});
+        opts.push({value: SHOW_ALL_FILTER_PRESET_ID, label: formatSystemPresetLabel("No Preset"), optClass: "combobox-option--system"});
         if (sorted.length > 0) {
             opts[0].separator = true;
         }
