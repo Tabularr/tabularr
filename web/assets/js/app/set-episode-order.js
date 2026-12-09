@@ -274,9 +274,10 @@ function checkboxOf(part) {
 
 /**
  * The series of each run this tab started that has not ended, by its job, with the order the button
- * that opened its dialog asked for, which marks that button as the pressed one.
+ * that opened its dialog asked for, which marks that button as the pressed one, and the key of the
+ * media server's connection it sets, '' where it is not known.
  *
- * @type {Map<string, {titles: Set<string>, wish: string}>}
+ * @type {Map<string, {titles: Set<string>, wish: string, connection: string}>}
  */
 const runs = new Map();
 
@@ -290,7 +291,9 @@ function titlesOf(button) {
 
 /**
  * Marks each button that opens the dialog for series a run sets as disabled and busy, and the one
- * that opened it as pressed, and makes ready each button whose run ended. It runs again after every
+ * that opened it as pressed, and makes ready each button whose run ended. A button that names a
+ * media server, such as a server's cell on a card, is marked only by a run on that server, so a run
+ * on Emby leaves Plex's and Jellyfin's cells of the series as they are. It runs again after every
  * swap, so a card, a panel, or a menu drawn again while the run goes on shows it too.
  *
  * @param {ParentNode} [scope]
@@ -301,7 +304,9 @@ export function markRunning(scope = document) {
             continue;
         }
         const titles = titlesOf(button);
-        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id)));
+        const server = button.dataset.setOrderConnection ?? "";
+        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id))
+            && (server === "" || one.connection === "" || one.connection === server));
         const marked = button.dataset.setOrderRunning !== undefined;
         if (run && !marked) {
             button.dataset.setOrderRunning = button.disabled ? "disabled" : "";
@@ -941,10 +946,11 @@ function backToCompare(button) {
  *
  * @param {string} jobId @param {string} title @param {string} wish
  * @param {(status: string, message: string) => void} then
+ * @param {string} [connection] the key of the media server's connection the run sets
  */
-export function followRun(jobId, title, wish, then) {
+export function followRun(jobId, title, wish, then, connection = "") {
     const titles = new Set([title]);
-    runs.set(jobId, {titles, wish});
+    runs.set(jobId, {titles, wish, connection});
     markRunning();
     followJob(jobId, ({status, message}) => {
         void ended(jobId, titles, status, message, "Set Episode Order in Media Servers");
@@ -1361,7 +1367,7 @@ async function start(dryRun, button) {
     if (dryRun) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
-        runs.set(jobId, {titles, wish: openedFor});
+        runs.set(jobId, {titles, wish: openedFor, connection: String(root.dataset.setOrderConnection ?? "")});
         close();
         markRunning();
         toast.info(name + " is queued.");
