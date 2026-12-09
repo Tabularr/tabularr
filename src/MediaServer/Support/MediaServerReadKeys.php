@@ -18,8 +18,8 @@ use App\Config\SettingsRegistry;
  * Each key is kept as a 64-bit hash, so a walk of a large library costs about 40 bytes an item,
  * and at most {@see SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT} keys are kept, about 20 MB. A
  * key past the limit is not kept, which leaves its change to the next run as if no walk had read
- * it. Two keys share a hash with a chance of
- * about one in 2^64 for each pair, far below anything a library reaches.
+ * it. Two keys share a hash with a chance of about one in 2^64 for each pair, far below anything a
+ * library reaches.
  */
 final class MediaServerReadKeys
 {
