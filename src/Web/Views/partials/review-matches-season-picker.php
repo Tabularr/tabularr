@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Web\Config\Icon;
 use App\Web\Presenters\ComboField;
-use App\Web\Presenters\ViewEscape;
 
 /**
  * The comparison picker above a list of season tables: the first dropdown is the baseline every
