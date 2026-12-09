@@ -197,6 +197,15 @@ response reports as `connected`: a service that accepted it and never answered i
 at that port or a stuck one, and one that never accepted it is a wrong address or a stopped
 program. The read of a Bazarr's own settings after a passing test keeps the default limit.
 
+`ConnectionFailure` is the one place that says why a connection did not answer. It reads the kind
+from the response, the cURL error number before an answer and the HTTP status after one, and words
+it as a sentence that names the connection and its address. The Test button, the connection
+monitor's outage reason on the Connections settings page, and the tasks all use it, and a client
+that knows the kind carries it on its failure `Result` with `withFailureReason()`.
+`ConnectionsNotRead` collects the connections a run could not read and words the one sentence that
+leads the run's message, and `ConnectionReach` asks the connection monitor which connections it
+holds unavailable, so a run sends those no request and says since when and why.
+
 ## What the app may change
 
 `ConnectionChange` names each change a task makes in a connected service only when the connection

@@ -60,7 +60,7 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
         }
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $outcome->didWork() || $outcome->failed !== [], $outcome->failed !== []),
+            new SystemTaskOutcome($message, $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors()),
             $message,
             $outcome->didWork() ? LogLevel::Verbose : LogLevel::Debug,
         );

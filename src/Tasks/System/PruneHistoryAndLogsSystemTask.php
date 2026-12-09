@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Auth\LoginAttemptPruner;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Logging\LogCategory;
@@ -81,13 +84,21 @@ use Override;
  * row counts it records.
  *
  * A failing step does not abort the rest. Every step runs, and the task ends failed only
- * when at least one of them did. Nothing here touches media identity or the durable
- * file-event history, covered in docs/MEDIA_IDENTITY.md.
+ * when at least one of its own steps did. A media manager that did not answer the filename
+ * layout step leaves the run completed with errors, because the run's own work was done, and
+ * its message leads with which connections did not answer and why, through
+ * {@see ConnectionsNotRead}. A connection the connection monitor holds unavailable is left out
+ * of that step rather than asked. Nothing here touches media identity or the durable file-event
+ * history, covered in docs/MEDIA_IDENTITY.md.
  *
  * The `maintenance` schedule triggers it.
  */
 class PruneHistoryAndLogsSystemTask implements ExecutableTask
 {
+    /** What the run did about one media manager whose layout it could not read, and about several. */
+    private const string LAYOUT_ONE = 'its filename layout was not refreshed';
+    private const string LAYOUT_MANY = 'their filename layouts were not refreshed';
+
     public function __construct(
         private readonly TaskHistoryPruner  $taskHistoryPruner,
         private readonly EventsPruner       $eventsPruner,
@@ -109,6 +120,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -123,6 +135,8 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
+
+        $notRead = $this->reach->notRead();
 
         // Each entry pairs a label with a deferred call, so the work happens inside the
         // loop, where progress is reported, rather than while the array is built.
@@ -147,7 +161,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'People with no credit (main database)', 'did' => 'people no credit named', 'run' => fn(): Result => $this->unlinkedPeopleSweeper->run()],
             ['label' => 'NFO files not read any more (main database)', 'did' => 'NFO files not read any more', 'run' => fn(): Result => $this->nfoRowSweeper->run()],
             ['label' => 'Unused shared strings (main database)', 'did' => 'unused overviews and encoder settings', 'run' => fn(): Result => $this->sharedStringSweeper->run()],
-            ['label' => 'Filename layouts', 'run' => fn(): Result => $this->pullFilenameLayouts()],
+            ['label' => 'Filename layouts', 'run' => fn(): Result => $this->pullFilenameLayouts($notRead)],
             // This step has no `did`. Its count is index rows recorded rather than rows
             // removed, and a refresh that changed nothing is not news the closing sentence
             // should carry.
@@ -178,9 +192,14 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             $percent = min(95, (int) (($completed / $total) * 95));
 
             if ($result->isFailure()) {
-                $failures[] = $step['label'];
+                $failures[] = $step['label'] . ' failed: ' . rtrim(self::summarize($result), '.') . '.';
                 $stages->leftOut('Failed: ' . rtrim(self::summarize($result), '.'));
                 $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
+                continue;
+            }
+            if ($step['label'] === 'Filename layouts' && !$notRead->isEmpty()) {
+                $stages->leftOut('Not refreshed: ' . ListWords::joined($notRead->names()) . ' could not be read');
+                $reporter->emit('running', $percent, $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY), null, 'warning');
                 continue;
             }
 
@@ -193,40 +212,58 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             $reporter->emit('running', $percent, $step['label'] . ': ' . self::summarize($result), null, 'info');
         }
 
+        // Name what was cleaned up rather than that the steps ran. This sentence is the
+        // task monitor's closing line, the dashboard's "Last:" line and the event history's
+        // row. An hourly tick that pruned nothing is not notable, which is what keeps it
+        // out of that history. The connections that did not answer lead it, so the part of
+        // the line the Tasks row shows before it is cut names them.
+        $cleaned = $did === []
+            ? 'Prune History and Logs found nothing to clean up.'
+            : 'Prune History and Logs cleaned up ' . ListWords::joined($did) . '.';
+        $connections = $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY);
+
         if ($failures !== []) {
-            $message = 'Prune History and Logs completed with failures: ' . implode(', ', $failures) . '.';
+            $message = trim($connections . ' ' . implode(' ', $failures) . ' ' . ($did === [] ? '' : $cleaned));
             $reporter->emit('failed', 100, $message, null, 'error');
             return Result::runtimeFailure($message)->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Name what was cleaned up rather than that the steps ran. This sentence is the
-        // task monitor's closing line, the dashboard's "Last:" line and the event history's
-        // row. An hourly tick that pruned nothing is not notable, which is what keeps it
-        // out of that history.
-        $message = $did === []
-            ? 'Prune History and Logs found nothing to clean up.'
-            : 'Prune History and Logs cleaned up ' . ListWords::joined($did) . '.';
+        $message = trim($connections . ' ' . $cleaned);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $did !== []), $message, $did !== [] ? LogLevel::Info : LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(
+            new SystemTaskOutcome($message, $did !== [] || !$notRead->isEmpty(), withErrors: !$notRead->isEmpty()),
+            $message,
+            $did !== [] || !$notRead->isEmpty() ? LogLevel::Info : LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
+     * Refreshes the Automatic layout of each media manager type from its first usable
+     * connection. A connection the connection monitor holds unavailable is left out, and one
+     * that does not answer is added to `$notRead`, so neither fails the step, which fails only
+     * for a fault of its own, such as a layout it could not save.
+     *
      * @return Result<int>
      */
-    private function pullFilenameLayouts(): Result
+    private function pullFilenameLayouts(ConnectionsNotRead $notRead): Result
     {
         $pulled = 0;
         $failures = [];
         foreach ($this->filenameLayouts->types() as $type) {
             $source = $this->filenameLayouts->forType($type);
-            if ($source === null) {
+            $connection = $source?->automaticConnection($type);
+            if ($source === null || $connection === null || $this->reach->heldUnavailable($connection, $notRead)) {
                 continue;
             }
             $result = $source->pullIfAutomatic($type);
             $this->resultHandler->log($result, __METHOD__);
+            $failure = $result->isFailure() ? ConnectionFailure::of($result) : null;
+            if ($failure !== null) {
+                $notRead->failed($connection, $failure);
+                continue;
+            }
             if ($result->isFailure()) {
-                $failures[] = $type;
+                $failures[] = ReaderMessage::of($result);
                 continue;
             }
             if ($result->isSuccess()) {
@@ -239,9 +276,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         }
 
         if ($failures !== []) {
-            return Result::runtimeFailure(
-                'Failed for ' . implode(', ', $failures) . '.',
-            )->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(implode(' ', $failures))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt(

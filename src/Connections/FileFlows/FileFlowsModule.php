@@ -20,7 +20,7 @@ final class FileFlowsModule implements ConnectionModule
     public static function descriptors(): array
     {
         return [
-            new ConnectionTypeDescriptor('fileflows', ConnectionRole::Processing, 'FileFlows', 19200, 'fileflows', null, apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Config', 'API'), '/config/api')),
+            new ConnectionTypeDescriptor('fileflows', ConnectionRole::Processing, 'FileFlows', 19200, 'fileflows', null, apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Config', 'API'), '/config/api'), credentialName: 'API token'),
         ];
     }
 

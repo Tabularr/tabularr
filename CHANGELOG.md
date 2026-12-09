@@ -422,6 +422,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A connection that did not answer says why, in one sentence, everywhere.** The
+  Test button, the line on the Connections settings page that says why a connection is
+  unavailable, and the tasks name the connection, the address Tabularr asked at, and what went
+  wrong: nothing accepting connections there, a name that could not be found, a request that ran
+  out of time, a secure connection that failed, a refused API key or token, an error of the
+  service's own, or an answer Tabularr could not read. For example, "Sonarr did not answer at
+  127.0.0.1:8989; nothing is accepting connections there."
+- **Connections — A task names the connections that did not answer first, and only once.** Get
+  Recent Changes from Managers and Servers, Sync Title Tags, Prune History and Logs, the media
+  server syncs, and Finish Media Server Reads open their closing line with one sentence that names
+  together every connection that did not answer and what that leaves for the next run, followed by
+  why, rather than one sentence per connection after the counts, where the Tasks page cut it off.
+  A connection the connection monitor already holds unavailable is not sent a request, and the
+  sentence says it was left out, since when, and why.
+
 - **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
   task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
   as a failed chip already was, so a renamed file no longer shows a black icon on the bright
@@ -1997,6 +2012,12 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Connections — Prune History and Logs no longer fails when Sonarr or Radarr is down.** A media
+  manager that did not answer while the run refreshed the filename layouts ended the whole run as
+  Failed with "Filename layouts." as its only reason, though every pruning step had run. The run
+  now ends Completed with errors, names the managers that did not answer and why, and says what it
+  pruned. A step of its own that fails still fails the run, and the message says why.
 
 - **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
   turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed

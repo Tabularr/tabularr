@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -27,6 +28,7 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         private readonly MediaServerOwedReadRunner $runner,
         private readonly ChangedRowsAnnouncer $announcer,
         private readonly OrderFollowUps $orderFollowUps,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -41,10 +43,12 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $changes = new ChangedRows();
-        $titles = $this->runner->run($changes);
+        $notRead = $this->reach->notRead();
+        $titles = $this->runner->run($changes, $notRead);
         $series = $this->orderFollowUps->run($changes);
         $this->announcer->announce($context->getJobId(), $changes);
         $message = match (true) {
+            $titles === 0 && $series === 0 && !$notRead->isEmpty() => 'No other media server had a title left to read.',
             $titles === 0 && $series === 0 => 'No media server has a title left to read.',
             $series === 0 => sprintf('Finished the reads the media servers had left: %s.', CountFormatter::withNoun($titles, 'title', 'titles')),
             default => sprintf(
@@ -53,7 +57,8 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
                 CountFormatter::withNoun($series, 'series', 'series'),
             ),
         };
-        $read = $titles + $series > 0;
+        $read = $titles + $series > 0 || !$notRead->isEmpty();
+        $message = trim($notRead->sentences('its titles are read on the next run', 'their titles are read on the next run') . ' ' . $message);
 
         return Result::successWithObject(new SystemTaskOutcome($message, $read), $message, $read ? LogLevel::Verbose : LogLevel::Debug);
     }

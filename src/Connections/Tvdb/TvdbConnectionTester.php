@@ -31,7 +31,6 @@ final readonly class TvdbConnectionTester implements ConnectionTester
 
     private const string MISSING_KEY = '%s requires an API key (HTTP %d).';
 
-    private const string REJECTED_KEY = '%s refused the API key (HTTP %d).';
 
     public function __construct(
         private ConnectionHttp $http,
@@ -83,7 +82,7 @@ final readonly class TvdbConnectionTester implements ConnectionTester
         if (ConnectionHttp::isAuthRefusal($response['status'])) {
             return null;
         }
-        $failure = ConnectionHttp::testFailure($response, 'TVDB', true, self::MISSING_KEY, self::REJECTED_KEY);
+        $failure = ConnectionHttp::testFailure($response, 'TVDB', TvdbModule::BASE_URL, true, self::MISSING_KEY);
 
         return $failure ?? self::connected();
     }
@@ -105,7 +104,7 @@ final readonly class TvdbConnectionTester implements ConnectionTester
         if ($credential->isProjectKey && ConnectionHttp::isAuthRefusal($response['status'])) {
             return self::failure(sprintf('TVDB refused the key this build carries (HTTP %d). Enter a key of your own.', $response['status']));
         }
-        $failure = ConnectionHttp::testFailure($response, 'TVDB', true, self::MISSING_KEY, self::REJECTED_KEY);
+        $failure = ConnectionHttp::testFailure($response, 'TVDB', TvdbModule::BASE_URL, true, self::MISSING_KEY);
         if ($failure !== null) {
             return $failure;
         }

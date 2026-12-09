@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionPort;
 use App\Core\Models\Result;
 
@@ -23,6 +24,15 @@ interface MediaManagerFilenameLayoutSource extends ConnectionPort
      * @return Result<array{layout: string, connectionName: string, warning: string}>
      */
     public function fetch(string $type): Result;
+
+    /**
+     * The connection a pull of the type's layout reads when its source setting is Automatic,
+     * or null when the source is Manual or no usable connection of the type exists, so a task
+     * can leave out a connection the connection monitor holds unavailable before it asks.
+     *
+     * @param string $type A type of {@see types()}.
+     */
+    public function automaticConnection(string $type): ?Connection;
 
     /**
      * Pulls and stores the layout when its source setting is Automatic. A no-op means the

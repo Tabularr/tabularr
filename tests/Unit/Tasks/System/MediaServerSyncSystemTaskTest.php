@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -25,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -38,6 +45,12 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class MediaServerSyncSystemTaskTest extends TestCase
 {
+    /** @var list<Connection> the enabled connections the registry lists */
+    private array $connections = [];
+
+    /** @var array<string, ConnectionOutage> the outages the connection monitor holds */
+    private array $outages = [];
+
     private ?EpisodeMismatchNotifier $mismatch = null;
 
     /** @var list<array{int, list<int>}> the jobs and titles announced */
@@ -252,6 +265,36 @@ final class MediaServerSyncSystemTaskTest extends TestCase
     }
 
     /**
+     * A server that did not answer and one the connection monitor holds unavailable are named
+     * first, with why, and are not counted again as servers read in part.
+     */
+    public function testServersThatWereNotReadAreNamedFirst(): void
+    {
+        $this->connections = [
+            new Connection('home', 'Home Plex', 'plex', true, '127.0.0.1', 32401, false, '', 'token', ''),
+            new Connection('remote', 'Remote Plex', 'plex', true, '127.0.0.1', 32402, false, '', 'token', ''),
+            new Connection('third', 'Third Plex', 'plex', true, '127.0.0.1', 32403, false, '', 'token', ''),
+        ];
+        $refused = new MediaServerSyncStats();
+        $refused->failedRead(Result::dependencyFailure('Failed to connect.')->withFailureReason(ConnectionFailure::Refused));
+        $heldOut = new MediaServerSyncStats();
+        $heldOut->leaveOut(new ConnectionOutage('2026-12-09 08:00:00', 'Nothing is accepting connections at 127.0.0.1:32402.'));
+        $service = self::createStub(MediaServerSync::class);
+        $service->method('syncAll')->willReturn(['home' => $refused, 'remote' => $heldOut, 'third' => $this->stats(titles: 2)]);
+
+        $outcome = $this->outcomeOf($this->task($service)->execute($this->context('plex'), $this->reporter()));
+
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertStringStartsWith(
+            'Home Plex and Remote Plex could not be read, so their titles were not read. Nothing is accepting connections at 127.0.0.1:32401.'
+            . ' Remote Plex was left out because it has been unavailable since ',
+            $outcome->terminalMessage(),
+        );
+        self::assertStringEndsWith('Plex sync finished: 2 titles and 0 files updated.', $outcome->terminalMessage());
+        self::assertStringNotContainsString('could not be read completely', $outcome->terminalMessage());
+    }
+
+    /**
      * The post-sync tag-mapping reconcile gets the run's touched titles, as a set, rather than a
      * request to walk the catalog, which is docs/LIBRARY_SCAN_CONTRACT.md's rule on the sync path.
      */
@@ -365,7 +408,21 @@ final class MediaServerSyncSystemTaskTest extends TestCase
             $this->announced[] = [$jobId, $changes->titleIds()];
         });
 
-        return new MediaServerSyncSystemTask($service, $logger, $trigger, new ResultHandler($logger), new TaskRegistry(), $this->mismatch ?? self::createStub(EpisodeMismatchNotifier::class), $announcer, $inbound);
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturn($this->connections);
+
+        return new MediaServerSyncSystemTask(
+            $service,
+            $logger,
+            $trigger,
+            new ResultHandler($logger),
+            new TaskRegistry(),
+            $this->mismatch ?? self::createStub(EpisodeMismatchNotifier::class),
+            $announcer,
+            $registry,
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
+            $inbound,
+        );
     }
 
     /** @param array<string, mixed> $options */

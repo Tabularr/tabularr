@@ -70,3 +70,9 @@ When no read is waiting, the task ends with this line.
 ```text title="Closing line"
 No media server has a title left to read.
 ```
+
+When a server did not answer, the closing line names it first, with why, and its titles wait for the next run. A server the connection monitor already found unavailable is not asked.
+
+```text title="Closing line"
+Jellyfin did not answer, so its titles are read on the next run. Nothing is accepting connections at 127.0.0.1:8096. No other media server had a title left to read.
+```

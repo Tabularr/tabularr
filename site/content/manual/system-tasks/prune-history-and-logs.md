@@ -23,7 +23,7 @@ Task history, events, and logs keep growing until something trims them, and the 
 
 <!-- task:summary 748b6b6d -->
 
-Each step runs even when an earlier one fails, and the task then ends as failed and names the step.
+Each step runs even when an earlier one fails, and the task then ends as failed and names the step and why it failed. A Sonarr or Radarr connection that does not answer in step 15 is no failure of the task: the run ends Completed with errors, and its closing line names the connections first, with why they did not answer, and then says what the run pruned. A connection the connection monitor already found unavailable is not asked.
 
 1. It deletes old per-run task history, as {setting:tasks.prune.enabled} and {setting:tasks.prune.age_days} say. It also drops the values a track edit stored once a later version has replaced the file that edit made, because *Restore* can no longer write them back. It also forgets how an {task:c89a360c} schedule or trigger left a file's tracks when no run has found a file with those tracks for that long, so the next run of the same presets that finds them changes the file once more, as [A schedule or a trigger changes a file only once](../edit-tasks/edit-tracks.md#a-schedule-or-a-trigger-changes-a-file-only-once-when-its-presets-would-change-it-at-every-run) describes.
 2. It deletes event history older than {setting:events.retention_days}.

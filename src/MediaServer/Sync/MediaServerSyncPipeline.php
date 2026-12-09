@@ -8,12 +8,16 @@ use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -101,6 +105,7 @@ final class MediaServerSyncPipeline
         private readonly MusicTagIdentityRefiner      $musicTagIdentityRefiner,
         private readonly MediaServerTagRepository     $tagRepository,
         private readonly MediaServerPause             $pause,
+        private readonly ?ConnectionReach             $reach = null,
     ) {}
 
     /**
@@ -123,14 +128,40 @@ final class MediaServerSyncPipeline
         MusicSectionMode       $musicSections = MusicSectionMode::Include,
     ): array {
         $out = [];
+        $outages = $this->reach?->outages($this->connectionRegistry->getEnabledConnections($service->value)) ?? [];
         foreach ($this->connectionRegistry->getEnabledConnections($service->value) as $connection) {
-            $out[$connection->id] = $this->syncConnection($adapter, $connection, $options, null, $sweep, $respectWatermark, $progress, $musicSections);
+            $out[$connection->id] = isset($outages[$connection->id])
+                ? self::leftOut($outages[$connection->id])
+                : $this->syncConnection($adapter, $connection, $options, null, $sweep, $respectWatermark, $progress, $musicSections);
         }
         if ($out === []) {
             $this->logger->debug('No enabled ' . LogText::name($service->label()) . ' connections configured.', LogCategory::forClass(self::class));
         }
 
         return $out;
+    }
+
+    /**
+     * Keeps on the stats the kind of a failed request, when the failure carries one, so a task
+     * can say why the server did not answer.
+     *
+     * @param Result<mixed> $failed
+     */
+    private static function keepFailure(MediaServerSyncStats $stats, Result $failed): void
+    {
+        $failure = ConnectionFailure::of($failed);
+        if ($failure !== null) {
+            $stats->recordFailure($failure);
+        }
+    }
+
+    /** The stats of a run left out because the connection monitor holds its server unavailable. */
+    private static function leftOut(ConnectionOutage $outage): MediaServerSyncStats
+    {
+        $stats = new MediaServerSyncStats();
+        $stats->leaveOut($outage);
+
+        return $stats;
     }
 
     /**
@@ -265,6 +296,7 @@ final class MediaServerSyncPipeline
         $progress ??= new NullWorkProgress();
 
         $out = [];
+        $outages = $this->reach?->outages($this->connectionRegistry->getEnabledConnections($service->value)) ?? [];
         foreach ($this->connectionRegistry->getEnabledConnections($service->value) as $connection) {
             $feed = $feedTitles[$connection->id] ?? new MediaServerFeedTitles();
             if ($fence !== null) {
@@ -276,6 +308,13 @@ final class MediaServerSyncPipeline
                 $scopePaths = $fence->keep($scopePaths);
             }
             if ($scopePaths === []) {
+                continue;
+            }
+            // A server the connection monitor holds unavailable is asked nothing, because the
+            // request cannot succeed, and its run counts as a failed read, so nothing is swept
+            // and nothing it owes is settled.
+            if (isset($outages[$connection->id])) {
+                $out[$connection->id] = self::leftOut($outages[$connection->id]);
                 continue;
             }
             if ($out !== [] && $mayGoOn !== null && !$mayGoOn()) {
@@ -1023,6 +1062,7 @@ final class MediaServerSyncPipeline
         $libraries = $adapter->listLibraries($run)->log($this->resultHandler, __METHOD__);
         if ($libraries->isFailure()) {
             $stats->incrementPagesFailed();
+            self::keepFailure($stats, $libraries);
 
             return [[], $stats];
         }
@@ -1136,6 +1176,7 @@ final class MediaServerSyncPipeline
         $this->resultHandler->log($librariesResult, __METHOD__);
         if ($librariesResult->isFailure()) {
             $stats->incrementPagesFailed();
+            self::keepFailure($stats, $librariesResult);
             $this->logger->error('Library listing failed for ' . $connection->id . ': ' . $librariesResult->getMessage(), LogCategory::forClass(self::class));
             return $stats;
         }

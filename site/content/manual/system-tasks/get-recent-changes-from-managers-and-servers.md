@@ -116,10 +116,10 @@ After Sonarr imported one episode the library had not found.
 1 change on 6 connections: 0 titles read again and 1 folder queued for a scan.
 ```
 
-When a connection could not be read, the closing line says why and what the next run does, and the run ends Completed with errors.
+When a connection did not answer, the closing line names it first, with the address it was asked at and why, and the run ends Completed with errors. Connections that failed the same way are named together in one sentence. A connection the connection monitor already found unavailable is not asked, and the closing line says since when and why.
 
 ```text title="Closing line"
-No connection was read. The request for the recent changes of Jellyfin failed, so the next run asks again from the same place.
+Sonarr, Radarr, and Lidarr did not answer, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8989, 127.0.0.1:7878, or 127.0.0.1:8686. No connection was read.
 ```
 
 When the history of Sonarr took longer than its 10 minutes to arrive in two runs in a row, after a day of many imports.
