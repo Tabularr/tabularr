@@ -39,6 +39,8 @@ final readonly class TrackSnapshot
         public ?int $cueCount = null,
         public ?float $duration = null,
         public ?string $codecId = null,
+        public ?int $width = null,
+        public ?float $frameRate = null,
     ) {}
 
     /** The whole language tag, region and script included. `$language` holds the language alone. */

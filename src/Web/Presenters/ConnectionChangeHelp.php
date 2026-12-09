@@ -24,6 +24,8 @@ final class ConnectionChangeHelp
                 . ', give the libraries you check another agent and refresh them.',
             ConnectionChange::MetadataLocks => 'Lets ' . OptionName::html('Lock Titles and Summaries in Media Servers') . ' and ' . OptionName::html('Unlock Titles and Summaries in Media Servers')
                 . ' lock and unlock titles and summaries. Neither writes any text.',
+            ConnectionChange::FileQualities => 'Lets ' . OptionName::html('Rename from MediaInfo') . ' give each file it renames the quality its new name carries, such as SDTV,'
+                . ' so a rename in Sonarr or Radarr does not put the old quality back in the name. A dry run lists the quality it would give without this permission.',
         };
     }
 }

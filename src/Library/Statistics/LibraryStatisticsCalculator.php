@@ -31,11 +31,12 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Models\ArtworkFlags;
 use App\MediaInfo\Display\ServiceKind;
+use App\MediaInfo\MainVideoStream;
+use App\MediaInfo\VideoResolution;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\FieldValueNames;
-use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 
 /**
  * Every aggregation query behind the library statistics payload: core counts,
@@ -114,6 +115,9 @@ final class LibraryStatisticsCalculator
         'release_years'      => 'release_year',
         'studios'            => 'studio',
     ];
+
+    /** The tuple column that marks a cover image stored as a video track, 1 for a cover. */
+    private const string COVER_IMAGE_TUPLE_COLUMN = 'cover_image';
 
     /**
      * The `mediainfo_*` columns one grouped sweep of each track table must carry so
@@ -1538,12 +1542,20 @@ final class LibraryStatisticsCalculator
             static fn(string $column): string => "{$alias}.\"{$column}\"",
             $columns,
         ));
+        $grouped = $selected;
+        if ($table === 'mediainfo_video_tracks') {
+            // A cover image stored as a video track has no resolution, so the tally tells it apart.
+            $columns[] = self::COVER_IMAGE_TUPLE_COLUMN;
+            $cover = 'CASE WHEN ' . MainVideoStream::sqlCondition($alias) . ' THEN 0 ELSE 1 END';
+            $selected .= ', ' . $cover . ' AS ' . self::COVER_IMAGE_TUPLE_COLUMN;
+            $grouped .= ', ' . $cover;
+        }
 
         $sql = "SELECT /* bulk-read-allow: one row per distinct track tuple, about 10,000 across eleven libraries */ {$selected}, COUNT(*) AS cnt
                 FROM {$table} {$alias}
                 INNER JOIN media_files mf ON mf.id = {$alias}.media_file_id
                 WHERE {$libCond}mf.deleted_at IS NULL
-                GROUP BY {$selected}";
+                GROUP BY {$grouped}";
 
         /* sql-identifier: the table, alias and columns come from TRACK_TUPLE_COLUMNS, and the library predicate is built by libraryScope() over bound values */
         $fetchResult = $this->runner->fetchAll($sql, $this->toBindings($params), 'queryTrackTuples', LogCategory::forClass(self::class));
@@ -1698,7 +1710,8 @@ final class LibraryStatisticsCalculator
     }
 
     /**
-     * Width/height pairs collapsed to their resolution label.
+     * The video streams' sizes collapsed to their {@see VideoResolution} labels, a cover image
+     * left out.
      *
      * @param list<array{count: int, values: array<string, mixed>}> $tuples
      * @return list<array{label: string, count: int}>
@@ -1709,10 +1722,13 @@ final class LibraryStatisticsCalculator
         foreach ($tuples as $tuple) {
             $width = $tuple['values']['width'] ?? null;
             $height = $tuple['values']['height'] ?? null;
-            if ($width === null || $height === null) {
+            if ($width === null || $height === null || Cast::toInt($tuple['values'][self::COVER_IMAGE_TUPLE_COLUMN] ?? 0) === 1) {
                 continue;
             }
-            $label = MediaColumnReferenceCatalog::resolveResolutionLabel(Cast::toInt($width), Cast::toInt($height));
+            $label = VideoResolution::label(Cast::toInt($width), Cast::toInt($height), Cast::toFloatOrNull($tuple['values']['frame_rate'] ?? null));
+            if ($label === null) {
+                continue;
+            }
             $labelCounts[$label] = ($labelCounts[$label] ?? 0) + $tuple['count'];
         }
 
@@ -1886,9 +1902,8 @@ final class LibraryStatisticsCalculator
     }
 
     /**
-     * Resolution breakdown: queries distinct (width, height) pairs from
-     * mediainfo_video_tracks, resolves each to a label via
-     * MediaColumnReferenceCatalog::resolveResolutionLabel(), and returns
+     * Resolution breakdown: queries the distinct sizes and frame rates of the video streams,
+     * a cover image left out, resolves each to its {@see VideoResolution} label, and returns
      * capped (label, count) pairs.
      *
      * @param array<string, mixed> $params
@@ -1896,11 +1911,11 @@ final class LibraryStatisticsCalculator
      */
     private function queryResolutionBreakdown(string $libCond, array $params, int $limit): array
     {
-        $sql = "SELECT /* bulk-read-allow: one row per distinct resolution */ mv.width, mv.height, COUNT(*) AS cnt
+        $sql = "SELECT /* bulk-read-allow: one row per distinct resolution */ mv.width, mv.height, mv.frame_rate, COUNT(*) AS cnt
                 FROM mediainfo_video_tracks mv
                 INNER JOIN media_files mf ON mf.id = mv.media_file_id
-                WHERE {$libCond}mf.deleted_at IS NULL AND mv.width IS NOT NULL AND mv.height IS NOT NULL
-                GROUP BY mv.width, mv.height
+                WHERE {$libCond}mf.deleted_at IS NULL AND mv.width IS NOT NULL AND mv.height IS NOT NULL AND " . MainVideoStream::sqlCondition('mv') . "
+                GROUP BY mv.width, mv.height, mv.frame_rate
                 ORDER BY cnt DESC, mv.width ASC, mv.height ASC";
 
         /* sql-identifier: the library predicate is built by libraryScope() over bound values */
@@ -1912,10 +1927,8 @@ final class LibraryStatisticsCalculator
         // Aggregate counts by resolved label in PHP.
         $labelCounts = [];
         foreach ($fetchResult->getValue() as $row) {
-            /** @var array{width: int|null, height: int|null, cnt: int} $row */
-            $w = $row['width'] !== null ? (int) $row['width'] : 0;
-            $h = $row['height'] !== null ? (int) $row['height'] : 0;
-            $label = MediaColumnReferenceCatalog::resolveResolutionLabel($w, $h);
+            /** @var array{width: int|null, height: int|null, frame_rate: float|int|null, cnt: int} $row */
+            $label = VideoResolution::label($row['width'], $row['height'], $row['frame_rate'] === null ? null : (float) $row['frame_rate']) ?? VideoResolution::BELOW_EVERY_TIER;
             $labelCounts[$label] = ($labelCounts[$label] ?? 0) + (int) $row['cnt'];
         }
 

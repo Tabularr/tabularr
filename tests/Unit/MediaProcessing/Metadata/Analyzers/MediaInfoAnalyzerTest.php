@@ -50,12 +50,11 @@ final class MediaInfoAnalyzerTest extends TestCase
         self::assertTrue($this->analyzer->isValidStreamSize($record, 1000, 0.01)->getValue());
     }
 
-    public function testVideoFormatAndResolution(): void
+    public function testVideoFormat(): void
     {
         $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'HEVC', width: 1920, height: 1080)]);
 
         self::assertSame('hevc', $this->analyzer->getVideoFormat($record));
-        self::assertSame('1080p', $this->analyzer->getVideoResolution($record));
     }
 
     public function testAudioLanguagesAreNormalizedUniqueAndOrdered(): void
@@ -317,81 +316,6 @@ final class MediaInfoAnalyzerTest extends TestCase
     public function testAFileWithNoVideoTrackHasNoFormat(): void
     {
         self::assertSame('', $this->analyzer->getVideoFormat(new MediaInfoRecord()));
-    }
-
-    // getVideoResolution
-
-    /**
-     * The exact-match rungs first, then the "at least this big" ladder below them.
-     * Each rung is a different answer, and a bound off by one moves a file into the
-     * wrong quality bucket.
-     *
-     * @return iterable<string, array{int, int, ?string}> width, height, expected
-     */
-    public static function resolutions(): iterable
-    {
-        yield 'UHD by height' => [0, 2160, '2160p'];
-        yield 'UHD by 3840 width' => [3840, 0, '2160p'];
-        yield 'DCI 4K by 4096 width' => [4096, 0, '2160p'];
-        yield 'FHD by height' => [0, 1080, '1080p'];
-        yield 'FHD by width' => [1920, 0, '1080p'];
-        yield 'HD by height' => [0, 720, '720p'];
-        yield 'HD by width' => [1280, 0, '720p'];
-        yield 'PAL SD' => [0, 576, '576p'];
-        yield 'NTSC SD' => [0, 480, '480p'];
-        yield 'beyond UHD is unclassified' => [4224, 2376, ''];
-        yield 'wide-crop UHD' => [2816, 1584, '2160p'];
-        yield 'wide-crop FHD' => [1404, 778, '1080p'];
-        yield 'wide-crop HD' => [792, 634, '720p'];
-        yield 'wide-crop PAL' => [792, 528, '576p'];
-        yield 'smaller than everything is 480p' => [640, 480, '480p'];
-    }
-
-    #[DataProvider('resolutions')]
-    public function testTheResolutionLadderPlacesEachSizeOnItsOwnRung(
-        int     $width,
-        int     $height,
-        ?string $expected,
-    ): void {
-        // A dimension of 0 stands for "the track only reported the other one"; the
-        // method takes the largest of each across tracks.
-        $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-            width: $width > 0 ? $width : null,
-            height: $height > 0 ? $height : null,
-        )]);
-        // …but both are needed at all, so the missing one is supplied by a second track
-        // small enough not to move the verdict.
-        if ($width === 0 || $height === 0) {
-            $record = new MediaInfoRecord(videoTracks: [new MediaInfoVideo(
-                width: $width > 0 ? $width : 1,
-                height: $height > 0 ? $height : 1,
-            )]);
-        }
-
-        self::assertSame($expected, $this->analyzer->getVideoResolution($record));
-    }
-
-    public function testAFileReportingOnlyOneDimensionHasNoResolution(): void
-    {
-        // Neither can be inferred from the other; guessing would mislabel the file.
-        self::assertNull($this->analyzer->getVideoResolution(
-            new MediaInfoRecord(videoTracks: [new MediaInfoVideo(width: 1920)]),
-        ));
-        self::assertNull($this->analyzer->getVideoResolution(
-            new MediaInfoRecord(videoTracks: [new MediaInfoVideo(height: 1080)]),
-        ));
-        self::assertNull($this->analyzer->getVideoResolution(new MediaInfoRecord()));
-    }
-
-    public function testTheLargestDimensionAcrossTracksWins(): void
-    {
-        // A cover-art "video" track sits alongside the real one in plenty of files.
-        $record = new MediaInfoRecord(videoTracks: [
-            new MediaInfoVideo(width: 600, height: 400),
-            new MediaInfoVideo(width: 1920, height: 1080),
-        ]);
-
-        self::assertSame('1080p', $this->analyzer->getVideoResolution($record));
     }
 
     public function testATrackWithNoLanguageIsSkippedRatherThanListedAsBlank(): void

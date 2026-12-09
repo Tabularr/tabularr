@@ -91,7 +91,7 @@ final readonly class MediaDetailFilePanels
         ]);
 
         return new self(
-            videoLabel: $video === null ? '' : MediaTrackLabels::video($video->format, $video->width, $video->height),
+            videoLabel: $video === null ? '' : MediaTrackLabels::video($video->format, $video->width, $video->height, $video->frameRate),
             audioFormats: MediaTrackLabels::distinct(array_values(array_map(self::audioFormat(...), $audio))),
             subtitleFormats: MediaTrackLabels::distinct(array_values(array_map(self::subtitleFormat(...), $text))),
             fileRows: $fileRows,
@@ -186,7 +186,7 @@ final readonly class MediaDetailFilePanels
         $detail = array_filter(self::videoRows($track), static fn(array $row): bool => $row['label'] !== 'Codec');
 
         return [
-            'label' => MediaTrackLabels::video($track->format, $track->width, $track->height),
+            'label' => MediaTrackLabels::video($track->format, $track->width, $track->height, $track->frameRate),
             'value' => implode(', ', array_map(static fn(array $row): string => (string) ($row['value'] ?? ''), $detail)),
             'flags' => [],
         ];

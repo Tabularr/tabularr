@@ -28,6 +28,7 @@ use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\RenamedFileQualities;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
 use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagPlacement;
@@ -164,9 +165,22 @@ final class RenameTaskPageExamplesTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
+            self::sonarrFileQualities(),
         );
 
         self::assertSame(trim($after), self::outcomeText($task->processItem(new TaskRunFile($fields['File']))));
+    }
+
+    /**
+     * The page's examples are series in a Sonarr library, so a quality name in them takes Sonarr's
+     * quality for its source, and no quality is set in Sonarr.
+     */
+    private static function sonarrFileQualities(): RenamedFileQualities
+    {
+        $qualities = self::createStub(RenamedFileQualities::class);
+        $qualities->method('kindFor')->willReturn(\App\Config\Model\MediaKind::Series);
+
+        return $qualities;
     }
 
     #[DataProvider('templateExamples')]

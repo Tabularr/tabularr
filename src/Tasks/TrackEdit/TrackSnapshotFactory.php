@@ -31,6 +31,8 @@ final class TrackSnapshotFactory
         ?int $cueCount = null,
         ?float $duration = null,
         ?string $codecId = null,
+        ?int $width = null,
+        ?float $frameRate = null,
     ): TrackSnapshot {
         return new TrackSnapshot(
             uid: $uid,
@@ -55,6 +57,8 @@ final class TrackSnapshotFactory
             cueCount: $cueCount,
             duration: $duration,
             codecId: $codecId,
+            width: $width,
+            frameRate: $frameRate,
         );
     }
 }

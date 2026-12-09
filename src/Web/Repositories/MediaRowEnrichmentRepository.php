@@ -93,7 +93,7 @@ class MediaRowEnrichmentRepository
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             "SELECT t.media_file_id, {$columnsSql}, t.stream_order, t.id
              FROM {$quotedTable} t
-             WHERE t.media_file_id IN (SELECT value FROM json_each(:ids))
+             WHERE t.media_file_id IN (SELECT value FROM json_each(:ids))" . MediaColumnReferenceCatalog::trackRowCondition($group, 't') . "
              ORDER BY t.media_file_id, COALESCE(t.stream_order, t.id), t.id",
             [':ids' => [$ids, SQLITE3_TEXT]],
             'fetchMultiTrackColumns ' . $group,
@@ -164,9 +164,9 @@ class MediaRowEnrichmentRepository
         /* sql-identifier: a run of named placeholders, one per bound id */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             "SELECT DISTINCT media_file_id
-             FROM {$quotedTable}
+             FROM {$quotedTable} t
              WHERE media_file_id IN (" . implode(',', $placeholders) . ")
-               AND ({$condition->sql})",
+               AND ({$condition->sql})" . MediaColumnReferenceCatalog::trackRowCondition($group, 't'),
             $params,
             'fetchJsonBlobStyleMatches ' . $group,
             LogCategory::forClass(self::class),

@@ -72,7 +72,7 @@ final class TrackSnapshotService
         $order = $this->order($track->streamOrder, $track->trackId, $index, $warnings);
         // The video table has no service kind column, so the parser keeps it in misc.
         $serviceKind = Cast::toStringOrNull($track->misc['ServiceKind'] ?? null);
-        return TrackSnapshotFactory::create($this->nullableString($track->uniqueId), StreamKind::Video, $order, $track->streamKindOrder ?? $index, $this->language($track->languageNormalized ?? $track->language), Cast::toString($track->language ?? ''), Cast::toString($track->title ?? ''), Cast::toString($track->format ?? ''), null, '', Cast::toString($serviceKind ?? ''), $this->flags($track->default, $track->forced, $serviceKind, $flagsReported), formatCommercial: null, bitRate: null, samplingRate: null, bitDepth: $track->bitDepth, height: $track->height, hdrFormat: $this->nullableString($track->hdrFormat), duration: $track->duration);
+        return TrackSnapshotFactory::create($this->nullableString($track->uniqueId), StreamKind::Video, $order, $track->streamKindOrder ?? $index, $this->language($track->languageNormalized ?? $track->language), Cast::toString($track->language ?? ''), Cast::toString($track->title ?? ''), Cast::toString($track->format ?? ''), null, '', Cast::toString($serviceKind ?? ''), $this->flags($track->default, $track->forced, $serviceKind, $flagsReported), formatCommercial: null, bitRate: null, samplingRate: null, bitDepth: $track->bitDepth, height: $track->height, hdrFormat: $this->nullableString($track->hdrFormat), duration: $track->duration, width: $track->width, frameRate: $track->frameRate);
     }
 
     /** @param list<TrackCompilationWarning> $warnings */
