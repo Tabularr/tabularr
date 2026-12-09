@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Services;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\Connection;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
@@ -116,6 +117,16 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
         return $fetched;
     }
 
+    public function automaticConnection(string $type): ?Connection
+    {
+        $type = strtolower($type);
+        if (!in_array($type, $this->types(), true) || $this->config->settingString(self::sourceKey($type)) !== 'automatic') {
+            return null;
+        }
+
+        return $this->providerAvailability->usableConnections($type)[0] ?? null;
+    }
+
     /**
      * Maintenance and connection save. Overwrites only when that layout's source is still
      * Automatic.
@@ -125,10 +136,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
     public function pullIfAutomatic(string $type): Result
     {
         $type = strtolower($type);
-        $sourceKey = $type === 'radarr'
-            ? 'library.radarr_layout_source'
-            : 'library.sonarr_layout_source';
-        if ($this->config->settingString($sourceKey) !== 'automatic') {
+        if ($this->config->settingString(self::sourceKey($type)) !== 'automatic') {
             return Result::noOp($type . ' layout source is Manual; skipped.')->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -137,5 +145,11 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
         }
 
         return $this->pull($type);
+    }
+
+    /** The setting that says whether the type's layout follows the connection or a person. */
+    private static function sourceKey(string $type): string
+    {
+        return $type === 'radarr' ? 'library.radarr_layout_source' : 'library.sonarr_layout_source';
     }
 }

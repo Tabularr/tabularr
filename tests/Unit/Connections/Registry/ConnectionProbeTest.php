@@ -34,6 +34,7 @@ final class ConnectionProbeTest extends TestCase
             'status' => $response['status'] ?? 200,
             'body'   => $response['body'] ?? '{}',
             'error'  => $response['error'] ?? null,
+            'errno'  => $response['errno'] ?? 0,
         ];
 
         /** @var HttpClient&MockObject $client */
@@ -134,7 +135,7 @@ final class ConnectionProbeTest extends TestCase
 
         self::assertSame(
             [
-                [true, 'Tdarr rejected the API key (HTTP 401).'],
+                [true, 'Tdarr at box:8265 refused the API key.'],
                 [true, 'Tdarr requires authentication but no API key was provided (HTTP 401).'],
             ],
             [
@@ -154,23 +155,23 @@ final class ConnectionProbeTest extends TestCase
     {
         $client = self::createStub(HttpClient::class);
         $client->method('get')->willReturn(['ok' => true, 'status' => 200, 'body' => '{"version":"3.00.00"}', 'error' => null]);
-        $client->method('post')->willReturn(['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused']);
+        $client->method('post')->willReturn(['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT]);
 
         $result = $this->tester($client)->test(['type' => 'tdarr', 'address' => 'box', 'api_key' => 'tapi_key']);
 
-        self::assertSame([true, 'Tdarr unreachable: Connection refused'], [$result->isInvalidArgumentFailure(), $result->getMessage()]);
+        self::assertSame([true, 'Tdarr did not answer at box; nothing is accepting connections there.'], [$result->isInvalidArgumentFailure(), $result->getMessage()]);
     }
 
     /** A status read that fails stops the test before the queue read. */
     public function testTdarrStatusFailureSkipsTheQueueRead(): void
     {
         $client = $this->createMock(HttpClient::class);
-        $client->method('get')->willReturn(['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused']);
+        $client->method('get')->willReturn(['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT]);
         $client->expects(self::never())->method('post');
 
         $result = $this->tester($client)->test(['type' => 'tdarr', 'address' => 'box', 'api_key' => 'tapi_key']);
 
-        self::assertSame([true, 'Tdarr unreachable: Connection refused'], [$result->isInvalidArgumentFailure(), $result->getMessage()]);
+        self::assertSame([true, 'Tdarr did not answer at box; nothing is accepting connections there.'], [$result->isInvalidArgumentFailure(), $result->getMessage()]);
     }
 
     /** A thrown queue read is a failure that names the queue URL. */
@@ -232,7 +233,7 @@ final class ConnectionProbeTest extends TestCase
         $result = $sut->test(['type' => 'plex', 'address' => 'host', 'api_key' => 'bad']);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('Plex rejected the token (HTTP 401)', $result->getMessage());
+        self::assertStringContainsString('Plex at host refused the token.', $result->getMessage());
     }
 
     public function testUnknownTypeIsRejectedWithoutHttp(): void
@@ -272,7 +273,7 @@ final class ConnectionProbeTest extends TestCase
         $result = $sut->test(['type' => 'sonarr', 'address' => 'host', 'api_key' => 'wrong']);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('rejected the API key (HTTP 401)', $result->getMessage());
+        self::assertStringContainsString('Sonarr at host refused the API key.', $result->getMessage());
     }
 
     public function testAuthFailureWithoutApiKeyReportsMissingKey(): void
@@ -287,12 +288,12 @@ final class ConnectionProbeTest extends TestCase
 
     public function testARequestNothingAnsweredReportsUnreachable(): void
     {
-        $sut = $this->tester($this->client(['ok' => false, 'status' => 0, 'error' => 'Connection refused']));
+        $sut = $this->tester($this->client(['ok' => false, 'status' => 0, 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT]));
 
         $result = $sut->test(['type' => 'sonarr', 'address' => 'host', 'api_key' => 'k']);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('Sonarr unreachable: Connection refused', $result->getMessage());
+        self::assertStringContainsString('Sonarr did not answer at host; nothing is accepting connections there.', $result->getMessage());
     }
 
     public function testTdarrAuthFailureRejectedKey(): void
@@ -302,7 +303,7 @@ final class ConnectionProbeTest extends TestCase
         $result = $sut->test(['type' => 'tdarr', 'address' => 'box', 'api_key' => 'x']);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('Tdarr rejected the API key (HTTP 401)', $result->getMessage());
+        self::assertStringContainsString('Tdarr at box refused the API key.', $result->getMessage());
     }
 
     public function testThrownTransportErrorIsCaughtAsFailure(): void
@@ -326,7 +327,7 @@ final class ConnectionProbeTest extends TestCase
         $result = $sut->test(['type' => 'sonarr', 'address' => 'host', 'api_key' => 'k']);
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('unreachable: partial read', $result->getMessage());
+        self::assertStringContainsString('Sonarr at host sent an answer Tabularr could not read.', $result->getMessage());
     }
 
     // Jellyfin and Emby
@@ -392,18 +393,17 @@ final class ConnectionProbeTest extends TestCase
         $result = $sut->test(['type' => 'emby', 'address' => 'box', 'port' => 8097, 'api_key' => 'wrong']);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('rejected the API key', $result->getMessage());
+        self::assertStringContainsString('refused the API key', $result->getMessage());
     }
 
     public function testMediaServerUnreachableIsNotReportedAsAnAuthFailure(): void
     {
-        $sut = $this->tester($this->client(['ok' => false, 'status' => 0, 'error' => 'Connection refused']));
+        $sut = $this->tester($this->client(['ok' => false, 'status' => 0, 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT]));
 
         $result = $sut->test(['type' => 'jellyfin', 'address' => 'box', 'port' => 8096, 'api_key' => 'k']);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('unreachable', $result->getMessage());
-        self::assertStringContainsString('Connection refused', $result->getMessage());
+        self::assertSame('Jellyfin did not answer at box:8096; nothing is accepting connections there.', $result->getMessage());
     }
 
     /** Every media-server type the config accepts must be testable. No silent default branch. */

@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Auth\LoginAttemptPruner;
+use App\Config\Config;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Servarr\Services\FilenameLayoutPuller;
 use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Logging\LoggerInterface;
@@ -22,6 +28,7 @@ use App\Tasks\Housekeeping\TaskHistoryPruner;
 use App\Tasks\System\PruneHistoryAndLogsSystemTask;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
@@ -42,6 +49,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         $puller = $this->createMock(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
         $types = [];
         $puller->expects(self::exactly(2))->method('pullIfAutomatic')->willReturnCallback(static function (string $type) use (&$types): Result {
             $types[] = $type;
@@ -105,7 +113,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame(['running', 5, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
-        self::assertSame('Prune History and Logs completed with failures: Task history (runtime database).', $result->getMessage());
+        self::assertSame('Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, $result->getMessage());
         self::assertSame(['failed', 100, $result->getMessage(), null, 'error'], end($events));
     }
 
@@ -182,6 +190,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
         $captured = [];
@@ -239,6 +248,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     public function testRefreshingTheFilenameLayoutsAloneIsNotNotable(): void
     {
         $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
         $puller->method('pullIfAutomatic')->willReturn(
             Result::successWithArray(['layout' => '{Series Title}', 'connectionName' => 'sonarr', 'warning' => ''])
                 ->withCategory('FilenameLayoutPuller'),
@@ -264,6 +274,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
         $captured = [];
@@ -382,7 +393,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
  * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
  * @param Result<int>|null $sharedCounts The prune of the stored counts, a no-op by default.
  */
-    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null): PruneHistoryAndLogsSystemTask
+    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null, ?ConnectionReach $reach = null): PruneHistoryAndLogsSystemTask
     {
         $historyPruner = self::createStub(TaskHistoryPruner::class);
         $historyPruner->method('run')->willReturn($history);
@@ -416,7 +427,82 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
+    }
+
+    /**
+     * Two media managers that do not answer leave the run Completed with errors, because its own
+     * work was done, and its message leads with which connections did not answer and why, then
+     * says what the run did. A step's label alone is never the message.
+     */
+    public function testMediaManagersThatDoNotAnswerLeaveTheRunCompletedWithErrors(): void
+    {
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
+        $puller->method('pullIfAutomatic')->willReturnCallback(static fn(string $type): Result => Result::commandFailure(
+            'Could not read naming config from ' . $type . ' (http://127.0.0.1/api/v3/config/naming).',
+        )->withFailureReason(ConnectionFailure::Refused));
+
+        $captured = [];
+        $result = $this->task(Result::successWithInt(3, 'history done'), Result::successWithInt(2, 'jobs done'), Result::successWithInt(0), puller: $puller)
+            ->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Sonarr and Radarr did not answer, so their filename layouts were not refreshed. '
+                . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:7878. '
+                . 'Prune History and Logs cleaned up old task history and old task records.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+        self::assertTrue($outcome->notable());
+    }
+
+    /** A media manager the connection monitor holds unavailable is not asked, and the message says since when and why. */
+    public function testAMediaManagerTheMonitorHoldsUnavailableIsLeftOut(): void
+    {
+        $asked = [];
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
+        $puller->method('pullIfAutomatic')->willReturnCallback(static function (string $type) use (&$asked): Result {
+            $asked[] = $type;
+
+            return Result::successWithArray(['layout' => '{Movie Title}', 'connectionName' => 'Radarr', 'warning' => '']);
+        });
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'sonarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.'),
+        ]);
+
+        $captured = [];
+        $result = $this->task(Result::successWithInt(0), Result::successWithInt(0), Result::successWithInt(0), puller: $puller, reach: $reach)
+            ->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(['radarr'], $asked);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its filename layout was not refreshed. '
+                . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
+                . 'Prune History and Logs found nothing to clean up.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+    }
+
+    /** The first usable connection of a media manager type, as the layout source names it. */
+    private static function managerOf(string $type): Connection
+    {
+        return $type === 'radarr'
+            ? new Connection('radarr', 'Radarr', 'radarr', true, '127.0.0.1', 7878, false, '', 'key', '')
+            : new Connection('sonarr', 'Sonarr', 'sonarr', true, '127.0.0.1', 8989, false, '', 'key', '');
     }
 
     private function idleLayoutPuller(): FilenameLayoutPuller

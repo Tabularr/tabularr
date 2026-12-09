@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Clients;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
@@ -85,9 +86,36 @@ abstract class AbstractServarrClient
     /** @return array<mixed>|null */
     private function getJson(ServarrContext $context, string $url, string $errorContext, LogLevel $transportFailureLevel, bool $list, int $timeoutSeconds): ?array
     {
-        $body = $this->getRawJsonBody($context, $url, $errorContext, $transportFailureLevel, $timeoutSeconds);
-        if ($body === null) {
-            return null;
+        $json = $this->fetchJson($context, $url, $errorContext, $transportFailureLevel, $list, $timeoutSeconds);
+
+        return $json instanceof ConnectionFailure ? null : $json;
+    }
+
+    /**
+     * {@see getJsonList()} for a caller that tells a person why the read failed: the decoded list,
+     * or the kind of failure, which the caller carries as its failure Result's reason.
+     *
+     * @return list<mixed>|ConnectionFailure
+     */
+    protected function fetchJsonList(ServarrContext $context, string $url, string $errorContext, LogLevel $transportFailureLevel = LogLevel::Error): array|ConnectionFailure
+    {
+        $json = $this->fetchJson($context, $url, $errorContext, $transportFailureLevel, true, SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS);
+
+        return $json instanceof ConnectionFailure ? $json : array_values($json);
+    }
+
+    /**
+     * The decoded answer of an authenticated GET, or the kind of failure, logged and
+     * failure-tracked as {@see getJsonArray()} describes. An answer that is not JSON, or not the
+     * shape asked for, is {@see ConnectionFailure::Unreadable}.
+     *
+     * @return array<mixed>|ConnectionFailure
+     */
+    private function fetchJson(ServarrContext $context, string $url, string $errorContext, LogLevel $transportFailureLevel, bool $list, int $timeoutSeconds): array|ConnectionFailure
+    {
+        $body = $this->fetchRawJsonBody($context, $url, $errorContext, $transportFailureLevel, $timeoutSeconds);
+        if ($body instanceof ConnectionFailure) {
+            return $body;
         }
 
         try {
@@ -95,7 +123,7 @@ abstract class AbstractServarrClient
         } catch (JsonException $e) {
             $this->logger->logThrowable($e);
             $this->fetchFailures->recordFailure();
-            return null;
+            return ConnectionFailure::Unreadable;
         }
 
         $listed = !$list || self::isJsonList($body);
@@ -104,12 +132,12 @@ abstract class AbstractServarrClient
         if (!is_array($decoded)) {
             $this->logger->error($errorContext . ': response was not a JSON array.', $this->clientCategory());
             $this->fetchFailures->recordFailure();
-            return null;
+            return ConnectionFailure::Unreadable;
         }
         if (!$listed) {
             $this->logger->error($errorContext . ': the answer was not a JSON list.', $this->clientCategory());
             $this->fetchFailures->recordFailure();
-            return null;
+            return ConnectionFailure::Unreadable;
         }
 
         return $decoded;
@@ -237,12 +265,28 @@ abstract class AbstractServarrClient
         LogLevel       $transportFailureLevel = LogLevel::Error,
         int            $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS,
     ): ?string {
+        $body = $this->fetchRawJsonBody($context, $url, $errorContext, $transportFailureLevel, $timeoutSeconds);
+
+        return $body instanceof ConnectionFailure ? null : $body;
+    }
+
+    /**
+     * {@see getRawJsonBody()} for a caller that tells a person why the read failed: the body, or
+     * the kind of failure {@see ConnectionFailure::fromResponse()} reads from the response.
+     */
+    protected function fetchRawJsonBody(
+        ServarrContext $context,
+        string         $url,
+        string         $errorContext,
+        LogLevel       $transportFailureLevel = LogLevel::Error,
+        int            $timeoutSeconds = SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS,
+    ): string|ConnectionFailure {
         $response = $this->httpClient->get($url, ['X-Api-Key: ' . $context->getApiKey()], self::readOptions($timeoutSeconds));
 
         if (!$response['ok']) {
             $this->logger->log($transportFailureLevel, $errorContext . ': ' . UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, ['X-Api-Key: ' . $context->getApiKey()]), $this->clientCategory());
             $this->fetchFailures->recordFailure();
-            return null;
+            return ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable;
         }
 
         return $response['body'];
@@ -264,14 +308,16 @@ abstract class AbstractServarrClient
      * arrive within the read's time, which a caller that asks for the same answer on every run
      * needs to tell from a manager that could not be reached. A caller that names `$maxBytes`
      * reads something else past it, so an answer stopped at that size is a verbose line and no
-     * failed fetch.
+     * failed fetch. `$onFailure` hears the kind of any other failed fetch, so a caller that tells
+     * a person why the read failed can say it.
      *
      * @param int|null $maxBytes The largest answer to read, or null for the limit of any streamed answer.
      * @param int|null $timeoutSeconds How long the whole read may take, or null for the limit of any request.
      * @param ?\Closure(): void $onTimeLimit
+     * @param ?\Closure(ConnectionFailure): void $onFailure
      * @return resource|null The body, rewound and ready to read. The caller must fclose it.
      */
-    protected function getJsonBodyStream(ServarrContext $context, string $url, string $errorContext, ?int $maxBytes = null, ?int $timeoutSeconds = null, ?\Closure $onTimeLimit = null)
+    protected function getJsonBodyStream(ServarrContext $context, string $url, string $errorContext, ?int $maxBytes = null, ?int $timeoutSeconds = null, ?\Closure $onTimeLimit = null, ?\Closure $onFailure = null)
     {
         $sink = fopen('php://temp/maxmemory:' . SettingsRegistry::SERVARR_BULK_BODY_SPILL_BYTES, 'w+b');
         if ($sink === false) {
@@ -303,6 +349,9 @@ abstract class AbstractServarrClient
             }
             $this->logger->error($message, $this->clientCategory());
             $this->fetchFailures->recordFailure();
+            if ($onFailure !== null) {
+                $onFailure(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable);
+            }
             // A manager that was connected to ran out of time while it prepared or sent its
             // answer, which Sonarr 4 begins only once it is whole: a day of 100,349 records
             // began after 75 seconds and ended after 87 on the lab's guest.

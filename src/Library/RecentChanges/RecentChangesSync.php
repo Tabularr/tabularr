@@ -8,6 +8,8 @@ use App\Config\Model\PathMapper;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Http\TransferFailure;
@@ -63,6 +65,7 @@ class RecentChangesSync
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /**
@@ -127,8 +130,10 @@ class RecentChangesSync
     public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null): RecentChangesOutcome
     {
         $now ??= time();
-        $outcome = new RecentChangesOutcome();
-        $connections = $this->feedConnections();
+        $outcome = new RecentChangesOutcome($this->reach->notRead());
+        // A connection the connection monitor holds unavailable is not asked, because the
+        // request cannot succeed, and the run's message says since when and why.
+        $connections = $this->reach->askable($this->feedConnections(), $outcome->notRead);
         foreach ($connections as $index => $connection) {
             if ($mayGoOn !== null && !$mayGoOn()) {
                 $outcome->stopped = true;
@@ -200,8 +205,9 @@ class RecentChangesSync
             fn(): bool => $this->clock->now() - $began < SettingsRegistry::RECENT_CHANGES_SCAN_READ_LIMIT_SECONDS,
             null,
         );
-        if (is_string($read)) {
-            $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $read, LogCategory::forClass(self::class));
+        if (!$read instanceof RecentChangeRead) {
+            $why = is_string($read) ? $read : ($read ?? ConnectionFailure::NoAnswer)->sentence($connection->name, ConnectionFailure::addressOf($connection));
+            $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $why, LogCategory::forClass(self::class));
 
             return $nothing;
         }
@@ -306,6 +312,11 @@ class RecentChangesSync
         $firstPart = true;
         while (true) {
             $read = $this->readConnection($connection, $now, $mayReadOn, $tell, $walked, $readKeys);
+            if ($read instanceof ConnectionFailure || $read === null) {
+                $outcome->notRead->failed($connection, $read);
+
+                return;
+            }
             if (is_string($read)) {
                 $outcome->notRead($connection->name, $read);
 
@@ -509,7 +520,10 @@ class RecentChangesSync
      * Reads one connection's changes since its cursor and sorts the titles they name. A first
      * read places the cursor an hour before `$now` and asks nothing, so the next read reaches a
      * server whose clock runs behind this machine's. A string is the sentence that says why the
-     * cursor, the service, or the library lookup did not answer, and what the next run does.
+     * cursor or the library lookup could not be read, or that the service's answer took too long,
+     * and what the next run does. A request the service did not answer is the kind of its
+     * failure, which the run's message names together with the other connections that did not
+     * answer.
      *
      * A title in a library that `$walked` holds is answered by that walk when every change that
      * names it was stamped before the second of the newest change the read had taken before the
@@ -524,8 +538,11 @@ class RecentChangesSync
      * @param ?\Closure(int, int): void $tell hears how far the read has come
      * @param array<string, int|null> $walked the libraries this run walked, by their folders on this machine, each with the newest change stamp the read had taken before the walk began
      * @param ?MediaServerReadKeys $readKeys the change keys of the items this run's reads of titles read
+     * @return RecentChangeRead|string|ConnectionFailure|null the read, the sentence for a fault of
+     *         Tabularr's own or a read that ran out of time, or the kind of a failed request, which
+     *         is null when the failure carried none
      */
-    private function readConnection(Connection $connection, int $now, \Closure $mayReadOn, ?\Closure $tell, array $walked = [], ?MediaServerReadKeys $readKeys = null): RecentChangeRead|string
+    private function readConnection(Connection $connection, int $now, \Closure $mayReadOn, ?\Closure $tell, array $walked = [], ?MediaServerReadKeys $readKeys = null): RecentChangeRead|string|ConnectionFailure|null
     {
         $feed = $this->feeds->forType($connection->type);
         $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
@@ -570,7 +587,7 @@ class RecentChangesSync
                 $this->cursors->save($connection->id, $cursor)->log($this->resultHandler, __METHOD__);
             }
 
-            return sprintf('The request for the recent changes of %s failed, so the next run asks again from the same place.', $connection->name);
+            return ConnectionFailure::of($page);
         }
         $answer = $page->getValue();
         $was = $cursor->state[ConnectionChangeFeed::SERVER_STATE] ?? '';

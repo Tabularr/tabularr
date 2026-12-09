@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\Remote;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -57,6 +58,7 @@ final class TitleTagPushDrainer
         private readonly ResultHandler $resultHandler,
         private readonly MediaServerPause $pause,
         private readonly MediaManagerSatelliteRepository $satellites,
+        private readonly ?ConnectionReach $reach = null,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -236,6 +238,18 @@ final class TitleTagPushDrainer
             $this->owedPushes->postpone(array_values($rows), $paused)->log($this->resultHandler, __METHOD__);
 
             return ['sent' => 0, 'failed' => count($rows), 'held' => 0];
+        }
+
+        // A connection the connection monitor holds unavailable is sent nothing, because the
+        // request cannot succeed, and its pushes wait a backoff without counting an attempt.
+        $registered = $this->reach === null ? null : $this->connections->registryConnection($target->connectionId);
+        if ($registered !== null && $this->reach !== null && $this->reach->outages([$registered]) !== []) {
+            $this->owedPushes->postpone(
+                array_values($rows),
+                sprintf('%s is unavailable, so its tag changes wait until it answers again.', $target->name),
+            )->log($this->resultHandler, __METHOD__);
+
+            return ['sent' => 0, 'failed' => 0, 'held' => 0];
         }
 
         $isMediaManager = ConnectionRole::forType($provider) === ConnectionRole::MediaManager;

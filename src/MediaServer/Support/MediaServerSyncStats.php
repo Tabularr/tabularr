@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Support;
 
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Library\Identity\ChangedRows;
 
@@ -38,6 +43,12 @@ final class MediaServerSyncStats
 
     /** Why the run read nothing from the connection, '' when it read. See {@see pause()}. */
     private string $paused = '';
+
+    /** The outage the run was left out for, or null when it asked the server. */
+    private ?ConnectionOutage $outage = null;
+
+    /** The kind of the first request to the server that failed, or null. */
+    private ?ConnectionFailure $failure = null;
 
     /** Whether the pass stopped before it read everything, because its caller said to. */
     private bool $stoppedEarly = false;
@@ -191,6 +202,49 @@ final class MediaServerSyncStats
     }
 
     /**
+     * Ends the run before it asks anything, because the connection monitor holds the server
+     * unavailable, so a request could not succeed. The run counts as one that could not read
+     * everything, as {@see pause()} does.
+     */
+    public function leaveOut(ConnectionOutage $outage): void
+    {
+        $this->outage = $outage;
+        $this->pagesFailed++;
+    }
+
+    /** The outage the run was left out for, or null when it asked the server. */
+    public function outage(): ?ConnectionOutage
+    {
+        return $this->outage;
+    }
+
+    /** Keeps the kind of the first request to the server that failed, which a task's message names. */
+    public function recordFailure(ConnectionFailure $failure): void
+    {
+        $this->failure ??= $failure;
+    }
+
+    /** The kind of the first request to the server that failed, or null when none did or none said why. */
+    public function failure(): ?ConnectionFailure
+    {
+        return $this->failure;
+    }
+
+    /**
+     * Adds the server to `$notRead` when the run did not read it: left out for an outage, or a
+     * request that did not answer. A run that failed only some of its pages read the server,
+     * so it is not added.
+     */
+    public function noteNotRead(Connection $connection, ConnectionsNotRead $notRead): void
+    {
+        if ($this->outage !== null) {
+            $notRead->leftOut($connection, $this->outage);
+        } elseif ($this->failure !== null && $this->pagesFailed > 0) {
+            $notRead->failed($connection, $this->failure);
+        }
+    }
+
+    /**
      * Ends the pass before it read everything, because the caller's check said to stop. What it
      * read stays written, and nothing it did not read is swept, because only a library it read
      * to the end is swept, and no failed page is counted, because nothing failed.
@@ -209,6 +263,21 @@ final class MediaServerSyncStats
     public function incrementPagesFailed(): void
     {
         $this->pagesFailed++;
+    }
+
+    /**
+     * Counts a request that failed, as {@see incrementPagesFailed()} does, and keeps its kind
+     * when it is the first one, so a task can say why the server did not answer.
+     *
+     * @param Result<mixed> $failed
+     */
+    public function failedRead(Result $failed): void
+    {
+        $this->pagesFailed++;
+        $kind = ConnectionFailure::of($failed);
+        if ($kind !== null) {
+            $this->failure ??= $kind;
+        }
     }
 
     public function getPagesFailed(): int
@@ -435,6 +504,8 @@ final class MediaServerSyncStats
         if ($other->paused !== '') {
             $this->paused = $other->paused;
         }
+        $this->outage ??= $other->outage;
+        $this->failure ??= $other->failure;
         $this->stoppedEarly = $this->stoppedEarly || $other->stoppedEarly;
         foreach ($other->touchedTitleIds as $id => $_) {
             $this->touchedTitleIds[$id] = true;

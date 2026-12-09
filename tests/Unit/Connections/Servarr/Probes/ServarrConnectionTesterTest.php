@@ -136,7 +136,7 @@ final class ServarrConnectionTesterTest extends TestCase
         $result = self::tester($fixture)->test('sonarr', ['address' => 'fixture.invalid', 'api_key' => 'key'], []);
 
         self::assertSame(
-            [true, 'Sonarr answered HTTP 500. The error is on its side or in a proxy in front of it.', ['http://fixture.invalid/api/v3/system/status', 'http://fixture.invalid/api']],
+            [true, 'Sonarr at fixture.invalid answered with an error of its own.', ['http://fixture.invalid/api/v3/system/status', 'http://fixture.invalid/api']],
             [$result->isFailure(), $result->getMessage(), array_column($fixture->requests, 1)],
         );
     }
@@ -172,9 +172,9 @@ final class ServarrConnectionTesterTest extends TestCase
     public static function statusFailuresWithNoSecondRequest(): array
     {
         return [
-            'refused connection' => [Fixture::response('', 0, 'Connection refused'), 'Sonarr unreachable: Connection refused'],
-            'a refused key' => [Fixture::response('{"message":"Unauthorized"}', 401, 'HTTP 401'), 'Sonarr rejected the API key (HTTP 401).'],
-            'a forbidden key' => [Fixture::response('{"message":"Forbidden"}', 403, 'HTTP 403'), 'Sonarr rejected the API key (HTTP 403).'],
+            'refused connection' => [Fixture::response('', 0, 'Connection refused'), 'Sonarr did not answer at fixture.invalid; nothing is accepting connections there.'],
+            'a refused key' => [Fixture::response('{"message":"Unauthorized"}', 401, 'HTTP 401'), 'Sonarr at fixture.invalid refused the API key.'],
+            'a forbidden key' => [Fixture::response('{"message":"Forbidden"}', 403, 'HTTP 403'), 'Sonarr at fixture.invalid refused the API key.'],
         ];
     }
 
@@ -187,7 +187,7 @@ final class ServarrConnectionTesterTest extends TestCase
         ]);
         $result = self::tester($fixture)->test('lidarr', ['address' => 'fixture.invalid', 'api_key' => 'key'], []);
 
-        self::assertSame([true, 'Lidarr answered HTTP 404. Check the address, the port, and the URL base.'], [$result->isFailure(), $result->getMessage()]);
+        self::assertSame([true, 'Lidarr at fixture.invalid answered with an error of its own. Check the address, the port, and the URL base.'], [$result->isFailure(), $result->getMessage()]);
     }
 
     private static function tester(Fixture $fixture): ServarrConnectionTester

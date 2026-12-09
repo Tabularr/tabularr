@@ -598,7 +598,11 @@ final class PlexApiClientTest extends TestCase
         $sut = $this->make($this->client(['body' => '']));
 
         self::assertTrue($sut->getSections('http://plex:32400', 'tok')->isRuntimeFailure());
-        self::assertNull($sut->getMetadataBatch('http://plex:32400', 'tok', [1])->getFailureReason(), 'an empty answer is not a time limit');
+        self::assertNotContains(
+            $sut->getMetadataBatch('http://plex:32400', 'tok', [1])->getFailureReason(),
+            [\App\Connections\Registry\ConnectionFailure::TimedOut, \App\Connections\Registry\ConnectionFailure::Silent],
+            'an empty answer is not a time limit',
+        );
     }
 
     /** A batch Plex did not answer in time says so, so the caller can ask for it in smaller batches. */
@@ -609,7 +613,7 @@ final class PlexApiClientTest extends TestCase
         $batch = $sut->getMetadataBatch('http://plex:32400', 'tok', [1, 2], true, true);
 
         self::assertTrue($batch->isRuntimeFailure());
-        self::assertSame(\App\Connections\Plex\Clients\PlexRequestFailure::TimedOut, $batch->getFailureReason());
+        self::assertSame(\App\Connections\Registry\ConnectionFailure::TimedOut, $batch->getFailureReason());
     }
 
     public function testNon2xxStatusIsRuntimeFailure(): void

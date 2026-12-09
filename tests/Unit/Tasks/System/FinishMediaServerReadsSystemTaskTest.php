@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Models\Result;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\MediaServerService;
@@ -19,6 +25,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\ChangedRowsAnnouncer;
 use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Pins the task's scoped pass and empty-pass behavior through its real runner. */
@@ -65,7 +72,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
 
             return ['jf_main' => $stats];
         });
-        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer, self::createStub(OrderFollowUps::class));
+        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync, self::createStub(ConnectionRegistry::class)), $this->announcer, self::createStub(OrderFollowUps::class), ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)));
         $context = new TaskExecutionContext(7, TaskKeys::of(FinishMediaServerReadsSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, self::createStub(TaskProgressReporter::class));
@@ -93,7 +100,37 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $sync = self::createStub(MediaServerSync::class);
         $sync->method('syncScopedForPaths')->willReturn(['jf_main' => $failed]);
 
-        (new MediaServerOwedReadRunner($pending, $sync))->run();
+        (new MediaServerOwedReadRunner($pending, $sync, self::createStub(ConnectionRegistry::class)))->run();
+    }
+
+    /** A server that did not answer is named first with the reason, and none of its titles count as read. */
+    public function testAServerThatDidNotAnswerIsNamedFirst(): void
+    {
+        $batch = new MediaServerOwedReadBatch([
+            ['connection_id' => 2, 'media_file_id' => 12, 'title_path' => '/library/Show', 'reads' => 0, 'app_change' => false, 'owed_at' => '2026-11-15 00:00:00'],
+        ], ['jellyfin' => ['jf_main' => ['/library/Show']]]);
+        $pending = self::createStub(MediaServerOwedReads::class);
+        $pending->method('due')->willReturn($batch);
+        $refused = new MediaServerSyncStats();
+        $refused->failedRead(Result::dependencyFailure('Failed to connect.')->withFailureReason(ConnectionFailure::Refused));
+        $sync = self::createStub(MediaServerSync::class);
+        $sync->method('syncScopedForPaths')->willReturn(['jf_main' => $refused]);
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturn(new Connection('jf_main', 'Jellyfin', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', ''));
+        $task = new FinishMediaServerReadsSystemTask(
+            new MediaServerOwedReadRunner($pending, $sync, $registry),
+            $this->announcer,
+            self::createStub(OrderFollowUps::class),
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
+        );
+
+        $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
+
+        self::assertNotNull($result->getValue());
+        self::assertSame(
+            'Jellyfin did not answer, so its titles are read on the next run. Nothing is accepting connections at 127.0.0.1:8096. No other media server had a title left to read.',
+            $result->getValue()->terminalMessage(),
+        );
     }
 
     public function testNoDueRowsSendNoRequest(): void
@@ -104,7 +141,7 @@ final class FinishMediaServerReadsSystemTaskTest extends TestCase
         $sync = $this->createMock(MediaServerSync::class);
         $sync->expects(self::never())->method('syncScopedForPaths');
         $sync->expects(self::never())->method('syncAll');
-        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync), $this->announcer, self::createStub(OrderFollowUps::class));
+        $task = new FinishMediaServerReadsSystemTask(new MediaServerOwedReadRunner($pending, $sync, self::createStub(ConnectionRegistry::class)), $this->announcer, self::createStub(OrderFollowUps::class), ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)));
         $result = $task->execute(self::createStub(TaskExecutionContext::class), self::createStub(TaskProgressReporter::class));
         self::assertTrue($result->isSuccess());
         self::assertNotNull($result->getValue());
