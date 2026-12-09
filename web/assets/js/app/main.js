@@ -46,6 +46,7 @@ import "app/region-refresh";
 import "app/service-icons";
 import "app/service-icon-catalog";
 import {getCombobox, initComboboxAuto} from "app/combobox";
+import {installDateFields} from "app/date-field";
 import "app/settings-extension-groups";
 import {installDefaultApps} from "app/default-apps";
 import "app/opening-rule-dialog";
@@ -562,6 +563,9 @@ installPageRestoreReload();
 
 // Initialize the comboboxes on page load and after an HTMX swap.
 initComboboxAuto();
+
+// The date and time fields open Tabularr's own calendar and list of times, wherever a page draws one.
+installDateFields();
 
 // The one-click suggested value on a settings field. It fills the field and saves nothing.
 initSettingsSuggestions();

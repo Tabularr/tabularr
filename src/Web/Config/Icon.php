@@ -314,6 +314,12 @@ enum Icon: string
     /** The button beside a date rule's value in the preset builders, which opens the date and time picker. */
     case DatePicker = 'date-picker';
 
+    /** The button of a date field's calendar that shows the month before. */
+    case PreviousMonth = 'previous-month';
+
+    /** The button of a date field's calendar that shows the month after. */
+    case NextMonth = 'next-month';
+
     /** A shipped preset template in any builder. */
     case BuilderTemplate = 'builder-template';
 
@@ -1509,6 +1515,8 @@ enum Icon: string
             self::WrittenFile       => 'fa-file-lines',
             self::BuilderStyle      => 'fa-paintbrush',
             self::DatePicker        => 'fa-calendar',
+            self::PreviousMonth     => 'fa-chevron-left',
+            self::NextMonth         => 'fa-chevron-right',
             self::BuilderTemplate   => 'fa-object-ungroup',
             self::StyleColor        => 'fa-fill-drip',
             self::StyleIcon         => 'fa-star',

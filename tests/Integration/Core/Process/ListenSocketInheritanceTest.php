@@ -193,7 +193,7 @@ final class ListenSocketInheritanceTest extends TestCase
         // Point the data root at this test's temp directory. NonInheritingSpawn writes its
         // generated script under the runtime dir, and AppDataRoot scaffolds a full root the
         // first time it resolves one — so without this the test grows a `data/` directory
-        // inside the worktree, which is the decoy CLAUDE.md warns about: a preview server
+        // inside the worktree, which is the decoy AGENTS.md warns about: a preview server
         // finds it, opens the empty database inside it, and renders every list as blank.
         putenv('TABULARR_DATA_DIR=' . {$this->export($this->tempDir)});
         \$server = stream_socket_server('tcp://127.0.0.1:{$port}', \$errno, \$errstr);

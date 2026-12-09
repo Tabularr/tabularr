@@ -520,21 +520,22 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $baseline = $this->probeIncrementalBaseline($run, $library, $grains['entry']);
 
         // A proven filtered walk read every item saved since the last walk that covered the
-        // library began, so it answered every change up to its start, and one that waits for
-        // items the server has not saved yet did not.
+        // library began, so it answered every change up to its start. So did one that waits for
+        // items the server has not saved yet, because such an item is in no change the server
+        // lists until it is saved, which is after the walk began, and the next read lists it.
         $filtered = $this->tryIncrementalWalk($run, $ctx, $library, $stored, $baseline, $fullWalk, $pagesFailedBefore, $movesBefore);
-        if ($filtered === JellyfinFamilyFilteredWalk::Proven) {
+        if ($filtered === JellyfinFamilyFilteredWalk::Proven || $filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
             return MediaServerLibraryWalk::narrowedThroughItsStart();
-        }
-        if ($filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
-            return MediaServerLibraryWalk::narrowed();
         }
         // A TV library whose count differs is checked show by show, and only the shows whose
         // count differs are read again. docs/LIBRARY_SCAN_CONTRACT.md "A differing count reads
-        // only the shows that differ" states the rule.
+        // only the shows that differ" states the rule. The filtered walk before the check read
+        // every item saved since the last read, whole, so the check answered every change up to
+        // its start too, and an episode the server added or removed without saving it is no change
+        // the server lists. A page the check failed keeps the pipeline from noting the library.
         if ($filtered === JellyfinFamilyFilteredWalk::CountDiffers && $library->type === 'tvshows' && $baseline !== null && $stored !== null
             && $this->checkEachShow($run, $session, $ctx, $library, $stored, $baseline, $pagesFailedBefore)) {
-            return MediaServerLibraryWalk::narrowed();
+            return MediaServerLibraryWalk::narrowedThroughItsStart();
         }
 
         // The tally counts every entry the full walk saw, which a sweepless walk compares

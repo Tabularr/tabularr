@@ -133,7 +133,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 | *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
 | *No Episodes* | The provider the series is matched on lists no episodes for it, or you marked it as not on that provider. |
-| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode. |
+| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file outside the specials as the wrong episode. |
 | *Hidden* | You hid the series from its group. |
 | *Set by You* | You set the episode order Tabularr numbers the series by. |
 | *Set in Media Servers* | Tabularr set the order a media server shows the series in. |

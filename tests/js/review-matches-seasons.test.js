@@ -9,6 +9,13 @@ import {beforeEach, describe, expect, it} from "vitest";
 
 const {BLANK_PAIR, choosePair, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone, washCardOrder} = await import("app/review-matches-seasons");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
+const {getComboboxFromElement, initComboboxAuto} = await import("app/combobox");
+
+/** Picks an option of a picker's combobox, as a click does. @param {HTMLElement} host @param {string} value */
+function pick(host, value) {
+    getComboboxFromElement(host)?.open();
+    /** @type {HTMLElement} */ (host.querySelector(`.combobox-option[data-value="${value}"]`)).click();
+}
 
 installActionDelegation();
 
@@ -35,10 +42,10 @@ function table(rows) {
 function page() {
     document.body.innerHTML = `
         <div data-season-picker>
-            <select data-season-pick="base" data-action-change="review-matches.season-pick"><option value="" selected></option><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
+            <div data-season-pick="base" data-action-change="review-matches.season-pick" data-combo='{"options":[{"value":"","label":"Choose an Order"},{"value":"disk","label":"On Disk"},{"value":"tvdb","label":"TVDB Aired"},{"value":"tmdb","label":"TMDB Aired"},{"value":"best","label":"Closest TMDB Order"}],"value":"","changeEvent":true}'></div>
             <span data-season-note hidden></span>
             <button data-action="review-matches.season-swap" data-season-swap disabled></button>
-            <select data-season-pick="target" data-action-change="review-matches.season-pick"><option value="" selected></option><option value="disk"></option><option value="tvdb"></option><option value="tmdb"></option><option value="best"></option></select>
+            <div data-season-pick="target" data-action-change="review-matches.season-pick" data-combo='{"options":[{"value":"","label":"Choose an Order"},{"value":"disk","label":"On Disk"},{"value":"tvdb","label":"TVDB Aired"},{"value":"tmdb","label":"TMDB Aired"},{"value":"best","label":"Closest TMDB Order"}],"value":"","changeEvent":true}'></div>
             <span data-season-note hidden></span>
         </div>
         ${table({disk: {37: 33, 38: 32}, "tmdb best": {0: 46, 36: 31, 37: 33, 38: 33}, tvdb: {0: 46, 36: 31, 37: 31, 38: 35}})}
@@ -80,32 +87,43 @@ describe("Metadata Matches comparison picker", () => {
 
     it("shows the notes and lets the swap act only once both sides are chosen, and remembers only such a pair", () => {
         const [hours] = page();
-        const base = /** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='base']"));
-        const target = /** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='target']"));
+        initComboboxAuto();
+        const base = /** @type {HTMLElement} */ (document.querySelector("[data-season-pick='base']"));
+        const target = /** @type {HTMLElement} */ (document.querySelector("[data-season-pick='target']"));
         const swap = /** @type {HTMLButtonElement} */ (document.querySelector("[data-season-swap]"));
         const notes = () => Array.from(document.querySelectorAll("[data-season-note]")).map((note) => /** @type {HTMLElement} */ (note).hidden);
 
-        base.value = "tvdb";
-        base.dispatchEvent(new Event("change", {bubbles: true}));
+        pick(base, "tvdb");
         expect(currentPair()).toEqual({base: "tvdb", target: ""});
         expect(notes()).toEqual([true, true]);
         expect(swap.disabled).toBe(true);
         expect(marked(hours)).toEqual([]);
         expect(localStorage.getItem("review_matches_compare_pair")).toBeNull();
 
-        target.value = "best";
-        target.dispatchEvent(new Event("change", {bubbles: true}));
+        pick(target, "best");
         expect(currentPair()).toEqual(TVDB_BEST);
         expect(notes()).toEqual([false, false]);
         expect(swap.disabled).toBe(false);
         expect(marked(hours)).toEqual(["tmdb best:37", "tmdb best:38"]);
         expect(localStorage.getItem("review_matches_compare_pair")).toBe("tvdb:best");
 
-        target.value = "";
-        target.dispatchEvent(new Event("change", {bubbles: true}));
+        pick(target, "");
         expect(notes()).toEqual([true, true]);
         expect(marked(hours)).toEqual([]);
         expect(localStorage.getItem("review_matches_compare_pair"), "Choose an Order forgets the pair.").toBeNull();
+    });
+
+    it("shows the remembered pair in both pickers when the picker mounts", () => {
+        localStorage.setItem("review_matches_compare_pair", "tvdb:best");
+        forgetPair();
+        page();
+        const picker = /** @type {HTMLElement} */ (document.querySelector("[data-season-picker]"));
+        picker.setAttribute("data-on-mount", "review-matches.season-picker-mount");
+        document.dispatchEvent(new CustomEvent("htmx:afterSettle"));
+
+        expect(getComboboxFromElement(document.querySelector("[data-season-pick='base']"))?.getValue()).toBe("tvdb");
+        expect(getComboboxFromElement(document.querySelector("[data-season-pick='target']"))?.getValue()).toBe("best");
+        expect(document.querySelector("[data-season-pick='target'] .combobox-input").value).toBe("Closest TMDB Order");
     });
 
     it("forgets once a pair stored before the picker started blank", () => {
@@ -164,7 +182,7 @@ describe("Metadata Matches comparison picker", () => {
         expect(currentPair()).toEqual({base: "best", target: "tvdb"});
         expect(localStorage.getItem("review_matches_compare_pair")).toBe("best:tvdb");
         expect(marked(hours)).toEqual(["tvdb:37", "tvdb:38"]);
-        expect(/** @type {HTMLSelectElement} */ (document.querySelector("[data-season-pick='base']")).value).toBe("best");
+        expect(getComboboxFromElement(document.querySelector("[data-season-pick='base']"))?.getValue()).toBe("best");
 
         forgetPair();
         expect(currentPair()).toEqual({base: "best", target: "tvdb"}, "A later page starts on the pair this browser remembered.");

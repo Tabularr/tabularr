@@ -125,18 +125,11 @@
     white-space: nowrap;
 }
 
-/* Scoped to the toolbar, so it outranks the full width every list in a dialog has. The menu is as
-   wide as its longest order, and its text stops as far from the arrow's cell as it starts from the
-   menu's left edge, so Best Fit of Each Series does not run into the arrow. */
+/* The list for every series is as wide as the order it shows, which `combobox--fit` sizes, and
+   keeps the toolbar from stretching it. */
 .list-toolbar .so-wish {
     flex: none;
-    width: auto;
     max-width: 100%;
-}
-
-/* It names the select and both of its classes, so it outranks the small select's own padding. */
-.list-toolbar select.control.so-wish {
-    padding-right: calc(var(--ctl-chevron-cell) + var(--ctl-padding-x-compact));
 }
 
 /* Buttons that do not fit beside each other go on a row below, under a line of their own. */

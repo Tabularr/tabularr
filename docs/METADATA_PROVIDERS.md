@@ -1389,7 +1389,7 @@ fits them. A provider holds a series' episodes when its row was fetched and list
 | Episode: Not Fetched | That neither provider holds episodes of, while a provider's row waits for its fetch. The row shows why the last fetch failed |
 | Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
-| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file wrong |
+| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file outside the specials wrong |
 | Episode: Order Found (`Switch`) | That is not Matched, but that an order of either provider has every file of at its episode number |
 | Episode: No Match (`Needs`) | Any other |
 
@@ -1397,7 +1397,10 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   `MetadataProviderNumberingRow` names, TMDB's or TheTVDB's, and Matched reads that row's
   `episodes_fit`. A media server shows a file wrong when a server whose rows Tabularr judges, as
   `ShownEpisodeRepository::JUDGED` says, marks the file's episode with `shown_episode`, and a file
-  a person hid from Media Server Matching does not count. So a series whose order fits in Tabularr
+  a person hid from Media Server Matching does not count, and neither does a special, because no
+  episode order counts a special, so no order fixes one, and a special a server shows wrong while
+  Specials Shown as Another Episode is on is listed under Wrong Episodes with its series Matched.
+  So a series whose order fits in Tabularr
   but which a server shows in another order is in Order Found, because the order is not yet set on
   that server, and nothing compares the order Plex is set to with the order that fits.
 - A series that ended and that Tabularr numbers by TheTVDB's order, which fits its files, is Matched
@@ -1710,8 +1713,19 @@ files a media server shows wrong. It asks no server.
   ones, measured 2026-11-24. The other unmatched ones have no name to show.
 - An item that repeats an NFO file Tabularr wrote gives no ID to ask a provider by, and proves nothing of
   an episode.
-- An item that matched another work, a special, and a show the server itself left unmatched mark
-  nothing. An episode another of the server's sources gave the right name is not `unmatched`.
+- An item that matched another work and a show the server itself left unmatched mark nothing. An
+  episode another of the server's sources gave the right name is not `unmatched`.
+- A special marks nothing while `episode_guard.specials` (`EpisodeGuard::SPECIALS_SETTING`), Specials
+  Shown as Another Episode in the same section, is off, which it is by default. While it is on a
+  special is judged as `another` by the same three parts, but only against a match that is sure or a
+  person's answer and joined, because the providers and the servers list specials too differently for
+  a review the file's name names to settle one. A special is never `unmatched`, because a server that
+  gives no ID does not say which special it shows. A marked special counts under `specials` in
+  `ShownEpisodeRepository::seriesOnServers()`, so the card can say a server shows only specials wrong.
+  The guard judges a series inside its merge, so a saved change of the setting owes a merge of each
+  series with a special on a media server, through
+  `RebuildTitleMetadataTaskLauncher::launchForSpecialsJudgedAgain()`, which marks those specials or
+  takes their marks off. It is the same for every metadata provider and media server.
 - A server that is off or gone is in no count, list, or event, and the Episode Matching area reads nothing
   of what it showed. The guard leaves its rows, so its marks stand with the events that named them.
 - A server turned on waits too, through `connections.episodes_unread_since`, because its rows are what it

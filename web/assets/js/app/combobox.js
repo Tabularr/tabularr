@@ -42,6 +42,15 @@
  * extension group, in faded text at the end of the row. A screen reader reads it after the
  * label, and the search box and a typed filter match it as they match the label.
  *
+ * An `aria-describedby` or an `autofocus` on the container moves to the text input, which a
+ * screen reader and the keyboard reach. `form` names the form the hidden input belongs to,
+ * for a list that stands outside its form, as a `<select form>` does.
+ *
+ * `changeEvent` fires a bubbling `change` on the container when a pick changes the value of a
+ * combobox with no `name`, so a `data-action-change` on the container answers it as it answered
+ * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
+ * hidden input's own `change` bubbles through the container.
+ *
  * An option's `marksHtml` is markup its caller built and escaped, such as the icons of the apps
  * that use an episode order. The open list draws it at the end of the option's row, and the field
  * draws the chosen option's before its chevron, where its text stops short of them and a press
@@ -131,6 +140,8 @@ function headerBoundary(wrapper) {
  *   searchAbove?: number,
  *   searchPlaceholder?: string,
  *   emptyMessageHtml?: string,
+ *   changeEvent?: boolean,
+ *   form?: string,
  * }} ComboboxConfig
  *
  * @typedef {{
@@ -448,6 +459,8 @@ export function createComboBox(config) {
         searchAbove = 0,
         searchPlaceholder = "Search",
         emptyMessageHtml = "",
+        changeEvent = false,
+        form = "",
     } = config;
 
     const isMulti = Boolean(multiSelect);
@@ -536,6 +549,17 @@ export function createComboBox(config) {
     }
     if (ariaLabel) {
         input.setAttribute("aria-label", ariaLabel);
+    }
+    // The description a view gives the host belongs to the field a screen reader reaches, and
+    // so does the host's `autofocus`, which htmx reads when the swap settles.
+    const describedBy = container.getAttribute("aria-describedby");
+    if (describedBy) {
+        input.setAttribute("aria-describedby", describedBy);
+        container.removeAttribute("aria-describedby");
+    }
+    if (container.hasAttribute("autofocus")) {
+        input.autofocus = true;
+        container.removeAttribute("autofocus");
     }
     if (disabled) {
         input.disabled = true;
@@ -660,6 +684,9 @@ export function createComboBox(config) {
         hiddenInput = document.createElement("input");
         hiddenInput.type = "hidden";
         hiddenInput.name = name;
+        if (form) {
+            hiddenInput.setAttribute("form", form);
+        }
         wrapper.appendChild(hiddenInput);
     }
 
@@ -1086,6 +1113,9 @@ export function createComboBox(config) {
             hiddenInput.dispatchEvent(new Event("change", {bubbles: true}));
         }
         if (!valuesEqual(value, prev)) {
+            if (!hiddenInput && changeEvent) {
+                container.dispatchEvent(new Event("change", {bubbles: true}));
+            }
             if (onChange) {
                 onChange(/** @type {string} */ (currentValue));
             }
@@ -1764,6 +1794,13 @@ export function createComboBox(config) {
         // Focus does not open the menu, because it races the click event when moving
         // between comboboxes: focus opens and the click then toggles it closed. A click,
         // the toggle button and ArrowDown open it.
+        // A field that only shows its choice puts its caret at the start, because a browser can
+        // put it at the end, which scrolls a long choice sideways and leaves it scrolled after
+        // the focus leaves.
+        if (input.readOnly) {
+            input.setSelectionRange(0, 0);
+            input.scrollLeft = 0;
+        }
     }
 
     function onInputClick() {
@@ -1771,6 +1808,8 @@ export function createComboBox(config) {
     }
 
     function onWrapperFocusout(/** @type {FocusEvent} */ event) {
+        // A long choice the focus scrolled sideways shows its start again.
+        input.scrollLeft = 0;
         const relatedTarget = event.relatedTarget;
         if (relatedTarget instanceof Node && wrapper.contains(relatedTarget)) {
             return;
@@ -2343,6 +2382,9 @@ export function initComboboxAuto() {
          *   searchable?: boolean,
          *   searchAbove?: number,
          *   searchPlaceholder?: string,
+         *   changeEvent?: boolean,
+         *   disabled?: boolean,
+         *   form?: string,
          * }} */
         let cfg;
         try {
@@ -2379,6 +2421,9 @@ export function initComboboxAuto() {
             searchable: cfg.searchable || false,
             searchAbove: cfg.searchAbove || 0,
             searchPlaceholder: cfg.searchPlaceholder || "Search",
+            changeEvent: cfg.changeEvent || false,
+            disabled: cfg.disabled || false,
+            form: cfg.form || "",
         });
     });
 }

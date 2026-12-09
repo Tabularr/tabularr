@@ -7,6 +7,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\Web\Config\Icon;
 use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -51,11 +52,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
 <div class="so-step" data-set-order-on="choose">
 <div class="list-toolbar">
     <?php if ($mode === SetEpisodeOrderController::SET): ?>
-        <select class="control control--sm so-wish" aria-label="Order for every series" data-action-change="set-episode-order.wish" data-set-order-all>
-            <?php foreach (SetEpisodeOrderController::wishes() as $choice): ?>
-                <option value="<?= ViewEscape::escape($choice['value']) ?>"<?= $choice['value'] === $wish ? ' selected' : '' ?>><?= ViewEscape::escape($choice['label']) ?></option>
-            <?php endforeach; ?>
-        </select>
+        <?= ComboField::html(SetEpisodeOrderController::wishes(), $wish, ['ariaLabel' => 'Order for every series', 'className' => 'combobox--sm combobox--fit', 'changeEvent' => true], ['class' => 'so-wish', 'data-action-change' => 'set-episode-order.wish', 'data-set-order-all' => true]) ?>
     <?php endif; ?>
     <?= ToggleSwitch::html(false, ['data-action-change' => 'set-episode-order.pick-several', 'data-set-order-pick-several' => true], 'Choose Several', small: true, extra: 'so-pick') ?>
     <div class="segmented-control segmented-control--sm so-filter" role="group" aria-label="Series">

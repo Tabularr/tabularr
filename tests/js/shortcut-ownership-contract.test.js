@@ -22,6 +22,7 @@ const CATALOG = "src/Web/Config/KeyboardShortcut.php";
 const PAGE_WIDE_LISTENERS = {
     "escape-layers.js": "The Escape authority.",
     "shortcuts.js": "The shortcut authority.",
+    "date-field.js": "Arrow keys and Enter in a date field's own text box and its open calendar or list of times.",
     "default-apps.js": "Alt with an arrow on a Default Apps rank handle.",
     "modal-focus.js": "Tab, which stays inside the topmost dialog.",
     "jump-list.js": "Keys in a jump list's own search box and rows.",

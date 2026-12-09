@@ -36,8 +36,8 @@ final class ProseRulesPutUnderstandingFirstTest extends TestCase
         'A longer text is shortened'                  => 'docs/STYLE_GUIDELINES.md',
         'shorten/drop decorative text and labels'     => 'docs/STYLE_GUIDELINES.md',
         'A fold holds two to five sentences'          => 'site/README.md',
-        'a docblock is five lines'                    => 'CLAUDE.md',
-        'each rule here is a line or two'             => 'CLAUDE.md',
+        'a docblock is five lines'                    => 'AGENTS.md',
+        'each rule here is a line or two'             => 'AGENTS.md',
         'A message is short and actionable'           => 'docs/RESULT_FLOW.md',
         'its message one sentence'                    => 'docs/SETTINGS_UI.md',
         'one clipped line, hidden below 960px'        => 'docs/SETTINGS_UI.md',
@@ -76,10 +76,10 @@ final class ProseRulesPutUnderstandingFirstTest extends TestCase
 
     public function testTheProjectInstructionsCarryTheRule(): void
     {
-        $instructions = $this->unwrap($this->read('CLAUDE.md'));
+        $instructions = $this->unwrap($this->read('AGENTS.md'));
 
-        self::assertSays('never cut words to make a text shorter', $instructions, 'CLAUDE.md');
-        self::assertSays('join a fact and its reason', $instructions, 'CLAUDE.md');
+        self::assertSays('never cut words to make a text shorter', $instructions, 'AGENTS.md');
+        self::assertSays('join a fact and its reason', $instructions, 'AGENTS.md');
     }
 
     public function testNoTrackedDocumentKeepsARetiredRule(): void
@@ -111,9 +111,9 @@ final class ProseRulesPutUnderstandingFirstTest extends TestCase
     public function testAMissingPhraseIsNamedInTheFailure(): void
     {
         $this->expectException(AssertionFailedError::class);
-        $this->expectExceptionMessage('CLAUDE.md no longer says "join a fact and its reason".');
+        $this->expectExceptionMessage('AGENTS.md no longer says "join a fact and its reason".');
 
-        self::assertSays('join a fact and its reason', 'A text with nothing of the rule in it.', 'CLAUDE.md');
+        self::assertSays('join a fact and its reason', 'A text with nothing of the rule in it.', 'AGENTS.md');
     }
 
     public function testTheScanReadsTheFilesThatHeldTheRetiredRules(): void

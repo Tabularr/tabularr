@@ -14,7 +14,7 @@ subsystem behaves and are the reference when changing it.
 |---|---|
 | [CODING_STANDARDS.md](CODING_STANDARDS.md) | The coding standards: architecture, the `Result` pattern, SQL, DI, testing, and prose, most of them enforced by custom PHPStan rules. |
 | [COMMIT_GUIDELINES.md](COMMIT_GUIDELINES.md) | The one category vocabulary used by commit subjects, merge subjects, and changelog bullets. |
-| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | The workflow and architecture detail behind `CLAUDE.md`: tooling, vendor patches, Git, worktrees, the local app and database, the repository and code layout, and the load-bearing invariants. |
+| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | The workflow and architecture detail behind `AGENTS.md`: tooling, vendor patches, Git, worktrees, the local app and database, the repository and code layout, and the load-bearing invariants. |
 | [MERGE_GATES.md](MERGE_GATES.md) | The queued merge command, which tests a landing runs, a session's own check, and recovery after a killed landing. |
 | [TESTING.md](TESTING.md) | The test suites, what a test must prove, the stray data root guard, the visual suite, and the mutation testing traps. |
 | [STYLE_GUIDELINES.md](STYLE_GUIDELINES.md) | Front-end conventions: CSS module contract, class ownership and naming, the component catalog, responsive breakpoints. |

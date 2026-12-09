@@ -1631,6 +1631,53 @@ describe('initComboboxAuto()', () => {
     });
 });
 
+describe('a combobox standing in for a select (changeEvent)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const config = (extra) => JSON.stringify({options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], value: 'a', ...extra});
+
+    /** A select's change reached a `data-action-change` on it, and an unnamed combobox has no hidden input to carry one. */
+    it('fires change on its container when a pick changes the value of a combobox with no name', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({changeEvent: true})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        const heard = [];
+        const listen = (event) => heard.push(event.target);
+        document.addEventListener('change', listen);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        document.removeEventListener('change', listen);
+        expect(heard).toEqual([host]);
+    });
+
+    it('fires no change of its own without changeEvent', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        let heard = 0;
+        host.addEventListener('change', () => heard++);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        expect(heard).toBe(0);
+    });
+
+    it('builds a combobox the markup asks for disabled', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({disabled: true})}'></div>`;
+        initComboboxAuto();
+
+        expect(document.querySelector('#pick .combobox-input').disabled).toBe(true);
+        expect(document.querySelector('#pick .combobox').classList.contains('combobox--disabled')).toBe(true);
+    });
+});
+
 describe('the mark and the search threshold', () => {
     let container;
 
@@ -1975,5 +2022,38 @@ describe("an option's marks", () => {
 
         expect(container.querySelector('.combobox').classList.contains('is-open')).toBe(true);
         expect(document.activeElement).toBe(container.querySelector('.combobox-input'));
+    });
+});
+
+/**
+ * A field that only shows its choice keeps the start of a long choice in view when it takes the
+ * focus, so the text never scrolls sideways and stays scrolled after the focus leaves.
+ */
+describe('a field that shows a long choice', () => {
+    it('keeps its caret at the start when it takes the focus', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.setSelectionRange(input.value.length, input.value.length);
+
+        input.focus();
+
+        expect([input.selectionStart, input.selectionEnd, input.scrollLeft]).toEqual([0, 0, 0]);
+        container.remove();
+    });
+
+    it('shows the start of its choice again when the focus leaves', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.focus();
+        input.scrollLeft = 24;
+
+        input.blur();
+
+        expect(input.scrollLeft).toBe(0);
+        container.remove();
     });
 });

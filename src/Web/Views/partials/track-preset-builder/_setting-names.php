@@ -6,6 +6,7 @@ use App\Tasks\TrackEdit\Recipe\V2\NamesRole;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TitleFormat\TrackTitleTokens;
 use App\Web\Config\Icon;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -107,15 +108,16 @@ $addExceptionId = "tpb-$kind-names-add-exception";
                                         hx-trigger="tpb-move"<?= $editAttributesHtml(['_edit' => 'move', '_target' => "$kind.names.exceptions", '_index' => (string) $exceptionIndex, '_focus' => $handleId]) ?><?= $autofocus($handleId) ?>>&#x28FF;</button>
                                 <span class="shared-builder-row-num" aria-hidden="true"><?= $exceptionNumber ?></span>
                             </div>
-                            <select id="<?= ViewEscape::escape($exceptionId) ?>-role" class="control control--sm" name="<?= ViewEscape::escape($exceptionBase) ?>[role]"
-                                    aria-label="Role of exception <?= $exceptionNumber ?>"
-                                    hx-trigger="change consume"<?= $editAttributesHtml(['_focus' => "$exceptionId-role"]) ?><?= $autofocus("$exceptionId-role") ?>>
-                                <?php foreach ($offeredRoles as $role): ?>
-                                    <?php if ($role->value === $exception['role'] || !in_array($role->value, $usedRoles, true)): ?>
-                                        <option value="<?= ViewEscape::escape($role->value) ?>"<?= $role->value === $exception['role'] ? ' selected' : '' ?>><?= ViewEscape::escape($roleLabels[$role->value]) ?></option>
-                                    <?php endif; ?>
-                                <?php endforeach; ?>
-                            </select>
+                            <?= ComboField::html(
+                                array_values(array_map(
+                                    static fn($role): array => ['value' => $role->value, 'label' => $roleLabels[$role->value]],
+                                    array_filter($offeredRoles, static fn($role): bool => $role->value === $exception['role'] || !in_array($role->value, $usedRoles, true)),
+                                )),
+                                $exception['role'],
+                                ['name' => "{$exceptionBase}[role]", 'ariaLabel' => "Role of exception $exceptionNumber", 'className' => 'combobox--sm'],
+                                ['id' => "$exceptionId-role", 'class' => 'tpb-rule-list'],
+                                ' hx-trigger="change consume"' . $editAttributesHtml(['_focus' => "$exceptionId-role"]) . $autofocus("$exceptionId-role"),
+                            ) ?>
                             <div class="shared-builder-value-cell tpb-template" data-kind="<?= ViewEscape::escape($kind) ?>" data-catalog="<?= $catalogJson ?>"
                                  data-label="Template of exception <?= $exceptionNumber ?>" data-on-mount="track-preset.mount-template">
                                 <input type="hidden" id="<?= ViewEscape::escape($exceptionId) ?>-template" name="<?= ViewEscape::escape($exceptionBase) ?>[template]"

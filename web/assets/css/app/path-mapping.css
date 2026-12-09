@@ -213,3 +213,13 @@
         column-gap: var(--space-3);
     }
 }
+
+/* The local half is a combobox that fills its track as the reported half does. */
+.path-mapping-local {
+    min-width: 0;
+}
+
+/* A row Detect mappings suggested draws its local half dashed too. */
+.path-mapping-row[data-mapping-seeded="1"] .path-mapping-local .combobox-input {
+    border-style: dashed;
+}

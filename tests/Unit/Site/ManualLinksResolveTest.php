@@ -103,7 +103,7 @@ final class ManualLinksResolveTest extends TestCase
     /** @return list<string> the topic docs, this repository's guidance, and every site page */
     private function sources(): array
     {
-        $files = [self::ROOT . '/CLAUDE.md', ...(glob(self::ROOT . '/docs/*.md') ?: [])];
+        $files = [self::ROOT . '/AGENTS.md', ...(glob(self::ROOT . '/docs/*.md') ?: [])];
         $pages = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/site/content', \FilesystemIterator::SKIP_DOTS));
         foreach ($pages as $page) {
             if ($page instanceof \SplFileInfo && $page->getExtension() === 'md') {

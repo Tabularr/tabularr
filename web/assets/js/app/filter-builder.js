@@ -26,9 +26,6 @@ import {
     isUnfinishedRule,
     normalizeRule,
     normalizeRuleValues,
-    renderFieldOptions,
-    renderOperatorOptions,
-    renderSourceOptions,
     rulesWithout,
 } from "app/condition-catalog";
 import {createConditionRows} from "app/condition-rows";
@@ -191,9 +188,6 @@ const filterConditionRows = createConditionRows({
 
 const fbApplyDateTimeValue = filterConditionRows.applyDateTimeValue;
 const fbRenderValueCell = filterConditionRows.renderValueCell;
-const fbRenderSourceOptions = (selectedSource) => renderSourceOptions(appState.filterBuilderCatalog, selectedSource);
-const fbRenderFieldOptions = (source, selectedField) => renderFieldOptions(appState.filterBuilderCatalog, source, selectedField);
-const fbRenderOperatorOptions = (source, field, selectedOperator) => renderOperatorOptions(appState.filterBuilderCatalog, source, field, selectedOperator);
 function renderFilterBuilderRows(targetId = "filter-builder-rows") {
     filterConditionRows.render(targetId);
     if (targetId === "filter-builder-rows") {
@@ -993,9 +987,6 @@ export {
     fbOnOperatorChange,
     fbOnSourceChange,
     fbRemoveRule,
-    fbRenderFieldOptions,
-    fbRenderOperatorOptions,
-    fbRenderSourceOptions,
     fbRenderValueCell,
     fbValueHint,
     onFilterBuilderAdditionalFilesChange,

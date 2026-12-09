@@ -216,8 +216,8 @@ final class DependencyAuditCommandTest extends TestCase
     {
         self::assertStringContainsString(
             '`composer security`',
-            $this->read('CLAUDE.md'),
-            'CLAUDE.md\'s commands table no longer names `composer security`, which is the only '
+            $this->read('AGENTS.md'),
+            'AGENTS.md\'s commands table no longer names `composer security`, which is the only '
             . 'place a reader is told the audits exist.',
         );
     }

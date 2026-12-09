@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackCustomRuleFormMapper;
 
@@ -39,26 +40,34 @@ $groupClass = $conditionGroup % 2 === 1 ? 'shared-builder-row--group-alt' : '';
     <?php if ($conditionIndex === 0): ?>
         <span class="tpb-crule-lead">IF</span>
     <?php else: ?>
-        <select id="<?= ViewEscape::escape("$conditionKey-join") ?>" class="control control--sm tpb-crule-join" name="<?= ViewEscape::escape($conditionBase) ?>[join]" aria-label="<?= ViewEscape::escape("$conditionLabel join") ?>">
-            <option value="and"<?= $condition['join'] === 'and' ? ' selected' : '' ?>>AND</option>
-            <option value="or"<?= $condition['join'] === 'or' ? ' selected' : '' ?>>OR</option>
-        </select>
+        <?= ComboField::html(
+            ComboField::options(['and' => 'AND', 'or' => 'OR']),
+            $condition['join'],
+            ['name' => "{$conditionBase}[join]", 'ariaLabel' => "$conditionLabel join", 'className' => 'combobox--sm'],
+            ['id' => "$conditionKey-join", 'class' => 'tpb-crule-join'],
+        ) ?>
     <?php endif; ?>
-    <select id="<?= ViewEscape::escape("$conditionKey-source") ?>" class="control control--sm" name="<?= ViewEscape::escape($conditionBase) ?>[source]" aria-label="<?= ViewEscape::escape("$conditionLabel source") ?>"<?= $structural("$conditionKey-source") ?>>
-        <?php foreach (TrackCustomRuleFormMapper::SOURCES as $sourceValue => $sourceFields): ?>
-            <option value="<?= ViewEscape::escape($sourceValue) ?>"<?= $sourceValue === $condition['source'] ? ' selected' : '' ?>><?= ViewEscape::escape($sourceLabels[$sourceValue]) ?></option>
-        <?php endforeach; ?>
-    </select>
-    <select id="<?= ViewEscape::escape("$conditionKey-field") ?>" class="control control--sm" name="<?= ViewEscape::escape($conditionBase) ?>[field]" aria-label="<?= ViewEscape::escape("$conditionLabel field") ?>"<?= $structural("$conditionKey-field") ?>>
-        <?php foreach (TrackCustomRuleFormMapper::SOURCES[$condition['source']] as $fieldValue): ?>
-            <option value="<?= ViewEscape::escape($fieldValue) ?>"<?= $fieldValue === $condition['field'] ? ' selected' : '' ?>><?= ViewEscape::escape($fieldLabels[$fieldValue]) ?></option>
-        <?php endforeach; ?>
-    </select>
-    <select id="<?= ViewEscape::escape("$conditionKey-operator") ?>" class="control control--sm" name="<?= ViewEscape::escape($conditionBase) ?>[operator]" aria-label="<?= ViewEscape::escape("$conditionLabel operator") ?>"<?= $structural("$conditionKey-operator") ?>>
-        <?php foreach (TrackCustomRuleFormMapper::OPERATORS[$fieldKind] as $operatorValue): ?>
-            <option value="<?= ViewEscape::escape($operatorValue) ?>"<?= $operatorValue === $condition['operator'] ? ' selected' : '' ?>><?= ViewEscape::escape($operatorLabels[$operatorValue]) ?></option>
-        <?php endforeach; ?>
-    </select>
+    <?= ComboField::html(
+        array_map(static fn(string $sourceValue): array => ['value' => $sourceValue, 'label' => $sourceLabels[$sourceValue]], array_keys(TrackCustomRuleFormMapper::SOURCES)),
+        $condition['source'],
+        ['name' => "{$conditionBase}[source]", 'ariaLabel' => "$conditionLabel source", 'className' => 'combobox--sm'],
+        ['id' => "$conditionKey-source", 'class' => 'tpb-crule-list'],
+        $structural("$conditionKey-source"),
+    ) ?>
+    <?= ComboField::html(
+        array_map(static fn(string $fieldValue): array => ['value' => $fieldValue, 'label' => $fieldLabels[$fieldValue]], TrackCustomRuleFormMapper::SOURCES[$condition['source']]),
+        $condition['field'],
+        ['name' => "{$conditionBase}[field]", 'ariaLabel' => "$conditionLabel field", 'className' => 'combobox--sm'],
+        ['id' => "$conditionKey-field", 'class' => 'tpb-crule-list'],
+        $structural("$conditionKey-field"),
+    ) ?>
+    <?= ComboField::html(
+        array_map(static fn(string $operatorValue): array => ['value' => $operatorValue, 'label' => $operatorLabels[$operatorValue]], TrackCustomRuleFormMapper::OPERATORS[$fieldKind]),
+        $condition['operator'],
+        ['name' => "{$conditionBase}[operator]", 'ariaLabel' => "$conditionLabel operator", 'className' => 'combobox--sm'],
+        ['id' => "$conditionKey-operator", 'class' => 'tpb-crule-list'],
+        $structural("$conditionKey-operator"),
+    ) ?>
     <span class="tpb-crule-value">
         <?php if (TrackCustomRuleFormMapper::isValueless($condition['operator'])): ?>
         <?php elseif ($fieldKind === 'language' || $fieldKind === 'file_language'): ?>

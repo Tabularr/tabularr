@@ -86,12 +86,12 @@ $csrfEsc = $csrfEsc ?? '';
                     <span data-path-mapping-remote-heading>Path the other service reports</span>
                     <span></span>
                 </div>
-                <?php // The local half's suggestion list: every configured library path AND
-                // each of its ancestors, because a mapping is usually made at the MOUNT
-                // (Z:) rather than at the library path (Z:/Videos/Anime), because one rule
-                // at the mount covers every library beneath it. Filled by
-                // settings-connections.js from /settings/connections/path-mappings/folders.?>
-                <datalist id="path-mapping-local-options"></datalist>
+                <?php // Each row's local half is a combobox that takes any path and lists every
+                // configured library path and each of its ancestors, because a mapping is
+                // usually made at the mount (Z:) rather than at the library path
+                // (Z:/Videos/Anime), and one rule at the mount covers every library beneath
+                // it. settings-connections.js fills the lists from
+                // /settings/connections/path-mappings/folders.?>
                 <div id="connection-path-mapping-rows" class="path-mapping-rows"></div>
                 <?php // Detect asks the service which folders it reports and fills in suggested
                 // rows. It is a button rather than something every open does, because a

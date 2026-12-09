@@ -21,7 +21,7 @@ use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * The runtime half of CLAUDE.md's "media identity is durable" invariant
+ * The runtime half of AGENTS.md's "media identity is durable" invariant
  * (docs/MEDIA_IDENTITY.md). `IdentityDeleteMustUsePurgerRule` holds the static half.
  * No DELETE against the chain outside these methods, and this file holds the other:
  * that when the purger IS called, it removes exactly the rows that nothing points at,

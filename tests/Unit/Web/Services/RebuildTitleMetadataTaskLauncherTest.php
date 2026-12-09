@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services;
 
 use App\Core\Models\Result;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
@@ -38,7 +40,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
             ])
             ->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'queued']));
 
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false)))->launch()->isSuccess());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launch()->isSuccess());
     }
 
     /**
@@ -58,13 +60,47 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
             ])
             ->willReturn(Result::successWithArray(['job_id' => 8, 'status' => 'queued']));
 
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true)))->launchForTitlesWaiting()->isSuccess());
-        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false)))->launchForTitlesWaiting()->isNoOp());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::createStub(ShownEpisodeRepository::class)))->launchForTitlesWaiting()->isSuccess());
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launchForTitlesWaiting()->isNoOp());
     }
 
-    private static function owed(bool $any): \App\Library\Merge\MediaTitleOwedMergeRepository
+    /**
+     * A change of Specials Shown as Another Episode owes a merge of each series with a special a
+     * media server shows, as titles that only gained values, so the guard judges their specials
+     * again in a run of their own, and a library where no server shows a special asks for none.
+     */
+    public function testAChangeOfJudgingSpecialsMergesTheSeriesWithSpecialsOnAServer(): void
     {
-        $owed = self::createStub(\App\Library\Merge\MediaTitleOwedMergeRepository::class);
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(self::callback(static fn(array $launch): bool => ($launch['options'] ?? null) === [RebuildTitleMetadataSystemTask::OWED_ONLY => true]))
+            ->willReturn(Result::successWithArray(['job_id' => 9, 'status' => 'queued']));
+        $owedTitles = [];
+        $owed = self::createStub(MediaTitleOwedMergeRepository::class);
+        $owed->method('owe')->willReturnCallback(static function (array $titleIds, bool $dataWent) use (&$owedTitles): Result {
+            $owedTitles[] = [$titleIds, $dataWent];
+
+            return Result::success('Owed.');
+        });
+        $owed->method('anyOwed')->willReturn(Result::successWithBool(true));
+
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), $owed, self::specials([4, 9])))->launchForSpecialsJudgedAgain()->isSuccess());
+        self::assertSame([[[4, 9], false]], $owedTitles);
+        self::assertTrue((new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(true), self::specials([])))->launchForSpecialsJudgedAgain()->isNoOp());
+    }
+
+    /** @param list<int> $series */
+    private static function specials(array $series): ShownEpisodeRepository
+    {
+        $shown = self::createStub(ShownEpisodeRepository::class);
+        $shown->method('seriesWithSpecialsShown')->willReturn(Result::successWithArray($series));
+
+        return $shown;
+    }
+
+    private static function owed(bool $any): MediaTitleOwedMergeRepository
+    {
+        $owed = self::createStub(MediaTitleOwedMergeRepository::class);
         $owed->method('anyOwed')->willReturn(Result::successWithBool($any));
 
         return $owed;
@@ -77,7 +113,7 @@ final class RebuildTitleMetadataTaskLauncherTest extends TestCase
         $refusal = Result::commandFailure('The queue is closed.');
         $handler->method('launch')->willReturn($refusal);
 
-        self::assertSame($refusal, (new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false)))->launch());
+        self::assertSame($refusal, (new RebuildTitleMetadataTaskLauncher($handler, new TaskRegistry(), self::owed(false), self::createStub(ShownEpisodeRepository::class)))->launch());
     }
 
     /** The fold is the queue's, and it applies only to a task that never runs twice at once. */

@@ -3,6 +3,7 @@
  * click, Ctrl-click and Shift-click.
  */
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {getComboboxFromElement, initComboboxAuto} from 'app/combobox';
 import {
     applySources,
     beginUploadStep,
@@ -208,12 +209,14 @@ describe('step 2 of Edit Subtitles', () => {
     it('draws the selection, the line saying which rows a control sets, and the controls', () => {
         document.body.innerHTML = `<div id="root">
             <div data-step-controls>
-                <select data-field="language"><option value="">Keep current</option><option value="fr">French</option></select>
+                <div data-field="language" data-combo='{"name":"label_language","value":"","options":[{"value":"","label":"Keep current"},{"value":"fr","label":"French"}]}'></div>
                 <button data-field="sdh" data-value="keep"></button><button data-field="sdh" data-value="on"></button>
                 <span data-step-applies></span>
             </div>
             <table><tbody>${KEYS.map((key) => `<tr data-step-row="${key}"></tr>`).join('')}</tbody></table></div>`;
         const root = /** @type {HTMLElement} */ (document.getElementById('root'));
+        initComboboxAuto();
+        const language = () => getComboboxFromElement(root.querySelector('[data-field="language"]'));
         beginStep('name', KEYS);
         setRowValue('a', 'language', 'fr');
         setRowValue('b', 'sdh', 'on');
@@ -223,13 +226,16 @@ describe('step 2 of Edit Subtitles', () => {
 
         expect(root.querySelector('[data-step-row="a"]')?.classList.contains('is-selected')).toBe(true);
         expect(root.querySelector('[data-step-applies]')?.textContent).toBe('Applies to 1 selected');
-        expect(/** @type {HTMLSelectElement} */ (root.querySelector('select')).value).toBe('fr');
+        expect(language().getValue()).toBe('fr');
+        expect(language().getOptions().map((option) => option.value)).toEqual(['', 'fr']);
         expect(root.querySelector('[data-value="keep"]')?.getAttribute('aria-pressed')).toBe('true');
 
         selectRow('b', {ctrl: true}, KEYS);
         paintRows(root);
 
-        expect(/** @type {HTMLSelectElement} */ (root.querySelector('select')).value).toBe('mixed');
+        expect(language().getValue()).toBe('mixed');
+        expect(language().getOptions()[0]).toEqual({value: 'mixed', label: 'Mixed', disabled: true});
+        expect(root.querySelector('[data-field="language"] .combobox-input').value).toBe('Mixed');
         expect(root.querySelector('[data-value="keep"]')?.getAttribute('aria-pressed')).toBe('false');
         expect(root.querySelector('[data-value="on"]')?.getAttribute('aria-pressed')).toBe('false');
         selectRow('b', {ctrl: true}, KEYS);

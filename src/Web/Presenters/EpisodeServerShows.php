@@ -70,6 +70,7 @@ final readonly class EpisodeServerShows
         $unmatched = CountFormatter::withNoun($this->unmatched, 'file', 'files') . ' as no episode';
 
         return match (true) {
+            $this->wrong() === 0 && $this->files === 0 => 'holds only specials of this series',
             $this->wrong() === 0 => $this->files === 1 ? 'shows its file as the right episode' : 'shows all ' . CountFormatter::format($this->files) . ' files as the right episode',
             $this->unmatched === 0 => 'shows ' . $another,
             $this->another === 0 => 'shows ' . $unmatched,

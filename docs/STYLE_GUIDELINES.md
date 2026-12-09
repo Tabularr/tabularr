@@ -1106,7 +1106,8 @@ never builds a copy under its own prefix (CO9).
 |---|---|---|
 | [Buttons](#buttons) | `buttons.css` | `btn--xs`, `btn--sm`, default; `btn--icon`, `btn--fold` |
 | [Inputs & selects](#inputs--selects) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
-| [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default |
+| [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default; `combobox--fit` |
+| [Date field](#date-field) | `date-field.css` | `combobox--sm`, default |
 | [Modals](#modals-canonical-structure) | `modals.css` | `modal-size--sm`, `--md`, `--lg`, `--standard`, `--builder`, `--wide`, `--elastic`; `modal-header--sm`, `modal-title--sm`; `modal-header--wrap`, `modal-header__main--wrap`, `modal-header--toolbar`, `modal-body--scrollable`, `modal-body--flush-block`, `modal-statusbar--strip`, `modal-form-grid--described`, `--balanced`, `modal-footer--split` |
 | [Modal art](#modal-art) | `modal-art.css` | default |
 | [Switch](#switch) | `switch.css` | `switch--sm`, default |
@@ -1252,7 +1253,7 @@ Rules:
 ### Inputs & selects
 
 Stylesheet `forms.css`. `.control` is the one text field: a text, number, or password input,
-a native select, or a textarea. A `.field` draws the same look on the controls inside it
+or a textarea. A `.field` draws the same look on the controls inside it
 without the class. The default 34px is for a settings row, the sign-in card, and a dialog's
 fields. `control--sm`, 28px, is for a toolbar, a dense row, and the rule rows of Bulk Rename,
 Edit Tracks, and Run Task. `control--mono` sets a path, an extension list, or a filename layout
@@ -1264,15 +1265,13 @@ its value through `field-sizing`, as Edit Tracks' language code is so the langua
 reads beside it. A browser without `field-sizing` keeps the width the feature sets. A value
 that differs from the saved one is `.control.is-modified`, a 1px border in `--modified`
 with the `--modified-bg` tint behind the value.
-A select, as a `.control` or inside a `.field`, draws the combobox's chevron in a cell as wide
-as the combobox's toggle, 32px or 24px at `control--sm`, with the same divider, because the
-browser's own arrow sits a few pixels from the border whatever the padding says. Every select
-in a view or a script carries `control`, and `control control--sm` in a dense row, so none
-draws the browser's arrow beside the others.
-A rule that styles every select of a container, such as a builder row, leaves a `.control`
-select out with `:not(.control)`, because its `background` or `padding` shorthand would replace
-the chevron and its cell and the select would show no arrow at all, and a state or size of
-`.control` in forms.css sets `background-color`, never the shorthand, for the same reason.
+No view or script draws a native select, because Tabularr draws its own menus: a list a person
+picks from is the [Combobox](#combobox), and a date or a time is the [Date field](#date-field).
+The select rules forms.css still holds draw the combobox's chevron in a cell as wide as the
+combobox's toggle, 32px or 24px at `control--sm`, and a rule that styles every select of a
+container leaves a `.control` select out with `:not(.control)`, and a state or size of
+`.control` in forms.css sets `background-color`, never the shorthand, because the shorthand would
+clear that chevron.
 `SelectDrawsTheComboboxChevronTest` checks all three.
 A feature places a field under its own class, such as `.br-input` for a width, and never
 restyles it.
@@ -1446,9 +1445,25 @@ two-pane modal body. Mirror its structure for a new form.
 
 ### Combobox
 
+Every list a person picks from is the combobox, and no view, presenter, or script draws a
+`<select>` or a `<datalist>`. The browser or the operating system draws the menu of each, so it
+does not match the app, it looks different in each browser and in the desktop app, and it
+cannot be styled or placed, so it opens over its control or off the edge of a dialog.
+CODING_STANDARDS "Tabularr draws its own menus" states the rule, and `NoBrowserDrawnMenusTest`
+fails the build on a select, a datalist, or an input whose picker the browser draws.
+
 Stylesheet `combobox.css`, and one markup source, `createComboBox()` in
 `web/assets/js/app/combobox.js`. Server markup declares a `data-combo` element with the
-options as JSON, and `initComboboxAuto()` builds the combobox inside it. The default size is
+options as JSON, and `initComboboxAuto()` builds the combobox inside it. A view writes that
+element with `ComboField::html()`, whose host `id` becomes the combobox's registry ID and its
+text box's ID `<id>-input`, which a `<label for>` names. A combobox with a `name` posts its value
+through a hidden input of that name, and `form` names a form it stands outside of, as a
+`<select form>` did. One with no name and `changeEvent` fires `change` on its host, so a
+`data-action-change` there answers a pick. An `autofocus` or an `aria-describedby` on the host
+moves to the text box. `combobox--fit` makes it as wide as its value and its chevron, as
+`control--fit` sizes a field, such as Set Episode Order's Media Server, and keeps that width at
+the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
+the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A
 feature passes it as the `className` option rather than resizing the input or the chevron.
@@ -1479,6 +1494,31 @@ the menu shell clips its overflow to keep the footer visible.
 
 ```html
 <div data-combo='{"name": "sort", "value": "name", "options": [{"value": "name", "label": "Name"}]}'></div>
+```
+
+### Date field
+
+Stylesheet `date-field.css`, and `app/date-field`, with one markup source on each side:
+`DateField::html()` in a view and `dateFieldHtml()` in a script. A date, a time, or a date and a
+time is a text box in the combobox's frame, never an `<input>` of type `date`, `time`,
+`datetime-local`, `month`, `week`, or `color`, whose picker the browser or the operating system
+draws. The text box carries the field's name, ID, and attributes and posts what a native field
+posts, `2026-12-31`, `15:30`, or `2026-12-31T15:30`, with the seconds when its step is under a
+minute. A person types into it or presses its button, which opens a [Menu](#menu) with a
+calendar for a date, a list of times every 30 minutes for a time, and both for a date and a
+time. The menu opens below the field, above it where the room below is short, and toward the
+start where the room at the end is short. The frame carries the limits, `data-min`, `data-max`,
+and `data-step`. A day outside them is drawn disabled, and a typed value outside them, or one it
+cannot read, marks the field invalid with a sentence that says what it takes. `combobox--sm` is
+the size of a toolbar or a dense row, as the filter builder's date is. Down Arrow opens the menu
+and moves into it, the arrow keys move by a day or a week in the calendar and by a time in the
+list, Enter picks, and Escape closes the menu back to the text box.
+
+```html
+<div class="combobox date-field" data-date-field="date" data-min="2026-01-01" data-max="2026-12-31">
+    <input type="text" class="combobox-input date-field__input" name="date" value="2026-12-03" placeholder="YYYY-MM-DD">
+    <button type="button" class="combobox-toggle date-field__toggle" tabindex="-1" aria-label="Show the Calendar"></button>
+</div>
 ```
 
 ### Modals (canonical structure)

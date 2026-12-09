@@ -642,13 +642,23 @@ function editedName(name, original, edits, vocabulary, preserve, caseVocabulary)
 }
 
 /**
+ * The dialog's Long Name Handling choice, which its combobox posts as `long_names`.
+ * @param {HTMLElement} root
+ * @returns {string}
+ */
+function longNamesChoice(root) {
+    const value = getComboboxFromElement(root.querySelector("#br-long-names"))?.getValue();
+    return typeof value === "string" ? value : "";
+}
+
+/**
  * The fit state for the dialog's current Long Name Handling choice and sidecar toggle.
  * @param {HTMLElement} root
  * @returns {FitState}
  */
 function fitState(root) {
     const form = getForm(root);
-    const choice = /** @type {HTMLSelectElement|null} */ (root.querySelector("#br-long-names"))?.value || "";
+    const choice = longNamesChoice(root);
     const sidecars = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-rename-sidecars"))?.checked ?? false;
     const signature = choice + "|" + (sidecars ? "1" : "0");
     let state = fitStateByForm.get(form);
@@ -725,7 +735,7 @@ async function requestFittedNames(root, state) {
     if (fitStateByForm.get(getForm(root)) !== state || !getForm(root).isConnected) {
         return;
     }
-    const choice = /** @type {HTMLSelectElement|null} */ (root.querySelector("#br-long-names"))?.value || "";
+    const choice = longNamesChoice(root);
     const sidecars = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-rename-sidecars"))?.checked ?? false;
     const response = await requestJson(FITTED_NAMES_URL, {
         form: new URLSearchParams({long_names: choice, rename_sidecars: sidecars ? "1" : "0", names: JSON.stringify(names)}),

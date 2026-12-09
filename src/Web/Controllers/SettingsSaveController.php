@@ -36,6 +36,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryRootWriteVerifier;
+use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Library\Exclusions\AppFolder;
 use App\Library\Exclusions\AppFolderPlaces;
 use App\Library\Exclusions\ExtensionListParser;
@@ -309,6 +310,14 @@ final class SettingsSaveController
         $message = 'Settings saved.';
         if ($ordersStored->getValue() === true || in_array('metadata.use_original_title', $changedKeys, true)) {
             $message .= ' ' . self::mergeNotice($this->rebuildTitleMetadataTaskLauncher->launch()->log($this->resultHandler, __METHOD__));
+        }
+        // The guard judges a series inside its merge, so a change of Specials Shown as Another
+        // Episode merges the series with specials on a media server, which marks or clears them.
+        if (in_array(EpisodeGuard::SPECIALS_SETTING, $changedKeys, true)) {
+            $judged = $this->rebuildTitleMetadataTaskLauncher->launchForSpecialsJudgedAgain()->log($this->resultHandler, __METHOD__);
+            $message .= $judged->isFailure()
+                ? ' The specials could not be checked again now, so they are checked at the next scan. ' . ReaderMessage::of($judged)
+                : ($judged->isNoOp() ? '' : ' Tabularr checks the specials of each series again in the background.');
         }
 
         return $this->scalarPageSaved(SettingsPage::Metadata, $changedKeys, $request, $message);

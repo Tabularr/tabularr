@@ -333,8 +333,9 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('<b>Salt', $response->getBody());
         self::assertSame(2, substr_count($response->getBody(), 'eo-choice'));
         self::assertSame(1, substr_count($response->getBody(), 'data-action="episode-compare.change"'), 'A sure match shows its list when it is asked for.');
-        self::assertStringContainsString('<template id="eo-free">', $response->getBody());
-        self::assertStringContainsString('<optgroup label="Held by Another File">', $response->getBody());
+        self::assertStringContainsString('<div id="eo-free" hidden data-episodes=', $response->getBody());
+        self::assertStringContainsString('&quot;group&quot;:&quot;Held by Another File&quot;', $response->getBody());
+        self::assertStringNotContainsString('<select', $response->getBody(), 'The lists are the combo box Tabularr draws, not a list the browser draws.');
         self::assertStringContainsString('id="episode-compare-status" role="alert"', $response->getBody());
     }
 

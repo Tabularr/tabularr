@@ -11,7 +11,7 @@
  * ends, the footer is drawn again, as the series' card is, so a busy Set shows how it ended.
  */
 import {registerActions} from "app/actions";
-import {getComboboxFromElement} from "app/combobox";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {extractErrorMessage} from "app/core";
 import {setInlineStatus} from "app/inline-status";
 import {CARDS_EVENT} from "app/review-matches-refill";
@@ -38,25 +38,46 @@ export function filterRows(button) {
 
 /**
  * Adds the order's episodes to a file's list once, those it holds already and those the file's
- * other lists have chosen left out. The ones another file holds stay in their group.
+ * other lists have chosen left out. The ones another file holds stay under their heading.
  *
- * @param {HTMLSelectElement} select
+ * @param {HTMLElement} list a file's list, the container of its combo box
  */
-export function fillChoices(select) {
+export function fillChoices(list) {
+    const combo = getComboboxFromElement(list);
     const free = document.getElementById("eo-free");
-    if (select.dataset.filled === "1" || !(free instanceof HTMLTemplateElement)) {
+    if (!combo || list.dataset.filled === "1" || !free) {
         return;
     }
-    select.dataset.filled = "1";
-    const beside = [...(select.closest(".eo-answer")?.querySelectorAll("select") ?? [])].filter((other) => other !== select);
-    const held = new Set([...[...select.options].map((option) => option.value), ...beside.map((other) => other.value)]);
-    const episodes = /** @type {DocumentFragment} */ (free.content.cloneNode(true));
-    for (const option of episodes.querySelectorAll("option")) {
-        if (held.has(option.value)) {
-            option.remove();
-        }
+    list.dataset.filled = "1";
+    const beside = [...(list.closest(".eo-answer")?.querySelectorAll(".eo-choice") ?? [])]
+        .filter((other) => other !== list)
+        .map((other) => getComboboxFromElement(/** @type {HTMLElement} */ (other))?.getValue());
+    const options = combo.getOptions();
+    const held = new Set([...options.map((option) => option.value), ...beside]);
+    /** @type {Array<{value: string, label: string, group?: string}>} */
+    let episodes = [];
+    try {
+        episodes = JSON.parse(free.dataset.episodes ?? "[]");
+    } catch {
+        return;
     }
-    select.append(...[...episodes.children].filter((child) => child.tagName === "OPTION" || child.childElementCount > 0));
+    combo.setOptions([...options, ...episodes.filter((episode) => !held.has(episode.value))]);
+}
+
+/**
+ * Builds the combo box of a list a template put on the page, lets htmx send its choice, fills it
+ * with the order's episodes, and puts the focus on it.
+ *
+ * @param {HTMLElement} list
+ * @param {Element} processed the part of the page htmx reads again
+ */
+function startList(list, processed) {
+    initComboboxAuto();
+    if (window.htmx) {
+        window.htmx.process(processed);
+    }
+    fillChoices(list);
+    /** @type {HTMLElement | null} */ (list.querySelector(".combobox-input"))?.focus();
 }
 
 /**
@@ -72,13 +93,9 @@ export function showChoices(button) {
     }
     cell.replaceChildren(...template.content.cloneNode(true).childNodes);
     cell.classList.add("eo-episode--choice");
-    if (window.htmx) {
-        window.htmx.process(cell);
-    }
-    const select = cell.querySelector("select");
-    if (select) {
-        fillChoices(select);
-        select.focus();
+    const list = cell.querySelector(".eo-choice");
+    if (list instanceof HTMLElement) {
+        startList(list, cell);
     }
 }
 
@@ -93,17 +110,14 @@ export function addEpisode(button) {
     if (!(template instanceof HTMLTemplateElement)) {
         return;
     }
-    const select = /** @type {DocumentFragment} */ (template.content.cloneNode(true)).querySelector("select");
-    if (!select) {
+    // An element of a template's content belongs to the template's own document until it is placed.
+    const list = /** @type {HTMLElement | null} */ (/** @type {DocumentFragment} */ (template.content.cloneNode(true)).querySelector(".eo-choice"));
+    if (!list) {
         return;
     }
-    button.replaceWith(select);
+    button.replaceWith(list);
     template.remove();
-    if (window.htmx) {
-        window.htmx.process(select);
-    }
-    fillChoices(select);
-    select.focus();
+    startList(list, list);
 }
 
 /**
@@ -150,14 +164,6 @@ export function showFailure(event) {
     const combo = elt.matches("[data-combo]") ? getComboboxFromElement(elt) : null;
     if (combo) {
         combo.setValue(String(comboConfig(elt).value ?? ""), true);
-    }
-    if (elt instanceof HTMLSelectElement) {
-        for (const option of elt.options) {
-            option.selected = option.defaultSelected;
-        }
-        if (elt.selectedIndex < 0) {
-            elt.selectedIndex = 0;
-        }
     }
     setInlineStatus(dialog.querySelector("#episode-compare-status"), message, {tone: "error"});
 }
@@ -331,13 +337,38 @@ document.addEventListener(CARDS_EVENT, (event) => {
 
 ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach((name) => document.addEventListener(name, showFailure));
 
-// Choosing an order draws the body again with a new order box, so the focus goes back to it.
+// Choosing an order or a file's episode draws the body again, so the focus goes back to the new
+// order box, or to the first list of the same file.
 document.addEventListener("htmx:afterSettle", (event) => {
     const asked = /** @type {CustomEvent} */ (event).detail?.requestConfig?.elt;
-    if (asked instanceof HTMLElement && asked.id === "eo-order-pick") {
+    if (!(asked instanceof HTMLElement)) {
+        return;
+    }
+    if (asked.id === "eo-order-pick") {
         document.getElementById("eo-order-pick-input")?.focus();
+        return;
+    }
+    if (asked.matches(".eo-choice")) {
+        const entry = entryOf(asked);
+        const list = [...document.querySelectorAll("#episode-compare-body .eo-choice")].find((other) => entry !== null && entryOf(other) === entry);
+        /** @type {HTMLElement | null | undefined} */ (list?.querySelector(".combobox-input"))?.focus();
     }
 });
+
+/**
+ * The file a list answers, from the values it posts.
+ *
+ * @param {Element} list
+ * @returns {number | null}
+ */
+function entryOf(list) {
+    try {
+        const entry = JSON.parse(list.getAttribute("hx-vals") ?? "{}")?.entry_id;
+        return typeof entry === "number" ? entry : null;
+    } catch {
+        return null;
+    }
+}
 
 document.addEventListener("htmx:beforeRequest", (event) => {
     const elt = /** @type {CustomEvent} */ (event).detail?.elt;
@@ -346,12 +377,16 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     }
 });
 
-// Focus comes before the list opens, with a pointer and with the keyboard.
-document.addEventListener("focusin", (event) => {
-    if (event.target instanceof HTMLSelectElement && event.target.matches(".eo-choice")) {
-        fillChoices(event.target);
-    }
-});
+// A file's list fills before it opens: a press comes before the click that opens it, and the
+// keyboard reaches its field before a key opens it.
+for (const name of ["mousedown", "focusin"]) {
+    document.addEventListener(name, (event) => {
+        const list = event.target instanceof Element ? event.target.closest(".eo-choice") : null;
+        if (list instanceof HTMLElement) {
+            fillChoices(list);
+        }
+    }, true);
+}
 
 registerActions({
     "episode-compare.filter": (button) => filterRows(button),

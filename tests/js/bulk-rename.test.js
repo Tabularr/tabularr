@@ -11,7 +11,7 @@
 import {installActionDelegation} from 'app/actions';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {initBulkRenameDialog, readEditList, readRules, refreshPreview, switchTab, switchMode, writeEditList} from 'app/bulk-rename';
-import {getCombobox, initComboboxAuto} from 'app/combobox';
+import {getCombobox, getComboboxFromElement, initComboboxAuto} from 'app/combobox';
 import {confirmDialog} from 'app/confirm';
 
 vi.mock('app/confirm', () => ({confirmAsk: vi.fn(), confirmDialog: vi.fn(() => Promise.resolve(false))}));
@@ -576,17 +576,17 @@ describe('refreshPreview() — long names', () => {
     it('asks again with the new choice when Long Name Handling changes', async () => {
         fitServer((name, body) => ({fitted: body.get('long_names') === 'refuse' ? '' : name, refusal: body.get('long_names') === 'refuse' ? 'refused' : ''}));
         const root = buildDialog([{original: 'old.mkv', dir: '/d'}]);
-        const select = document.createElement('select');
-        select.id = 'br-long-names';
-        select.name = 'long_names';
-        select.innerHTML = '<option value="app_setting">File Naming Setting</option><option value="refuse">Refuse</option>';
-        root.querySelector('form').append(select);
+        // The view draws Long Name Handling as a combobox host, which posts `long_names`.
+        const host = document.createElement('div');
+        host.id = 'br-long-names';
+        host.dataset.combo = JSON.stringify({name: 'long_names', value: 'app_setting', options: [{value: 'app_setting', label: 'File Naming Setting'}, {value: 'refuse', label: 'Refuse'}]});
+        root.querySelector('form').append(host);
         initBulkRenameDialog(root);
         await renameTo(root, 'new.mkv');
         expect(root.querySelector('.br-row .br-new-name').textContent).toBe('new.mkv');
 
-        select.value = 'refuse';
-        select.dispatchEvent(new Event('change', {bubbles: true}));
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="refuse"]').click();
         await vi.runAllTimersAsync();
 
         expect(global.fetch).toHaveBeenCalledTimes(2);

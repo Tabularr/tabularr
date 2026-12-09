@@ -4,12 +4,14 @@ import postcss from "postcss";
 import {describe, expect, it} from "vitest";
 
 /**
- * A control with `control--fit` keeps the width of its value wherever it stands, such as the Media
- * Server select of Set Episode Order, which holds only a server's name. A `.field` is a flex column,
+ * A control with `control--fit`, or a combobox with `combobox--fit`, keeps the width of its value
+ * wherever it stands, such as the Media Server list of Set Episode Order, which holds only a
+ * server's name. A `.field` is a flex column,
  * whose default `align-items` stretches each child to the column's width, and a dialog's body gives
  * every select and text field the whole width, so the control's own rule has to undo both.
  *
- * Mirrors: web/assets/css/app/forms.css, src/Web/Views/partials/set-episode-order/dialog.php
+ * Mirrors: web/assets/css/app/forms.css, web/assets/css/app/combobox.css,
+ * src/Web/Views/partials/set-episode-order/dialog.php
  */
 const cssDir = path.resolve("web/assets/css/app");
 
@@ -36,8 +38,10 @@ describe("a control that fits its value", () => {
         expect(declared("forms.css", ".field > .control.control--fit")).toEqual({"align-self": "flex-start", "max-width": "100%"});
     });
 
-    it("is the Media Server select of Set Episode Order, as a child of its field", () => {
+    it("is the fitted combobox of a field, such as the Media Server list of Set Episode Order", () => {
+        expect(declared("combobox.css", ".combobox--fit")).toEqual({width: "auto", "max-width": "100%"});
+        expect(declared("combobox.css", ".field > .combobox--fit")).toEqual({"align-self": "flex-start"});
         const view = readFileSync(path.resolve("src/Web/Views/partials/set-episode-order/dialog.php"), "utf8");
-        expect(view).toMatch(/<div class="field"<\?=.*?\?>>\s*<label for="set-episode-order-connection">Media Server<\/label>\s*<select class="control control--fit" id="set-episode-order-connection"/);
+        expect(view).toMatch(/<div class="field"<\?=.*?\?>>\s*<label for="set-episode-order-connection-input">Media Server<\/label>\s*<\?= ComboField::html\([^;]*'className' => 'combobox--fit'[^;]*'id' => 'set-episode-order-connection'/s);
     });
 });

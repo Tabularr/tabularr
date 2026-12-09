@@ -29,6 +29,7 @@ use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * Metadata Matches as drawn: each view names and describes itself over its rows, each title's status
@@ -88,8 +89,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
         self::assertStringContainsString('data-action="review-matches.season-swap"', $html);
         self::assertStringContainsString('fa-right-left', $html);
-        self::assertSame(2, substr_count($html, '<option value="" selected>Choose an Order</option>'), 'Both dropdowns start on a choice that compares nothing.');
-        self::assertStringNotContainsString('<option value="tvdb" selected>', $html);
+        $lists = array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => isset($host['changeEvent'])));
+        self::assertCount(2, $lists, 'The picker holds two lists.');
+        foreach ($lists as $list) {
+            self::assertSame('', $list['value'] ?? null, 'Both lists start on a choice that compares nothing.');
+            self::assertSame('Choose an Order', ComboHosts::pickedLabel($list));
+        }
+        self::assertStringNotContainsString('<select', $html);
         self::assertStringContainsString('data-season-swap disabled', $html, 'The swap waits for two choices.');
         self::assertSame(2, substr_count($html, '<span class="pm-picker__note" data-season-note hidden>Shown as <span class="pm-picker__word pm-picker__word--'), 'The notes show once both are chosen, with only the tag\'s word in its color.');
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--baseline">Baseline</span> in each table', $html);
