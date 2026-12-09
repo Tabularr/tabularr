@@ -787,6 +787,10 @@ class SrtFile
     }
 
     /**
+     * Applies one rule's patterns to a cue's text, and keeps the change only when it passes
+     * {@see BracketBalance}, so no rule leaves a bracket or a parenthesis open that the source
+     * closed.
+     *
      * @param SrtLine $line
      * @param string $text
      * @param array<string, mixed> $patterns
@@ -821,6 +825,10 @@ class SrtFile
                 $text = preg_replace($pattern, $replacement, $text) ?? $text;
             }
         }
+        // No rule leaves a bracket or a parenthesis open that the source closed, as removing the
+        // smiley of (laughs :) would. The rule is judged whole, because Italics to SDH writes the
+        // opening bracket with one pattern and the closing bracket with the next.
+        $text = BracketBalance::keep($origText, $text);
         if ($text !== $origText) {
             $line->addFixReason($reason, FixStep::aspectsOfText($origText, $text));
         }

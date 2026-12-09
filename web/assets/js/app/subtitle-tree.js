@@ -891,14 +891,16 @@ function mountTree(tree) {
 
 /**
  * Checks and shows the subtitle files the modal was opened on, which the server names in
- * `data-opened` on the first tree alone, and announces `subtitles:opened` once they are checked.
- * A file no video claims has only its row to scroll to.
+ * `data-opened` on the first tree alone, previews the one it names first, which is where the
+ * walk of a Review starts, and announces `subtitles:opened` once they are checked. A file no
+ * video claims has only its row to scroll to.
  *
  * @param {HTMLElement} tree
  */
 function openOnFiles(tree) {
-    const opened = new Set(String(tree.dataset.opened || "").split(" ").filter((id) => id !== ""));
-    const rows = trackRows(tree).filter((row) => opened.has(String(row.dataset.source || "")));
+    const opened = String(tree.dataset.opened || "").split(" ").filter((id) => id !== "");
+    const rank = (/** @type {HTMLElement} */ row) => opened.indexOf(String(row.dataset.source || ""));
+    const rows = trackRows(tree).filter((row) => rank(row) >= 0).sort((a, b) => rank(a) - rank(b));
     if (rows.length === 0) {
         tree.querySelector(".sm-unmatched-row.is-opened")?.scrollIntoView({block: "center"});
         return;
@@ -909,21 +911,17 @@ function openOnFiles(tree) {
 }
 
 /**
- * Shows one subtitle as the dialog shows the row Review opened it on: checked alone, its file row
- * open, scrolled to, and in the preview. The walk of Checked moves on this way.
+ * Shows one subtitle in the preview, with its file row open and scrolled to, and leaves what is
+ * checked as it is, because the selection is the person's. The walk of Checked moves on this way.
  *
  * @param {string} source the row's `data-source`
  */
 export function showSource(source) {
     const tree = treeRoot();
     const row = tree ? trackRows(tree).find((track) => String(track.dataset.source || "") === source) : undefined;
-    if (!row) {
-        return;
+    if (row) {
+        revealRows([row]);
     }
-    state.selected.clear();
-    setChecked(source, true);
-    revealRows([row]);
-    syncSelection();
 }
 
 /** @param {Event} event */
