@@ -51,6 +51,11 @@
  * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
  * hidden input's own `change` bubbles through the container.
  *
+ * An option's `marksHtml` is markup its caller built and escaped, such as the icons of the apps
+ * that use an episode order. The open list draws it at the end of the option's row, and the field
+ * draws the chosen option's before its chevron, where its text stops short of them and a press
+ * opens the list as the chevron does.
+ *
  * `emptyMessageHtml` is what the menu says while the list holds no options at all, such as
  * where to add the first one, because an empty strip reads as a list that failed to load. The
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
@@ -105,7 +110,7 @@ function headerBoundary(wrapper) {
 /**
  * @typedef {{src: string, title?: string, alt?: string}} ComboboxImageIcon
  *
- * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, children?: ComboboxOption[]}} ComboboxOption
+ * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, marksHtml?: string, children?: ComboboxOption[]}} ComboboxOption
  *
  * @typedef {{
  *   container: HTMLElement,
@@ -659,8 +664,15 @@ export function createComboBox(config) {
     mark.className = badgeClass({tone: "accent-highlight", small: true, extra: "combobox-mark"});
     mark.hidden = true;
 
+    // The chosen option's marks, which updateInputDisplay() draws.
+    const marks = document.createElement("span");
+    marks.className = "combobox-marks";
+    marks.hidden = true;
+    let marksShown = "";
+
     wrapper.appendChild(summary);
     wrapper.appendChild(mark);
+    wrapper.appendChild(marks);
     wrapper.appendChild(toggleBtn);
     wrapper.appendChild(menu);
     wrapper.appendChild(submenu);
@@ -852,6 +864,9 @@ export function createComboBox(config) {
         const optionHintHtml = opt.hint
             ? `<span class="menu-item-meta menu-item-meta--value"${valueTitleHtml(opt.hint)} data-option-hint>${escapeHtml(opt.hint)}</span>`
             : "";
+        const optionMarksHtml = opt.marksHtml
+            ? `<span class="combobox-option__marks">${opt.marksHtml}</span>`
+            : "";
         const optionBadgeHtml = opt.badge
             ? badgeHtml(opt.badge, {small: true, tone: opt.badgeTone, extra: "combobox-option__badge"})
             : "";
@@ -892,7 +907,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${nameHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${nameHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}${optionMarksHtml}</button>`;
     }
 
     /**
@@ -1050,6 +1065,25 @@ export function createComboBox(config) {
         }
         syncContentWidth();
         syncNarrowingMark();
+        syncMarks();
+    }
+
+    /**
+     * Draws the chosen option's marks in the field, and gives the field's text the room they
+     * take as `--combobox-marks-width`, measured once the field is on the page.
+     */
+    function syncMarks() {
+        const chosen = isMulti ? undefined : findOption(/** @type {string} */ (currentValue));
+        const html = chosen?.marksHtml || "";
+        if (html !== marksShown) {
+            marks.innerHTML = html;
+            marksShown = html;
+        }
+        marks.hidden = html === "";
+        wrapper.classList.toggle("has-marks", html !== "");
+        if (html !== "" && wrapper.isConnected) {
+            wrapper.style.setProperty("--combobox-marks-width", Math.ceil(marks.getBoundingClientRect().width) + "px");
+        }
     }
 
     /**
@@ -1972,6 +2006,11 @@ export function createComboBox(config) {
     input.addEventListener("click", onInputClick);
     toggleBtn.addEventListener("mousedown", onToggleMousedown);
     toggleBtn.addEventListener("click", onToggleClick);
+    // The marks stand over the field, so a press on them opens the list as the chevron does.
+    marks.addEventListener("mousedown", (event) => {
+        onToggleMousedown(event);
+        onToggleClick();
+    });
     menu.addEventListener("mousedown", onMenuMousedown);
     menu.addEventListener("click", onMenuClick);
     menu.addEventListener("mouseover", onMenuMouseover);
@@ -2015,8 +2054,10 @@ export function createComboBox(config) {
             : String(currentValue);
     }
     container.appendChild(wrapper);
-    // The width fallback reads computed style, which a detached input does not have.
+    // The width fallback reads computed style, which a detached input does not have, and the
+    // marks are measured once they are laid out.
     syncContentWidth();
+    syncMarks();
 
     // --- Public API ---
 
@@ -2311,7 +2352,7 @@ export function initComboboxAuto() {
             : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
         /** @type {{
          *   name?: string,
-         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | {src: string, title?: string, alt?: string}, iconTitle?: string, title?: string}>,
+         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | {src: string, title?: string, alt?: string}, iconTitle?: string, title?: string, marksHtml?: string}>,
          *   value?: string | string[],
          *   className?: string,
          *   multiSelect?: boolean,

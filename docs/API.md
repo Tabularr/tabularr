@@ -837,7 +837,12 @@ What each source then does:
   is on disk, and the rescan relinks them. With `tasks.default_check_file_use` on, the run has
   Skip Files in Use on, so a title a move is still copying waits until the copy settles, for up to
   12 hours. A file that is gone from disk was deleted, and its report answers `ignored`. The
-  answer carries `jobIds` and `startsInSeconds`.
+  answer carries `jobIds` and, when one of those runs has a set start, `startsInSeconds`, the
+  seconds until the soonest of them starts. A new rescan starts in the settle time, and a joined
+  run starts when it looks again, which is the `not_before` it waits in the queue with, so a run
+  that waits for a copy to settle can answer many minutes. A joined run that holds no set time,
+  because it is running or waits only for a free worker, adds nothing to the field, and an answer
+  that names only such runs leaves `startsInSeconds` out.
 - The media manager's Test button validates the trigger's task and presets without launching
   work. A valid selection answers `200`, and a missing task or invalid preset answers `400`.
 - A media manager payload that names no file path is a benign `200` with `ignored`, because

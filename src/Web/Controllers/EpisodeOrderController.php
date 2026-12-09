@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -102,7 +103,7 @@ final class EpisodeOrderController
             [$service, $order] = [$request->getStringQuery('service'), $request->getStringQuery('order')];
         }
 
-        return $this->compareResponse($titleId, $service, $order, $request->getBoolQuery('body'));
+        return $this->compareResponse($request, $titleId, $service, $order, $request->getBoolQuery('body'));
     }
 
     /**
@@ -124,7 +125,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), $done->isInvalidArgumentFailure() ? 400 : 500);
         }
 
-        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
     }
 
     /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider. */
@@ -140,7 +141,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), 500);
         }
 
-        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
     }
 
     /**
@@ -177,7 +178,7 @@ final class EpisodeOrderController
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
         if ($request->getStringInput('from') === 'compare') {
-            $response = $this->compareFooter($titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
+            $response = $this->compareFooter($request, $titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
 
             return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
         }
@@ -205,7 +206,7 @@ final class EpisodeOrderController
         $undo = $chosen->isSuccess() && $before->isSuccess()
             ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
             : null;
-        $response = $this->compareFooter($titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
+        $response = $this->compareFooter($request, $titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
 
         return $undo === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
@@ -520,9 +521,9 @@ final class EpisodeOrderController
         ]));
     }
 
-    private function compareResponse(int $titleId, string $service, string $order, bool $bodyOnly): Response
+    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly): Response
     {
-        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
@@ -541,9 +542,9 @@ final class EpisodeOrderController
      *
      * @param array<string, string>|null $undo
      */
-    private function compareFooter(int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
+    private function compareFooter(Request $request, int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
     {
-        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
@@ -555,6 +556,12 @@ final class EpisodeOrderController
             'footerFailed' => $failed,
             'footerUndo'   => $undo,
         ]));
+    }
+
+    /** The dates the browser reads, which the media servers' sentences in Compare Episodes name. */
+    private function browserDates(Request $request): DateFormatter
+    {
+        return $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
     }
 
     /** @param list<list<string|int|float|null>> $rows */

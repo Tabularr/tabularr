@@ -440,6 +440,40 @@
     padding-right: 6.5rem;
 }
 
+/* An option's marks, which its caller built, such as the icons of the apps that use an
+   episode order. In the open list they end the option's row. In the field the chosen option's
+   stand a clear gap before the chevron, so they read as part of the value rather than of the
+   button, and the text stops a gap before them, by the width combobox.js measured. */
+.combobox-option__marks {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-left: auto;
+    padding-left: var(--space-6);
+}
+
+.combobox-marks {
+    position: absolute;
+    top: 50%;
+    right: calc(34px + var(--space-4));
+    display: inline-flex;
+    align-items: center;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.combobox--sm > .combobox-marks {
+    right: calc(26px + var(--space-5));
+}
+
+.combobox.has-marks > .combobox-input {
+    padding-right: calc(34px + var(--space-4) + var(--combobox-marks-width, 0px) + var(--space-4));
+}
+
+.combobox--sm.has-marks > .combobox-input {
+    padding-right: calc(26px + var(--space-5) + var(--combobox-marks-width, 0px) + var(--space-4));
+}
+
 .combobox--flat:not(.is-active) .combobox-icon {
     color: var(--text-emphasis);
 }

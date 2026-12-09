@@ -39,6 +39,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Compare Episodes sets the order in every media server that holds the series.** The
+  footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
+  media server that holds the series, as the series' Episode Matching card offers them. Each button
+  opens Set Episode Order in Media Servers on that server with the compared order chosen, and its
+  Back button comes back to Compare Episodes. A button shows the state the card shows: a spinner
+  while Tabularr sets the order, pressed when the server shows the series in the order already,
+  ready again with the reason when a Set failed, and off with the reason when the server does not
+  offer the order, and pointing at a button says why. A ready Set says the card's warning beside
+  the buttons, and when a Set ends, the footer of an open Compare Episodes shows how it ended. Each
+  order in the box that picks the order carries the icons of the apps that use it, as the card's
+  Used By column does, at the end of its row in the open list and at the right end of the box for
+  the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
+  in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
 - **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
   The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
   for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
@@ -358,6 +371,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **API — A trigger report that joins a waiting rescan says when that rescan starts.** When a
+  report from Sonarr or Radarr names files missing from disk and joins a rescan already waiting,
+  `startsInSeconds` is the seconds until the soonest of the named runs starts, from the joined
+  run's own start time, rather than the settle time of a new run. The field is left out when no
+  named run has a set start time, such as a run that is already under way.
+- **Docs — The manual says when Tabularr reads a media server again after a scan.** The
+  Connections topic, the Plex, Jellyfin, and Emby guide, and the Library Scan page say that Finish
+  Media Server Reads reads each changed title 1, 5, and 15 minutes after the scan, and that Get
+  Recent Changes from Managers and Servers reads it after that, rather than six reads over about
+  two hours.
+- **Internal — A running worker brings an older database copy swapped in up to its schema.** On a
+  data root that holds `shared-copy.json`, a started worker that finds the database copy at an
+  older schema than its code brings it up as its own boot would, the main checkout's code with
+  every step and a worktree's only with the steps develop has. A data root without the file, which
+  is every install, gets no new check.
 - **UI — An Episode Matching card shows what each media server shows in the server's own column.**
   On the row of the order a media server shows the series in, its column in the season table, In
   Plex, In Jellyfin, or In Emby, says how many files it shows as the wrong episode and as no episode,
@@ -1809,6 +1837,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Details tables of Title Matching keep their headings at the height of the text.**
+  Opening Details on a Title Matching card showed the TMDB and TVDB marks in the table's heading
+  row two pixels taller than the text, so that row stood taller than the others. The marks now
+  fit in the line.
 - **Connections — Every series holds every episode order TMDB and TVDB offer.**
   Tabularr fetched a series' other orders, such as TVDB's DVD and Absolute, only when its files did
   not fit the Aired order, so a series such as Cowboy Bebop (1998) had no row for TVDB Absolute on

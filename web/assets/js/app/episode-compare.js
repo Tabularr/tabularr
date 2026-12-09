@@ -5,18 +5,17 @@
  * Episode gives a file that holds more than one episode. A request that fails says why in the
  * dialog and leaves its list as it was.
  *
- * Set in Plex in the footer asks Plex what setting the order does. When Plex shows nothing the list
- * cannot, the order is set at once: the button shows its work while the run goes on, and then the
- * footer says the order is set, with Undo in the button's place. Otherwise Set Episode Order in
- * Plex opens on the order with the files that change shown and a sentence saying why, and its Back
- * comes back here on the same order.
+ * Set in Plex, Set in Jellyfin, and Set in Emby in the footer open Set Episode Order in Media
+ * Servers on their server with the order chosen, as the series' Episode Matching card does, in the
+ * layer the list is in, and its Back comes back here on the same order. When a run of the series
+ * ends, the footer is drawn again, as the series' card is, so a busy Set shows how it ended.
  */
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, orderNameHtml} from "app/core";
+import {getComboboxFromElement} from "app/combobox";
+import {extractErrorMessage} from "app/core";
 import {setInlineStatus} from "app/inline-status";
-import {requestJson} from "app/json-request";
-import {followRun, openEpisodeOrder} from "app/set-episode-order";
-import {spinnerHtml} from "app/spinner";
+import {CARDS_EVENT} from "app/review-matches-refill";
+import {openEpisodeOrder} from "app/set-episode-order";
 import {toast} from "app/toast";
 
 /**
@@ -147,6 +146,11 @@ export function showFailure(event) {
         toast.error(message);
         return;
     }
+    // The order's combo box goes back to the order the dialog shows.
+    const combo = elt.matches("[data-combo]") ? getComboboxFromElement(elt) : null;
+    if (combo) {
+        combo.setValue(String(comboConfig(elt).value ?? ""), true);
+    }
     if (elt instanceof HTMLSelectElement) {
         for (const option of elt.options) {
             option.selected = option.defaultSelected;
@@ -219,49 +223,15 @@ export async function exportList(link, event) {
 }
 
 /**
- * Set in Plex from the footer: sets the order at once, or opens Set Episode Order in Media Servers on it
- * with the reason, or says why nothing is set.
+ * A media server's Set from the footer: opens Set Episode Order in Media Servers on that server with
+ * the order chosen, the same dialog the series' card opens, with a way back to this list.
  *
  * @param {HTMLElement} button
+ * @returns {Promise<void>}
  */
-export async function setInPlex(button) {
-    const footer = button.closest("#episode-compare-footer");
-    const status = footer?.querySelector("[data-compare-footer-status]") ?? null;
-    const {compareTitle: title = "", compareWish: wish = "", compareName: name = "", compareBack: back = ""} = button.dataset;
-    const label = button.textContent ?? "";
-    working(button, true, label);
-    setInlineStatus(status, "Reading the series from Plex…", {busy: true});
-    const answer = await requestJson("/ui/title/" + encodeURIComponent(title) + "/set-episode-order/direct", {json: {wish, name}});
-    if (!answer.ok) {
-        working(button, false, label);
-        setInlineStatus(status, answer.message, {tone: "error"});
-        return;
-    }
-    const data = answer.data?.data ?? {};
-    if (typeof data.review === "string") {
-        working(button, false, label);
-        setInlineStatus(status, "");
-        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: String(data.review_html ?? escapeHtml(data.review)), back, into: layerOf(button)});
-        return;
-    }
-    if (typeof data.nothing === "string") {
-        working(button, false, label);
-        setInlineStatus(status, String(data.nothing_html ?? escapeHtml(data.nothing)), {markup: true});
-        return;
-    }
-    setInlineStatus(status, "Setting " + orderNameHtml(name) + " in Plex…", {busy: true, markup: true});
-    followRun(String(data.job_id ?? ""), title, wish, (ended, message) => {
-        if (!button.isConnected) {
-            return;
-        }
-        if (ended !== "completed") {
-            working(button, false, label);
-            setInlineStatus(status, message || "Set Episode Order in Media Servers failed.", {tone: "error"});
-            return;
-        }
-        setInlineStatus(status, orderNameHtml(name) + " is set in Plex.", {tone: "success", markup: true});
-        button.replaceWith(undoButton(title));
-    });
+export function setInServer(button) {
+    const {setOrderTitles: title = "", setOrderWish: wish = "", setOrderConnection: connection = "", compareBack: back = ""} = button.dataset;
+    return openEpisodeOrder({mode: "set", titles: [title], wish, connection, back, into: layerOf(button)});
 }
 
 /**
@@ -276,39 +246,98 @@ function layerOf(button) {
 }
 
 /**
- * Shows the button pressed and busy while Plex is read and the order is set, as every button
- * that opens Set Episode Order in Media Servers shows a run of its series.
+ * Draws the footer and the marks in the order's box of an open Compare Episodes again when a run of
+ * its series ended, as the series' card is drawn again, so a Set that was busy there shows how it
+ * ended. The list stays as it is, and focus in the footer stays on the button of the same name. A
+ * footer that cannot be read again stays as it was, and opening Compare Episodes again shows the
+ * run's end.
  *
- * @param {HTMLElement} button @param {boolean} busy @param {string} label
+ * @param {Array<string|number>} titleIds the series the run changed
+ * @returns {Promise<void>}
  */
-function working(button, busy, label) {
-    /** @type {HTMLButtonElement} */ (button).disabled = busy;
-    if (busy) {
-        button.setAttribute("aria-busy", "true");
-        button.setAttribute("aria-pressed", "true");
-        button.innerHTML = spinnerHtml();
-        button.append(label);
-    } else {
-        button.removeAttribute("aria-busy");
-        button.removeAttribute("aria-pressed");
-        button.textContent = label;
+export async function redrawFooter(titleIds) {
+    const pick = document.querySelector("#episode-compare-modal #eo-order-pick");
+    const source = pick?.getAttribute("hx-get") ?? "";
+    const title = /\/partials\/title\/(\d+)\//.exec(source)?.[1] ?? "";
+    const chosen = pick?.querySelector("input[name='pick']");
+    if (!(pick instanceof HTMLElement) || !(chosen instanceof HTMLInputElement) || title === "" || !titleIds.map(String).includes(title)) {
+        return;
+    }
+    let body = "";
+    try {
+        const response = await fetch(source + "&pick=" + encodeURIComponent(chosen.value));
+        if (!response.ok) {
+            return;
+        }
+        body = await response.text();
+    } catch {
+        return;
+    }
+    const answer = new DOMParser().parseFromString(body, "text/html");
+    redrawMarks(pick, answer);
+    const drawn = answer.getElementById("episode-compare-footer");
+    const current = document.getElementById("episode-compare-footer");
+    if (!drawn || !current) {
+        return;
+    }
+    drawn.removeAttribute("hx-swap-oob");
+    const focused = current.contains(document.activeElement) ? document.activeElement?.textContent?.trim() ?? "" : "";
+    current.replaceWith(drawn);
+    if (window.htmx) {
+        window.htmx.process(drawn);
+    }
+    if (focused !== "") {
+        [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === focused)?.focus();
     }
 }
 
-/** @param {string} title @returns {HTMLButtonElement} the Undo that stands where Set in Plex did */
-function undoButton(title) {
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.className = "btn btn--primary";
-    undo.dataset.action = "set-episode-order.open-dialog";
-    undo.dataset.setOrderMode = "undo";
-    undo.dataset.setOrderTitles = title;
-    undo.dataset.tooltip = "Opens Undo Episode Order, which sets the order Plex had before";
-    undo.textContent = "Undo…";
-    return undo;
+/**
+ * Gives the orders in the order's combo box the marks of the apps that use them, which the body
+ * drawn again holds, and leaves the box itself and its choice as they are, so it keeps its focus.
+ *
+ * @param {HTMLElement} pick the order's combo box
+ * @param {Document} answer the body drawn again
+ */
+function redrawMarks(pick, answer) {
+    const drawn = answer.getElementById("eo-order-pick");
+    const combo = getComboboxFromElement(pick);
+    if (!drawn || !combo) {
+        return;
+    }
+    const options = comboConfig(drawn).options;
+    if (Array.isArray(options)) {
+        combo.setOptions(options);
+    }
 }
 
+/**
+ * The configuration a combo box was drawn with.
+ *
+ * @param {Element} element its container
+ * @returns {{value?: string, options?: Array<{value: string, label: string, marksHtml?: string}>}}
+ */
+function comboConfig(element) {
+    try {
+        return JSON.parse(element.getAttribute("data-combo") ?? "{}") ?? {};
+    } catch {
+        return {};
+    }
+}
+
+document.addEventListener(CARDS_EVENT, (event) => {
+    const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    void redrawFooter(titleIds);
+});
+
 ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach((name) => document.addEventListener(name, showFailure));
+
+// Choosing an order draws the body again with a new order box, so the focus goes back to it.
+document.addEventListener("htmx:afterSettle", (event) => {
+    const asked = /** @type {CustomEvent} */ (event).detail?.requestConfig?.elt;
+    if (asked instanceof HTMLElement && asked.id === "eo-order-pick") {
+        document.getElementById("eo-order-pick-input")?.focus();
+    }
+});
 
 document.addEventListener("htmx:beforeRequest", (event) => {
     const elt = /** @type {CustomEvent} */ (event).detail?.elt;
@@ -329,5 +358,5 @@ registerActions({
     "episode-compare.change": (button) => showChoices(button),
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
-    "episode-compare.set-in-plex": (button) => void setInPlex(button),
+    "episode-compare.set-in-server": (button) => void setInServer(button),
 });
