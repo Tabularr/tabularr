@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "Metadata Compare",
   "category": "Metadata",
-  "description": "Shows the title, year, and original language that the media manager, TMDB, and TheTVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.",
+  "description": "Shows the title, year, and original language that the media manager, TMDB, and TVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.",
   "keywords": [
     "Sonarr",
     "Radarr",

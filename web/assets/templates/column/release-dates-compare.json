@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "Release Dates Compare",
   "category": "Metadata",
-  "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, Plex, Jellyfin, and Emby hold them.",
+  "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TVDB, Plex, Jellyfin, and Emby hold them.",
   "keywords": [
     "air date",
     "premiere",

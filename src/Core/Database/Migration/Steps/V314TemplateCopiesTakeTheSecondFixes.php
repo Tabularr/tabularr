@@ -61,7 +61,7 @@ final class V314TemplateCopiesTakeTheSecondFixes implements MigrationStep
     private const string LIBRARY_LINKS = 'Shows each title\'s media manager status, monitoring, and quality profile beside its library, title, and file health on Plex, Jellyfin, and Emby.';
 
     /** The description Metadata Compare has now. */
-    private const string METADATA_COMPARE = 'Shows the title, year, and original language that the media manager, TMDB, and TheTVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.';
+    private const string METADATA_COMPARE = 'Shows the title, year, and original language that the media manager, TMDB, and TVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.';
 
     /** The description Older Video Codecs has now. */
     private const string OLDER_VIDEO_CODECS = 'Finds video in MPEG-4 Visual, the codec of DivX and Xvid, MPEG Video, or VC-1, the codecs that AVC, HEVC, VP9, and AV1 replaced.';
@@ -309,7 +309,7 @@ final class V314TemplateCopiesTakeTheSecondFixes implements MigrationStep
             ],
             'description' => [
                 'Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, and Plex hold them.'
-                    => 'Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, Plex, Jellyfin, and Emby hold them.',
+                    => 'Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TVDB, Plex, Jellyfin, and Emby hold them.',
             ],
         ],
         'column/video-tracks' => ['labels' => ['general.format' => ['Container', null]]],
