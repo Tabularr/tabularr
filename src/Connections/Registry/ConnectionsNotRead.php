@@ -133,11 +133,9 @@ final class ConnectionsNotRead
             $this->failed,
         )));
         $first = reset($this->failed);
-        if ($first !== false && count($kinds) === 1 && $first['failure'] !== null) {
-            return $first['failure']->reasonAt(
-                array_values(array_unique(array_column($this->failed, 'address'))),
-                $first['credential'],
-            );
+        $addresses = array_values(array_unique(array_column($this->failed, 'address')));
+        if ($first !== false && $addresses !== [] && count($kinds) === 1 && $first['failure'] !== null) {
+            return $first['failure']->reasonAt($addresses, $first['credential']);
         }
 
         $reasons = [];
