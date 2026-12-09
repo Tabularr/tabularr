@@ -1,6 +1,6 @@
 /* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 200 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: cd829f412ec2ea7cae2bd96e98df1875b99be202c8802dc91e954685d78176d9 */
+   icons.woff2 sha256: bc815f86a3481df920708b1fbd537980e6ce5f37d51458816981a64d44c8aad8 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -9,7 +9,7 @@
 .fa-angle-right::before { content: "\f105"; }
 .fa-angles-left::before { content: "\f100"; }
 .fa-angles-right::before { content: "\f101"; }
-.fa-arrow-down-1-9::before { content: "\f162"; }
+.fa-arrow-down-short-wide::before { content: "\f884"; }
 .fa-arrow-left::before { content: "\f060"; }
 .fa-arrow-right::before { content: "\f061"; }
 .fa-arrow-rotate-right::before { content: "\f01e"; }
@@ -109,6 +109,7 @@
 .fa-heading::before { content: "\f1dc"; }
 .fa-heart-pulse::before { content: "\f21e"; }
 .fa-hourglass-end::before { content: "\f253"; }
+.fa-hourglass-half::before { content: "\f252"; }
 .fa-hourglass-start::before { content: "\f251"; }
 .fa-house-signal::before { content: "\e012"; }
 .fa-i-cursor::before { content: "\f246"; }
@@ -172,7 +173,6 @@
 .fa-star::before { content: "\f005"; }
 .fa-stethoscope::before { content: "\f0f1"; }
 .fa-stopwatch::before { content: "\f2f2"; }
-.fa-stopwatch-20::before { content: "\e06f"; }
 .fa-table-list::before { content: "\f00b"; }
 .fa-tag::before { content: "\f02b"; }
 .fa-tags::before { content: "\f02c"; }

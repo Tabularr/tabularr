@@ -61,7 +61,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     stagesOutput: true,
     description: 'Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.',
     changeVerb: 'synced',
-    icon: 'fa-stopwatch-20',
+    icon: 'fa-hourglass-half',
     category: 'subtitles',
     defaults: [
         ...TrackTaskOption::DEFAULTS,

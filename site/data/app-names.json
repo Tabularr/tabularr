@@ -1635,7 +1635,7 @@
         "3b3ffe32": {
             "label": "Rename Files to Episode Order",
             "description": "A series' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.",
-            "icon": "fa-arrow-down-1-9"
+            "icon": "fa-arrow-down-short-wide"
         },
         "3bb18fdb": {
             "label": "Remove Audio in Other Languages",
@@ -1965,7 +1965,7 @@
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
             "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
-            "icon": "fa-stopwatch-20"
+            "icon": "fa-hourglass-half"
         },
         "b4631100": {
             "label": "Purge Scanned Data",
