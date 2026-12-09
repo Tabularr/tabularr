@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Downloads;
 
+use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -38,6 +43,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleResyncTicket;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleSyncShift;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -124,7 +130,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
         self::assertSame(['reject'], $this->asked);
         self::assertSame([[40, DeleteReason::MISSING]], $this->gone);
         $request = $this->request();
@@ -146,7 +152,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], self::counts($ran));
         self::assertSame(SubtitleManagerRequestState::Failed, $this->request()->state, 'The row still says the request did not end as asked.');
         self::assertSame(['reject', 'reject'], $this->asked);
         self::assertSame([], $this->gone);
@@ -171,7 +177,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(['reject'], $this->asked, 'The other subtitle at the name was not blacklisted.');
         self::assertSame(self::srt(3), file_get_contents($this->path), 'The other subtitle is still beside the video.');
         self::assertSame([], $this->gone, 'The row follows the subtitle now at its path.');
-        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
         self::assertSame(SubtitleManagerRequestState::Done, $this->request()->state);
         self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which New Subtitles lists in its place.', $this->request()->message);
     }
@@ -184,7 +190,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
         self::assertSame(['reject'], $this->asked);
         self::assertSame([], $this->gone);
         self::assertSame([], $this->toasts);
@@ -200,7 +206,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false], self::counts($ran));
     }
 
     /**
@@ -208,6 +214,39 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
      * the person who pressed the button may have left the row, and a request that ended as asked
      * raises none.
      */
+    /**
+     * A subtitle manager that did not answer is asked once, not once more after the retry wait, and
+     * not again for the next request of the run, and the run names it for the task's message.
+     */
+    public function testASubtitleManagerThatDidNotAnswerIsNotAskedAgainInTheRun(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there.')->withFailureReason(ConnectionFailure::Refused)];
+        $ids = [...$this->ask(SubtitleManagerRequestAction::Reject, 1), ...$this->ask(SubtitleManagerRequestAction::Reject, 2)];
+
+        $ran = $this->runner()->run($ids, self::noWait(...));
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame(['reject'], $this->asked);
+        self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
+        self::assertSame(2, $ran->getValue()['failed']);
+    }
+
+    /** A subtitle manager the connection monitor holds unavailable is not asked, and the row says why. */
+    public function testASubtitleManagerTheMonitorHoldsUnavailableIsNotAsked(): void
+    {
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
+        ]);
+
+        $ran = $this->runner($reach)->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame([], $this->asked);
+        self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
+        self::assertSame('Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', $this->request()->message);
+    }
+
     public function testARequestThatDidNotEndAsAskedRaisesAToastWithWhy(): void
     {
         $this->deletes = false;
@@ -235,7 +274,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], self::counts($ran));
     }
 
     public function testASyncThatMovedTheSubtitleSaysHowFarAndRecordsTheRewrite(): void
@@ -246,7 +285,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Resync), self::noWait(...));
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], $ran->getValue());
+        self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
         $request = $this->request(41);
         self::assertSame(SubtitleManagerRequestState::Done, $request->state);
         self::assertSame("Bazarr's sync moved it 1.3 seconds later.", $request->message);
@@ -263,7 +302,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Resync), self::noWait(...));
         self::assertTrue($ran->isSuccess());
-        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], $ran->getValue(), 'Bazarr ran its sync and said it changed nothing, which is its answer.');
+        self::assertSame(['done' => 0, 'failed' => 0, 'declined' => 1, 'stopped' => false], self::counts($ran), 'Bazarr ran its sync and said it changed nothing, which is its answer.');
 
         self::assertSame(SubtitleManagerRequestState::Failed, $this->request()->state);
         self::assertStringStartsWith("Bazarr's sync ended without changing the subtitle.", $this->request()->message);
@@ -278,7 +317,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $ran = $this->runner()->run($ids, static fn(int $seconds): bool => false);
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['done' => 0, 'failed' => 2, 'declined' => 0, 'stopped' => true], $ran->getValue());
+        self::assertSame(['done' => 0, 'failed' => 2, 'declined' => 0, 'stopped' => true], self::counts($ran));
         $ended = $this->requests->byIds($ids)->getValue();
         self::assertSame([SubtitleManagerRequestState::Failed, SubtitleManagerRequestState::Failed], array_map(static fn(SubtitleManagerRequest $request): SubtitleManagerRequestState => $request->state, $ended));
         self::assertSame('The task stopped before it sent this request.', $ended[1]->message);
@@ -324,12 +363,23 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         return $request;
     }
 
+    /**
+     * The counts a run answered, without the connections it could not read.
+     *
+     * @param Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: mixed}> $ran
+     * @return array<string, mixed>
+     */
+    private static function counts(Result $ran): array
+    {
+        return $ran->isSuccess() ? array_diff_key($ran->getValue(), ['notRead' => true]) : [];
+    }
+
     private static function noWait(int $seconds): bool
     {
         return true;
     }
 
-    private function runner(): SubtitleManagerRequestRunner
+    private function runner(?ConnectionReach $reach = null): SubtitleManagerRequestRunner
     {
         $connection = new Connection('bazarr', 'Bazarr', 'bazarr', true, 'localhost', 6767, false, '', 'key', '');
         $lookup = new SubtitleDownloadLookup($this->path, MediaKind::Series, ['101']);
@@ -368,6 +418,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
             $this->writePolicy ?? FixedWritePolicy::readAndWrite(),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
+            $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
     }
 

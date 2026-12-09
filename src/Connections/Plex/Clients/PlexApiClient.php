@@ -32,6 +32,9 @@ use Throwable;
 // a test double for it to exercise the partial-run sweep guard.
 class PlexApiClient
 {
+    /** The name a failed request's line gives Plex, since a read knows the server by its address alone. */
+    private const string LABEL = 'Plex';
+
     /** Plex's `tagType` for a label. */
     private const int LABEL_TAG_TYPE = 11;
 
@@ -242,12 +245,11 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'GET', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success('Plex scan requested.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -608,10 +610,12 @@ class PlexApiClient
         foreach (array_filter($asks, static fn(array $ask): bool => trim($ask['token']) !== '') as $key => $ask) {
             $requests[$key] = ['url' => rtrim($baseUrl, '/') . self::allLeavesPath($ask['ratingKey'], 0, $size), 'headers' => self::headers($ask['token'])];
         }
+        // Each failed answer's Result is its one line, so the HTTP client logs none of its own.
         $answers = $requests === [] ? [] : $this->httpClient->getEach($requests, [
             'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
             'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
             'follow_location' => true,
+            'log_failure'     => false,
         ], SettingsRegistry::PLEX_WATCH_ACCOUNTS_AT_ONCE);
         $pages = [];
         foreach ($asks as $key => $ask) {
@@ -718,12 +722,11 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'PUT', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success(
@@ -909,15 +912,14 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
             if ($response['status'] === 404 && $classifyNotFound) {
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'PUT', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success('Plex took the change.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -949,10 +951,12 @@ class PlexApiClient
         $url = rtrim($baseUrl, '/') . $path;
 
         try {
+            // A failed answer's Result is its one line, so the HTTP client logs none of its own.
             $response = $this->httpClient->get($url, self::headers($token), [
                 'connect_timeout' => $connectTimeout,
                 'timeout'         => $fetchTimeout,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             $detail = UrlRedactor::redactHttpMessage($e->getMessage(), $url, ['X-Plex-Token: ' . $token]);
@@ -970,7 +974,10 @@ class PlexApiClient
     }
 
     /**
-     * The decoded container of an answer, a missing single item classified when asked.
+     * The decoded container of an answer, a missing single item classified when asked. A failed
+     * answer's Result is the one line {@see ConnectionFailure::requestLine()} words, which names
+     * Plex, its address, and why, then the request and the transfer library's words, and its
+     * caller logs it, so the Events page shows one row for the request.
      *
      * @param array{status: int, body: string, error?: string|null, errno?: int} $response
      * @return Result<array<string, mixed>>
@@ -979,37 +986,33 @@ class PlexApiClient
     {
         $body = $response['body'];
         $status = $response['status'];
-        $curlError = UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, ['X-Plex-Token: ' . $token]);
+        $headers = ['X-Plex-Token: ' . $token];
 
-        if ($body === '') {
+        if ($status === 404 && $classifyNotFound && $body !== '') {
+            return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($body === '' || $status < 200 || $status >= 300) {
             // A request that ran out of time carries ConnectionFailure::TimedOut or Silent, which
             // a batch of full details meets while Plex reads files it has not read before, so a
             // caller can ask again for a smaller batch.
-            $message = 'Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : '');
+            $failure = ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError);
+            $line = ConnectionFailure::lineFor($response, self::LABEL, 'GET', $url, $headers, 'token');
 
-            return Result::runtimeFailure($message, LogLevel::Warning)
-                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($status === 404 && $classifyNotFound) {
-            return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($status < 200 || $status >= 300) {
-            return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)
-                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::ServiceError)
+            return Result::runtimeFailure($line, LogLevel::Warning)
+                ->withFailureReason($failure)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         try {
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())
+            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), $e->getMessage(), 'token'))
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $container = is_array($decoded) ? ($decoded['MediaContainer'] ?? null) : null;
         if (!is_array($container)) {
-            return Result::runtimeFailure('Missing MediaContainer in response from ' . UrlRedactor::redact($url), LogLevel::Warning)
+            return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), 'the answer holds no MediaContainer', 'token'), LogLevel::Warning)
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -1060,6 +1063,27 @@ class PlexApiClient
             }
         }
         return $out;
+    }
+
+    /**
+     * The failure of a request Plex did not take, worded as ConnectionFailure's one line about a
+     * failed request and carrying its kind, or null when Plex answered with success. The HTTP client
+     * logs nothing about such a request, so this line is the only one.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @return Result<never>|null
+     */
+    private static function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
+    {
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            return null;
+        }
+        // The line redacts the address and the token, as ConnectionFailure::lineFor() does.
+        $line = ConnectionFailure::lineFor($response, self::LABEL, $method, $url, ['X-Plex-Token: ' . $token], 'token');
+
+        return Result::runtimeFailure($line, LogLevel::Warning)
+            ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

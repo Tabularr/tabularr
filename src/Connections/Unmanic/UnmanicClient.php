@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Connections\Unmanic;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -144,18 +146,22 @@ class UnmanicClient
     private function request(string $method, string $baseUrl, string $endpoint, ?array $body = null): ?array
     {
         $url = rtrim($baseUrl, '/') . self::API . $endpoint;
+        // The one line about a failed request is written below, so the HTTP client logs none.
         $response = $this->httpClient->request($method, $url, ['Accept: application/json'], $body, [
             'connect_timeout' => 3,
             'timeout'         => 8,
+            'log_failure'     => false,
         ]);
         if ($response['body'] === '' || $response['status'] >= 400) {
-            $this->logger->debug('UnmanicClient: HTTP ' . $response['status'] . ' for ' . UrlRedactor::redact($url) . ' ' . ($response['error'] ?? ''));
+            // The line redacts the address, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, 'Unmanic', $method, $url);
+            $this->logger->notice($line, LogCategory::forClass(self::class));
             return null;
         }
 
         $decoded = Json::decodeValue($response['body'], $jsonError);
         if ($jsonError !== null || !is_array($decoded)) {
-            $this->logger->debug('UnmanicClient: the answer from ' . UrlRedactor::redact($url) . ' is not a JSON object');
+            $this->logger->notice(ConnectionFailure::Unreadable->requestLine('Unmanic', $method, UrlRedactor::redact($url), $jsonError ?? 'the answer was not a JSON object'), LogCategory::forClass(self::class));
             return null;
         }
 

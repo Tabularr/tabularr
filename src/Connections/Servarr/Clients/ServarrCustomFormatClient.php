@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Clients;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -125,10 +127,11 @@ class ServarrCustomFormatClient
 
         // HttpClient never throws. A malformed body comes back as a failure response,
         // which the status checks below turn into a Result.
+        // The Result below is the one line about a failed request, so the HTTP client logs none.
         $response = match ($method) {
-            'POST' => $this->httpClient->post($url, $headers, $jsonBody ?? []),
-            'PUT'  => $this->httpClient->put($url, $headers, $jsonBody ?? []),
-            default => $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]),
+            'POST' => $this->httpClient->post($url, $headers, $jsonBody ?? [], ['log_failure' => false]),
+            'PUT'  => $this->httpClient->put($url, $headers, $jsonBody ?? [], ['log_failure' => false]),
+            default => $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]),
         };
 
         if ($response['status'] === 404) {
@@ -139,30 +142,29 @@ class ServarrCustomFormatClient
         }
 
         if (!$response['ok']) {
-            return Result::commandFailure(sprintf(
-                '%s %s failed: HTTP %d %s',
-                $method,
-                UrlRedactor::redact($url),
-                $response['status'],
-                UrlRedactor::redactHttpMessage(Cast::toString($response['error'] ?? ''), $url, $headers),
-            ))->withCategory(LogCategory::forClass(self::class));
+            // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, $context->label(), $method, $url, $headers);
+
+            return Result::commandFailure($line)
+                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         try {
             $decoded = json_decode($response['body'], true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            $this->logger->logThrowable($e);
-            return Result::invalidJsonFailure(
-                $method . ' ' . UrlRedactor::redact($url)
-                . ' returned invalid JSON.',
-            )->withCategory(LogCategory::forClass(self::class));
+            // The request's one line is logged here, so the Result for it is a debug line.
+            $this->logger->error(ConnectionFailure::Unreadable->requestLine($context->label(), $method, UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
+
+            return Result::invalidJsonFailure($method . ' ' . UrlRedactor::redact($url) . ' returned invalid JSON.', LogLevel::Debug)
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!is_array($decoded)) {
-            return Result::commandFailure(
-                $method . ' ' . UrlRedactor::redact($url)
-                . ' was not a JSON array or object.',
-            )->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure(ConnectionFailure::Unreadable->requestLine($context->label(), $method, UrlRedactor::redact($url), 'the answer was not a JSON array or object'))
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($decoded);

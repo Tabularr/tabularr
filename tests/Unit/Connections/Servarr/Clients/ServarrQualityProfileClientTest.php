@@ -30,9 +30,9 @@ final class ServarrQualityProfileClientTest extends TestCase
         $client->getQualityProfile($context, 8);
         $client->getQualityProfile(self::context('https://second.invalid'), 7);
         self::assertSame([
-            ['get', 'https://fixture.invalid/api/v3/qualityprofile/7', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]],
-            ['get', 'https://fixture.invalid/api/v3/qualityprofile/8', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]],
-            ['get', 'https://second.invalid/api/v3/qualityprofile/7', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS]],
+            ['get', 'https://fixture.invalid/api/v3/qualityprofile/7', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
+            ['get', 'https://fixture.invalid/api/v3/qualityprofile/8', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
+            ['get', 'https://second.invalid/api/v3/qualityprofile/7', ['X-Api-Key: key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
         ], $fixture->requests);
     }
 

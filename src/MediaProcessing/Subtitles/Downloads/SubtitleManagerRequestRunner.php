@@ -6,6 +6,9 @@ namespace App\MediaProcessing\Subtitles\Downloads;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Files\FileStamp;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
@@ -59,6 +62,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * the row says why, so Ask the Subtitle Manager ends with a warning rather than a failure. A
  * subtitle manager that does not answer, a refused API key, and what Tabularr itself refused are
  * failures.
+ *
+ * A subtitle manager that does not answer or refuses the API key goes into the run's
+ * {@see ConnectionsNotRead}, which the task's message names first, and the requests after it are
+ * not sent to it. One the connection monitor holds unavailable is not asked at all.
  */
 class SubtitleManagerRequestRunner
 {
@@ -78,6 +85,7 @@ class SubtitleManagerRequestRunner
         private readonly WritePolicy $writePolicy,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /**
@@ -85,10 +93,11 @@ class SubtitleManagerRequestRunner
      *
      * @param list<int> $requestIds
      * @param callable(int): bool $wait waits this many seconds, and answers false when the run is to stop
-     * @return Result<array{done: int, failed: int, declined: int, stopped: bool}>
+     * @return Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: ConnectionsNotRead}>
      */
     public function run(array $requestIds, callable $wait): Result
     {
+        $notRead = $this->reach->notRead();
         $requests = $this->requests->byIds($requestIds)->log($this->resultHandler, __METHOD__);
         if ($requests->isFailure()) {
             return $requests;
@@ -107,8 +116,8 @@ class SubtitleManagerRequestRunner
                 continue;
             }
             [$state, $message, $offset, $speed, $stop, $byManager] = $request->action === SubtitleManagerRequestAction::Reject
-                ? $this->reject($request, $wait)
-                : $this->resync($request, $wait);
+                ? $this->reject($request, $wait, $notRead)
+                : $this->resync($request, $wait, $notRead);
             $this->end($request, $state, $message, $offset, $speed);
             match (true) {
                 $state === SubtitleManagerRequestState::Done => $done++,
@@ -118,7 +127,7 @@ class SubtitleManagerRequestRunner
             $stopped = $stop;
         }
 
-        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
+        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
     }
 
     /**
@@ -128,13 +137,17 @@ class SubtitleManagerRequestRunner
      * @param callable(int): bool $wait
      * @return array{SubtitleManagerRequestState, string, null, null, false, bool}
      */
-    private function reject(SubtitleManagerRequest $request, callable $wait): array
+    private function reject(SubtitleManagerRequest $request, callable $wait, ConnectionsNotRead $notRead): array
     {
         $target = $this->target($request);
         if (is_string($target)) {
             return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
         }
         ['connection' => $connection, 'lookup' => $lookup, 'path' => $path] = $target;
+        $unsent = $this->unsent($connection, $notRead);
+        if ($unsent !== null) {
+            return [SubtitleManagerRequestState::Failed, $unsent, null, null, false, false];
+        }
         $rejection = $this->rejections->forType($connection->type);
         if ($rejection === null) {
             return [SubtitleManagerRequestState::Failed, $connection->name . ' cannot blacklist a subtitle.', null, null, false, false];
@@ -144,9 +157,11 @@ class SubtitleManagerRequestRunner
         $chosen = FileStamp::of($path);
         $answer = $rejection->reject($connection, $lookup)->log($this->resultHandler, __METHOD__);
         // Asked again only while the chosen file is still there: the history's newest download at
-        // that name is otherwise the other subtitle, which a second request would delete too.
-        if ($answer->isFailure() && $this->isStill($path, $chosen) && $wait(SettingsRegistry::SUBTITLE_REJECTION_RETRY_SECONDS)) {
+        // that name is otherwise the other subtitle, which a second request would delete too. A
+        // subtitle manager that did not answer is not asked again.
+        if ($answer->isFailure() && !self::unreached($connection, $answer, $notRead) && $this->isStill($path, $chosen) && $wait(SettingsRegistry::SUBTITLE_REJECTION_RETRY_SECONDS)) {
             $answer = $rejection->reject($connection, $lookup)->log($this->resultHandler, __METHOD__);
+            self::unreached($connection, $answer, $notRead);
         }
         if ($answer->isSuccess() && $answer->getValue() !== SubtitleDownloadOutcome::Found) {
             return [SubtitleManagerRequestState::Failed, self::notListed($connection, $answer->getValue(), 'blacklist'), null, null, false, true];
@@ -175,13 +190,17 @@ class SubtitleManagerRequestRunner
      * @param callable(int): bool $wait
      * @return array{SubtitleManagerRequestState, string, int|null, SubtitleSpeed|null, bool, bool} the state, the sentence, the offset and speed, whether the run stops, and whether the subtitle manager declined
      */
-    private function resync(SubtitleManagerRequest $request, callable $wait): array
+    private function resync(SubtitleManagerRequest $request, callable $wait, ConnectionsNotRead $notRead): array
     {
         $target = $this->target($request);
         if (is_string($target)) {
             return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
         }
         ['connection' => $connection, 'lookup' => $lookup, 'path' => $path] = $target;
+        $unsent = $this->unsent($connection, $notRead);
+        if ($unsent !== null) {
+            return [SubtitleManagerRequestState::Failed, $unsent, null, null, false, false];
+        }
         $resync = $this->resyncs->forType($connection->type);
         if ($resync === null) {
             return [SubtitleManagerRequestState::Failed, $connection->name . ' cannot sync a subtitle.', null, null, false, false];
@@ -194,6 +213,7 @@ class SubtitleManagerRequestRunner
         $this->requests->keepBefore($request->id, $before, $extension)->log($this->resultHandler, __METHOD__);
         $ticket = $resync->resync($connection, $lookup)->log($this->resultHandler, __METHOD__);
         if ($ticket->isFailure()) {
+            self::unreached($connection, $ticket, $notRead);
             return [SubtitleManagerRequestState::Failed, $connection->name . ' did not take the sync. ' . ReaderMessage::of($ticket), null, null, false, self::declined($ticket)];
         }
         if (!$ticket->getValue()->asked()) {
@@ -211,6 +231,8 @@ class SubtitleManagerRequestRunner
             $read = $resync->progress($connection, $lookup, $ticket->getValue())->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 if (++$missed >= self::MISSED_ANSWERS) {
+                    self::unreached($connection, $read, $notRead);
+
                     return [SubtitleManagerRequestState::Failed, $connection->name . ' stopped answering while it synced the subtitle. ' . ReaderMessage::of($read), null, null, false, false];
                 }
                 continue;
@@ -263,6 +285,40 @@ class SubtitleManagerRequestRunner
         }
 
         return $found;
+    }
+
+    /**
+     * Why a request to this subtitle manager is not sent, or null when it is: the subtitle manager
+     * did not answer an earlier request of the run, or the connection monitor holds it unavailable.
+     */
+    private function unsent(Connection $connection, ConnectionsNotRead $notRead): ?string
+    {
+        if ($notRead->has($connection->name)) {
+            return $connection->name . ' did not answer an earlier request of this run, so Tabularr did not send this one.';
+        }
+        if ($this->reach->heldUnavailable($connection, $notRead)) {
+            return $connection->name . ' was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a failed answer means the subtitle manager did not answer or refused the API key,
+     * which adds it to the run's connections not read, rather than an answer about this one
+     * subtitle.
+     *
+     * @param Result<mixed> $answer
+     */
+    private static function unreached(Connection $connection, Result $answer, ConnectionsNotRead $notRead): bool
+    {
+        $failure = $answer->isFailure() ? ConnectionFailure::of($answer) : null;
+        if ($failure === null || $failure->answered() && $failure !== ConnectionFailure::CredentialRefused) {
+            return false;
+        }
+        $notRead->failed($connection, $failure);
+
+        return true;
     }
 
     /**

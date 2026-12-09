@@ -113,14 +113,18 @@ class ServarrTitleAddClient extends AbstractServarrClient
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
         $this->logger->debug('create: POST ' . UrlRedactor::redact($url), LogCategory::forClass(self::class));
 
-        $response = $this->httpClient->post($url, $headers, $record);
+        // The Result below is the one line about a failed add, so the HTTP client logs none.
+        $response = $this->httpClient->post($url, $headers, $record, ['log_failure' => false]);
+        if ($response['status'] === 0) {
+            [$failure, $line] = $this->failedRequest($context, 'POST', $url, $response);
+
+            return Result::commandFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
+        }
         if (!$response['ok']) {
             $refusals = array_map(static fn(ServarrValidationError $error): string => $error->message, ServarrValidationError::listFromBody($response['body']));
             $detail = $refusals !== []
                 ? implode(' ', array_map(static fn(string $message): string => rtrim($message, '.') . '.', $refusals))
-                : ($response['status'] === 0 && $response['error'] !== null
-                    ? UrlRedactor::redactHttpMessage($response['error'], $url, $headers)
-                    : self::firstLine($response['body'], $url, $headers));
+                : self::firstLine($response['body'], $url, $headers);
 
             return Result::commandFailure(sprintf('%s refused the add (HTTP %d): %s', LogText::name($context->getConnectionName()), $response['status'], $detail))
                 ->withCategory(LogCategory::forClass(self::class));

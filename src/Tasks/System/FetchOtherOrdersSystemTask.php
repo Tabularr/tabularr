@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -31,16 +32,25 @@ use Override;
  * request, and a run that stops partway, at its time limit or when a provider ends it, leaves the
  * rest for the next run. Each page of series reads its records in one call and its orders in
  * another, so the requests run at the provider client's concurrency.
+ *
+ * A provider that did not answer, or refused the key, is named with why in the sentence that
+ * leads the message, through {@see \App\Connections\Registry\ConnectionsNotRead}, and one the
+ * connection monitor holds unavailable is not asked. Either leaves the run completed with errors.
  */
 final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
 {
     /** The series one page reads, whose records and orders each go out in one call. */
     public const int PAGE = 50;
 
+    /** What the run does about one provider it could not read, and about several. */
+    public const string NOT_READ_ONE = 'the orders it offers are fetched on the next run';
+    public const string NOT_READ_MANY = 'the orders they offer are fetched on the next run';
+
     public function __construct(
         private EpisodeOrderFetch $fetch,
         private TaskDeadline $deadline,
         private ResultHandler $resultHandler,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -65,7 +75,14 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         $requests = 0;
         $providers = [];
         $problems = [];
+        $notRead = $this->reach->notRead();
         foreach ($schemes as $index => $scheme) {
+            // A provider the connection monitor holds unavailable is not asked, because no
+            // request can succeed, and the message says since when and why.
+            $connection = $this->fetch->connectionFor($scheme);
+            if ($connection !== null && $this->reach->heldUnavailable($connection, $notRead)) {
+                continue;
+            }
             $after = 0;
             $seenHere = 0;
             while (true) {
@@ -90,6 +107,11 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                     $providers[self::providerLabel($scheme)] = true;
                 }
                 $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress(self::providerLabel($scheme), $seenHere, $missing[$index] ?? 0), null, 'info');
+                // A provider that ended the run, or answered nothing on a page, is named once.
+                if ($done['failure'] !== null && ($done['stopped'] || $done['fetched'] === []) && $connection !== null) {
+                    $notRead->failed($connection, $done['failure']);
+                    break;
+                }
                 if ($done['stopped']) {
                     $problems[] = self::providerLabel($scheme) . ' ended the run before every series was asked, so the next run fetches the rest.';
                     break;
@@ -100,9 +122,11 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
-        $message = self::sentence(count($fetched), $requests, array_keys($providers), $problems);
+        // The providers that did not answer lead, so the part of the line the Tasks row shows
+        // before it is cut names them.
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty()));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [], $problems !== []), $message)
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || !$notRead->isEmpty(), $problems !== [] || !$notRead->isEmpty()), $message)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -122,14 +146,19 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
      *
      * @param list<string> $providers
      * @param list<string> $problems
+     * @param bool $allRead Whether every provider was read, without which a run that fetched
+     *                      nothing cannot say that every series holds its orders, and the
+     *                      sentence before this one says why nothing was fetched.
      */
-    public static function sentence(int $fetched, int $requests, array $providers, array $problems): string
+    public static function sentence(int $fetched, int $requests, array $providers, array $problems, bool $allRead = true): string
     {
-        $first = $fetched > 0
-            ? 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.'
-            : 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.';
+        $first = match (true) {
+            $fetched > 0 => 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.',
+            $allRead => 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.',
+            default => '',
+        };
 
-        return implode(' ', [$first, ...array_values(array_unique($problems))]);
+        return implode(' ', array_filter([$first, ...array_values(array_unique($problems))], static fn(string $sentence): bool => $sentence !== ''));
     }
 
     private static function providerLabel(ExternalIdScheme $scheme): string

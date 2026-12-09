@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Updates;
 
 use App\Config\Cli\RunOptions;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
@@ -57,18 +58,13 @@ class ServarrFileEditorProcessor
 
             $payload = $fields;
             $payload[$context->getFileEditorIdField()] = $fileIds;
-            $response = $this->httpClient->put(
-                $context->getApiPrefix() . $context->getFileEditorEndpoint(),
-                ['X-Api-Key: ' . $context->getApiKey()],
-                $payload,
-            );
+            $url = $context->getApiPrefix() . $context->getFileEditorEndpoint();
+            $response = $this->httpClient->put($url, ['X-Api-Key: ' . $context->getApiKey()], $payload, ['log_failure' => false]);
 
             if (!$response['ok']) {
-                $this->logger->error(sprintf(
-                    'Failed to update %s via ARR editor: %s',
-                    CountFormatter::withNoun($fileCount, $fileType . ' file', $fileType . ' files'),
-                    $response['error'] ?? ('HTTP ' . $response['status']),
-                ));
+                // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+                $line = ConnectionFailure::lineFor($response, $context->label(), 'PUT', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+                $this->logger->error($line, LogCategory::forClass(self::class));
                 $results[] = [
                     'fileIds' => $fileIds,
                     'fields'  => $fields,

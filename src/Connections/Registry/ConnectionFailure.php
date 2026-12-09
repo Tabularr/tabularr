@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Core\Models\Result;
+use App\Core\Net\UrlRedactor;
+use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 
 /**
@@ -156,6 +158,67 @@ enum ConnectionFailure: string
             self::ServiceError => sprintf('%s at %s answered with an error of its own.', $label, $address),
             self::Unreadable => sprintf('%s at %s sent an answer Tabularr could not read.', $label, $address),
         };
+    }
+
+    /**
+     * The one line a client logs for a request to a connection that failed: the sentence a
+     * person reads, then the method, the address the request went to, and the transfer
+     * library's or the service's own words, such as "Radarr did not answer at 127.0.0.1:7878;
+     * nothing is accepting connections there. GET http://127.0.0.1:7878/api/v3/history: Failed
+     * to connect to 127.0.0.1 port 7878". The Logs page then keeps every detail of the request in
+     * the line the Events page shows, so the client logs no other line for it and the Result it
+     * returns for the same request is a debug line. `$url` and `$detail` are redacted already,
+     * as {@see UrlRedactor} redacts them.
+     */
+    public function requestLine(string $label, string $method, string $url, string $detail, string $credential = 'API key'): string
+    {
+        $line = $this->sentence($label, self::address($url), $credential) . ' ' . $method . ' ' . $url;
+
+        return trim($detail) === '' ? $line : $line . ': ' . trim($detail);
+    }
+
+    /**
+     * {@see requestLine()} for a failed response, with the kind read from the response. The words
+     * after the address are the transfer library's, or the status and the first line of the
+     * service's answer, such as "HTTP 503 Database is locked", both redacted here. A response that
+     * is a success has no failure, so it reads as {@see Unreadable}.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array<int, string> $headers the request's headers, whose secrets are taken out of the words
+     */
+    public static function lineFor(array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers = [], string $credential = 'API key'): string
+    {
+        $failure = self::fromResponse($response) ?? self::Unreadable;
+        $error = $response['error'] ?? null;
+        $detail = $error !== null && $error !== ''
+            ? UrlRedactor::redactHttpMessage($error, $url, $headers)
+            : trim('HTTP ' . $response['status'] . ' ' . self::firstLineOf($response['body'] ?? '', $url, $headers));
+
+        return $failure->requestLine($label, $method, UrlRedactor::redact($url), $detail, $credential);
+    }
+
+    /**
+     * The first line of a service's answer, which is the part a person acts on, redacted and cut
+     * at 300 characters. A Servarr refusal carries its whole .NET stack trace in `description`,
+     * and its `message` field is the line read. Redaction runs before the cut, so a key cut in
+     * half by it cannot survive it.
+     *
+     * @param array<int, string> $headers
+     */
+    public static function firstLineOf(string $body, string $url, #[\SensitiveParameter] array $headers = []): string
+    {
+        $trimmed = trim($body);
+        if ($trimmed === '') {
+            return '';
+        }
+        // A body that is not JSON is read as it is, so the decode's error is not needed.
+        $decoded = Json::decodeValue($trimmed, $notJson);
+        if (is_array($decoded) && isset($decoded['message']) && is_string($decoded['message'])) {
+            $trimmed = $decoded['message'];
+        }
+        $line = strtok(UrlRedactor::redactHttpMessage($trimmed, $url, $headers), "\n");
+
+        return mb_substr($line === false ? '' : $line, 0, 300);
     }
 
     /**
