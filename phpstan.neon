@@ -369,6 +369,7 @@ services:
                 - App\Core\Database\Migration\Steps\V307TmdbOwnAbsoluteName
                 - App\Core\Database\Migration\Steps\V312NorwegianBokmalName
                 - App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes
+                - App\Core\Database\Migration\Steps\V314TemplateCopiesTakeTheSecondFixes
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
