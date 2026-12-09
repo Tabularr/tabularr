@@ -168,7 +168,15 @@ require __DIR__ . '/_path-display.php';
                             <?php if ($affectedNote !== ''): ?>
                                 <p class="ctx-dialog-note"><?= ViewEscape::escape($affectedNote) ?></p>
                             <?php endif; ?>
-                            <?php include __DIR__ . '/ctx-dialog-affected.php'; ?>
+                            <?php if (isset($affectedData['listing'])): ?>
+                                <?php
+                                $listing = (array) $affectedData['listing'];
+                                $listingSummary = $affectedSummary;
+                                require __DIR__ . '/ctx-dialog-file-listing.php';
+                                ?>
+                            <?php else: ?>
+                                <?php include __DIR__ . '/ctx-dialog-affected.php'; ?>
+                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
 

@@ -822,7 +822,7 @@ final class PathActionPlanBuilder
      * @param list<string> $folderRoots
      * @param list<string> $titleRoots
      * @param list<array{media_file_id: int, path: string}> $selectedFileEntries
-     * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $folderSummary
+     * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths?: list<string>}>} $folderSummary
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $titleSummary
      * @param list<string> $folderModeRoots Folders mode's folders.
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths: list<string>}>} $folderModeSummary
@@ -830,7 +830,8 @@ final class PathActionPlanBuilder
      * @return array<string, array{
      *     affectedFiles: list<array{id: int, filename: string, dir: string}>,
      *     affectedFileTotal: int,
-     *     affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
+     *     affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>,
+     *     listing?: array{groups: list<array{folder: string, files: list<array{name: string, hidden: bool}>}>, more: int}
      * }>
      */
     private function buildAffectedByMode(
@@ -865,13 +866,21 @@ final class PathActionPlanBuilder
             }
         }
         $fileTotal = count($standalone) + $folderSummary['count'];
+        // The fold Files mode draws names the files grouped by the folder each is in.
+        $listingPaths = array_column($standalone, 'path');
+        foreach ($folderSummary['perRoot'] as $group) {
+            array_push($listingPaths, ...($group['samplePaths'] ?? []));
+        }
+        $listing = SelectionFileListing::of(array_map(static fn(string $path): array => ['path' => $path, 'hidden' => false], array_values(array_unique($listingPaths))));
+        $listed = array_sum(array_map(static fn(array $group): int => count($group['files']), $listing['groups']));
+        $listing['more'] = max(0, $fileTotal - $listed);
 
         $folderPreview = $this->folderPreviewFromSummary($folderModeRoots, $folderModeSummary, array_fill_keys($hiddenPaths, true));
 
         $titlePreview = $this->folderPreviewFromSummary($titleRoots, $titleSummary, []);
 
         return [
-            'files'   => ['affectedFiles' => $filePreview, 'affectedFileTotal' => $fileTotal, 'affectedFolders' => []],
+            'files'   => ['affectedFiles' => $filePreview, 'affectedFileTotal' => $fileTotal, 'affectedFolders' => [], 'listing' => $listing],
             'folders' => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => $folderPreview],
             'titles'  => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => $titlePreview],
         ];

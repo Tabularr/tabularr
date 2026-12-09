@@ -583,6 +583,7 @@ final class PathActionControllerTest extends TestCase
                         // Exact, so the view can say how many names it did not list.
                         'affectedFileTotal' => 1,
                         'affectedFolders' => [],
+                        'listing' => ['groups' => [['folder' => '/media/tv/Show', 'files' => [['name' => 'ep.mkv', 'hidden' => false]]]], 'more' => 0],
                     ],
                     'folders' => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => [
                         ['path' => '/media/tv/Show', 'name' => 'Show', 'fileCount' => 0, 'files' => [], 'hidden' => []],

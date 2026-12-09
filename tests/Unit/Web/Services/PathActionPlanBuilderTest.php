@@ -295,6 +295,11 @@ final class PathActionPlanBuilderTest extends TestCase
                 ['id' => 3, 'filename' => 'film.mkv', 'dir' => '/outside/Other Title'],
                 ['id' => 0, 'filename' => 'épisode.mkv', 'dir' => '/library/Amélie 作品'],
             ], 'affectedFileTotal' => 2, 'affectedFolders' => [],
+            // The fold groups the files by the folder each is in.
+            'listing' => ['groups' => [
+                ['folder' => '/library/Amélie 作品/Season 01', 'files' => [['name' => 'épisode.mkv', 'hidden' => false]]],
+                ['folder' => '/outside/Other Title', 'files' => [['name' => 'film.mkv', 'hidden' => false]]],
+            ], 'more' => 0],
         ], $description['affectedByMode']['files']);
     }
 
