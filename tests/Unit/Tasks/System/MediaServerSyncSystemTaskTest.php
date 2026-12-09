@@ -286,7 +286,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
 
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertStringStartsWith(
-            'Home Plex did not answer, so its titles were not read. Nothing is accepting connections at 127.0.0.1:32401.'
+            'Home Plex and Remote Plex could not be read, so their titles were not read. Nothing is accepting connections at 127.0.0.1:32401.'
             . ' Remote Plex was left out because it has been unavailable since ',
             $outcome->terminalMessage(),
         );

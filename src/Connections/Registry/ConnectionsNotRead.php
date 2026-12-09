@@ -91,37 +91,50 @@ final class ConnectionsNotRead
      *
      * `$one` and `$many` say what the task did about the connections it could not read, for
      * one connection and for several, such as "its recent changes are read again on the next
-     * run" and "their recent changes are read again on the next run".
+     * run" and "their recent changes are read again on the next run". One sentence names every
+     * such connection with that consequence, and the sentences after it say why: the shared
+     * reason when the requests failed the same way, each connection's own when they did not,
+     * and for a connection left out, since when the connection monitor has held it
+     * unavailable and the reason its last check gave.
      */
     public function sentences(string $one, string $many): string
     {
-        return trim($this->failedSentences($one, $many) . ' ' . $this->leftOutSentences($one, $many));
+        if ($this->failed === []) {
+            return $this->leftOutSentences($one, $many);
+        }
+        $names = $this->names();
+        $lead = sprintf(
+            '%s %s, so %s.',
+            ListWords::joined($names),
+            $this->leftOut === [] && $this->noneAnswered() ? 'did not answer' : 'could not be read',
+            count($names) === 1 ? $one : $many,
+        );
+
+        return trim($lead . ' ' . $this->failedReasons() . ' ' . $this->leftOutSentences(null, null));
     }
 
-    private function failedSentences(string $one, string $many): string
+    /** Whether every failed request reached nothing, rather than an answer Tabularr could not use. */
+    private function noneAnswered(): bool
     {
-        if ($this->failed === []) {
-            return '';
+        foreach ($this->failed as $failed) {
+            if ($failed['failure'] === null || $failed['failure']->answered()) {
+                return false;
+            }
         }
-        $names = array_map(strval(...), array_keys($this->failed));
+
+        return true;
+    }
+
+    /** Why the failed requests failed: the shared reason when they failed the same way, else each one's own. */
+    private function failedReasons(): string
+    {
         $kinds = array_values(array_unique(array_map(
             static fn(array $failed): string => $failed['failure']->value ?? '',
             $this->failed,
         )));
-        $unanswered = !in_array('', $kinds, true) && array_filter(
-            $this->failed,
-            static fn(array $failed): bool => $failed['failure']?->answered() ?? true,
-        ) === [];
-        $lead = sprintf(
-            '%s %s, so %s.',
-            ListWords::joined($names),
-            $unanswered ? 'did not answer' : 'could not be read',
-            count($names) === 1 ? $one : $many,
-        );
-
-        $first = $this->failed[$names[0]];
-        if (count($kinds) === 1 && $first['failure'] !== null) {
-            return $lead . ' ' . $first['failure']->reasonAt(
+        $first = reset($this->failed);
+        if ($first !== false && count($kinds) === 1 && $first['failure'] !== null) {
+            return $first['failure']->reasonAt(
                 array_values(array_unique(array_column($this->failed, 'address'))),
                 $first['credential'],
             );
@@ -134,26 +147,32 @@ final class ConnectionsNotRead
                 : sprintf('The request to %s at %s failed.', $name, $failed['address']);
         }
 
-        return $lead . ' ' . implode(' ', $reasons);
+        return implode(' ', $reasons);
     }
 
-    private function leftOutSentences(string $one, string $many): string
+    /**
+     * The sentence that says which connections were left out and since when, followed by the
+     * reason the connection monitor's last check gave. It ends with what the task did about
+     * them when `$one` and `$many` are given, which is when no lead sentence said it already.
+     */
+    private function leftOutSentences(?string $one, ?string $many): string
     {
         if ($this->leftOut === []) {
             return '';
         }
         $names = array_map(strval(...), array_keys($this->leftOut));
         $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absolute($outage->since), $this->leftOut);
+        $so = $one === null || $many === null ? '' : ', so ' . (count($names) === 1 ? $one : $many);
         if (count($names) === 1) {
-            $lead = sprintf('%s was left out because it has been unavailable since %s, so %s.', $names[0], $since[$names[0]], $one);
+            $lead = sprintf('%s was left out because it has been unavailable since %s%s.', $names[0], $since[$names[0]], $so);
         } elseif (count(array_unique($since)) === 1) {
-            $lead = sprintf('%s were left out because they have been unavailable since %s, so %s.', ListWords::joined($names), reset($since), $many);
+            $lead = sprintf('%s were left out because they have been unavailable since %s%s.', ListWords::joined($names), reset($since), $so);
         } else {
             $each = [];
             foreach ($since as $name => $at) {
                 $each[] = $name . ' since ' . $at;
             }
-            $lead = sprintf('%s were left out because they are unavailable, %s, so %s.', ListWords::joined($names), ListWords::joined($each), $many);
+            $lead = sprintf('%s were left out because they are unavailable, %s%s.', ListWords::joined($names), ListWords::joined($each), $so);
         }
 
         $reasons = array_filter(array_map(static fn(ConnectionOutage $outage): string => ConnectionOutage::reason($outage->failure), $this->leftOut));

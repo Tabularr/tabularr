@@ -69,9 +69,8 @@ final class ConnectionsNotReadTest extends TestCase
         $notRead->leftOut(self::connection('Radarr', 'radarr', 7878), new ConnectionOutage('2026-12-09 15:20:00', 'Radarr did not answer at 127.0.0.1:7878; nothing is accepting connections there.'));
 
         self::assertSame(
-            'Lidarr did not answer, so its recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8686. '
-            . 'Sonarr and Radarr were left out because they are unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00, '
-            . 'so their recent changes are read again on the next run. '
+            'Lidarr, Sonarr, and Radarr could not be read, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8686. '
+            . 'Sonarr and Radarr were left out because they are unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00. '
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
             . 'Radarr did not answer at 127.0.0.1:7878; nothing is accepting connections there.',
             $notRead->sentences(self::ONE, self::MANY),
