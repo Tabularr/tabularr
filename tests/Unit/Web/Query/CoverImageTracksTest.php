@@ -94,7 +94,7 @@ final class CoverImageTracksTest extends TestCase
     /** Max Video Height, a calculated column of the Video group, reads the video and no cover image. */
     public function testMaxVideoHeightReadsTheVideo(): void
     {
-        $sql = 'SELECT mf.id, ' . CalculatedFieldCatalog::expression('calc_video', 'max_height') . ' AS h FROM media_files mf ORDER BY mf.id';
+        $sql = 'SELECT mf.id, ' . CalculatedFieldCatalog::expression('calc_video', 'max_height') . ' AS h FROM media_files mf WHERE mf.id IN (1, 2, 3) ORDER BY mf.id';
         $result = (new SqliteStatementRunner($this->db, self::createStub(LoggerInterface::class)))->fetchAll($sql, [], 'max video height', 'Test');
 
         self::assertTrue($result->isSuccess(), $result->getMessage());

@@ -210,7 +210,7 @@ final class RenameFromMediaInfoTest extends TestCase
     public function testEverySizeGetsAResolutionTag(int $width, int $height, ?float $frameRate, string $tag): void
     {
         $result = $this->rename(
-            '/library/ANIME-DUAL/Angel Links/Angel Links (1999) - S01E01 [x265][1080p] - Title.mkv',
+            '/library/Anime/Angel Links/Angel Links (1999) - S01E01 [x265][1080p] - Title.mkv',
             format: 'hevc',
             resolution: null,
             mediainfo: Result::successWithObject(SizedMediaInfoRecords::withSize($width, $height, $frameRate)),

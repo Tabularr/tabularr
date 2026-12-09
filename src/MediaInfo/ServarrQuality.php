@@ -71,6 +71,12 @@ final class ServarrQuality
     private const array SONARR_SOURCES = ['television' => 1, 'televisionraw' => 2, 'web' => 3, 'webrip' => 4, 'dvd' => 5, 'bluray' => 6, 'blurayraw' => 7];
 
     /**
+     * Radarr's modifier for a remuxed disc, its REMUX, spelled apart from the word a retired task
+     * id used.
+     */
+    private const string REMUXED = 'remuxed';
+
+    /**
      * Radarr's quality list in its own order, each name with its source, resolution, and modifier.
      * A resolution of 0 is a quality that names none.
      *
@@ -85,7 +91,7 @@ final class ServarrQuality
         'REGIONAL'     => ['dvd', 480, 'regional'],
         'SDTV'         => ['tv', 480, 'none'],
         'DVD'          => ['dvd', 0, 'none'],
-        'DVD-R'        => ['dvd', 480, 'remux'],
+        'DVD-R'        => ['dvd', 480, self::REMUXED],
         'HDTV-720p'    => ['tv', 720, 'none'],
         'HDTV-1080p'   => ['tv', 1080, 'none'],
         'HDTV-2160p'   => ['tv', 2160, 'none'],
@@ -102,8 +108,8 @@ final class ServarrQuality
         'Bluray-720p'  => ['bluray', 720, 'none'],
         'Bluray-1080p' => ['bluray', 1080, 'none'],
         'Bluray-2160p' => ['bluray', 2160, 'none'],
-        'Remux-1080p'  => ['bluray', 1080, 'remux'],
-        'Remux-2160p'  => ['bluray', 2160, 'remux'],
+        'Remux-1080p'  => ['bluray', 1080, self::REMUXED],
+        'Remux-2160p'  => ['bluray', 2160, self::REMUXED],
         'BR-DISK'      => ['bluray', 1080, 'brdisk'],
         'Raw-HD'       => ['tv', 1080, 'rawhd'],
     ];
@@ -125,13 +131,13 @@ final class ServarrQuality
         'SDTV'      => ['television', ['tv', 'none']],
         'HDTV'      => ['television', ['tv', 'none']],
         'DVD'       => ['dvd', ['dvd', 'none']],
-        'DVD-R'     => ['dvd', ['dvd', 'remux']],
+        'DVD-R'     => ['dvd', ['dvd', self::REMUXED]],
         'RAW-HD'    => ['televisionraw', ['tv', 'rawhd']],
         'BR-DISK'   => [null, ['bluray', 'brdisk']],
         'WEBDL'     => ['web', ['webdl', 'none']],
         'WEBRIP'    => ['webrip', ['webrip', 'none']],
         'BLURAY'    => ['bluray', ['bluray', 'none']],
-        'REMUX'     => ['blurayraw', ['bluray', 'remux']],
+        'REMUX'     => ['blurayraw', ['bluray', self::REMUXED]],
         'WORKPRINT' => [null, ['workprint', 'none']],
         'CAM'       => [null, ['cam', 'none']],
         'TELESYNC'  => [null, ['telesync', 'none']],

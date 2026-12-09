@@ -87,7 +87,7 @@ An older version that serves the same API may work, but this page cannot promise
 | *Enabled* | On for a new connection. Off keeps the connection and its data, and Tabularr asks nothing of Sonarr. |
 | *Use SSL* | Off for a new connection. Turn it on when Sonarr answers only on `https://`. |
 | *Scan Requests* | Labeled with the media manager's name, such as Sonarr Scan Requests. It asks Sonarr to rescan a title when its files change, so Sonarr keeps pointing at the right files. *All Changes* is the default, and the next section explains the choices. |
-| *Allow Changing File Qualities* | Under *Sonarr Permissions* or *Radarr Permissions*, and off until you turn it on. It lets {task:fa5b0d84} give a file it renames the quality its new name carries, so a rename in Sonarr or Radarr does not put the old quality back. [What each permission changes](../../manual/settings/connections.md#what-each-permission-changes) lists every permission. |
+| *Allow Changing File Qualities* | Under the permissions in the dialog, such as Sonarr Permissions, and off until you turn it on. It lets {task:fa5b0d84} give a file it renames the quality its new name carries, so a rename in Sonarr or Radarr does not put the old quality back. [What each permission changes](../../manual/settings/connections.md#what-each-permission-changes) lists every permission. |
 
 *Save Connection* tests the connection first, and it stays disabled until that test and the save have answered. When the test fails, nothing is saved and the dialog says why, such as a refused key. A second *Save Connection* with nothing changed saves it anyway, for an app you are still setting up.
 

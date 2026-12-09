@@ -7853,7 +7853,7 @@ components:
         video.bit_rate_nominal: {kind: bits_per_second, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
         video.bit_rate_maximum: {kind: bits_per_second, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
         video.buffer_size: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
-        video.resolution: {kind: choice, operators: [eq, neq, is_null, is_not_null], choices: ['8K', '5K', '4K', '1440p', '1080p', '900p', '720p', '576p', '480p', '360p', '240p', '144p', SD], perTrack: true}
+        video.resolution: {kind: choice, operators: [eq, neq, is_null, is_not_null], choices: ['8K', '5K', '4K', '1440p', '1080p', '900p', '720p', '576p', '540p', '480p', '360p', '240p', '144p', SD], perTrack: true}
         video.width: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
         video.height: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
         video.sampled_width: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], perTrack: true}
