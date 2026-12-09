@@ -570,6 +570,31 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame([['text' => '1 replaced', 'kind' => '']], $this->presenter()->present([$row], [])['rows'][0]['tags']);
     }
 
+    /**
+     * A part's subtitle goes under the part whose name it carries, the longer name winning when
+     * two fit, a Windows path keeps its separator in the path from the part's folder, and a
+     * subtitle no part claims stays a row of its own.
+     */
+    public function testEachPartSubtitleGoesUnderThePartItWasCutFor(): void
+    {
+        $row = new StagedOutput(1, 12, 'split', 41, 'D:/tv/Show S01E1-E2.mkv', 1000, 1, [
+            new StagedFile('D:/tv/.tmp/a.mkv', 'D:/tv/Show S01E1.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 10.0),
+            new StagedFile('D:/tv/.tmp/b.mkv', 'D:/tv/Show S01E1.5.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 10.0, 10.0),
+            new StagedFile('D:/tv/.tmp/a.srt', 'D:/tv/Show S01E1.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent),
+            new StagedFile('D:/tv/.tmp/b.srt', 'D:/tv/Show S01E1.5.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent),
+            new StagedFile('D:/tv/.tmp/b.sup', 'D:/tv/Subs/Show S01E1.5/2_English.sup', StagedFileRole::PartSidecar, OutputKind::AddIndependent),
+            new StagedFile('D:/tv/.tmp/c.srt', 'D:/elsewhere/Other.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent),
+        ], 90, '');
+
+        $outputs = $this->presenter()->present([$row], [])['rows'][0]['outputs'];
+
+        self::assertSame(['Show S01E1.mkv', 'Show S01E1.5.mkv', 'Other.srt'], array_column($outputs, 'name'));
+        self::assertSame(['Show S01E1.en.srt'], array_column($outputs[0]['subtitles'], 'name'));
+        self::assertSame(['Show S01E1.5.en.srt', 'Subs\Show S01E1.5\2_English.sup'], array_column($outputs[1]['subtitles'], 'name'));
+        self::assertSame('D:\tv\Subs\Show S01E1.5\2_English.sup', $outputs[1]['subtitles'][1]['path']);
+        self::assertSame([], $outputs[2]['subtitles']);
+    }
+
     public function testPresentFilesUseProbeLengthsAndReportTagsWithoutSplitting(): void
     {
         $dir = $this->createTemporaryDirectory('staged-presenter-output');
@@ -583,7 +608,7 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertTrue($view['hasChanges']);
         self::assertFalse($view['isSplit']);
         self::assertSame([
-            'index' => 0, 'name' => 'final.SRT', 'path' => PathNormalizer::forDisplay('/tv/final.SRT'), 'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'placed' => false,
+            'index' => 0, 'name' => 'final.SRT', 'path' => PathNormalizer::forDisplay('/tv/final.SRT'), 'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'placed' => false, 'subtitles' => [],
         ], $view['outputs'][0]);
         $noDetails = new StagedOutput(2, 12, 'fix', 42, '/tv/input', 1, 1, [], 1, '', new FileReport(''));
         self::assertSame([], $this->presenter()->present([$noDetails], [])['rows'][0]['tags']);

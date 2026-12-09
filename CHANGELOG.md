@@ -39,6 +39,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
+  of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
+  by file name, or by the path from the part's folder when the subtitle is in the part's own folder
+  in `Subs`, so you can see them before you accept the split. A subtitle file that cannot be cut at
+  the parts, such as a MicroDVD file, gets a sentence that says it goes to the trash with the
+  original.
+
 - **Settings — The Web Server section says how many web workers and PHP threads Tabularr is
   running now.** When a saved number differs from the one the running server started with, a
   sentence under the setting says so, such as "Tabularr is running 2 web workers now, and runs 16
@@ -438,6 +445,11 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Tasks — The first part of a split plays its last 10 seconds in Staged Files.** The button in the
+  Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
+  part 1 before the cut, where it played the last 30, because a few seconds show whether the part
+  ends well at its cut.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,

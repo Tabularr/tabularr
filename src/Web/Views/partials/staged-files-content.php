@@ -162,7 +162,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<array{name: string, path: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -287,7 +287,8 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             <span class="sf-out-play">
                                 <?php if ($playable && $output['isPart'] && $partNumber === 0): ?>
                                     <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part)) ?>
-                                    <?= $play(max(0.0, ($output['lengthSeconds'] ?? 0.0) - 30.0), 'Last 30 s', Icon::StagedPlayEnd, 'Play the last 30 s of ' . strtolower($part) . ' before the cut') ?>
+                                    <?php // Ten seconds show whether the part ends well at its cut, and fewer often fall inside the silence after the last line.?>
+                                    <?= $play(max(0.0, ($output['lengthSeconds'] ?? 0.0) - 10.0), 'Last 10 s', Icon::StagedPlayEnd, 'Play the last 10 s of ' . strtolower($part) . ' before the cut') ?>
                                 <?php elseif ($playable && $output['isPart']): ?>
                                     <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part) . ' from the cut that starts it') ?>
                                 <?php elseif ($playable): ?>
@@ -295,7 +296,21 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                                 <?php endif; ?>
                             </span>
                         </div>
+                        <?php // A part's own subtitle pieces follow it, each by the name the part's folder gives it.?>
+                        <?php foreach ($output['subtitles'] as $subtitle): ?>
+                            <div class="sf-out-row sf-out-row--subtitle">
+                                <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($subtitle['name']) ?>><?= ViewEscape::name($subtitle['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                                        data-copy-text="<?= ViewEscape::escape($subtitle['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($subtitle['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span></span>
+                                <span></span>
+                                <span></span>
+                                <span<?= $subtitle['missing'] ? ' class="sf-out-missing"' : '' ?>><?= ViewEscape::escape($subtitle['size']) ?></span>
+                                <span></span>
+                            </div>
+                        <?php endforeach; ?>
                         <?php if ($output['isPart']) { $partNumber++; } ?>
+                    <?php endforeach; ?>
+                    <?php foreach ($row['subtitlesTrashedWhole'] as $trashedName): ?>
+                        <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($trashedName) ?> cannot be cut at the parts, so it goes to the trash with the original.</span></p>
                     <?php endforeach; ?>
                 </div>
             </div>
