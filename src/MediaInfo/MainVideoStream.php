@@ -14,23 +14,42 @@ use App\MediaTable\Fields\MediaFieldColumns;
  * the one rule every reader of a file's video follows, so the Video section's columns, filters, and
  * styles and {@see VideoResolution} all read the picture a person watches.
  *
- * A cover image is a track whose format is a still-image format, which {@see StillImageFormat}
- * names, or a track MediaInfo reads from a Matroska attachment, whose MIME type is an image type
- * whatever format it reports. MediaInfo has given HEVC as the format of a PNG cover attached to an
- * HEVC file, so the format alone does not find every cover.
+ * A cover image is a track MediaInfo reads from a Matroska attachment, whose MIME type is an image
+ * type whatever format it reports, because MediaInfo has given HEVC as the format of a PNG cover
+ * attached to an HEVC file. A track in a still-image format, which {@see StillImageFormat} names, is
+ * a cover image only when it holds a single frame or another video track of the file holds more
+ * frames than it does, so a file whose only video is Motion JPEG, such as an old camera AVI, is read
+ * as video with its own resolution. A frame count MediaInfo did not report counts as none.
  */
 final class MainVideoStream
 {
     /** The MIME type a Matroska attachment read as a video track carries, among a track's extra fields. */
     private const string MIME_TYPE_FIELD = 'MIMETYPE';
 
+    /** The alias {@see sqlCondition()} gives the file's other video tracks, which no caller uses. */
+    private const string OTHER_TRACK_ALIAS = '_main_video_other';
+
     /** The table whose rows {@see sqlCondition()} tests. */
     private const string VIDEO_TABLE = 'mediainfo_video_tracks';
 
-    public static function isCoverImage(MediaInfoVideo $track): bool
+    /**
+     * Whether `$track` is a cover image among the file's video tracks `$videoTracks`, which may
+     * hold `$track` itself.
+     *
+     * @param list<MediaInfoVideo> $videoTracks
+     */
+    public static function isCoverImage(MediaInfoVideo $track, array $videoTracks): bool
     {
-        return StillImageFormat::isImage($track->format ?? '')
-            || str_starts_with(strtolower(trim(Cast::toString($track->extra[self::MIME_TYPE_FIELD] ?? ''))), 'image');
+        if (str_starts_with(strtolower(trim(Cast::toString($track->extra[self::MIME_TYPE_FIELD] ?? ''))), 'image')) {
+            return true;
+        }
+        if (!StillImageFormat::isImage($track->format ?? '')) {
+            return false;
+        }
+        $frames = $track->frameCount ?? 0;
+
+        return $frames === 1
+            || array_any($videoTracks, static fn(MediaInfoVideo $other): bool => $other !== $track && ($other->frameCount ?? 0) > $frames);
     }
 
     /**
@@ -42,7 +61,7 @@ final class MainVideoStream
         $tracks = $record->videoTracks;
         usort($tracks, static fn(MediaInfoVideo $a, MediaInfoVideo $b): int => ($a->streamOrder ?? PHP_INT_MAX) <=> ($b->streamOrder ?? PHP_INT_MAX));
         foreach ($tracks as $track) {
-            if (!self::isCoverImage($track) && (($track->width ?? 0) > 0 || ($track->height ?? 0) > 0)) {
+            if (!self::isCoverImage($track, $record->videoTracks) && (($track->width ?? 0) > 0 || ($track->height ?? 0) > 0)) {
                 return $track;
             }
         }
@@ -52,17 +71,23 @@ final class MainVideoStream
 
     /**
      * The SQL test that a row of `mediainfo_video_tracks` under `$alias` is a video stream and no
-     * cover image, the form of {@see isCoverImage()} turned around. A row with no format and no
-     * extra fields is a video stream. The extra fields are matched as stored text, so a JSON
-     * document that cannot be read never fails the statement. Both columns are named by
-     * {@see MediaFieldColumns}, so a renamed column needs no change here.
+     * cover image, the form of {@see isCoverImage()} turned around, which reads the file's other
+     * video tracks through the row's `id` and `media_file_id`. A row with no format and no extra
+     * fields is a video stream. The extra fields are matched as stored text, so a JSON document that
+     * cannot be read never fails the statement. The format, extra field, and frame count columns are
+     * named by {@see MediaFieldColumns}, so a renamed column needs no change here.
      */
     public static function sqlCondition(string $alias): string
     {
         $format = MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'format', $alias);
         $extra = MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'extra', $alias);
+        $frames = 'COALESCE(' . MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'frame_count', $alias) . ', 0)';
+        $other = self::OTHER_TRACK_ALIAS;
+        $otherFrames = 'COALESCE(' . MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'frame_count', $other) . ', 0)';
+        $moreFrames = 'EXISTS (SELECT 1 FROM ' . self::VIDEO_TABLE . " {$other} WHERE {$other}.media_file_id = {$alias}.media_file_id"
+            . " AND {$other}.id <> {$alias}.id AND {$otherFrames} > {$frames})";
 
-        return 'NOT (' . StillImageFormat::sqlCondition("COALESCE({$format}, '')")
-            . " OR COALESCE({$extra}, '') LIKE '%\"" . self::MIME_TYPE_FIELD . "\":\"image%')";
+        return "NOT (COALESCE({$extra}, '') LIKE '%\"" . self::MIME_TYPE_FIELD . "\":\"image%'"
+            . ' OR (' . StillImageFormat::sqlCondition("COALESCE({$format}, '')") . " AND ({$frames} = 1 OR {$moreFrames})))";
     }
 }
