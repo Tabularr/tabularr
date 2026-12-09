@@ -70,7 +70,16 @@ import {iconClasses} from "app/icons";
 import {fixedContainingBlockRect, opensTowardStart} from "app/popover-anchor";
 import {setValueTitle, valueTitleHtml} from "app/value-title";
 
-/** Chooses the direction and height within the visible space beside a combobox. */
+/**
+ * Chooses the direction and height within the visible space beside a combobox.
+ *
+ * @param {number} contentHeight the height the open list's content needs
+ * @param {number} cssHeight the most its stylesheet lets it be
+ * @param {number} top @param {number} bottom the field's edges in the viewport
+ * @param {number} viewportHeight
+ * @param {number} [headerBottom] the bottom of the fixed or sticky surfaces above the field
+ * @returns {{up: boolean, height: number}}
+ */
 export function comboboxPlacement(contentHeight, cssHeight, top, bottom, viewportHeight, headerBottom = 0) {
     const height = Math.min(contentHeight, cssHeight);
     const below = Math.max(0, viewportHeight - bottom - 8);
@@ -80,7 +89,12 @@ export function comboboxPlacement(contentHeight, cssHeight, top, bottom, viewpor
     return {up, height: Math.min(height, Math.max(96, up ? above : below))};
 }
 
-/** Measures fixed and sticky surfaces above the trigger in its viewport column. */
+/**
+ * Measures fixed and sticky surfaces above the trigger in its viewport column.
+ *
+ * @param {HTMLElement} wrapper
+ * @returns {number}
+ */
 function headerBoundary(wrapper) {
     const rect = wrapper.getBoundingClientRect();
     const x = Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2));
@@ -108,7 +122,7 @@ function headerBoundary(wrapper) {
 }
 
 /**
- * @typedef {{src: string, title?: string, alt?: string}} ComboboxImageIcon
+ * @typedef {{logo: string, title?: string}} ComboboxImageIcon a logo by its key in app/logo, which an option draws in place of an icon class
  *
  * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, marksHtml?: string, children?: ComboboxOption[]}} ComboboxOption
  *
@@ -2391,14 +2405,13 @@ export function initComboboxAuto() {
         if (el.querySelector(":scope > .combobox[data-combobox]")) {
             return;
         }
-        /** @type {string} */
         const reference = el.getAttribute("data-combo-ref");
         const raw = reference
             ? (document.getElementById(reference)?.textContent || "{}")
             : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
         /** @type {{
          *   name?: string,
-         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | {src: string, title?: string, alt?: string}, iconTitle?: string, title?: string, marksHtml?: string}>,
+         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, marksHtml?: string}>,
          *   value?: string | string[],
          *   className?: string,
          *   multiSelect?: boolean,
