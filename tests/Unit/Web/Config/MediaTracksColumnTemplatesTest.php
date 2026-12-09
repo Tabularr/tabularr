@@ -21,7 +21,7 @@ final class MediaTracksColumnTemplatesTest extends TestCase
         ['file.filename', 'Filename'], ['entry.volume_plus_entry', 'SE'], ['release.release_group', 'Group'],
         ['release.quality_name', 'Quality'], ['file.file_size', 'Size'], ['file.file_type', 'Type'],
         ['file.file_mtime', 'Modified'], ['file.folder_name', 'Parent'], ['video.track_id', 'V:ID'],
-        ['video.format', 'V:Format'], ['video.codec_id', 'Codec'], ['general.format', 'Format'],
+        ['video.format', 'V:Format'], ['video.codec_id', 'Codec'], ['general.format', 'Container'],
         ['video.resolution', 'Resolution'], ['general.overall_bit_rate', 'Bitrate'], ['general.duration', 'Duration'],
         ['general.audio_count', '#'], ['audio.track_id', 'ID'], ['audio.title', 'Title'], ['audio.codec_id', 'Codec'],
         ['audio.channels', 'Channels'], ['audio.language_normalized', 'Language'], ['audio.default', 'Default'],

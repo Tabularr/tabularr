@@ -3,7 +3,7 @@
   "preset_type": "style",
   "name": "Yes and No Dots",
   "category": "Library",
-  "description": "Replaces every yes and no value except the default and forced flags of audio and subtitle tracks with a dot. Green marks the good answer and red the problem, so Quality Cutoff Not Met shows yes in red, and an unknown value stays plain.",
+  "description": "Replaces every yes and no value except the default and forced flags of audio and subtitle tracks with a dot. Green marks the good answer and red the problem, so Quality Cutoff Not Met shows yes in red. A field with no good or bad answer, such as In Production or Has Trailer, shows yes in blue and no in gray, and an unknown value stays plain.",
   "keywords": [
     "boolean",
     "flags",
@@ -163,7 +163,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -185,7 +185,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -559,7 +559,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -581,7 +581,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -823,7 +823,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -845,7 +845,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1087,7 +1087,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1109,7 +1109,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1527,7 +1527,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1549,7 +1549,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1615,7 +1615,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1637,7 +1637,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1835,7 +1835,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1857,7 +1857,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1879,7 +1879,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -1901,7 +1901,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -2011,7 +2011,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-green",
+          "iconColor": "style-blue",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true
@@ -2033,7 +2033,7 @@
         ],
         "decoration": {
           "icon": "utf:⏺",
-          "iconColor": "style-red",
+          "iconColor": "style-gray",
           "borderColor": "",
           "textColor": "",
           "iconOnly": true

@@ -52,7 +52,8 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
     /**
      * The widths a template's columns had at v274 where the template has changed them since, because
      * a copy saved then holds the old width: each Size column was 100 pixels until it became 110 so
-     * that "1,023.99 MB" fits, and schema step 313 widened each other column listed so its header fits.
+     * that "1,023.99 MB" fits, schema step 313 widened each other column listed so its header fits, and
+     * schema step 314 widened the Rotten Tomatoes columns of People and Ratings to write the name out.
      */
     private const array WIDTHS_AT_V274 = [
         'Audio Review'               => ['calc_audio.max_channels' => '110px'],
@@ -64,6 +65,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Metadata Compare'           => ['mediamanager_title.year' => '100px', 'mediamanager_title.original_language' => '140px'],
         'Movie Browser'              => ['file.file_size' => '100px'],
         'Music Browser'              => ['file.file_size' => '100px', 'music.track_position' => '110px'],
+        'People and Ratings'         => ['title.rating_rt_critic' => '90px', 'title.rating_rt_audience' => '110px'],
         'Playback Summary'           => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
         'Quality Review'             => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
         'Release Dates Compare'      => ['mediamanager_title.release_date' => '160px', 'mediamanager_entry.release_date' => '160px'],
@@ -81,7 +83,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
      * The labels a template's columns had at v274 where the template has changed them since, by the
      * key the column has now, because a copy saved then holds the old label: schema step 313 gave the
      * labels title case and wrote TVDB for TheTVDB, and gave Movie Browser and TV Episode Browser the Resolution column in place
-     * of Width, so such an entry holds the key and the label it had.
+     * of Width, and schema step 314 wrote Rotten Tomatoes out, so such an entry holds the key and the label it had.
      */
     private const array COLUMNS_AT_V274 = [
         'Audio Review' => ['audio.format_commercial_if_any' => 'Commercial name', 'audio.sampling_rate' => 'Sample rate', 'audio.bit_depth' => 'Bit depth', 'audio.title' => 'Track title', 'calc_audio.max_channels' => 'Max channels'],
@@ -106,6 +108,16 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Subtitle Review' => ['text.language_normalized' => 'Subtitle language', 'text.format' => 'Subtitle format', 'text.title' => 'Subtitle title', 'calc_text.language_count' => 'Subtitle languages', 'calc_text.sdh_count' => 'SDH tracks', 'audio.language_normalized' => 'Audio language', 'calc_text.undefined_language_count' => 'Untagged subs'],
         'Track Inventory' => ['calc_general.track_count_total' => 'All tracks', 'calc_video.track_count' => 'Video tracks', 'calc_video.hdr_track_count' => 'HDR tracks', 'calc_audio.language_count' => 'Audio languages', 'calc_audio.format_count' => 'Audio formats', 'calc_text.language_count' => 'Subtitle languages', 'calc_text.format_count' => 'Subtitle formats'],
         'TV Episode Browser' => ['video.resolution' => ['video.width', 'Resolution']],
+    ];
+
+    /**
+     * The columns a template has taken on since v274, which a copy saved then does not hold: schema
+     * step 314 gave Library Links and Release Dates Compare the Jellyfin and Emby columns beside Plex's.
+     */
+    private const array ADDED_SINCE_V274 = [
+        'jellyfin_title.library_title', 'jellyfin_title.title', 'jellyfin_file.file_exists', 'jellyfin_file.has_preview_thumbnails',
+        'emby_title.library_title', 'emby_title.title', 'jellyfin_title.originally_available_at', 'emby_title.originally_available_at',
+        'jellyfin_entry.originally_available_at', 'emby_entry.originally_available_at',
     ];
 
     /**
@@ -308,7 +320,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
 
                 return array_diff_key($width === null ? $column : ['width' => $width] + $column, [ColumnShowsFor::KEY => true]);
             },
-            self::columns(self::byName($name)),
+            array_values(array_filter(self::columns(self::byName($name)), static fn(array $column): bool => !in_array($column['key'] ?? null, self::ADDED_SINCE_V274, true))),
         );
         array_splice($columns, 1, 0, [[
             'key' => 'title.title', 'label' => self::TITLE_LABELS[$name] ?? 'Title', 'width' => 'auto', 'format' => 'auto',

@@ -18,6 +18,7 @@ import {tableViewQuery, tableViewSummary, tableViewWords} from "app/task-picker-
 import {getUnifiedSelection, markJobLaunchedFromSelection} from "app/row-selection";
 import {queueAffectedRowsForTask} from "app/row-status";
 import {getSelectionCount, getSelectionPayload, isPathWithin} from "app/selection-model";
+import {tableMayNarrow} from "app/table-narrowing";
 import {focusedFileId} from "app/row-focus";
 import {gridFileRowElement} from "app/grid-row-element";
 import {
@@ -1935,29 +1936,10 @@ function targetsFromTable() {
 }
 
 /**
- * Whether anything on the Media Table can narrow it: a filter preset, a temporary rule, a
- * search, or a run's results. The server decides whether they do, and nothing else can.
- * @returns {boolean}
- */
-function tableMayNarrow() {
-    /** @param {string} selector */
-    const value = (selector) => {
-        const input = document.querySelector(selector);
-        return input instanceof HTMLInputElement ? input.value.trim() : "";
-    };
-    const preset = value("#preset-id");
-    const temporary = value("#filter-temp-filters");
-    return (preset !== "" && preset !== "__none__")
-        || (temporary !== "" && temporary !== "[]")
-        || value("#filter-q") !== ""
-        || Number(value('input[name="task_result_job_id"]') || 0) > 0;
-}
-
-/**
- * The files and folders a launch on rows of the Media Table names. While a filter, a search, or
- * a run's results narrow the table, a checked folder stands for the files of it the table shows,
- * as the selection band counts them, so the launch names those files and no folder. While
- * nothing narrows the table, a folder stands for every file in it.
+ * The files and folders a launch on rows of the Media Table names. A checked folder stands for
+ * every file in it only while the table shows every one of them. While a filter, a search, or a
+ * run's results hide some of a folder's files, the folder stands for the files of it the table
+ * shows, as the selection band counts them, so the launch names those files and not the folder.
  *
  * @param {number[]} ids
  * @param {string[]} folderPaths
@@ -1979,8 +1961,9 @@ async function tableLaunchTargets(ids, folderPaths) {
         return {ids, folderPaths};
     }
     const matched = Array.isArray(data.ids) ? data.ids.map(Number).filter((id) => id > 0) : [];
+    const whole = Array.isArray(data.folders) ? data.folders.map(String).filter((path) => path !== "") : [];
 
-    return matched.length > 0 ? {ids: matched, folderPaths: []} : {error: "No file in the selected folders matches the filter."};
+    return matched.length > 0 || whole.length > 0 ? {ids: matched, folderPaths: whole} : {error: "No file in the selected folders matches the filter."};
 }
 
 /**

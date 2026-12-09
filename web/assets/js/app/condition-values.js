@@ -22,6 +22,26 @@ const suggestionCache = new Map();
 /** @type {Map<string, Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>>} */
 const suggestionInflight = new Map();
 
+/**
+ * The years a rule on a year field can count back from this one, in the words a filter stores and
+ * the server reads, so a filter of recent years moves with the date.
+ */
+export const RELATIVE_YEARS = ["this year", "last year", "5 years ago", "10 years ago", "20 years ago"];
+
+/**
+ * The year a year counted back from this one names on `today`, read as the server's
+ * `FilterValueParser::relativeYear()` reads it, or null for any other text.
+ * @param {string} value @param {Date} [today] @returns {number|null}
+ */
+export function relativeYearOf(value, today = new Date()) {
+    const words = String(value).trim().replace(/\s+/g, " ").toLowerCase();
+    const counted = /^([1-9][0-9]{0,3}) years ago$/.exec(words);
+    const back = words === "this year" ? 0
+        : words === "last year" || words === "1 year ago" ? 1
+            : counted && counted[1] !== "1" ? Number(counted[1]) : null;
+    return back === null ? null : today.getFullYear() - back;
+}
+
 /** @param {*} meta @returns {string} */
 export function valueHint(meta) {
     if (!meta) {
@@ -47,6 +67,9 @@ export function valueHint(meta) {
     if (type === "unix_timestamp") {
         return "A time, a whole day, month, or year, or a time before now: 2025-01-10 14:30, 2025-01-10, 2025-01, 2025, 7 days ago";
     }
+    if (meta.year === true) {
+        return "A year, or a year counted back from this one in words. Examples: 2020, this year, last year, 5 years ago";
+    }
     if (key.endsWith(".release_date")) {
         return "The date is compared as text. Examples: = 2025-01-10, starts with 2025-01";
     }
@@ -68,6 +91,9 @@ export function hintValues(meta) {
     const type = String(meta.type || "");
     if (meta.field === EPISODE_ORDINAL_FIELD) {
         return [];
+    }
+    if (meta.year === true) {
+        return RELATIVE_YEARS;
     }
     const byType = {
         resolution: ["480p", "576p", "720p", "1080p", "1440p", "4K", "8K"],

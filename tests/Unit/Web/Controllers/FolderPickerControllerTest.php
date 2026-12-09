@@ -583,7 +583,7 @@ final class FolderPickerControllerTest extends TestCase
         self::assertSame(['Library Paths', 'outside*'], $this->crumbLabels());
     }
 
-    /** With no root to reach, the error still stands under the crumb of the roots, and Run Task's Libraries crumb. */
+    /** With no root to reach, the error still stands under the crumb of the roots, whose bar keeps Run Task's switch to Libraries. */
     public function testNoAccessibleRootsKeepTheCrumbsAboveTheError(): void
     {
         $this->roots([]);
@@ -591,7 +591,8 @@ final class FolderPickerControllerTest extends TestCase
         $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'multi' => '1', 'library_level' => '1']));
 
         self::assertSame('No accessible root paths.', $this->renderedData()['errorMessage']);
-        self::assertSame(['Libraries', 'Library Paths*'], $this->crumbLabels());
+        self::assertSame(['Library Paths*'], $this->crumbLabels());
+        self::assertTrue($this->renderedData()['libraryLevel']);
 
         $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'multi' => '1', 'library_level' => '1', 'level' => 'libraries']));
 
@@ -675,10 +676,10 @@ final class FolderPickerControllerTest extends TestCase
     }
 
     /**
-     * Run Task still opens on Library Paths, and the Libraries crumb before it is where its Up
-     * button goes.
+     * Run Task still opens on Library Paths. Its crumbs start there, because the switch beside
+     * them, not a crumb, leads to Libraries, and the level says it has that switch.
      */
-    public function testRunTasksLibraryPathsHasLibrariesAboveIt(): void
+    public function testRunTasksLibraryPathsStartsItsCrumbsAtLibraryPaths(): void
     {
         $this->roots([$this->lib1]);
 
@@ -686,11 +687,15 @@ final class FolderPickerControllerTest extends TestCase
 
         self::assertSame([$this->lib1], array_column(self::listOf($this->renderedData()['children']), 'path'));
         self::assertSame([
-            ['label' => 'Libraries', 'path' => '', 'isCurrent' => false, 'level' => 'libraries', 'library' => 0],
             ['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0],
         ], $this->crumbs());
         self::assertTrue($this->renderedData()['libraryLevel']);
+        self::assertTrue($this->renderedData()['multi']);
         self::assertSame([['id' => 1, 'name' => 'Library 1', 'paths' => [$this->lib1]]], $this->renderedData()['libraries']);
+
+        $this->children(['path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies', 'multi' => '1', 'library_level' => '1']);
+        self::assertSame(['Library Paths', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
+        self::assertTrue($this->renderedData()['libraryLevel']);
     }
 
     /**
@@ -743,7 +748,7 @@ final class FolderPickerControllerTest extends TestCase
 
         // A library the folder is not in is not named, and the trail goes through Library Paths.
         $this->children(['path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies', 'multi' => '1', 'library_level' => '1', 'library' => '8']);
-        self::assertSame(['Libraries', 'Library Paths', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
+        self::assertSame(['Library Paths', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
     }
 
     /**
@@ -766,26 +771,42 @@ final class FolderPickerControllerTest extends TestCase
     }
 
     /**
-     * Two library paths whose folders share a name each name their library on Library Paths,
-     * and a path whose name is its own names none.
+     * Every path on Library Paths names the libraries it belongs to, whether or not another
+     * path shares its folder name, so the name reads as the path's library and not as a way to
+     * tell two folders apart. A path in two libraries names both.
      */
-    public function testAPathWhoseFolderNameAnotherSharesNamesItsLibrary(): void
+    public function testEveryLibraryPathNamesTheLibrariesItBelongsTo(): void
     {
         $sep = DIRECTORY_SEPARATOR;
         mkdir($this->base . $sep . 'a' . $sep . 'Movies', 0777, true);
         mkdir($this->base . $sep . 'b' . $sep . 'movies', 0777, true);
         $this->libraries([
             ['id' => 1, 'name' => 'Films', 'paths' => [$this->base . $sep . 'a' . $sep . 'Movies', $this->lib1]],
-            ['id' => 2, 'name' => 'Kids', 'paths' => [$this->base . $sep . 'b' . $sep . 'movies']],
+            ['id' => 2, 'name' => 'Kids', 'paths' => [$this->base . $sep . 'b' . $sep . 'movies', $this->lib2]],
+            ['id' => 3, 'name' => 'Family', 'paths' => [$this->lib2]],
         ]);
 
         $this->children(['path' => '', 'multi' => '1']);
 
         $labels = [];
         foreach (self::listOf($this->renderedData()['children']) as $child) {
-            $labels[Cast::toString($child['name'])] = Cast::toString($child['libraryName'] ?? '');
+            $labels[Cast::toString($child['name'])] = $child['libraryNames'] ?? null;
         }
-        self::assertSame(['Movies' => 'Films', 'lib1' => '', 'movies' => 'Kids'], $labels);
+        self::assertSame(['Movies' => ['Films'], 'lib1' => ['Films'], 'movies' => ['Kids'], 'lib2' => ['Kids', 'Family']], $labels);
+    }
+
+    /** A folder inside a library path, and a root of the server scope, name no library. */
+    public function testOnlyTheLibraryPathsNameALibrary(): void
+    {
+        $this->roots([$this->lib1, $this->lib2]);
+
+        $this->children(['path' => $this->lib1, 'multi' => '1']);
+        self::assertSame([[], []], array_map(static fn(array $child): mixed => $child['libraryNames'] ?? [], self::listOf($this->renderedData()['children'])));
+
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'scope' => 'server', 'multi' => '1']));
+        foreach (self::listOf($this->renderedData()['children']) as $child) {
+            self::assertArrayNotHasKey('libraryNames', $child);
+        }
     }
 
     /** @return list<array<array-key, mixed>> */

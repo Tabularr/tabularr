@@ -1,7 +1,7 @@
 {
   "version": 1,
   "preset_type": "filter",
-  "name": "Added This Month",
+  "name": "Added in the Last 30 Days",
   "category": "Files",
   "description": "Finds files added to the library within the last 30 days.",
   "keywords": ["recent", "new", "date"],

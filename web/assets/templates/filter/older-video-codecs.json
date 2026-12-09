@@ -3,7 +3,7 @@
   "preset_type": "filter",
   "name": "Older Video Codecs",
   "category": "Video",
-  "description": "Finds MPEG-4 Visual, MPEG Video, VC-1, or VP9 video.",
+  "description": "Finds video in MPEG-4 Visual, the codec of DivX and Xvid, MPEG Video, or VC-1, the codecs that AVC, HEVC, VP9, and AV1 replaced.",
   "keywords": ["DivX", "Xvid", "codec", "compression"],
   "config": {
     "rules": [
@@ -14,8 +14,7 @@
         "values": [
           "MPEG-4 Visual",
           "MPEG Video",
-          "VC-1",
-          "VP9"
+          "VC-1"
         ]
       }
     ],

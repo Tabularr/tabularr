@@ -302,4 +302,65 @@ final class FilterValueParserTest extends TestCase
         self::assertSame([], FilterValueParser::normalizeValuesForField([','], ['type' => 'bytes'], true));
         self::assertSame([], FilterValueParser::normalizeValuesForField([','], ['type' => 'bitrate'], true));
     }
+
+    /** @return iterable<string, array{string, int|null}> a value and how many years before this one it names */
+    public static function relativeYearProvider(): iterable
+    {
+        yield 'this year' => ['this year', 0];
+        yield 'last year' => ['last year', 1];
+        yield 'one year ago' => ['1 year ago', 1];
+        yield 'five years ago' => ['5 years ago', 5];
+        yield 'any case and spaces' => ['  5   Years  AGO ', 5];
+        yield 'in a zone' => ['5 years ago[America/Los_Angeles]', 5];
+        yield 'no number' => ['years ago', null];
+        yield 'no ago' => ['5 years', null];
+        yield 'a fraction' => ['1.5 years ago', null];
+        yield 'a negative number' => ['-5 years ago', null];
+        yield 'one years' => ['1 years ago', null];
+        yield 'five year' => ['5 year ago', null];
+        yield 'days' => ['5 days ago', null];
+        yield 'a year' => ['2020', null];
+        yield 'an unknown zone' => ['5 years ago[Nowhere/Here]', null];
+    }
+
+    /** A relative year names this year, last year, or a whole number of years before this one. */
+    #[DataProvider('relativeYearProvider')]
+    public function testARelativeYearNamesAYearBeforeThisOne(string $value, ?int $back): void
+    {
+        $now = (int) gmmktime(12, 0, 0, 6, 15, 2026);
+
+        self::assertSame($back === null ? null : 2026 - $back, FilterValueParser::relativeYear($value, $now));
+    }
+
+    /** This year is the year of the zone the value names, so a moment that is already next year there counts as next year. */
+    public function testARelativeYearIsTheYearOfItsZone(): void
+    {
+        $newYearInTokyo = (int) gmmktime(16, 0, 0, 12, 31, 2026);
+
+        self::assertSame(2027, FilterValueParser::relativeYear('this year[Asia/Tokyo]', $newYearInTokyo));
+        self::assertSame(2026, FilterValueParser::relativeYear('this year[America/Los_Angeles]', $newYearInTokyo));
+        self::assertSame(2022, FilterValueParser::relativeYear('5 years ago[Asia/Tokyo]', $newYearInTokyo));
+    }
+
+    /** A year field reads a relative year as the year it names, and a field that holds no year does not. */
+    public function testAYearFieldReadsARelativeYear(): void
+    {
+        $year = ['type' => 'integer', 'year' => true];
+        $thisYear = (int) date('Y');
+
+        self::assertSame([(string) ($thisYear - 5), '2020'], FilterValueParser::normalizeValuesForField(['5 years ago', '2020'], $year, true));
+        self::assertSame([(string) $thisYear], FilterValueParser::normalizeValuesForField(['this year'], $year, false));
+        self::assertSame([], FilterValueParser::normalizeValuesForField(['5 years ago'], ['type' => 'integer'], true));
+        self::assertSame([], FilterValueParser::normalizeValuesForField(['5 days ago'], $year, true));
+    }
+
+    /** A relative year names another year as the clock moves, so a count kept for it is kept under that time. */
+    public function testARelativeYearNamesATimeFromNow(): void
+    {
+        $now = (int) gmmktime(12, 0, 0, 6, 15, 2026);
+
+        self::assertNotNull(FilterValueParser::timeFromNow('5 years ago', $now));
+        self::assertNotNull(FilterValueParser::timeFromNow('this year', $now));
+        self::assertNotNull(FilterValueParser::timeFromNow('last year', $now));
+    }
 }

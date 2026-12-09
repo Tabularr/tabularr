@@ -20,6 +20,21 @@ declare(strict_types=1);
  */
 return [
     [
+        'name' => 'Files',
+        'sentence' => 'such as Copy 15 Files or Copy 5 Folders (66 Files)',
+        'why' => 'The words show what the button reads for one selection, with its counts, which the manual writes plain because no label reads those exact words.',
+    ],
+    [
+        'name' => 'Files',
+        'sentence' => 'such as Move 15 Files or Move 5 Folders (66 Files)',
+        'why' => 'The words show what the button reads for one selection, with its counts, which the manual writes plain because no label reads those exact words.',
+    ],
+    [
+        'name' => 'Files',
+        'sentence' => 'such as Trash 15 Files or Trash 5 Folders (66 Files)',
+        'why' => 'The words show what the button reads for one selection, with its counts, which the manual writes plain because no label reads those exact words.',
+    ],
+    [
         'name' => 'Server',
         'sentence' => 'kept on each computer that runs Tabularr Desktop, not on the Server.',
         'why' => 'The Server is Tabularr Server, a part of Tabularr, which a text names as it names Tabularr, and not the Server option of a select.',

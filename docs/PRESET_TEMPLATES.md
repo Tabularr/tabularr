@@ -83,7 +83,16 @@ widths that show the whole header, and every filter and style template to fields
 A column or filter preset saved from a template and never changed since takes the keys, labels,
 widths, rules, and description that template took in schema step 313, which tells such a copy by the
 SHA-256 of each form the template shipped in. A changed or renamed copy, a person's own preset with a
-template's name, and a starter that follows its template stay as they are. A filter template's `config` holds `rules`
+template's name, and a starter that follows its template stay as they are. Schema step 314 does the
+same for the second round of fixes, with style presets too: the Jellyfin and Emby columns of Library
+Links, Metadata Compare, and Release Dates Compare, which go in after the Plex column each stands
+beside, the Rotten Tomatoes headers of People and Ratings, the Container header of Media Tracks and
+Video Tracks, the rules of Older Video Codecs and Released in the Last 5 Years, the neutral colors of
+Yes and No Marks and Yes and No Dots, and three new names. A copy takes a new name only while it has
+a name the template had and no other preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
+also holds a template that shows a media server column to the same column of every other media
+server, except one that server never fills, holds a filter of the last days to a name that says
+how many, and holds a yes or no field with no good or bad answer to colors other than green and red. A filter template's `config` holds `rules`
 and `additional_files`, the default Also Show mode. A style template's `config` holds
 `styles`, described under [Style configuration](#style-configuration). A tracks template's `config`
 is a track recipe, whose shape [TRACK_PRESETS.md](TRACK_PRESETS.md#stored-shape) holds.
@@ -591,7 +600,7 @@ it.
 | Country Flags | `countries` and `origin_countries` field |
 | Tag Pills | Media manager tags, and media server labels and collections |
 | Track Flag Dots and Track Flag Marks | Default and forced flag of audio and subtitle tracks |
-| Yes and No Marks and Yes and No Dots | Other yes or no field, with a mark for each answer |
+| Yes and No Marks and Yes and No Dots | Other yes or no field, with a mark for each answer: green for the good answer and red for the problem, or blue for yes and gray for no where neither answer is good or bad |
 
 Track Flag Marks, and Audio and Subtitles and Tabularr Default, which carry it, mark both answers
 of the Default and Forced flags of audio and subtitle tracks: yes with a check and no with a gray X,
