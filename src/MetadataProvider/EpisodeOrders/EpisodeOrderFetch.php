@@ -9,6 +9,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -68,11 +69,17 @@ readonly class EpisodeOrderFetch
      * answered kept and each it did not answer recorded with its reason. A provider that fails
      * leaves what the other answered kept.
      *
+     * A run over many series passes `$notRead`, which collects each provider that did not answer
+     * with the kind of failure, so the run's message names it once rather than once for each
+     * series. A provider already in it is not asked again, and its failure is not among the
+     * problems this returns.
+     *
      * @return Result<list<string>> The names of the providers whose orders were fetched, such as
-     *                              TMDB and TVDB, or a failure that says why nothing or not
-     *                              everything was fetched.
+     *                              TMDB and TVDB, which is empty when every provider was left
+     *                              out, or a failure that says why nothing or not everything was
+     *                              fetched.
      */
-    public function fetch(int $titleId): Result
+    public function fetch(int $titleId, ?ConnectionsNotRead $notRead = null): Result
     {
         $found = $this->orders->seriesRow($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $titleId);
         if ($found->isFailure()) {
@@ -95,9 +102,16 @@ readonly class EpisodeOrderFetch
                 continue;
             }
             $asked = true;
-            $done = $this->fetchFrom($provider['scheme'], $providerId, $titleId, $locale);
+            $connection = $this->connectionFor($provider['scheme']);
+            if ($connection !== null && $notRead?->has($connection->name) === true) {
+                continue;
+            }
+            $done = $this->fetchFrom($provider['scheme'], $providerId, $titleId, $locale, $notRead);
             if ($done->isFailure() && $done->isDatabaseFailure()) {
                 return $done;
+            }
+            if ($done->isFailure() && $connection !== null && $notRead?->has($connection->name) === true) {
+                continue;
             }
             if ($done->isFailure()) {
                 $problems[] = ReaderMessage::of($done);
@@ -221,11 +235,11 @@ readonly class EpisodeOrderFetch
 
     /**
      * Fetches one provider's orders of the series and keeps what answered, scoring left to the
-     * caller.
+     * caller. A provider that did not answer goes into `$notRead` with the kind of failure.
      *
      * @return Result<null>
      */
-    private function fetchFrom(ExternalIdScheme $scheme, string $providerId, int $titleId, MetadataProviderLocale $locale): Result
+    private function fetchFrom(ExternalIdScheme $scheme, string $providerId, int $titleId, MetadataProviderLocale $locale, ?ConnectionsNotRead $notRead): Result
     {
         $service = $this->service($scheme);
         $label = self::label($service);
@@ -241,6 +255,10 @@ readonly class EpisodeOrderFetch
         }
         $pass = new MetadataProviderPass();
         $answer = $titles->titles($connection, [['kind' => MediaKind::Series, 'id' => $providerId, 'locale' => $locale]], $pass)[0] ?? null;
+        $failure = $pass->connectionFailure() ?? ($answer?->isFailure() === true ? ConnectionFailure::of($answer) : null);
+        if ($notRead !== null && $failure !== null && $answer?->isSuccess() !== true) {
+            $notRead->failed($connection, $failure);
+        }
         if ($answer?->isFailure() === true) {
             return Result::dependencyFailure(ReaderMessage::of($answer), LogLevel::Notice)->withCause($answer)->withCategory(LogCategory::forClass(self::class));
         }
@@ -251,6 +269,10 @@ readonly class EpisodeOrderFetch
         $fetched = $this->lists->fetch($connection, $connectionId->getValue(), $episodes, $locale, $pass, $titleId, $title, EpisodeOrderAsk::Every);
         if ($fetched->isFailure()) {
             return $fetched;
+        }
+        $failure = $pass->connectionFailure();
+        if ($notRead !== null && $failure !== null && !$fetched->getValue()->complete) {
+            $notRead->failed($connection, $failure);
         }
 
         return $fetched->getValue()->complete

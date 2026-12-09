@@ -87,6 +87,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             'tvdb 0' => ['last' => 70, 'series' => 3, 'fetched' => [], 'requests' => 2, 'stopped' => true, 'failure' => ConnectionFailure::Refused],
         ], ['tmdb' => 2, 'tvdb' => 3]);
 
+        self::assertTrue($ran->isSuccess());
         $outcome = $ran->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
@@ -111,6 +112,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             'tvdb 70' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null],
         ], ['tmdb' => 4, 'tvdb' => 1], $reach);
 
+        self::assertTrue($ran->isSuccess());
         $outcome = $ran->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(['tvdb 0', 'tvdb 70'], $this->asked, 'TMDB is not asked.');

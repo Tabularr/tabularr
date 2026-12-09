@@ -4,17 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\LookForNewOrdersSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
@@ -31,6 +40,12 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 
     /** @var list<string> the progress lines the job reported */
     private array $lines = [];
+
+    /** The kind of failure TMDB answers every request with, or null while it answers. */
+    private ?ConnectionFailure $tmdbDown = null;
+
+    /** How many series TMDB was asked about. */
+    private int $tmdbAsked = 0;
 
     public function testItFetchesTheOrdersAndAsksPlexToRefreshOnlyWhileTheConnectionAllowsIt(): void
     {
@@ -104,6 +119,62 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertStringEndsWith(' Some Show: Plex did not answer.', $ran->getMessage());
     }
 
+    /**
+     * With TMDB and Plex down, the message opens with one sentence that names both and says why,
+     * neither is asked again for the series after the first, TVDB's orders are still fetched, and the
+     * run ends Completed with errors rather than naming Plex once for each series.
+     */
+    public function testTwoConnectionsThatDoNotAnswerAreNamedFirstTogether(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->tmdbDown = ConnectionFailure::Refused;
+        $this->orders->away = true;
+        $this->orders->awayAs = ConnectionFailure::Refused;
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (79, 'Other Show', '/tv/Other Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (79, 2, 'plex', '901', 'plex://show/other', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $ran = $this->runWith([1, 79]);
+
+        self::assertTrue($ran->isSuccess());
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'TMDB and Plex did not answer, so Tabularr did not look for new orders there. '
+                . 'Nothing is accepting connections at api.themoviedb.org or 127.0.0.1:32400. '
+                . 'Tabularr fetched the orders of 2 series from TVDB again.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+        self::assertSame(1, $this->tmdbAsked, 'TMDB is not asked again after it did not answer.');
+    }
+
+    /** A connection the monitor holds unavailable is not asked, and the message says since when and why. */
+    public function testAServerTheMonitorHoldsUnavailableIsLeftOut(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'plex-1' => new ConnectionOutage('2026-12-09 15:14:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
+        ]);
+
+        $ran = $this->runWith([1], $reach);
+
+        self::assertTrue($ran->isSuccess());
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Plex was left out because it has been unavailable since 2026-12-09 15:14:00, so Tabularr did not look for new orders there. '
+                . 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there. '
+                . 'Tabularr fetched the orders of 1 series from TMDB and TVDB again.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+        self::assertSame([], $this->orders->asked, 'Plex is not asked.');
+    }
+
     public function testNoSeriesIsRefused(): void
     {
         self::assertSame('No series was chosen.', $this->runWith([])->getMessage());
@@ -120,16 +191,27 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
      * @param list<int> $titleIds
      * @return Result<mixed>
      */
-    private function runWith(array $titleIds): Result
+    private function runWith(array $titleIds, ?ConnectionReach $reach = null): Result
     {
         $this->orders->asked = [];
         $this->lines = [];
+        $tmdb = new Connection('tmdb', 'TMDB', 'tmdb', true, 'api.themoviedb.org', 0, true, '', 'key', '');
+        $tvdb = new Connection('tvdb', 'TVDB', 'tvdb', true, 'api4.thetvdb.com', 0, true, '', 'key', '');
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('available')->willReturn(true);
-        $fetch->method('fetch')->willReturnCallback(function (int $titleId): Result {
+        $fetch->method('connectionFor')->willReturnCallback(static fn(ExternalIdScheme $scheme): Connection => $scheme === ExternalIdScheme::Tmdb ? $tmdb : $tvdb);
+        // As the real fetch does, a provider that did not answer goes into the run's list once and is not asked again.
+        $fetch->method('fetch')->willReturnCallback(function (int $titleId, ?ConnectionsNotRead $notRead = null) use ($tmdb): Result {
             $this->fetched[] = $titleId;
+            if ($this->tmdbDown === null) {
+                return Result::successWithArray(['TMDB', 'TVDB'], 'Fetched.');
+            }
+            if ($notRead?->has('TMDB') !== true) {
+                $this->tmdbAsked++;
+                $notRead?->failed($tmdb, $this->tmdbDown);
+            }
 
-            return Result::successWithArray(['TMDB', 'TVDB'], 'Fetched.');
+            return Result::successWithArray(['TVDB'], 'Fetched.');
         });
         $reporter = self::createStub(TaskProgressReporter::class);
         $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
@@ -143,6 +225,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
             new ShowRefresh($this->orderServers(), $this->targets(), $this->planner(), $this->connectionRows(), $this->kept()),
             new TaskDeadline(new SettableMonotonicClock()),
             new ResultHandler($this->logger),
+            $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
         return $task->execute(new TaskExecutionContext(9, TaskKeys::of(LookForNewOrdersSystemTask::class), ['connection_ids' => [2], 'series' => $titleIds], [], null), $reporter);

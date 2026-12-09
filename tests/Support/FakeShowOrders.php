@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Models\Result;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -62,6 +63,9 @@ final class FakeShowOrders implements MediaServerShowOrders
     /** Whether the server answers nothing. */
     public bool $away = false;
 
+    /** The kind of failure a server that answers nothing carries, as the real clients' failures do, or null for none. */
+    public ?ConnectionFailure $awayAs = null;
+
     /** Whether a read of a show's episodes gets no answer, as when Plex goes away right after it took an order. */
     public bool $episodesAway = false;
 
@@ -105,14 +109,14 @@ final class FakeShowOrders implements MediaServerShowOrders
     #[Override]
     public function serverId(Connection $connection, string $baseUrl): Result
     {
-        return $this->away ? Result::dependencyFailure('Plex did not answer.') : Result::successWithString($this->id);
+        return $this->away ? $this->gone() : Result::successWithString($this->id);
     }
 
     #[Override]
     public function shows(Connection $connection, string $baseUrl, array $remoteIds, bool $counted = true): Result
     {
         if ($this->away) {
-            return Result::dependencyFailure('Plex did not answer.');
+            return $this->gone();
         }
         if ($counted) {
             $this->reads[] = 'shows';
@@ -135,7 +139,7 @@ final class FakeShowOrders implements MediaServerShowOrders
     public function fingerprints(Connection $connection, string $baseUrl, array $remoteIds): Result
     {
         if ($this->away) {
-            return Result::dependencyFailure('Plex did not answer.');
+            return $this->gone();
         }
         $this->reads[] = 'fingerprints ' . implode(',', $remoteIds);
         $shows = $this->shows($connection, $baseUrl, $remoteIds, false);
@@ -225,5 +229,13 @@ final class FakeShowOrders implements MediaServerShowOrders
             $episode->ids,
             $episode->paths,
         ), $this->shown[$remoteId] ?? []);
+    }
+
+    /** @return Result<never> what a server that answers nothing gives, with the kind of failure when one is set */
+    private function gone(): Result
+    {
+        return $this->awayAs === null
+            ? Result::dependencyFailure('Plex did not answer.')
+            : Result::dependencyFailure('Plex did not answer.')->withFailureReason($this->awayAs);
     }
 }
