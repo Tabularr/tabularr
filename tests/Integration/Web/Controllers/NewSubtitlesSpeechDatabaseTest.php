@@ -99,7 +99,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         $html = $this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ROW]]))->getBody();
         self::assertSame(1, preg_match('/<div class="ns-row[^"]*" id="new-subtitle-' . self::ROW . '".*?(?=<div class="ns-row|$)/s', $html, $match), 'The response draws the row.');
 
-        return $match[0];
+        return $match[0] ?? '';
     }
 
     private function controller(): NewSubtitlesController

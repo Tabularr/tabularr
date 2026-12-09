@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
@@ -369,9 +370,9 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     /** Keeps a check of track 2 of the episode against the speech, as Read Speech Profiles keeps one. */
     private function keepTrackCheck(SpeechCheck $check): void
     {
-        $video = $this->db->querySingle('SELECT file_size || \':\' || file_mtime FROM media_files WHERE id = 1');
-        [$size, $mtime] = explode(':', (string) $video);
-        $subject = new SpeechCheckSubject(1, SubtitleComparisonRequest::stamp((int) $size, (int) $mtime), 'en', null, '', 2, null);
+        $size = RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1'));
+        $mtime = RowCast::int($this->db->querySingle('SELECT file_mtime FROM media_files WHERE id = 1'));
+        $subject = new SpeechCheckSubject(1, SubtitleComparisonRequest::stamp($size, $mtime), 'en', null, '', 2, null);
         $this->insert('runtime.cache_speech_checks', [
             'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $subject->videoStamp, 'stream_order' => 2,
             'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => $check->toJson(),
