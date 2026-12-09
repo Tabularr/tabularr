@@ -13,12 +13,15 @@ final class MediaTrackLabelsTest extends TestCase
 {
     public function testVideoIsTheCodecAndTheResolutionTier(): void
     {
-        self::assertSame('HEVC 1080p', MediaTrackLabels::video('HEVC', 1920, 1080));
+        self::assertSame('HEVC 1080p', MediaTrackLabels::video('HEVC', 1920, 1080, null));
         // A cropped widescreen frame is still 1080p, the tier the table's Resolution column uses.
-        self::assertSame('AVC 1080p', MediaTrackLabels::video('AVC', 1920, 804));
-        self::assertSame('MPEG-4 480p', MediaTrackLabels::video('MPEG-4 Visual', 720, 480));
-        self::assertSame('AV1', MediaTrackLabels::video('AV1', null, null));
-        self::assertSame('4K', MediaTrackLabels::video('', 3840, 2160));
+        self::assertSame('AVC 1080p', MediaTrackLabels::video('AVC', 1920, 804, null));
+        self::assertSame('MPEG-4 480p', MediaTrackLabels::video('MPEG-4 Visual', 720, 480, null));
+        self::assertSame('AV1', MediaTrackLabels::video('AV1', null, null, null));
+        self::assertSame('4K', MediaTrackLabels::video('', 3840, 2160, null));
+        // A square-pixel DVD frame names its source by the frame rate, as VideoResolution does.
+        self::assertSame('MPEG-2 480p', MediaTrackLabels::video('MPEG Video', 720, 540, 23.976));
+        self::assertSame('MPEG-2 576p', MediaTrackLabels::video('MPEG Video', 720, 540, 25.0));
     }
 
     public function testAudioUsesTheFilenameSpelling(): void

@@ -52,7 +52,7 @@ final class CalculatedFieldExecutionTest extends TestCase
             format TEXT, channels INTEGER, bit_rate INTEGER, stream_size INTEGER, title TEXT, "default" INTEGER, "forced" INTEGER)');
         $db->exec('CREATE TABLE mediainfo_text_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, language_normalized TEXT,
             format TEXT, stream_size INTEGER, title TEXT, "default" INTEGER, "forced" INTEGER)');
-        $db->exec('CREATE TABLE mediainfo_video_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, height INTEGER, hdr_format TEXT, stream_size INTEGER)');
+        $db->exec('CREATE TABLE mediainfo_video_tracks (id INTEGER PRIMARY KEY, media_file_id INTEGER, height INTEGER, hdr_format TEXT, stream_size INTEGER, format TEXT, extra_json TEXT)');
         $db->exec('CREATE TABLE media_title_people (media_title_id INTEGER, person_id INTEGER, role_kind TEXT, sort_order INTEGER, id INTEGER, provider_connection_id INTEGER, server_connection_id INTEGER)');
         $db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)');
         // The rule that picks a title's main provider reads the source order and a title's chosen first source.

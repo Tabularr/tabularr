@@ -437,6 +437,9 @@ services:
                 # The connection probes are built over every module's real port services, so
                 # a probe test reaches each type's own request rather than a double of it.
                 - Tests\Support\Connections\ConnectionPorts
+                # ConnectionReaches builds the real ConnectionReach over a stubbed connection
+                # monitor, so a task test words the outage sentence with the dates it ships with.
+                - Tests\Support\Connections\ConnectionReaches
                 # A task test reaches its mocked Servarr processors through the adapter's real
                 # port services and the real routing, so the task asks the same registries it
                 # asks in production.

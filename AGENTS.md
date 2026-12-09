@@ -226,8 +226,9 @@ full.
   not callable in `App\` outside a reasoned allowlist.
   ([docs/FILE_TRANSFER.md](docs/FILE_TRANSFER.md))
 - Single authorities own the data root, paths, dates, real-time, connections, media kinds,
-  versions and settings. `AppDataRoot`, `PathNormalizer`, `DateFormatter`, `MercureTopics`,
-  `ConnectionRegistry`, `MediaKind` and `AppVersion` are never hand-rolled, and nothing
+  video resolutions, versions and settings. `AppDataRoot`, `PathNormalizer`, `DateFormatter`,
+  `MercureTopics`, `ConnectionRegistry`, `MediaKind`, `VideoResolution` and `AppVersion` are
+  never hand-rolled, and nothing
   re-reads `getenv('MERCURE_*')` or its siblings. Every setting is
   declared in `App\Config\SettingsRegistry` with one store, and is read through
   `Config::setting*()` without an inline default. See CODING_STANDARDS "Settings storage —

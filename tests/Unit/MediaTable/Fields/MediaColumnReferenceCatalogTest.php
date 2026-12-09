@@ -10,6 +10,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
+use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -708,12 +709,13 @@ final class MediaColumnReferenceCatalogTest extends TestCase
         }
     }
 
-    public function testPartitionMultiTrackKeysResolvesResolutionToWidthAndHeight(): void
+    /** The frame rate comes along, because it tells a PAL DVD encode of 720 by 540 from an NTSC one. */
+    public function testPartitionMultiTrackKeysResolvesResolutionToWidthHeightAndFrameRate(): void
     {
         $partition = MediaColumnReferenceCatalog::partitionMultiTrackKeys(['video.resolution']);
 
         $this->assertSame(
-            ['resolution' => ['width', 'height']],
+            ['resolution' => ['width', 'height', 'frame_rate']],
             $partition['multiTrack']['video']['columns'],
         );
         $this->assertSame(['resolution' => 'col_video_resolution'], $partition['multiTrack']['video']['rowKeys']);
@@ -1050,17 +1052,22 @@ final class MediaColumnReferenceCatalogTest extends TestCase
         $db->close();
     }
 
-    public function testResolutionProjectionUsesEveryTierAndBothDimensions(): void
+    /**
+     * The Resolution column shows the label {@see VideoResolution} names for every tier's frame, and
+     * for a frame that reaches a tier on one side only.
+     */
+    public function testResolutionProjectionNamesWhatTheAuthorityNames(): void
     {
         $db = $this->projectionDatabase();
         $tiers = [[7680, 4320, '8K'], [5120, 2880, '5K'], [3840, 2160, '4K'], [2560, 1440, '1440p'],
-            [1920, 1080, '1080p'], [1600, 900, '900p'], [1280, 720, '720p'], [1024, 576, '576p'],
+            [1920, 1080, '1080p'], [1600, 900, '900p'], [1280, 720, '720p'], [1024, 576, '576p'], [960, 540, '540p'],
             [854, 480, '480p'], [640, 360, '360p'], [426, 240, '240p'], [256, 144, '144p'], [1, 1, 'SD']];
         foreach ($tiers as [$width, $height, $label]) {
-            foreach ([[$width, 1], [1, $height]] as [$actualWidth, $actualHeight]) {
+            foreach ([[$width, $height], [$width, 1], [1, $height]] as [$actualWidth, $actualHeight]) {
                 self::assertTrue($db->exec('DELETE FROM mediainfo_video_tracks'));
                 self::assertTrue($db->exec("INSERT INTO mediainfo_video_tracks (media_file_id, width, height) VALUES (1, {$actualWidth}, {$actualHeight})"));
-                self::assertSame($label . ':' . $actualWidth . ':' . $actualHeight, $this->projectedValue($db, 'video.resolution'));
+                $expected = $actualWidth === $width && $actualHeight === $height ? $label : VideoResolution::label($actualWidth, $actualHeight);
+                self::assertSame($expected . ':' . $actualWidth . ':' . $actualHeight, $this->projectedValue($db, 'video.resolution'));
             }
         }
         $db->close();

@@ -94,6 +94,7 @@ final class PlexModule implements ConnectionModule
                 32400,
                 'plex',
                 ScanRequests::Off,
+                credentialName: 'token',
                 scanUnit: 'libraries',
                 scanWeights: new ConnectionScanWeights(plainScan: 1, update: 22, deepUpdate: 8, rereadMediaInfo: 4, baseline: 6, heldAlbumMicroseconds: 12_300),
                 tableAlias: 'p',

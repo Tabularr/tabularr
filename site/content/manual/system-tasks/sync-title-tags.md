@@ -60,7 +60,7 @@ The connections to sync. The queued rules and changes are all processed whatever
 
 <!-- task:skips 15411cb5 -->
 
-A connection that is turned off or deleted is left out. A connection whose tag sync is off is still read, with one request to that app for all its tags, so its sync settings show its tags, and the run imports none of them. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
+A connection that is turned off or deleted is left out. A connection whose tag sync is off is still read, with one request to that app for all its tags, so its sync settings show its tags, and the run imports none of them. A connection that does not answer is named first in the closing line, with the address it was asked at and why, and the run ends with errors. A connection the connection monitor already found unavailable is not asked, and its tag changes wait until it answers again. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
 
 ## What overrides it
 

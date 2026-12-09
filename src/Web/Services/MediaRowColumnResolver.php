@@ -17,6 +17,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
+use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Web\Models\MediaTableRow;
 use App\Web\Query\FilterConditionBuilder;
@@ -254,14 +255,10 @@ class MediaRowColumnResolver
 
         if ($outputColumn === 'resolution') {
             foreach ($tracks as $track) {
+                $width = RowCast::nullableInt($track['width'] ?? null);
                 $height = RowCast::nullableInt($track['height'] ?? null);
-                if ($height === null) {
-                    $values[] = null;
-                    continue;
-                }
-                $width = RowCast::int($track['width'] ?? null);
-                $label = MediaColumnReferenceCatalog::resolveResolutionLabel($width, $height);
-                $values[] = sprintf('%s:%d:%d', $label, $width, $height);
+                $label = VideoResolution::label($width, $height, RowCast::nullableFloat($track['frame_rate'] ?? null));
+                $values[] = $label === null ? null : sprintf('%s:%d:%d', $label, $width ?? 0, $height ?? 0);
             }
         } else {
             // A track that carried no leftover tags stores an empty document, which reads as

@@ -6,6 +6,7 @@ namespace Tests\Unit\Library\Release;
 
 use App\Library\Release\ReleaseFacts;
 use App\Library\Release\ReleaseFactsParser;
+use App\MediaInfo\ServarrQuality;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -80,7 +81,7 @@ final class ReleaseFactsParserTest extends TestCase
                 self::assertNotContains($parser->parse($filename)->value($field), $values, $filename . ' ' . $field);
             }
         }
-        self::assertSame(6, ReleaseFactsParser::VERSION, 'A raise adds what the new version stops reading to retiredReadings(), and its cases to this test.');
+        self::assertSame(7, ReleaseFactsParser::VERSION, 'A raise adds what the new version stops reading to retiredReadings(), and its cases to this test.');
     }
 
     /** @return iterable<string, array{string, ?string}> */
@@ -129,6 +130,35 @@ final class ReleaseFactsParserTest extends TestCase
 
 
     /** A song is named after its track, so nothing of its name is a release fact. */
+    /**
+     * A repack or rerip is read the way Sonarr's and Radarr's quality parsers read one, with or
+     * without a single digit after it, and a proper only as the whole word, because their parsers
+     * read `PROPER2` as no proper.
+     *
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function revisions(): iterable
+    {
+        yield 'REPACK' => ['Show.S01E01.REPACK.1080p.WEB-DL-GRP.mkv', true, false];
+        yield 'REPACK2' => ['Show.S01E01.REPACK2.1080p.WEB-DL-GRP.mkv', true, false];
+        yield 'Repack3 in brackets' => ['Show - S01E01 - Title [Repack3][WEBDL-1080p].mkv', true, false];
+        yield 'repack9 with spaces' => ['Film 2001 repack9 1080p BluRay-GRP.mkv', true, false];
+        yield 'RERIP' => ['Show.S01E01.RERIP.720p.HDTV-GRP.mkv', true, false];
+        yield 'RERIP2 between underscores' => ['Show_S01E01_RERIP2_720p_HDTV-GRP.mkv', true, false];
+        yield 'PROPER' => ['Show.S01E01.PROPER.720p.HDTV-GRP.mkv', false, true];
+        yield 'PROPER2 is no proper to Sonarr or Radarr' => ['Show.S01E01.PROPER2.720p.HDTV-GRP.mkv', false, false];
+        yield 'REPACK10 is no repack, because the digit is one' => ['Show.S01E01.REPACK10.720p.HDTV-GRP.mkv', false, false];
+        yield 'a word that starts with repack' => ['Show.S01E01.Repacked.Goods.720p.HDTV-GRP.mkv', false, false];
+    }
+
+    #[DataProvider('revisions')]
+    public function testARepackAndAProperAreReadAsSonarrAndRadarrReadThem(string $filename, bool $repack, bool $proper): void
+    {
+        $facts = (new ReleaseFactsParser())->parse($filename);
+
+        self::assertSame([$repack, $proper], [$facts->repack, $facts->proper]);
+    }
+
     public function testAMusicFilesNameIsNoReleaseName(): void
     {
         $parser = new ReleaseFactsParser();
@@ -216,7 +246,7 @@ final class ReleaseFactsParserTest extends TestCase
     #[DataProvider('pictureSizes')]
     public function testAPictureSizeIsRatedAtTheResolutionAQualityNameUses(?int $width, ?int $height, ?int $expected): void
     {
-        self::assertSame($expected, ReleaseFactsParser::pictureResolution($width, $height));
+        self::assertSame($expected, ServarrQuality::resolution($width, $height));
     }
 
     public function testAPictureResolutionFillsInOnlyForASourceWithoutOne(): void

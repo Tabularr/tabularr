@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit\Compiler;
 
 use App\Config\SettingsRegistry;
+use App\MediaInfo\VideoResolution;
 use App\Tasks\TrackEdit\Recipe\TrackEdits;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TitleFormat\TrackTitleDisplay;
@@ -121,7 +122,7 @@ final class TrackTitleTransformer
             'bitrate' => $this->bitrate($source->bitRate),
             'sample_rate' => $this->sampleRate($source->samplingRate),
             'bit_depth' => $this->bitDepth($source->bitDepth),
-            'resolution' => $this->resolution($source->height),
+            'resolution' => VideoResolution::label($source->width, $source->height, $source->frameRate) ?? '',
             'hdr' => (string) ($source->hdrFormat ?? ''),
             'position' => (string) ($track->outputKindOrder + 1),
             'source_title' => $source->title,
@@ -156,15 +157,6 @@ final class TrackTitleTransformer
     private function bitDepth(?int $bitDepth): string
     {
         return $bitDepth !== null && $bitDepth > 0 ? $bitDepth . '-bit' : '';
-    }
-
-    private function resolution(?int $height): string
-    {
-        if ($height === null || $height <= 0) {
-            return '';
-        }
-        $map = [480 => '480p', 576 => '576p', 720 => '720p', 1080 => '1080p', 1440 => '1440p', 2160 => '4K', 4320 => '8K'];
-        return $map[$height] ?? $height . 'p';
     }
 
     /** @param array<string, string> $tokens */

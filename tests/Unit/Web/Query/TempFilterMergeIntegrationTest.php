@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Query;
 use App\Core\Database\BuiltQuery;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\MediaInfo\MainVideoStream;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Presets\UiPreset;
 use App\Web\Models\MediaQueryState;
@@ -188,8 +189,10 @@ final class TempFilterMergeIntegrationTest extends TestCase
         $bound = $this->boundValues($query);
         self::assertContains('AV1', $bound);
         self::assertContains('mkv', $bound);
-        // No OR on either side to a single AND-group, never an OR expression.
-        self::assertStringNotContainsString(' OR ', $query->sql);
+        // No OR on either side to a single AND-group, never an OR expression. The test that a video
+        // track is no cover image holds an OR of its own, inside its NOT.
+        self::assertStringContainsString(MainVideoStream::sqlCondition('_fmv'), $query->sql);
+        self::assertStringNotContainsString(' OR ', str_replace(MainVideoStream::sqlCondition('_fmv'), '', $query->sql));
     }
 
     public function testMalformedTempFiltersLeavesTheQueryUnfiltered(): void

@@ -6,8 +6,8 @@ namespace App\MediaTable\Presets;
 
 use App\Core\Utils\Cast;
 use App\Library\Exclusions\ExtensionListParser;
+use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\FilterValueParser;
-use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Fields\TaskResultFields;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
@@ -128,7 +128,7 @@ final class FilterValueCheck
                 'integer', 'decimal', 'fps', 'ratio' => [is_numeric($value) || (($meta['year'] ?? false) === true && FilterValueParser::relativeYear($value) !== null), 'a number'],
                 'boolean' => [$value === '1' || $value === '0', 'yes or no'],
                 'presence' => [self::isChoice($value, $meta['static_values'] ?? null), 'one of the field\'s values'],
-                'resolution' => [MediaColumnReferenceCatalog::resolutionRange($value) !== null, 'a resolution'],
+                'resolution' => [in_array($value, VideoResolution::LABELS, true), 'a resolution'],
                 'id_map' => ($meta['lookup_type'] ?? '') === LibraryRuleReferences::FOLDER_LOOKUP ? [
                     $choices?->libraryFolderIds === null
                         || (LibraryRuleReferences::id($value) !== null && !$holdsNames)

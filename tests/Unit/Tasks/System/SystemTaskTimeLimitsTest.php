@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionReach;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
@@ -13,6 +16,7 @@ use App\Tasks\System\SyncTitleTagsSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
 
 /** Expired system runs stop before another unit of work starts. */
 final class SystemTaskTimeLimitsTest extends TestCase
@@ -48,6 +52,12 @@ final class SystemTaskTimeLimitsTest extends TestCase
             self::assertTrue(class_exists($type) || interface_exists($type));
             if ($type === TaskDeadline::class) {
                 $arguments[] = $deadline;
+                continue;
+            }
+            // A real reach over a monitor that holds nothing unavailable, because the run asks it
+            // for the collector its message names unread connections with, which is final.
+            if ($type === ConnectionReach::class) {
+                $arguments[] = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class));
                 continue;
             }
             $dependency = new \ReflectionClass($type);

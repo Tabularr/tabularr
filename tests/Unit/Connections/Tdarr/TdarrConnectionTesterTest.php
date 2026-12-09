@@ -30,7 +30,7 @@ final class TdarrConnectionTesterTest extends TestCase
         $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('{"version":"3.00.00"}'), Fixture::response('{}', 401)]);
         $result = (new TdarrConnectionTester(new ConnectionHttp($fixture->http, $fixture->logger)))->test('tdarr', ['address' => 'fixture.invalid', 'api_key' => 'wrong'], []);
 
-        self::assertSame([false, 'Tdarr rejected the API key (HTTP 401).'], [$result->isSuccess(), $result->getMessage()]);
+        self::assertSame([false, 'Tdarr at fixture.invalid refused the API key.'], [$result->isSuccess(), $result->getMessage()]);
     }
 
     public function testMalformedStatusJsonKeepsTheAuthenticatedConnectionWithoutAVersion(): void

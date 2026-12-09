@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace App\Library\RecentChanges;
 
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\SettingsPath;
 
 /**
  * What one run of Get Recent Changes from Managers and Servers did, which its closing sentence reports.
  *
  * A connection that was not read, or that its limit stopped, keeps the sentence that says why
- * and what the next run does, because "Not read: Jellyfin." left the user to guess both.
+ * and what the next run does, because "Not read: Jellyfin." left the user to guess both. The
+ * connections that did not answer, and those the connection monitor holds unavailable, are named
+ * together in the sentence that opens the message, through {@see ConnectionsNotRead}.
  */
 final class RecentChangesOutcome
 {
+    /** What the run does about one connection it could not read, and about several. */
+    public const string NOT_READ_ONE = 'its recent changes are read again on the next run';
+    public const string NOT_READ_MANY = 'their recent changes are read again on the next run';
+
     public int $connections = 0;
     public int $changes = 0;
     public int $titlesRead = 0;
@@ -42,6 +50,11 @@ final class RecentChangesOutcome
     public array $answeredByWalks = [];
     /** Whether the run stopped before it finished, at its time limit or at a Stop. */
     public bool $stopped = false;
+
+    /** @param ConnectionsNotRead $notRead the connections that did not answer or were left out */
+    public function __construct(
+        public readonly ConnectionsNotRead $notRead = new ConnectionsNotRead(new DateFormatter()),
+    ) {}
 
     /** Puts a connection whose changes could not be read in the outcome, with the sentence that says why. */
     public function notRead(string $connection, string $why): void
@@ -77,6 +90,12 @@ final class RecentChangesOutcome
         $this->answeredByWalks[$connection] = [$before + $answered, $leftBefore + $left, $foldersBefore + array_fill_keys($folders, true)];
     }
 
+    /** Whether some connection's changes were not read, so the run ends with errors. */
+    public function hasErrors(): bool
+    {
+        return $this->failed !== [] || !$this->notRead->isEmpty();
+    }
+
     /** Whether the run read, queued or owed anything. */
     public function didWork(): bool
     {
@@ -87,6 +106,10 @@ final class RecentChangesOutcome
     public function sentence(): string
     {
         $parts = [];
+        $notRead = $this->notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
+        if ($notRead !== '') {
+            $parts[] = $notRead;
+        }
         // A server whose libraries were read once says so in its own sentence, which "No change"
         // would contradict.
         if ($this->changes === 0 && $this->librariesRead === []) {

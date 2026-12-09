@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
@@ -21,8 +22,14 @@ use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\AudioCodecFamily;
 use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaInfo\MainVideoStream;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\ServarrQuality;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaInfo\VideoResolution;
+use App\MediaManager\Models\RenamedFileQuality;
+use App\MediaManager\RenamedFileQualities;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
 use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
@@ -93,7 +100,7 @@ use App\Tasks\Execution\TaskRunOptions;
         ['key' => 'update_codec_tag', 'type' => 'checkbox', 'label' => 'Update Video Codec Tag',
             'description' => 'The name of an HEVC file gets the text set in HEVC Filename Label. While that option is empty, a bracketed codec that names another codec, such as [x264], becomes [HEVC], and nothing is added to a name without one.', 'heading' => 'Tags to Update'],
         ['key' => 'update_resolution_tag', 'type' => 'checkbox', 'label' => 'Update Resolution Tag',
-            'description' => 'A resolution in the name, such as 720p, is replaced with the one MediaInfo reports.', 'heading' => 'Tags to Update'],
+            'description' => 'A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines.', 'heading' => 'Tags to Update'],
         ['key' => 'update_audio_tag', 'type' => 'checkbox', 'label' => 'Update Audio Tag',
             'description' => 'An audio tag in the name, such as [AAC 2.0], is replaced with the codec and channels MediaInfo reports.', 'heading' => 'Tags to Update'],
         [
@@ -194,6 +201,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         private readonly FileTransfer $fileTransfer,
         private readonly RenamedNameFitter $renamedNameFitter,
         private readonly AudioLanguageTag $audioLanguageTag,
+        private readonly RenamedFileQualities $renamedFileQualities,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -304,24 +312,15 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             $this->logger->error(['File is not HEVC, but has ' . $hevcLabel . ' in the filename.']);
         }
 
-        $video_resolution = $this->mediaInfoAnalyzer->getVideoResolution($data);
-        $updateResolution = $this->optionEnabled('update_resolution_tag');
-        if ($updateResolution && $video_resolution === null) {
-            return Result::runtimeFailure('Could not read the video resolution');
-        }
-
-        if ($updateResolution && $video_resolution && !str_contains($filename, $video_resolution)) {
-            $words = ['480p', '576p', '720p', '1080p', '2160p'];
-            foreach ($words as $word) {
-                if ($word === $video_resolution) {
-                    continue;
-                }
-                if (str_contains($filename, $word)) {
-                    $filename = str_replace($word, $video_resolution, $filename);
-                    $new_file = $taskRunFile->getDirName() . '/' . $filename . '.' . $extension;
-                    $changes[] = ['text' => 'Resolution ' . $video_resolution];
-                    break;
-                }
+        if ($this->optionEnabled('update_resolution_tag')) {
+            $stream = MainVideoStream::of($data);
+            if ($stream === null) {
+                return Result::runtimeFailure('MediaInfo gives the video no width or height, so the resolution is unknown');
+            }
+            $retagged = $this->withResolutionTags($taskRunFile, $filename, $stream, $changes);
+            if ($retagged !== $filename) {
+                $filename = $retagged;
+                $new_file = $taskRunFile->getDirName() . '/' . $filename . '.' . $extension;
             }
         }
 
@@ -383,7 +382,12 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             $override,
         );
 
+        $quality = $this->qualityPlan($taskRunFile, basename($new_file));
+
         if ($this->runOptions->isDryRun()) {
+            if ($quality !== null) {
+                $report = $report->withDetail(FileReportDetail::text($this->qualityText($quality, null)));
+            }
             $this->logger->verbose('');
             $this->logger->echo('Old Name: ' . LogText::path($taskRunFile->getRealPath()));
             $this->logger->echo('New Name: ' . LogText::path($new_file));
@@ -425,6 +429,10 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
             $this->sidecarFiles->followed($owed->getValue());
             $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+            if ($quality !== null) {
+                $set = $quality->settable() ? $this->renamedFileQualities->set($quality)->log($this->resultHandler, __METHOD__) : null;
+                $report = $report->withDetail(FileReportDetail::text($this->qualityText($quality, $set)));
+            }
 
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
@@ -441,6 +449,75 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             // A step that threw leaves no row under this worker, which may go on to other jobs.
             $this->sidecarFiles->release($owed->getValue());
         }
+    }
+
+    /**
+     * `$filename` with its quality name and its bare resolution tag made to match the main video
+     * stream, each change added to `$changes`. The quality name, such as `[HDTV-576p]`, takes the
+     * quality Sonarr or Radarr gives its source at the stream's size by {@see ServarrQuality}, the
+     * list of the media manager that holds the file or of the one its library's kind belongs to,
+     * because they read that name back. A bare tag, such as `576p`, takes the stream's resolution
+     * as {@see VideoResolution} names it. A resolution inside a quality name is no bare tag.
+     *
+     * @param list<array{text: string, title?: string}> $changes
+     */
+    private function withResolutionTags(TaskRunFile $taskRunFile, string $filename, MediaInfoVideo $stream, array &$changes): string
+    {
+        $kind = $this->renamedFileQualities->kindFor($taskRunFile->getMediaFileId(), $taskRunFile->getRealPath());
+        if ($kind !== null) {
+            $translated = ServarrQuality::translateName($kind, $filename, $stream->width, $stream->height);
+            $quality = ServarrQuality::nameIn($translated);
+            if ($translated !== $filename && $quality !== null) {
+                $filename = $translated;
+                $changes[] = ['text' => 'Quality ' . $quality, 'title' => RenamedFileQualities::managerName($kind) . "'s quality for this source at " . ($stream->width ?? 0) . 'x' . ($stream->height ?? 0)];
+            }
+        }
+
+        $label = VideoResolution::ofTrack($stream);
+        $tag = $label === null ? null : VideoResolution::nameTag($label);
+        if ($tag === null) {
+            return $filename;
+        }
+        $pattern = '/(?<![A-Za-z0-9-])(?:' . implode('|', VideoResolution::nameTags()) . ')(?![A-Za-z0-9])/i';
+        if (preg_match_all($pattern, $filename, $matches, PREG_OFFSET_CAPTURE) > 0) {
+            foreach ($matches[0] as [$word, $offset]) {
+                if (strcasecmp($word, $tag) !== 0) {
+                    $changes[] = ['text' => 'Resolution ' . $tag];
+
+                    return substr_replace($filename, $tag, $offset, strlen($word));
+                }
+            }
+        }
+
+        return $filename;
+    }
+
+    /** What giving the renamed file the quality its new name carries in Sonarr or Radarr would do, or null when nothing. */
+    private function qualityPlan(TaskRunFile $taskRunFile, string $newName): ?RenamedFileQuality
+    {
+        $quality = $this->optionEnabled('update_resolution_tag') ? ServarrQuality::nameIn(pathinfo($newName, PATHINFO_FILENAME)) : null;
+
+        return $quality === null ? null : $this->renamedFileQualities->plan($taskRunFile->getMediaFileId(), $taskRunFile->getRealPath(), $quality);
+    }
+
+    /**
+     * The report's line on the file's quality in Sonarr or Radarr: what a dry run would set, what
+     * a run set, or why the media manager keeps its quality.
+     *
+     * @param Result<bool>|null $set the setting's result, or null in a dry run or when it was refused
+     */
+    private function qualityText(RenamedFileQuality $quality, ?Result $set): string
+    {
+        $keeps = $quality->service . ' keeps ' . ($quality->from === '' ? 'its quality' : 'the quality ' . $quality->from) . '. ';
+        if (!$quality->settable()) {
+            return $keeps . $quality->refusal;
+        }
+        $change = ($quality->from === '' ? '' : ' from ' . $quality->from) . ' to ' . $quality->to . '.';
+        if ($set === null) {
+            return 'Would set the quality in ' . $quality->service . $change;
+        }
+
+        return $set->isSuccess() ? 'Set the quality in ' . $quality->service . $change : $keeps . ReaderMessage::of($set);
     }
 
     /**

@@ -173,7 +173,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $listing = $this->listLibraries($run);
         $this->resultHandler->log($listing, __METHOD__);
         if ($listing->isFailure()) {
-            $run->stats->incrementPagesFailed();
+            $run->stats->failedRead($listing);
             return [];
         }
         $located = [];
@@ -216,7 +216,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                     );
                     $this->resultHandler->log($search, __METHOD__);
                     if ($search->isFailure()) {
-                        $run->stats->incrementPagesFailed();
+                        $run->stats->failedRead($search);
                         $failed = true;
                         continue;
                     }
@@ -771,7 +771,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             $result = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, $batch, false, self::listingUser($run, ['Movie'], $userId));
             $this->resultHandler->log($result, __METHOD__);
             if ($result->isFailure()) {
-                $stats->incrementPagesFailed();
+                $stats->failedRead($result);
                 $targetedDone += count($batch);
                 continue;
             }
@@ -1020,7 +1020,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $seriesResult = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, [$remoteId], false, $ctx->userId, series: true);
         $this->resultHandler->log($seriesResult, __METHOD__);
         if ($seriesResult->isFailure()) {
-            $stats->incrementPagesFailed();
+            $stats->failedRead($seriesResult);
         } else {
             $seriesItems = $seriesResult->getValue();
             if ($seriesItems === []) {
@@ -2496,7 +2496,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             );
             $this->resultHandler->log($result, __METHOD__);
             if ($result->isFailure()) {
-                $run->stats->incrementPagesFailed();
+                $run->stats->failedRead($result);
                 continue;
             }
             $items = $result->getValue();

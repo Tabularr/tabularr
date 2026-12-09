@@ -14,9 +14,10 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
-use App\Library\Release\ReleaseFactsParser;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaInfo\MainVideoStream;
+use App\MediaInfo\VideoResolution;
 use App\Web\Presenters\NewSubtitleRowText;
 
 /**
@@ -127,7 +128,7 @@ class NewSubtitleDetailsRepository
         if ($videoIds === [] || $idList === null || $extensionList === null) {
             return Result::successWithArray([]);
         }
-        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal column name */
+        /* sql-identifier: ConnectionInUseSql and MainVideoStream give static SQL over literal column names */
         $rows = $this->runner->fetchAll(
             "WITH wanted AS (SELECT value AS id FROM json_each(:ids)),
                   others AS (
@@ -151,7 +152,7 @@ class NewSubtitleDetailsRepository
                JOIN media_items mi ON mi.id = mf.media_item_id
                LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
                LEFT JOIN media_file_releases r ON r.media_file_id = mf.id
-               LEFT JOIN mediainfo_video_tracks vt ON vt.id = (SELECT t.id FROM mediainfo_video_tracks t WHERE t.media_file_id = mf.id
+               LEFT JOIN mediainfo_video_tracks vt ON vt.id = (SELECT t.id FROM mediainfo_video_tracks t WHERE t.media_file_id = mf.id AND " . MainVideoStream::sqlCondition('t') . "
                       ORDER BY t.stream_order, t.id LIMIT 1)
               WHERE mf.id IN (SELECT id FROM wanted UNION SELECT id FROM others)",
             [':ids' => [$idList, SQLITE3_TEXT], ':extensions' => [$extensionList, SQLITE3_TEXT]],
@@ -179,7 +180,7 @@ class NewSubtitleDetailsRepository
                 'edition' => RowCast::nullableString($row['edition'] ?? null),
                 'quality' => RowCast::nullableString($row['quality'] ?? null),
                 'resolution' => RowCast::nullableInt($row['release_resolution'] ?? null)
-                    ?? ReleaseFactsParser::pictureResolution(RowCast::nullableInt($row['width'] ?? null), RowCast::nullableInt($row['height'] ?? null)),
+                    ?? VideoResolution::lines(VideoResolution::label(RowCast::nullableInt($row['width'] ?? null), RowCast::nullableInt($row['height'] ?? null), $fps) ?? ''),
                 'group' => null,
                 'codec' => null,
             ];

@@ -19,7 +19,6 @@ final readonly class BazarrConnectionTester implements ConnectionTester
 {
     private const string MISSING_KEY = '%s requires an API key, and none was entered (HTTP %d).';
 
-    private const string REJECTED_KEY = '%s rejected the API key (HTTP %d).';
 
     public function __construct(private ConnectionHttp $http) {}
 
@@ -44,7 +43,7 @@ final readonly class BazarrConnectionTester implements ConnectionTester
         if ($status->isFailure()) {
             return $status;
         }
-        $failure = ConnectionHttp::testFailure($status->getValue(), 'Bazarr', $apiKey !== '', self::MISSING_KEY, self::REJECTED_KEY);
+        $failure = ConnectionHttp::testFailure($status->getValue(), 'Bazarr', $baseUrl, $apiKey !== '', self::MISSING_KEY);
         if ($failure !== null) {
             return $failure;
         }
