@@ -112,6 +112,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
         self::assertSame(['Salt and Copper', 'Landfall'], array_map(static fn($row): array => [$row->holds, $row->shows], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue())[0]);
         self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['specials']);
+        self::assertSame(2, $this->repository()->assignEvents(ShownEpisodeKind::cases(), '9999-12-31 00:00:00', static fn(): string => 'event-1')->getValue(), 'The special and the regular episode get an event.');
+        self::assertSame([['eventId' => 'event-1', 'another' => 1, 'unmatched' => 1]], array_map(static fn(array $one): array => array_intersect_key($one, array_flip(['eventId', 'another', 'unmatched'])), $this->repository()->unannounced(ShownEpisodeKind::cases())->getValue()), 'The event counts the special among the files shown as another episode.');
 
         self::assertSame(1, $this->check());
         self::assertNull($this->marks()[102], 'Turning it off takes the mark off at the next check.');
