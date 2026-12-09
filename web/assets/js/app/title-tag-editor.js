@@ -12,6 +12,7 @@ import {registerActions} from "app/actions";
 import {bindColorPopover, colorCssValue, markSelectedColor, renderColorPopoverBody} from "app/color-picker";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {initIconPicker} from "app/icon-picker";
+import {nameHtml} from "app/core";
 import {buildTagChip} from "app/tag-chip";
 
 /** The operators of each filter field, in the order the group dialog offers them. */
@@ -45,13 +46,69 @@ function inputOf(form, selector) {
 }
 
 /**
- * Redraws the chip in the editor's header from the name, color and icon as they stand.
- * The group dialog has no chip, so it is a no-op there.
+ * The group's mark in the list of groups: its icon in its color, else a square of its color, else
+ * the dashed square, as the list draws it.
+ *
+ * @param {string} icon a FontAwesome glyph class, or "" for none
+ * @param {string} color the resolved CSS color, or "" for none
+ * @returns {HTMLElement}
+ */
+function groupMark(icon, color) {
+    const mark = document.createElement(icon !== "" ? "i" : "span");
+    if (icon !== "") {
+        mark.className = "fa-solid " + icon + " section-nav-item__icon";
+        if (color !== "") {
+            mark.style.color = color;
+        }
+    } else {
+        mark.className = color === "" ? "ttag-group-dot ttag-group-dot--none" : "ttag-group-dot";
+        if (color !== "") {
+            mark.style.setProperty("--ttag-group-color", color);
+        }
+    }
+    mark.setAttribute("aria-hidden", "true");
+    mark.dataset.ttagEditorPreviewMark = "";
+    return mark;
+}
+
+/**
+ * Redraws the group dialog's preview from the name, color and icon as they stand: the group's
+ * item in the list of groups, and the chip of a tag that follows the group. A dialog without the
+ * preview, such as the tag editor, is left alone.
+ *
+ * @param {HTMLFormElement} form
+ * @returns {void}
+ */
+export function refreshGroupPreview(form) {
+    const preview = form.querySelector("[data-ttag-editor-preview]");
+    if (!(preview instanceof HTMLElement)) {
+        return;
+    }
+    const name = inputOf(form, "[data-ttag-editor-group-name]")?.value.trim() || "";
+    const color = inputOf(form, "[data-ttag-editor-color]")?.value || "";
+    const icon = inputOf(form, "[data-ttag-editor-icon]")?.value.trim() || "";
+    preview.querySelector("[data-ttag-editor-preview-mark]")?.replaceWith(groupMark(icon, colorCssValue(color)));
+    const label = preview.querySelector("[data-ttag-editor-preview-name]");
+    if (label instanceof HTMLElement) {
+        // A name a person chose keeps its own direction, as the list of groups isolates it.
+        label.innerHTML = name === "" ? "Group Name" : nameHtml(name);
+        label.classList.toggle("ttag-editor-preview-unnamed", name === "");
+    }
+    const chip = preview.querySelector("[data-ttag-editor-preview-chip]");
+    if (chip instanceof HTMLElement) {
+        chip.replaceChildren(buildTagChip({label: chip.dataset.label || "", color, icon}));
+    }
+}
+
+/**
+ * Redraws the chip in the editor's header from the name, color and icon as they stand, and the
+ * group dialog's preview, which follows the same changes.
  *
  * @param {HTMLFormElement} form
  * @returns {void}
  */
 export function refreshEditorChip(form) {
+    refreshGroupPreview(form);
     const holder = form.closest(".modal-content")?.querySelector("[data-ttag-editor-tag]");
     if (!(holder instanceof HTMLElement)) {
         return;

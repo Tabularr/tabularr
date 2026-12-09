@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {addFilterRow, mountEditor, refreshEditorChip, setEditorColor, syncFilterOperators} from "app/title-tag-editor";
+import {addFilterRow, mountEditor, refreshEditorChip, refreshGroupPreview, setEditorColor, syncFilterOperators} from "app/title-tag-editor";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {installActionDelegation} from "app/actions";
 
@@ -287,5 +287,67 @@ describe("title tag editor", () => {
         expect(popover.hidden).toBe(true);
         expect(reachedDialog).toBe(0);
         expect(document.activeElement).toBe(trigger);
+    });
+
+    /**
+     * The group dialog's preview, reduced to what the module reads: the name, the color and the
+     * icon, the group's item in the list of groups, and the chip of a tag that follows the group.
+     */
+    function renderGroupDialog() {
+        document.body.innerHTML = `
+            <div class="modal-content ttag-group-editor">
+                <form>
+                    <input type="text" data-ttag-editor-group-name data-action-input="ttag-editor.label" value="">
+                    <input type="hidden" data-ttag-editor-color value="">
+                    <input type="hidden" data-ttag-editor-icon value="">
+                    <div data-ttag-editor-preview>
+                        <span class="ttag-editor-preview-nav"><span class="section-nav-item ttag-nav-item"><span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true" data-ttag-editor-preview-mark></span><span class="ttag-nav-label ttag-editor-preview-unnamed" data-ttag-editor-preview-name>Group Name</span><span class="ttag-nav-count">0</span></span></span>
+                        <span class="ttag-editor-preview-tag" data-ttag-editor-preview-chip data-label="Example Tag"></span>
+                    </div>
+                </form>
+            </div>`;
+        return /** @type {HTMLFormElement} */ (document.querySelector("form"));
+    }
+
+    it("redraws the group preview as the name, the color and the icon change", () => {
+        const form = renderGroupDialog();
+        const name = /** @type {HTMLInputElement} */ (form.querySelector("[data-ttag-editor-group-name]"));
+        const label = () => /** @type {HTMLElement} */ (form.querySelector("[data-ttag-editor-preview-name]"));
+        const mark = () => /** @type {HTMLElement} */ (form.querySelector("[data-ttag-editor-preview-mark]"));
+        const chip = () => form.querySelector("[data-ttag-editor-preview-chip] .title-tag-chip");
+
+        name.value = "  Release Groups ";
+        name.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(label().innerHTML).toBe("<bdi>Release Groups</bdi>");
+        expect(label().classList.contains("ttag-editor-preview-unnamed")).toBe(false);
+
+        setEditorColor(form, "style-teal");
+        expect(mark().className).toBe("ttag-group-dot");
+        expect(mark().style.getPropertyValue("--ttag-group-color")).toBe("var(--style-teal)");
+        expect(chip()?.textContent).toBe("Example Tag");
+        expect(/** @type {HTMLElement} */ (chip()).style.getPropertyValue("--title-tag-color")).toBe("var(--style-teal)");
+
+        /** @type {HTMLInputElement} */ (form.querySelector("[data-ttag-editor-icon]")).value = "fa-star";
+        refreshGroupPreview(form);
+        expect(mark().tagName).toBe("I");
+        expect(mark().className).toBe("fa-solid fa-star section-nav-item__icon");
+        expect(mark().style.color).toBe("var(--style-teal)");
+        expect(chip()?.querySelector("i.fa-star")).not.toBeNull();
+
+        setEditorColor(form, "");
+        name.value = "";
+        name.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(mark().style.color).toBe("");
+        expect(label().textContent).toBe("Group Name");
+        expect(label().classList.contains("ttag-editor-preview-unnamed")).toBe(true);
+        expect(form.querySelectorAll("[data-ttag-editor-preview-mark]")).toHaveLength(1);
+    });
+
+    it("draws the dashed square for a group with neither a color nor an icon", () => {
+        const form = renderGroupDialog();
+        setEditorColor(form, "style-red");
+        setEditorColor(form, "");
+
+        expect(/** @type {HTMLElement} */ (form.querySelector("[data-ttag-editor-preview-mark]")).className).toBe("ttag-group-dot ttag-group-dot--none");
     });
 });
