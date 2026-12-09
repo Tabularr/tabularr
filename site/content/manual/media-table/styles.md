@@ -86,7 +86,7 @@ The controls under *Style* each change one part, and the sample in the row shows
 
 | Control | Changes |
 |---|---|
-| *Choose icon* | The icon drawn before the value. Search the icon collections, or type an icon's name |
+| *Choose icon* | The icon drawn before the value. Search for what the icon shows, such as *block* or *film*, or type an icon's name. The icons whose names hold the word come first, then the icons it describes, then the icons a word with the same meaning finds |
 | The icon's color | The color of that icon. The button is disabled until you choose an icon, because the color has nothing to color without one |
 | The pill's colors | A *Fill* behind the value, *Soft* or *Solid*, and a *Border* around it, each chosen separately |
 | The text color | The color of the value itself |
