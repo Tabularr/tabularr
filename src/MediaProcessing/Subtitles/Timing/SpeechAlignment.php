@@ -8,9 +8,14 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * What {@see SpeechAligner} found for one subtitle against one speech profile: a change in parts,
  * or a refusal with its reason, and the figures a person is shown either way.
  *
- * A line of the cue list that no part covers is taken out of the subtitle by the sync, because it
- * belongs to a scene the video lacks or lands outside the video, and {@see removedLines()} lists
- * them by number. A refusal holds no parts.
+ * The parts are those of a {@see SubtitleSyncChange}, in the order of the stretches of the video
+ * they move, each listing its lines numbered from 1 in the order of the cue list, so a subtitle
+ * whose lines are not in time order, as an ASS file stored by style, gets parts whose lines are
+ * scattered through the file. A line that no part covers is taken out of the subtitle by the sync,
+ * because it belongs to a scene the video lacks or lands outside the video, and
+ * {@see removedLines()} lists them by number. A refusal holds no parts. A subtitle that spans only
+ * part of the video, such as one disc of two, is lined up when its shift is clearly best, and
+ * {@see coversOnlyPart()} says so, for the note the Sync to Speech step shows.
  *
  * The figures are the ones the refusal callout and the Sync to Speech step show: `spokenLines`,
  * the lines left after sound descriptions and lyrics are taken out; `coverage`, the share of the
@@ -23,13 +28,18 @@ namespace App\MediaProcessing\Subtitles\Timing;
  */
 final readonly class SpeechAlignment
 {
+    /** The parts as the change a writer applies, or null for a refusal. */
+    private ?SubtitleSyncChange $change;
+
     /**
-     * @param list<SpeechAlignmentPart> $parts In the order of the cue list.
+     * @param list<SubtitleSyncPart> $parts In the order of the stretches of the video they move.
+     * @param list<float> $partRatios Each part's ratio, in the order of the parts.
      * @param list<SubtitleSpeed> $speedsTried
      */
     private function __construct(
         public int $lineCount,
         public array $parts,
+        public array $partRatios,
         public ?SpeechRefusal $refusal,
         public int $spokenLines,
         public float $coverage,
@@ -40,17 +50,21 @@ final readonly class SpeechAlignment
         public float $agreeShare,
         public int $bestOffsetMs,
         public float $bestFactor,
-    ) {}
+    ) {
+        $change = $parts === [] ? null : SubtitleSyncChange::inParts($parts);
+        $this->change = $change !== null && $change->isSuccess() ? $change->getValue() : null;
+    }
 
     /**
      * A change in parts.
      *
-     * @param list<SpeechAlignmentPart> $parts
+     * @param list<SubtitleSyncPart> $parts
+     * @param list<float> $partRatios
      * @param list<SubtitleSpeed> $speedsTried
      */
-    public static function lined(int $lineCount, array $parts, int $spokenLines, float $coverage, float $ratio, float $requiredRatio, array $speedsTried, float $sureShare, float $agreeShare, int $bestOffsetMs, float $bestFactor): self
+    public static function lined(int $lineCount, array $parts, array $partRatios, int $spokenLines, float $coverage, float $ratio, float $requiredRatio, array $speedsTried, float $sureShare, float $agreeShare, int $bestOffsetMs, float $bestFactor): self
     {
-        return new self($lineCount, $parts, null, $spokenLines, $coverage, $ratio, $requiredRatio, $speedsTried, $sureShare, $agreeShare, $bestOffsetMs, $bestFactor);
+        return new self($lineCount, $parts, $partRatios, null, $spokenLines, $coverage, $ratio, $requiredRatio, $speedsTried, $sureShare, $agreeShare, $bestOffsetMs, $bestFactor);
     }
 
     /**
@@ -60,7 +74,7 @@ final readonly class SpeechAlignment
      */
     public static function refused(int $lineCount, SpeechRefusal $refusal, int $spokenLines, float $coverage, float $ratio, float $requiredRatio, array $speedsTried, float $sureShare, float $agreeShare, int $bestOffsetMs, float $bestFactor): self
     {
-        return new self($lineCount, [], $refusal, $spokenLines, $coverage, $ratio, $requiredRatio, $speedsTried, $sureShare, $agreeShare, $bestOffsetMs, $bestFactor);
+        return new self($lineCount, [], [], $refusal, $spokenLines, $coverage, $ratio, $requiredRatio, $speedsTried, $sureShare, $agreeShare, $bestOffsetMs, $bestFactor);
     }
 
     /**
@@ -69,7 +83,7 @@ final readonly class SpeechAlignment
      */
     public static function dubOnly(int $lineCount): self
     {
-        return new self($lineCount, [], SpeechRefusal::DubOnly, 0, 0.0, 0.0, 0.0, [], 0.0, 0.0, 0, 1.0);
+        return new self($lineCount, [], [], SpeechRefusal::DubOnly, 0, 0.0, 0.0, 0.0, [], 0.0, 0.0, 0, 1.0);
     }
 
     public function isRefused(): bool
@@ -77,8 +91,14 @@ final readonly class SpeechAlignment
         return $this->refusal !== null;
     }
 
+    /** Whether the subtitle was lined up though its lines span less than {@see SpeechAligner::MIN_COVERAGE} of the video. */
+    public function coversOnlyPart(): bool
+    {
+        return $this->refusal === null && $this->coverage < SpeechAligner::MIN_COVERAGE;
+    }
+
     /**
-     * The lines of the cue list that no part covers, counted from zero, which the sync takes out.
+     * The numbers of the lines no part covers, counted from 1, which the sync takes out.
      *
      * @return list<int>
      */
@@ -87,25 +107,19 @@ final readonly class SpeechAlignment
         if ($this->refusal !== null) {
             return [];
         }
-        $removed = [];
-        for ($line = 0; $line < $this->lineCount; $line++) {
-            if (!$this->partOf($line) instanceof SpeechAlignmentPart) {
-                $removed[] = $line;
-            }
-        }
 
-        return $removed;
+        return $this->change()?->takenOut($this->lineCount) ?? [];
     }
 
-    /** The part that covers a line of the cue list, or null when the sync takes the line out. */
-    public function partOf(int $line): ?SpeechAlignmentPart
+    /** The part that covers the line with this number, counted from 1, or null when the sync takes the line out. */
+    public function partOf(int $line): ?SubtitleSyncPart
     {
-        foreach ($this->parts as $part) {
-            if ($part->covers($line)) {
-                return $part;
-            }
-        }
+        return $this->change()?->partOf($line);
+    }
 
-        return null;
+    /** The change in parts a writer applies, or null for a refusal. */
+    public function change(): ?SubtitleSyncChange
+    {
+        return $this->change;
     }
 }

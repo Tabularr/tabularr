@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Timing;
 
+use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\CueAnalyzer;
@@ -37,9 +38,6 @@ final class SpeechAlignerTest extends TestCase
         ['Sprite Fright (2021).pt.srt', 1_464_783],
     ];
 
-    /** The three films are made at 24 frames a second. */
-    private const float FRAME_RATE = 24.0;
-
     /** How far from its truth a line may start and count as right. */
     private const int TOLERANCE_MS = 500;
 
@@ -60,7 +58,7 @@ final class SpeechAlignerTest extends TestCase
         yield 'moved 45 seconds earlier' => ['earlier_45s', 0.95];
         yield 'moved 183 seconds later' => ['later_183s', 0.95];
         yield 'timed for the PAL release' => ['pal', 0.95];
-        yield 'a drift of 0.06%' => ['drift', 0.95];
+        yield 'a drift of 0.15%' => ['drift', 0.95];
         yield 'a 90-second scene the video lacks' => ['cut', 0.9];
         yield 'a 60-second scene the subtitle lacks' => ['recut', 0.9];
         yield 'ad breaks in the subtitle' => ['subtitle_ads', 0.9];
@@ -73,42 +71,100 @@ final class SpeechAlignerTest extends TestCase
     #[DataProvider('breaks')]
     public function testLinesTheBrokenSubtitleUpWithTheSpeech(string $kind, float $least): void
     {
-        [$lines, $truth, $profile, $frameRate] = self::broken($kind);
+        [$lines, $truth, $profile] = self::broken($kind);
 
-        $alignment = (new SpeechAligner())->align($profile, self::cues($lines), $frameRate);
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
 
         self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . ', ratio ' . $alignment->ratio . ', sure ' . $alignment->sureShare . '.');
         self::assertGreaterThanOrEqual($least, self::share($alignment, $lines, $truth));
     }
 
-    public function testInSyncSubtitleIsLeftInOnePartWithinATenthOfASecond(): void
+    public function testLeavesAnInSyncSubtitleAsItIs(): void
     {
         $lines = self::program();
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines));
 
         self::assertCount(1, $alignment->parts);
-        self::assertEqualsWithDelta(0, $alignment->parts[0]->offsetMs, 300);
-        self::assertEqualsWithDelta(1.0, $alignment->parts[0]->factor, 1e-9);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+        self::assertTrue($alignment->parts[0]->coversEveryLine());
         self::assertSame([], $alignment->removedLines());
+    }
+
+    public function testLeavesAsItIsASubtitleWhoseBestShiftIsNoChangeThoughNoWindowIsSure(): void
+    {
+        // Every line up to 2.5 seconds early or late, as a subtitle timed by hand, so no window
+        // is sure of its shift, but the whole file's best shift is no change.
+        mt_srand(4);
+        $loose = [];
+        foreach (self::program() as [$start, $end, $text]) {
+            $off = mt_rand(-2_500, 2_500);
+            $loose[] = [$start + $off, $end + $off, $text];
+        }
+        usort($loose, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($loose));
+
+        self::assertFalse($alignment->isRefused());
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+    }
+
+    public function testFitsADriftAsOneSpeedRatherThanAsPieces(): void
+    {
+        [$lines, , $profile] = self::broken('drift');
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertCount(1, $alignment->parts);
+        self::assertEqualsWithDelta(1 / 1.0015, $alignment->parts[0]->factor, 0.0005);
+    }
+
+    public function testTakesOutTheLinesBeforeTheStartOfAVideoOfPartOfTheFilm(): void
+    {
+        [$lines, $truth, $profile] = self::broken('second_half');
+        $before = array_map(static fn(int $i): int => $i + 1, array_keys(array_filter($truth, static fn(?int $start): bool => $start === null)));
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertNotSame([], $before);
+        self::assertSame([], array_diff($before, $alignment->removedLines()));
+    }
+
+    public function testRefusesASubtitleWhoseWindowsDoNotAgreeOnAShift(): void
+    {
+        // Every line a minute late and up to 20 seconds either way besides, as a subtitle timed
+        // by hand without care, so the whole file has a best shift but no window is sure of one.
+        mt_srand(13);
+        $scattered = [];
+        foreach (self::program() as [$start, $end, $text]) {
+            $late = 60_000 + mt_rand(-20_000, 20_000);
+            $scattered[] = [$start + $late, $end + $late, $text];
+        }
+        usort($scattered, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($scattered));
+
+        self::assertSame(SpeechRefusal::NoPiecesAgree, $alignment->refusal);
+        self::assertLessThan(SpeechAligner::MIN_SURE_SHARE, $alignment->sureShare);
     }
 
     public function testFindsThePalSpeedAmongTheSpeedsOfTheFrameRate(): void
     {
         [$lines, , $profile] = self::broken('pal');
 
-        $alignment = (new SpeechAligner())->align($profile, self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
 
-        self::assertSame([SubtitleSpeed::None, SubtitleSpeed::PalToCinema], $alignment->speedsTried);
+        self::assertContains(SubtitleSpeed::PalToCinema, $alignment->speedsTried);
         self::assertEqualsWithDelta(25 / 24, $alignment->parts[0]->factor, 0.0005);
     }
 
     public function testTakesOutTheLinesOfTheSceneTheVideoLacks(): void
     {
         [$lines, $truth, $profile] = self::broken('cut');
-        $scene = array_keys(array_filter($truth, static fn(?int $start): bool => $start === null));
+        $scene = array_map(static fn(int $i): int => $i + 1, array_keys(array_filter($truth, static fn(?int $start): bool => $start === null)));
 
-        $alignment = (new SpeechAligner())->align($profile, self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
 
         $removed = array_intersect($scene, $alignment->removedLines());
         self::assertGreaterThanOrEqual(0.8 * count($scene), count($removed), 'Removed ' . count($removed) . ' of the ' . count($scene) . ' lines of the scene.');
@@ -120,10 +176,10 @@ final class SpeechAlignerTest extends TestCase
         [$lines] = self::broken('two_discs');
         $second = intdiv(count(self::program()), 2);
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines));
 
         self::assertCount(2, $alignment->parts);
-        self::assertSame($second, $alignment->parts[1]->firstLine);
+        self::assertSame($second + 1, $alignment->parts[1]->firstLine());
     }
 
     public function testLeavesOutTheCuesOfAnAssDrawing(): void
@@ -135,7 +191,22 @@ final class SpeechAlignerTest extends TestCase
         }
         usort($drawn, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($drawn), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($drawn));
+
+        self::assertSame(count($lines), $alignment->spokenLines);
+        self::assertCount(1, $alignment->parts);
+    }
+
+    public function testLeavesOutTheSignsAndKaraokeOfAnAssFile(): void
+    {
+        $lines = self::program();
+        $effects = $lines;
+        foreach ($lines as $i => [$start, $end]) {
+            $effects[] = [$start + 30_000, $end + 30_000, $i % 2 === 0 ? '{\pos(320,40)}A sign ' . $i : '{\k40}Sing {\k40}along ' . $i];
+        }
+        usort($effects, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($effects));
 
         self::assertSame(count($lines), $alignment->spokenLines);
         self::assertCount(1, $alignment->parts);
@@ -145,7 +216,7 @@ final class SpeechAlignerTest extends TestCase
     {
         $lines = self::read('Sintel (2010).en.srt', 0);
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines));
 
         self::assertSame(SpeechRefusal::TooFewLines, $alignment->refusal);
         self::assertLessThan(SpeechAligner::MIN_SPOKEN_LINES, $alignment->spokenLines);
@@ -158,7 +229,7 @@ final class SpeechAlignerTest extends TestCase
         $truth = array_values(array_filter(self::program(), static fn(array $line): bool => $line[0] < 0.45 * $duration));
         $lines = array_map(static fn(array $line): array => [$line[0] + 7_300, $line[1] + 7_300, $line[2]], $truth);
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines));
 
         self::assertLessThan(SpeechAligner::MIN_COVERAGE, $alignment->coverage);
         self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . ', ratio ' . $alignment->ratio . '.');
@@ -175,7 +246,7 @@ final class SpeechAlignerTest extends TestCase
             }
         }
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($other), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($other));
 
         self::assertSame(SpeechRefusal::CoversTooLittle, $alignment->refusal);
         self::assertLessThan(SpeechAligner::PART_RATIO, $alignment->ratio);
@@ -187,7 +258,7 @@ final class SpeechAlignerTest extends TestCase
         // The program followed by five times its length of silence, so its subtitle spans a sixth.
         $profile = self::profile() . str_repeat(chr(200), 5 * strlen(self::profile()));
 
-        $alignment = (new SpeechAligner())->align($profile, self::cues(self::program()), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align($profile, self::cues(self::program()));
 
         self::assertSame(SpeechRefusal::CoversTooLittle, $alignment->refusal);
         self::assertLessThan(SpeechAligner::MIN_PART_COVERAGE, $alignment->coverage);
@@ -202,7 +273,7 @@ final class SpeechAlignerTest extends TestCase
             $other[] = [$duration - $end - 40_000, $duration - $start - 40_000, $text];
         }
 
-        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($other), self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($other));
 
         self::assertContains($alignment->refusal, [SpeechRefusal::NotClearlyBest, SpeechRefusal::NoPiecesAgree]);
         self::assertLessThan($alignment->requiredRatio, $alignment->ratio);
@@ -214,7 +285,7 @@ final class SpeechAlignerTest extends TestCase
 
         self::assertSame(SpeechRefusal::DubOnly, $alignment->refusal);
         self::assertSame([], $alignment->removedLines());
-        self::assertNull($alignment->partOf(3));
+        self::assertNull($alignment->partOf(4));
     }
 
     public function testATwoHourFilmStaysUnderFortyMegabytes(): void
@@ -232,7 +303,7 @@ final class SpeechAlignerTest extends TestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
 
-        $alignment = (new SpeechAligner())->align($profile, $cues, self::FRAME_RATE);
+        $alignment = (new SpeechAligner())->align($profile, $cues);
 
         self::assertFalse($alignment->isRefused());
         self::assertLessThan(40 * 1024 * 1024, memory_get_peak_usage() - $before);
@@ -242,7 +313,7 @@ final class SpeechAlignerTest extends TestCase
      * One broken case: its lines, each line's truth or null for a line the video does not hold,
      * the profile it is aligned against, and the frame rate.
      *
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function broken(string $kind): array
     {
@@ -250,15 +321,15 @@ final class SpeechAlignerTest extends TestCase
         $profile = self::profile();
         $count = count($program);
         $starts = array_column($program, 0);
-        $moved = static fn(callable $at): array => [array_map(static fn(array $line): array => [(int) round($at($line[0])), (int) round($at($line[1])), $line[2]], $program), $starts, $profile, self::FRAME_RATE];
+        $moved = static fn(callable $at): array => [array_map(static fn(array $line): array => [(int) round(Cast::toFloat($at($line[0]))), (int) round(Cast::toFloat($at($line[1]))), $line[2]], $program), $starts, $profile];
 
         return match ($kind) {
-            'in_sync' => [$program, $starts, $profile, self::FRAME_RATE],
+            'in_sync' => [$program, $starts, $profile],
             'later_7s' => $moved(static fn(int $ms): int => $ms + 7_300),
             'earlier_45s' => self::withoutNegative($moved(static fn(int $ms): int => $ms - 45_000)),
             'later_183s' => $moved(static fn(int $ms): int => $ms + 183_000),
             'pal' => $moved(static fn(int $ms): float => $ms * 24 / 25 + 2_000),
-            'drift' => $moved(static fn(int $ms): float => $ms * 1.0006 + 1_500),
+            'drift' => $moved(static fn(int $ms): float => $ms * 1.0015 + 1_500),
             'cut' => self::cut($program),
             'recut' => self::recut($program),
             'subtitle_ads' => self::subtitleAds($program, [intdiv($count, 3), intdiv(2 * $count, 3)], 90_000),
@@ -266,6 +337,7 @@ final class SpeechAlignerTest extends TestCase
             'two_discs' => self::twoDiscs($program),
             'second_half' => self::secondHalf($program, $profile),
             'signs_last' => self::signsLast($program),
+            default => self::fail('No break is named ' . $kind . '.'),
         };
     }
 
@@ -275,7 +347,7 @@ final class SpeechAlignerTest extends TestCase
      * truth, and every later line starts 90 seconds late.
      *
      * @param list<array{int, int, string}> $program
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function cut(array $program): array
     {
@@ -301,7 +373,7 @@ final class SpeechAlignerTest extends TestCase
             }
         }
 
-        return [$lines, $truth, self::profile(), self::FRAME_RATE];
+        return [$lines, $truth, self::profile()];
     }
 
     /**
@@ -309,7 +381,7 @@ final class SpeechAlignerTest extends TestCase
      * the scene's lines are gone, and every later line starts 60 seconds early.
      *
      * @param list<array{int, int, string}> $program
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function recut(array $program): array
     {
@@ -325,7 +397,7 @@ final class SpeechAlignerTest extends TestCase
             $truth[] = $start;
         }
 
-        return [$lines, $truth, self::profile(), self::FRAME_RATE];
+        return [$lines, $truth, self::profile()];
     }
 
     /**
@@ -334,7 +406,7 @@ final class SpeechAlignerTest extends TestCase
      *
      * @param list<array{int, int, string}> $program
      * @param list<int> $at
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function subtitleAds(array $program, array $at, int $length): array
     {
@@ -344,7 +416,7 @@ final class SpeechAlignerTest extends TestCase
             $lines[] = [$start + $added, $end + $added, $text];
         }
 
-        return [$lines, array_column($program, 0), self::profile(), self::FRAME_RATE];
+        return [$lines, array_column($program, 0), self::profile()];
     }
 
     /**
@@ -355,7 +427,7 @@ final class SpeechAlignerTest extends TestCase
      *
      * @param list<array{int, int, string}> $program
      * @param list<int> $at
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function videoAds(array $program, string $profile, array $at, int $length): array
     {
@@ -375,7 +447,7 @@ final class SpeechAlignerTest extends TestCase
             $truth[] = $start + $length * count(array_filter($at, static fn(int $break): bool => $i >= $break));
         }
 
-        return [$program, $truth, $spliced, self::FRAME_RATE];
+        return [$program, $truth, $spliced];
     }
 
     /**
@@ -384,7 +456,7 @@ final class SpeechAlignerTest extends TestCase
      * the cut have no truth, because the video lacks them.
      *
      * @param list<array{int, int, string}> $program
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function secondHalf(array $program, string $profile): array
     {
@@ -392,7 +464,7 @@ final class SpeechAlignerTest extends TestCase
         $cutMs = $cutFrames * 10;
         $truth = array_map(static fn(array $line): ?int => $line[0] >= $cutMs ? $line[0] - $cutMs : null, $program);
 
-        return [$program, $truth, substr($profile, $cutFrames), self::FRAME_RATE];
+        return [$program, $truth, substr($profile, $cutFrames)];
     }
 
     /**
@@ -401,7 +473,7 @@ final class SpeechAlignerTest extends TestCase
      * have no truth, because no one speaks them.
      *
      * @param list<array{int, int, string}> $program
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function signsLast(array $program): array
     {
@@ -413,7 +485,7 @@ final class SpeechAlignerTest extends TestCase
             $truth[] = null;
         }
 
-        return [$lines, $truth, self::profile(), self::FRAME_RATE];
+        return [$lines, $truth, self::profile()];
     }
 
     /**
@@ -421,7 +493,7 @@ final class SpeechAlignerTest extends TestCase
      * into the second disc.
      *
      * @param list<array{int, int, string}> $program
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function twoDiscs(array $program): array
     {
@@ -432,18 +504,18 @@ final class SpeechAlignerTest extends TestCase
             $lines[] = $i < $half ? [$start, $end, $text] : [$start - $back, $end - $back, $text];
         }
 
-        return [$lines, array_column($program, 0), self::profile(), self::FRAME_RATE];
+        return [$lines, array_column($program, 0), self::profile()];
     }
 
     /**
      * A case without the lines a shift moved before zero, which no subtitle holds.
      *
-     * @param array{list<array{int, int, string}>, list<int|null>, string, float} $case
-     * @return array{list<array{int, int, string}>, list<int|null>, string, float}
+     * @param array{list<array{int, int, string}>, list<int|null>, string} $case
+     * @return array{list<array{int, int, string}>, list<int|null>, string}
      */
     private static function withoutNegative(array $case): array
     {
-        [$lines, $truth, $profile, $frameRate] = $case;
+        [$lines, $truth, $profile] = $case;
         $keptLines = [];
         $keptTruth = [];
         foreach ($lines as $i => $line) {
@@ -453,7 +525,7 @@ final class SpeechAlignerTest extends TestCase
             }
         }
 
-        return [$keptLines, $keptTruth, $profile, $frameRate];
+        return [$keptLines, $keptTruth, $profile];
     }
 
     /**
@@ -472,7 +544,7 @@ final class SpeechAlignerTest extends TestCase
                 continue;
             }
             $scored++;
-            $part = $alignment->partOf($i);
+            $part = $alignment->partOf($i + 1);
             $right += $part !== null && abs($part->timeOf($start) - $truth[$i]) <= self::TOLERANCE_MS ? 1 : 0;
         }
 

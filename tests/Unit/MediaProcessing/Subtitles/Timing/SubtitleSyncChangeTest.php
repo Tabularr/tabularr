@@ -65,8 +65,8 @@ final class SubtitleSyncChangeTest extends TestCase
         $change = SubtitleSyncChange::fromValues(1500, '25_24', 1.0)->getValue();
 
         self::assertCount(1, $change->parts);
-        self::assertSame(1, $change->parts[0]->firstLine);
-        self::assertNull($change->parts[0]->lastLine);
+        self::assertSame(1, $change->parts[0]->firstLine());
+        self::assertNull($change->parts[0]->lastLine());
         self::assertSame(1500, $change->parts[0]->offsetMs);
         self::assertEqualsWithDelta(25 / 24, $change->parts[0]->factor, 1e-12);
         self::assertSame($change->timeOf(4000, 1), $change->timeOf(4000, 90_000));
@@ -77,9 +77,9 @@ final class SubtitleSyncChangeTest extends TestCase
     public function testEachLineMovesByItsOwnPartAndALineNoPartCoversIsTakenOut(): void
     {
         $change = self::inParts([
-            new SubtitleSyncPart(1, 3, 1.0, 1000),
-            new SubtitleSyncPart(6, 8, 2.0, -500),
-            new SubtitleSyncPart(10, null, 1.0, -60_000),
+            SubtitleSyncPart::range(1, 3, 1.0, 1000),
+            SubtitleSyncPart::range(6, 8, 2.0, -500),
+            SubtitleSyncPart::range(10, null, 1.0, -60_000),
         ]);
 
         self::assertSame(3000, $change->timeOf(2000, 3));
@@ -97,26 +97,45 @@ final class SubtitleSyncChangeTest extends TestCase
     /** Lines past the last part are taken out when it ends before the last line. */
     public function testLinesAfterTheLastPartAndBeforeTheFirstAreTakenOut(): void
     {
-        $change = self::inParts([new SubtitleSyncPart(3, 4, 1.0, 0), new SubtitleSyncPart(5, 6, 1.0, 200)]);
+        $change = self::inParts([SubtitleSyncPart::range(3, 4, 1.0, 0), SubtitleSyncPart::range(5, 6, 1.0, 200)]);
 
         self::assertSame([1, 2, 7, 8], $change->takenOut(8));
         self::assertSame([1, 2], $change->takenOut(5));
     }
 
+    /**
+     * An ASS file stored by style holds the lines of one stretch of the video scattered among
+     * those of another, so each part lists its own lines, and the parts keep the order of the
+     * stretches they move.
+     */
+    public function testAPartListsLinesScatteredThroughTheFile(): void
+    {
+        $change = self::inParts([
+            new SubtitleSyncPart([1, 2, 5, 6], 1.0, 1000),
+            new SubtitleSyncPart([3, 7, 8], 1.0, -4000, true),
+        ]);
+
+        self::assertSame(3000, $change->timeOf(2000, 5));
+        self::assertSame(-2000, $change->timeOf(2000, 3));
+        self::assertSame(-2000, $change->timeOf(2000, 12));
+        self::assertSame([4], $change->takenOut(12));
+        self::assertSame([0, 0, 1, null, 0, 0, 1, 1], array_map($change->partIndexOf(...), range(1, 8)));
+    }
+
     /** One part over every line with no move is no change, and one that leaves a line out is one. */
     public function testOnePartOverEveryLineWithNoMoveIsNoChange(): void
     {
-        self::assertTrue(self::inParts([new SubtitleSyncPart(1, null, 1.0, 0)])->isNoChange());
-        self::assertFalse(self::inParts([new SubtitleSyncPart(2, null, 1.0, 0)])->isNoChange());
-        self::assertFalse(self::inParts([new SubtitleSyncPart(1, 9, 1.0, 0)])->isNoChange());
-        self::assertFalse(self::inParts([new SubtitleSyncPart(1, 9, 1.0, 0), new SubtitleSyncPart(10, null, 1.0, 0)])->isNoChange());
+        self::assertTrue(self::inParts([SubtitleSyncPart::range(1, null, 1.0, 0)])->isNoChange());
+        self::assertFalse(self::inParts([SubtitleSyncPart::range(2, null, 1.0, 0)])->isNoChange());
+        self::assertFalse(self::inParts([SubtitleSyncPart::range(1, 9, 1.0, 0)])->isNoChange());
+        self::assertFalse(self::inParts([SubtitleSyncPart::range(1, 9, 1.0, 0), SubtitleSyncPart::range(10, null, 1.0, 0)])->isNoChange());
     }
 
     /**
      * @param list<SubtitleSyncPart> $parts
      */
     #[DataProvider('refusedParts')]
-    public function testPartsThatOverlapRunOutOfOrderOrLeaveTheirRangeAreRefused(array $parts, string $reason): void
+    public function testPartsThatShareALineListNoneOrRunOutOfOrderAreRefused(array $parts, string $reason): void
     {
         $result = SubtitleSyncChange::inParts($parts);
 
@@ -128,23 +147,24 @@ final class SubtitleSyncChangeTest extends TestCase
     public static function refusedParts(): iterable
     {
         yield 'no part' => [[], 'A change in parts needs at least one part.'];
-        yield 'line zero' => [[new SubtitleSyncPart(0, 5, 1.0, 0)], 'Part 1 starts at line 0, and lines are numbered from 1.'];
-        yield 'ends before it starts' => [[new SubtitleSyncPart(9, 5, 1.0, 0)], 'Part 1 ends at line 5, before its first line, 9.'];
+        yield 'line zero' => [[SubtitleSyncPart::range(0, 5, 1.0, 0)], 'Part 1 starts at line 0, and lines are numbered from 1.'];
+        yield 'no line' => [[new SubtitleSyncPart([], 1.0, 0)], 'Part 1 lists no line.'];
+        yield 'out of the order of the file' => [[new SubtitleSyncPart([4, 9, 7], 1.0, 0)], 'Part 1 lists its lines out of the order of the file.'];
         yield 'overlap' => [
-            [new SubtitleSyncPart(1, 10, 1.0, 0), new SubtitleSyncPart(10, 20, 1.0, 0)],
-            'Part 2 starts at line 10, which part 1 already covers.',
+            [SubtitleSyncPart::range(1, 10, 1.0, 0), SubtitleSyncPart::range(10, 20, 1.0, 0)],
+            'Line 10 is in part 1 and in part 2.',
         ];
-        yield 'out of order' => [
-            [new SubtitleSyncPart(20, 30, 1.0, 0), new SubtitleSyncPart(1, 10, 1.0, 0)],
-            'Part 2 starts at line 1, before part 1 starts at line 20, so the parts are out of order.',
+        yield 'two parts through the end' => [
+            [SubtitleSyncPart::range(1, null, 1.0, 0), SubtitleSyncPart::range(30, null, 1.0, 0)],
+            'Parts 1 and 2 both run through the end of the file, so only one may.',
         ];
-        yield 'open part before another' => [
-            [new SubtitleSyncPart(1, null, 1.0, 0), new SubtitleSyncPart(30, 40, 1.0, 0)],
-            'Part 1 runs to the last line, so only the last part may.',
+        yield 'a part through the end before another' => [
+            [SubtitleSyncPart::range(1, null, 1.0, 0), SubtitleSyncPart::range(30, 40, 1.0, 0)],
+            "Part 1 runs through the end of the file, which another part's line 40 is in.",
         ];
-        yield 'offset' => [[new SubtitleSyncPart(1, 5, 1.0, -36_000_001)], 'The offset of part 1 is more than ten hours.'];
+        yield 'offset' => [[SubtitleSyncPart::range(1, 5, 1.0, -36_000_001)], 'The offset of part 1 is more than ten hours.'];
         yield 'factor' => [
-            [new SubtitleSyncPart(1, 5, 1.0, 0), new SubtitleSyncPart(6, 9, 2.5, 0)],
+            [SubtitleSyncPart::range(1, 5, 1.0, 0), SubtitleSyncPart::range(6, 9, 2.5, 0)],
             'The speed factor of part 2 is outside 0.5 to 2.',
         ];
     }
@@ -153,14 +173,14 @@ final class SubtitleSyncChangeTest extends TestCase
     {
         self::assertSame(
             'In 3 parts, from earlier by 480 s to later by 0.1 s',
-            self::inParts([new SubtitleSyncPart(1, 9, 1.0, 100), new SubtitleSyncPart(10, 20, 1.0, -480_000), new SubtitleSyncPart(22, null, 1.0, -2_000)])->describe(),
+            self::inParts([SubtitleSyncPart::range(1, 9, 1.0, 100), SubtitleSyncPart::range(10, 20, 1.0, -480_000), SubtitleSyncPart::range(22, null, 1.0, -2_000)])->describe(),
         );
         self::assertSame(
             'In 2 parts, later by 1 s, with a speed change',
-            self::inParts([new SubtitleSyncPart(1, 9, 1.001, 1000), new SubtitleSyncPart(10, null, 1.0, 1000)])->describe(),
+            self::inParts([SubtitleSyncPart::range(1, 9, 1.001, 1000), SubtitleSyncPart::range(10, null, 1.0, 1000)])->describe(),
         );
-        self::assertSame('In 1 part, later by 2 s', self::inParts([new SubtitleSyncPart(4, null, 1.0, 2000)])->describe());
-        self::assertSame('Later by 2 s', self::inParts([new SubtitleSyncPart(1, null, 1.0, 2000)])->describe());
+        self::assertSame('In 1 part, later by 2 s', self::inParts([SubtitleSyncPart::range(4, null, 1.0, 2000)])->describe());
+        self::assertSame('Later by 2 s', self::inParts([SubtitleSyncPart::range(1, null, 1.0, 2000)])->describe());
     }
 
     /** @param list<SubtitleSyncPart> $parts */

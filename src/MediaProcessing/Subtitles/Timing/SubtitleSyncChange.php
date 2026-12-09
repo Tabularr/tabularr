@@ -8,7 +8,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 
 /**
- * A timing change of a subtitle as a list of parts, each a range of its lines whose times are
+ * A timing change of a subtitle as a list of parts, each a list of its lines whose times are
  * multiplied by the part's factor and then moved by its offset. A line that no part covers is
  * taken out.
  *
@@ -33,8 +33,8 @@ final readonly class SubtitleSyncChange
     public const float MAX_FACTOR = 2.0;
 
     /**
-     * @param non-empty-list<SubtitleSyncPart> $parts In the order of their lines, none
-     *        overlapping another.
+     * @param non-empty-list<SubtitleSyncPart> $parts In the order of the stretches of the video
+     *        they move, with no line in two parts.
      * @param SubtitleSpeed $speed The speed Basic Sync chose, which names the factor of a change
      *        of one part in its description.
      * @param int|null $untilMs Where a cut ends the subtitle, in its own time before the change,
@@ -67,13 +67,16 @@ final readonly class SubtitleSyncChange
             return Result::invalidArgumentFailure('The custom speed factor is outside 0.5 to 2.');
         }
 
-        return Result::successWithObject(new self([new SubtitleSyncPart(1, null, $factor, $offset)], $chosen));
+        return Result::successWithObject(new self([SubtitleSyncPart::everyLine($factor, $offset)], $chosen));
     }
 
     /**
-     * The change these parts describe, or why they describe none: the parts must run in the order
-     * of their lines with none overlapping another, only the last may run to the last line, and
-     * each keeps its offset within ten hours and its factor within 0.5 to 2.
+     * The change these parts describe, or why they describe none: each part lists at least one
+     * line, its lines run in the order of the file from line 1 on, no line is in two parts, only
+     * one part may run through the end of the file and then after every line another part lists,
+     * and each keeps its offset within ten hours and its factor within 0.5 to 2. The parts keep
+     * the order they are given in, which is the order of the stretches of the video they move,
+     * because {@see SubtitleRetimer} ends a line of one part where a later part's first line starts.
      *
      * @param list<SubtitleSyncPart> $parts
      * @return Result<self>
@@ -83,34 +86,52 @@ final readonly class SubtitleSyncChange
         if ($parts === []) {
             return Result::invalidArgumentFailure('A change in parts needs at least one part.');
         }
-        $previous = null;
+        $owner = [];
+        $throughEnd = null;
+        $lastListed = 0;
         foreach ($parts as $index => $part) {
             $number = $index + 1;
             $refusal = match (true) {
-                $part->firstLine < 1 => sprintf('Part %d starts at line %d, and lines are numbered from 1.', $number, $part->firstLine),
-                $part->lastLine !== null && $part->lastLine < $part->firstLine
-                    => sprintf('Part %d ends at line %d, before its first line, %d.', $number, $part->lastLine, $part->firstLine),
-                $previous !== null && $previous->lastLine === null => sprintf('Part %d runs to the last line, so only the last part may.', $number - 1),
-                $previous !== null && $part->firstLine < $previous->firstLine => sprintf(
-                    'Part %d starts at line %d, before part %d starts at line %d, so the parts are out of order.',
-                    $number,
-                    $part->firstLine,
-                    $number - 1,
-                    $previous->firstLine,
-                ),
-                $previous !== null && $part->firstLine <= (int) $previous->lastLine
-                    => sprintf('Part %d starts at line %d, which part %d already covers.', $number, $part->firstLine, $number - 1),
+                $part->lines === [] => sprintf('Part %d lists no line.', $number),
+                $part->lines[0] < 1 => sprintf('Part %d starts at line %d, and lines are numbered from 1.', $number, $part->lines[0]),
+                !self::ascending($part->lines) => sprintf('Part %d lists its lines out of the order of the file.', $number),
+                $part->throughEnd && $throughEnd !== null => sprintf('Parts %d and %d both run through the end of the file, so only one may.', $throughEnd, $number),
                 abs($part->offsetMs) > self::MAX_OFFSET_MS => sprintf('The offset of part %d is more than ten hours.', $number),
                 !self::factorFits($part->factor) => sprintf('The speed factor of part %d is outside 0.5 to 2.', $number),
                 default => null,
             };
+            if ($refusal === null) {
+                foreach ($part->lines as $line) {
+                    if (isset($owner[$line])) {
+                        $refusal = sprintf('Line %d is in part %d and in part %d.', $line, $owner[$line], $number);
+                        break;
+                    }
+                    $owner[$line] = $number;
+                }
+            }
             if ($refusal !== null) {
                 return Result::invalidArgumentFailure($refusal);
             }
-            $previous = $part;
+            $throughEnd = $part->throughEnd ? $number : $throughEnd;
+            $lastListed = max($lastListed, $part->lines[count($part->lines) - 1]);
+        }
+        if ($throughEnd !== null && $parts[$throughEnd - 1]->lines[count($parts[$throughEnd - 1]->lines) - 1] < $lastListed) {
+            return Result::invalidArgumentFailure(sprintf("Part %d runs through the end of the file, which another part's line %d is in.", $throughEnd, $lastListed));
         }
 
         return Result::successWithObject(new self(array_values($parts), SubtitleSpeed::Custom));
+    }
+
+    /** @param list<int> $lines */
+    private static function ascending(array $lines): bool
+    {
+        for ($i = 1, $count = count($lines); $i < $count; $i++) {
+            if ($lines[$i] <= $lines[$i - 1]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -121,7 +142,7 @@ final readonly class SubtitleSyncChange
      */
     public static function window(int $fromMs, ?int $untilMs): self
     {
-        return new self([new SubtitleSyncPart(1, null, 1.0, -$fromMs)], SubtitleSpeed::None, $untilMs);
+        return new self([SubtitleSyncPart::everyLine(1.0, -$fromMs)], SubtitleSpeed::None, $untilMs);
     }
 
     /** Whether every time stays where it is and no line is taken out. */
@@ -158,25 +179,17 @@ final readonly class SubtitleSyncChange
 
     /**
      * The numbers of the lines the change takes out of a subtitle of `$lineCount` lines, in
-     * order: those before the first part, between two parts, and after the last part.
+     * order: every line no part covers.
      *
      * @return list<int>
      */
     public function takenOut(int $lineCount): array
     {
         $out = [];
-        $next = 1;
-        foreach ($this->parts as $part) {
-            for ($line = $next; $line < $part->firstLine && $line <= $lineCount; $line++) {
+        for ($line = 1; $line <= $lineCount; $line++) {
+            if ($this->partIndexOf($line) === null) {
                 $out[] = $line;
             }
-            if ($part->lastLine === null) {
-                return $out;
-            }
-            $next = $part->lastLine + 1;
-        }
-        for ($line = $next; $line <= $lineCount; $line++) {
-            $out[] = $line;
         }
 
         return $out;
@@ -244,10 +257,10 @@ final readonly class SubtitleSyncChange
         return implode(', ', $words);
     }
 
-    /** Whether the change has one part, from the first line to the last, so it moves every line alike. */
+    /** Whether the change has one part, from the first line through the end, so it moves every line alike. */
     public function coversEveryLine(): bool
     {
-        return count($this->parts) === 1 && $this->parts[0]->firstLine === 1 && $this->parts[0]->lastLine === null;
+        return count($this->parts) === 1 && $this->parts[0]->coversEveryLine();
     }
 
     /** One part's move and speed in words, or null when it moves nothing. */

@@ -94,9 +94,9 @@ final class PgsCutterTest extends TestCase
             . self::set(20_000, self::EPOCH_START, 1, decodeMs: 19_900) . self::set(21_000, self::NORMAL, 0);
 
         $retimed = $this->retime($file, [
-            new SubtitleSyncPart(1, 1, 1.0, 1_000),
-            new SubtitleSyncPart(3, 3, 1.0, -7_500),
-            new SubtitleSyncPart(4, null, 1.0, -10_000),
+            SubtitleSyncPart::range(1, 1, 1.0, 1_000),
+            SubtitleSyncPart::range(3, 3, 1.0, -7_500),
+            SubtitleSyncPart::range(4, null, 1.0, -10_000),
         ]);
 
         self::assertSame(
@@ -114,7 +114,7 @@ final class PgsCutterTest extends TestCase
 
         self::assertSame(
             self::set(24_000, self::EPOCH_START, 1) . self::set(48_000, self::NORMAL, 0),
-            $this->retime($file, [new SubtitleSyncPart(1, null, 0.96, 0)]),
+            $this->retime($file, [SubtitleSyncPart::range(1, null, 0.96, 0)]),
         );
     }
 
@@ -125,7 +125,7 @@ final class PgsCutterTest extends TestCase
     public function testTakingOutAPictureALaterSetLeansOnIsRefused(): void
     {
         $file = self::set(1_000, self::EPOCH_START, 1) . self::set(2_000, self::NORMAL, 0) . self::set(3_000, self::NORMAL, 1);
-        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart(2, null, 1.0, 0)])->getValue();
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(2, null, 1.0, 0)])->getValue();
 
         $result = (new PgsCutter())->retime($file, $change);
 
@@ -137,7 +137,7 @@ final class PgsCutterTest extends TestCase
     public function testPartsThatPutAPictureBeforeThePictureBeforeItAreRefused(): void
     {
         $file = self::set(5_000, self::EPOCH_START, 1) . self::set(6_000, self::NORMAL, 0) . self::set(7_000, self::EPOCH_START, 1);
-        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart(1, 1, 1.0, 0), new SubtitleSyncPart(2, null, 1.0, -3_000)])->getValue();
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3_000)])->getValue();
 
         $result = (new PgsCutter())->retime($file, $change);
 

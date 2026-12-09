@@ -115,9 +115,9 @@ final class VobSubCutterTest extends TestCase
             . "timestamp: 00:00:19:500, filepos: 000002000\r\n";
 
         $retimed = $this->retime($idx, $sub, [
-            new SubtitleSyncPart(1, 1, 1.0, 1_000),
-            new SubtitleSyncPart(3, 3, 1.0, -6_000),
-            new SubtitleSyncPart(5, null, 2.0, -30_000),
+            SubtitleSyncPart::range(1, 1, 1.0, 1_000),
+            SubtitleSyncPart::range(3, 3, 1.0, -6_000),
+            SubtitleSyncPart::range(5, null, 2.0, -30_000),
         ]);
 
         self::assertSame([
@@ -136,7 +136,7 @@ final class VobSubCutterTest extends TestCase
 
         self::assertSame(
             ["id: en, index: 0\ntimestamp: 00:00:00:000, filepos: 000000000\n", substr($sub, 0x800)],
-            $this->retime($idx, $sub, [new SubtitleSyncPart(1, null, 1.0, -4_500)]),
+            $this->retime($idx, $sub, [SubtitleSyncPart::range(1, null, 1.0, -4_500)]),
         );
     }
 
@@ -145,7 +145,7 @@ final class VobSubCutterTest extends TestCase
     {
         $sub = self::picture(0x20, 2_000) . self::picture(0x21, 2_000);
         $idx = "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\nid: fr, index: 1\ntimestamp: 00:00:01:000, filepos: 000000800\n";
-        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart(1, 1, 1.0, 0), new SubtitleSyncPart(2, null, 1.0, 500)])->getValue();
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, 500)])->getValue();
 
         $result = (new VobSubCutter())->retime($idx, $sub, $change);
 
@@ -153,7 +153,7 @@ final class VobSubCutterTest extends TestCase
         self::assertSame('The index holds pictures in 2 languages, and a change in parts numbers the pictures of one.', $result->getMessage());
         self::assertSame(
             ["id: en, index: 0\ntimestamp: 00:00:01:500, filepos: 000000000\nid: fr, index: 1\ntimestamp: 00:00:01:500, filepos: 000000800\n", $sub],
-            $this->retime($idx, $sub, [new SubtitleSyncPart(1, null, 1.0, 500)]),
+            $this->retime($idx, $sub, [SubtitleSyncPart::range(1, null, 1.0, 500)]),
         );
     }
 
@@ -162,7 +162,7 @@ final class VobSubCutterTest extends TestCase
     {
         $sub = self::picture(0x20, 1_000) . self::picture(0x20, 1_000);
         $idx = "id: en, index: 0\ntimestamp: 00:00:05:000, filepos: 000000000\ntimestamp: 00:00:07:000, filepos: 000000800\n";
-        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart(1, 1, 1.0, 0), new SubtitleSyncPart(2, null, 1.0, -3_000)])->getValue();
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3_000)])->getValue();
 
         $result = (new VobSubCutter())->retime($idx, $sub, $change);
 

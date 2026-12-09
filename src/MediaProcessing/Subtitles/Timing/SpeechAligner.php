@@ -22,7 +22,10 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * piece is searched again on its own lines, set to the hundredth of a second with the fine
  * signal, and given a drift of its own when one fits. The answer is refused whenever a piece's
  * best shift does not beat the best shift at least two seconds away by a clear ratio, which is
- * higher for a piece whose shift stands apart from the shifts of its neighbors.
+ * higher for a piece whose shift stands apart from the shifts of its neighbors. A subtitle that
+ * is already in sync is never moved: an answer of one piece within a few tenths of a second of
+ * no change is no change, and a subtitle the search would refuse is left as it is when the
+ * whole file's best shift is no change.
  *
  * The method, each threshold, and the measurements behind them are the private design of
  * Subtitle Sync to Speech. A two-hour film of 1,600 lines takes about two seconds and under
@@ -95,14 +98,43 @@ final class SpeechAligner
      */
     public const float MAX_DISC_COVERAGE = 1.25;
 
+    /**
+     * How near no change an answer of one piece at no speed change is left as no change, and how
+     * near no change the whole file's best shift must be for a subtitle the search would refuse
+     * to be left as it is, because a subtitle that is already right is never moved and often has
+     * too little speech to be sure of.
+     */
+    public const int UNCHANGED_MS = 300;
+
+    /** The ratio the whole file's best shift needs to leave a subtitle as it is. */
+    public const float UNCHANGED_RATIO = 1.2;
+
     /** How far the fine step moves a piece from its coarse shift either way. */
     public const int FINE_WINDOW_MS = 1_500;
 
     /** The part of each line's start the fine step scores, because a line appears when its speech starts and lingers after it ends. */
     public const int FINE_SPAN_MS = 1_000;
 
-    /** The length of the stretches whose own shifts a drift is fitted through. */
+    /** The longest stretch whose own shift a drift is fitted through. */
     public const int DRIFT_STRETCH_MS = 300_000;
+
+    /** The shortest stretch whose own shift a drift is fitted through, which a short episode's are. */
+    public const int MIN_DRIFT_STRETCH_MS = 120_000;
+
+    /** The fewest lines a stretch needs to count in a drift's fit. */
+    public const int MIN_DRIFT_STRETCH_LINES = 15;
+
+    /** The least a piece's drift moves its last stretch from its first, below which no drift is kept. */
+    public const int MIN_DRIFT_MS = 400;
+
+    /** How near the fitted drift three quarters of a piece's stretches must lie. */
+    public const int DRIFT_FIT_MS = 400;
+
+    /**
+     * The share by which a drift must raise a piece's fine score, and a third of it the whole
+     * file's coarse score, because a chance slope raises a score a little too.
+     */
+    public const float DRIFT_GAIN = 0.03;
 
     /** The cost, in the units of the coarse signal summed under a line, of moving from one shift to another between two lines. */
     public const float SWITCH_COST = 300.0;
@@ -143,24 +175,27 @@ final class SpeechAligner
      */
     private const string DRAWING = '/^\s*m\s+-?[\d.]+\s+-?[\d.]+(?:\s+(?:[mnlbspc]|-?[\d.]+))*\s*$/i';
 
-    /** The film rate of NTSC video, 24000/1001 frames a second. */
-    private const float NTSC_FILM = 24000 / 1001;
+    /**
+     * An ASS override that places, moves, or clips an event, draws, or times karaoke, which marks
+     * a sign or a song's effect rather than a spoken line.
+     */
+    private const string EFFECT_TAG = '/\{[^}]*\\\\(?:pos|move|i?clip|p[1-9]|k[fo]?\d|K\d)/';
 
     /**
      * Lines a cue list up with a speech profile.
      *
      * @param string $profile One byte for each hundredth of a second, as {@see SpeechSignals} reads it.
-     * @param float|null $frameRate The video's frame rate, which picks the speeds tried, or null for none.
      */
-    public function align(string $profile, CueList $cues, ?float $frameRate): SpeechAlignment
+    public function align(string $profile, CueList $cues): SpeechAlignment
     {
         $starts = [];
         $ends = [];
         $positions = [];
         foreach ($cues->cues as $position => $cue) {
-            // The commands of an ASS drawing are left as a cue's text when its tags are taken
-            // out, and a subtitle with effects can hold thousands of them.
-            if (DialogueCues::textKey($cue) === '' || preg_match(self::DRAWING, $cue->text) === 1) {
+            // A sign, a karaoke line, or a drawing is no speech, and a subtitle with effects can
+            // hold thousands of them. The commands of a drawing are left as a cue's text when its
+            // tags are taken out, so they are told by their shape too.
+            if (DialogueCues::textKey($cue) === '' || preg_match(self::EFFECT_TAG, $cue->markup) === 1 || preg_match(self::DRAWING, $cue->text) === 1) {
                 continue;
             }
             $starts[] = $cue->startMs;
@@ -169,7 +204,7 @@ final class SpeechAligner
         }
         $lineCount = $cues->count();
         $spoken = count($starts);
-        $speeds = self::speedsFor($frameRate);
+        $speeds = self::speedsFor();
         if ($spoken < self::MIN_SPOKEN_LINES) {
             return SpeechAlignment::refused($lineCount, SpeechRefusal::TooFewLines, $spoken, 0.0, 0.0, self::ONE_PIECE_RATIO, $speeds, 0.0, 0.0, 0, 1.0);
         }
@@ -198,30 +233,24 @@ final class SpeechAligner
     }
 
     /**
-     * The speeds worth trying for a video of this frame rate: no change, and each conversion from
-     * another of 23.976, 24, and 25 frames a second to the video's own rate that changes the
-     * length by more than 1%, because 24 to 23.976 is found as a drift. A video at another rate,
-     * such as the 29.97 of television, or of no known rate tries the PAL conversion both ways,
-     * because a subtitle made for a PAL release meets such a video too, and the 4% it changes the
-     * length by is not mistaken for anything else.
+     * The speeds worth trying: no change, and each conversion between 25 frames a second and
+     * 23.976 or 24, whatever the video's own rate, because a subtitle meets a video of another
+     * release at any rate, as a PAL subtitle meets a 29.97 video made from film. The 1001 ratio
+     * between 23.976 and 24 is no speed tried here, because across a cut its small slope scores
+     * a little better than no change; the steady drift fold finds it from the shifts of many
+     * stretches instead and snaps to it.
      *
      * @return list<SubtitleSpeed>
      */
-    public static function speedsFor(?float $frameRate): array
+    public static function speedsFor(): array
     {
-        $rate = $frameRate === null ? null : match (true) {
-            abs($frameRate - self::NTSC_FILM) < 0.01 => self::NTSC_FILM,
-            abs($frameRate - 24.0) < 0.01 => 24.0,
-            abs($frameRate - 25.0) < 0.01 => 25.0,
-            default => null,
-        };
-
-        return match ($rate) {
-            self::NTSC_FILM => [SubtitleSpeed::None, SubtitleSpeed::PalToFilm],
-            24.0 => [SubtitleSpeed::None, SubtitleSpeed::PalToCinema],
-            25.0 => [SubtitleSpeed::None, SubtitleSpeed::FilmToPal, SubtitleSpeed::CinemaToPal],
-            default => [SubtitleSpeed::None, SubtitleSpeed::PalToFilm, SubtitleSpeed::FilmToPal],
-        };
+        return [
+            SubtitleSpeed::None,
+            SubtitleSpeed::PalToFilm,
+            SubtitleSpeed::FilmToPal,
+            SubtitleSpeed::PalToCinema,
+            SubtitleSpeed::CinemaToPal,
+        ];
     }
 
     /**

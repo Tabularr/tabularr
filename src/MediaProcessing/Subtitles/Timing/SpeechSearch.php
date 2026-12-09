@@ -71,6 +71,12 @@ final readonly class SpeechSearch
             $ratio = $whole['ratio'];
             $required = SpeechAligner::PART_RATIO;
         }
+        if ($refusal !== null && $refusal !== SpeechRefusal::CoversTooLittle && $this->bestIsNoChange($whole)) {
+            $unchanged = new SpeechPiece(0, max(0, $spoken - 1), 0, 1.0, $whole['ratio']);
+            [$parts, $partRatios] = $this->parts([$unchanged], $lineCount);
+
+            return SpeechAlignment::lined($lineCount, $parts, $partRatios, $spoken, $coverage, $whole['ratio'], SpeechAligner::UNCHANGED_RATIO, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
+        }
         if ($refusal !== null) {
             return SpeechAlignment::refused($lineCount, $refusal, $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
@@ -81,9 +87,14 @@ final readonly class SpeechSearch
             $fine = $this->fineShift($piece->first, $piece->last, $piece->factor, $piece->offsetMs, SpeechAligner::FINE_WINDOW_MS);
             $tuned[] = $this->drift($piece->withChange($piece->factor, $fine));
         }
+        if ($this->isNearlyNoChange($tuned)) {
+            $tuned = [new SpeechPiece(0, max(0, $spoken - 1), 0, 1.0, $whole['ratio'])];
+        }
         $kept = $this->trimOutside($tuned, $durationMs);
 
-        return SpeechAlignment::lined($lineCount, $this->parts($kept, $lineCount), $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
+        [$parts, $partRatios] = $this->parts($kept, $lineCount);
+
+        return SpeechAlignment::lined($lineCount, $parts, $partRatios, $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
     }
 
     /**
@@ -114,7 +125,7 @@ final readonly class SpeechSearch
         }
         $factor = self::snapFactor($best['factor'], $best['factor'] * (1 + $slope));
         $drifted = $this->search(0, $last, $factor, -$reach, $reach);
-        if ($drifted['score'] <= $best['score']) {
+        if ($drifted['score'] <= $best['score'] + SpeechAligner::DRIFT_GAIN / 3 * abs($best['score'])) {
             return $best;
         }
 
@@ -732,15 +743,53 @@ final readonly class SpeechSearch
         }
         [$slope, $intercept] = $fit;
         $change = abs($slope) * ($points[count($points) - 1][0] - $points[0][0]);
+        $close = 0;
+        foreach ($points as [$x, $y]) {
+            $close += abs($y - ($intercept + $slope * $x)) <= SpeechAligner::DRIFT_FIT_MS ? 1 : 0;
+        }
+        // A drift no stretch shows clearly is a chance slope, and it would move a subtitle that
+        // is right, so it must move the piece's ends apart, fit most stretches, and score better.
+        if ($change < SpeechAligner::MIN_DRIFT_MS || $close < 0.75 * count($points)) {
+            return $piece;
+        }
         $factor = self::snapFactor($piece->factor, $piece->factor * (1 + $slope));
         $offset = $this->fineShift($piece->first, $piece->last, $factor, (int) round($intercept), 1_000);
         $before = $this->fineScore($piece->first, $piece->last, $piece->factor, $piece->offsetMs);
         $after = $this->fineScore($piece->first, $piece->last, $factor, $offset);
-        if ($change < 200 || $after <= $before * 1.01) {
+        if ($after <= $before + SpeechAligner::DRIFT_GAIN * abs($before)) {
             return $piece;
         }
 
         return $piece->withChange($factor, $offset);
+    }
+
+    /**
+     * Whether the whole file's best shift is no change, within {@see SpeechAligner::UNCHANGED_MS}
+     * at no speed change and with at least {@see SpeechAligner::UNCHANGED_RATIO}. Another video's
+     * subtitle lands its best shift that near no change too rarely to be taken for a right one.
+     *
+     * @param array{offsetMs: int, factor: float, ratio: float} $whole
+     */
+    private function bestIsNoChange(array $whole): bool
+    {
+        return $whole['factor'] === 1.0
+            && abs($whole['offsetMs']) <= SpeechAligner::UNCHANGED_MS
+            && $whole['ratio'] >= SpeechAligner::UNCHANGED_RATIO;
+    }
+
+    /**
+     * Whether the answer is one piece at no speed change that moves the lines by at most
+     * {@see SpeechAligner::UNCHANGED_MS}, which is within the error of the speech signal, because
+     * the fine step puts a line on the onset of the speech, and a right subtitle shows a line a
+     * little before it.
+     *
+     * @param non-empty-list<SpeechPiece> $pieces
+     */
+    private function isNearlyNoChange(array $pieces): bool
+    {
+        return count($pieces) === 1
+            && $pieces[0]->factor === 1.0
+            && abs($pieces[0]->offsetMs) <= SpeechAligner::UNCHANGED_MS;
     }
 
     /**
@@ -776,7 +825,7 @@ final readonly class SpeechSearch
      * takes out every line between them too.
      *
      * @param non-empty-list<SpeechPiece> $pieces
-     * @return list<SpeechAlignmentPart>
+     * @return array{list<SubtitleSyncPart>, list<float>} The parts, and each part's ratio.
      */
     private function parts(array $pieces, int $lineCount): array
     {
@@ -811,23 +860,28 @@ final readonly class SpeechSearch
             $owner[$position] = $after === null ? $owner[$previous ?? 0] : (isset($pieceAt[$after]) ? $pieces[$pieceAt[$after]] : null);
         }
 
-        $parts = [];
-        $runStart = null;
-        $runPiece = null;
-        for ($position = 0; $position <= $lineCount; $position++) {
-            $current = $owner[$position] ?? null;
-            if ($runStart !== null && $runPiece !== null && $current !== $runPiece) {
-                $parts[] = new SpeechAlignmentPart($runStart, $position - 1, $runPiece->factor, $runPiece->offsetMs, round($runPiece->ratio, 2));
-                $runStart = null;
-                $runPiece = null;
-            }
-            if ($runStart === null && $current !== null) {
-                $runStart = $position;
-                $runPiece = $current;
+        // Each piece hands over the lines it owns in the order of the file, numbered from 1,
+        // and a piece that owns every line is the one part of the whole file.
+        $lines = [];
+        foreach ($owner as $position => $piece) {
+            if ($piece !== null) {
+                $lines[spl_object_id($piece)][] = $position + 1;
             }
         }
+        $parts = [];
+        $ratios = [];
+        foreach ($pieces as $piece) {
+            $own = $lines[spl_object_id($piece)] ?? [];
+            if ($own === []) {
+                continue;
+            }
+            $parts[] = count($own) === $lineCount
+                ? SubtitleSyncPart::everyLine($piece->factor, $piece->offsetMs)
+                : new SubtitleSyncPart($own, $piece->factor, $piece->offsetMs);
+            $ratios[] = round($piece->ratio, 2);
+        }
 
-        return $parts;
+        return [$parts, $ratios];
     }
 
 
@@ -997,13 +1051,16 @@ final readonly class SpeechSearch
      */
     private function stretches(int $a, int $b): array
     {
+        // A film's stretches are five minutes long, and an episode's a sixth of it down to two
+        // minutes, so a short episode still has the four stretches a drift is fitted through.
+        $length = (int) min(SpeechAligner::DRIFT_STRETCH_MS, max(SpeechAligner::MIN_DRIFT_STRETCH_MS, ($this->starts[$b] - $this->starts[$a]) / 6));
         $stretches = [];
         while ($a <= $b) {
             $end = $a;
-            while ($end + 1 <= $b && $this->starts[$end + 1] - $this->starts[$a] < SpeechAligner::DRIFT_STRETCH_MS) {
+            while ($end + 1 <= $b && $this->starts[$end + 1] - $this->starts[$a] < $length) {
                 $end++;
             }
-            if ($end - $a >= 25) {
+            if ($end - $a >= SpeechAligner::MIN_DRIFT_STRETCH_LINES) {
                 $stretches[] = [$a, $end];
             }
             $a = $end + 1;
