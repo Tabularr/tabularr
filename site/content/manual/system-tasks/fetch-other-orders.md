@@ -76,5 +76,5 @@ When a provider stops answering or asks Tabularr to slow down, the run ends earl
 
 | Moment | The closing line |
 |---|---|
-| A run over a library scanned by an older version | "Tabularr fetched the episode orders of 10,880 series from TMDB and TVDB, in 70,214 requests." |
+| A run over a library scanned by an older version | "Tabularr fetched the episode orders of 10,888 series from TMDB and TVDB, in 48,740 requests." |
 | A second run | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |

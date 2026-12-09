@@ -84,7 +84,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     ?>
     <?= EmptyState::html($emptyTitle, $emptyHint, icon: Icon::ReviewMatches) ?>
 <?php else: ?>
-    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode at the file's season and episode number, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
+    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
     <div class="card card--flush pm-table-card">
         <table class="data-table data-table--inset data-table--fixed pm-wrong-table">
             <colgroup><col class="pm-wrong-col--episode"><col><col class="pm-wrong-col--shows"><col class="pm-wrong-col--act"></colgroup>

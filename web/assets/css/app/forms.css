@@ -45,20 +45,19 @@
     text-transform: none;
 }
 
-/* The text field. `.control` is a text, number or password input, a select or a
-   textarea, and a `.field` draws the same look on the controls inside it without the
+/* The text field. `.control` is a text, number or password input or a textarea, and a `.field` draws the same look on the controls inside it without the
    class.
 
    `.combobox-input` is excluded from the `.field` form: the combobox owns its own field
    chrome, and the `padding` shorthand here out-specifies the component's reserved
-   chevron gutter (`.combobox .combobox-input { padding-right: 34px }`), collapsing it
+   chevron gutter (the padding-right of `.combobox .combobox-input`), collapsing it
    so long values run under the chevron. Same exclusion as shared-builder.css. The
    token field's text and edit inputs are left out for the same reason: the field draws
    the box and the focus ring around its tokens, and the inputs inside it are bare. A
    `.control` inside a `.field` is left out of the `.field` form too, because that form
    is 0,2,1 and would beat `.control--sm`, `.control--mono` and the states. */
 .control,
-.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)) {
+.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), textarea:not(.control)) {
     height: var(--ctl-height);
     padding: 0 var(--ctl-padding-x);
     background: var(--ctl-bg);
@@ -71,13 +70,13 @@
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)) {
+.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), textarea:not(.control)) {
     width: 100%;
     padding-block: var(--ctl-padding-y);
 }
 
 .control:focus:not(.control--bare),
-.field :is(input:not([type="checkbox"], [type="radio"], .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)):focus {
+.field :is(input:not([type="checkbox"], [type="radio"], .token-field-text, .token-field-edit, .control), textarea:not(.control)):focus {
     border-color: var(--ctl-focus-border);
     box-shadow: 0 0 0 2px var(--ctl-focus-ring);
 }
@@ -107,34 +106,9 @@ textarea.control {
 }
 
 .control:disabled,
-.field :is(input, select, textarea):disabled {
+.field :is(input, textarea):disabled {
     opacity: var(--ctl-disabled-opacity);
     cursor: not-allowed;
-}
-
-/* A select draws the chevron the combobox draws, in a cell as wide as the combobox's toggle
-   with the same divider, so a select and a combobox side by side end alike. The browser's own
-   arrow sits a few pixels from the border whatever the padding says, so it is turned off. The
-   chevron is two short diagonal strokes in `--text`, the color of the combobox's chevron, and
-   the text stops 2px before the cell, as the combobox's text does. */
-select.control,
-.field select:not(.control) {
-    --ctl-chevron-cell: 32px;
-
-    appearance: none;
-    padding-right: calc(var(--ctl-chevron-cell) + 2px);
-    background-image:
-        linear-gradient(var(--ctl-border), var(--ctl-border)),
-        linear-gradient(45deg, transparent calc(50% - 0.8px), var(--text) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
-        linear-gradient(-45deg, transparent calc(50% - 0.8px), var(--text) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px));
-    background-position:
-        calc(100% - var(--ctl-chevron-cell)) 0,
-        calc(100% - var(--ctl-chevron-cell) / 2) calc(50% + 1px),
-        calc(100% - var(--ctl-chevron-cell) / 2 + 5px) calc(50% + 1px);
-    background-size: 1px 100%, 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-    text-overflow: ellipsis;
-    cursor: pointer;
 }
 
 /* The small size, for a toolbar, a dense row or a dialog's rule rows. A textarea keeps
@@ -148,14 +122,6 @@ select.control,
     height: var(--ctl-height-sm);
 }
 
-/* The small select takes the small combobox's narrower cell. It restates the padding, because
-   the small size's own padding outranks the select's. */
-select.control.control--sm {
-    --ctl-chevron-cell: 24px;
-
-    padding-right: calc(var(--ctl-chevron-cell) + 2px);
-}
-
 /* A control inside a wrapper that draws the frame, as Edit tracks' language field and its
    picker share one outline. It follows the sizes, so it fills the wrapper at any of them. */
 .control.control--bare:not(textarea) {
@@ -167,14 +133,14 @@ select.control.control--sm {
 
 /* A control sized to its value, as Edit tracks' language code is so the language's name
    reads beside it. A browser without `field-sizing` keeps the width its feature sets. The width
-   outranks a dialog body's, which gives every select and text field the whole width. */
+   outranks a dialog body's, which gives every text field the whole width. */
 .control.control--fit {
     field-sizing: content;
     width: auto;
 }
 
 /* A field is a flex column that stretches each child across it, so a control that fits its
-   value, such as Set Episode Order's Media Server select, keeps its own width there. */
+   value keeps its own width there. */
 .field > .control.control--fit {
     align-self: flex-start;
     max-width: 100%;
@@ -199,8 +165,7 @@ select.control.control--sm {
 
 /* A value with an unsaved edit, such as a changed track title in Edit tracks. The mark
    is a 1px border in `--modified` with the `--modified-bg` tint behind the value.
-   `.btn.is-modified` draws the border alone. It sets the color alone, because the
-   `background` shorthand would also clear the image that draws a select's chevron. */
+   `.btn.is-modified` draws the border alone. */
 .control.is-modified {
     border-color: var(--modified);
     background-color: var(--modified-bg);
@@ -314,7 +279,7 @@ label small {
     max-width: 100%;
 }
 
-.control-affix > :is(input, select, textarea) {
+.control-affix > :is(input, textarea) {
     flex: 1 1 auto;
     min-width: 0;
 }

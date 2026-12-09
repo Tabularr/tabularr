@@ -377,7 +377,7 @@
 
 /* A field fills the cell, so its text reads from the start, and the status line under a path
    field does the same in settings.css. */
-.settings-page .settings-row-value :where(input, textarea, select) {
+.settings-page .settings-row-value :where(input, textarea) {
     text-align: start;
 }
 

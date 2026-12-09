@@ -31,7 +31,7 @@ function declared(name, selector) {
 describe("a control that fits its value", () => {
     it("takes the width of its value over a dialog's full-width fields", () => {
         expect(declared("forms.css", ".control.control--fit")).toEqual({"field-sizing": "content", width: "auto"});
-        expect(declared("modals.css", ".modal-body select")).toEqual({width: "100%"});
+        expect(declared("modals.css", ".modal-body input[type=\"text\"]")).toEqual({width: "100%"});
     });
 
     it("is not stretched across a field's column", () => {
