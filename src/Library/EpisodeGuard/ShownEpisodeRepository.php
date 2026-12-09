@@ -645,8 +645,9 @@ class ShownEpisodeRepository
      * those counts, because the season table of Episode Matching counts the files on disk without them
      * and a server's panel there names the same count, and the specials it shows as another episode
      * are counted apart, because no episode order fixes one. Each episode counts once
-     * for a server that holds the series in two libraries. A series no such server holds is left
-     * out. Episodes' rows read it for the series of one page, through the index on
+     * for a server that holds the series in two libraries. A server that holds only specials of a
+     * series is named with no file counted, because Tabularr read it. A series no such server holds
+     * is left out. Episodes' rows read it for the series of one page, through the index on
      * `media_entry_id`, so it reads only the episodes of those series.
      *
      * @param list<int> $titleIds
@@ -673,7 +674,6 @@ class ShownEpisodeRepository
                JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE ' . $in->sql . '
               GROUP BY me.media_title_id, c.id, c.name, c.type
-             HAVING files > 0 OR specials > 0
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
             $in->bindings + [
                 ':another'   => [in_array(ShownEpisodeKind::Another->value, $counted, true) ? ShownEpisodeKind::Another->value : '', SQLITE3_TEXT],

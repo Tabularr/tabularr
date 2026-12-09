@@ -420,6 +420,25 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * A server that holds only the specials of a series and shows none of them wrong says All right
+     * in its cell, and its sentence says it holds only specials rather than that it shows all 0
+     * files as the right episode.
+     */
+    public function testAServerThatHoldsOnlySpecialsSaysAllRight(): void
+    {
+        $lines = [self::line('Aired', 'aired:', [1 => 30], new EpisodeOrderScore(30, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $shows = new EpisodeServerShows(7, 'Den', 'jellyfin', 0, 0, 0, false, 'Jellyfin');
+        $row = self::row(EpisodeOrderGroup::Fits, [1 => 30], $lines, [$shows], usedBy: [$jellyfin]);
+
+        self::assertSame(
+            [[['values' => ["All\u{a0}right"], 'connection' => '', 'type' => '', 'wrong' => false]]],
+            array_values(array_filter(array_column($row->seasonTable()['rows'], 'displayShows'), static fn(array $cells): bool => array_filter($cells) !== [])),
+        );
+        self::assertSame('holds only specials of this series', $shows->sentence());
+    }
+
+    /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: a server whose order has no row in the table, or whose
      * column the table does not draw because its sync stored no orders, keeps its line in the note,
      * with its link to Set Episode Order, because the table has no cell for it.

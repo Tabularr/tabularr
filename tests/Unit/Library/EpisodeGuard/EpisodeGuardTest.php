@@ -399,6 +399,25 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1]['specials']);
     }
 
+    /**
+     * A server that holds only the specials of a series, and shows none of them wrong, still names
+     * the series with no file counted, because Tabularr read it, so the card says what it shows
+     * rather than Not read yet.
+     */
+    public function testAServerThatHoldsOnlySpecialsShownRightNamesTheSeries(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 5, 'jellyfin', 'tv', 'j105', '{$now}', '{$now}')");
+        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+
+        self::assertSame([0, 0, 0, 0], array_values(array_intersect_key($servers[0], array_flip(['files', 'another', 'unmatched', 'specials']))));
+        self::assertSame('Jellyfin', $servers[0]['name']);
+    }
+
     /** A search keeps and counts the files of the series whose name, year, or folder name holds its text. */
     public function testASearchKeepsTheFilesOfTheSeriesThatHoldItsText(): void
     {
