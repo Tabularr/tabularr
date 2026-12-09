@@ -89,6 +89,27 @@ final class MediaRowEnrichmentRepositoryJsonStyleTest extends TestCase
         self::assertSame([100 => true, 102 => true], $matches);
     }
 
+    /**
+     * A style's condition names its column with the table's own name, as the style query
+     * builders write it, so the query must not rename the table under it.
+     */
+    public function testAConditionThatNamesItsTableStillReadsTheTable(): void
+    {
+        $this->seedTitle(1, 'The Show', '/media/tv/The Show');
+        $this->seedFile(100, 1, '/media/tv/The Show/S01E01.mkv');
+        $this->seedFile(101, 1, '/media/tv/The Show/S01E02.mkv');
+        $this->seedGeneral(100, misc: 'needle');
+        $this->seedGeneral(101, misc: 'clean');
+
+        $matches = $this->successArray($this->repository->fetchJsonBlobStyleMatches(
+            'general',
+            new SqlFragment('"mediainfo_general_tracks"."misc_json" LIKE :v1', [':v1' => ['%needle%', SQLITE3_TEXT]]),
+            [100, 101],
+        ));
+
+        self::assertSame([100 => true], $matches);
+    }
+
     public function testTheIdListIsScopedSoAMatchOutsideThePageIsNotReturned(): void
     {
         $this->seedTitle(1, 'The Show', '/media/tv/The Show');

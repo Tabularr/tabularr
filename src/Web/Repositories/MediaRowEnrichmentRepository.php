@@ -164,9 +164,9 @@ class MediaRowEnrichmentRepository
         /* sql-identifier: a run of named placeholders, one per bound id */
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
             "SELECT DISTINCT media_file_id
-             FROM {$quotedTable} t
+             FROM {$quotedTable}
              WHERE media_file_id IN (" . implode(',', $placeholders) . ")
-               AND ({$condition->sql})" . MediaColumnReferenceCatalog::trackRowCondition($group, 't'),
+               AND ({$condition->sql})" . MediaColumnReferenceCatalog::trackRowCondition($group, (string) $quotedTable),
             $params,
             'fetchJsonBlobStyleMatches ' . $group,
             LogCategory::forClass(self::class),
