@@ -33,9 +33,6 @@ use App\Web\Presenters\ViewEscape;
  * descriptions, so the dialog takes the compact form at the medium width, where the color and icon
  * grids fill most of the control column.
  *
- * `$previewMarkHtml` is built here from escaped values, and `$previewChipHtml` is
- * `TitleTagChip::render()`'s escaped markup.
- *
  * @param TagGroup|null $group the group, or null for a new one
  * @param int $tagCount the tags in the group
  * @param array{name?: string, color?: string, icon?: string, filters?: array<int|string, mixed>} $posted
@@ -79,16 +76,7 @@ $previewCount = $isNew ? count(array_filter($selectedTagIds, static fn(mixed $id
 $previewTagLabel = trim($returnFields['label'] ?? '');
 $previewTagLabel = $previewTagLabel === '' ? 'Example Tag' : $previewTagLabel;
 $previewColor = TitleTag::cssColor($color);
-// The group's mark in the list of groups: its icon in its color, else a square of its color, else the dashed square.
-$previewMarkHtml = $icon !== ''
-    ? '<i class="fa-solid ' . ViewEscape::escape($icon) . ' section-nav-item__icon"'
-        . ($previewColor === null ? '' : ' style="color:' . ViewEscape::escape($previewColor) . '"') . ' aria-hidden="true" data-ttag-editor-preview-mark></i>'
-    : '<span class="ttag-group-dot' . ($previewColor === null ? ' ttag-group-dot--none"' : '" style="--ttag-group-color:' . ViewEscape::escape($previewColor) . '"')
-        . ' aria-hidden="true" data-ttag-editor-preview-mark></span>';
-$previewChipHtml = TitleTagChip::render(array_filter(
-    ['label' => $previewTagLabel, 'color' => $color, 'icon' => $icon],
-    static fn(string $value): bool => $value !== '',
-));
+$previewChip = array_filter(['label' => $previewTagLabel, 'color' => $color, 'icon' => $icon], static fn(string $value): bool => $value !== '');
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
     <div class="modal-content modal-size--md ttag-group-editor" role="dialog" aria-modal="true" aria-labelledby="ttag-group-editor-title">
@@ -148,11 +136,16 @@ $previewChipHtml = TitleTagChip::render(array_filter(
                         <div class="ttag-editor-preview" data-ttag-editor-preview>
                             <div class="ttag-editor-preview-place">
                                 <span class="ttag-editor-preview-where">In the list of groups</span>
-                                <span class="ttag-editor-preview-nav"><span class="section-nav-item ttag-nav-item"><?= $previewMarkHtml ?><span class="ttag-nav-label<?= trim($name) === '' ? ' ttag-editor-preview-unnamed' : '' ?>" data-ttag-editor-preview-name><?= trim($name) === '' ? 'Group Name' : ViewEscape::name($name) ?></span><span class="ttag-nav-count"><?= ViewEscape::escape(CountFormatter::format($previewCount)) ?></span></span></span>
+                                <span class="ttag-editor-preview-nav"><span class="section-nav-item ttag-nav-item"><?php
+                                    // The group's mark as the list draws it: its icon in its color, else a square of its color, else the dashed square.
+                                    if ($icon !== ''): ?><i class="fa-solid <?= ViewEscape::escape($icon) ?> section-nav-item__icon"<?php if ($previewColor !== null): ?> style="color:<?= ViewEscape::escape($previewColor) ?>"<?php endif; ?> aria-hidden="true" data-ttag-editor-preview-mark></i><?php
+                                    elseif ($previewColor !== null): ?><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($previewColor) ?>" aria-hidden="true" data-ttag-editor-preview-mark></span><?php
+                                    else: ?><span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true" data-ttag-editor-preview-mark></span><?php
+                                    endif; ?><span class="ttag-nav-label<?= trim($name) === '' ? ' ttag-editor-preview-unnamed' : '' ?>" data-ttag-editor-preview-name><?= trim($name) === '' ? 'Group Name' : ViewEscape::name($name) ?></span><span class="ttag-nav-count"><?= ViewEscape::escape(CountFormatter::format($previewCount)) ?></span></span></span>
                             </div>
                             <div class="ttag-editor-preview-place">
                                 <span class="ttag-editor-preview-where">On a tag that follows the group</span>
-                                <span class="ttag-editor-preview-tag" data-ttag-editor-preview-chip data-label="<?= ViewEscape::escape($previewTagLabel) ?>"><?= $previewChipHtml ?></span>
+                                <span class="ttag-editor-preview-tag" data-ttag-editor-preview-chip data-label="<?= ViewEscape::escape($previewTagLabel) ?>"><?= TitleTagChip::render($previewChip) ?></span>
                             </div>
                         </div>
                     </div>
