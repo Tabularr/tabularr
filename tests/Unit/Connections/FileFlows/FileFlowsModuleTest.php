@@ -20,7 +20,7 @@ final class FileFlowsModuleTest extends TestCase
     public function testItDeclaresOneEncoderTypeThatNeedsAKey(): void
     {
         self::assertEquals(
-            [new ConnectionTypeDescriptor('fileflows', ConnectionRole::Processing, 'FileFlows', 19200, 'fileflows', null, apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Config', 'API'), '/config/api'))],
+            [new ConnectionTypeDescriptor('fileflows', ConnectionRole::Processing, 'FileFlows', 19200, 'fileflows', null, apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Config', 'API'), '/config/api'), credentialName: 'API token')],
             FileFlowsModule::descriptors(),
         );
         self::assertSame(ApiKeyUse::Required, FileFlowsModule::descriptors()[0]->apiKeyUse);

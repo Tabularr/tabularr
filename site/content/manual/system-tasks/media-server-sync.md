@@ -30,4 +30,4 @@ None of them changes a media file or goes through the folders on disk.
 
 ## How a run ends
 
-If a connection could not be read in full, the run ends with errors, and the closing line says how many servers were affected. A connection that answers as another server than the one its data came from is not read at all, and the closing line says why. A file on the server that matches no file here is counted in that line too. With no connection turned on, the run ends at once as completed.
+If a server did not answer, the run ends with errors, and the closing line names it first, with the address it was asked at and why. A server the connection monitor already found unavailable is not asked, and the closing line says since when and why. If a server answered but could not be read in full, the closing line says how many servers were affected. A connection that answers as another server than the one its data came from is not read at all, and the closing line says why. A file on the server that matches no file here is counted in that line too. With no connection turned on, the run ends at once as completed.

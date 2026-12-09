@@ -6,6 +6,9 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\Config;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
@@ -47,6 +50,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\SyncTitleTagsSystemTask;
 use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
@@ -124,6 +128,9 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         }
     }
 
+    /** @var array<string, ConnectionOutage> the connections the connection monitor holds unavailable, by id */
+    private array $outages = [];
+
     protected function setUp(): void
     {
         $this->clock = new \Tests\Support\Clock\SettableMonotonicClock();
@@ -192,6 +199,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             },
         );
 
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages);
         $this->task = new SyncTitleTagsSystemTask(
             new TitleTagRuleService(
                 new TitleTagRuleRepository($mainDatabase, $logger, $factory, resultHandler: new \App\Core\Utils\ResultHandler($logger), ),
@@ -233,12 +241,13 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
                 new MediaServerTagRepository($mainDatabase, $factory, $logger),
                 $transaction,
                 new \Tests\Support\StubMediaServerPause(),
-            )),
+            ), $reach),
             new TitleTagOutboundDiffer($mainDatabase, $logger, $factory, $owedPushes, $transaction),
             $owedPushes,
             $mercurePublisher,
             $resultHandler,
             deadline: $this->deadline,
+            reach: $reach,
         );
     }
 
@@ -455,6 +464,54 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertStringContainsString('Sonarr stopped: The remote could not be read.', $summary->terminalMessage());
         // The pull still runs over the last copy, which a failed read left as it was.
         self::assertContains('syncInbound', $this->calls);
+    }
+
+    /**
+     * Two connections that do not answer are named together first, with why, rather than one
+     * "stopped" paragraph each that the Tasks row cuts before the second.
+     */
+    public function testConnectionsThatDoNotAnswerAreNamedTogetherFirst(): void
+    {
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'sonarr-4k', 'Sonarr 4K', 'sonarr')");
+        $this->gateway->failSnapshotOnConnectionIds = [1, 2];
+        $this->gateway->snapshotFailure = ConnectionFailure::Refused;
+
+        $result = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Sonarr and Sonarr 4K did not answer, so their tags were not synced. Nothing is accepting connections at localhost:1. Title tag sync completed. 1 title tag change was sent to connected applications.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+        self::assertSame(
+            [['Sonarr did not answer at localhost:1; nothing is accepting connections there.']],
+            $this->rows('SELECT last_error FROM tag_sync_connections WHERE connection_id = 1'),
+        );
+    }
+
+    /** A connection the connection monitor holds unavailable is not read, and the message says since when and why. */
+    public function testAConnectionTheMonitorHoldsUnavailableIsNotRead(): void
+    {
+        $this->outages = ['sonarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at localhost:1; nothing is accepting connections there.')];
+        $this->setUp();
+
+        $result = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame([], $this->gateway->reads);
+        self::assertStringStartsWith(
+            'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its tags were not synced. '
+            . 'Sonarr did not answer at localhost:1; nothing is accepting connections there. Title tag sync completed.',
+            $outcome->terminalMessage(),
+        );
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
     }
 
     public function testARunScopedToOneConnectionReadsPullsAndComparesThatConnectionAlone(): void

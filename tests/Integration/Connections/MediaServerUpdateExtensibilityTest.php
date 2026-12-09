@@ -127,7 +127,7 @@ final class MediaServerUpdateExtensibilityTest extends TestCase
                 ->willReturn([]);
             $trigger = self::createStub(TagSyncTrigger::class);
             $logger = self::createStub(LoggerInterface::class);
-            $task = new MediaServerSyncSystemTask($service, $logger, $trigger, new ResultHandler($logger), new TaskRegistry(), self::createStub(EpisodeMismatchNotifier::class), self::createStub(\App\Tasks\System\ChangedRowsAnnouncer::class));
+            $task = new MediaServerSyncSystemTask($service, $logger, $trigger, new ResultHandler($logger), new TaskRegistry(), self::createStub(EpisodeMismatchNotifier::class), self::createStub(\App\Tasks\System\ChangedRowsAnnouncer::class), self::createStub(\App\Connections\Registry\ConnectionRegistry::class), self::createStub(\App\Connections\Registry\ConnectionReach::class));
 
             $result = $task->execute(
                 new TaskExecutionContext(7, FakeServerModule::SYNC_TASK_KEY, [], [], null),
