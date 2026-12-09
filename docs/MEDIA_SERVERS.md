@@ -441,8 +441,12 @@ request and no walk.
   guest 616 on 2026-11-29 it was given one of two copies of a movie saved again, and a read with
   no user was given both. Only series, seasons, and albums name the administrator for their
   `ChildCount` and `RecursiveItemCount`, which a movie, an episode, or a track does not carry.
-  Jellyfin 10.11.11 listed and counted the same items with or without a user, so its requests
-  name the user. A deletion still shows, because when Emby deleted the one episode of the eight it
+  Jellyfin 10.11.11 listed and counted the same movies and episodes with or without a user, so its
+  requests name the user, but it folds series the same way. On lab guest 1095 on 2026-12-08 it had
+  matched three series folders to one show, so they shared a key, and it listed and fetched only one
+  of the three to the administrator while each folder's episodes named their own series. So the walk
+  of a TV library, on both servers, reads by ID with no user each series its episodes name that the
+  listing left out, and that series' title row lacks only the season and episode counts. A deletion still shows, because when Emby deleted the one episode of the eight it
   showed the user, the count with no user fell by one while the user's count did not move.
 - A TV library whose count check fails is checked show by show in place of a full walk, through
   `JellyfinFamilySyncService::checkEachShow()`. One listing names every show with its
@@ -1308,7 +1312,10 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - The server numbers the episodes from the files and reads each number's episode from the provider the
   library fetches it from, so `ServerShow::$numbersByFile` is true, the show's GUID is the item ID, and the
   planner takes what each file becomes in another order from the episodes Tabularr stores of that order
-  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. Jellyfin keeps a
+  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. A series whose
+  files all fit that provider's Aired order has no stored order of it, because the orders are fetched only
+  for a series that does not fit, so Aired is then listed from the provider's episodes Tabularr holds in
+  Aired, with no request to the provider. Jellyfin keeps a
   watched mark on the file, so `ServerShow::$marksFollowEpisode` is false and `WatchMarkMoves` has nothing to
   carry. Emby keeps it on the episode number, which moved marks to other files on the lab, so it is true
   there and the run saves and puts back watch history as for Plex. Emby's Absolute on files of several
@@ -1462,7 +1469,10 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 - A series whose files fit the order in use, or another order Plex lists, gets none. The stored
   orders and their scores decide, so a listed order the app has not counted gives none either.
 - TheTVDB's Aired order counts as one that fits only for a series that ended. Plex gets no more of
-  TheTVDB's episodes, so the next one of a continuing series would not fit.
+  TheTVDB's episodes, so the next one of a continuing series would not fit. Another order of TheTVDB
+  that Plex lists counts only before `ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY`, December 3, 2026,
+  because from that day on Tabularr sets none of them in Plex, so such a series gets its hints, and the
+  Episode Matching card offers them for the same reason.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger

@@ -1392,13 +1392,14 @@ a.pm-link:hover {
 }
 
 /* A provider's square mark in a column heading, TMDB's and TheTVDB's at one size, large enough
-   that TheTVDB's, which fills only the middle half of its square, can be recognized. The square
-   reaches 4px past the heading's line above and below, into the cell's padding, so it is centered
-   on the heading's text and the row keeps the height its text gives it. */
+   that TheTVDB's, which fills only the middle half of its square, can be recognized. Its margins
+   take back half of what the square exceeds the font size above and below, so it stands one em
+   tall in the line, reaches into the cell's padding, is centered in the cell, and the row keeps the
+   height its text gives it. */
 .pm-details-mark {
     width: 24px;
     height: 24px;
-    margin-block: -4px;
+    margin-block: calc((1em - 24px) / 2);
     vertical-align: middle;
 }
 

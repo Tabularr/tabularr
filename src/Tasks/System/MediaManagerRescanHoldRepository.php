@@ -197,6 +197,32 @@ final class MediaManagerRescanHoldRepository
     }
 
     /**
+     * When the run `$jobId` starts, in seconds since the epoch, from the `not_before` of a run
+     * that waits in the queue for it, or null when the run holds no set time: it is running, it
+     * waits for a free worker only, or it is gone.
+     *
+     * @return Result<int|null>
+     */
+    public function queuedStart(int $jobId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT not_before FROM "main"."jobs" WHERE id = :id AND status = :queued',
+            [
+                ':id'     => [$jobId, SQLITE3_INTEGER],
+                ':queued' => [JobLifecycle::Queued->value, SQLITE3_TEXT],
+            ],
+            'the start of a waiting rescan run',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $start = DbClock::parse(RowCast::string($row->getValue()['not_before'] ?? null));
+
+        return Result::successWithNullableInt($start, 'Waiting rescan run start read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Records that the run `$jobId` was queued, or asked again while it waited, for the titles.
      * It writes nothing for a title that is not held. A run an earlier rescan answered has
      * the rescan to send again.

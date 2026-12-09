@@ -182,7 +182,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/episode-compare-body.php' => [
             // The order, each of a file's lists, and Clear My Choices draw the list again under the dialog's head.
-            ['hx-target=#episode-compare-body', 'innerHTML'],
+            ['id=eo-order-pick', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],

@@ -17,6 +17,7 @@ use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MatchesViewName;
+use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
@@ -25,11 +26,12 @@ use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * One series of Metadata Matches' Episode Matching area. Under its title, on every card, an info
- * callout says why the series stands in its group: that TVDB lists it in a random order where it
- * does, the order that has every file at the same episode number and whether Tabularr and every
- * media server show it, or what keeps the closest order from fitting, each kind of file counted
- * apart, and each media server that shows a file as the wrong episode. A card opens closed, with no
+ * One series of Metadata Matches' Episode Matching area. Under its title an info callout says only
+ * what the season table cannot show: that TVDB lists the series in a random order where it does,
+ * what keeps the closest order from fitting, each kind of file counted apart, why an order could not
+ * be fetched, that the newest episode does not fit, and each media server whose order has no row in
+ * the table and shows a file as the wrong episode. A card with none of these has no callout, because
+ * each media server says what it shows in its own column of the table. A card opens closed, with no
  * row of its season table washed. A click on an order's name opens the card on that order: its row
  * is washed in the accent highlight, and under a heading that names it stands one panel for each
  * place the order has to reach, Tabularr, each media server, .plexmatch Files, the files on disk,
@@ -53,8 +55,9 @@ use App\Web\Presenters\ViewEscape;
  * arrives.
  *
  * Orange marks only a media server that shows files as the wrong episode, and teal everything
- * else that needs a look, as the badges and the marks of the season table do. Such a server's line,
- * in the callout under the title and in its panel, is a button that opens the server's
+ * else that needs a look, as the badges and the marks of the season table do. Such a server's cell
+ * in the season table, its line in the callout where the table has no cell for it, and its panel are
+ * each a button that opens the server's
  * Set Episode Order over the page, on the order the server shows the series in now, with those files
  * marked and what fixes them at its top, so closing it leaves the card, the list, and its scroll as
  * they were.
@@ -85,8 +88,8 @@ $cardLine = $card === null ? null : $row->lines[$card];
 $cardKey = $card === null ? '' : $row->cardOrderOf($card);
 $panels = $card === null ? [] : $row->reaches($card, $cardDates);
 $compared = $cardLine ?? $row->best();
-// Why the series stands in its group, and each media server that shows a file as the wrong episode, whose sentence opens that server's Set Episode Order.
-$reason = $row->reason();
+// What the season table cannot show: why no order fits, why an order could not be fetched, the newest episode, and each media server the table has no cell for, whose sentence opens that server's Set Episode Order.
+$reason = OrderNamedText::joined($row->reason(), $row->noteText());
 $wrongOnServers = $row->wrongOnServers();
 $nextEpisode = $row->nextEpisodeWarning($cardDates);
 // A button that changes the series: htmx disables it and marks the card busy until the answer arrives.
@@ -161,9 +164,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     $seasonCardOrders = $cardOrders;
     require __DIR__ . '/review-matches-seasons.php';
     ?>
-    <?php if ($row->note() !== ''): ?>
-        <?= InlineStatus::markupHtml($row->noteText()->namedHtml(), StatusTone::Neutral, small: true) ?>
-    <?php endif; ?>
     <?php if ($nextEpisode !== ''): ?>
         <div class="pm-next-episode">
             <?= InlineStatus::html($nextEpisode, StatusTone::Warning, small: true) ?>

@@ -107,6 +107,17 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
+     * EPISODE-MATCHING-DIALOG-ROWS 3: the dialog's root names the server's type, which every
+     * sentence of its script that names a server reads.
+     */
+    public function testTheDialogsRootNamesTheServerForItsScript(): void
+    {
+        $html = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/set-episode-order/dialog.php');
+
+        self::assertStringContainsString('data-set-order-server="<?= ViewEscape::escape($serverType) ?>"', $html);
+    }
+
+    /**
      * Review at the end of a row opens the series' page in place of the list, so the row carries no
      * hidden row of episodes. What step two shows of the series rides along in a template, and the
      * name of its new order breaks only before its parenthesis.

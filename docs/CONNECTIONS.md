@@ -85,6 +85,7 @@ in it, so static code, views, and SQL helpers may read it.
 | `detailsSource` | No | Where a media manager's own details come from, as the key a title's stored metadata sources name it by. The detail band's Metadata line names it beside the manager, as [METADATA_SOURCES.md](METADATA_SOURCES.md#the-sources-a-titles-details-came-from) describes. Defaults to `null`. Sonarr declares `thetvdb`, Radarr `themoviedb`, and Lidarr `musicbrainz`. |
 | `followsKinds` | No | The `MediaKind` cases of the media managers a subtitle manager follows, one connection of each, which the dialog offers a choice for and config.json keeps in the connection's `follows`. Defaults to `[]`. Bazarr declares `Series` and `Movie`. [SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#the-sonarr-and-the-radarr-a-connection-follows) has the rules. |
 | `tagNoun` | No | The singular word the connection's app uses for a tag. Defaults to `tag`. |
+| `rematchControl` | No | The name of a media server's own control that matches a series or a movie to its record again, which the Episode Matching area of Metadata Matches names where no episode order fixes a file. Defaults to `Identify`, as Jellyfin and Emby name it. Plex declares `Fix Match`. |
 | `scanUnit` | No | The plural noun the scan counts this type's phase in. Defaults to `titles`. |
 | `scanWeights` | No | A `ConnectionScanWeights` with the phase's share of the progress bar per scan shape and its measured costs, which size the bar of a scan that walks the files in time. Each weight defaults to `SettingsRegistry::SCAN_PHASE_DEFAULT_WEIGHT`. `heldAlbumMicroseconds` is a media manager's or media server's cost per held album, `owedReadMicroseconds` a media manager's cost per title its owed read pass reads in wave 2, which defaults to `SettingsRegistry::SCAN_OWED_READ_DEFAULT_COST_MICROSECONDS`, `titleMicroseconds` a metadata provider's cost per title it owes and fetches that is not a series, which defaults to `SettingsRegistry::SCAN_PROVIDER_TITLE_DEFAULT_COST_MICROSECONDS`, `seriesTitleMicroseconds` its cost per series, which defaults to `SettingsRegistry::SCAN_PROVIDER_SERIES_TITLE_DEFAULT_COST_MICROSECONDS`, and `forcedTitleMicroseconds` a media manager's cost per title of its kind in Scan & Update's forced pass, which defaults to `SettingsRegistry::SCAN_FORCED_TITLE_DEFAULT_COST_MICROSECONDS`. `recheckRequestsPerTitle` and `recheckRequestsPerSeries` are the requests a metadata provider sends for each title that is not a series and for each series when Deep Scan & Update asks it about every title, which the rate limiter's requests a second turn into time. A title the provider holds and does not owe costs `SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS`. A Lidarr connection that measured its own pace on an earlier pass prices its new albums and its owed reads at that pace rather than at these costs, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says. |
 | `tableAlias` | No | A media server's SQL alias stem in the media table. Defaults to the type. |
@@ -154,10 +155,12 @@ title the server holds while listing none of its changed files, and the one a la
 for a title the server does not hold at all where a scan would have asked about it, which
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) describes.
 
-Every media server connection gets follow-up reads, which read a changed title again up to six
-times over about two hours, then after each of the library's next two scans. Neither the dialog
-nor config.json has a control for them, and a media server's Scan Requests help says what they
-do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
+Every media server connection gets follow-up reads. Finish Media Server Reads reads a changed
+title again three times, 1, 5, and 15 minutes after the scan, as
+`SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS` sets, and after that Get Recent Changes
+from Managers and Servers reads the file once the server's change feed names it, and so does each
+of the library's next two scans. Neither the dialog nor config.json has a control for them, and a
+media server's Scan Requests help says what they do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
 waits on the library's next scan from the start. Unknown folder monitoring permits a timed row.
 
 Media manager connections use the same choices and default to All Changes. This app's

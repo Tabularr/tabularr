@@ -295,8 +295,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1],
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0],
         ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, and series 2 no server holds.');
         self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
 
@@ -322,6 +322,29 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 2, 'plex', '8', 'p105', '{$now}', '{$now}')");
 
         self::assertSame(3, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['files']);
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 6: the specials a server shows as the wrong episode are counted
+     * apart from its files, so a card can say that no order fixes them, and a server whose only wrong
+     * files are specials still names the series. A hidden one is left out.
+     */
+    public function testAServerCountsTheSpecialsItShowsWrongApart(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}'), (106, 10, 1, 2, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
+            (105, 2, 'plex', '8', 'p105', 'another', '{$now}', '{$now}'),
+            (106, 2, 'plex', '8', 'p106', 'another', '{$now}', '{$now}'),
+            (105, 5, 'jellyfin', 'tv', 'j105', 'another', '{$now}', '{$now}')");
+        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+
+        self::assertSame(['Jellyfin' => [0, 0, 1], 'Plex' => [3, 1, 2]], array_column(array_map(static fn(array $one): array => [$one['name'], [$one['files'], $one['another'], $one['specials']]], $servers), 1, 0));
+        $this->exec("UPDATE mediaserver_entries SET shown_episode_hidden_at = '{$now}' WHERE remote_id = 'p106'");
+        self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1]['specials']);
     }
 
     /** A search keeps and counts the files of the series whose name, year, or folder name holds its text. */

@@ -26,13 +26,14 @@ use Tests\Support\Web\ControllerDatabaseTest;
 final class ScheduledSystemTaskValidationTest extends ControllerDatabaseTest
 {
     /**
-     * One media server is connected, because Save Watch History asks for one, and a missing
-     * connection is something a person adds rather than a dialog a schedule cannot answer.
+     * One media server and TMDB are connected, because Save Watch History asks for a media server
+     * and Fetch Other Orders for TMDB or TVDB, and a missing connection is something a person adds
+     * rather than a dialog a schedule cannot answer.
      */
     #[\Override]
     protected function definitionOverrides(): array
     {
-        return [\App\Connections\Registry\ConnectionRegistry::class => \Tests\Support\StubConnectionRegistry::withTypes('plex')];
+        return [\App\Connections\Registry\ConnectionRegistry::class => \Tests\Support\StubConnectionRegistry::withTypes('plex', 'themoviedb')];
     }
 
     public function testEverySystemTaskAScheduleMayRunPassesValidationWithNoTargetAndWithOneLibrary(): void
@@ -59,7 +60,7 @@ final class ScheduledSystemTaskValidationTest extends ControllerDatabaseTest
 
         self::assertSame([], $refused);
         self::assertContains('Read Detailed MediaInfo', $checked);
-        self::assertCount(28, $checked, 'Every system task that answers Yes is checked: ' . implode(', ', $checked));
+        self::assertCount(29, $checked, 'Every system task that answers Yes is checked: ' . implode(', ', $checked));
     }
 
     public function testCleanUpAfterMediaManagerUpgradesCannotRunWithoutTheUpgradeAWebhookReports(): void

@@ -98,6 +98,18 @@ final class MediaManagerRescanLauncher implements MediaManagerRescanRequest
     }
 
     /**
+     * Seconds until the run `$jobId` looks again, from its set start in the queue, or null when
+     * the run holds no set time, such as one running now. A start already past answers 0.
+     */
+    public function startsIn(int $jobId, ?int $now = null): ?int
+    {
+        $start = $this->holds->queuedStart($jobId)->log($this->resultHandler, __METHOD__);
+        $at = $start->isSuccess() ? $start->getValue() : null;
+
+        return $at === null ? null : max(0, $at - ($now ?? time()));
+    }
+
+    /**
      * The titles no run waits for already. A title a run waits for joins it, and the log says
      * which run that is. The run that asks is left out, because a run that hands its waiting
      * titles on is about to end and must not join itself.

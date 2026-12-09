@@ -3265,6 +3265,14 @@ merge. [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) is the role's contract bey
   language or country, or before that was recorded. A plain scan covers the titles it found or
   changed, so a changed setting never turns one into a refetch of the library. The next daily refresh
   or Scan & Update fetches the rest, whichever runs first.
+- A new series gets every episode order TMDB and TheTVDB offer for it from the pass that finds it,
+  whether or not its files fit Aired, and the pass asks only for the orders Tabularr does not hold.
+  A later pass asks again only for a series the provider's change feed lists as changed, or whose
+  files stopped fitting Aired, or that a media server comes to show in an order it does not hold.
+  Scan & Update fetches no held order again. Aired is not stored a second time for a series whose
+  files fit it, because its episodes are the provider's episodes the pass stores.
+  [METADATA_PROVIDERS.md "How the files fit an order"](METADATA_PROVIDERS.md#how-the-files-fit-an-order)
+  holds the rule, and the Fetch Other Orders task brings a library scanned before it up once.
 - The episode map is built inside the merges a scan already makes, over the titles they cover, and
   sends no request. A title's first fill may ask TMDB for the episodes the map leaves open, in the
   pass that fetched them and once per ID.

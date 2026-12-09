@@ -23,7 +23,7 @@ final class RescanHoldsFactory
     {
         $this->db = new SqliteConnection(':memory:');
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        $this->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL, cancel_requested_at TEXT, created_at TEXT NOT NULL)');
+        $this->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL, cancel_requested_at TEXT, created_at TEXT NOT NULL, not_before TEXT)');
         foreach (RuntimeSchema::mediaManagerRescanHoldStatements() as $statement) {
             $this->exec($statement);
         }
@@ -40,15 +40,19 @@ final class RescanHoldsFactory
         $this->repository = new MediaManagerRescanHoldRepository($database, new SpyLogger(), new SqliteRunnerFactory());
     }
 
-    /** Adds a run, or gives one another status. */
-    public function job(int $id, string $status, bool $canceledByAPerson = false, string $createdAt = '2026-01-01 00:00:00'): void
+    /**
+     * Adds a run, or gives one another status. `$notBefore` is the canonical time a queued run
+     * starts, or null for a run that holds no set time.
+     */
+    public function job(int $id, string $status, bool $canceledByAPerson = false, string $createdAt = '2026-01-01 00:00:00', ?string $notBefore = null): void
     {
         $this->exec(sprintf(
-            "INSERT OR REPLACE INTO jobs (id, status, cancel_requested_at, created_at) VALUES (%d, '%s', %s, '%s')",
+            "INSERT OR REPLACE INTO jobs (id, status, cancel_requested_at, created_at, not_before) VALUES (%d, '%s', %s, '%s', %s)",
             $id,
             $status,
             $canceledByAPerson ? "'2026-11-23 10:00:00'" : 'NULL',
             $createdAt,
+            $notBefore === null ? 'NULL' : "'" . $notBefore . "'",
         ));
     }
 

@@ -78,12 +78,13 @@
     margin-bottom: var(--space-6);
 }
 
-/* The order picker of Compare Episodes is as wide as its longest sentence up to 540px, so a
-   sentence that ends with how many files are to review stays whole beside the filters. */
-.eo-order {
-    flex: none;
-    width: auto;
-    max-width: 540px;
+/* The order's combo box of Compare Episodes is wide enough for a sentence that ends with how many
+   files are to review and the marks of the apps that use the order, rather than the 170px a
+   toolbar's filter box gets, and gives way beside the filters on a narrow dialog. */
+.list-toolbar.eo-toolbar > .eo-order-pick {
+    flex: 0 1 40rem;
+    min-width: 16rem;
+    max-width: none;
 }
 
 .eo-choice {
