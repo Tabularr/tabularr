@@ -39,6 +39,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
+  like.** A Preview row shows the group as the list of groups on the left of the page shows it,
+  with its icon or color and its number of tags, beside the chip of a tag that follows the group's
+  color and icon. Both change as you type the name and pick the color and the icon, and when the
+  tag editor's New Group opened the dialog, the chip carries that tag's name. The dialog is also
+  640 pixels wide in place of 900, so its colors and icons no longer leave half of it empty.
+- **UI — A tag can be dragged onto a group from every view of the Title Tags page that lists
+  tags.** Local only, Archived, and a connection's page, in its Imported and All lists, now drag a
+  tag onto a group in the list on the left, as All tags, Ungrouped, a group, and the Media Panel
+  views already did. On a connection's page, a checked row drags the tags of every checked row with
+  it. A connection tag that is not linked to a tag here has nothing to drag.
 - **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
   of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
   by file name, or by the path from the part's folder when the subtitle is in the part's own folder
