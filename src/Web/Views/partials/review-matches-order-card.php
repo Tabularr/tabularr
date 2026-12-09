@@ -139,7 +139,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
     </header>
     <?php if ((string) $reason !== '' || $wrongOnServers !== []): ?>
         <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-card-reason' => true]) ?>
-            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $wrong): ?><?= (string) $reason !== '' || $wrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($wrong['text'], $wrong['connection'], $wrong['type']) ?></span>.<?php endforeach; ?></span>
+            <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type']) ?></span>.<?php endforeach; ?></span>
         <?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($movedTo !== ''): ?>

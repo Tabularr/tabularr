@@ -133,8 +133,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /**
      * The order list above the list of series keeps the width of the order it shows in the toolbar,
-     * which neither stretches nor squeezes it, and a small combobox keeps its text clear of its
-     * arrow, so Best Fit of Each Series never runs into the arrow.
+     * which neither stretches nor squeezes it, and a small combobox keeps its text a gap clear of its
+     * arrow, worked out from the arrow's cell, so Closest Order of Each Series never runs into the
+     * arrow. tests/js/combobox-content-width.test.js works the gap out for each size.
      */
     public function testTheOrderMenuLeavesRoomBeforeItsArrow(): void
     {
@@ -143,7 +144,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $combobox = (string) file_get_contents($root . 'combobox.css');
 
         self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{\s*flex: none;\s*max-width: 100%;\s*\}/', $css);
-        self::assertMatchesRegularExpression('/\.combobox--sm \.combobox-input \{\s*padding-right: 26px;\s*\}/', $combobox);
+        self::assertMatchesRegularExpression('/\.combobox--sm \{\s*--combobox-toggle-width: 24px;/', $combobox);
+        self::assertMatchesRegularExpression('/\.combobox \.combobox-input \{\s*padding-right: calc\(var\(--combobox-toggle-width\) \+ var\(--combobox-toggle-inset\) - 1px \+ var\(--ctl-padding-x\)\);/', $combobox);
         self::assertMatchesRegularExpression('/\.combobox--fit \.combobox-input \{[^}]*field-sizing: content;/', $combobox);
     }
 

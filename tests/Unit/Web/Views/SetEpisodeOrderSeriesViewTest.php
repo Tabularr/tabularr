@@ -226,6 +226,32 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     }
 
     /**
+     * An order Tabularr stores can list an episode without a name, as the lab's TheTVDB DVD order of
+     * 2 Broke Girls does. The episode is still known, so its Will Show cell names it by its number
+     * rather than staying blank beside a result that says it becomes right.
+     */
+    public function testAnEpisodeTheNewOrderListsWithoutANameIsShownByItsNumber(): void
+    {
+        $show = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tmdbAiring', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 4);
+        $nameless = new PlannedEpisode(
+            new ServerEpisode('2', 1, 2, 'plex://Bushwhacked', 'Bushwhacked', '2002-09-20', ['tmdb' => ['Bushwhacked']]),
+            new HeldEpisode('The Train Job', ['The Train Job'], ['2002-09-20'], ['tmdb' => ['The Train Job']]),
+            new ServerEpisode('', 1, 3, 'tvdb://555', '', '2002-12-20', ['tvdb' => ['555']]),
+            ['2'],
+        );
+        $plan = new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$nameless]]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], 'tvdbDvd', '', $plan),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        self::assertMatchesRegularExpression('~<td data-so-label="Plex Will Show"[^>]*><bdi>S01E03</bdi></td>~', $html);
+    }
+
+    /**
      * The count each filter button shows and the counts it carries, by the filter.
      *
      * @return array<string, array{string, string}>

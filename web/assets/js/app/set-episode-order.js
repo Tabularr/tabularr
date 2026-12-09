@@ -274,9 +274,10 @@ function checkboxOf(part) {
 
 /**
  * The series of each run this tab started that has not ended, by its job, with the order the button
- * that opened its dialog asked for, which marks that button as the pressed one.
+ * that opened its dialog asked for, which marks that button as the pressed one, and the key of the
+ * media server's connection it sets, '' where it is not known.
  *
- * @type {Map<string, {titles: Set<string>, wish: string}>}
+ * @type {Map<string, {titles: Set<string>, wish: string, connection: string}>}
  */
 const runs = new Map();
 
@@ -290,7 +291,9 @@ function titlesOf(button) {
 
 /**
  * Marks each button that opens the dialog for series a run sets as disabled and busy, and the one
- * that opened it as pressed, and makes ready each button whose run ended. It runs again after every
+ * that opened it as pressed, and makes ready each button whose run ended. A button that names a
+ * media server, such as a server's cell on a card, is marked only by a run on that server, so a run
+ * on Emby leaves Plex's and Jellyfin's cells of the series as they are. It runs again after every
  * swap, so a card, a panel, or a menu drawn again while the run goes on shows it too.
  *
  * @param {ParentNode} [scope]
@@ -301,7 +304,9 @@ export function markRunning(scope = document) {
             continue;
         }
         const titles = titlesOf(button);
-        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id)));
+        const server = button.dataset.setOrderConnection ?? "";
+        const run = titles.length === 0 ? undefined : [...runs.values()].find((one) => titles.every((id) => one.titles.has(id))
+            && (server === "" || one.connection === "" || one.connection === server));
         const marked = button.dataset.setOrderRunning !== undefined;
         if (run && !marked) {
             button.dataset.setOrderRunning = button.disabled ? "disabled" : "";
@@ -912,6 +917,7 @@ export function takeOpening(root) {
         button.dataset.setOrderBackTo = back;
         button.dataset.setOrderBackInto = into;
         button.hidden = false;
+        closeToCompare(root, back, into || MOUNT);
     }
     const why = root.querySelector("[data-set-order-why]");
     // The callout's last element is its text, after its icon.
@@ -919,6 +925,59 @@ export function takeOpening(root) {
         // The note is markup Compare Episodes received, with each order's name in its own element.
         why.lastElementChild.innerHTML = note;
         why.hidden = false;
+    }
+}
+
+/**
+ * Draws again the Compare Episodes that opened the dialog once the dialog closes by any way but
+ * Back, which draws it itself: Set Order, Cancel, Close, Escape, or a click beside it. The person
+ * is then where they left Compare Episodes, on the same order, with the focus on the button that
+ * opened the dialog, or on Compare Episodes itself while a run keeps that button disabled. Back,
+ * or another dialog drawn in the dialog's place, leaves the place filled, and a page that left
+ * takes the place with it, so neither draws Compare Episodes.
+ *
+ * @param {HTMLElement} root @param {string} url @param {string} target
+ */
+function closeToCompare(root, url, target) {
+    const backdrop = root.closest("#" + MODAL);
+    const place = backdrop?.parentElement;
+    if (!backdrop || !place) {
+        return;
+    }
+    const server = root.dataset.setOrderConnection ?? "";
+    const watch = new MutationObserver(() => {
+        if (backdrop.isConnected) {
+            return;
+        }
+        watch.disconnect();
+        if (!place.isConnected || place.childElementCount > 0 || !window.htmx) {
+            return;
+        }
+        reading++;
+        place.addEventListener("htmx:afterSettle", () => focusOpener(place, server), {once: true});
+        void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target, swap: "innerHTML"}))
+            .catch(() => toast.error("Compare Episodes could not be opened again."));
+    });
+    watch.observe(place, {childList: true});
+}
+
+/**
+ * Focuses the button of Compare Episodes that opens the dialog on `server`, or Compare Episodes
+ * itself when that button is disabled.
+ *
+ * @param {HTMLElement} place @param {string} server
+ */
+function focusOpener(place, server) {
+    const button = [...place.querySelectorAll("[data-action='episode-compare.set-in-server']")]
+        .find((one) => one instanceof HTMLElement && one.dataset.setOrderConnection === server);
+    if (button instanceof HTMLButtonElement && !button.disabled) {
+        button.focus();
+        return;
+    }
+    const dialog = place.querySelector("[role='dialog']");
+    if (dialog instanceof HTMLElement) {
+        dialog.tabIndex = -1;
+        dialog.focus();
     }
 }
 
@@ -941,10 +1000,11 @@ function backToCompare(button) {
  *
  * @param {string} jobId @param {string} title @param {string} wish
  * @param {(status: string, message: string) => void} then
+ * @param {string} [connection] the key of the media server's connection the run sets
  */
-export function followRun(jobId, title, wish, then) {
+export function followRun(jobId, title, wish, then, connection = "") {
     const titles = new Set([title]);
-    runs.set(jobId, {titles, wish});
+    runs.set(jobId, {titles, wish, connection});
     markRunning();
     followJob(jobId, ({status, message}) => {
         void ended(jobId, titles, status, message, "Set Episode Order in Media Servers");
@@ -1361,7 +1421,7 @@ async function start(dryRun, button) {
     if (dryRun) {
         say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
     } else {
-        runs.set(jobId, {titles, wish: openedFor});
+        runs.set(jobId, {titles, wish: openedFor, connection: String(root.dataset.setOrderConnection ?? "")});
         close();
         markRunning();
         toast.info(name + " is queued.");
