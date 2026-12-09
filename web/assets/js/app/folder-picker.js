@@ -24,6 +24,12 @@
  * box checks every path the library holds and its arrow opens the list of those paths. The
  * selection stays a set of paths, so a check made on any level shows on the others, and the line
  * under the list names the libraries whose paths are all checked.
+ *
+ * A checked folder covers every folder inside it. Checking it clears the checks inside it, a
+ * folder inside it draws checked with a box that cannot uncheck it alone, and the selection never
+ * names a folder another chosen folder holds, so a task run reads each file once. A folder whose
+ * own box is clear but which holds a checked folder deeper down draws partly checked, as a library
+ * whose paths are partly checked does.
  */
 
 import {isolate} from "app/core";
@@ -195,6 +201,30 @@ function liesIn(path, root) {
 }
 
 /**
+ * Whether a chosen folder other than `path` itself holds it.
+ * @param {string} path
+ * @param {Iterable<string>} chosen
+ */
+function heldByAnother(path, chosen) {
+    for (const folder of chosen) {
+        if (folder !== path && liesIn(path, folder)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The chosen folders without any that another chosen folder holds, in their order.
+ * @param {Iterable<string>} chosen
+ * @returns {string[]}
+ */
+export function outermostFolders(chosen) {
+    const all = [...new Set(chosen)];
+    return all.filter((path) => !heldByAnother(path, all));
+}
+
+/**
  * The line under a picker with the Libraries level: the libraries whose paths are all checked
  * by name, up to three of them, and how many other folders are checked.
  *
@@ -203,12 +233,13 @@ function liesIn(path, root) {
  * @returns {string}
  */
 export function librarySelectionText(paths, libraries) {
-    const selected = new Set(paths);
+    const selected = new Set(outermostFolders(paths));
     if (selected.size === 0) {
         return "";
     }
+    const isChecked = (/** @type {string} */ path) => selected.has(path) || heldByAnother(path, selected);
     const reachable = libraries.filter((library) => library.paths.length > 0);
-    const whole = reachable.filter((library) => library.paths.every((path) => selected.has(path)));
+    const whole = reachable.filter((library) => library.paths.every(isChecked));
     const covered = new Set(whole.flatMap((library) => library.paths));
     const others = [...selected].filter((path) => !covered.has(path)).length;
 
@@ -343,7 +374,7 @@ export function createFolderPicker(config) {
     const hiddenInput = /** @type {HTMLInputElement | null} */ (container.querySelector("[data-fp-hidden]"));
 
     /** @type {Set<string>} */
-    const selected = new Set((Array.isArray(config.selected) ? config.selected : []).map(String));
+    const selected = new Set(outermostFolders((Array.isArray(config.selected) ? config.selected : []).map(String)));
     /** @type {Array<(paths: string[]) => void>} */
     const subscribers = [];
 
@@ -380,13 +411,31 @@ export function createFolderPicker(config) {
     }
 
     /**
-     * A library row's state: checked when every path it holds is checked, partly checked when
-     * some are, or when a folder inside one of them is.
+     * Whether a folder is checked, by its own box or by a checked folder that holds it.
+     * @param {string} path
+     */
+    function isChecked(path) {
+        return selected.has(path) || heldByAnother(path, selected);
+    }
+
+    /** Drops every chosen folder another chosen folder holds, so the selection names each once. */
+    function dropHeldFolders() {
+        const outermost = new Set(outermostFolders(selected));
+        [...selected].forEach((path) => {
+            if (!outermost.has(path)) {
+                selected.delete(path);
+            }
+        });
+    }
+
+    /**
+     * The state of a row that stands for `paths`: checked when every one is checked, partly
+     * checked when some are, or when a folder inside one of them is.
      * @param {string[]} paths
      * @returns {"checked" | "partial" | "unchecked"}
      */
-    function libraryState(paths) {
-        if (paths.length > 0 && paths.every((path) => selected.has(path))) {
+    function pathsState(paths) {
+        if (paths.length > 0 && paths.every(isChecked)) {
             return "checked";
         }
         const touched = [...selected].some((chosen) => paths.some((path) => liesIn(chosen, path)));
@@ -395,7 +444,7 @@ export function createFolderPicker(config) {
 
     function decorateLibraries() {
         levelEl?.querySelectorAll("[data-fp-library]").forEach((row) => {
-            const state = libraryState(rowPaths(row));
+            const state = pathsState(rowPaths(row));
             row.classList.toggle("is-selected", state === "checked");
             row.classList.toggle("is-partial", state === "partial");
             const selectButton = row.querySelector("[data-fp-checkbox]");
@@ -420,10 +469,10 @@ export function createFolderPicker(config) {
         if (paths.length === 0) {
             return;
         }
-        if (paths.every((path) => selected.has(path))) {
+        if (paths.every(isChecked)) {
             paths.forEach((path) => selected.delete(path));
         } else {
-            paths.forEach((path) => selected.add(path));
+            paths.filter((path) => !heldByAnother(path, selected)).forEach((path) => selected.add(path));
         }
         notify();
     }
@@ -433,21 +482,28 @@ export function createFolderPicker(config) {
             return;
         }
         decorateLibraries();
-        decorateHead();
         levelEl.querySelectorAll("[data-fp-folder]").forEach((row) => {
             const path = row.getAttribute("data-path") || "";
-            const isSelected = selected.has(path);
-            row.classList.toggle("is-selected", isSelected);
+            const held = isMulti && heldByAnother(path, selected);
+            const state = isMulti ? pathsState([path]) : selected.has(path) ? "checked" : "unchecked";
+            row.classList.toggle("is-selected", state === "checked");
+            row.classList.toggle("is-partial", state === "partial");
             const selectButton = row.querySelector("[data-fp-checkbox]");
             if (selectButton instanceof HTMLButtonElement) {
                 const name = row.getAttribute("data-name") || "folder";
                 selectButton.setAttribute(
                     "aria-label",
-                    (isSelected ? "Remove " : "Add ") + name + (isSelected ? " from selection" : " to selection"),
+                    held
+                        ? `${isolate(name)} is selected with the checked folder that holds it`
+                        : state === "checked" ? `Remove ${isolate(name)} from selection` : `Add ${isolate(name)} to selection`,
                 );
-                selectButton.setAttribute("aria-pressed", isSelected ? "true" : "false");
+                selectButton.setAttribute("aria-pressed", state === "checked" ? "true" : state === "partial" ? "mixed" : "false");
+                // A folder a checked folder holds is checked by it, and leaves only when that one does.
+                selectButton.disabled = held;
             }
         });
+        // The header row reads the folder rows' own states, so it is drawn after them.
+        decorateHead();
     }
 
     /** @returns {string[]} */
@@ -464,16 +520,16 @@ export function createFolderPicker(config) {
 
     /**
      * The header row's state: checked when every row shown is checked, partly checked when some
-     * are or a library shown is partly checked, and clear otherwise.
+     * are or a row shown is partly checked, and clear otherwise.
      * @returns {"checked" | "partial" | "unchecked"}
      */
     function shownRowsState() {
         const visible = visibleFolderPaths();
-        if (visible.length > 0 && visible.every((path) => selected.has(path))) {
+        if (visible.length > 0 && visible.every(isChecked)) {
             return "checked";
         }
-        const partialLibrary = levelEl?.querySelector("[data-fp-library].is-partial") ?? null;
-        return partialLibrary !== null || visible.some((path) => selected.has(path)) ? "partial" : "unchecked";
+        const partialRow = levelEl?.querySelector(".folder-picker__row.is-partial") ?? null;
+        return partialRow !== null || visible.some(isChecked) ? "partial" : "unchecked";
     }
 
     /** Draws the header row's check box from the rows shown. */
@@ -489,7 +545,9 @@ export function createFolderPicker(config) {
         box.setAttribute("aria-pressed", state === "checked" ? "true" : state === "partial" ? "mixed" : "false");
         const noun = currentPlace.level === "libraries" ? "library" : "folder";
         box.setAttribute("aria-label", `${state === "checked" ? "Clear" : "Select"} every ${noun} in this list`);
-        box.disabled = visibleFolderPaths().length === 0;
+        // Rows a checked folder above them holds leave only with that folder.
+        const visible = visibleFolderPaths();
+        box.disabled = visible.length === 0 || visible.every((path) => heldByAnother(path, selected));
     }
 
     function updateFooter() {
@@ -525,11 +583,10 @@ export function createFolderPicker(config) {
             return;
         }
         const visible = visibleFolderPaths();
-        const allVisibleSelected = visible.length > 0 && visible.every((path) => selected.has(path));
-        if (allVisibleSelected) {
+        if (visible.length > 0 && visible.every(isChecked)) {
             visible.forEach((path) => selected.delete(path));
         } else {
-            visible.forEach((path) => selected.add(path));
+            visible.filter((path) => !heldByAnother(path, selected)).forEach((path) => selected.add(path));
         }
         notify();
     }
@@ -564,6 +621,7 @@ export function createFolderPicker(config) {
     }
 
     function notify() {
+        dropHeldFolders();
         updateFooter();
         decorateSelection();
         writeTargetInput();
@@ -579,7 +637,7 @@ export function createFolderPicker(config) {
         if (isMulti) {
             if (selected.has(path)) {
                 selected.delete(path);
-            } else {
+            } else if (!heldByAnother(path, selected)) {
                 selected.add(path);
             }
         } else {

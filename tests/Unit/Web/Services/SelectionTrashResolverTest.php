@@ -52,8 +52,8 @@ final class SelectionTrashResolverTest extends TestCase
         self::assertSame(14, $value['hidden']['count']);
         self::assertSame('/other/Explicit.mkv', $value['hidden']['paths'][0]);
         self::assertCount(14, $value['hidden']['paths']);
-        self::assertContains(['path' => '/show/Season/E01.mkv', 'hidden' => false], $value['entries']);
-        self::assertContains(['path' => '/show/Season/E02.mkv', 'hidden' => true], $value['entries']);
+        self::assertContains(['id' => 1, 'path' => '/show/Season/E01.mkv', 'hidden' => false], $value['entries']);
+        self::assertContains(['id' => 2, 'path' => '/show/Season/E02.mkv', 'hidden' => true], $value['entries']);
         self::assertCount(15, $value['entries']);
         // One file per directory of the files the table shows.
         self::assertSame(['/show/Season/E01.mkv'], $value['shownPaths']);

@@ -379,6 +379,77 @@ describe('createFolderPicker()', () => {
     });
 });
 
+describe('a checked folder covers the folders inside it', () => {
+    let container;
+
+    afterEach(() => {
+        container?.remove();
+        container = null;
+    });
+
+    const row = (path) => container.querySelector(`[data-fp-folder][data-path="${path}"]`);
+    const box = (path) => row(path).querySelector('[data-fp-checkbox]');
+
+    it('draws a folder partly checked when a folder deeper inside it is checked', () => {
+        container = buildContainer({multi: true});
+        const picker = createFolderPicker({container});
+
+        picker.setSelected(['/media/Movies/Alpha/Extras/Deleted Scenes']);
+
+        expect(row('/media/Movies/Alpha').classList.contains('is-partial')).toBe(true);
+        expect(row('/media/Movies/Alpha').classList.contains('is-selected')).toBe(false);
+        expect(box('/media/Movies/Alpha').getAttribute('aria-pressed')).toBe('mixed');
+        expect(row('/media/Movies/Beta').classList.contains('is-partial')).toBe(false);
+        const head = container.querySelector('[data-fp-head]');
+        expect(head.classList.contains('is-partial')).toBe(true);
+    });
+
+    it('clears the checks inside a folder when the folder is checked, so the line under the list counts it once', () => {
+        container = buildContainer({multi: true});
+        const picker = createFolderPicker({container});
+
+        picker.setSelected(['/media/Movies/Alpha/Extras', '/media/Movies/Alpha/Season 01']);
+        expect(container.querySelector('[data-fp-count]').textContent).toBe('2 folders selected');
+
+        box('/media/Movies/Alpha').click();
+
+        expect(picker.getSelected()).toEqual(['/media/Movies/Alpha']);
+        expect(container.querySelector('[data-fp-count]').textContent).toBe('1 folder selected');
+        expect(row('/media/Movies/Alpha').classList.contains('is-partial')).toBe(false);
+        expect(row('/media/Movies/Alpha').classList.contains('is-selected')).toBe(true);
+    });
+
+    it('hands on each chosen folder once, whatever it was given', () => {
+        container = buildContainer({multi: true});
+        const picker = createFolderPicker({container});
+        const handed = [];
+        picker.subscribe((paths) => handed.push(paths));
+
+        picker.setSelected(['/media/Movies/Alpha/Extras', '/media/Movies', '/media/Movies/Beta', '/media/Movies Two']);
+
+        expect(picker.getSelected().sort()).toEqual(['/media/Movies', '/media/Movies Two']);
+        expect(handed.at(-1).sort()).toEqual(['/media/Movies', '/media/Movies Two']);
+    });
+
+    it('shows the folders inside a checked folder as checked, with boxes that cannot uncheck them alone', () => {
+        container = buildContainer({multi: true});
+        const picker = createFolderPicker({container});
+
+        picker.setSelected(['/media/Movies']);
+
+        for (const path of ['/media/Movies/Alpha', '/media/Movies/Beta']) {
+            expect(row(path).classList.contains('is-selected')).toBe(true);
+            expect(box(path).disabled).toBe(true);
+            expect(box(path).getAttribute('aria-pressed')).toBe('true');
+        }
+        expect(container.querySelector('[data-fp-head] [data-fp-select-all]').disabled).toBe(true);
+        expect(container.querySelector('[data-fp-head]').classList.contains('is-selected')).toBe(true);
+
+        box('/media/Movies/Alpha').click();
+        expect(picker.getSelected()).toEqual(['/media/Movies']);
+    });
+});
+
 describe('initFolderPickersAuto()', () => {
     afterEach(() => {
         document.body.innerHTML = '';
@@ -706,6 +777,33 @@ describe('the Libraries level of Run Task', () => {
 
         picker.setSelected([]);
         expect(countText()).toBe('');
+    });
+
+    it('draws a library path partly checked when a folder inside it is checked', () => {
+        libraryPicker(libraryPathsHtml({id: 8, name: 'Series', paths: ['/c/Shows', '/c/Shows Two']}));
+        const row = container.querySelector('[data-fp-folder][data-path="/c/Shows"]');
+        const other = container.querySelector('[data-fp-folder][data-path="/c/Shows Two"]');
+
+        getFolderPickerFromElement(row).setSelected(['/c/Shows/Show One']);
+
+        expect(row.classList.contains('is-partial')).toBe(true);
+        expect(row.classList.contains('is-selected')).toBe(false);
+        expect(row.querySelector('[data-fp-checkbox]').getAttribute('aria-pressed')).toBe('mixed');
+        expect(other.classList.contains('is-partial')).toBe(false);
+    });
+
+    it('counts a checked library once when folders inside it were checked first', () => {
+        const picker = libraryPicker();
+
+        picker.setSelected(['/c/Shows/Show One', '/c/Shows/Show Two']);
+        libraryRow(8).querySelector('[data-fp-checkbox]').click();
+        expect(picker.getSelected()).toEqual(['/c/Shows']);
+        expect(countText()).toBe('The Series library is selected.');
+
+        picker.setSelected(['/c/Shows/Show One', '/a/Movies/Film']);
+        container.querySelector('[data-fp-head] [data-fp-select-all]').click();
+        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        expect(countText()).toBe('All 3 libraries are selected.');
     });
 
     it('keeps the text direction of each library name to itself', () => {

@@ -208,10 +208,11 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                 <?php
                 /** @var array<string, mixed> $titlesData */
                 $titlesData = (array) ($description['titles'] ?? []);
-                /** @var list<array{id: int, name: string, path: string, fileCount: int, selectedCount: int}> $titleRows */
+                /** @var list<array{id: int, name: string, path: string, fileCount: int, selectedCount: int, groups: list<array{folder: string, files: list<array{name: string, hidden: bool}>}>}> $titleRows */
                 $titleRows = array_values((array) ($titlesData['titles'] ?? []));
                 $titleCount = count($titleRows);
                 $titleFileCount = count((array) ($titlesData['fileIds'] ?? []));
+                $titleListingMore = Cast::toInt($titlesData['more'] ?? 0);
                 $outside = Cast::toInt($titlesData['outside'] ?? 0);
                 /** @var array<string, mixed> $removal */
                 $removal = (array) ($titlesData['removal'] ?? []);
@@ -236,11 +237,16 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                             Move <?= ViewEscape::escape(CountFormatter::withNoun($titleFileCount, 'file', 'files')) ?> of
                             <?= ViewEscape::escape($titleCount === 1 ? $titleRows[0]['name'] : CountFormatter::withNoun($titleCount, 'title', 'titles')) ?> to the trash?
                         </p>
-                        <details class="ctx-dialog-affected"<?= $titleCount <= 5 ? ' open' : '' ?>>
-                            <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape(CountFormatter::withNoun($titleCount, 'title', 'titles')) ?></summary>
+                        <details class="ctx-dialog-affected" data-file-listing<?= $titleCount <= 5 ? ' open' : '' ?>>
+                            <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape(CountFormatter::withNoun($titleCount, 'Title', 'Titles')) ?></summary>
                             <div class="ctx-dialog-affected-list">
-                                <?php foreach (array_slice($titleRows, 0, SelectionTrashDialog::TITLE_PREVIEW_LIMIT) as $row): ?>
+                                <?php foreach ($titleRows as $row): ?>
                                     <?php
+                                    // A title past the fold's limit has no file listed, and its files join the count below.
+                                    $rowGroups = array_values((array) ($row['groups'] ?? []));
+                                    if ($rowGroups === []) {
+                                        continue;
+                                    }
                                     $rowFiles = Cast::toInt($row['fileCount']);
                                     $rowSelected = Cast::toInt($row['selectedCount']);
                                     $reach = $rowFiles === 1 ? 'its file' : 'all ' . CountFormatter::withNoun($rowFiles, 'file', 'files');
@@ -248,14 +254,20 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                         $reach .= ', ' . CountFormatter::format($rowSelected) . ' selected';
                                     }
                                     ?>
-                                    <div class="ctx-dialog-affected-group"<?= ValueTitle::attribute($showPath(Cast::toString($row['path']))) ?>>
+                                    <div class="ctx-dialog-affected-group ctx-dialog-affected-title"<?= ValueTitle::attribute($showPath(Cast::toString($row['path']))) ?>>
                                         <?= Icon::Title->html() ?>
                                         <span class="ctx-dialog-affected-group-name"><?= ViewEscape::escape(Cast::toString($row['name'])) ?></span>
                                         <span class="ctx-dialog-affected-group-count"><?= ViewEscape::escape($reach) ?></span>
                                     </div>
+                                    <div class="ctx-dialog-affected-title-files">
+                                        <?php
+                                        $listingGroups = $rowGroups;
+                                        require __DIR__ . '/_file-listing-groups.php';
+                                        ?>
+                                    </div>
                                 <?php endforeach; ?>
-                                <?php if ($titleCount > SelectionTrashDialog::TITLE_PREVIEW_LIMIT): ?>
-                                    <div class="ctx-dialog-affected-item">and <?= ViewEscape::escape(CountFormatter::format($titleCount - SelectionTrashDialog::TITLE_PREVIEW_LIMIT)) ?> more</div>
+                                <?php if ($titleListingMore > 0): ?>
+                                    <div class="ctx-dialog-affected-item ctx-dialog-affected-more">and <?= ViewEscape::escape(CountFormatter::withNoun($titleListingMore, 'more file', 'more files')) ?></div>
                                 <?php endif; ?>
                             </div>
                         </details>

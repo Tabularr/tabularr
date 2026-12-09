@@ -66,7 +66,7 @@ final class SelectionTrashDialogTest extends TestCase
                 ['id' => 8, 'name' => 'Film', 'path' => '/media/Movies/Film', 'fileCount' => 1, 'selectedCount' => 1],
                 ['id' => 7, 'name' => 'Show', 'path' => '/media/Series/Show', 'fileCount' => 3, 'selectedCount' => 1],
             ],
-            $description['titles']['titles'],
+            array_map(static fn(array $row): array => array_diff_key($row, ['groups' => true]), $description['titles']['titles']),
         );
         self::assertSame([1, 2, 3, 4], $description['titles']['fileIds']);
         self::assertSame(SelectionHash::ofIds([1, 2, 3, 4]), $description['titles']['hash']);
@@ -163,6 +163,38 @@ final class SelectionTrashDialogTest extends TestCase
         self::assertSame('titles', $description['mode']);
         self::assertSame(3, $description['files']['resolution']['all']['count']);
         self::assertSame(3, $description['titles']['titles'][0]['selectedCount']);
+    }
+
+    /**
+     * Titles names every file its button trashes under the title that holds it, grouped by
+     * folder like the other modes, and marks the files the table's filters hide.
+     */
+    public function testTitlesListsEachTitlesFilesByFolderWithTheHiddenOnesMarked(): void
+    {
+        $this->shown = [1, 4, 5];
+        $description = $this->describe([1, 4], mode: 'titles');
+
+        self::assertSame(['Film', 'Show'], array_column($description['titles']['titles'], 'name'));
+        self::assertSame(
+            [['folder' => '/media/Movies/Film', 'files' => [['name' => 'Film.mkv', 'hidden' => false]]]],
+            $description['titles']['titles'][0]['groups'],
+        );
+        self::assertSame([
+            ['folder' => '/media/Series/Show', 'files' => [['name' => 'E1.mkv', 'hidden' => false], ['name' => 'E2.mkv', 'hidden' => true]]],
+            ['folder' => '/media/Series/Show/Season 02', 'files' => [['name' => 'E3.mkv', 'hidden' => true]]],
+        ], $description['titles']['titles'][1]['groups']);
+        self::assertSame(0, $description['titles']['more']);
+    }
+
+    /** A title selection resolves its files once and lists them the same way. */
+    public function testATitleSelectionListsItsFilesByFolder(): void
+    {
+        $this->shown = [2];
+        $description = $this->describe([], [], [7]);
+
+        self::assertSame(['E1.mkv', 'E2.mkv'], array_column($description['titles']['titles'][0]['groups'][0]['files'], 'name'));
+        self::assertSame([true, false], array_column($description['titles']['titles'][0]['groups'][0]['files'], 'hidden'));
+        self::assertSame('E3.mkv', $description['titles']['titles'][0]['groups'][1]['files'][0]['name']);
     }
 
     public function testATitleWithNoLiveFileIsLeftOutAndTitlesSaysWhy(): void

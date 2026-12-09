@@ -57,7 +57,32 @@ final class SelectionFileListing
             $groups[] = ['folder' => (string) $folder, 'files' => $files];
         }
 
-        return ['groups' => $groups, 'more' => max(0, count($paths) - $limit)];
+        return ['groups' => $groups, 'more' => max(0, count($paths) - max(0, $limit))];
+    }
+
+    /**
+     * Several lists in one fold, such as the files of each title, each grouped by folder as
+     * {@see of()} groups it. The limit counts across all of them in order, so a list that comes
+     * after the first `$limit` files has no group, and its files join the count of the rest.
+     *
+     * @param list<list<ListingEntry>> $sections
+     * @return array{sections: list<list<ListingGroup>>, more: int}
+     */
+    public static function ofSections(array $sections, int $limit = self::LIMIT): array
+    {
+        $left = max(0, $limit);
+        $more = 0;
+        $listed = [];
+        foreach ($sections as $entries) {
+            $listing = self::of($entries, $left);
+            $listed[] = $listing['groups'];
+            $more += $listing['more'];
+            foreach ($listing['groups'] as $group) {
+                $left -= count($group['files']);
+            }
+        }
+
+        return ['sections' => $listed, 'more' => $more];
     }
 
     /** The kind of file a path names, one of {@see KINDS}' categories or "other". */

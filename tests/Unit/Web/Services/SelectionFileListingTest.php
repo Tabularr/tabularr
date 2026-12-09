@@ -38,6 +38,33 @@ final class SelectionFileListingTest extends TestCase
         self::assertSame(10, $listing['more']);
     }
 
+    /**
+     * Each title's files group by folder on their own, and the limit counts across every title,
+     * so the titles after the first fifty files draw nothing and their files join the count.
+     */
+    public function testSectionsGroupEachListOnItsOwnAndShareOneLimit(): void
+    {
+        $first = [];
+        for ($index = 1; $index <= 30; $index++) {
+            $first[] = ['path' => sprintf('/media/A/E%02d.mkv', $index), 'hidden' => $index === 30];
+        }
+        $second = [];
+        for ($index = 1; $index <= 30; $index++) {
+            $second[] = ['path' => sprintf('/media/B/Season 01/E%02d.mkv', $index), 'hidden' => false];
+        }
+        $third = [['path' => '/media/C/C.mkv', 'hidden' => false]];
+
+        $listing = SelectionFileListing::ofSections([$first, $second, $third], 50);
+
+        self::assertCount(3, $listing['sections']);
+        self::assertCount(30, $listing['sections'][0][0]['files']);
+        self::assertSame(['name' => 'E30.mkv', 'hidden' => true], $listing['sections'][0][0]['files'][29]);
+        self::assertSame('/media/B/Season 01', $listing['sections'][1][0]['folder']);
+        self::assertCount(20, $listing['sections'][1][0]['files']);
+        self::assertSame([], $listing['sections'][2]);
+        self::assertSame(11, $listing['more']);
+    }
+
     public function testTheHiddenSentenceSaysHowManyFilesTheFiltersHideAndOfWhatKind(): void
     {
         $paths = [];

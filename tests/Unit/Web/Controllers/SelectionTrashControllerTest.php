@@ -103,7 +103,10 @@ final class SelectionTrashControllerTest extends TestCase
         self::assertSame([self::SHOW], $this->at('description', 'folders', 'folders'));
         self::assertSame(3, $this->at('description', 'folders', 'resolution', 'all', 'count'));
         self::assertSame(
-            [['id' => 7, 'name' => 'Show', 'path' => self::SHOW, 'fileCount' => 3, 'selectedCount' => 2]],
+            [['id' => 7, 'name' => 'Show', 'path' => self::SHOW, 'fileCount' => 3, 'selectedCount' => 2, 'groups' => [[
+                'folder' => self::SHOW,
+                'files' => [['name' => 'E1.mkv', 'hidden' => false], ['name' => 'E2.mkv', 'hidden' => true], ['name' => 'E3.mkv', 'hidden' => true]],
+            ]]]],
             $this->at('description', 'titles', 'titles'),
         );
         self::assertSame(['enabled' => true, 'label' => 'Remove from Sonarr', 'reason' => '', 'names' => ['Sonarr']], $this->at('description', 'titles', 'removal'));

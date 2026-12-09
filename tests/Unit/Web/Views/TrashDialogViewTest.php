@@ -75,6 +75,31 @@ final class TrashDialogViewTest extends TestCase
      * Files is the checked files the table shows, which its fold names and its button counts,
      * and never a file the filters hide.
      */
+    /**
+     * Titles lists, under each title's name and count, the files its button trashes grouped by
+     * folder, marks the ones the filters hide, and counts the files past the fold's limit.
+     */
+    public function testTitlesListsEachTitlesFilesByFolderUnderItsName(): void
+    {
+        $listing = SelectionFileListing::ofSections([
+            [['path' => '/media/Film/Film.mkv', 'hidden' => false]],
+            [['path' => '/media/Show/Season 01/E1.mkv', 'hidden' => false], ['path' => '/media/Show/Season 01/E2.mkv', 'hidden' => true]],
+            [['path' => '/media/Zed/Zed.mkv', 'hidden' => false]],
+        ], 3);
+        $html = $this->render('titles', titles: [
+            ['id' => 8, 'name' => 'Film', 'path' => '/media/Film', 'fileCount' => 1, 'selectedCount' => 1, 'groups' => $listing['sections'][0]],
+            ['id' => 7, 'name' => 'Show', 'path' => '/media/Show', 'fileCount' => 2, 'selectedCount' => 1, 'groups' => $listing['sections'][1]],
+            ['id' => 9, 'name' => 'Zed', 'path' => '/media/Zed', 'fileCount' => 1, 'selectedCount' => 0, 'groups' => $listing['sections'][2]],
+        ], titlesMore: $listing['more']);
+        $titles = $this->fieldset($html, 'titles');
+
+        self::assertStringContainsString('<summary class="ctx-dialog-affected-summary">3 Titles</summary>', $titles);
+        self::assertMatchesRegularExpression('~ctx-dialog-affected-title".*?Film</span>\s*<span class="ctx-dialog-affected-group-count">its file</span>.*?/media/Film.*?<bdi>Film\.mkv</bdi>~s', $titles);
+        self::assertMatchesRegularExpression('~Show</span>\s*<span class="ctx-dialog-affected-group-count">all 2 files, 1 selected</span>.*?/media/Show/Season 01.*?<bdi>E1\.mkv</bdi>.*?<bdi>E2\.mkv</bdi></span>\s*<span class="ctx-dialog-affected-item-mark">Hidden by filters</span>~s', $titles);
+        self::assertStringNotContainsString('Zed', $titles);
+        self::assertStringContainsString('and 1 more file</div>', $titles);
+    }
+
     public function testFilesNamesTheFilesTheTableShowsAndItsButtonCountsThem(): void
     {
         $html = $this->render('files', hidden: 1);
@@ -203,8 +228,9 @@ final class TrashDialogViewTest extends TestCase
     /**
      * @param array<string, bool> $choices
      * @param array{enabled: bool, label: string, reason: string}|null $removal
+     * @param list<array<string, mixed>>|null $titles The Titles mode's rows, else one title named `$name`.
      */
-    private function render(string $mode, array $choices = [], ?array $removal = null, int $hidden = 0, string $name = 'Show', ?ModalArt $art = null, string $error = '', bool $empty = false, string $foldersReason = ''): string
+    private function render(string $mode, array $choices = [], ?array $removal = null, int $hidden = 0, string $name = 'Show', ?ModalArt $art = null, string $error = '', bool $empty = false, string $foldersReason = '', ?array $titles = null, int $titlesMore = 0): string
     {
         $answer = ['enabled' => true, 'label' => 'Unmonitor in Sonarr', 'reason' => ''];
         $ask = ['enabled' => true, 'label' => 'Ask Connections to Rescan', 'reason' => '', 'names' => ['Sonarr']];
@@ -245,8 +271,9 @@ final class TrashDialogViewTest extends TestCase
                 'unmonitor' => $answer,
             ],
             'titles' => [
-                'titles' => $empty ? [] : [['id' => 7, 'name' => $name, 'path' => '/media/Show', 'fileCount' => 3, 'selectedCount' => 1]],
+                'titles' => $empty ? [] : ($titles ?? [['id' => 7, 'name' => $name, 'path' => '/media/Show', 'fileCount' => 3, 'selectedCount' => 1, 'groups' => SelectionFileListing::of($resolution['entries'])['groups']]]),
                 'fileIds' => $empty ? [] : [1, 2, 3],
+                'more' => $titlesMore,
                 'hash' => str_repeat('c', 64),
                 'outside' => 0,
                 'reason' => $empty ? 'No file in this selection belongs to a title.' : '',
