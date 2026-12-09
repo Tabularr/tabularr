@@ -997,6 +997,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
                 'connect_timeout' => \App\Config\SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout' => \App\Config\SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ],
         )->willReturn(['body' => '[]', 'status' => 200, 'error' => '']);
         $http->expects(self::once())->method('request')->with(

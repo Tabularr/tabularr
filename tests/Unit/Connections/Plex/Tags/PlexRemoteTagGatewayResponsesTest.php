@@ -85,7 +85,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $requests = [];
         foreach (['4/all?type=1&id=11%2C12', '4/all?type=2&id=13', '5/all?type=2&id=14'] as $group) {
             $requests[] = ['request', 'PUT', "https://fixture.invalid/library/sections/$group&$parameter=Sci-Fi+%26+Family&label.locked=1",
-                ['Accept: application/json', 'X-Plex-Token: ' . Fixture::SECRET], null, self::options()];
+                ['Accept: application/json', 'X-Plex-Token: ' . Fixture::SECRET], null, self::writeOptions()];
         }
 
         self::assertEquals(
@@ -185,18 +185,29 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
     public static function failures(): iterable
     {
         $url = 'https://fixture.invalid/library/tags?type=11';
+        $why = [
+            'timeout' => 'Plex did not answer at fixture.invalid; the request ran out of time.',
+            'refused connection' => 'Plex did not answer at fixture.invalid; nothing is accepting connections there.',
+            '401' => 'Plex at fixture.invalid refused the token.',
+            '403' => 'Plex at fixture.invalid refused the token.',
+            '404' => 'Plex at fixture.invalid answered with an error of its own.',
+            '500' => 'Plex at fixture.invalid answered with an error of its own.',
+        ];
+        $said = ['401' => 'Unauthorized', '403' => 'Forbidden', '404' => 'Not found', '500' => 'Internal error'];
+        $unreadable = 'Plex at fixture.invalid sent an answer Tabularr could not read.';
         foreach (Fixture::failures() as $name => [$response]) {
             $subtype = 'runtime_failure';
             $level = 'warning';
-            $message = 'HTTP ' . $response['status'] . ' from ' . $url;
             if ($response['body'] === '') {
-                $message = 'Empty response from ' . $url . ': ' . $response['error'];
+                $message = $why[$name] . ' GET ' . $url . ': ' . $response['error'];
             } elseif ($name === 'HTML') {
                 $subtype = 'invalid_json_failure';
                 $level = 'error';
-                $message = 'Invalid JSON from ' . $url . ': ' . JsonErrorText::of($response['body']);
+                $message = $unreadable . ' GET ' . $url . ': ' . JsonErrorText::of($response['body']);
             } elseif ($name === 'scalar') {
-                $message = 'Missing MediaContainer in response from ' . $url;
+                $message = $unreadable . ' GET ' . $url . ': the answer holds no MediaContainer';
+            } else {
+                $message = $why[$name] . ' GET ' . $url . ': HTTP ' . $response['status'] . ' ' . $said[$name];
             }
             yield $name => [$response, $subtype, $message, $level];
         }
@@ -250,8 +261,19 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         return new RemoteTagConnection(4, 'plex', 'Fixture', 'plex', 'https://fixture.invalid', Fixture::SECRET);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The options of a read, whose failed answer is its Result's one line, so the HTTP client logs
+     * none of its own.
+     *
+     * @return array<string, mixed>
+     */
     private static function options(): array
+    {
+        return self::writeOptions() + ['log_failure' => false];
+    }
+
+    /** @return array<string, mixed> */
+    private static function writeOptions(): array
     {
         return ['connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
             'timeout' => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS, 'follow_location' => true];

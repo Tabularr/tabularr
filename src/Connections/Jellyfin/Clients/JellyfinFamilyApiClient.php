@@ -49,6 +49,12 @@ use Throwable;
 class JellyfinFamilyApiClient
 {
     /**
+     * The name a failed request's line gives the server. The client serves Jellyfin and Emby alike
+     * and knows a server by its address alone, so the line names neither.
+     */
+    private const string LABEL = 'The media server';
+
+    /**
      * The order a Jellyfin library walk asks for, so each page's items sort by the keys the walk
      * checks the listing with, see {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
      * Jellyfin 10.11 returns the items that share every key asked in another order on each page,
@@ -1801,36 +1807,33 @@ class JellyfinFamilyApiClient
         $url = rtrim($baseUrl, '/') . $path;
 
         try {
-            $response = $this->httpClient->get($url, [
-                'Accept: application/json',
-                ...JellyfinFamilyAuth::headers($token),
-            ], [
+            // A failed answer's Result is its one line, which names the server, its address, and
+            // why, then the request and the transfer library's words, so the HTTP client logs none.
+            $headers = ['Accept: application/json', ...JellyfinFamilyAuth::headers($token)];
+            $response = $this->httpClient->get($url, $headers, [
                 'connect_timeout' => $connectTimeout,
                 'timeout'         => $fetchTimeout,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
             $body = $response['body'];
             $status = $response['status'];
-            $curlError = $response['error'] ?? '';
 
             if ($status === 404 && $classifyNotFound) {
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
-            if ($body === '') {
-                return Result::runtimeFailure('Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : ''), LogLevel::Warning)
-                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
-                    ->withCategory(LogCategory::forClass(self::class));
-            }
-            if ($status < 200 || $status >= 300) {
-                return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)
-                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::ServiceError)
+            if ($body === '' || $status < 200 || $status >= 300) {
+                $line = ConnectionFailure::lineFor($response, self::LABEL, 'GET', $url, $headers);
+
+                return Result::runtimeFailure($line, LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError))
                     ->withCategory(LogCategory::forClass(self::class));
             }
 
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($decoded)) {
-                return Result::runtimeFailure('Non-array JSON body from ' . UrlRedactor::redact($url), LogLevel::Warning)
+                return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), 'the answer was not a JSON array'), LogLevel::Warning)
                     ->withFailureReason(ConnectionFailure::Unreadable)
                     ->withCategory(LogCategory::forClass(self::class));
             }
@@ -1842,7 +1845,7 @@ class JellyfinFamilyApiClient
                 'bytes'   => strlen($body),
             ]);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())
+            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), $e->getMessage()))
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
