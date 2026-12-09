@@ -3,21 +3,26 @@
   "preset_type": "filter",
   "name": "Lossless Audio",
   "category": "Audio",
-  "description": "Finds FLAC, ALAC, PCM, WavPack, Monkey's Audio, or TrueHD tracks.",
+  "description": "Finds lossless audio tracks, such as FLAC, ALAC, PCM, WavPack, Monkey's Audio, TrueHD, and DTS-HD Master Audio.",
   "keywords": ["uncompressed", "fidelity", "sound"],
   "config": {
     "rules": [
       {
         "source": "audio",
+        "field": "compression_mode",
+        "operator": "eq",
+        "values": [
+          "Lossless"
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "audio",
         "field": "format",
         "operator": "eq",
         "values": [
-          "FLAC",
-          "ALAC",
           "PCM",
-          "WavPack",
-          "Monkey's Audio",
-          "TrueHD"
+          "ALAC"
         ]
       }
     ],

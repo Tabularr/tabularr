@@ -26,7 +26,7 @@ final class MediaRowPresenterMutationTest extends TestCase
         foreach ([999 => '999', 1000 => '1.0K', 999999 => '1,000.0K', 1000000 => '1.0M', 999999999 => '1,000.0M', 1000000000 => '1.0B'] as $n => $expected) {
             yield 'compact ' . $n => [$n, 'integer', 'compact', $expected];
         }
-        foreach ([999 => '999 bps', 1000 => '1.00 Kbps', 999999 => '1,000.00 Kbps', 1000000 => '1.00 Mbps', 1000000000 => '1.00 Gbps'] as $n => $expected) {
+        foreach ([999 => '999 bps', 1000 => '1 Kbps', 999999 => '1,000 Kbps', 1000000 => '1.00 Mbps', 1000000000 => '1.00 Gbps'] as $n => $expected) {
             yield 'bitrate ' . $n => [$n, 'bitrate', 'auto_scale', $expected];
         }
         yield 'seconds across an hour' => [3661.6, 'seconds', 'hms', '01:01:01'];

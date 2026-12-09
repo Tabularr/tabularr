@@ -35,7 +35,7 @@
     },
     {
       "key": "calc_title.entry_count",
-      "label": "Episodes defined",
+      "label": "Episodes Defined",
       "width": "140px",
       "format": "auto",
       "pinned": false,
@@ -44,7 +44,7 @@
     },
     {
       "key": "calc_title.entry_with_file_count",
-      "label": "Episodes with a file",
+      "label": "Episodes with a File",
       "width": "160px",
       "format": "auto",
       "pinned": false,
@@ -53,7 +53,7 @@
     },
     {
       "key": "calc_title.missing_entry_count",
-      "label": "Episodes missing",
+      "label": "Episodes Missing",
       "width": "140px",
       "format": "auto",
       "pinned": false,
@@ -62,7 +62,7 @@
     },
     {
       "key": "calc_title.completion_percent",
-      "label": "Title complete",
+      "label": "Title Complete",
       "width": "120px",
       "format": "decimal_1",
       "pinned": false,
@@ -80,7 +80,7 @@
     },
     {
       "key": "calc_volume.entry_count",
-      "label": "Season episodes",
+      "label": "Season Episodes",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -89,7 +89,7 @@
     },
     {
       "key": "calc_volume.missing_entry_count",
-      "label": "Season missing",
+      "label": "Season Missing",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -98,8 +98,8 @@
     },
     {
       "key": "calc_volume.completion_percent",
-      "label": "Season complete",
-      "width": "130px",
+      "label": "Season Complete",
+      "width": "140px",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
@@ -107,7 +107,7 @@
     },
     {
       "key": "calc_title.total_duration",
-      "label": "Total duration",
+      "label": "Total Duration",
       "width": "120px",
       "format": "hms",
       "pinned": false,
@@ -116,7 +116,7 @@
     },
     {
       "key": "calc_title.total_file_size",
-      "label": "Total size",
+      "label": "Total Size",
       "width": "110px",
       "format": "auto",
       "pinned": false,

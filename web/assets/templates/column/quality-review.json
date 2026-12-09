@@ -56,7 +56,7 @@
     {
       "key": "video.format",
       "shows_for": "video",
-      "label": "Video codec",
+      "label": "Video Codec",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -76,7 +76,7 @@
     {
       "key": "video.bit_depth",
       "shows_for": "video",
-      "label": "Bit depth",
+      "label": "Bit Depth",
       "width": "90px",
       "format": "raw",
       "pinned": false,
@@ -86,7 +86,7 @@
     {
       "key": "video.bit_rate",
       "shows_for": "video",
-      "label": "Video bitrate",
+      "label": "Video Bitrate",
       "width": "120px",
       "format": "mbps",
       "pinned": false,
@@ -95,7 +95,7 @@
     },
     {
       "key": "audio.format",
-      "label": "Audio codec",
+      "label": "Audio Codec",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -113,8 +113,8 @@
     },
     {
       "key": "audio.language_normalized",
-      "label": "Audio language",
-      "width": "120px",
+      "label": "Audio Language",
+      "width": "130px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -122,7 +122,7 @@
     },
     {
       "key": "general.overall_bit_rate",
-      "label": "Overall bitrate",
+      "label": "Overall Bitrate",
       "width": "130px",
       "format": "mbps",
       "pinned": false,

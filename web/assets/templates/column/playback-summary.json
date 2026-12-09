@@ -64,8 +64,8 @@
     },
     {
       "key": "audio.language_normalized",
-      "label": "Audio language",
-      "width": "120px",
+      "label": "Audio Language",
+      "width": "130px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -82,7 +82,7 @@
     },
     {
       "key": "text.language_normalized",
-      "label": "Subtitle language",
+      "label": "Subtitle Language",
       "width": "140px",
       "format": "auto",
       "pinned": false,

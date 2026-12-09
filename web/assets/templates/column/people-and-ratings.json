@@ -80,7 +80,7 @@
     },
     {
       "key": "title.rating_rt_critic",
-      "label": "RT critic",
+      "label": "RT Critic",
       "width": "90px",
       "format": "auto",
       "pinned": false,
@@ -89,7 +89,7 @@
     },
     {
       "key": "title.rating_rt_audience",
-      "label": "RT audience",
+      "label": "RT Audience",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -134,7 +134,7 @@
     },
     {
       "key": "calc_title.genre_count",
-      "label": "Genre count",
+      "label": "Genre Count",
       "width": "110px",
       "format": "auto",
       "pinned": false,
