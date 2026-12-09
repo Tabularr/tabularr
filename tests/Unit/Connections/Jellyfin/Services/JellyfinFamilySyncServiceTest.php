@@ -2919,13 +2919,28 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $api = $this->createMock(JellyfinFamilyApiClient::class);
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItems')->willReturnCallback(
-            static fn(string $b, string $t, string $p, array $types, int $start): Result => Result::successWithArray([
-                'items' => $start === 0 ? $items : [],
+            static fn(string $b, string $t, string $p, array $types, int $start, mixed ...$rest): Result => Result::successWithArray([
+                'items' => $start === 0 ? self::etagsWhenAsked($items, $rest[7] ?? false) : [],
                 'total' => count($items),
             ]),
         );
 
         return $api;
+    }
+
+    /**
+     * The items as a server answers a page: with each item's `Etag` only when the page asked for
+     * it, which is getItems()' thirteenth argument.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return list<array<string, mixed>>
+     */
+    private static function etagsWhenAsked(array $items, mixed $asked): array
+    {
+        return $asked === true ? $items : array_map(static function (array $item): array {
+            unset($item['Etag']);
+            return $item;
+        }, $items);
     }
 
     // The music split
@@ -4651,7 +4666,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             return Result::successWithArray($out);
         });
         $api->method('getItems')->willReturnCallback(
-            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound) use (&$calls, $shows, $episode, $series): Result {
+            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound, mixed ...$rest) use (&$calls, $shows, $episode, $series): Result {
                 $type = Cast::toString($types[0] ?? '');
                 if ($parentId === self::LIBRARY_ID) {
                     $calls[] = $bound === null ? 'full walk' : 'filtered walk';
@@ -4668,13 +4683,13 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                             };
                         }
                     }
-                    $items = array_values(array_unique($items, SORT_REGULAR));
+                    $items = self::etagsWhenAsked(array_values(array_unique($items, SORT_REGULAR)), $rest[4] ?? false);
 
                     return Result::successWithArray(['items' => $start === 0 ? $items : [], 'total' => count($items)]);
                 }
                 $calls[] = $type . ' under ' . $parentId;
                 $items = $type === 'Episode'
-                    ? array_map(static fn(string $id): array => $episode($parentId, $id), $shows[$parentId] ?? [])
+                    ? self::etagsWhenAsked(array_map(static fn(string $id): array => $episode($parentId, $id), $shows[$parentId] ?? []), $rest[4] ?? false)
                     : (isset($shows[$parentId]) ? [['Id' => 'season-' . $parentId, 'Type' => 'Season', 'Name' => 'Season 1']] : []);
 
                 return Result::successWithArray(['items' => $start === 0 ? $items : [], 'total' => count($items)]);

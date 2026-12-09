@@ -310,6 +310,12 @@ final class MediaServerSyncStats
         $this->readKeys ??= new MediaServerReadKeys();
     }
 
+    /** Whether {@see keepReadKeys()} asked for the change keys, so a walk asks for each item's etag. */
+    public function keepsReadKeys(): bool
+    {
+        return $this->readKeys !== null;
+    }
+
     /** Keeps the change key of an item the pass read, when {@see keepReadKeys()} asked for them. */
     public function noteReadKey(string $key): void
     {

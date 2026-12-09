@@ -74,11 +74,9 @@ class JellyfinFamilyApiClient
      * Only fields the listing returns are requested. `ChildCount` and `RecursiveItemCount`
      * are included because both servers return them on the ordinary listing when a
      * full-access `UserId` is supplied, measured 2026-08-08. `DateLastSaved` is absent on
-     * both servers. `Etag` changes with every save of the item, and a walk that serves Get Recent
-     * Changes from Managers and Servers keeps it with the item's id, the key the change feed gives
-     * the item's change, see {@see \App\MediaServer\Support\MediaServerReadKeys}.
+     * both servers. `Etag` is asked for only by a walk that keeps it, see {@see getItems()}.
      */
-    private const string VIDEO_FIELDS = 'Etag,Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
+    private const string VIDEO_FIELDS = 'Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
 
     /**
      * `Fields` for a video listing that may hold a series, which adds the series' `DisplayOrder`.
@@ -97,13 +95,13 @@ class JellyfinFamilyApiClient
 
     /**
      * The music set without `ChildCount` and `RecursiveItemCount`, for a page whose counts the
-     * caller takes from elsewhere. It asks for `Etag` for the reason {@see VIDEO_FIELDS} gives.
+     * caller takes from elsewhere.
      *
      * Emby 4.9.5 counts each album's children per item when a user context asks for them.
      * Measured 2026-11-14 on a 500-album page, warm: 30.7 s with both counts and 0.58 s
      * without, against 0.97 s for Jellyfin 12.4 with them.
      */
-    private const string MUSIC_FIELDS_WITHOUT_COUNTS = 'Etag,Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey';
+    private const string MUSIC_FIELDS_WITHOUT_COUNTS = 'Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey';
 
     public function __construct(
         private readonly LoggerInterface $logger,
@@ -436,6 +434,11 @@ class JellyfinFamilyApiClient
      *        `RecursiveItemCount`. See {@see MUSIC_FIELDS_WITHOUT_COUNTS} for what they cost.
      * @param string|null $sortBy the `SortBy` names, in ascending order, such as
      *        {@see self::WALK_ORDER}, or null to ask no order
+     * @param bool $etag whether the page asks for each item's `Etag` too, which changes with every
+     *        save of the item. A walk that serves Get Recent Changes from Managers and Servers keeps
+     *        it with the item's ID, the key the change feed gives the item's change, see
+     *        {@see \App\MediaServer\Support\MediaServerReadKeys}. Every other walk leaves it out,
+     *        so it sends the request the contract recordings hold.
      * @return Result<array{items: list<array<array-key, mixed>>, total: int, bytes: int, offset?: int}>
      */
     public function getItems(
@@ -452,6 +455,7 @@ class JellyfinFamilyApiClient
         array   $albumArtistIds = [],
         bool    $childCounts = true,
         ?string $sortBy = null,
+        bool    $etag = false,
     ): Result {
         $typeGuard = $this->requireItemTypes($itemTypes);
         if ($typeGuard !== null) {
@@ -464,7 +468,7 @@ class JellyfinFamilyApiClient
             'IncludeItemTypes' => implode(',', $itemTypes),
             'StartIndex'       => max(0, $startIndex),
             'Limit'            => max(1, $limit),
-            'Fields'           => match (true) {
+            'Fields'           => ($etag ? 'Etag,' : '') . match (true) {
                 !$musicFields && in_array('Series', $itemTypes, true) => self::SERIES_FIELDS,
                 !$musicFields => self::VIDEO_FIELDS,
                 $childCounts  => self::MUSIC_FIELDS,

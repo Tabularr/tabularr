@@ -952,6 +952,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 false,
                 null,
                 self::listingUser($run, $itemTypes, $ctx->userId),
+                etag: $run->stats->keepsReadKeys(),
             ),
             static function (array $item) use ($onItem, $run): void {
                 self::noteReadKey($run, $item);
@@ -2824,6 +2825,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 $ctx->albumArtistIds,
                 $childCounts,
                 $run->service->value === 'emby' ? JellyfinFamilyApiClient::WALK_ORDER_EMBY : JellyfinFamilyApiClient::WALK_ORDER,
+                $run->stats->keepsReadKeys(),
             ),
             // Tallied before processing, so an item the matched-only rule drops still
             // counts. The reconciliation is about what the server holds rather than what the
