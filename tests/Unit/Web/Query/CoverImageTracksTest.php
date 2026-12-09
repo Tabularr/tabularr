@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
+use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
@@ -88,6 +89,16 @@ final class CoverImageTracksTest extends TestCase
         yield 'a PNG video track' => ['format', 'eq', ['PNG'], null, []];
         yield 'the last video track is 4K wide' => ['width', 'gte', ['3840'], 'last', [3]];
         yield 'a second video track' => ['width', 'gte', ['1'], 2, []];
+    }
+
+    /** Max Video Height, a calculated column of the Video group, reads the video and no cover image. */
+    public function testMaxVideoHeightReadsTheVideo(): void
+    {
+        $sql = 'SELECT mf.id, ' . CalculatedFieldCatalog::expression('calc_video', 'max_height') . ' AS h FROM media_files mf ORDER BY mf.id';
+        $result = (new SqliteStatementRunner($this->db, self::createStub(LoggerInterface::class)))->fetchAll($sql, [], 'max video height', 'Test');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([1080, 1080, 2160], array_map(static fn(array $row): int => RowCast::int($row['h'] ?? null), $result->getValue()));
     }
 
     /** The Width and Height cells a style reads hold the video's size alone. */
