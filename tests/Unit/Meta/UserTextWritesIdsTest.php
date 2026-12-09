@@ -71,6 +71,7 @@ final class UserTextWritesIdsTest extends TestCase
         "'tmdb id'",
         "'/System/Info/Public answered without an Id.'",
         "'External ids'",
+        "'column|External ids'",
     ];
 
     public function testNoStringUnderSrcWritesIds(): void
