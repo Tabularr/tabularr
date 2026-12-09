@@ -20,9 +20,9 @@ use App\Web\Presenters\ViewEscape;
 
 $runningId = Cast::toString($runningId ?? '');
 $sentence = isset($sentence) ? Cast::toString($sentence) : '';
-$oobAttr = !empty($oob) ? ' hx-swap-oob="true"' : '';
+$oob = !empty($oob);
 ?>
-<div id="<?= ViewEscape::escape($runningId) ?>" class="settings-row-extra"<?= $oobAttr ?><?= $sentence === '' ? ' hidden' : '' ?>>
+<div id="<?= ViewEscape::escape($runningId) ?>" class="settings-row-extra"<?php if ($oob): ?> hx-swap-oob="true"<?php endif; ?><?php if ($sentence === ''): ?> hidden<?php endif; ?>>
     <?php if ($sentence !== ''): ?>
         <?= Callout::html(ViewEscape::escape($sentence), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
     <?php endif; ?>
