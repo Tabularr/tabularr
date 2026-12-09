@@ -17,6 +17,7 @@ use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -113,26 +114,25 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
             CalloutTone::Info,
             Icon::StatusInfo,
             small: true,
-            trailing: '<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order.fetch-orders" data-set-order-fetch="' . (int) $preview->titleId . '" data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each, so the list can show this order">' . $fetchBusy . ' Fetch Other Orders</button>',
+            trailing: '<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order.fetch-orders" data-set-order-fetch="' . (int) $preview->titleId . '" data-tooltip="Fetches every other episode order of this series from TMDB and TVDB, and counts the files in each">' . $fetchBusy . ' Fetch Other Orders</button>',
             attributes: ['data-set-order-unfetched' => true],
         ) ?>
     <?php elseif ($preview->problem !== ''): ?>
         <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
+        <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex to refresh this series, which lists TMDB\'s other orders.'; ?>
         <div data-set-order-refresh>
-            <?= Callout::html(
-                ViewEscape::escape('Plex lists only TMDB\'s aired order for this series.'),
-                CalloutTone::Info,
-                Icon::StatusInfo,
-                small: true,
-                trailing: $allowed ? '<button type="button" class="btn btn--sm" data-recheck="set-order-refresh" hx-post="/ui/title/' . (int) $preview->titleId . '/set-episode-order/refresh" hx-vals="' . ViewEscape::jsonAttribute(['connection' => $connection]) . '" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML" data-tooltip="'
-                    . ViewEscape::escape('Plex adds TMDB\'s other orders when it refreshes a series' . ($show->refreshedAt !== null && $dateFormatter !== null ? ', and it last refreshed this one on ' . $dateFormatter->absolute($show->refreshedAt) : '') . '.') . '">' . Icon::Rescan->html() . ' Refresh in Plex</button>' : '',
-            ) ?>
+            <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                <span>Plex lists only TMDB's aired order for this series.</span>
+                <?php if ($allowed): ?>
+                    <button type="button" class="btn btn--sm" data-recheck="set-order-refresh" hx-post="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order/refresh" hx-vals="<?= ViewEscape::jsonAttribute(['connection' => $connection]) ?>" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML" data-tooltip="<?= ViewEscape::escape($refreshTip) ?>"><?= Icon::Rescan->html() ?> Refresh in Plex</button>
+                <?php endif; ?>
+            <?= Callout::close() ?>
         </div>
     <?php endif; ?>
     <?php if ($preview->absoluteMovesMarks() && $mode === SetEpisodeOrderController::SET): ?>
-        <?= Callout::html(ViewEscape::escape('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.'), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-tooltip' => 'Emby keeps a watched mark on the episode number, and in Absolute the files of later seasons take the numbers of season one. Setting Aired again brings them back.']) ?>
+        <?= Callout::html(ViewEscape::escape('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.'), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-tooltip' => 'Emby keeps a watched mark on the episode number. Setting Aired again brings the marks back.']) ?>
     <?php endif; ?>
     <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
         <?= Callout::html($optionName($preview->best) . ' has every file at its own episode number, but ' . ViewEscape::escape($preview->server) . ' does not offer it.' . ($preview->server === 'Plex' ? ' ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?') : ''), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
@@ -200,7 +200,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
         <?php if ($show !== null && count($preview->shows) > 1 && !$show->numbersByFile && !$plan->isSame()): ?>
             <?php // What Set Order changes in every library, beside the footer, once New Order differs from Order Now.?>
             <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
-                <span>Set Order changes the order in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> libraries, <span class="option-name"><?= ViewEscape::name(ListWords::joined($preview->libraries())) ?></span>. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
+                <span><?= OptionName::html('Set Order') ?> changes the order in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> libraries, <span class="option-name"><?= ViewEscape::name(ListWords::joined($preview->libraries())) ?></span>. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
             <?= Callout::close() ?>
         <?php endif; ?>
     <?php elseif ($preview->readAt !== null): ?>

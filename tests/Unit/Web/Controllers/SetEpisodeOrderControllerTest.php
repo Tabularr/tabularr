@@ -187,7 +187,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->dialog(['titles' => '1']);
 
         self::assertStringContainsString('<span class="option-name">Allow Setting Episode Orders</span> is off in Tabularr&#039;s <span class="option-name">Plex</span> connection.', $html);
-        self::assertStringContainsString('data-tooltip="Opens Plex in ' . SettingsPath::Connections->value . ', where Allow Setting Episode Orders is under Plex Permissions."', $html, 'Where to turn it on is the button\'s tooltip.');
+        self::assertStringContainsString('data-tooltip="Opens Plex in ' . SettingsPath::Connections->value . '."', $html, 'Where to turn it on is the button\'s tooltip.');
         self::assertStringNotContainsString('data-set-order-allowed', $html);
         self::assertStringNotContainsString('set-episode-order-preserve', $html);
         self::assertLessThan(strpos($html, 'data-set-order-waiting'), strpos($html, 'is off in Tabularr'), 'For one series the refusal stands in the strip over the list while the series reads.');
@@ -204,7 +204,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = str_replace(['&nbsp;', "\u{a0}"], ' ', $this->dialog(['titles' => '1']));
 
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="0"', $html);
-        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr saves the marks and puts nothing back.', strip_tags($html));
+        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr puts nothing back.', strip_tags($html));
         self::assertStringContainsString('Turn it on under Plex Permissions in ' . str_replace("\u{a0}", ' ', SettingsPath::Connections->value) . ' before you set the order', strip_tags($html));
     }
 
@@ -398,14 +398,14 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $none = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
         self::assertSame([], $this->orders->reads, 'Opening a card on an order reads nothing from the server.');
-        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet, so it counts no files here. Set in Plex reads the list and shows what Plex would show.', $none);
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet.', $none);
 
         $this->series(['wish' => 'order:tvdbDvd']);
         $reads = $this->orders->reads;
         self::assertNotSame([], $reads, 'The dialog reads the series and keeps what it read.');
         $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
         self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
-        self::assertStringContainsString('as the right episode in its own list of this order', $kept);
+        self::assertStringContainsString('Plex would show 0 of the 4 files as the right episode', $kept);
     }
 
     /**

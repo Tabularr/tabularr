@@ -8,7 +8,6 @@ use App\Connections\Registry\ConnectionChange;
 use App\Core\AppVersion;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
@@ -165,9 +164,9 @@ $commit = match ($mode) {
                             </div>
                             <span class="field-help"><?= $several
                                 ? 'Saves what every account watched of each series whose order change can move it, and puts back what the change moved.'
-                                : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> The save is listed on <?= OptionName::html(SettingsPath::Backups->value) ?>, and an account Tabularr cannot read is named when the order is set. <?= LearnMore::html(HelpSubject::EpisodeOrderUnreadAccounts->topic(), $helpTopics ?? null, 'Why can some accounts not be put back?') ?></span>
+                                : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> <?= LearnMore::html(HelpSubject::EpisodeOrderUnreadAccounts->topic(), $helpTopics ?? null, 'Why can some accounts not be put back?') ?></span>
                             <?php if ($putBackNote !== ''): ?>
-                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr saves the marks and puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order, and Tabularr puts back what the change moves.</span>
+                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order.</span>
                             <?php endif; ?>
                         </div>
                     </div>

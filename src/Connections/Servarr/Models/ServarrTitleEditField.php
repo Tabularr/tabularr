@@ -60,7 +60,7 @@ enum ServarrTitleEditField: string
             self::QualityProfile => sprintf('%s downloads and upgrades this %s to the qualities in this profile.', $product, $entity),
             self::SeriesType => 'Sonarr numbers episodes by this type when it renames, parses, and searches.',
             self::MinimumAvailability => 'Radarr searches for the movie once it reaches this availability.',
-            self::MetadataLanguage => 'Titles and episode names come from the metadata in this language.',
+            self::MetadataLanguage => 'Titles and episode titles come from the metadata in this language.',
             self::EpisodeOrder => 'Sonarr numbers seasons and episodes by this order.',
             self::Path => sprintf('%s keeps this %s in this folder. Move Title moves it.', $product, $entity),
             self::Tags => sprintf('Edit Title Tags changes the tags %s keeps on this %s.', $product, $entity),

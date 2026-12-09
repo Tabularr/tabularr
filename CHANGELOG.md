@@ -428,6 +428,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
+  series held by two or more media servers, the Media Server menu is the first cell over the list,
+  and it works while the series reads and after the read fails. Opened from a server's count of
+  wrong files, the New Order menu tags the order that fixes them Fixes These Files, or ends with a
+  note that no order the server lists does. Rename Files to Episode Order and Write .plexmatch Files
+  are buttons beside Shown as Wrong, a step to take in the server is one line under that view, and
+  "No file on your disks changes." stands beside Cancel and Set Order. A file in two libraries counts
+  once, the note that Set Order changes every library shows only once New Order differs from Order
+  Now, rows Plex shows right carry no badge, and every warning looks alike.
+- **UI — The Episode Matching card and Set Episode Order say only what a person needs.** Each panel,
+  callout, and note says one fact, a warning says only the problem with its fix as a button or a
+  short instruction, and the reasons are in tooltips and the manual. Write Files on a card reads
+  Write .plexmatch Files.
+- **UI — Text calls an episode's title its episode title.** Metadata Choices, the File Naming
+  settings, task descriptions, and the manual say episode title, file name, and folder name where
+  they said a bare name.
+
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
   which Tabularr releases after it sits idle. The setting's description, the manual's General
@@ -2023,6 +2040,10 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — The Episode Matching orders table keeps every row the same height.** Each row of the
+  orders table is at least 28 pixels, and the Closest tag stands on the same line as the order's
+  title in every row. The head of the Set Episode Order list now covers the rows scrolled under it.
 
 - **Deploy — Restart in Tabularr's menu applies the web server's settings on Linux, on a Mac, and in
   a container.** A restart from the menu under the power button started the server again with the

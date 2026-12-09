@@ -15,12 +15,11 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * OWNER-SET-ORDER-NO-WAIT: the Set panel of an Episode Matching card counts what the server would
- * show from the server's own list of the order, and names each file that list would still show as
- * another episode, so a person learns of them before the press.
+ * show from the server's own list of the order, before the press.
  */
 final class OrderPredictionTest extends TestCase
 {
-    public function testTheCountComesFromTheServersListAndNamesTheFilesItWouldStillShowWrong(): void
+    public function testTheCountComesFromTheServersList(): void
     {
         $preview = self::preview([
             self::planned(10, 'Christmas Wishlist', 'Christmas Wishlist'),
@@ -30,15 +29,15 @@ final class OrderPredictionTest extends TestCase
         ]);
 
         self::assertSame(
-            'Plex would show 2 of the 4 files as the right episode in its own list of this order. It would show 2 files as another episode or as none: S01E11 Secrets and Lies and S01E12 The Day Before….',
+            'Plex would show 2 of the 4 files as the right episode.',
             OrderPrediction::sentences($preview, 'Plex'),
         );
     }
 
-    public function testEveryFileRightSaysSoAndNamesNone(): void
+    public function testEveryFileRightSaysSo(): void
     {
         self::assertSame(
-            'Living Room would show all 2 files as the right episode in its own list of this order.',
+            'Living Room would show all 2 files as the right episode.',
             OrderPrediction::sentences(self::preview([self::planned(1, 'Pilot', 'Pilot'), self::planned(2, 'Two', 'Two')]), 'Living Room'),
         );
     }

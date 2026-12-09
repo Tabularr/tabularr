@@ -226,7 +226,7 @@ final class SetEpisodeOrderController
         $failed = $read->isFailure() ? ReaderMessage::of($read) : ($one !== null && $one->isFailure() ? ReaderMessage::of($one) : '');
         $sentence = match (true) {
             $failed !== '' => OrderPrediction::sentences(new OrderPreview($titleId, '', [], null, $failed, null), $server),
-            $one === null  => OrderPrediction::notKept($server, $type),
+            $one === null  => OrderPrediction::notKept($server),
             default        => OrderPrediction::sentences($one->getValue(), $server),
         };
 

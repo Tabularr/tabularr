@@ -113,7 +113,7 @@ final readonly class MetadataChoiceFields
 
             return match (true) {
                 self::value($part, $chosen) === MetadataChoicesDialog::NO_CHOICE => self::defaultInUse('The title', $default),
-                $part === MetadataChoicePart::Language => 'The title, summary, tagline, ' . ($title->kind === MediaKind::Series ? 'genres, and episode names' : 'and genres')
+                $part === MetadataChoicePart::Language => 'The title, summary, tagline, ' . ($title->kind === MediaKind::Series ? 'genres, and episode titles' : 'and genres')
                     . ' come from a provider first. The other fields keep their order.',
                 default => 'The default is ' . $default . '.',
             };

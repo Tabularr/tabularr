@@ -182,7 +182,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
 <?php if ($review['error'] !== ''): ?>
     <?= InlineStatus::error($review['error']) ?>
 <?php elseif ($total === 0 && $searchText !== ''): ?>
-    <?= EmptyState::html('Nothing in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name, and in its IDs on TMDB and TVDB. Clear the search field to list everything in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('Nothing in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name, and in its IDs on TMDB and TVDB. Clear the search field to list everything in this view.', icon: Icon::Search) ?>
 <?php elseif ($total === 0): ?>
     <?= EmptyState::html(match ($view) {
         ReviewMatchesQuery::COMPARE_RECORDS => 'Every ' . $lacks . ' record names the ' . $has . ' record Tabularr matched.',

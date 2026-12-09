@@ -33,5 +33,5 @@ $refusedUrl = AppLink::url(SettingsDestination::Connections, query: [Connections
     Icon::Locked,
     small: true,
     attributes: $refusalAttributes,
-    trailing: '<a class="btn btn--sm" href="' . ViewEscape::escape($refusedUrl) . '" data-tooltip="' . ViewEscape::escape('Opens ' . $refused->name . ' in ' . SettingsPath::Connections->value . ', where ' . ConnectionChange::EpisodeOrders->label() . ' is under ' . ConnectionChange::heading($refused->type) . '.') . '">Open Connections</a>',
+    trailing: '<a class="btn btn--sm" href="' . ViewEscape::escape($refusedUrl) . '" data-tooltip="' . ViewEscape::escape('Opens ' . $refused->name . ' in ' . SettingsPath::Connections->value . '.') . '">Open Connections</a>',
 ) ?>

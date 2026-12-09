@@ -66,7 +66,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
 
         self::assertStringContainsString('Plex lists only TMDB\'s aired order for this series.', $text);
-        self::assertStringContainsString('data-tooltip="Plex adds TMDB&#039;s other orders when it refreshes a series."', $html, 'What Refresh in Plex does is its tooltip.');
+        self::assertStringContainsString('data-tooltip="Asks Plex to refresh this series, which lists TMDB&#039;s other orders."', $html, 'What Refresh in Plex does is its tooltip.');
         self::assertStringContainsString('data-tooltip="Fetches the series\' orders from TMDB and TVDB again and asks Plex to refresh the series."', $html);
         preg_match_all('~<div class="callout-body">.*?</div>|data-tooltip="[^"]*"~s', $html, $named);
         self::assertStringNotContainsString('The Movie Database', implode("\n", $named[0]));
@@ -117,7 +117,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
             ]);
         };
 
-        self::assertStringContainsString('Emby keeps a watched mark on the episode number, and in Absolute the files of later seasons take the numbers of season one', $html('Emby'));
+        self::assertStringContainsString('In Absolute, Emby moves the watched marks of later seasons to other files', $html('Emby'));
         self::assertStringNotContainsString('keeps a watched mark on the episode number', $html('Jellyfin'));
     }
 

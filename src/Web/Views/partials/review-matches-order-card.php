@@ -230,7 +230,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php elseif ($panel->action === EpisodeOrderWayAction::Rename): ?>
                                 <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
                                         hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?>
-                                        hx-confirm="<?= ViewEscape::escape('Rename Files to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
+                                        hx-confirm="<?= ViewEscape::escape('Rename Files to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the episode numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
                                         data-confirm-title="Rename Files to Episode Order" data-confirm-ok="Rename" data-confirm-variant="warning"
                                         data-confirm-detail="Undo in the task's history gives the files their old names back." data-tooltip="Starts Rename Files to Episode Order on this series"><?= $spinner ?> Rename Files</button>
                             <?php elseif ($panel->action === EpisodeOrderWayAction::FetchOrders): ?>
@@ -253,7 +253,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <?php endif; ?>
                     <?php if ($panel->predicts): ?>
                         <?php // A card asks a server nothing, so the count comes from the read the Set dialog kept, and until it arrives the panel says no read is kept.?>
-                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape(OrderPrediction::notKept($panel->name, $panel->typeLabel)) ?></p>
+                        <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape(OrderPrediction::notKept($panel->name)) ?></p>
                     <?php elseif ($panel->why !== ''): ?>
                         <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
                     <?php endif; ?>

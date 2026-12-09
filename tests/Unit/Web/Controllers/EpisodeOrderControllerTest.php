@@ -215,7 +215,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $row = self::card(group: EpisodeOrderGroup::Fits, withoutEpisodeNumber: ['/tv/Star Harbor/Season 01/The Lonely <Pride>.mkv']);
         $card = $this->render('partials/review-matches-order-card.php', ['row' => $row]);
 
-        self::assertMatchesRegularExpression('~<h3 class="pm-ways-head">Files Without an Episode Number</h3>\s*<ul class="pm-ways" data-files-without-episode-number>\s*<li class="pm-way is-best">.*?<span data-tooltip="/tv/Star Harbor/Season 01/The Lonely &lt;Pride&gt;\.mkv"><bdi>Season 01/The Lonely &lt;Pride&gt;\.mkv</bdi></span>.*?<p class="pm-way__why">Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan\.</p>~s', $card);
+        self::assertMatchesRegularExpression('~<h3 class="pm-ways-head">Files Without an Episode Number</h3>\s*<ul class="pm-ways" data-files-without-episode-number>\s*<li class="pm-way is-best">.*?<span data-tooltip="/tv/Star Harbor/Season 01/The Lonely &lt;Pride&gt;\.mkv"><bdi>Season 01/The Lonely &lt;Pride&gt;\.mkv</bdi></span>.*?<p class="pm-way__why">Its file name has no episode number\. Rename it with its season and episode, such as S01E03\.</p>~s', $card);
         self::assertStringNotContainsString('data-files-without-episode-number', $this->render('partials/review-matches-order-card.php', ['row' => self::card(group: EpisodeOrderGroup::Fits)]));
     }
 

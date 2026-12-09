@@ -50,7 +50,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key' => 'placeholder_titles',
             'type' => 'tag-input',
             'label' => 'Placeholder Episode Titles',
-            'description' => 'A file whose name holds one of these as a word after a space, such as Show - S01E05 - TBA - 1080p, is renamed. Capitals must match.',
+            'description' => 'A file whose file name holds one of these as a word after a space, such as Show - S01E05 - TBA - 1080p, is renamed. Capitals must match.',
         ],
         LongNamesTaskOption::FIELD,
     ],

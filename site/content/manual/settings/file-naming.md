@@ -47,7 +47,7 @@ A version tag is a short token in a file's name, such as `TBv1`, that marks the 
 | {setting:tasks.version_tag.wrap} | How the tag is written: *Brackets* as `[TBv1]`, *Parentheses* as `(TBv1)`, *Dotted* between two dots, *Space* on its own, or *Automatic*, which follows the *Custom Formats* token of the Sonarr or Radarr layout below. |
 | {setting:tasks.version_tag.placement} | Where a new tag goes: the *Custom Formats Slot*, before or after the quality, before the release group, or at the *End of Filename*. *Automatic* follows the layout. A tag already in the name stays where it is, and only its number goes up. |
 
-The *Sample* under *Placement* shows a Sonarr episode name with the tag, written as these settings and the Sonarr layout below say, so a change to *Wrap* or *Placement* shows right next to it. It includes changes you haven't saved yet.
+The *Sample* under *Placement* shows an episode's file name with the tag, written as these settings and the Sonarr layout below say, so a change to *Wrap* or *Placement* shows right next to it. It includes changes you haven't saved yet.
 
 ## Filename Layouts
 
