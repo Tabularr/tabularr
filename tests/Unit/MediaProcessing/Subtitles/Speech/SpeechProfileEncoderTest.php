@@ -38,6 +38,7 @@ final class SpeechProfileEncoderTest extends TestCase
         // 9,999 values at -20 dB and one at +20 dB: the loudest level stays at -20 dB, and the click is held at 255.
         $encoded = SpeechProfileEncoder::encode(self::floats([...array_fill(0, 9_999, 0.01), 100.0]));
 
+        self::assertTrue($encoded->isSuccess());
         ['bytes' => $bytes, 'topDb' => $top] = $encoded->getValue();
         self::assertSame(-20.0, $top);
         self::assertSame(255, ord($bytes[0]));

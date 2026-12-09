@@ -96,9 +96,18 @@ final class SpeechProfileFixturesTest extends TestCase
 
     private static function median(SpeechProfile $profile): float
     {
-        $bytes = array_values(unpack('C*', $profile->bytes) ?: []);
-        sort($bytes);
+        // count_chars() counts each byte value, so the median is the value the running count passes half at.
+        $half = intdiv($profile->length(), 2);
+        $seen = 0;
+        $median = 0;
+        foreach (count_chars($profile->bytes, 1) as $value => $count) {
+            $seen += $count;
+            if ($seen > $half) {
+                $median = $value;
+                break;
+            }
+        }
 
-        return $profile->topDb - (SpeechProfile::LOUDEST - $bytes[intdiv(count($bytes), 2)]) * SpeechProfile::DECIBELS_PER_STEP;
+        return $profile->topDb - (SpeechProfile::LOUDEST - $median) * SpeechProfile::DECIBELS_PER_STEP;
     }
 }

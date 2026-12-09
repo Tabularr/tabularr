@@ -57,9 +57,11 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         $this->scanning = true;
         $duty = $this->duty();
 
-        self::assertTrue($duty->tick()->isNoOp());
+        $first = $duty->tick();
+        self::assertTrue($first->isNoOp());
         $this->clock->advance(5);
-        self::assertTrue($duty->tick()->isNoOp());
+        $second = $duty->tick();
+        self::assertTrue($second->isNoOp());
         self::assertSame([], $this->launched, 'Nothing starts while the scan runs or waits.');
 
         $this->scanning = false;

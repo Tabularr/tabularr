@@ -53,6 +53,7 @@ final class SpeechProfileStoreTest extends TestCase
         $config->method('settingInt')->willReturnCallback(fn(string $key): int => match ($key) {
             'speech_profiles.keep_days' => $this->keepDays,
             'speech_profiles.max_mb' => $this->maxMb,
+            default => self::fail('The store reads no other setting, but read ' . $key . '.'),
         });
         $logger = self::createStub(LoggerInterface::class);
         $this->store = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
@@ -109,7 +110,7 @@ final class SpeechProfileStoreTest extends TestCase
         self::assertSame('/media/1.mkv', $ask->filePath);
 
         $this->keep(1, 'abc');
-        $this->asks->done($ask);
+        self::assertTrue($this->asks->done($ask)->isSuccess());
 
         self::assertNull($this->asks->next()->getValue());
         self::assertFalse($this->profiles->ask(1, 'en')->getValue(), 'The kept profile answers it.');
@@ -126,7 +127,7 @@ final class SpeechProfileStoreTest extends TestCase
         $order = [];
         while (($ask = $this->asks->next()->getValue()) !== null) {
             $order[] = $ask->mediaFileId;
-            $this->asks->done($ask);
+            self::assertTrue($this->asks->done($ask)->isSuccess());
         }
 
         self::assertSame([3, 2, 1], $order);
@@ -134,16 +135,16 @@ final class SpeechProfileStoreTest extends TestCase
 
     public function testARefusedAskIsNotReadAgainUntilItIsAskedAgain(): void
     {
-        $this->profiles->ask(1, 'en');
+        self::assertTrue($this->profiles->ask(1, 'en')->isSuccess());
         $ask = $this->asks->next()->getValue();
         self::assertNotNull($ask);
-        $this->asks->refuse($ask, SpeechProfileRefusal::OnlyDubs);
+        self::assertTrue($this->asks->refuse($ask, SpeechProfileRefusal::OnlyDubs)->isSuccess());
 
         self::assertNull($this->asks->next()->getValue());
         self::assertSame(SpeechProfileRefusal::OnlyDubs, $this->profiles->refusal(1)->getValue());
         self::assertSame('', $this->asks->owedState()->getValue());
 
-        $this->profiles->ask(1, 'en', 0);
+        self::assertTrue($this->profiles->ask(1, 'en', 0)->isSuccess());
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId);
         self::assertNull($this->profiles->refusal(1)->getValue());
     }
@@ -156,7 +157,7 @@ final class SpeechProfileStoreTest extends TestCase
         self::assertNotNull($taken);
         $this->askAt(1, '2026-12-09 10:01:00');
 
-        $this->asks->done($taken);
+        self::assertTrue($this->asks->done($taken)->isSuccess());
 
         self::assertSame('2026-12-09 10:01:00', $this->asks->next()->getValue()?->askedAt);
     }
@@ -189,7 +190,7 @@ final class SpeechProfileStoreTest extends TestCase
             $this->usedAt($id, $now - (10 - $id) * self::DAY);
         }
         // A sync uses the oldest, which makes it the most recently used.
-        $this->profiles->profile(1);
+        self::assertTrue($this->profiles->profile(1)->isSuccess());
 
         self::assertSame(1, $this->store->prune($now)->getValue());
         self::assertSame([1, 3], $this->keptIds(), 'Media file 2 was the least recently used.');
@@ -200,7 +201,7 @@ final class SpeechProfileStoreTest extends TestCase
         $now = 1_800_000_000;
         $this->keep(1, 'a');
         $this->keep(2, 'b');
-        $this->profiles->ask(3, 'en');
+        self::assertTrue($this->profiles->ask(3, 'en')->isSuccess());
         $this->db->exec("UPDATE media_files SET deleted_at = '2026-12-09 00:00:00' WHERE id IN (1, 3)");
 
         self::assertSame(2, $this->profiles->prune($now)->getValue());
@@ -222,7 +223,7 @@ final class SpeechProfileStoreTest extends TestCase
 
     private function askAt(int $id, string $at): void
     {
-        $this->asks->ask($id, null, null);
+        self::assertTrue($this->asks->ask($id, null, null)->isSuccess());
         $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
     }
 
@@ -231,8 +232,10 @@ final class SpeechProfileStoreTest extends TestCase
     {
         $ids = [];
         $rows = $this->db->query('SELECT media_file_id FROM runtime.cache_speech_profiles ORDER BY media_file_id');
+        self::assertNotFalse($rows);
         while (is_array($row = $rows->fetchArray(SQLITE3_NUM))) {
-            $ids[] = (int) $row[0];
+            self::assertIsInt($row[0]);
+            $ids[] = $row[0];
         }
 
         return $ids;

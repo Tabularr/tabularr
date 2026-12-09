@@ -263,7 +263,8 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
     private function askAt(int $id, string $at): void
     {
-        (new SpeechProfileAsks($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->ask($id, 'en', null);
+        $asked = (new SpeechProfileAsks($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->ask($id, 'en', null);
+        self::assertTrue($asked->isSuccess());
         $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
     }
 
