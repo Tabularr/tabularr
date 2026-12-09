@@ -346,6 +346,6 @@ class ServarrTagProcessor
      */
     private static function failedLine(ServarrContext $context, string $method, string $url, array $response): string
     {
-        return ConnectionFailure::lineFor($response, $context->getConnectionName(), $method, $url, ['X-Api-Key: ' . $context->getApiKey()]);
+        return ConnectionFailure::lineFor($response, $context->label(), $method, $url, ['X-Api-Key: ' . $context->getApiKey()]);
     }
 }

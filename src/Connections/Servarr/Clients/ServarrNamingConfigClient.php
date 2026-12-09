@@ -39,7 +39,9 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             $this->logger->error(ConnectionFailure::Unreadable->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
             $this->fetchFailures->recordFailure();
 
-            return $this->unreadConfig($context, $url, ConnectionFailure::Unreadable);
+            return Result::invalidJsonFailure(self::unreadMessage($context, $url), LogLevel::Debug)
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!is_array($decoded)) {
@@ -63,9 +65,13 @@ class ServarrNamingConfigClient extends AbstractServarrClient
      */
     private function unreadConfig(ServarrContext $context, string $url, ConnectionFailure $failure): Result
     {
-        return Result::commandFailure(
-            'Could not read naming config from ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
-            LogLevel::Debug,
-        )->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
+        return Result::commandFailure(self::unreadMessage($context, $url), LogLevel::Debug)
+            ->withFailureReason($failure)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    private static function unreadMessage(ServarrContext $context, string $url): string
+    {
+        return 'Could not read naming config from ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').';
     }
 }

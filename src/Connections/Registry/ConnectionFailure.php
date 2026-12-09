@@ -177,19 +177,47 @@ enum ConnectionFailure: string
     }
 
     /**
-     * {@see requestLine()} for a failed response, with the kind read from the response and the
-     * transfer library's or the status's words after the address, both redacted here. A
-     * response that is a success has no failure, so it reads as {@see Unreadable}.
+     * {@see requestLine()} for a failed response, with the kind read from the response. The words
+     * after the address are the transfer library's, or the status and the first line of the
+     * service's answer, such as "HTTP 503 Database is locked", both redacted here. A response that
+     * is a success has no failure, so it reads as {@see Unreadable}.
      *
-     * @param array{status: int, ok?: bool, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
      * @param array<int, string> $headers the request's headers, whose secrets are taken out of the words
      */
     public static function lineFor(array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers = [], string $credential = 'API key'): string
     {
         $failure = self::fromResponse($response) ?? self::Unreadable;
-        $detail = UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers);
+        $error = $response['error'] ?? null;
+        $detail = $error !== null && $error !== ''
+            ? UrlRedactor::redactHttpMessage($error, $url, $headers)
+            : trim('HTTP ' . $response['status'] . ' ' . self::firstLineOf($response['body'] ?? '', $url, $headers));
 
         return $failure->requestLine($label, $method, UrlRedactor::redact($url), $detail, $credential);
+    }
+
+    /**
+     * The first line of a service's answer, which is the part a person acts on, redacted and cut
+     * at 300 characters. A Servarr refusal carries its whole .NET stack trace in `description`,
+     * and its `message` field is the line read. Redaction runs before the cut, so a key cut in
+     * half by it cannot survive it.
+     *
+     * @param array<int, string> $headers
+     */
+    public static function firstLineOf(string $body, string $url, #[\SensitiveParameter] array $headers = []): string
+    {
+        $trimmed = trim($body);
+        if ($trimmed === '') {
+            return '';
+        }
+        $decoded = json_decode($trimmed, true);
+        if (is_array($decoded) && isset($decoded['message']) && is_string($decoded['message'])) {
+            $trimmed = $decoded['message'];
+        }
+        $line = strtok(UrlRedactor::redactHttpMessage($trimmed, $url, $headers), "
+");
+
+        return mb_substr($line === false ? '' : $line, 0, 300);
     }
 
     /**

@@ -63,7 +63,7 @@ class ServarrFileEditorProcessor
 
             if (!$response['ok']) {
                 // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
-                $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), 'PUT', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+                $line = ConnectionFailure::lineFor($response, $context->label(), 'PUT', $url, ['X-Api-Key: ' . $context->getApiKey()]);
                 $this->logger->error($line, LogCategory::forClass(self::class));
                 $results[] = [
                     'fileIds' => $fileIds,

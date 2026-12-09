@@ -86,7 +86,7 @@ final class ServarrReadLimitTest extends TestCase
 
         self::assertCount(3, $fixture->requests);
         foreach ($fixture->requests as $request) {
-            self::assertSame(['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::HTTP_TIMEOUT_SECONDS], $request[3]);
+            self::assertSame(['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::HTTP_TIMEOUT_SECONDS, 'log_failure' => false], $request[3]);
         }
     }
 
@@ -106,7 +106,7 @@ final class ServarrReadLimitTest extends TestCase
     /** @return array{max_bytes: int, timeout: int} */
     private static function readLimit(): array
     {
-        return ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS];
+        return ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false];
     }
 
     private static function context(): ServarrContext

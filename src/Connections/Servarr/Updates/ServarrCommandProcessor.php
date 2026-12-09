@@ -180,7 +180,7 @@ class ServarrCommandProcessor
 
         if (!$response['ok']) {
             // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
-            $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+            $line = ConnectionFailure::lineFor($response, $context->label(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
             $this->logger->error($line, LogCategory::forClass(self::class));
             return false;
         }
@@ -214,7 +214,7 @@ class ServarrCommandProcessor
 
         if (!$response['ok']) {
             // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
-            $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+            $line = ConnectionFailure::lineFor($response, $context->label(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
             $this->logger->error($line, LogCategory::forClass(self::class));
             return false;
         }

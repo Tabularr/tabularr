@@ -143,7 +143,7 @@ class ServarrCustomFormatClient
 
         if (!$response['ok']) {
             // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
-            $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), $method, $url, $headers);
+            $line = ConnectionFailure::lineFor($response, $context->label(), $method, $url, $headers);
 
             return Result::commandFailure($line)
                 ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
@@ -154,7 +154,7 @@ class ServarrCustomFormatClient
             $decoded = json_decode($response['body'], true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             // The request's one line is logged here, so the Result for it is a debug line.
-            $this->logger->error(ConnectionFailure::Unreadable->requestLine($context->getConnectionName(), $method, UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
+            $this->logger->error(ConnectionFailure::Unreadable->requestLine($context->label(), $method, UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
 
             return Result::invalidJsonFailure($method . ' ' . UrlRedactor::redact($url) . ' returned invalid JSON.', LogLevel::Debug)
                 ->withFailureReason(ConnectionFailure::Unreadable)
@@ -162,7 +162,7 @@ class ServarrCustomFormatClient
         }
 
         if (!is_array($decoded)) {
-            return Result::commandFailure(ConnectionFailure::Unreadable->requestLine($context->getConnectionName(), $method, UrlRedactor::redact($url), 'the answer was not a JSON array or object'))
+            return Result::commandFailure(ConnectionFailure::Unreadable->requestLine($context->label(), $method, UrlRedactor::redact($url), 'the answer was not a JSON array or object'))
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }

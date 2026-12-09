@@ -55,7 +55,7 @@ final class ServarrTransportMutationTest extends TestCase
         $client = new ServarrCommandClient($fixture->logger, $fixture->http, new ServarrFetchFailureTracker());
         $result = $client->send(self::context(), ['name' => 'RescanSeries']);
         self::assertTrue($result->isCommandFailure());
-        self::assertSame('POST https://fixture.invalid/api/v3/command failed: HTTP 503 ' . str_repeat('é', 300), $result->getMessage());
+        self::assertSame('Sonarr at fixture.invalid answered with an error of its own. POST https://fixture.invalid/api/v3/command: HTTP 503 ' . str_repeat('é', 300), $result->getMessage());
     }
 
     private static function context(): ServarrContext

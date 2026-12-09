@@ -196,10 +196,10 @@ class ServarrTagClient extends AbstractServarrClient
         }
         $rows = Json::decodeValue($response['body'], $error);
         if (!is_array($rows)) {
-            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, $error ?? 'the answer was not a JSON array'));
+            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, $error ?? 'the answer was not a JSON array', level: LogLevel::Warning));
         }
         if (!self::isJsonList($response['body'])) {
-            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, 'the answer was not a JSON list'));
+            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, 'the answer was not a JSON list', level: LogLevel::Warning));
         }
 
         $out = [];
@@ -252,7 +252,7 @@ class ServarrTagClient extends AbstractServarrClient
         }
         $rows = Json::decodeValue($response['body'], $error);
         if (!is_array($rows) || !array_is_list($rows)) {
-            $this->unreadable($context, $url, $error ?? 'the answer was not a JSON list');
+            $this->unreadable($context, $url, $error ?? 'the answer was not a JSON list', level: LogLevel::Warning);
 
             return [];
         }

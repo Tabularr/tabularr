@@ -179,18 +179,18 @@ abstract class AbstractServarrClient
      * {@see requestFailed()} for an answer that arrived and could not be read, such as one that
      * is not JSON or not the shape asked for.
      */
-    protected function unreadable(ServarrContext $context, string $url, string $why, string $method = 'GET'): ConnectionFailure
+    protected function unreadable(ServarrContext $context, string $url, string $why, string $method = 'GET', LogLevel $level = LogLevel::Error): ConnectionFailure
     {
-        $this->logger->error(ConnectionFailure::Unreadable->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), $why), $this->clientCategory());
+        $this->logger->log($level, ConnectionFailure::Unreadable->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), $why), $this->clientCategory());
         $this->fetchFailures->recordFailure();
 
         return ConnectionFailure::Unreadable;
     }
 
-    /** The name a person knows the manager by, which is the connection's name, or the type's label when it has none. */
+    /** The name a person knows the manager by, as {@see ServarrContext::label()} gives it. */
     protected function labelOf(ServarrContext $context): string
     {
-        return $context->getConnectionName() !== '' ? $context->getConnectionName() : ConnectionTypeCatalog::label($context->getType());
+        return $context->label();
     }
 
     /**
@@ -462,36 +462,22 @@ abstract class AbstractServarrClient
         }
 
         if (!is_array($decoded)) {
-            return Result::commandFailure(
-                $method . ' ' . UrlRedactor::redact($url) . ' was not a JSON array or object.',
-            )->withCategory($this->clientCategory());
+            return Result::commandFailure(ConnectionFailure::Unreadable->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), 'the answer was not a JSON array or object'))
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory($this->clientCategory());
         }
 
         return Result::successWithArray($decoded);
     }
 
     /**
-     * The actionable first line of an error body, redacted and capped at 300 characters.
-     *
-     * A Servarr refusal carries its whole .NET stack trace in `description`, and the
-     * `message` field beside it is the part a log reader acts on. Redaction runs before the
-     * cap, so a key cut in half by the cap cannot survive it.
+     * The actionable first line of an error body, as {@see ConnectionFailure::firstLineOf()} reads it.
      *
      * @param array<int, string> $headers
      */
     protected static function firstLine(string $body, string $url, #[\SensitiveParameter] array $headers): string
     {
-        $trimmed = trim($body);
-        if ($trimmed === '') {
-            return '';
-        }
-        $decoded = json_decode($trimmed, true);
-        if (is_array($decoded) && isset($decoded['message']) && is_string($decoded['message'])) {
-            $trimmed = $decoded['message'];
-        }
-        $line = strtok(UrlRedactor::redactHttpMessage($trimmed, $url, $headers), "\n");
-
-        return mb_substr($line === false ? '' : $line, 0, 300);
+        return ConnectionFailure::firstLineOf($body, $url, $headers);
     }
 
     /** The concrete client's short class name, through late static binding, used as the log category. */
