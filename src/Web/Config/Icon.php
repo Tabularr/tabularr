@@ -1032,7 +1032,7 @@ enum Icon: string
 
     /**
      * A subtitle file beside the video, in the chip where a track shows its number, in New
-     * Subtitles and Edit Subtitles.
+     * Subtitles and Edit Subtitles, and before a split part's own subtitle in Staged Files.
      */
     case SubtitleFile = 'subtitle-file';
 

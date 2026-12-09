@@ -9,6 +9,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PlaybackClock;
 use App\Library\Cleanup\TrashPathProvider;
+use App\Library\Rename\SidecarFiles;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -27,12 +28,15 @@ use App\Web\Config\Icon;
  * not counted under Needs a look, and takes no decision until its run ends. The totals, pills and runs cover every waiting row, and only the page's rows
  * are presented, because presenting one reads its outputs' sizes from disk.
  *
- * Every row carries what its Outputs panel shows, because that comes from the row itself.
+ * Every row carries what its Outputs panel shows, because that comes from the row itself. A
+ * split's part lists the subtitle pieces cut for it, and the row names each subtitle file that
+ * goes to the trash whole because no part gets a piece of it.
  * The Changes panel needs the original's MediaInfo and is built on demand by
  * {@see StagedChangesPresenter}.
  *
- * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
+ * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
  */
 final class StagedFilesPresenter
 {
@@ -194,6 +198,7 @@ final class StagedFilesPresenter
     private function row(StagedOutput $row, string $label, string $icon, bool $accepting, bool $trashed, bool $installing = false): array
     {
         $outputs = [];
+        $partSubtitles = [];
         $parts = 0;
         $probed = false;
         $hasSubtitleText = false;
@@ -206,8 +211,13 @@ final class StagedFilesPresenter
             if ($file->role === StagedFileRole::Part) {
                 $parts++;
             }
+            if ($file->role === StagedFileRole::PartSidecar) {
+                $partSubtitles[] = $this->output($index, $file);
+                continue;
+            }
             $outputs[] = $this->output($index, $file);
         }
+        $outputs = self::withPartSubtitles($outputs, $partSubtitles);
 
         $replaced = $row->replacedBytes();
         $sourceName = basename(PathNormalizer::toUnix($row->sourcePath));
@@ -238,6 +248,7 @@ final class StagedFilesPresenter
             ],
             'outputs'      => $outputs,
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
+            'subtitlesTrashedWhole' => $parts > 1 ? StagedChangesPresenter::subtitlesTrashedWhole($row) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
             // The reason of a row recorded before its install says the run stopped, which is not
             // true while the run is still installing.
@@ -351,7 +362,60 @@ final class StagedFilesPresenter
             'size'         => $size !== false ? $this->bytes->format($size) : ($placed ? 'In the folder' : 'Missing'),
             'missing'      => $size === false && !$placed,
             'placed'       => $placed,
+            'subtitles'    => [],
         ];
+    }
+
+    /**
+     * The outputs with each part's own subtitles moved under the part they were cut for. A
+     * subtitle beside a part is named after the part, as "Show S01E01.en.srt" is after
+     * "Show S01E01.mkv", and shows its file name. A subtitle in a Subs folder is in the part's own
+     * folder there, as "Subs/Show S01E01/2_English.srt" is, and shows that path from the part's
+     * folder, because its file name alone is the same for every part. When two parts' names both
+     * fit, as "Show S01E1" and "Show S01E1.5" would, the longer name wins. A subtitle no part
+     * claims stays a row of its own after the parts.
+     *
+     * @param list<StagedOutputView> $outputs
+     * @param list<StagedOutputView> $subtitles
+     * @return list<StagedOutputView>
+     */
+    private static function withPartSubtitles(array $outputs, array $subtitles): array
+    {
+        foreach ($subtitles as $subtitle) {
+            $path = PathNormalizer::toUnix($subtitle['path']);
+            $owner = null;
+            $ownerStem = '';
+            $label = '';
+            foreach ($outputs as $at => $output) {
+                if (!$output['isPart']) {
+                    continue;
+                }
+                $part = PathNormalizer::toUnix($output['path']);
+                $folder = dirname($part);
+                $stem = SidecarFiles::stem(basename($part));
+                if (strlen($stem) <= strlen($ownerStem)) {
+                    continue;
+                }
+                if (dirname($path) === $folder && str_starts_with(basename($path), $stem . '.')) {
+                    [$owner, $ownerStem, $label] = [$at, $stem, basename($path)];
+                } elseif (basename(dirname($path)) === $stem && dirname($path, 3) === $folder) {
+                    [$owner, $ownerStem, $label] = [$at, $stem, substr($path, strlen($folder) + 1)];
+                }
+            }
+            if ($owner === null) {
+                $outputs[] = $subtitle;
+                continue;
+            }
+            $outputs[$owner]['subtitles'][] = [
+                // The path from the part's folder takes the separator the full path shows.
+                'name'    => str_contains($subtitle['path'], '\\') ? str_replace('/', '\\', $label) : $label,
+                'path'    => $subtitle['path'],
+                'size'    => $subtitle['size'],
+                'missing' => $subtitle['missing'],
+            ];
+        }
+
+        return $outputs;
     }
 
     /**
