@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Sync;
 
-use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\MediaServerService;
 

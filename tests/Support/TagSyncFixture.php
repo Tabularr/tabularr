@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Connections\Registry\ConnectionReach;
 use App\Config\Config;
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;

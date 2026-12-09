@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\MediaServerSyncOption;
 use App\Core\Logging\LogCategory;

@@ -169,6 +169,10 @@ class ServarrHistoryClient extends AbstractServarrClient
             'Could not read the history of ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
         )->withCategory(LogCategory::forClass(self::class));
 
-        return $failure === null ? $unread : $unread->withFailureReason($failure);
+        if ($failure !== null) {
+            $unread = $unread->withFailureReason($failure);
+        }
+
+        return $unread;
     }
 }

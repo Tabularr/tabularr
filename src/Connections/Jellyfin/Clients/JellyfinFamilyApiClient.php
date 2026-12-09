@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin\Clients;
 
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;

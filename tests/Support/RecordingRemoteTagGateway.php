@@ -226,7 +226,11 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
         if ($this->failSnapshot || in_array($target->connectionId, $this->failSnapshotOnConnectionIds, true)) {
             $failed = Result::commandFailure('The remote could not be read.');
 
-            return $this->snapshotFailure === null ? $failed : $failed->withFailureReason($this->snapshotFailure);
+            if ($this->snapshotFailure !== null) {
+                $failed = $failed->withFailureReason($this->snapshotFailure);
+            }
+
+            return $failed;
         }
 
         return Result::successWithObject($this->snapshotsByConnection[$target->connectionId] ?? $this->snapshot);

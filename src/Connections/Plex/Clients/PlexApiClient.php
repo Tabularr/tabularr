@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\Clients;
 
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
 use App\Core\Logging\LogCategory;

@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\RecentChanges;
 
+use App\Config\Config;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
-use App\Config\Config;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionOutage;
-use Tests\Support\Connections\ConnectionReaches;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -49,6 +48,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
 
 /**
  * Get Recent Changes from Managers and Servers reads each connection from its cursor, reads the titles the library holds

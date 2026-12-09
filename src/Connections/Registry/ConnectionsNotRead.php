@@ -105,7 +105,7 @@ final class ConnectionsNotRead
         }
         $names = array_map(strval(...), array_keys($this->failed));
         $kinds = array_values(array_unique(array_map(
-            static fn(array $failed): string => $failed['failure']?->value ?? '',
+            static fn(array $failed): string => $failed['failure']->value ?? '',
             $this->failed,
         )));
         $unanswered = !in_array('', $kinds, true) && array_filter(

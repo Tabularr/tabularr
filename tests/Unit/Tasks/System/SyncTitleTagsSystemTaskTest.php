@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
-use Tests\Support\Connections\ConnectionReaches;
-use App\Connections\Registry\ConnectionOutage;
-use App\Connections\Registry\ConnectionHealthLedger;
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\Config;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
@@ -51,6 +50,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\SyncTitleTagsSystemTask;
 use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
@@ -502,6 +502,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
 
         $result = $this->task->execute($this->context(), $this->reporter());
 
+        self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame([], $this->gateway->reads);

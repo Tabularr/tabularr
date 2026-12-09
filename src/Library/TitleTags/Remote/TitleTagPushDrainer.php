@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Remote;
 
-use App\Connections\Registry\ConnectionReach;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;

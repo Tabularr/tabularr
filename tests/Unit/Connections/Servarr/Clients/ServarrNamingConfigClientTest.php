@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Clients;
 
-use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;

@@ -126,11 +126,7 @@ enum ConnectionFailure: string
     /** The credential a connection of the type sends, as a sentence names it. */
     public static function credentialOf(string $type): string
     {
-        return match (strtolower($type)) {
-            'plex' => 'token',
-            'fileflows' => 'API token',
-            default => 'API key',
-        };
+        return ConnectionTypes::find($type)->credentialName ?? 'API key';
     }
 
     /** Whether something answered at the address, so the failure is in its answer rather than in reaching it. */

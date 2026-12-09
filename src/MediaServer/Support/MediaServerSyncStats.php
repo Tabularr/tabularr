@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Support;
 
-use App\Core\Models\Result;
-use App\Connections\Registry\ConnectionsNotRead;
-use App\Connections\Registry\ConnectionOutage;
-use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Library\Identity\ChangedRows;
 

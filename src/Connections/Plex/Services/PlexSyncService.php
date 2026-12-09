@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\Services;
 
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
@@ -13,6 +12,7 @@ use App\Connections\Plex\ProviderSetup\PlexMetadataAgent;
 use App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionProperty;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Sync;
 
-use Tests\Support\Connections\ConnectionReaches;
 use App\Config\Config;
-use App\Connections\Registry\ConnectionHealthLedger;
-use App\Connections\Registry\ConnectionOutage;
-use App\Connections\Registry\ConnectionReach;
 use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Database\SqliteRunnerFactory;
@@ -38,6 +37,7 @@ use App\MediaServer\Sync\MediaServerWalkCover;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\FakeMediaServerSyncAdapter;
 use Tests\Support\LargeLibraryTargetRepository;
 use Tests\Support\MediaServerSatelliteDatabase;

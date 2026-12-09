@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Connections\Registry\ConnectionReach;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;

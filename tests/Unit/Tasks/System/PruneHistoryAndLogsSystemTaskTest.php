@@ -482,6 +482,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         $result = $this->task(Result::successWithInt(0), Result::successWithInt(0), Result::successWithInt(0), puller: $puller, reach: $reach)
             ->execute($this->context(), $this->reporterCapturing($captured));
 
+        self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(['radarr'], $asked);

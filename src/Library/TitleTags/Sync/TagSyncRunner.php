@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
-use App\Connections\Registry\ConnectionsNotRead;
-use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
-use App\Connections\Registry\ConnectionFailure;
-use Tests\Support\Connections\ConnectionReaches;
 use App\Config\Config;
-use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -32,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
