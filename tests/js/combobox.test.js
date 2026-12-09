@@ -1977,3 +1977,36 @@ describe("an option's marks", () => {
         expect(document.activeElement).toBe(container.querySelector('.combobox-input'));
     });
 });
+
+/**
+ * A field that only shows its choice keeps the start of a long choice in view when it takes the
+ * focus, so the text never scrolls sideways and stays scrolled after the focus leaves.
+ */
+describe('a field that shows a long choice', () => {
+    it('keeps its caret at the start when it takes the focus', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.setSelectionRange(input.value.length, input.value.length);
+
+        input.focus();
+
+        expect([input.selectionStart, input.selectionEnd, input.scrollLeft]).toEqual([0, 0, 0]);
+        container.remove();
+    });
+
+    it('shows the start of its choice again when the focus leaves', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.focus();
+        input.scrollLeft = 24;
+
+        input.blur();
+
+        expect(input.scrollLeft).toBe(0);
+        container.remove();
+    });
+});
