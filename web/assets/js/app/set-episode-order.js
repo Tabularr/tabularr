@@ -34,6 +34,7 @@
 
 import {registerActions} from "app/actions";
 import {CARDS_EVENT} from "app/review-matches-refill";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {countText, formatCount} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {requestJson} from "app/json-request";
@@ -519,6 +520,7 @@ async function readRows(root, chunk, keptOnly) {
         if (part && part.dataset.setOrderWish === (body.getAttribute("data-set-order-wish") ?? "")) {
             part.innerHTML = body.innerHTML;
             delete part.dataset.setOrderUnanswered;
+            initComboboxAuto();
         }
     }
     for (const part of keptOnly ? [] : chunk.filter((one) => !drawn(one))) {
@@ -876,10 +878,11 @@ function chooseOrder(button) {
     if (!root || !(part instanceof HTMLElement) || wish === "") {
         return;
     }
-    const select = part.querySelector("select.so-new");
-    if (select instanceof HTMLSelectElement && [...select.options].some((option) => option.value === wish)) {
-        select.value = wish;
-        rowWish(select);
+    const host = part.querySelector(".so-new");
+    const combo = host instanceof HTMLElement ? getComboboxFromElement(host) : null;
+    if (host instanceof HTMLElement && combo && combo.getOptions().some((option) => option.value === wish)) {
+        combo.setValue(wish, true);
+        rowWish(host);
         return;
     }
     const uncover = coverWhileReading(part);
@@ -1398,6 +1401,17 @@ function close() {
 }
 
 /**
+ * The order picked in an order list, which is a combobox.
+ *
+ * @param {HTMLElement} element the list's host
+ * @returns {string}
+ */
+function pickedValue(element) {
+    const value = getComboboxFromElement(element)?.getValue();
+    return typeof value === "string" ? value : "";
+}
+
+/**
  * Draws one series again for the order chosen in its list, under a cover with the busy spinner.
  * Among the episodes of one series opened from the list, the series' row is drawn again too.
  *
@@ -1406,13 +1420,14 @@ function close() {
 function rowWish(element) {
     const root = dialog();
     const part = element.closest("[data-set-order-series]");
-    const wish = element instanceof HTMLSelectElement ? element.value : "";
+    const combo = getComboboxFromElement(element);
+    const wish = pickedValue(element);
     if (root && part instanceof HTMLElement && wish !== "") {
-        element.toggleAttribute("disabled", true);
+        combo?.setDisabled(true);
         const uncover = coverWhileReading(part);
         void readOne(root, part, wish).finally(() => {
             uncover();
-            element.removeAttribute("disabled");
+            combo?.setDisabled(false);
         });
         // An order tried among the episodes of one series is that series' new order in the list too.
         const row = part.closest("[data-set-order-detail]") ? listPartOf(root, part) : null;
@@ -1466,16 +1481,16 @@ registerActions({
     "set-episode-order.connection": (select) => {
         const root = dialog();
         if (root) {
-            void reopen(root, {connection: select instanceof HTMLSelectElement ? select.value : "", checked: []});
+            void reopen(root, {connection: pickedValue(select), checked: []});
         }
     },
     // Another order for every series draws the dialog again, so the filters count what was kept of
     // each in that order, and the list stays under a cover with the busy spinner until it arrives.
     "set-episode-order.wish": (select) => {
         const root = dialog();
-        if (root && select instanceof HTMLSelectElement) {
+        if (root && pickedValue(select) !== "") {
             const uncover = coverWhileReading(root.querySelector("[data-set-order-table]"));
-            void reopen(root, {wish: select.value}).finally(uncover);
+            void reopen(root, {wish: pickedValue(select)}).finally(uncover);
         }
     },
     "set-episode-order.row-wish": rowWish,

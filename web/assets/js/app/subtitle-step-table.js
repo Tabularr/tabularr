@@ -421,6 +421,22 @@ export function commonValue(field) {
 }
 
 /**
+ * Shows a value on a bulk control's list. Rows that differ show Mixed, an option that cannot be
+ * picked and leaves the list once the rows agree again.
+ *
+ * @param {HTMLElement} host
+ * @param {string} value
+ */
+function paintList(host, value) {
+    const combo = getComboboxFromElement(host);
+    if (!combo) {
+        return;
+    }
+    const options = combo.getOptions().filter((option) => option.value !== "mixed");
+    combo.setOptions(value === "mixed" ? [{value: "mixed", label: "Mixed", disabled: true}, ...options] : options, value);
+}
+
+/**
  * Shows on each bulk control the value of the rows it sets, as the server draws it.
  *
  * @param {ParentNode} root
@@ -430,22 +446,7 @@ function paintControls(root) {
         const field = String(/** @type {HTMLElement} */ (control).dataset.field || "");
         const value = commonValue(field);
         if (control.hasAttribute("data-combo")) {
-            getComboboxFromElement(/** @type {HTMLElement} */ (control))?.setValue(value, true);
-            return;
-        }
-        if (control instanceof HTMLSelectElement) {
-            let mixed = control.querySelector('option[value="mixed"]');
-            if (value === "mixed" && !mixed) {
-                mixed = document.createElement("option");
-                mixed.value = "mixed";
-                mixed.disabled = true;
-                mixed.textContent = "Mixed";
-                control.prepend(mixed);
-            }
-            if (value !== "mixed") {
-                mixed?.remove();
-            }
-            control.value = value;
+            paintList(/** @type {HTMLElement} */ (control), value);
             return;
         }
         const on = String(/** @type {HTMLElement} */ (control).dataset.value || "") === value;

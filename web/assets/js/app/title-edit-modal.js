@@ -13,6 +13,7 @@
  */
 
 import {badgeHtml} from "app/badge";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {beginDelayedButtonBusy, beginDelayedDialogBusy} from "app/ctx-busy";
 import {refreshCommit} from "app/dialog-commit";
 import {joinedList} from "app/list-words";
@@ -97,9 +98,9 @@ export function changedFields(dialog) {
     /** @type {Record<string, boolean|string>} */
     const changes = {};
     dialog.querySelectorAll("[data-title-edit-field]").forEach((node) => {
-        const control = /** @type {HTMLInputElement|HTMLSelectElement} */ (node);
+        const control = /** @type {HTMLElement} */ (node);
         const key = String(control.dataset.titleEditField || "");
-        if (key === "" || control.disabled) {
+        if (key === "" || isLocked(control)) {
             return;
         }
         const initial = String(control.dataset.initial ?? "");
@@ -107,11 +108,35 @@ export function changedFields(dialog) {
             if ((control.checked ? "1" : "0") !== initial) {
                 changes[key] = control.checked;
             }
-        } else if (control.value !== "" && control.value !== initial) {
-            changes[key] = control.value;
+        } else if (choiceOf(control) !== "" && choiceOf(control) !== initial) {
+            changes[key] = choiceOf(control);
         }
     });
     return changes;
+}
+
+/**
+ * The option a choice shows, whose list is a combobox.
+ *
+ * @param {HTMLElement} control the choice's host
+ * @returns {string}
+ */
+function choiceOf(control) {
+    const value = getComboboxFromElement(control)?.getValue();
+    return typeof value === "string" ? value : "";
+}
+
+/**
+ * Whether a field is locked, as a toggle is by its own `disabled` and a choice by its list's.
+ *
+ * @param {HTMLElement} control
+ * @returns {boolean}
+ */
+function isLocked(control) {
+    if (control instanceof HTMLInputElement) {
+        return control.disabled;
+    }
+    return control.querySelector(".combobox-input")?.matches(":disabled") ?? true;
 }
 
 /**
@@ -178,10 +203,12 @@ export function initTitleEditModal(options = {}) {
             return;
         }
         // Escape closes the dialog and nothing else, and focus goes back to the menu that
-        // opened it. A select's open list is the browser's, and closes first.
+        // opened it. A choice's open list is a layer of its own above the dialog, and closes first.
         escapeLayer?.release();
         escapeLayer = pushLayer({element: backdrop, dismiss: closeTitleEditDialog, returnFocus: opener});
-        const first = backdrop.querySelector("[data-title-edit-field]:not(:disabled)")
+        initComboboxAuto();
+        const field = Array.from(backdrop.querySelectorAll("[data-title-edit-field]")).find((node) => node instanceof HTMLElement && !isLocked(node));
+        const first = (field instanceof HTMLInputElement ? field : field?.querySelector(".combobox-input"))
             || backdrop.querySelector("[data-title-edit-dialog-close]");
         if (first instanceof HTMLElement) {
             first.focus();
@@ -357,18 +384,19 @@ function settleControls(dialog, result) {
     const values = result.values && !Array.isArray(result.values) ? result.values : {};
     Object.entries(values).forEach(([key, value]) => held.set(key, String(value)));
     dialog.querySelectorAll("[data-title-edit-field]").forEach((node) => {
-        const control = /** @type {HTMLInputElement|HTMLSelectElement} */ (node);
+        const control = /** @type {HTMLElement} */ (node);
         const key = String(control.dataset.titleEditField || "");
         const toggle = control.dataset.titleEditKind === "toggle" && control instanceof HTMLInputElement;
+        const combo = toggle ? null : getComboboxFromElement(control);
         const value = held.get(key);
         if (value !== undefined) {
-            if (toggle) {
+            if (control instanceof HTMLInputElement && toggle) {
                 control.checked = value === "true";
-            } else if (Array.from(/** @type {HTMLSelectElement} */ (control).options || []).some((option) => option.value === value)) {
-                control.value = value;
+            } else if (combo?.getOptions().some((option) => option.value === value)) {
+                combo.setValue(value, true);
             }
         }
-        control.dataset.initial = toggle ? (/** @type {HTMLInputElement} */ (control).checked ? "1" : "0") : control.value;
+        control.dataset.initial = control instanceof HTMLInputElement && toggle ? (control.checked ? "1" : "0") : choiceOf(control);
     });
     writeChanges(dialog);
 }

@@ -42,6 +42,15 @@
  * extension group, in faded text at the end of the row. A screen reader reads it after the
  * label, and the search box and a typed filter match it as they match the label.
  *
+ * An `aria-describedby` or an `autofocus` on the container moves to the text input, which a
+ * screen reader and the keyboard reach. `form` names the form the hidden input belongs to,
+ * for a list that stands outside its form, as a `<select form>` does.
+ *
+ * `changeEvent` fires a bubbling `change` on the container when a pick changes the value of a
+ * combobox with no `name`, so a `data-action-change` on the container answers it as it answered
+ * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
+ * hidden input's own `change` bubbles through the container.
+ *
  * `emptyMessageHtml` is what the menu says while the list holds no options at all, such as
  * where to add the first one, because an empty strip reads as a list that failed to load. The
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
@@ -126,6 +135,8 @@ function headerBoundary(wrapper) {
  *   searchAbove?: number,
  *   searchPlaceholder?: string,
  *   emptyMessageHtml?: string,
+ *   changeEvent?: boolean,
+ *   form?: string,
  * }} ComboboxConfig
  *
  * @typedef {{
@@ -443,6 +454,8 @@ export function createComboBox(config) {
         searchAbove = 0,
         searchPlaceholder = "Search",
         emptyMessageHtml = "",
+        changeEvent = false,
+        form = "",
     } = config;
 
     const isMulti = Boolean(multiSelect);
@@ -531,6 +544,17 @@ export function createComboBox(config) {
     }
     if (ariaLabel) {
         input.setAttribute("aria-label", ariaLabel);
+    }
+    // The description a view gives the host belongs to the field a screen reader reaches, and
+    // so does the host's `autofocus`, which htmx reads when the swap settles.
+    const describedBy = container.getAttribute("aria-describedby");
+    if (describedBy) {
+        input.setAttribute("aria-describedby", describedBy);
+        container.removeAttribute("aria-describedby");
+    }
+    if (container.hasAttribute("autofocus")) {
+        input.autofocus = true;
+        container.removeAttribute("autofocus");
     }
     if (disabled) {
         input.disabled = true;
@@ -648,6 +672,9 @@ export function createComboBox(config) {
         hiddenInput = document.createElement("input");
         hiddenInput.type = "hidden";
         hiddenInput.name = name;
+        if (form) {
+            hiddenInput.setAttribute("form", form);
+        }
         wrapper.appendChild(hiddenInput);
     }
 
@@ -1052,6 +1079,9 @@ export function createComboBox(config) {
             hiddenInput.dispatchEvent(new Event("change", {bubbles: true}));
         }
         if (!valuesEqual(value, prev)) {
+            if (!hiddenInput && changeEvent) {
+                container.dispatchEvent(new Event("change", {bubbles: true}));
+            }
             if (onChange) {
                 onChange(/** @type {string} */ (currentValue));
             }
@@ -2302,6 +2332,9 @@ export function initComboboxAuto() {
          *   searchable?: boolean,
          *   searchAbove?: number,
          *   searchPlaceholder?: string,
+         *   changeEvent?: boolean,
+         *   disabled?: boolean,
+         *   form?: string,
          * }} */
         let cfg;
         try {
@@ -2338,6 +2371,9 @@ export function initComboboxAuto() {
             searchable: cfg.searchable || false,
             searchAbove: cfg.searchAbove || 0,
             searchPlaceholder: cfg.searchPlaceholder || "Search",
+            changeEvent: cfg.changeEvent || false,
+            disabled: cfg.disabled || false,
+            form: cfg.form || "",
         });
     });
 }

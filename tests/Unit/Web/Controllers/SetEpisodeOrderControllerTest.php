@@ -36,6 +36,7 @@ use Tests\Support\FakeShowOrders;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /** The Set Episode Order in Plex, Pin to TheTVDB, and Undo Episode Order dialogs, and the run they start. */
 final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
@@ -106,9 +107,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /**
      * The list of series shares its width in fixed parts, so each column keeps its width from page to
      * page, and a long name or order is cut with the whole of it on hover rather than squeezing the
-     * other columns. The order menu is as wide as its longest order, Best Fit of Each Series.
+     * other columns. The order list above it is Tabularr's own combobox, as wide as the order it shows.
      */
-    public function testTheListOfSeriesKeepsItsColumnsAndTheMenuFitsEveryOrder(): void
+    public function testTheListOfSeriesKeepsItsColumnsAndTheMenuFitsItsOrder(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Zebra', '/tv/Zebra', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
@@ -119,7 +120,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<th>New Order</th><th>Result</th><th><span class="sr-only">Review</span></th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
-        self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
+        $every = array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => ($host['ariaLabel'] ?? null) === 'Order for every series'));
+        self::assertCount(1, $every);
+        self::assertStringContainsString('combobox--fit', (string) ($every[0]['className'] ?? ''));
+        self::assertStringNotContainsString('<select', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value><bdi>\1</bdi></span>#', $read);
@@ -128,17 +132,19 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * The order menu above the list is as wide as its longest order, and its text stops as far from
-     * the arrow's cell as it starts from the menu's left edge, so Best Fit of Each Series never runs
-     * into the arrow.
+     * The order list above the list of series keeps the width of the order it shows in the toolbar,
+     * which neither stretches nor squeezes it, and a small combobox keeps its text clear of its
+     * arrow, so Best Fit of Each Series never runs into the arrow.
      */
     public function testTheOrderMenuLeavesRoomBeforeItsArrow(): void
     {
-        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        $root = dirname(__DIR__, 4) . '/web/assets/css/app/';
+        $css = (string) file_get_contents($root . 'set-episode-order.css');
+        $combobox = (string) file_get_contents($root . 'combobox.css');
 
-
-        // The small select sets its own padding with `select.control.control--sm`, so the rule names as much.
-        self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{[^}]*width: auto;[^}]*\}\s*(?:\/\*[^*]*\*\/\s*)?\.list-toolbar select\.control\.so-wish \{\s*padding-right: calc\(var\(--ctl-chevron-cell\) \+ var\(--ctl-padding-x-compact\)\);/s', $css);
+        self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{\s*flex: none;\s*max-width: 100%;\s*\}/', $css);
+        self::assertMatchesRegularExpression('/\.combobox--sm \.combobox-input \{\s*padding-right: 26px;\s*\}/', $combobox);
+        self::assertMatchesRegularExpression('/\.combobox--fit \.combobox-input \{[^}]*field-sizing: content;/', $combobox);
     }
 
     /**
@@ -150,7 +156,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1">New Order</label>#s', $html);
+        self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1-input">New Order</label>#s', $html);
+        self::assertSame('set-episode-order-new-1', ComboHosts::withId($html, 'set-episode-order-new-1')['hostId'] ?? null, 'The label names the text box of the list the combobox builds on that host.');
         self::assertMatchesRegularExpression('#<div class="list-toolbar so-toolbar">.*<div class="so-scroll">\s*<div data-set-order-of=#s', $html);
         self::assertStringContainsString('data-table--hover data-table--sticky so-list so-episodes', $html);
         self::assertStringNotContainsString('Watch History</th>', $html, 'The dialog reads no account, so it has no Watch History column.');
@@ -263,7 +270,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('The library&#039;s, The Movie Database (Aired)', $html);
-        self::assertStringContainsString('<option value="order:tvdbDvd" selected>TheTVDB (DVD)</option>', $html);
+        $order = ComboHosts::withId($html, 'set-episode-order-new-1');
+        self::assertSame('order:tvdbDvd', $order['value'] ?? null);
+        self::assertSame('TheTVDB (DVD)', ComboHosts::pickedLabel($order));
         self::assertStringContainsString('2 files would mix their watch marks if an account watched them', str_replace(['&nbsp;', "\u{a0}"], ' ', $html));
         self::assertSame(2, substr_count($html, 'data-set-order-mix="1"'));
         self::assertStringNotContainsString('Robin', $html, 'No account is named, because none is read.');

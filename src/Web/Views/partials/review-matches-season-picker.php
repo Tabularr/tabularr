@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -24,14 +25,12 @@ $pickerOptions = [
     'tmdb' => 'TMDB Aired',
     'best' => 'Closest TMDB Order',
 ];
-$pickerSelect = static function (string $role, string $label) use ($pickerOptions): string {
-    $html = '<select class="control control--sm pm-picker__select" data-season-pick="' . ViewEscape::escape($role) . '" data-action-change="review-matches.season-pick" aria-label="' . ViewEscape::escape($label) . '" data-tooltip="' . ViewEscape::escape($label) . '">';
-    foreach ($pickerOptions as $key => $name) {
-        $html .= '<option value="' . ViewEscape::escape($key) . '"' . ($key === '' ? ' selected' : '') . '>' . ViewEscape::escape($name) . '</option>';
-    }
-
-    return $html . '</select>';
-};
+$pickerSelect = static fn(string $role, string $label): string => ComboField::html(
+    ComboField::options($pickerOptions),
+    '',
+    ['ariaLabel' => $label, 'className' => 'combobox--sm', 'changeEvent' => true],
+    ['class' => 'pm-picker__select', 'data-season-pick' => $role, 'data-action-change' => 'review-matches.season-pick', 'data-tooltip' => $label],
+);
 ?>
 <div class="pm-picker" role="group" aria-label="The orders the season tables compare" data-season-picker data-on-mount="review-matches.season-picker-mount">
     <span class="pm-picker__label">Compare</span>

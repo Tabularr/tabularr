@@ -299,6 +299,27 @@
     padding-right: 26px;
 }
 
+/* A combobox as wide as its value and its chevron, as `control--fit` sizes a field, such as Set
+   Episode Order's Media Server, where a list across the whole row reads as a longer value. */
+.combobox--fit {
+    width: auto;
+    max-width: 100%;
+}
+
+/* A `.field` is a flex column, which stretches each child across the column, so a fitted
+   combobox there keeps its own width at the column's start. */
+.field > .combobox--fit {
+    align-self: flex-start;
+}
+
+.combobox--fit .combobox-input {
+    field-sizing: content;
+    /* The width fallback of combobox.js reads this marker, as it does on `combobox--flat`. */
+    --combobox-content-sized: 1;
+    width: auto;
+    min-width: 0;
+}
+
 /* Disabled state */
 .combobox--disabled {
     opacity: var(--ctl-disabled-opacity);

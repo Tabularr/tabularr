@@ -120,6 +120,34 @@ final readonly class OrderPreview
         return $choices;
     }
 
+    /**
+     * The options of the New Order list, which a combobox draws: the orders to choose from, after
+     * Choose… while the series has no order Tabularr knows.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public function comboOptions(): array
+    {
+        $options = $this->orderId === null ? [['value' => '', 'label' => 'Choose…']] : [];
+        foreach ($this->choices() as $choice) {
+            $options[] = ['value' => $choice['value'], 'label' => $choice['label']];
+        }
+
+        return $options;
+    }
+
+    /** The option the New Order list opens on: the series' order, or the first option when no option is its order. */
+    public function comboValue(): string
+    {
+        foreach ($this->choices() as $choice) {
+            if ($choice['selected']) {
+                return $choice['value'];
+            }
+        }
+
+        return $this->comboOptions()[0]['value'] ?? '';
+    }
+
     /** Whether the server lists an order of its own under the empty ID, as Jellyfin and Emby list Aired. */
     private function listsUnset(): bool
     {

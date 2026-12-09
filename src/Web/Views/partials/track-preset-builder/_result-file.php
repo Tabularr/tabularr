@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\CountFormatter;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ViewEscape;
 
@@ -28,13 +29,12 @@ $formEndpoint = '/partials/ctx-dialog/edit-tracks/preset-builder/form';
 ?>
 <div class="tpb-result-file" id="tpb-result-file"<?= ($resultOob ?? false) ? ' hx-swap-oob="true"' : '' ?>>
     <?php if (!($standalone ?? false)): ?>
-        <select id="tpb-sample-file" class="control control--sm tpb-sample-select" name="_sample_file_id" form="track-preset-form"
-                aria-label="File" hx-post="<?= $formEndpoint ?>" hx-trigger="change" hx-include="#track-preset-form"
-                hx-swap="none" hx-sync="#track-preset-form:queue all">
-            <?php foreach ($sampleFiles as $file): ?>
-                <option value="<?= (int) $file['id'] ?>"<?= $file['id'] === $sampleId ? ' selected' : '' ?>><?= ViewEscape::textName($file['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
+        <?= ComboField::html(
+            array_map(static fn(array $file): array => ['value' => (string) $file['id'], 'label' => $file['name']], $sampleFiles),
+            (string) $sampleId,
+            ['name' => '_sample_file_id', 'form' => 'track-preset-form', 'ariaLabel' => 'File', 'className' => 'combobox--sm', 'searchable' => true, 'searchAbove' => 10, 'searchPlaceholder' => 'Search files'],
+            ['id' => 'tpb-sample-file', 'class' => 'tpb-sample-select', 'hx-post' => $formEndpoint, 'hx-trigger' => 'change', 'hx-include' => '#track-preset-form', 'hx-swap' => 'none', 'hx-sync' => '#track-preset-form:queue all'],
+        ) ?>
         <span class="field-help"><?= ViewEscape::escape(count($sampleFiles) === 1 ? 'The file in Edit Tracks' : CountFormatter::format(count($sampleFiles)) . ' files in Edit Tracks') ?></span>
     <?php else: ?>
         <input type="hidden" name="_sample_file_id" form="track-preset-form" value="<?= (int) $sampleId ?>">

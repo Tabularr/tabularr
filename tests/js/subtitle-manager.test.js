@@ -3,10 +3,11 @@
  * preview column's fold and its failure message, and the hand-off of received files.
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {getComboboxFromElement, initComboboxAuto} from 'app/combobox';
 import {installActionDelegation} from 'app/actions';
 import {dismissCtxDialog} from 'app/context-menus';
 import {labelFlagValue, refusalOf, startedNote} from 'app/subtitle-manager';
-import {beginStep, endStep, stepOptions, stepRequest} from 'app/subtitle-step-table';
+import {beginStep, beginUploadStep, endStep, stepOptions, stepRequest, uploadValuesOf} from 'app/subtitle-step-table';
 import {receivedLanguage, receivedSummary, resetTree} from 'app/subtitle-tree';
 import {KEYS, mountModal} from './support/subtitle-manager-fixture.js';
 
@@ -326,7 +327,7 @@ describe('the Edit Subtitles modal', () => {
                 analysisCount += 1;
                 return json(analysisCount === 1
                     ? {id, name: 'subs_final.srt', video_id: null,
-                        row_html: `<div class="sm-received-unmatched-row" data-received-id="${id}"><select class="sm-received-picker"><option value="">Pick a video</option></select></div>`}
+                        row_html: `<div class="sm-received-unmatched-row" data-received-id="${id}"><div class="sm-received-picker" data-received-picker data-label="Pick a video for subs_final.srt"></div></div>`}
                     : {id, name: 'subs_final.srt', video_id: 2, name_language: 'pt',
                         row_html: `<div class="sm-row sm-row-received" data-received-id="${id}">Placed subtitle</div>`});
             }
@@ -339,16 +340,35 @@ describe('the Edit Subtitles modal', () => {
         await vi.waitFor(() => expect(modal.querySelector('.sm-received-picker')).not.toBeNull());
 
         const picker = modal.querySelector('.sm-received-picker');
-        expect(Array.from(picker.options).map((option) => option.textContent)).toEqual(['Pick a video', 'S01E01 Pilot', 'S01E02 Low Water']);
+        expect(picker.querySelector('.combobox-input').getAttribute('aria-label')).toBe('Pick a video for subs_final.srt');
+        getComboboxFromElement(picker).open();
+        expect(Array.from(picker.querySelectorAll('.combobox-option')).map((option) => option.textContent.trim())).toEqual(['Pick a Video', 'S01E01 Pilot', 'S01E02 Low Water']);
         expect(modal.querySelector('[data-subtitle-received] span')?.textContent)
             .toBe('1 file received. 0 are matched and 1 needs a video. None is saved yet.');
-        picker.value = '2';
-        picker.dispatchEvent(new Event('change', {bubbles: true}));
+        picker.querySelector('.combobox-option[data-value="2"]').click();
 
         await vi.waitFor(() => expect(modal.querySelector('[data-video-id="2"] .sm-row-received')?.textContent).toBe('Placed subtitle'));
         expect(modal.querySelector('.sm-received-unmatched')).toBeNull();
         const placement = post.mock.calls.find(([url, options]) => url.endsWith('/analyze') && JSON.parse(options.body).placed_video_id === 2);
         expect(placement).toBeDefined();
+    });
+
+    /** A row's Language and Type are Tabularr's own lists, and a pick sets that row's value. */
+    it("sets a received row's language and type from the row's own lists", () => {
+        beginUploadStep([{id: 'a', name: 'Episode.srt', video_id: 1, name_language: 'en', forced: false}]);
+        const list = (field, value, options) => `<div data-action-change="subtitles.upload-row-select" data-field="${field}" data-combo='${JSON.stringify({value, changeEvent: true, options})}'></div>`;
+        document.body.innerHTML = `<table><tbody><tr data-step-row="received:a">
+            <td>${list('language', 'en', [{value: '', label: 'Choose…'}, {value: 'en', label: 'English'}, {value: 'fr', label: 'French'}])}</td>
+            <td>${list('type', 'full', [{value: 'full', label: 'Full'}, {value: 'sdh', label: 'SDH'}])}</td></tr></tbody></table>`;
+        initComboboxAuto();
+        const [language, type] = document.querySelectorAll('[data-combo]');
+
+        getComboboxFromElement(language).open();
+        language.querySelector('.combobox-option[data-value="fr"]').click();
+        getComboboxFromElement(type).open();
+        type.querySelector('.combobox-option[data-value="sdh"]').click();
+
+        expect(uploadValuesOf('received:a')).toMatchObject({language: 'fr', type: 'sdh'});
     });
 
     it('names a received file by its tag, else by its text only when the detector is sure', () => {

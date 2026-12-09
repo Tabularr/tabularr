@@ -159,6 +159,21 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
+     * The New Order list is a combobox, which opens on the series' order and, while Tabularr knows
+     * no order of the series, on Choose… ahead of the orders, as the select it replaces did.
+     */
+    public function testTheNewOrderListOpensOnTheOrderOrOnChoose(): void
+    {
+        self::assertSame([['value' => 'order:tvdbDvd', 'label' => 'TheTVDB (DVD)'], ['value' => 'library', 'label' => 'Library Default']], $this->preview([])->comboOptions());
+        self::assertSame('order:tvdbDvd', $this->preview([])->comboValue());
+
+        $unknown = new OrderPreview(1, 'Some Show', [self::show('900', '1', 'tvdbDvd')], null, '', null);
+        self::assertSame(['', 'order:tvdbDvd', 'library'], array_column($unknown->comboOptions(), 'value'));
+        self::assertSame('Choose…', $unknown->comboOptions()[0]['label']);
+        self::assertSame('', $unknown->comboValue());
+    }
+
+    /**
      * Jellyfin and Emby list their Aired order under the empty ID, which on Plex means Library
      * Default, and they have no library order. So Closest Order on Aired selects Aired, the one
      * choice of the menu with that ID, and the menu offers no Library Default.

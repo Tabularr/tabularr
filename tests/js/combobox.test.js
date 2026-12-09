@@ -1631,6 +1631,53 @@ describe('initComboboxAuto()', () => {
     });
 });
 
+describe('a combobox standing in for a select (changeEvent)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const config = (extra) => JSON.stringify({options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], value: 'a', ...extra});
+
+    /** A select's change reached a `data-action-change` on it, and an unnamed combobox has no hidden input to carry one. */
+    it('fires change on its container when a pick changes the value of a combobox with no name', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({changeEvent: true})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        const heard = [];
+        const listen = (event) => heard.push(event.target);
+        document.addEventListener('change', listen);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        document.removeEventListener('change', listen);
+        expect(heard).toEqual([host]);
+    });
+
+    it('fires no change of its own without changeEvent', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        let heard = 0;
+        host.addEventListener('change', () => heard++);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        expect(heard).toBe(0);
+    });
+
+    it('builds a combobox the markup asks for disabled', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({disabled: true})}'></div>`;
+        initComboboxAuto();
+
+        expect(document.querySelector('#pick .combobox-input').disabled).toBe(true);
+        expect(document.querySelector('#pick .combobox').classList.contains('combobox--disabled')).toBe(true);
+    });
+});
+
 describe('the mark and the search threshold', () => {
     let container;
 

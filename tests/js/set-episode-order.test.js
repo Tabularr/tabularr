@@ -36,16 +36,36 @@ let refused = [];
 /** What Plex answers for one series opened by its arrow, by its id. */
 let views = {};
 
+/** The combobox's own module, loaded again with the dialog's script so both share one registry. */
+let combobox;
+
+/**
+ * The host of an order list, which the views draw as a combobox.
+ *
+ * @param {string} action @param {string} value @param {Array<[string, string]>} options @param {string} [extra]
+ */
+function list(action, value, options, extra = "") {
+    const config = JSON.stringify({value, changeEvent: true, options: options.map(([optionValue, label]) => ({value: optionValue, label}))});
+    return `<div${extra} data-action-change="${action}" data-combo='${config}'></div>`;
+}
+
+/** Picks a value in a list's combobox, as a click on its option does, and returns the list. @param {Element} host @param {string} value */
+function choose(host, value) {
+    combobox.initComboboxAuto();
+    combobox.getComboboxFromElement(host).setValue(value, true);
+    return host;
+}
+
 function row(order, {blocked = false, notRight = 0, mixes = 0, preserve = true, isKept = false, name = "Series"} = {}) {
     return `<tr data-set-order-read data-set-order-order="${order}" data-set-order-not-right="${notRight}" data-set-order-mixes="${mixes}"${preserve ? " data-set-order-preserve" : ""}${blocked ? " data-set-order-blocked" : ""}${isKept ? " data-set-order-kept" : ""}>
         <td><input type="checkbox" data-set-order-check${blocked ? " disabled" : ""}><template data-set-order-confirm><td class="so-name"><span class="so-name__text">${name}</span></td><td>${order}</td><td>TV Shows</td><td>No watch marks move</td></template></td>
         <td class="so-name"><button type="button" data-action="set-episode-order.open-series"></button><span class="so-name__text">${name}</span></td>
-        <td><select data-action-change="set-episode-order.row-wish"><option value="${order}" selected>${order}</option></select></td></tr>`;
+        <td>${list("set-episode-order.row-wish", order, [[order, order]])}</td></tr>`;
 }
 
 /** The view of one series that its arrow opens, as Plex answers it in an order. */
 function view(order) {
-    return `<div data-set-order-read data-set-order-order="${order}"><select data-action-change="set-episode-order.series-wish"><option value="${order}" selected>${order}</option><option value="order:z">Z</option></select><p data-episodes="${order}"></p></div>`;
+    return `<div data-set-order-read data-set-order-order="${order}">${list("set-episode-order.series-wish", order, [[order, order], ["order:z", "Z"]])}<p data-episodes="${order}"></p></div>`;
 }
 
 function block(order, {isKept = false} = {}) {
@@ -63,7 +83,7 @@ function waiting() {
 function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}, pick = "", server = "Plex"} = {}) {
     document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}"${pick === "" ? "" : ` data-set-order-pick="${pick}"`} data-set-order-server="${server}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
         <div class="modal-body">
-        <select data-set-order-all><option value="best">Best</option><option value="library">Library</option></select>
+        ${list("set-episode-order.wish", wish, [["best", "Best"], ["library", "Library"]], " data-set-order-all")}
         <input type="checkbox" role="switch" data-set-order-pick-several>
         <button data-action="set-episode-order.filter" data-set-order-filter="" aria-pressed="true" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
         <button data-action="set-episode-order.filter" data-set-order-filter="not-right" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
@@ -169,9 +189,12 @@ beforeEach(async () => {
         const body = url.includes("row=0") && id in views ? view(String(new URLSearchParams(url.split("?")[1]).get("wish"))) : kept[id] ?? answers[id];
         if (id && body !== undefined) {
             target.innerHTML = body;
+            // htmx builds the comboboxes a swap brings at afterSwap.
+            combobox.initComboboxAuto();
         }
         return Promise.resolve();
     })};
+    combobox = await import("app/combobox");
     await import("../../web/assets/js/app/set-episode-order.js");
 });
 
@@ -531,9 +554,18 @@ describe("set-episode-order", () => {
         await settle();
         check(2);
         const all = document.querySelector("[data-set-order-all]");
-        all.value = "library";
-        actions["set-episode-order.wish"](all);
+        actions["set-episode-order.wish"](choose(all, "library"));
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "set", titles: "1,2", group: "", wish: "library", connection: "plex-1", checked: "2"}}));
+    });
+
+    it("opens the dialog again on the media server picked in its list", async () => {
+        const root = several([1, 2]);
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        root.insertAdjacentHTML("afterbegin", list("set-episode-order.connection", "plex-1", [["plex-1", "Plex"], ["jf-1", "Jellyfin"]], ' id="set-episode-order-connection"'));
+        actions["set-episode-order.connection"](choose(document.getElementById("set-episode-order-connection"), "jf-1"));
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: expect.objectContaining({connection: "jf-1"})}));
     });
 
     it("reads one series by itself, with the series as the request's source", async () => {
@@ -561,10 +593,8 @@ describe("set-episode-order", () => {
             });
         }));
         actions["set-episode-order.opened"](root);
-        const select = document.createElement("select");
-        select.innerHTML = "<option value='library' selected>Library</option>";
-        document.querySelector("[data-set-order-series]").appendChild(select);
-        actions["set-episode-order.series-wish"](select);
+        document.querySelector("[data-set-order-series]").insertAdjacentHTML("beforeend", list("set-episode-order.series-wish", "library", [["library", "Library"]]));
+        actions["set-episode-order.series-wish"](choose(document.querySelector("[data-set-order-series] > [data-combo]"), "library"));
         arrive.shift()();
         await settle();
         arrive.shift()();
@@ -603,10 +633,8 @@ describe("set-episode-order", () => {
             resolve();
         })));
         const part = document.querySelector("[data-set-order-series]");
-        const select = document.createElement("select");
-        select.innerHTML = "<option value='order:b' selected>B</option>";
-        part.querySelector("[data-set-order-read]").appendChild(select);
-        actions["set-episode-order.series-wish"](select);
+        part.querySelector("[data-set-order-read]").insertAdjacentHTML("beforeend", list("set-episode-order.series-wish", "order:b", [["order:b", "B"]]));
+        actions["set-episode-order.series-wish"](choose(part.querySelector("[data-set-order-read] > [data-combo]"), "order:b"));
         expect(part.getAttribute("aria-busy")).toBe("true");
         const cover = part.querySelector(".so-loading");
         expect(cover?.querySelector(".spinner")).not.toBeNull();
@@ -629,8 +657,7 @@ describe("set-episode-order", () => {
         await settle();
         window.htmx.ajax = vi.fn(() => new Promise(() => {}));
         const all = document.querySelector("[data-set-order-all]");
-        all.value = "library";
-        actions["set-episode-order.wish"](all);
+        actions["set-episode-order.wish"](choose(all, "library"));
         const table = document.querySelector("[data-set-order-table]");
         expect(table.getAttribute("aria-busy")).toBe("true");
         expect(table.querySelector(".so-loading .spinner")).not.toBeNull();
@@ -664,7 +691,7 @@ describe("set-episode-order", () => {
     describe("on the order a server shows now", () => {
         const now = (order = "order:a") => `<div class="so-stack so-one" data-set-order-read data-set-order-order="${order}" data-set-order-blocked data-set-order-now>
             <button data-action="set-episode-order.choose-order" data-set-order-choose="order:b">Set in Plex…</button>
-            <select class="so-new" data-action-change="set-episode-order.series-wish"><option value="order:a" selected>A</option><option value="order:b">B</option></select>
+            ${list("set-episode-order.series-wish", "order:a", [["order:a", "A"], ["order:b", "B"]], ' class="so-new"')}
             <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All</button>
             <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Shown as Wrong</button>
             <table><tbody>
@@ -715,7 +742,9 @@ describe("set-episode-order", () => {
             await settle();
             answers = {9: block("order:b")};
 
+            const newOrder = document.querySelector(".so-new");
             actions["set-episode-order.choose-order"](document.querySelector("[data-set-order-choose]"));
+            expect(combobox.getComboboxFromElement(newOrder)?.getValue(), "The New Order list shows the order chosen.").toBe("order:b");
             await settle();
             expect(window.htmx.ajax.mock.calls.at(-1)[1]).toBe("/partials/title/9/set-episode-order?connection=plex-1&mode=set&wish=order%3Ab&row=0");
             expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
@@ -1005,8 +1034,7 @@ describe("set-episode-order", () => {
             check(1);
             actions["set-episode-order.open-series"](arrow(1));
             await settle();
-            const select = /** @type {HTMLSelectElement} */ (document.querySelector("[data-set-order-detail-body] select"));
-            select.value = "order:z";
+            const select = choose(document.querySelector("[data-set-order-detail-body] [data-combo]"), "order:z");
             answers[1] = row("order:z");
             actions["set-episode-order.series-wish"](select);
             await settle();
