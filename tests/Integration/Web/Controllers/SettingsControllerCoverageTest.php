@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Config\AppSettingsRepository;
-use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Config;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
 use App\Config\SettingsStoreReader;
@@ -68,7 +68,9 @@ final class SettingsControllerCoverageTest extends SettingsControllerFixture
         $_SERVER[StartedWebServerSize::THREADS_VARIABLE] = '4';
 
         $this->service(SettingsController::class)->generalSettings(new Request('GET', '/settings/general'));
-        $html = str_replace('&nbsp;', ' ', $this->realRenderer->render('pages/settings/general.php', $this->rendered['pages/settings/general.php']));
+        /** @var array<string, mixed> $data */
+        $data = $this->rendered['pages/settings/general.php'];
+        $html = str_replace('&nbsp;', ' ', $this->realRenderer->render('pages/settings/general.php', $data));
 
         self::assertStringContainsString('Tabularr is running 2 web workers now, and runs 16 after it restarts.', $html);
         self::assertMatchesRegularExpression('~<div id="web-server-threads-running" class="settings-row-extra" hidden>~', $html, 'The threads agree, so their sentence is hidden.');
@@ -81,7 +83,9 @@ final class SettingsControllerCoverageTest extends SettingsControllerFixture
         unset($_SERVER[StartedWebServerSize::WORKERS_VARIABLE], $_SERVER[StartedWebServerSize::THREADS_VARIABLE]);
 
         $this->service(SettingsController::class)->generalSettings(new Request('GET', '/settings/general'));
-        $html = $this->realRenderer->render('pages/settings/general.php', $this->rendered['pages/settings/general.php']);
+        /** @var array<string, mixed> $data */
+        $data = $this->rendered['pages/settings/general.php'];
+        $html = $this->realRenderer->render('pages/settings/general.php', $data);
 
         self::assertStringNotContainsString('Tabularr is running', $html);
         self::assertStringContainsString('<div id="web-server-workers-running" class="settings-row-extra" hidden>', $html);

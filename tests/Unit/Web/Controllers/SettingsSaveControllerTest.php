@@ -624,8 +624,9 @@ final class SettingsSaveControllerTest extends TestCase
     {
         $sentences = [];
         foreach ($this->rendered as $render) {
-            if ($render['template'] === 'partials/settings/general/web-server-running.php') {
-                $sentences[(string) $render['data']['runningId']] = [$render['data']['sentence'], $render['data']['oob']];
+            $id = $render['data']['runningId'] ?? null;
+            if ($render['template'] === 'partials/settings/general/web-server-running.php' && is_string($id)) {
+                $sentences[$id] = [$render['data']['sentence'] ?? null, $render['data']['oob'] ?? null];
             }
         }
 
