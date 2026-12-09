@@ -17,9 +17,11 @@ use App\MediaTable\Fields\MediaFieldColumns;
  * A cover image is a track MediaInfo reads from a Matroska attachment, whose MIME type is an image
  * type whatever format it reports, because MediaInfo has given HEVC as the format of a PNG cover
  * attached to an HEVC file. A track in a still-image format, which {@see StillImageFormat} names, is
- * a cover image only when it holds a single frame or another video track of the file holds more
- * frames than it does, so a file whose only video is Motion JPEG, such as an old camera AVI, is read
- * as video with its own resolution. A frame count MediaInfo did not report counts as none.
+ * a cover image only when it holds a single frame, when another video track of the file is in a
+ * video format, or when another holds more frames than it does, so a file whose only video is Motion
+ * JPEG, such as an old camera AVI, is read as video with its own resolution, and a poster beside an
+ * HEVC video is a cover image even when MediaInfo reported no frame count for either. A frame count
+ * MediaInfo did not report counts as none.
  */
 final class MainVideoStream
 {
@@ -49,7 +51,8 @@ final class MainVideoStream
         $frames = $track->frameCount ?? 0;
 
         return $frames === 1
-            || array_any($videoTracks, static fn(MediaInfoVideo $other): bool => $other !== $track && ($other->frameCount ?? 0) > $frames);
+            || array_any($videoTracks, static fn(MediaInfoVideo $other): bool => $other !== $track
+                && (!StillImageFormat::isImage($other->format ?? '') || ($other->frameCount ?? 0) > $frames));
     }
 
     /**
@@ -84,8 +87,9 @@ final class MainVideoStream
         $frames = 'COALESCE(' . MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'frame_count', $alias) . ', 0)';
         $other = self::OTHER_TRACK_ALIAS;
         $otherFrames = 'COALESCE(' . MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'frame_count', $other) . ', 0)';
+        $otherFormat = MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'format', $other);
         $moreFrames = 'EXISTS (SELECT 1 FROM ' . self::VIDEO_TABLE . " {$other} WHERE {$other}.media_file_id = {$alias}.media_file_id"
-            . " AND {$other}.id <> {$alias}.id AND {$otherFrames} > {$frames})";
+            . " AND {$other}.id <> {$alias}.id AND (NOT " . StillImageFormat::sqlCondition("COALESCE({$otherFormat}, '')") . " OR {$otherFrames} > {$frames}))";
 
         return "NOT (COALESCE({$extra}, '') LIKE '%\"" . self::MIME_TYPE_FIELD . "\":\"image%'"
             . ' OR (' . StillImageFormat::sqlCondition("COALESCE({$format}, '')") . " AND ({$frames} = 1 OR {$moreFrames})))";

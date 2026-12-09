@@ -44,6 +44,19 @@ final class MainVideoStreamTest extends TestCase
     }
 
     /**
+     * A still image beside a track in a video format is a cover image when MediaInfo reported no
+     * frame count for either, because a video codec's track is the picture a person watches.
+     */
+    public function testAStillImageBesideAVideoCodecIsACoverWithoutFrameCounts(): void
+    {
+        $video = new MediaInfoVideo(streamOrder: 0, format: 'HEVC', width: 1440, height: 1080);
+        $poster = new MediaInfoVideo(streamOrder: 1, format: 'PNG', width: 600, height: 900);
+
+        self::assertTrue(MainVideoStream::isCoverImage($poster, [$video, $poster]));
+        self::assertFalse(MainVideoStream::isCoverImage($video, [$video, $poster]));
+    }
+
+    /**
      * The SQL form finds the same cover images as the PHP form in every file of up to three video
      * tracks drawn from motion and still formats, frame counts of none, one, a few, and many, and
      * attached pictures.
