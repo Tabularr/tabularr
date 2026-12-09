@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\ServarrCommandClient;
 use App\Connections\Servarr\Clients\ServarrCommandWaiter;
 use App\Connections\Servarr\Clients\ServarrFilesClient;
@@ -174,11 +175,13 @@ class ServarrCommandProcessor
             $url,
             ['X-Api-Key: ' . $context->getApiKey(), 'Content-Type: application/json'],
             $payload,
+            ['log_failure' => false],
         );
 
         if (!$response['ok']) {
-            $this->logger->error('Error sending rescan command: '
-                . ($response['error'] ?? ('HTTP ' . $response['status'])));
+            // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+            $this->logger->error($line, LogCategory::forClass(self::class));
             return false;
         }
 
@@ -198,20 +201,21 @@ class ServarrCommandProcessor
             LogCategory::forClass(self::class),
         );
 
+        $url = $context->getApiPrefix() . '/command';
         $response = $this->httpClient->post(
-            $context->getApiPrefix() . '/command',
+            $url,
             ['X-Api-Key: ' . $context->getApiKey(), 'Content-Type: application/json'],
             [
                 'name'    => $context->getRescanCommand(),
                 'folders' => array_values($folders),
             ],
+            ['log_failure' => false],
         );
 
         if (!$response['ok']) {
-            $this->logger->error(
-                'Error sending folder rescan command: '
-                . ($response['error'] ?? ('HTTP ' . $response['status'])),
-            );
+            // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, $context->getConnectionName(), 'POST', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+            $this->logger->error($line, LogCategory::forClass(self::class));
             return false;
         }
 

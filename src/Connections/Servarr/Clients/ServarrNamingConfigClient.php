@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -26,28 +27,23 @@ class ServarrNamingConfigClient extends AbstractServarrClient
     {
         $url = $context->getApiPrefix() . '/config/naming';
         $body = $this->fetchRawJsonBody($context, $url, 'Error fetching naming config');
+        // The request's failure is logged once where it happened, so the Result for it is a
+        // debug line and the Events page shows one row for the request.
         if ($body instanceof ConnectionFailure) {
-            return Result::commandFailure(
-                'Could not read naming config from '
-                . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
-            )->withFailureReason($body)->withCategory(LogCategory::forClass(self::class));
+            return $this->unreadConfig($context, $url, $body);
         }
 
         try {
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            $this->logger->logThrowable($e);
-            return Result::invalidJsonFailure(
-                'Naming config from '
-                . LogText::name($context->getConnectionName()) . ' was not valid JSON.',
-            )->withFailureReason(ConnectionFailure::Unreadable)->withCategory(LogCategory::forClass(self::class));
+            $this->logger->error(ConnectionFailure::Unreadable->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
+            $this->fetchFailures->recordFailure();
+
+            return $this->unreadConfig($context, $url, ConnectionFailure::Unreadable);
         }
 
         if (!is_array($decoded)) {
-            return Result::commandFailure(
-                'Naming config from '
-                . LogText::name($context->getConnectionName()) . ' was not a JSON object.',
-            )->withFailureReason(ConnectionFailure::Unreadable)->withCategory(LogCategory::forClass(self::class));
+            return $this->unreadConfig($context, $url, $this->unreadable($context, $url, 'the answer was not a JSON object'));
         }
 
         return Result::successWithObject(new ServarrNamingConfig(
@@ -58,5 +54,18 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             animeEpisodeFormat: Cast::toString($decoded['animeEpisodeFormat'] ?? ''),
             standardMovieFormat: Cast::toString($decoded['standardMovieFormat'] ?? ''),
         ));
+    }
+
+    /**
+     * The failure of a naming config read whose request was logged already, as a debug line.
+     *
+     * @return Result<ServarrNamingConfig>
+     */
+    private function unreadConfig(ServarrContext $context, string $url, ConnectionFailure $failure): Result
+    {
+        return Result::commandFailure(
+            'Could not read naming config from ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
+            LogLevel::Debug,
+        )->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
@@ -198,14 +199,23 @@ class LidarrAlbumClient extends AbstractServarrClient
             return Result::noOp(LogText::name($context->getConnectionName()) . ' no longer holds ' . LogText::name($label) . '.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $album = $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
+        if ($response['status'] === 404) {
+            $this->fetchFailures->recordFailure();
+
+            return Result::dependencyFailure(self::unconfirmed($context, $label))->withCategory(LogCategory::forClass(self::class));
+        }
+        if (!$response['ok']) {
+            $this->fetchFailures->recordFailure();
+            [$failure, $line] = $this->failedRequest($context, 'GET', $url, $response);
+
+            return Result::dependencyFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
+        }
+        $album = Json::decodeValue($response['body'], $error);
         if (!is_array($album) || array_is_list($album) || Cast::toInt($album['id'] ?? 0) !== $albumId) {
             $this->fetchFailures->recordFailure();
-            $detail = $response['status'] === 404
-                ? self::unconfirmed($context, $label)
-                : $context->getConnectionName() . ' did not answer ' . $label . ': ' . UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers);
+            $line = ConnectionFailure::Unreadable->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), $error ?? 'the answer was not the album asked for');
 
-            return Result::dependencyFailure($detail)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure($line)->withFailureReason(ConnectionFailure::Unreadable)->withCategory(LogCategory::forClass(self::class));
         }
         /** @var array<string, mixed> $album */
         return Result::successWithArray($album, 'Read ' . LogText::name($label) . '.', LogLevel::Debug);
@@ -252,10 +262,13 @@ class LidarrAlbumClient extends AbstractServarrClient
         $url = $context->getApiPrefix() . '/album/' . $albumId
             . '?deleteFiles=false&' . $context->getMeta()->deleteExclusionParam
             . '=' . ($addExclusion ? 'true' : 'false');
+        // The Result below is the one line about a failed delete, so the HTTP client logs none.
         $response = $this->httpClient->request(
             'DELETE',
             $url,
             ['X-Api-Key: ' . $context->getApiKey()],
+            null,
+            ['log_failure' => false],
         );
 
         if (!$response['ok'] && $response['status'] === 404 && !$this->answersAsItself($context)) {
@@ -265,13 +278,15 @@ class LidarrAlbumClient extends AbstractServarrClient
         if (!$response['ok'] && $response['status'] !== 404) {
             $this->fetchFailures->recordFailure();
             // Whatever answers at the address wrote the body, so the request's key is taken out of it.
-            $reason = $response['error'] ?? self::firstLine($response['body'], $url, ['X-Api-Key: ' . $context->getApiKey()]);
-            return Result::runtimeFailure(sprintf(
-                'Lidarr refused album ID %d removal (HTTP %d): %s',
-                $albumId,
-                $response['status'],
-                $reason,
-            ))->withCategory(LogCategory::forClass(self::class));
+            [$failure, $line] = $this->failedRequest(
+                $context,
+                'DELETE',
+                $url,
+                $response,
+                $response['status'] > 0 ? trim('HTTP ' . $response['status'] . ' ' . self::firstLine($response['body'], $url, ['X-Api-Key: ' . $context->getApiKey()])) : null,
+            );
+
+            return Result::runtimeFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
         $this->invalidate($context, [$albumId]);

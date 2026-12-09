@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 use App\Core\Models\Result;
+use App\Core\Net\UrlRedactor;
 use App\Core\Utils\ListWords;
 
 /**
@@ -156,6 +157,39 @@ enum ConnectionFailure: string
             self::ServiceError => sprintf('%s at %s answered with an error of its own.', $label, $address),
             self::Unreadable => sprintf('%s at %s sent an answer Tabularr could not read.', $label, $address),
         };
+    }
+
+    /**
+     * The one line a client logs for a request to a connection that failed: the sentence a
+     * person reads, then the method, the address the request went to, and the transfer
+     * library's or the service's own words, such as "Radarr did not answer at 127.0.0.1:7878;
+     * nothing is accepting connections there. GET http://127.0.0.1:7878/api/v3/history: Failed
+     * to connect to 127.0.0.1 port 7878". The Logs page then keeps every detail of the request in
+     * the line the Events page shows, so the client logs no other line for it and the Result it
+     * returns for the same request is a debug line. `$url` and `$detail` are redacted already,
+     * as {@see UrlRedactor} redacts them.
+     */
+    public function requestLine(string $label, string $method, string $url, string $detail, string $credential = 'API key'): string
+    {
+        $line = $this->sentence($label, self::address($url), $credential) . ' ' . $method . ' ' . $url;
+
+        return trim($detail) === '' ? $line : $line . ': ' . trim($detail);
+    }
+
+    /**
+     * {@see requestLine()} for a failed response, with the kind read from the response and the
+     * transfer library's or the status's words after the address, both redacted here. A
+     * response that is a success has no failure, so it reads as {@see Unreadable}.
+     *
+     * @param array{status: int, ok?: bool, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array<int, string> $headers the request's headers, whose secrets are taken out of the words
+     */
+    public static function lineFor(array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers = [], string $credential = 'API key'): string
+    {
+        $failure = self::fromResponse($response) ?? self::Unreadable;
+        $detail = UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers);
+
+        return $failure->requestLine($label, $method, UrlRedactor::redact($url), $detail, $credential);
     }
 
     /**

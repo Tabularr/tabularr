@@ -998,11 +998,12 @@ class HttpClient
     /**
      * @param array<int, string> $headers
      * @param array<string, mixed> $jsonBody
+     * @param HttpOptions $options
      * @return HttpResponse
      */
-    public function put(string $url, #[\SensitiveParameter] array $headers = [], array $jsonBody = []): array
+    public function put(string $url, #[\SensitiveParameter] array $headers = [], array $jsonBody = [], array $options = []): array
     {
-        return $this->request('PUT', $url, $headers, $jsonBody);
+        return $this->request('PUT', $url, $headers, $jsonBody, $options);
     }
 
     /**
