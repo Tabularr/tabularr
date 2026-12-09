@@ -97,7 +97,7 @@ final class SettingsPagesSaveRuleTest extends TestCase
      */
     private static function shownSettings(): array
     {
-        $keys = array_keys(SettingsRegistry::SETTING_DEFAULTS);
+        $keys = array_keys(SettingsRegistry::definitions());
         $pages = [];
         foreach (self::viewFiles() as $file => $page) {
             $source = (string) file_get_contents($file);

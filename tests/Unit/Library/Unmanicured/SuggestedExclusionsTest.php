@@ -195,7 +195,7 @@ final class SuggestedExclusionsTest extends TestCase
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('pages/settings/scanning.php', [
             'values' => [],
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'showAdvancedSettings' => false,
         ]);
 

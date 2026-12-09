@@ -148,7 +148,7 @@ final class GeneralSettingsViewTest extends TestCase
 
         self::assertSame(1, $this->queryCount($xpath, sprintf(
             '//*[@id="settings-applied-theme" and @data-applied-theme="%s"]',
-            SettingsRegistry::SETTING_DEFAULTS['general.theme']['default'],
+            SettingsRegistry::definitions()['general.theme']['default'],
         )));
     }
 
@@ -240,7 +240,7 @@ final class GeneralSettingsViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/settings/general.php', [
                 'values'        => $values,
-                'defaults'      => SettingsRegistry::SETTING_DEFAULTS,
+                'defaults'      => SettingsRegistry::definitions(),
                 'config'        => null,
                 'themes'        => ['dark' => 'Dark', 'light' => 'Light', 'auto' => 'Auto'],
                 'csrfToken'     => 'test-token',

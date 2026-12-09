@@ -1020,7 +1020,7 @@ final class SettingsSaveController
      *
      * Persists the map from client root to server path into config.json's
      * `path_mappings.client_mounts`. It is a repeating list rather than one of the scalar
-     * `SETTING_DEFAULTS` fields, so it has its own route, and it is still a
+     * registry settings, so it has its own route, and it is still a
      * config.json-owned setting. It goes through ConfigJsonStore, which bumps CONFIG_GLOBAL
      * so every worker re-reads the map on its next request, and never touches app_settings.
      *
@@ -1250,7 +1250,7 @@ final class SettingsSaveController
             return ApiResponder::error('Missing key', 400, 'validation_error', ['field' => 'key']);
         }
 
-        $definition = SettingsRegistry::SETTING_DEFAULTS[$key] ?? null;
+        $definition = SettingsRegistry::definitions()[$key] ?? null;
         if ($definition === null || ($definition['internal'] ?? false)) {
             $this->logger->notice('save refused unknown or internal key=' . $key, LogCategory::forClass(self::class));
             return ApiResponder::error('Unknown setting key', 400, 'validation_error', ['field' => 'key']);

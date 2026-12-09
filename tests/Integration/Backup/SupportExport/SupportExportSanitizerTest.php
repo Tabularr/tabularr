@@ -226,7 +226,7 @@ final class SupportExportSanitizerTest extends TestCase
         $allowed = self::notSecretSettings();
 
         $matched = [];
-        foreach (SettingsRegistry::SETTING_DEFAULTS as $key => $definition) {
+        foreach (SettingsRegistry::definitions() as $key => $definition) {
             if ($definition['store'] !== SettingsRegistry::STORE_DB) {
                 // A config.json key never enters the database, so it cannot leave in one.
                 continue;

@@ -84,7 +84,7 @@ final class SettingsPageTest extends TestCase
         }
 
         $rendered = [];
-        foreach (array_keys(SettingsRegistry::SETTING_DEFAULTS) as $key) {
+        foreach (array_keys(SettingsRegistry::definitions()) as $key) {
             $quoted = preg_quote($key, '/');
             $patterns = [
                 '/name\s*=\s*"' . $quoted . '"/',
@@ -111,7 +111,7 @@ final class SettingsPageTest extends TestCase
         foreach ($page->keys() as $key) {
             self::assertArrayHasKey(
                 $key,
-                SettingsRegistry::SETTING_DEFAULTS,
+                SettingsRegistry::definitions(),
                 sprintf('Page "%s" declares "%s", which has no SettingsRegistry entry.', $page->value, $key),
             );
         }
@@ -518,7 +518,7 @@ final class SettingsPageTest extends TestCase
      */
     public function testTheAdvancedStateKeyIsNeitherAdvancedNorOwnedByAPage(): void
     {
-        self::assertArrayHasKey(self::ADVANCED_STATE_KEY, SettingsRegistry::SETTING_DEFAULTS);
+        self::assertArrayHasKey(self::ADVANCED_STATE_KEY, SettingsRegistry::definitions());
 
         self::assertFalse(
             SettingsRegistry::isAdvanced(self::ADVANCED_STATE_KEY),

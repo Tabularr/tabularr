@@ -325,6 +325,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'The setting key the workers are stored under, not a number of them.',
         'Config/Deployment/WebServerSize.php::WORKERS_VARIABLE'
             => 'The environment variable that names the workers, a deployment contract.',
+        'Config/Deployment/StartedWebServerSize.php::WORKERS_VARIABLE'
+            => 'The name of the variable the Caddyfile hands each request with the number of workers the server started with, not a number of them.',
         'Config/Cli/RunOptions.php::MASTER_DEFAULT_SETTINGS'
             => 'STAY: tier-2 overlay wiring (app_settings key => OptionSpec overrideKey), coupled to applyMasterDefaults() — not a tunable value.',
         'Web/Controllers/TaskPartialsController.php::PAGE_SIZE_SETTING_KEY'

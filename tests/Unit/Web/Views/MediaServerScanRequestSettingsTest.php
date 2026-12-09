@@ -20,7 +20,7 @@ final class MediaServerScanRequestSettingsTest extends TestCase
         foreach (SettingsPage::cases() as $page) {
             foreach ($keys as $key) {
                 self::assertNotContains($key, $page->keys());
-                self::assertArrayNotHasKey($key, SettingsRegistry::SETTING_DEFAULTS);
+                self::assertArrayNotHasKey($key, SettingsRegistry::definitions());
             }
         }
         $views = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 4) . '/src/Web/Views'));

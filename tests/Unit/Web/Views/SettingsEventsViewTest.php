@@ -296,7 +296,7 @@ final class SettingsEventsViewTest extends TestCase
             'search' => '',
             'filtered' => false,
             'values' => [],
-            'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => \App\Config\SettingsRegistry::definitions(),
         ];
     }
 

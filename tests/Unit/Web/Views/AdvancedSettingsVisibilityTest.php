@@ -264,7 +264,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
     {
         $shared = [
             'values'   => [],
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
         ];
 
         return $shared + match ($page) {

@@ -203,7 +203,7 @@ final class SettingsPathInputsViewTest extends TestCase
     /** @return array<string, mixed> */
     private function scalarPayload(): array
     {
-        return ['values' => [], 'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS, 'restoreReportHtml' => ''];
+        return ['values' => [], 'defaults' => \App\Config\SettingsRegistry::definitions(), 'restoreReportHtml' => ''];
     }
 
     /** @param array<string, string> $mounts */

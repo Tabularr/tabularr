@@ -104,7 +104,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/general.php', [
             'values'            => $values,
-            'defaults'          => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'          => SettingsRegistry::definitions(),
             'themes'            => $this->themeDiscovery->discover(),
             // It is named in the "Automatic" option's label so the choice is auditable. A
             // dropdown entry reading only "Automatic" gives the user no way to tell what it
@@ -172,7 +172,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/media-table.php', [
             'values'        => $values,
-            'defaults'      => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'      => SettingsRegistry::definitions(),
             'columnPresets' => $columnPresets,
             'filterPresets' => $filterPresets,
             'stylePresets'  => $stylePresets,
@@ -212,7 +212,7 @@ class SettingsController
         $libraries = $this->subtitleChecks->libraries()->log($this->resultHandler, __METHOD__);
         $content = $this->viewRenderer->render('pages/settings/scanning.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'automatic' => $this->automaticStateFor(
                 ['mediainfo_workers', 'scan.parallel_enrichment_processes'],
                 $values,
@@ -284,7 +284,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/tasks.php', [
             'values'                => $values,
-            'defaults'              => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'              => SettingsRegistry::definitions(),
             'taskDefinitions'       => $this->taskRegistry->all(),
             'encoderConnectionNames' => $encoderNames,
             'encoderUnreadyText'     => MissingApiKeyText::clause($this->providerAvailability->keylessConnections(ConnectionRole::Processing->types())),
@@ -310,7 +310,7 @@ class SettingsController
         $radarrConnections = $this->providerAvailability->usableConnections('radarr');
         $content = $this->viewRenderer->render('pages/settings/file-naming.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'versionTag' => $this->versionTagSettingsPresenter->viewData($values),
             'sonarrConnectionName' => $sonarrConnections === [] ? '' : $sonarrConnections[0]->name,
             'radarrConnectionName' => $radarrConnections === [] ? '' : $radarrConnections[0]->name,
@@ -328,7 +328,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/database.php', [
             'values'           => $values,
-            'defaults'         => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'         => SettingsRegistry::definitions(),
             'config'           => $this->config,
             'automatic'        => $this->automaticStateFor(['library_cache_size_mb'], $values),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
@@ -349,7 +349,7 @@ class SettingsController
         $values = $this->loadSettingsForPage(SettingsPage::Backups->keys());
         $content = $this->viewRenderer->render('pages/settings/backups.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'backupDirDefault' => PathNormalizer::forDisplay($this->config->getDbBackupDir()),
             'currentPasswordNeeded' => $this->currentPasswordCheck->applies(),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
@@ -454,7 +454,7 @@ class SettingsController
      */
     private function developerSettingGroups(array $rawSettings): array
     {
-        $definitions = SettingsRegistry::SETTING_DEFAULTS;
+        $definitions = SettingsRegistry::definitions();
         $rawByKey = [];
         foreach ($rawSettings as $item) {
             if (!is_array($item)) {

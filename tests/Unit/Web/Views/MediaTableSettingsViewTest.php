@@ -269,7 +269,7 @@ final class MediaTableSettingsViewTest extends TestCase
 
         return $renderer->render('pages/settings/media-table.php', [
             'values'        => $values,
-            'defaults'      => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'      => SettingsRegistry::definitions(),
             'columnPresets' => [],
             'filterPresets' => [],
             'stylePresets'  => [],

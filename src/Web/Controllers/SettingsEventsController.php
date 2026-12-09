@@ -53,7 +53,7 @@ final class SettingsEventsController
         $state = $this->tableState($request);
         $content = $this->viewRenderer->render('pages/settings/events.php', array_merge($state, [
             'values' => $this->settingsStoreReader->loadForPage(SettingsPage::Events->keys()),
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
         ]));
 

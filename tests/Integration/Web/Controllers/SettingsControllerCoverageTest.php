@@ -42,7 +42,7 @@ final class SettingsControllerCoverageTest extends SettingsControllerFixture
         $repository = $this->service(AppSettingsRepository::class);
         $values = ['ui.title_tag_style' => $style, 'ui.thin_scrollbars' => $scrollbars];
         foreach ($values as $key => $value) {
-            self::assertSame(SettingsRegistry::STORE_DB, SettingsRegistry::SETTING_DEFAULTS[$key]['store']);
+            self::assertSame(SettingsRegistry::STORE_DB, SettingsRegistry::definitions()[$key]['store']);
             self::assertSucceeded($repository->upsertRaw($key, $value));
         }
         $expected = ['ui.title_tag_style' => $style, 'ui.thin_scrollbars' => $scrollbars === '1' ? '1' : ''];

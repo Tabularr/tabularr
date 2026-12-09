@@ -740,7 +740,7 @@ final class SettingsSaveControllerTest extends TestCase
         $fileKeys = [];
         foreach ($page->keys() as $key) {
             $body[$key] = SettingsRegistry::defaultFor($key);
-            if ((SettingsRegistry::SETTING_DEFAULTS[$key]['store'] ?? '') === 'file') {
+            if ((SettingsRegistry::definitions()[$key]['store'] ?? '') === 'file') {
                 $fileKeys[] = $key;
             } else {
                 $databaseKeys[] = $key;

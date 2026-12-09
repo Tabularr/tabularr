@@ -60,7 +60,7 @@ final class VisualFixtureToolPathsTest extends TestCase
     private static function toolPathKeys(): array
     {
         $keys = array_map(static fn(ExternalTool $tool): string => $tool->settingKey(), ExternalTool::cases());
-        foreach (array_keys(SettingsRegistry::SETTING_DEFAULTS) as $key) {
+        foreach (array_keys(SettingsRegistry::definitions()) as $key) {
             if (preg_match('/^tools\.\w+_path$/', $key) === 1) {
                 $keys[] = $key;
             }

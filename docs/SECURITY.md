@@ -2887,7 +2887,7 @@ Three things make the redaction hold:
   reason, in the test's `NOT_SECRETS`. A sanitizer is only ever wrong by omission, and the
   omission arrives later in someone else's migration. `process_leases.instance_token`, a
   per-process leader-election nonce, is one such allowlisted column. A companion test walks
-  `SettingsRegistry::SETTING_DEFAULTS` with the same pattern, because a secret-shaped setting
+  `SettingsRegistry::definitions()` with the same pattern, because a secret-shaped setting
   would ship inside `app_settings` where a column-name walk cannot see it.
 
 ## Settings files and backups from somewhere else
