@@ -72,6 +72,25 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
     }
 
+    /**
+     * On Disk names the episode Tabularr matched the file to, which for a special, or a file whose
+     * own name names another episode than Sonarr's at its number, is not the episode at its number:
+     * a row that named Sonarr's episode there would say the file holds what the server shows.
+     */
+    public function testOnDiskNamesTheMatchedEpisodeAndNotTheOneAtTheFilesNumber(): void
+    {
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 102');
+        $this->exec("UPDATE mediamanager_entries SET title = 'Harbor Lights' WHERE media_entry_id = 102");
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4', proofs_json = '[\"Sonarr Differs\"]' WHERE media_entry_id = 101");
+        $this->exec("UPDATE mediaserver_entries SET title = 'The Amber Gate', originally_available_at = '2024-01-01', tmdb_id = 1 WHERE media_entry_id = 101");
+
+        $this->check(specials: true);
+
+        $holds = array_column(array_map(static fn($row): array => [$row->numberLabel(), $row->holds], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue()), 1, 0);
+        self::assertSame(['S00E02' => 'Salt and Copper', 'S01E01' => 'Landfall'], $holds);
+    }
+
     public function testAMarkGoesWhenTheServerAgrees(): void
     {
         $this->check();

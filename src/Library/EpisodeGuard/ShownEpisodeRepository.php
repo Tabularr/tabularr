@@ -53,6 +53,17 @@ class ShownEpisodeRepository
      */
     private const string SURE_SPECIAL = "(m.joined = 1 AND m.state IN ('sure', 'person'))";
 
+    /**
+     * The name of the episode a file holds, for the On Disk column of Wrong Episodes: the episode of
+     * its sure or a person's match, a person's answer first, because a special's number names no
+     * special and a file's own name can name another episode than Sonarr's at its number. A file with
+     * no such match is named by Sonarr's episode at its number, or the episode Tabularr numbers it by.
+     */
+    private const string HOLDS = "COALESCE((SELECT pe.name FROM metadataprovider_entry_matches m
+                JOIN metadataprovider_entries pe ON pe.media_title_id = me.media_title_id AND pe.service = m.service AND pe.provider_id = m.provider_id
+               WHERE m.media_entry_id = me.id AND m.provider_id IS NOT NULL AND " . self::SURE_SPECIAL . " AND pe.name <> ''
+               ORDER BY m.state = 'person' DESC, m.service LIMIT 1), mme.title, me.name)";
+
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
 
@@ -333,7 +344,7 @@ class ShownEpisodeRepository
                  ORDER BY ' . $order . '
                  LIMIT :limit OFFSET :offset)
              SELECT s.id, s.service, s.connection_id, s.remote_library_id, s.remote_id, s.shown_episode, s.shown_episode_since, s.title AS shows, s.originally_available_at,
-                    mt.id AS title_id, mt.title, mt.release_year, c.name AS connection_name, mv.number AS season_number, me.number, COALESCE(mme.title, me.name) AS holds,
+                    mt.id AS title_id, mt.title, mt.release_year, c.name AS connection_name, mv.number AS season_number, me.number, ' . self::HOLDS . ' AS holds,
                     (SELECT f.filename FROM mediaserver_files sf JOIN media_files f ON f.id = sf.media_file_id
                       WHERE sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id ORDER BY sf.id LIMIT 1) AS file_name
                FROM page p
