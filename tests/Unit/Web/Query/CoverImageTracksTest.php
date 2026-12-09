@@ -55,10 +55,10 @@ final class CoverImageTracksTest extends TestCase
         }
         $this->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size) SELECT id, 1, 1 FROM media_files');
         $this->exec(
-            "INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, stream_kind_order, width, height, frame_rate, format, extra_json) VALUES
-                (1, 0, 0, 1920, 1080, 23.976, 'HEVC', NULL), (1, 3, 1, 3840, 2160, NULL, 'PNG', NULL),
-                (2, 0, 0, 1920, 1080, 23.976, 'HEVC', NULL), (2, 3, 1, 3840, 2160, NULL, 'HEVC', '{\"MIMETYPE\":\"image/png\"}'),
-                (3, 0, 0, 3840, 2160, 23.976, 'HEVC', NULL)",
+            "INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, stream_kind_order, width, height, frame_rate, frame_count, format, extra_json) VALUES
+                (1, 0, 0, 1920, 1080, 23.976, 34000, 'HEVC', NULL), (1, 3, 1, 3840, 2160, NULL, NULL, 'PNG', NULL),
+                (2, 0, 0, 1920, 1080, 23.976, 34000, 'HEVC', NULL), (2, 3, 1, 3840, 2160, NULL, NULL, 'HEVC', '{\"MIMETYPE\":\"image/png\"}'),
+                (3, 0, 0, 3840, 2160, 23.976, 34000, 'HEVC', NULL)",
         );
     }
 

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Connections\FileFlows;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Json;
@@ -113,18 +115,22 @@ class FileFlowsClient
     {
         $url = rtrim($baseUrl, '/') . $path;
         $headers = ['Accept: application/json', ...FileFlowsSigner::headersNow('GET', $path, $token)];
+        // The one line about a failed request is written below, so the HTTP client logs none.
         $response = $this->httpClient->request('GET', $url, $headers, null, [
             'connect_timeout' => 3,
             'timeout'         => 8,
+            'log_failure'     => false,
         ]);
         if ($response['body'] === '' || $response['status'] >= 400) {
-            $this->logger->debug('FileFlowsClient: HTTP ' . $response['status'] . ' for ' . UrlRedactor::redact($url) . ' ' . ($response['error'] ?? ''));
+            // The line redacts the address and the token, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, 'FileFlows', 'GET', $url, $headers, 'API token');
+            $this->logger->notice($line, LogCategory::forClass(self::class));
             return null;
         }
 
         $decoded = Json::decodeValue($response['body'], $jsonError);
         if ($jsonError !== null || !is_array($decoded)) {
-            $this->logger->debug('FileFlowsClient: the answer from ' . UrlRedactor::redact($url) . ' is not JSON');
+            $this->logger->notice(ConnectionFailure::Unreadable->requestLine('FileFlows', 'GET', UrlRedactor::redact($url), $jsonError ?? 'the answer was not a JSON object', 'API token'), LogCategory::forClass(self::class));
             return null;
         }
 

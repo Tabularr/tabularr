@@ -39,6 +39,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
+  like.** A Preview row shows the group as the list of groups on the left of the page shows it,
+  with its icon or color and its number of tags, beside the chip of a tag that follows the group's
+  color and icon. Both change as you type the name and pick the color and the icon, and when the
+  tag editor's New Group opened the dialog, the chip carries that tag's name. The dialog is also
+  640 pixels wide in place of 900, so its colors and icons no longer leave half of it empty.
+- **UI — A tag can be dragged onto a group from every view of the Title Tags page that lists
+  tags.** Local only, Archived, and a connection's page, in its Imported and All lists, now drag a
+  tag onto a group in the list on the left, as All tags, Ungrouped, a group, and the Media Panel
+  views already did. On a connection's page, a checked row drags the tags of every checked row with
+  it. A connection tag that is not linked to a tag here has nothing to drag.
+- **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
+  of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
+  by file name, or by the path from the part's folder when the subtitle is in the part's own folder
+  in `Subs`, so you can see them before you accept the split. A subtitle file that cannot be cut at
+  the parts, such as a MicroDVD file, gets a sentence that says it goes to the trash with the
+  original.
+
 - **Settings — The Web Server section says how many web workers and PHP threads Tabularr is
   running now.** When a saved number differs from the one the running server started with, a
   sentence under the setting says so, such as "Tabularr is running 2 web workers now, and runs 16
@@ -64,6 +82,17 @@ All notable changes to this project are documented here. The format follows
   new system task reads the videos one at a time, the one asked for last first, and stops and
   waits while a library scan runs. Nothing asks for a video's speech yet, so the task does not run
   until the sync that uses it lands.
+- **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
+  speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
+  without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines,
+  it splits the subtitle into pieces that each move alike, and it takes out the lines of a scene
+  the video lacks and lists them by number. A subtitle for part of the video, such as one disc of
+  two, is lined up when its place is clear, with a note that it covers part of the video. A
+  subtitle that is already in sync is left as it is. When no answer is clear, such as for another
+  video's subtitle, it refuses and says why. The signs,
+  karaoke, and drawings of an ASS file are left out of the search, and a change can move the lines
+  of an ASS file stored by style, whose lines of one stretch are scattered through the file.
+  Nothing runs it yet, so nothing changes until Sync to Speech lands.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
@@ -444,12 +473,43 @@ All notable changes to this project are documented here. The format follows
 - **UI — Text calls an episode's title its episode title.** Metadata Choices, the File Naming
   settings, task descriptions, and the manual say episode title, file name, and folder name where
   they said a bare name.
+- **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
+  Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
+  Unicode name and more words, and Tabularr keeps one list of synonyms for the words people type,
+  so searching for block finds a cube, a square, a ban sign, and a stop sign. The closest icons come
+  first: an icon whose name holds the word, then one whose own search words hold it, then one a
+  synonym finds. Recommended and Automatic use the same synonyms. When the Icon library tab finds
+  few icons for one word, it also searches for up to four of the word's synonyms and says which
+  ones above the results.
+- **Tasks — The first part of a split plays its last 10 seconds in Staged Files.** The button in the
+  Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
+  part 1 before the cut, where it played the last 30, because a few seconds show whether the part
+  ends well at its cut.
+- **Connections — Choices for Every Connection in setup is proved to set Jellyfin and Emby.** Allow
+  Writing Watch History, Allow Setting Episode Orders, and Allow Locking Metadata each set Plex,
+  Jellyfin, and Emby when turned on or off, and Allow Changing Library Agents sets Plex alone.
+  Tests now cover each one, and a server added before the step is saved takes the switches. A
+  server added after the step is saved starts with its permissions off, so a switch says Differs
+  by connection until it is turned on again.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
   which Tabularr releases after it sits idle. The setting's description, the manual's General
   page, and the More web workers guide say so.
 
+- **UI — Shipped column templates head their columns in whole words.** `SE` is Season and Episode,
+  a `#` over a track count is Audio Tracks or Subtitle Tracks, `V:ID`, `V:Format`, and `V:Title` are
+  Video ID, Video Format, and Video Title, and Series Completion's percents are Title Percent
+  Complete and Season Percent Complete in columns wide enough to show them. The filter AAC Video is
+  Video with Only AAC Audio, which is what it finds. A preset saved from one of these templates and
+  never changed takes the new headers or name when Tabularr updates, through schema step 315.
+- **UI — A toolbar's combo box is as wide as the name it shows.** The Styles, Columns, Filters, and
+  Libraries boxes of the media toolbar, and the Alerts and Status boxes of New Subtitles, were as
+  wide as their longest name, so a short name such as Default sat before a wide empty gap while the
+  boxes beside it were cut. Each box now takes the width of the name it shows, with the same gap
+  before its arrow as at its left edge, and changes width when another name is picked. Its open
+  list is still as wide as its longest name, and a combo box in a form, a dialog, or the settings
+  keeps the width of its longest name.
 - **Connections — A connection that did not answer says why, in one sentence, everywhere.** The
   Test button, the line on the Connections settings page that says why a connection is
   unavailable, and the tasks name the connection, the address Tabularr asked at, and what went
@@ -464,6 +524,13 @@ All notable changes to this project are documented here. The format follows
   why, rather than one sentence per connection after the counts, where the Tasks page cut it off.
   A connection the connection monitor already holds unavailable is not sent a request, and the
   sentence says it was left out, since when, and why.
+- **Connections — Fetch Other Orders, Look for New Orders, and Ask the Subtitle Manager name the
+  connections that did not answer first, and only once.** Their message opens with one sentence
+  that names TMDB, TVDB, the media server, or the subtitle manager that did not answer, and why,
+  and a connection that did not answer is not asked again for the series or the requests after it.
+  A connection the connection monitor holds unavailable is not asked at all, and the sentence says
+  since when. Fetch Other Orders and Look for New Orders end Completed with errors, because what the
+  other connections answered was still done.
 
 - **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
   task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
@@ -2044,6 +2111,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Episode Matching orders table keeps every row the same height.** Each row of the
   orders table is at least 28 pixels, and the Closest tag stands on the same line as the order's
   title in every row. The head of the Set Episode Order list now covers the rows scrolled under it.
+- **UI — The Filters menu's first option reads No Preset every time.** The Media Table page draws
+  it as No Preset, but the menu drawn again after the page loads, and after each change of filter
+  preset, read "No preset", so the option changed case. It now keeps the page's name.
 
 - **Deploy — Restart in Tabularr's menu applies the web server's settings on Linux, on a Mac, and in
   a container.** A restart from the menu under the power button started the server again with the
@@ -2053,11 +2123,65 @@ All notable changes to this project are documented here. The format follows
   starts, as it already did on Windows. A container's first start keeps what its start script
   wrote.
 
+- **Library — Delete, Move, and Copy open at once under Also Show.** With a filter preset that shows
+  whole folders or whole titles, opening Delete for one file took about 5 seconds on a large
+  library, because the dialog asked the filters three times which of its files they show, and each
+  question read every file the filter matches in the library. Delete now asks once about every file
+  it lists, Move and Copy ask once, and the question reads only the folders and titles of the
+  selection, so each dialog opens in a few hundredths of a second.
+- **UI — The Delete dialog opens with the focus on the dialog.** The focus went to the button that
+  trashes the files, so Enter or Space trashed them at once. The dialog itself now takes the focus,
+  as a dialog with no text box does, and Tab goes on to its first control.
+- **UI — A date and time in a filter shows a space and no seconds.** A date picked or typed in the
+  Filter Preset Builder's date and time field was written as `2025-01-05T09:07:00` under a
+  placeholder of `YYYY-MM-DD HH:MM`. The field and the value it adds now read `2025-01-05 09:07`.
+- **UI — The Styles, Columns, and Libraries boxes of the media toolbar have names.** A screen reader
+  read only the preset each box showed. Each box is now named for what it chooses, as the Filters box
+  was.
+- **UI — The Filter Preset Builder's Also Show box wraps under the description at a narrow
+  window.** At 1024 pixels the Description box ran under the Also Show label. A gallery card's long
+  preset name now wraps rather than ends in an ellipsis.
+- **UI — The 4K filters find every picture the Resolution column calls 4K.** 4K Video, 4K Without
+  HEVC or AV1, and Mono or Stereo Only on 4K asked for a width of at least 3840 pixels, so a 3600 by
+  2160 picture that the Resolution column shows as 4K was left out. They now ask for the resolution
+  itself. Yes and No Marks and Yes and No Dots show no on Proper and Repack in gray rather than red,
+  because a release that is neither is no fault. A preset saved from one of these templates and never
+  changed takes the fix when Tabularr updates.
+- **MediaInfo — A video whose only track is Motion JPEG has a resolution.** Every video track in a
+  still image format such as JPEG or PNG was read as a cover image, so a file whose only video is
+  Motion JPEG, such as an old camera clip, showed no resolution and Rename from MediaInfo failed it.
+  Such a track is now a cover image only when it is an attached picture, holds one frame, or sits
+  beside a track in a video format such as HEVC or a track with more frames, so a poster beside the
+  video stays a cover image even when MediaInfo gives neither track a frame count.
+- **MediaInfo — A frame size too large to add gives the highest resolution.** A video track with a
+  side of billions of pixels stopped the resolution with an error, and a Sonarr or Radarr quality
+  whose name carries no resolution, such as Raw-HD, was read as SDTV. The first now gives the highest
+  resolution and the second keeps its own name.
+- **Connections — A dry run of Rename from MediaInfo says when the quality stays.** With Allow
+  Changing File Qualities on, a dry run promised to set a quality that Sonarr or Radarr has no
+  quality of that name for, and the real run then left the quality as it was. The dry run now says
+  that the quality stays and why, as it does when the permission is off or the qualities cannot be
+  read.
 - **Connections — Prune History and Logs no longer fails when Sonarr or Radarr is down.** A media
   manager that did not answer while the run refreshed the filename layouts ended the whole run as
   Failed with "Filename layouts." as its only reason, though every pruning step had run. The run
   now ends Completed with errors, names the managers that did not answer and why, and says what it
   pruned. A step of its own that fails still fails the run, and the message says why.
+- **Connections — A failed request to a connection writes one row on the Events page.** A request
+  to Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, Bazarr, Tdarr, Unmanic, or FileFlows that did not
+  answer wrote two rows, one from the transfer and one from the client, in two wordings. It now
+  writes one, which says why in the same sentence as the Test button, followed by the request's
+  method, its address, and the transfer library's own words.
+- **Connections — Fetch Other Orders no longer says that every series holds its orders while TMDB
+  and TVDB are down.** A run whose requests to TMDB and TVDB all went unanswered ended Completed
+  with "Every series holds the episode orders its metadata providers offer, so nothing was
+  fetched." It now names the providers that did not answer and why, and ends Completed with errors.
+  A small library whose few requests went unanswered names them too.
+- **Connections — The connection monitor on Windows says that nothing is accepting connections at
+  a closed port.** Windows takes about two seconds to refuse a connection to a port nothing listens
+  on, which was as long as the monitor's quick check waited, so the Connections settings page said
+  the request ran out of time. The check now waits three seconds to connect, which a connection
+  that answers never needs.
 
 - **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
   turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed

@@ -578,6 +578,34 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertSame('/settings/tags?view=all&sort=tag&dir=asc&per=1&page=2', $response->getHeaders()['HX-Replace-Url'] ?? null);
     }
 
+    /**
+     * Every view that lists tags drags each tag onto a group by the tag's own id. A connection's
+     * row keeps its link's id in `data-tag-id`, so its chip names the tag, and a row with no tag
+     * here carries no handle.
+     */
+    public function testEveryViewThatListsTagsDragsEachTagByItsOwnId(): void
+    {
+        $dragged = static function (string $pane): array {
+            preg_match_all('/data-ttag-drag="(\d+)"/', $pane, $ids);
+
+            return $ids[1];
+        };
+        foreach (['all' => ['1', '2'], 'group:1' => ['1'], 'ungrouped' => ['2'], 'local' => ['2'], 'panel:shown' => ['1', '2']] as $view => $tags) {
+            self::assertSame($tags, $dragged($this->pane(['view' => $view])), $view);
+        }
+        $this->write("UPDATE tags SET is_archived = 1, archive_kind = 'user' WHERE id = 2");
+        self::assertSame(['2'], $dragged($this->pane(['view' => 'archived'])), 'archived');
+
+        $imported = $this->pane(['view' => 'app:1']);
+        self::assertSame(['1'], $dragged($imported));
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10"[^>]*>.*?<span class="title-tag-chip"[^>]* draggable="true" data-ttag-drag="1"/s', $imported);
+
+        $all = $this->pane(['view' => 'app:1', 'state' => 'all']);
+        self::assertStringContainsString('-rawr', $all);
+        self::assertSame(['1'], $dragged($all), 'only the row linked to a tag here drags');
+        self::assertSame([], $dragged($this->pane(['view' => 'app:1', 'state' => 'skipped'])));
+    }
+
     public function testOnlyAllTagsAGroupAndUngroupedCarryTheSelectionAndTheBulkBar(): void
     {
         $this->write("UPDATE tags SET is_archived = 1, archive_kind = 'user' WHERE id = 2");

@@ -185,7 +185,7 @@ final class ServarrTitleEditsTest extends TestCase
         $saved = $this->editor('radarr')->save($this->ref('radarr'), new MediaManagerTitlePatch(['monitored' => false]));
 
         self::assertTrue($saved->isFailure());
-        self::assertStringContainsString('Radarr Main did not answer movie 5', $saved->getMessage());
+        self::assertStringContainsString('Radarr Main did not answer at radarr', $saved->getMessage());
         self::assertNotContains('PUT', array_column($this->requests, 0));
     }
 

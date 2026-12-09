@@ -88,8 +88,12 @@ same for the second round of fixes, with style presets too: the Jellyfin and Emb
 Links, Metadata Compare, and Release Dates Compare, which go in after the Plex column each stands
 beside, the Rotten Tomatoes headers of People and Ratings, the Container header of Media Tracks and
 Video Tracks, the rules of Older Video Codecs and Released in the Last 5 Years, the neutral colors of
-Yes and No Marks and Yes and No Dots, and three new names. A copy takes a new name only while it has
-a name the template had and no other preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
+Yes and No Marks and Yes and No Dots, and three new names. Schema step 315 does the same for the
+third round: headers in whole words, such as Season and Episode for `SE` and Audio Tracks for a `#`
+over a track count, the wider percent columns of Series Completion, the name Video with Only AAC
+Audio for AAC Video, the 4K filters that ask for the resolution rather than a width, and gray for no
+on Proper and Repack. A copy takes a new name only while it has a name the template had and no other
+preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
 also holds a template that shows a media server column to the same column of every other media
 server, except one that server never fills, holds a filter of the last days to a name that says
 how many, and holds a yes or no field with no good or bad answer to colors other than green and red. A filter template's `config` holds `rules`

@@ -20,6 +20,18 @@ const settle = async (steps = 12) => {
         await flush();
     }
 };
+/**
+ * Waits turn by turn until `ready` holds, so a test waits for the state it needs however slowly a
+ * loaded machine runs, and no longer than that state takes. The test's own time limit ends a wait
+ * for a state that never comes.
+ *
+ * @param {() => boolean} ready
+ */
+const until = async (ready) => {
+    while (!ready()) {
+        await flush();
+    }
+};
 
 /** What Plex answers for a series, by its id. */
 let answers = {};
@@ -316,15 +328,15 @@ describe("set-episode-order", () => {
             document.body.insertAdjacentHTML("beforeend", `<button type="button" class="btn" data-action="set-episode-order.open-dialog" data-set-order-titles="1" data-set-order-wish="">Set in Plex…</button>`);
             answers = {1: row("order:tvdbDvd")};
             actions["set-episode-order.opened"](root);
-            await settle();
+            await until(() => document.querySelector("[data-set-order-series='1'] [data-set-order-read]") !== null);
             checkAll();
+            const followed = followJob.mock.calls.length;
             actions["set-episode-order.start"](commit());
-            await settle();
-            const button = document.querySelector("body > .btn");
-            expect(button.disabled).toBe(true);
+            const button = /** @type {HTMLButtonElement} */ (document.querySelector("body > .btn"));
+            await until(() => followJob.mock.calls.length > followed && button.disabled);
 
             followJob.mock.calls.at(-1)[1]({status, message: ""});
-            await settle();
+            await until(() => !button.disabled);
 
             expect([button.disabled, button.hasAttribute("aria-pressed"), status]).toEqual([false, false, status]);
             expect(said).toHaveBeenCalled();

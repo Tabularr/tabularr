@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Models;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
@@ -111,6 +112,15 @@ readonly class ServarrContext
     public function getConnectionName(): string
     {
         return $this->connectionName;
+    }
+
+    /**
+     * The name a person knows the manager by in a sentence: the connection's name, or the type's
+     * label, such as "Sonarr", for a context built without one.
+     */
+    public function label(): string
+    {
+        return $this->connectionName !== '' ? $this->connectionName : ConnectionTypeCatalog::label($this->getType());
     }
 
     /**

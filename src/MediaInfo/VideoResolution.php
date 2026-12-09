@@ -61,6 +61,12 @@ final class VideoResolution
      */
     public const array LABELS = ['8K', '5K', '4K', '1440p', '1080p', '900p', '720p', '576p', '540p', '480p', '360p', '240p', '144p', self::BELOW_EVERY_TIER];
 
+    /**
+     * The longest side the rule reads, far past the largest picture, so a damaged file that reports
+     * a side near the largest whole number is the highest tier rather than a sum too large to hold.
+     */
+    private const int LONGEST_SIDE = 1 << 32;
+
     /** The widest a DVD's picture is stored. */
     private const int DVD_COLUMNS = 720;
 
@@ -83,8 +89,8 @@ final class VideoResolution
      */
     public static function label(?int $width, ?int $height, ?float $frameRate = null): ?string
     {
-        $width = max(0, $width ?? 0);
-        $height = max(0, $height ?? 0);
+        $width = min(max(0, $width ?? 0), self::LONGEST_SIDE);
+        $height = min(max(0, $height ?? 0), self::LONGEST_SIDE);
         if ($width === 0 && $height === 0) {
             return null;
         }

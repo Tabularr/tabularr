@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -21,6 +26,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\AskSubtitleManagerSystemTask;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 
 /**
  * Ask the Subtitle Manager takes the requests the page wrote by their ids, says how they ended in
@@ -78,6 +84,28 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
         $ran->log(self::createStub(ResultHandler::class), __METHOD__);
     }
 
+    /**
+     * Two subtitle managers that did not answer are named first in one sentence with why, rather
+     * than in each request's row alone, and the run keeps the status rule of a task whose whole
+     * work is the subtitle manager.
+     */
+    public function testTwoSubtitleManagersThatDoNotAnswerAreNamedFirstTogether(): void
+    {
+        $notRead = $this->notRead();
+        $notRead->failed(new Connection('bazarr', 'Bazarr', 'bazarr', true, '127.0.0.1', 6767, false, '', 'key', ''), ConnectionFailure::Refused);
+        $notRead->failed(new Connection('bazarr-4k', 'Bazarr 4K', 'bazarr', true, '127.0.0.1', 6768, false, '', 'key', ''), ConnectionFailure::Refused);
+
+        $ran = $this->runTask(['done' => 0, 'failed' => 2, 'declined' => 0, 'stopped' => false], $notRead);
+
+        self::assertTrue($ran->isFailure());
+        self::assertSame(
+            'Bazarr and Bazarr 4K did not answer, so the requests to them were not sent. Nothing is accepting connections at 127.0.0.1:6767 or 127.0.0.1:6768. '
+            . '2 requests to the subtitle manager did not end as asked. The New Subtitles page says why on each row.',
+            $ran->getMessage(),
+        );
+        $ran->log(self::createStub(ResultHandler::class), __METHOD__);
+    }
+
     public function testTheTaskIsRegisteredOutOfRunTask(): void
     {
         $registry = new TaskRegistry();
@@ -94,10 +122,10 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
      * @param array{done: int, failed: int, declined: int, stopped: bool} $counts
      * @return Result<TaskOutcome|null>
      */
-    private function runTask(array $counts): Result
+    private function runTask(array $counts, ?ConnectionsNotRead $notRead = null): Result
     {
         $runner = self::createStub(SubtitleManagerRequestRunner::class);
-        $runner->method('run')->willReturn(Result::successWithArray($counts));
+        $runner->method('run')->willReturn(Result::successWithArray($counts + ['notRead' => $notRead ?? $this->notRead()]));
         $taskRunOptions = new TaskRunOptions();
         $runOptions = new RunOptions([]);
         $task = new AskSubtitleManagerSystemTask(
@@ -110,5 +138,10 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
         );
 
         return $task->execute(new TaskExecutionContext(7, 'manual', [AskSubtitleManagerSystemTask::OPTION_REQUESTS => '3'], [], null), self::createStub(TaskProgressReporter::class));
+    }
+
+    private function notRead(): ConnectionsNotRead
+    {
+        return ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class))->notRead();
     }
 }

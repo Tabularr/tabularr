@@ -126,7 +126,7 @@ final class ServarrHistoryClientTest extends TestCase
         self::assertTrue($plain->isSuccess(), $plain->getMessage());
         self::assertTrue($limited->isSuccess(), $limited->getMessage());
 
-        self::assertSame([[], ['max_bytes' => 1024, 'log_failure' => false, 'timeout' => 600]], $options);
+        self::assertSame([['log_failure' => false], ['log_failure' => false, 'max_bytes' => 1024, 'timeout' => 600]], $options);
     }
 
     /**

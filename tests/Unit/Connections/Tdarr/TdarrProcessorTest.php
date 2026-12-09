@@ -94,13 +94,13 @@ final class TdarrProcessorTest extends TestCase
         self::assertFalse($sut->isFileBeingProcessed('/library/a.mkv'));
         self::assertSame('http://tdarr.invalid/api/v2/client/staged', $requests[0][0]);
         self::assertSame(['Accept: application/json'], $requests[0][1]);
-        self::assertSame(['connect_timeout' => 3, 'timeout' => 8], $requests[0][3]);
+        self::assertSame(['connect_timeout' => 3, 'timeout' => 8, 'log_failure' => false], $requests[0][3]);
         self::assertIsArray($requests[0][2]['data']);
         self::assertSame(['filters' => [], 'sorts' => [], 'start' => 0, 'pageSize' => 200], array_diff_key($requests[0][2]['data'], ['opts' => true]));
         self::assertInstanceOf(\stdClass::class, $requests[0][2]['data']['opts']);
         self::assertSame('http://tdarr.invalid/api/v2/client/status-tables', $requests[1][0]);
         self::assertSame(['Accept: application/json'], $requests[1][1]);
-        self::assertSame(['connect_timeout' => 3, 'timeout' => 8], $requests[1][3]);
+        self::assertSame(['connect_timeout' => 3, 'timeout' => 8, 'log_failure' => false], $requests[1][3]);
         self::assertSame(['data' => [
             'filters' => [['id' => 'file', 'value' => '']], 'sorts' => [],
             'opts' => ['table' => 'table1'], 'start' => 0, 'pageSize' => 200,
@@ -149,8 +149,8 @@ final class TdarrProcessorTest extends TestCase
 
         self::assertFalse($sut->isFileBeingProcessed('/library/a.mkv'));
         self::assertTrue($sut->lastRefreshFailed());
-        $logged = implode("\n", $logger->messagesAt(LogLevel::Debug));
-        self::assertStringContainsString('TdarrProcessor: request failed for http://tdarr.invalid/api/v2/client/staged', $logged);
+        $logged = implode("\n", $logger->messagesAt(LogLevel::Notice));
+        self::assertStringContainsString('POST http://tdarr.invalid/api/v2/client/staged: ', $logged);
         self::assertStringNotContainsString('tapi_secret99', $logged);
     }
 

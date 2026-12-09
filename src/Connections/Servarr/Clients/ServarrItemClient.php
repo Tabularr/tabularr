@@ -109,9 +109,9 @@ class ServarrItemClient extends AbstractServarrClient
         }
         if (!$response['ok']) {
             $this->fetchFailures->recordFailure();
-            $detail = UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers);
-            return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer ' . LogText::name($label) . ': ' . $detail)
-                ->withCategory(LogCategory::forClass(self::class));
+            [$failure, $line] = $this->failedRequest($context, 'GET', $url, $response);
+
+            return Result::dependencyFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
         $item = Json::decodeValue($response['body'], $error);
@@ -156,9 +156,14 @@ class ServarrItemClient extends AbstractServarrClient
                 $items[$itemId] = false;
                 continue;
             }
-            $record = $response !== null && $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
+            if ($response === null || !$response['ok']) {
+                $this->requestFailed($context, LogLevel::Error, 'GET', $url, $response ?? ['status' => 0, 'error' => 'no response']);
+                $items[$itemId] = null;
+                continue;
+            }
+            $record = Json::decodeValue($response['body'], $error);
             if (!is_array($record) || array_is_list($record) || Cast::toInt($record['id'] ?? 0) !== $itemId) {
-                $this->fetchFailures->recordFailure();
+                $this->unreadable($context, $url, $error ?? 'the answer was not the record asked for');
                 $items[$itemId] = null;
                 continue;
             }
@@ -188,7 +193,8 @@ class ServarrItemClient extends AbstractServarrClient
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
         $this->logger->debug(sprintf('putItem: PUT %s', UrlRedactor::redact($url)), LogCategory::forClass(self::class));
 
-        $response = $this->httpClient->put($url, $headers, $record);
+        // The Result below is the one line about a failed write, so the HTTP client logs none.
+        $response = $this->httpClient->put($url, $headers, $record, ['log_failure' => false]);
         if ($response['status'] === 400) {
             $refusal = self::firstLine($response['body'], $url, $headers);
 
@@ -203,18 +209,15 @@ class ServarrItemClient extends AbstractServarrClient
         }
         if (!$response['ok']) {
             $this->fetchFailures->recordFailure();
-            $detail = $response['error'] !== null && $response['status'] === 0
-                ? UrlRedactor::redactHttpMessage($response['error'], $url, $headers)
-                : self::firstLine($response['body'], $url, $headers);
+            [$failure, $line] = $this->failedRequest(
+                $context,
+                'PUT',
+                $url,
+                $response,
+                $response['status'] > 0 ? trim('HTTP ' . $response['status'] . ' ' . self::firstLine($response['body'], $url, $headers)) : null,
+            );
 
-            return Result::commandFailure(sprintf(
-                '%s did not accept the %s %d update (HTTP %d): %s',
-                LogText::name($context->getConnectionName()),
-                $context->getEndpoint(),
-                $itemId,
-                $response['status'],
-                $detail,
-            ))->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
         // The record changed, so the cached copy is stale.
@@ -274,7 +277,8 @@ class ServarrItemClient extends AbstractServarrClient
             $addExclusion ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
 
-        $response = $this->httpClient->request('DELETE', $url, ['X-Api-Key: ' . $context->getApiKey()]);
+        // The one line about a failed delete is written below, so the HTTP client logs none.
+        $response = $this->httpClient->request('DELETE', $url, ['X-Api-Key: ' . $context->getApiKey()], null, ['log_failure' => false]);
 
         // A 404 says nothing of the item where the address does not answer as the app.
         if (!$response['ok'] && $response['status'] === 404 && !$this->answersAsItself($context)) {
@@ -302,15 +306,8 @@ class ServarrItemClient extends AbstractServarrClient
         }
 
         if (!$response['ok']) {
-            $this->logger->error(sprintf(
-                'Failed to delete %s ID %d from %s (HTTP %d): %s',
-                $context->getEndpoint(),
-                $itemId,
-                $context->getType(),
-                $response['status'],
-                $response['body'],
-            ));
-            $this->fetchFailures->recordFailure();
+            $this->requestFailed($context, LogLevel::Error, 'DELETE', $url, $response);
+
             return false;
         }
 

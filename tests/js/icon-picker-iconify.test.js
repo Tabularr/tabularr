@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
-    ICONIFY_PREFIX_LABELS, ICONIFY_PREFIX_MAP, ICONIFY_PREFIXES,
-    iconifyPreviewIsUnavailable, iconifySpec, iconifySvgUrl, searchIconify,
+    ICONIFY_FEW_ICONS, ICONIFY_PREFIX_LABELS, ICONIFY_PREFIX_MAP, ICONIFY_PREFIXES, ICONIFY_SYNONYM_SEARCHES,
+    iconifyPreviewIsUnavailable, iconifySpec, iconifySvgUrl, searchIconify, searchIconifyWithSynonyms,
 } from 'app/icon-picker-iconify';
 
 const PREFIXES = [
@@ -150,5 +150,57 @@ describe('iconifyPreviewIsUnavailable()', () => {
     it('does not report an aborted request as a failed preview', async () => {
         fetch.mockRejectedValue(new DOMException('Canceled', 'AbortError'));
         expect(await iconifyPreviewIsUnavailable('/preview')).toBe(false);
+    });
+});
+
+describe('Iconify search with synonyms', () => {
+    /** Answers each search with the icons the table gives its query. */
+    function answerBy(table, catalog = 'reachable') {
+        fetch.mockImplementation(async (url) => {
+            const query = new URL(String(url), 'http://localhost').searchParams.get('query');
+            return searchResponse({icons: table[query] ?? []}, catalog);
+        });
+    }
+
+    /** @returns {string[]} the queries the catalog was asked, in order */
+    function asked() {
+        return fetch.mock.calls.map(([url]) => new URL(String(url), 'http://localhost').searchParams.get('query'));
+    }
+
+    it('asks for the closest synonyms one after another when the word finds few icons', async () => {
+        answerBy({block: ['mdi:block-helper'], cube: ['mdi:cube', 'mdi:block-helper'], square: ['tabler:square']});
+        const found = await searchIconifyWithSynonyms('block');
+        expect(asked()).toEqual(['block', 'cube', 'square', 'ban', 'stop']);
+        expect(asked()).toHaveLength(1 + ICONIFY_SYNONYM_SEARCHES);
+        expect(found.icons.map((icon) => icon.prefix + ':' + icon.name))
+            .toEqual(['mdi:block-helper', 'mdi:cube', 'tabler:square']);
+        expect(found.synonyms).toEqual(['cube', 'square']);
+    });
+
+    it('asks for no synonym when the word finds enough icons', async () => {
+        answerBy({block: Array.from({length: ICONIFY_FEW_ICONS}, (_, index) => 'mdi:block-' + index)});
+        const found = await searchIconifyWithSynonyms('block');
+        expect(asked()).toEqual(['block']);
+        expect(found.synonyms).toEqual([]);
+    });
+
+    it('keeps the collection prefix on every synonym search', async () => {
+        answerBy({});
+        await searchIconifyWithSynonyms('mdi-film');
+        expect(fetch.mock.calls.every(([url]) => String(url).endsWith('&prefix=mdi'))).toBe(true);
+        expect(asked()).toEqual(['film', 'movie', 'video', 'clapperboard', 'cinema']);
+    });
+
+    it('asks for no synonym for two words, a word with none, or an unreachable catalog', async () => {
+        answerBy({});
+        await searchIconifyWithSynonyms('red block');
+        await searchIconifyWithSynonyms('zzzz');
+        expect(asked()).toEqual(['red block', 'zzzz']);
+
+        fetch.mockReset();
+        answerBy({}, 'unreachable');
+        const found = await searchIconifyWithSynonyms('block');
+        expect(asked()).toEqual(['block']);
+        expect(found.unreachable).toBe(true);
     });
 });

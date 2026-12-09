@@ -279,9 +279,9 @@ final class SubtitleRetimerTest extends TestCase
             . "7\n00:00:30,000 --> 00:00:31,000\nSeven\n";
 
         $retimed = $this->retimeInParts($text, 'srt', [
-            new SubtitleSyncPart(1, 2, 1.0, 1000),
-            new SubtitleSyncPart(4, 5, 1.0, -7000),
-            new SubtitleSyncPart(7, null, 1.001, -10_000),
+            SubtitleSyncPart::range(1, 2, 1.0, 1000),
+            SubtitleSyncPart::range(4, 5, 1.0, -7000),
+            SubtitleSyncPart::range(7, null, 1.001, -10_000),
         ]);
 
         self::assertSame(
@@ -293,6 +293,41 @@ final class SubtitleRetimerTest extends TestCase
         self::assertSame(7, $retimed->cues);
         self::assertSame(2, $retimed->dropped);
         self::assertSame([3, 6], $retimed->takenOut);
+    }
+
+    /**
+     * An ASS file stored by style lists the dialogue of the whole video and then the signs of the
+     * whole video, so each stretch of the video has lines in both lists, and a part moves the
+     * lines it lists wherever the file holds them.
+     */
+    public function testAnAssFileStoredByStyleTakesPartsOfScatteredLines(): void
+    {
+        $head = "[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+";
+        $line = static fn(string $start, string $end, string $style, string $text): string => "Dialogue: 0,{$start},{$end},{$style},,0,0,0,,{$text}
+";
+        $text = $head
+            . $line('0:00:10.00', '0:00:12.00', 'Default', 'Before the cut')
+            . $line('0:01:10.00', '0:01:12.00', 'Default', 'In the cut scene')
+            . $line('0:02:10.00', '0:02:12.00', 'Default', 'After the cut')
+            . $line('0:00:20.00', '0:00:22.00', 'Sign', 'A sign before')
+            . $line('0:02:20.00', '0:02:22.00', 'Sign', 'A sign after');
+
+        $retimed = $this->retimeInParts($text, 'ass', [
+            new SubtitleSyncPart([1, 4], 1.0, 1000),
+            new SubtitleSyncPart([3, 5], 1.0, -60_000),
+        ]);
+
+        self::assertSame(
+            $head
+            . $line('0:00:11.00', '0:00:13.00', 'Default', 'Before the cut')
+            . $line('0:01:10.00', '0:01:12.00', 'Default', 'After the cut')
+            . $line('0:00:21.00', '0:00:23.00', 'Sign', 'A sign before')
+            . $line('0:01:20.00', '0:01:22.00', 'Sign', 'A sign after'),
+            $retimed->text,
+        );
+        self::assertSame([2], $retimed->takenOut);
     }
 
     /**
@@ -308,9 +343,9 @@ final class SubtitleRetimerTest extends TestCase
             . "00:09.000 --> 00:10.000\nGone\n\nlast\n00:20.000 --> 00:21.000\nEnd\n";
 
         $retimed = $this->retimeInParts($text, 'vtt', [
-            new SubtitleSyncPart(1, 1, 1.0, 2000),
-            new SubtitleSyncPart(3, 3, 1.0, -2500),
-            new SubtitleSyncPart(5, null, 1.0, -10_000),
+            SubtitleSyncPart::range(1, 1, 1.0, 2000),
+            SubtitleSyncPart::range(3, 3, 1.0, -2500),
+            SubtitleSyncPart::range(5, null, 1.0, -10_000),
         ]);
 
         self::assertSame(
@@ -343,9 +378,9 @@ final class SubtitleRetimerTest extends TestCase
             . "Dialogue: 0,0:00:20.00,0:00:21.00,Default,,0,0,0,,End\n";
 
         $retimed = $this->retimeInParts($text, 'ass', [
-            new SubtitleSyncPart(1, 2, 1.0, 1000),
-            new SubtitleSyncPart(4, 5, 2.0, -9000),
-            new SubtitleSyncPart(6, null, 1.0, -9000),
+            SubtitleSyncPart::range(1, 2, 1.0, 1000),
+            SubtitleSyncPart::range(4, 5, 2.0, -9000),
+            SubtitleSyncPart::range(6, null, 1.0, -9000),
         ]);
 
         self::assertSame(
@@ -369,7 +404,7 @@ final class SubtitleRetimerTest extends TestCase
 
         self::assertSame(
             "1\n00:00:02,000 --> 00:00:05,000\nA\n\n2\n00:00:03,000 --> 00:00:04,000\nB\n",
-            $this->retimeInParts($text, 'srt', [new SubtitleSyncPart(1, null, 1.0, 1000)])->text,
+            $this->retimeInParts($text, 'srt', [SubtitleSyncPart::range(1, null, 1.0, 1000)])->text,
         );
     }
 
@@ -377,7 +412,7 @@ final class SubtitleRetimerTest extends TestCase
     public function testPartsThatPutALineBeforeTheLineBeforeItAreRefused(): void
     {
         $text = "1\n00:00:05,000 --> 00:00:06,000\nA\n\n2\n00:00:07,000 --> 00:00:08,000\nB\n";
-        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart(1, 1, 1.0, 0), new SubtitleSyncPart(2, null, 1.0, -3000)])->getValue();
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3000)])->getValue();
 
         $result = (new SubtitleRetimer())->retime($text, 'srt', $change);
 

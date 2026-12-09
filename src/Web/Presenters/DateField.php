@@ -12,10 +12,12 @@ use App\Web\Config\Icon;
  *
  * The field is a text box in the combobox's frame with a button at its end, which
  * `app/date-field` opens into a calendar for a date, a list of times for a time, and both for a
- * date and a time. The text box carries the field's name and attributes, so a form posts it, and
- * it holds the value a native field posts: `2026-12-31`, `15:30`, or `2026-12-31T15:30`, with
- * seconds when the step is under a minute. `dateFieldHtml()` in `app/date-field` draws the same
- * markup in a script. See the Date Field entry of docs/STYLE_GUIDELINES.md.
+ * date and a time. The text box holds the value as its placeholder shows it: `2026-12-31`, `15:30`,
+ * or `2026-12-31 15:30`, with seconds only when the step is under a minute. A date or a time is
+ * what a native field posts, so its text box carries the field's name and attributes. A date and a
+ * time posts the native form, `2026-12-31T15:30`, from a hidden input that carries its name, because
+ * its text box shows a space. `dateFieldHtml()` in `app/date-field` draws the same markup in a
+ * script. See the Date Field entry of docs/STYLE_GUIDELINES.md.
  */
 final readonly class DateField
 {
@@ -54,9 +56,12 @@ final readonly class DateField
         $limits = ($min === '' ? '' : ' data-min="' . ViewEscape::escape($min) . '"')
             . ($max === '' ? '' : ' data-max="' . ViewEscape::escape($max) . '"')
             . ($step <= 0 ? '' : ' data-step="' . $step . '"');
+        $posted = $kind === self::DATETIME && is_string($attributes['name'] ?? null) && $attributes['name'] !== ''
+            ? '<input type="hidden" class="date-field__value" name="' . ViewEscape::escape($attributes['name']) . '" value="' . ViewEscape::escape($value) . '">'
+            : '';
         $own = '';
         foreach ($attributes as $attribute => $attributeValue) {
-            if ($attributeValue === null || $attributeValue === false) {
+            if ($attributeValue === null || $attributeValue === false || ($posted !== '' && $attribute === 'name')) {
                 continue;
             }
             $own .= ' ' . ViewEscape::escape($attribute) . ($attributeValue === true ? '' : '="' . ViewEscape::escape($attributeValue) . '"');
@@ -68,8 +73,8 @@ final readonly class DateField
         };
 
         return '<div class="' . ViewEscape::escape($classes) . '" data-date-field="' . ViewEscape::escape($kind) . '"' . $limits . '>'
-            . '<input type="text" class="combobox-input date-field__input" value="' . ViewEscape::escape($value) . '" inputmode="numeric" autocomplete="off" spellcheck="false"'
+            . '<input type="text" class="combobox-input date-field__input" value="' . ViewEscape::escape($kind === self::DATETIME ? str_replace('T', ' ', $value) : $value) . '" inputmode="numeric" autocomplete="off" spellcheck="false"'
             . ' placeholder="' . $placeholder . '" aria-haspopup="dialog" aria-expanded="false"' . $own . '>'
-            . '<button type="button" class="combobox-toggle date-field__toggle" tabindex="-1" aria-label="' . $toggle . '">' . $icon->html() . '</button></div>';
+            . '<button type="button" class="combobox-toggle date-field__toggle" tabindex="-1" aria-label="' . $toggle . '">' . $icon->html() . '</button>' . $posted . '</div>';
     }
 }

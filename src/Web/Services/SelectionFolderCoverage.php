@@ -37,19 +37,28 @@ class SelectionFolderCoverage
      * checked folder, whose paths `paths` holds by id. While nothing narrows the table, every
      * folder stands whole, `narrows` is false, and `ids` is empty.
      *
+     * `$answer` is what {@see MediaTableService::fetchTaskSelection()} answered about a set of
+     * files that holds this selection, which a dialog asks once for everything it lists, and
+     * without it the table is asked about this selection alone.
+     *
      * @param list<int> $fileIds
      * @param list<string> $folders
+     * @param array{narrows: bool, ids: list<int>}|null $answer
      * @return Result<Coverage>
      */
-    public function cover(Request $request, array $fileIds, array $folders): Result
+    public function cover(Request $request, array $fileIds, array $folders, ?array $answer = null): Result
     {
-        $shownResult = $this->tableService->fetchTaskSelection($request, $fileIds, $folders);
-        if ($shownResult->isFailure()) {
-            return Result::runtimeFailure(ReaderMessage::of($shownResult))->withCause($shownResult);
+        if ($answer === null) {
+            $shownResult = $this->tableService->fetchTaskSelection($request, $fileIds, $folders);
+            if ($shownResult->isFailure()) {
+                return Result::runtimeFailure(ReaderMessage::of($shownResult))->withCause($shownResult);
+            }
+            $answer = $shownResult->getValue();
         }
-        $answer = $shownResult->getValue();
+        $checkedFiles = array_fill_keys($fileIds, true);
         if ($answer['narrows'] !== true || $folders === []) {
-            return Result::successWithArray(['narrows' => $answer['narrows'], 'ids' => $answer['ids'], 'folders' => $answer['narrows'] ? [] : array_values($folders), 'paths' => []]);
+            $ids = array_values(array_filter($answer['ids'], static fn(int $id): bool => isset($checkedFiles[$id])));
+            return Result::successWithArray(['narrows' => $answer['narrows'], 'ids' => $answer['narrows'] ? $ids : $answer['ids'], 'folders' => $answer['narrows'] ? [] : array_values($folders), 'paths' => []]);
         }
 
         $shown = array_fill_keys($answer['ids'], true);
@@ -91,6 +100,11 @@ class SelectionFolderCoverage
         $ids = [];
         $paths = [];
         foreach ($answer['ids'] as $id) {
+            // An answer about more than the selection holds files that are neither checked nor
+            // under a checked folder.
+            if (!isset($checkedFiles[$id]) && !isset($holders[$id])) {
+                continue;
+            }
             $inWhole = false;
             foreach ($holders[$id] ?? [] as $folder) {
                 $inWhole = $inWhole || isset($wholeSet[$folder]);
@@ -105,6 +119,33 @@ class SelectionFolderCoverage
         }
 
         return Result::successWithArray(['narrows' => true, 'ids' => $ids, 'folders' => $whole, 'paths' => $paths]);
+    }
+
+    /**
+     * The files under `$folders` that `$shownIds` holds, read from the folders' own live files.
+     *
+     * @param list<int> $shownIds
+     * @param list<string> $folders
+     * @return Result<list<int>>
+     */
+    public function shownUnder(array $shownIds, array $folders): Result
+    {
+        $shown = array_fill_keys($shownIds, true);
+        $ids = [];
+        $read = $this->scopeRepository->streamLiveFilesByFolderPaths(
+            $folders,
+            static function (int $id) use ($shown, &$ids): bool {
+                if (isset($shown[$id])) {
+                    $ids[$id] = $id;
+                }
+                return true;
+            },
+        );
+        if (!$read) {
+            return Result::databaseFailure(PathActionPlanBuilder::DATABASE_SILENT)->withFailureReason(MessageAudience::Reader);
+        }
+
+        return Result::successWithArray(array_values($ids));
     }
 
     /**

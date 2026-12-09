@@ -168,7 +168,7 @@ final class StagedChangesPresenter
      *
      * @return list<string>
      */
-    private static function subtitlesTrashedWhole(StagedOutput $row): array
+    public static function subtitlesTrashedWhole(StagedOutput $row): array
     {
         $cutFrom = [];
         foreach ($row->files as $file) {

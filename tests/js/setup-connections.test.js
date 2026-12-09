@@ -711,6 +711,32 @@ describe('the choices for every connection', () => {
         expect(every().querySelectorAll('[data-setup-differs]')[0].textContent).toBe('Saving the step sets every connection to this choice.');
         expect(posted()).toEqual(['scan_requests=all', 'allow[watch_history]=']);
     });
+
+    /**
+     * A switch turned on with Plex alone, then Jellyfin and Emby added under Your Apps before the
+     * step is saved. The new drawing names all three, each still off, and the switch stays on, so
+     * the step's save sets the three servers.
+     */
+    it('keeps a switch turned on when Jellyfin and Emby are added before the save', () => {
+        const permission = (appliesTo) => `
+            <form data-setup-form data-setup-every-connection data-setup-changed-only data-save-url="/setup/connections/every-connection">
+                <div class="setup-row" data-setup-every-row>
+                    <span class="setup-row__desc">It applies to ${appliesTo}.</span>
+                    <label class="switch"><input type="hidden" name="allow[episode_orders]" value="0"><input type="checkbox" role="switch" name="allow[episode_orders]" value="1"></label>
+                </div>
+            </form>`;
+        render(permission('Plex'));
+        const toggle = every().querySelector('input[type="checkbox"]');
+        toggle.checked = true;
+        change(toggle);
+
+        draw(permission('Plex, Jellyfin, and Emby'));
+
+        expect(every().querySelector('.setup-row__desc').textContent).toBe('It applies to Plex, Jellyfin, and Emby.');
+        expect(every().querySelector('input[type="checkbox"]').checked).toBe(true);
+        expect(every().querySelector('[data-setup-every-row]').hasAttribute('data-setup-touched')).toBe(true);
+        expect(posted()).toEqual(['allow[episode_orders]=0', 'allow[episode_orders]=1']);
+    });
 });
 
 describe('the comparison of settings between the apps', () => {

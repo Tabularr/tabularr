@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
 use PHPUnit\Framework\TestCase;
@@ -204,5 +205,24 @@ final class MetadataProviderPassTest extends TestCase
         self::assertIsArray($decoded);
 
         return $decoded;
+    }
+
+    /**
+     * A pass whose few requests all went unanswered says why before it reaches the count that ends
+     * it, so a small library with a provider down still names the provider, and a pass that got an
+     * answer does not.
+     */
+    public function testAPassWithNoAnswerSaysWhyBeforeItEnds(): void
+    {
+        $pass = new MetadataProviderPass();
+        $pass->recordNetworkFailure(ConnectionFailure::Refused);
+
+        self::assertFalse($pass->isOver());
+        self::assertNull($pass->connectionFailure());
+        self::assertSame(ConnectionFailure::Refused, $pass->unansweredFailure());
+
+        $pass->recordAnswer();
+        $pass->recordNetworkFailure(ConnectionFailure::Refused);
+        self::assertNull($pass->unansweredFailure(), 'A provider that answered once is not named as down.');
     }
 }

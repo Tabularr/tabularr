@@ -5,6 +5,18 @@
  * choices are local.
  */
 import {csrfHeaders} from "app/csrf";
+import {iconSearchSynonyms} from "app/font-awesome-icons";
+
+/**
+ * A search that finds fewer icons than this also searches the typed word's synonyms.
+ *
+ * The catalog has no way to ask for several words at once, so each synonym is one more
+ * search, and a word that already fills most of the grid needs none.
+ */
+export const ICONIFY_FEW_ICONS = 48;
+
+/** How many of a word's synonyms a search asks the catalog for, closest first. */
+export const ICONIFY_SYNONYM_SEARCHES = 4;
 
 export const ICONIFY_PREFIX_MAP = Object.freeze({
     "fa-solid-": "fa-solid",
@@ -95,17 +107,8 @@ export async function iconifyPreviewIsUnavailable(url, signal) {
  * }>}
  */
 export async function searchIconify(query, signal, limit = 256) {
-    let searchText = query.trim();
-    let selectedPrefix = null;
-    let applicationPrefix = "";
-    for (const prefix of ICONIFY_PREFIXES) {
-        if (searchText.startsWith(prefix)) {
-            applicationPrefix = prefix;
-            selectedPrefix = ICONIFY_PREFIX_MAP[prefix];
-            searchText = searchText.slice(prefix.length).trim();
-            break;
-        }
-    }
+    const {applicationPrefix, searchText} = iconifyQueryParts(query);
+    const selectedPrefix = applicationPrefix ? ICONIFY_PREFIX_MAP[applicationPrefix] : null;
 
     if (applicationPrefix && searchText === "") {
         return {icons: [], hasMore: false, prefixOnly: applicationPrefix, unreachable: false};
@@ -146,4 +149,78 @@ export async function searchIconify(query, signal, limit = 256) {
     }
 
     return {icons, hasMore: rawIcons.length >= limit, prefixOnly: "", unreachable};
+}
+
+/**
+ * Splits a typed search into the collection prefix it starts with, if any, and its words.
+ *
+ * @param {string} query
+ * @returns {{applicationPrefix: string, searchText: string}}
+ */
+function iconifyQueryParts(query) {
+    const trimmed = query.trim();
+    for (const prefix of ICONIFY_PREFIXES) {
+        if (trimmed.startsWith(prefix)) {
+            return {applicationPrefix: prefix, searchText: trimmed.slice(prefix.length).trim()};
+        }
+    }
+    return {applicationPrefix: "", searchText: trimmed};
+}
+
+/**
+ * Searches the catalog for the typed word, and for its synonyms too when the word finds few
+ * icons.
+ *
+ * A one-word search that finds fewer than {@link ICONIFY_FEW_ICONS} icons asks the catalog
+ * again for up to {@link ICONIFY_SYNONYM_SEARCHES} of the synonyms Tabularr keeps for the
+ * word, one after another and within the same collection prefix. The word's own icons come
+ * first and each synonym's new icons follow, up to `limit` in all. `synonyms` names the
+ * synonyms that added an icon, so the picker can say why those icons are there. The
+ * searches stop at a catalog that stopped answering, and keep what was found.
+ *
+ * @param {string} query
+ * @param {AbortSignal} signal
+ * @param {number} [limit]
+ * @returns {Promise<{
+ *     icons: Array<{prefix: string, name: string}>,
+ *     hasMore: boolean,
+ *     prefixOnly: string,
+ *     unreachable: boolean,
+ *     synonyms: string[],
+ * }>}
+ */
+export async function searchIconifyWithSynonyms(query, signal, limit = 256) {
+    const found = await searchIconify(query, signal, limit);
+    const {applicationPrefix, searchText} = iconifyQueryParts(query);
+    const words = searchText.split(/\s+/).filter(Boolean);
+    if (found.prefixOnly || found.unreachable || found.icons.length >= ICONIFY_FEW_ICONS || words.length !== 1) {
+        return {...found, synonyms: []};
+    }
+
+    const icons = found.icons.slice();
+    const seen = new Set(icons.map((icon) => icon.prefix + ":" + icon.name));
+    const synonyms = [];
+    for (const synonym of iconSearchSynonyms(words[0]).slice(0, ICONIFY_SYNONYM_SEARCHES)) {
+        if (icons.length >= limit) {
+            break;
+        }
+        const more = await searchIconify(applicationPrefix + synonym, signal, limit);
+        if (more.unreachable) {
+            break;
+        }
+        let added = false;
+        for (const icon of more.icons) {
+            const key = icon.prefix + ":" + icon.name;
+            if (!seen.has(key) && icons.length < limit) {
+                seen.add(key);
+                icons.push(icon);
+                added = true;
+            }
+        }
+        if (added) {
+            synonyms.push(synonym);
+        }
+    }
+
+    return {icons, hasMore: found.hasMore, prefixOnly: "", unreachable: false, synonyms};
 }

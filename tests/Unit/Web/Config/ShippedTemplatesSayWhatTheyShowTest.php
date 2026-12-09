@@ -60,13 +60,20 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     /**
      * The yes or no fields whose answer is neither good nor bad: whether TheTVDB files an episode as a
      * movie, whether TMDB files a title as a video, whether a show is in production, whether a provider
-     * was read with the person's own key, whether a track is explicit, and whether a title has a trailer.
+     * was read with the person's own key, whether a track is explicit, whether a title has a trailer,
+     * and whether a release is a proper or a repack, because a release that is neither is no fault.
      */
     private const array NO_GOOD_ANSWER = [
         'thetvdb_entry.is_movie', 'themoviedb_title.video', 'themoviedb_title.in_production', 'thetvdb_title.own_key',
         'themoviedb_title.own_key', 'mediamanager_entry.explicit', 'plex_title.has_trailer', 'jellyfin_title.has_trailer',
-        'emby_title.has_trailer',
+        'emby_title.has_trailer', 'release.proper', 'release.repack',
     ];
+
+    /** The short headers that are whole words, because a person reads them as words. */
+    private const array SHORT_WHOLE_WORDS = ['ID', 'HDR'];
+
+    /** The width or height a 4K filter compared once, which VideoResolution now names. */
+    private const array TIER_SIDES = ['3840', '2160', '1920', '1080', '1280', '720', '7680', '4320'];
 
     /** The left and right padding of a header cell, `--space-5` on each side in table.css. */
     private const int HEADER_PADDING = 20;
@@ -308,6 +315,60 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     }
 
     /**
+     * A column header says whole words, because a person who has never seen Tabularr cannot read a
+     * cut one: no `#` for a count, no letter and colon before a word for a track kind, no two capitals
+     * for a season and an episode, and a percent says that it is one.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('columnTemplates')]
+    public function testEveryHeaderSaysWholeWords(string $file, array $template): void
+    {
+        foreach (self::columns($template) as $column) {
+            $label = Cast::toString($column['label'] ?? '');
+            self::assertStringNotContainsString('#', $label, $file . ': ' . $label . ' writes a count as #.');
+            self::assertDoesNotMatchRegularExpression('/(^|\s)[A-Za-z]:\S/', $label, $file . ': ' . $label . ' cuts a word to a letter.');
+            if (preg_match('/^[A-Z]{1,3}$/', $label) === 1) {
+                self::assertContains($label, self::SHORT_WHOLE_WORDS, $file . ': ' . $label . ' cuts words to capitals.');
+            }
+            if (str_ends_with(Cast::toString($column['key'] ?? ''), '_percent')) {
+                self::assertStringContainsString('Percent', $label, $file . ': ' . $label . ' heads a percent without saying so.');
+            }
+        }
+    }
+
+    /**
+     * A filter decides a resolution as the Resolution column names it, through
+     * {@see \App\MediaInfo\VideoResolution}, never by its own width or height, because a 3600 by 2160
+     * picture is 4K to the Resolution column and was not to a filter that asked for a width of 3840.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('ruleTemplates')]
+    public function testNoFilterDecidesAResolutionByItsOwnWidthOrHeight(string $file, array $template): void
+    {
+        $this->addToAssertionCount(1);
+        foreach (Cast::toList(Cast::toStringKeyedArray($template['config'] ?? [])['rules'] ?? []) as $rule) {
+            $rule = Cast::toStringKeyedArray($rule);
+            if (Cast::toString($rule['source'] ?? '') !== 'video' || !in_array(Cast::toString($rule['field'] ?? ''), ['width', 'height'], true)) {
+                continue;
+            }
+            foreach (Cast::toList($rule['values'] ?? []) as $value) {
+                self::assertNotContains(Cast::toString($value), self::TIER_SIDES, $file . ' decides a resolution by its own ' . Cast::toString($rule['field'] ?? '') . '.');
+            }
+        }
+    }
+
+    /**
+     * AAC Video was named for the video it finds and not for the audio it asks about, so it says that
+     * the audio is only AAC.
+     */
+    public function testTheAacFilterSaysItsAudioIsOnlyAac(): void
+    {
+        self::assertSame('Video with Only AAC Audio', self::template('filter', 'aac-video')['name']);
+    }
+
+    /**
      * The filter names that 466-TEMPLATE-AUDIT found to promise more or other than their rules find,
      * each with what it is called now.
      */
@@ -343,7 +404,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     {
         $labels = array_column(self::columns(self::template('column', 'media-tracks')), 'label', 'key');
         self::assertSame('Container', $labels['general.format'] ?? null);
-        self::assertSame('V:Format', $labels['video.format'] ?? null);
+        self::assertSame('Video Format', $labels['video.format'] ?? null);
     }
 
     /**

@@ -72,6 +72,8 @@ A library of about 10,900 series sends TMDB and TVDB about 49,000 requests the f
 
 When a provider stops answering or asks Tabularr to slow down, the run ends early and says so in its closing line. Run it again later, and it fetches only what is still missing.
 
+A provider that did not answer is named at the start of the closing line, with why, such as "TMDB and TVDB did not answer, so the orders they offer are fetched on the next run.", and the run ends *Completed with errors*. A provider that the connection monitor holds unavailable is not asked at all, and the line says since when.
+
 ## Examples
 
 | Moment | The closing line |
