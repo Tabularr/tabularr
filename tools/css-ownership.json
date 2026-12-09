@@ -53,6 +53,7 @@
     "token-field.css": {"kind": "component", "owns": ["token-field"]},
     "tag-chip.css": {"kind": "component", "inputs": ["--title-tag-chip-ground"], "owns": ["title-tag-chip", "title-tag-count-chip", "title-tag-overflow", "title-tag-source-chip", "title-tag-source-count", "title-tag-lane", "title-tag-tooltip-chips", "title-tag-column-chips"]},
     "combobox.css": {"kind": "component", "owns": ["combobox", "combobox--viewport-menu"]},
+    "date-field.css": {"kind": "component", "owns": ["date-field"]},
     "color-picker.css": {"kind": "component", "owns": ["color"]},
     "icon-picker.css": {"kind": "component", "owns": ["icon-picker", "icon-search", "utf-symbol", "utf-flag"]},
     "folder-picker.css": {"kind": "component", "owns": ["folder-picker"]},
@@ -271,7 +272,7 @@
     "standalone-shell": {"component": "base.css", "nouns": ["standalone-shell", "standalone-page"]},
     "callout": {"component": "base.css", "nouns": ["callout", "notice", "banner"]}
   },
-  "controls": ["btn", "combobox", "combobox-input", "combobox-icon", "control", "segmented-control", "search-field", "chip", "toolbar-scope-chip", "task-chip", "table-options-step", "col-select-options-btn", "folder-picker__row-enter", "condition-operand-mode", "condition-datetime-input", "shared-builder-drag-handle", "shared-builder-row-action", "shared-builder-hamburger-btn", "token-field", "template-input-pick", "lang-field", "track-flag"],
+  "controls": ["btn", "combobox", "combobox-input", "combobox-icon", "control", "segmented-control", "search-field", "chip", "toolbar-scope-chip", "task-chip", "table-options-step", "col-select-options-btn", "folder-picker__row-enter", "condition-operand-mode", "shared-builder-drag-handle", "shared-builder-row-action", "shared-builder-hamburger-btn", "token-field", "template-input-pick", "lang-field", "track-flag"],
   "containers": ["card", "card__body", "chip-tooltip-host", "modal-body", "modal-form-control", "modal-form-wide", "popover", "drop-zone", "list-head"],
   "presenters": {
     "Badge": "badge", "badgeHtml": "badge", "badgeClass": "badge",

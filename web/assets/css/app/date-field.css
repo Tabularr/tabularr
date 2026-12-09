@@ -1,0 +1,128 @@
+/* Tabularr's own date and time picker, which `app/date-field` opens from a date field. The field
+   itself is a combobox frame, `combobox date-field`, so it takes the combobox's look, and this
+   sheet draws what it opens: a calendar of one month, a list of times, or both side by side.
+   The picker is a `menu` in the top layer, which `app/popover-anchor` pins under the field or
+   above it, toward the side the window has room on. */
+
+/* A typed value the field does not take outlines it in the error color until it is fixed. */
+.date-field.is-invalid .date-field__input,
+.date-field.is-invalid .date-field__input:focus {
+    border-color: var(--ctl-invalid-border);
+    box-shadow: 0 0 0 2px var(--ctl-invalid-ring);
+}
+
+.date-field-menu {
+    min-width: 0;
+    width: max-content;
+    max-width: calc(100vw - var(--space-8));
+    padding: var(--space-4);
+    overflow: auto;
+}
+
+.date-field-menu__body {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-6);
+}
+
+.date-field-calendar__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.date-field-calendar__month {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.date-field-calendar__grid {
+    border-collapse: collapse;
+}
+
+.date-field-calendar__grid th {
+    padding: 0 0 var(--space-2);
+    color: var(--text);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    text-align: center;
+}
+
+.date-field-calendar__grid td {
+    padding: 1px;
+}
+
+.date-field-day {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-emphasis);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.date-field-day:hover,
+.date-field-day:focus-visible {
+    background: var(--bg-hover);
+    outline: none;
+}
+
+.date-field-day:focus-visible {
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* The days of the months beside the shown one read quieter, and stay pickable. */
+.date-field-day.is-outside {
+    color: var(--text-muted);
+}
+
+.date-field-day.is-today {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.date-field-day.is-selected {
+    background: var(--bg-selected);
+    color: var(--accent-text);
+    font-weight: 600;
+}
+
+.date-field-day:disabled {
+    opacity: var(--ctl-disabled-opacity);
+    cursor: not-allowed;
+    background: transparent;
+}
+
+.date-field-calendar__foot {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: var(--space-3);
+}
+
+/* The times scroll beside the calendar, as tall as it, or on their own for a time field. */
+.date-field-times {
+    max-height: 248px;
+    min-width: 88px;
+    overflow-y: auto;
+}
+
+.date-field-time {
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A field that takes nothing now, such as Library Scan's time while the scan has none, fades as
+   a disabled combobox does, and its button opens nothing. */
+.date-field:has(.date-field__input:disabled) {
+    opacity: var(--ctl-disabled-opacity);
+    pointer-events: none;
+}

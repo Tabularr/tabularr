@@ -8,6 +8,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\DateField;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\ToggleSwitch;
@@ -215,8 +216,7 @@ $formTargetEsc = ViewEscape::escape($formTarget);
                         <p class="modal-form-desc">The schedule runs on this date and then each time the interval of days has passed, so the days it runs on never move.</p>
                     </div>
                     <div class="modal-form-control schedule-time-control">
-                        <input type="date" id="schedule-start-date" name="start_date" value="<?= ViewEscape::escape($scheduleToday) ?>"
-                               data-today="<?= ViewEscape::escape($scheduleToday) ?>">
+                        <?= DateField::html(DateField::DATE, $scheduleToday, ['id' => 'schedule-start-date', 'name' => 'start_date', 'data-today' => $scheduleToday]) ?>
                     </div>
                 </div>
 
@@ -226,7 +226,7 @@ $formTargetEsc = ViewEscape::escape($formTarget);
                         <p class="modal-form-desc">Daily, weekly, and monthly schedules run at this time of day. A schedule that repeats every few hours or minutes uses only its minute.</p>
                     </div>
                     <div class="modal-form-control schedule-time-control">
-                        <input type="time" id="schedule-anchor-time" name="anchor_time" value="03:00">
+                        <?= DateField::html(DateField::TIME, '03:00', ['id' => 'schedule-anchor-time', 'name' => 'anchor_time']) ?>
                     </div>
                 </div>
 
