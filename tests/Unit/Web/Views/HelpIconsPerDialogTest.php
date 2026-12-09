@@ -108,7 +108,7 @@ final class HelpIconsPerDialogTest extends TestCase
                         'files' => ['resolution' => $resolution, 'reason' => '', 'ask' => $footer['askConnectionsData'], 'unmonitor' => $answer],
                         'folders' => ['folders' => ['/media/Show'], 'resolution' => $resolution, 'reason' => '', 'ask' => $footer['askConnectionsData'], 'unmonitor' => $answer],
                         'titles' => [
-                            'titles' => [['id' => 7, 'name' => 'Show', 'path' => '/media/Show', 'fileCount' => 3, 'selectedCount' => 1]],
+                            'titles' => [['id' => 7, 'name' => 'Show', 'path' => '/media/Show', 'fileCount' => 3, 'selectedCount' => 1, 'groups' => [['folder' => '/media/Show', 'files' => [['name' => 'E1.mkv', 'hidden' => false]]]]]],
                             'fileIds' => [1, 2, 3], 'hash' => 'c', 'outside' => 0, 'reason' => '',
                             'removal' => ['enabled' => true, 'label' => 'Remove from Sonarr', 'reason' => ''],
                             'ask' => $footer['askConnectionsData'],

@@ -437,6 +437,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — Every library path in the folder picker names its library.** On Library Paths, the list
   has a Folder column and a Library column, so each folder names the library it belongs to, such
   as Kids Shows, and a folder in two libraries names both.
+- **UI — Delete's Titles mode lists the files of each title.** Under each title's name and file
+  count, the list you can open under the question names every file the Delete Title button moves
+  to the trash, grouped by folder as Files and Folders group them, and marks each file the table's
+  filters hide with Hidden by filters. A long list names its first 50 files across every title and
+  counts the rest.
 - **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
   of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
   touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
@@ -1948,6 +1953,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A folder in the folder picker shows a bar when a folder inside it is checked.** A folder
+  row whose own box was clear showed nothing when a folder deeper inside it was checked, though a
+  library row showed a bar, so on Library Paths a library path with two checked shows inside it
+  looked unchecked. Its box now shows the bar on Libraries, on Library Paths, and inside a library
+  or a folder.
+- **UI — A checked folder in the folder picker covers the folders inside it.** Checking a folder
+  kept the checks made inside it before, so with every library path checked the line under the list
+  said "All 4 libraries and 2 other folders are selected." Checking a folder now clears the checks
+  inside it, the folders inside it show as checked with a box that cannot be cleared on its own,
+  and the line under the list and the run name each chosen folder once.
 - **UI — The date popover in the filter builder stays beside its value.** The popover with the date
   field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
   and covered the value. It now moves with the value, and closes when the value scrolls out of the

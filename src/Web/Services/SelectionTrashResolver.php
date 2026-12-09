@@ -19,7 +19,7 @@ use App\Web\Http\Request;
  * file, so the answer carries both with a hash of each, and every file's path for the fold that
  * names them.
  *
- * @phpstan-type Resolution array{all: array{ids: list<int>, count: int, hash: string}, shown: array{ids: list<int>, count: int, hash: string}, hidden: array{count: int, paths: list<string>}, untracked: array{checked: bool, count: int, complete: bool}, paths: list<string>, shownPaths: list<string>, entries: list<array{path: string, hidden: bool}>}
+ * @phpstan-type Resolution array{all: array{ids: list<int>, count: int, hash: string}, shown: array{ids: list<int>, count: int, hash: string}, hidden: array{count: int, paths: list<string>}, untracked: array{checked: bool, count: int, complete: bool}, paths: list<string>, shownPaths: list<string>, entries: list<array{id: int, path: string, hidden: bool}>}
  */
 final class SelectionTrashResolver
 {
@@ -35,7 +35,7 @@ final class SelectionTrashResolver
      *
      * `paths` holds one file per directory the selection touches, which is what the trash
      * task rescans afterwards and what the media manager option is judged against, and
-     * `shownPaths` the same for the files the table shows. `entries` is every file with whether
+     * `shownPaths` the same for the files the table shows. `entries` is every file with its id and whether
      * the filters hide it, and `hidden.paths` the paths of the hidden ones.
      *
      * @param list<int> $fileIds
@@ -74,7 +74,7 @@ final class SelectionTrashResolver
         $shownPerDirectory = [];
         foreach ($pathOf as $id => $path) {
             $shown = isset($matches[$id]);
-            $entries[] = ['path' => $path, 'hidden' => !$shown];
+            $entries[] = ['id' => $id, 'path' => $path, 'hidden' => !$shown];
             $pathPerDirectory[dirname($path)] ??= $path;
             if ($shown) {
                 $shownIds[] = $id;

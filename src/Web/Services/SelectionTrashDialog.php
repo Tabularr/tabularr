@@ -31,19 +31,18 @@ use App\Web\Http\Request;
  * @phpstan-import-type Listing from SelectionFileListing
  * @phpstan-import-type Answer from MediaManagerUpdateOptionsResolver
  * @phpstan-import-type AskAnswer from AskConnectionsOptionsResolver
- * @phpstan-type TitleRow array{id: int, name: string, path: string, fileCount: int, selectedCount: int}
+ * @phpstan-import-type ListingEntry from SelectionFileListing
+ * @phpstan-import-type ListingGroup from SelectionFileListing
+ * @phpstan-type TitleRow array{id: int, name: string, path: string, fileCount: int, selectedCount: int, groups: list<ListingGroup>}
  * @phpstan-type Description array{
  *     mode: string,
  *     files: array{resolution: Resolution, listing: Listing, reason: string, ask: AskAnswer, unmonitor: Answer},
  *     folders: array{folders: list<string>, resolution: Resolution|null, listing: Listing, hiddenNote: string, reason: string, ask: AskAnswer, unmonitor: Answer},
- *     titles: array{titles: list<TitleRow>, fileIds: list<int>, hash: string, outside: int, reason: string, removal: Answer, ask: AskAnswer}
+ *     titles: array{titles: list<TitleRow>, fileIds: list<int>, hash: string, outside: int, more: int, reason: string, removal: Answer, ask: AskAnswer}
  * }
  */
 final class SelectionTrashDialog
 {
-    /** The titles the dialog lists by name. The count and the run cover all of them. */
-    public const int TITLE_PREVIEW_LIMIT = 50;
-
     /**
      * The dialog's answer when a read of the selection's titles or of their files failed. It
      * offers nothing to run, because a title it could not read would drop from the list, and
@@ -118,6 +117,15 @@ final class SelectionTrashDialog
             return self::titlesUnread($titlesResult);
         }
         $titles = $titlesResult->getValue();
+        $listingResult = $this->titlesListing($request, $titles['titles'], $titles['idsByTitle'], $filesResolution['entries']);
+        if ($listingResult->isFailure()) {
+            return Result::runtimeFailure(ReaderMessage::of($listingResult))->withCause($listingResult);
+        }
+        $listing = $listingResult->getValue();
+        $titleRows = [];
+        foreach ($titles['titles'] as $index => $row) {
+            $titleRows[] = $row + ['groups' => $listing['sections'][$index] ?? []];
+        }
 
         $filesAnswers = $this->askConnectionsOptions->resolveWithUnmonitor($filesResolution['shownPaths']);
         $foldersAnswers = $foldersResolution === null
@@ -154,7 +162,12 @@ final class SelectionTrashDialog
                 'ask' => $foldersAnswers['ask'],
                 'unmonitor' => $foldersAnswers['unmonitor'],
             ],
-            'titles' => $titles + [
+            'titles' => [
+                'titles' => $titleRows,
+                'fileIds' => $titles['fileIds'],
+                'hash' => $titles['hash'],
+                'outside' => $titles['outside'],
+                'more' => $listing['more'],
                 'reason' => $titlesReason,
                 'removal' => $this->mediaManagerOptions->resolveRemoval($titlePaths),
                 'ask' => $this->askConnectionsOptions->resolveMediaServers($titlePaths),
@@ -274,10 +287,11 @@ final class SelectionTrashDialog
     /**
      * Each title with its live files, and the selected files no title holds. A title that is
      * gone or holds no live file is left out, and a read that failed fails the whole answer.
+     * `idsByTitle` holds each listed title's live files, in the order of `titles`.
      *
      * @param list<int> $titleIds
      * @param list<int> $selectedFileIds
-     * @return Result<array{titles: list<TitleRow>, fileIds: list<int>, hash: string, outside: int}>
+     * @return Result<array{titles: list<array{id: int, name: string, path: string, fileCount: int, selectedCount: int}>, idsByTitle: list<list<int>>, fileIds: list<int>, hash: string, outside: int}>
      */
     private function titles(array $titleIds, array $selectedFileIds): Result
     {
@@ -310,23 +324,69 @@ final class SelectionTrashDialog
             $path = $title['title_path'];
             $name = $title['title'];
             $rows[] = [
-                'id' => $titleId,
-                'name' => $name !== '' ? $name : basename(PathNormalizer::normalize($path)),
-                'path' => $path,
-                'fileCount' => count($liveIds),
-                'selectedCount' => $selectedCount,
+                'row' => [
+                    'id' => $titleId,
+                    'name' => $name !== '' ? $name : basename(PathNormalizer::normalize($path)),
+                    'path' => $path,
+                    'fileCount' => count($liveIds),
+                    'selectedCount' => $selectedCount,
+                ],
+                'ids' => $liveIds,
             ];
         }
-        usort($rows, static fn(array $left, array $right): int => strnatcasecmp($left['name'], $right['name']));
+        usort($rows, static fn(array $left, array $right): int => strnatcasecmp($left['row']['name'], $right['row']['name']));
         $fileIds = array_keys($covered);
         sort($fileIds);
 
         return Result::successWithArray([
-            'titles' => $rows,
+            'titles' => array_column($rows, 'row'),
+            'idsByTitle' => array_column($rows, 'ids'),
             'fileIds' => $fileIds,
             'hash' => SelectionHash::ofIds($fileIds),
             'outside' => count(array_diff_key($selected, $covered)),
         ]);
+    }
+
+    /**
+     * The Titles fold: each title's files grouped by folder, with the ones the table's filters
+     * hide marked, and the fold's limit counted across every title. A file the Files resolution
+     * already read keeps its answer, so a title selection reads its files once.
+     *
+     * @param list<array{id: int, name: string, path: string, fileCount: int, selectedCount: int}> $titles
+     * @param list<list<int>> $idsByTitle Each title's live files, in the order of `$titles`.
+     * @param list<array{id: int, path: string, hidden: bool}> $knownEntries
+     * @return Result<array{sections: list<list<ListingGroup>>, more: int}>
+     */
+    private function titlesListing(Request $request, array $titles, array $idsByTitle, array $knownEntries): Result
+    {
+        /** @var array<int, ListingEntry> $entryOf */
+        $entryOf = [];
+        foreach ($knownEntries as $entry) {
+            $entryOf[$entry['id']] = ['path' => $entry['path'], 'hidden' => $entry['hidden']];
+        }
+        $unread = array_values(array_diff(array_merge([], ...$idsByTitle), array_keys($entryOf)));
+        if ($unread !== []) {
+            $read = $this->resolver->resolve($request, $unread, [], false);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue()['entries'] as $entry) {
+                $entryOf[$entry['id']] = ['path' => $entry['path'], 'hidden' => $entry['hidden']];
+            }
+        }
+
+        $sections = [];
+        foreach (array_keys($titles) as $index) {
+            $entries = [];
+            foreach ($idsByTitle[$index] ?? [] as $id) {
+                if (isset($entryOf[$id])) {
+                    $entries[] = $entryOf[$id];
+                }
+            }
+            $sections[] = $entries;
+        }
+
+        return Result::successWithArray(SelectionFileListing::ofSections($sections));
     }
 
     /**

@@ -113,8 +113,6 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the origin that a run of Read Detailed MediaInfo and Run Again stores in jobs.origin, a name, not a value anyone tunes.',
         'Web/Services/SelectionFileListing.php::LIMIT'
             => 'STAY: how many file names the fold of the Delete, Move, and Copy dialogs lists before it counts the rest, a bound on its size that no one tunes.',
-        'Web/Services/SelectionTrashDialog.php::TITLE_PREVIEW_LIMIT'
-            => 'STAY: how many titles the Delete dialog lists before it counts the rest, a bound on its height that no one tunes.',
         'Web/Api/BazarrWebhookCall.php::LANGUAGE_NAME_LIMIT'
             => 'STAY: the longest language name kept from a Bazarr call, longer than any language\'s name, which no one tunes.',
         'Web/Services/SystemSummaryReader.php::EVENT_WINDOW'
