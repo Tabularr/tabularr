@@ -23,6 +23,7 @@ final class NewSubtitlesRoutes
         $router->post('/ui/new-subtitles/selection', fn(Request $request): Response => $controller->selection($request));
         $router->post('/ui/new-subtitles/trash-dialog', fn(Request $request): Response => $controller->trash($request));
         $router->post('/ui/new-subtitles/ask', fn(Request $request): Response => $controller->ask($request));
+        $router->post('/ui/new-subtitles/check-speech', fn(Request $request): Response => $controller->checkSpeech($request));
         $router->get('/partials/new-subtitles/requests/{id}/compare', fn(Request $request): Response => $controller->compareSync($request));
         $router->get('/partials/new-subtitles/strip/{id}', fn(Request $request): Response => $controller->strip($request));
         $router->get('/partials/new-subtitles/rows', fn(Request $request): Response => $controller->rows($request));

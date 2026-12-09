@@ -11,9 +11,9 @@ final class SubtitleActionTest extends TestCase
 {
     public function testTheButtonsKeepThePlansOrderAndNames(): void
     {
-        self::assertSame(['name', 'clean', 'fix', 'sync', 'convert', 'cover', 'extract', 'embed', 'trash'], array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()));
+        self::assertSame(['name', 'clean', 'fix', 'sync', 'speech', 'convert', 'cover', 'extract', 'embed', 'trash'], array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()));
         self::assertSame(
-            ['Label', 'Clean', 'Fix', 'Basic Sync', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
+            ['Label', 'Clean', 'Fix', 'Basic Sync', 'Sync to Speech', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
             array_map(static fn(SubtitleAction $action): string => $action->label(), SubtitleAction::cases()),
         );
     }
@@ -22,7 +22,7 @@ final class SubtitleActionTest extends TestCase
     {
         $more = array_filter(SubtitleAction::cases(), static fn(SubtitleAction $action): bool => $action->inMoreMenu());
 
-        self::assertSame([SubtitleAction::Sync, SubtitleAction::Convert, SubtitleAction::Cover, SubtitleAction::Extract, SubtitleAction::Embed, SubtitleAction::Trash], array_values($more));
+        self::assertSame([SubtitleAction::Sync, SubtitleAction::SpeechSync, SubtitleAction::Convert, SubtitleAction::Cover, SubtitleAction::Extract, SubtitleAction::Embed, SubtitleAction::Trash], array_values($more));
     }
 
     public function testEveryActionHasADecorativeIconAndAVerb(): void
@@ -44,7 +44,7 @@ final class SubtitleActionTest extends TestCase
     public function testTheActionsOfLandedSessionsHaveAStepTwo(): void
     {
         self::assertSame(
-            ['name' => true, 'clean' => true, 'fix' => true, 'sync' => true, 'convert' => true, 'cover' => true, 'extract' => true, 'embed' => true, 'trash' => true],
+            ['name' => true, 'clean' => true, 'fix' => true, 'sync' => true, 'speech' => true, 'convert' => true, 'cover' => true, 'extract' => true, 'embed' => true, 'trash' => true],
             array_combine(
                 array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()),
                 array_map(static fn(SubtitleAction $action): bool => $action->hasStep(), SubtitleAction::cases()),

@@ -86,11 +86,17 @@ final class SubtitleActionRulesTest extends TestCase
     }
 
     /**
+     * The refusals in the order of the actions, without Sync to Speech, which reads what Basic
+     * Sync reads and so refuses what Basic Sync refuses, in its own name.
+     *
      * @param list<string> $refusals
      * @return array<string, string>
      */
     private static function keyed(array $refusals): array
     {
+        $sync = $refusals[3];
+        array_splice($refusals, 4, 0, [$sync === SubtitleActionRules::SYNC_FORMAT ? SubtitleActionRules::SPEECH_SYNC_FORMAT : $sync]);
+
         return array_combine(array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()), $refusals);
     }
 }

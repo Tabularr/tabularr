@@ -224,6 +224,23 @@ readonly class NewSubtitlesPage
     }
 
     /**
+     * Asks for a check of the subtitles of these rows against the speech of their videos, for
+     * Check Speech, and answers how many were asked.
+     *
+     * @param list<int> $ids
+     * @return Result<int>
+     */
+    public function askSpeech(array $ids): Result
+    {
+        $listings = $this->store->listingsByIds($ids)->log($this->resultHandler, __METHOD__);
+        if ($listings->isFailure()) {
+            return Result::databaseFailure('Could not read the subtitles')->withCause($listings);
+        }
+
+        return $this->rows->askSpeech($listings->getValue());
+    }
+
+    /**
      * The rows of these subtitle files and of the tracks inside these videos, whether they wait or
      * not, which Edit Subtitles walks through.
      *

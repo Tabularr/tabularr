@@ -52,7 +52,7 @@ final class SubtitleTreePresenterTest extends TestCase
         self::assertSame('SRT', $tracks[0]->formatLabel);
         self::assertTrue($tracks[0]->external);
         self::assertSame(
-            ['name' => '', 'clean' => '', 'fix' => '', 'sync' => '', 'convert' => '', 'cover' => '', 'extract' => SubtitleActionRules::EXTRACT_EXTERNAL, 'embed' => '', 'trash' => ''],
+            ['name' => '', 'clean' => '', 'fix' => '', 'sync' => '', 'speech' => '', 'convert' => '', 'cover' => '', 'extract' => SubtitleActionRules::EXTRACT_EXTERNAL, 'embed' => '', 'trash' => ''],
             $tracks[0]->refusals,
             'An external file beside an MKV can be embedded into it, which the video path tells.',
         );
