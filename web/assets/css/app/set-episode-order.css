@@ -271,10 +271,6 @@
         content: none;
     }
 
-    .so-series > tbody > tr > td > select {
-        width: 100%;
-    }
-
     /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
        its badge carries the whole reason on hover. */
 

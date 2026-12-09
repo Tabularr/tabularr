@@ -25,7 +25,7 @@ use Tests\Support\ReadsFolders;
  * `createElement()`, `.type =`, or `setAttribute("type", ...)` that builds one in a script, with
  * the comments blanked, because a comment may name the control it replaces.
  */
-#[ReadsFolders('src/Web/Views', 'src/Web/Presenters', 'web/assets/js/app')]
+#[ReadsFolders('src/Web/Views', 'src/Web/Presenters', 'web/assets/js/app', 'web/assets/css')]
 final class NoBrowserDrawnMenusTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';
@@ -50,6 +50,35 @@ final class NoBrowserDrawnMenusTest extends TestCase
         }
 
         self::assertSame([], $found, "A list a person picks from is Tabularr's combobox, and a date or a time is Tabularr's date field.");
+    }
+
+    /**
+     * No stylesheet styles a `select`, because nothing draws one, so a rule for it styles a control
+     * the app never shows and keeps alive a look, such as a chevron drawn in a select's background,
+     * that the combobox has taken over. A selector that names `select` beside other controls keeps
+     * the others and drops `select`. `user-select` is a property and not a selector, so it is left
+     * alone.
+     */
+    public function testNoStylesheetStylesASelect(): void
+    {
+        $files = self::filesUnder('web/assets/css', 'css');
+        self::assertGreaterThan(50, count($files), 'The scan reaches the stylesheets.');
+
+        $found = [];
+        foreach ($files as $relative) {
+            // A comment is blanked to spaces with its line breaks kept, so a comment that names a
+            // select is not a rule and every line number stays true.
+            $css = (string) preg_replace_callback('~/\*.*?\*/~s', static fn(array $comment): string => (string) preg_replace('/[^\n]/', ' ', $comment[0]), (string) file_get_contents(self::ROOT . '/' . $relative));
+            preg_match_all('/([^{};]+)\{/', $css, $blocks, PREG_OFFSET_CAPTURE);
+            foreach ($blocks[1] as [$selectors, $offset]) {
+                if (preg_match('/(?<![\w-])select(?![\w-])/', $selectors) === 1) {
+                    $start = $offset + strlen($selectors) - strlen(ltrim($selectors));
+                    $found[] = $relative . ':' . (substr_count(substr($css, 0, $start), "\n") + 1) . '  ' . (string) preg_replace('/\s+/', ' ', trim($selectors));
+                }
+            }
+        }
+
+        self::assertSame([], $found, 'Nothing draws a select, so no stylesheet styles one.');
     }
 
     /**
