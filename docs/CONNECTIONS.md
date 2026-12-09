@@ -206,6 +206,13 @@ that knows the kind carries it on its failure `Result` with `withFailureReason()
 leads the run's message, and `ConnectionReach` asks the connection monitor which connections it
 holds unavailable, so a run sends those no request and says since when and why.
 
+A failed request writes one line, which becomes one row on the Events page. The client passes
+`log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line
+with `ConnectionFailure::lineFor()`, or `requestLine()` when it knows the kind already: the
+sentence above, then the method, the address, and the transfer library's words, with the address
+and every credential redacted. TMDB and TVDB write one warning for each pass of requests instead,
+which `MetadataProviderPass` words.
+
 ## What the app may change
 
 `ConnectionChange` names each change a task makes in a connected service only when the connection

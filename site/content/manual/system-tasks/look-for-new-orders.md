@@ -28,6 +28,8 @@ For each series, Tabularr fetches the episode orders TMDB and TVDB offer again, 
 3. It then asks the server to refresh the series, when the connection allows it, or only forgets what the dialog read of it, when it doesn't.
 4. When it ends, the dialog's line says how many series it fetched and refreshed, with each problem once after the name of its series, and the dialog reads those series from the server again.
 
+A provider or the server that did not answer is named once at the start of the line, with why, and is not asked again for the series after it. One that the connection monitor holds unavailable is not asked at all, and the line says since when. The run then ends *Completed with errors*, because what the others answered was still done.
+
 <!-- fold Why doesn't the new order show at once? -->
 The server answers the refresh request at once, but it takes a few seconds for each series to fetch the series' data, and Plex then adds the order. An order Plex adds after the dialog read the series again shows when you press *Read Again from* Plex or open the dialog again.
 <!-- /fold -->
