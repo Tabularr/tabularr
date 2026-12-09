@@ -36,7 +36,7 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one.
 
 <!-- fold How long does a read take? -->
-FFmpeg takes about 4 seconds of the computer's time for each hour of audio. Reading the file from its drive takes longer: about half a minute for each hour of video from a network share, and about half that from a disk inside the computer. A two-hour film takes from about 10 seconds to about 3 minutes, nearly all of it the read of the file.
+On a disk inside the computer, a read takes from about 10 to 30 seconds for each hour of audio, and about two minutes for each hour of a Dolby TrueHD track, the lossless sound of a Blu-ray copy, because decoding TrueHD is slow. So a two-hour film takes from about half a minute to about four minutes. A file on a network share can take longer, because FFmpeg reads the whole file: a 17 GB film on a share that reads 20 MB a second takes about 14 minutes.
 <!-- /fold -->
 
 ### Undo

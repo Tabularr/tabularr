@@ -43,8 +43,8 @@ All notable changes to this project are documented here. The format follows
   keeps how loud the voices of one audio track are a hundred times a second, from the center
   channel of a surround track, where films put the dialogue, or from a mix of every channel of a
   stereo one. A sync to come compares it with the times of a subtitle's lines, so it needs no
-  speech recognition. FFmpeg takes about 4 seconds of the computer's time for each hour of audio,
-  and reading the file from its drive takes the rest.
+  speech recognition. A read takes from about 10 to 30 seconds for each hour of audio, and about
+  two minutes for each hour of a Dolby TrueHD track, whose decoding is the slow part.
 - **Processing — The speech is read from the audio track in the original language.** Tabularr
   picks the track in the language TMDB or TVDB gives as the original one, so a Japanese anime is
   read from its Japanese track behind an English dub that plays first. When the original language
