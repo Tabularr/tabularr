@@ -39,6 +39,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
+  of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
+  by file name, or by the path from the part's folder when the subtitle is in the part's own folder
+  in `Subs`, so you can see them before you accept the split. A subtitle file that cannot be cut at
+  the parts, such as a MicroDVD file, gets a sentence that says it goes to the trash with the
+  original.
+
 - **Settings — The Web Server section says how many web workers and PHP threads Tabularr is
   running now.** When a saved number differs from the one the running server started with, a
   sentence under the setting says so, such as "Tabularr is running 2 web workers now, and runs 16
@@ -64,6 +71,17 @@ All notable changes to this project are documented here. The format follows
   new system task reads the videos one at a time, the one asked for last first, and stops and
   waits while a library scan runs. Nothing asks for a video's speech yet, so the task does not run
   until the sync that uses it lands.
+- **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
+  speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
+  without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines,
+  it splits the subtitle into pieces that each move alike, and it takes out the lines of a scene
+  the video lacks and lists them by number. A subtitle for part of the video, such as one disc of
+  two, is lined up when its place is clear, with a note that it covers part of the video. A
+  subtitle that is already in sync is left as it is. When no answer is clear, such as for another
+  video's subtitle, it refuses and says why. The signs,
+  karaoke, and drawings of an ASS file are left out of the search, and a change can move the lines
+  of an ASS file stored by style, whose lines of one stretch are scattered through the file.
+  Nothing runs it yet, so nothing changes until Sync to Speech lands.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
@@ -427,6 +445,11 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Tasks — The first part of a split plays its last 10 seconds in Staged Files.** The button in the
+  Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
+  part 1 before the cut, where it played the last 30, because a few seconds show whether the part
+  ends well at its cut.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
