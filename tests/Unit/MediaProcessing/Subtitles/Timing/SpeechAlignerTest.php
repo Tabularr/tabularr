@@ -361,7 +361,7 @@ final class SpeechAlignerTest extends TestCase
             }
         }
         foreach ($program as [$start, $end, $text]) {
-            if ($start >= $at + 600_000 && $start < $at + 690_000) {
+            if ($start >= $at + 600_000 && $start < $at + 600_000 + 90_000) {
                 $lines[] = [$start - 600_000, $end - 600_000, $text];
                 $truth[] = null;
             }
