@@ -6,7 +6,7 @@
  */
 
 import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
-import {closeDateField, dateFieldHtml, installDateFields, normalizeValue, parseDate, parseTime, validityMessage} from "app/date-field";
+import {closeDateField, dateFieldHtml, dateFieldValue, installDateFields, normalizeValue, parseDate, parseTime, validityMessage} from "app/date-field";
 
 beforeAll(() => installDateFields());
 
@@ -184,11 +184,43 @@ describe("the list of times", () => {
         expect(menu()?.querySelectorAll(".date-field-calendar, .date-field-times")).toHaveLength(2);
 
         /** @type {HTMLElement} */ (menu()?.querySelector('[data-day="2026-05-03"]')).click();
-        expect(input.value).toBe("2026-05-03T08:15:20");
+        expect(input.value).toBe("2026-05-03 08:15:20");
+        expect(dateFieldValue(input)).toBe("2026-05-03T08:15:20");
         expect(menu(), "A day leaves the times to pick.").not.toBeNull();
 
         /** @type {HTMLElement} */ (menu()?.querySelector('[data-time="21:00"]')).click();
-        expect(input.value).toBe("2026-05-03T21:00:00");
+        expect(input.value).toBe("2026-05-03 21:00:00");
         expect(menu()).toBeNull();
+    });
+});
+
+describe("a date and a time as a person reads it", () => {
+    it("writes a typed date and time as its placeholder shows it, with a space and no seconds, and posts the native form", () => {
+        const input = mount({kind: "datetime", name: "when", value: "2025-01-04T10:00"});
+        const posted = /** @type {HTMLInputElement} */ (document.querySelector('input[name="when"]'));
+
+        expect(input.value, "A value given in the native form shows with a space.").toBe("2025-01-04 10:00");
+        expect(input.name, "Only the hidden field posts.").toBe("");
+        expect(posted.type).toBe("hidden");
+        expect(posted.value).toBe("2025-01-04T10:00");
+
+        input.value = "2025-1-5 9:07";
+        input.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
+
+        expect(input.value).toBe("2025-01-05 09:07");
+        expect(input.placeholder).toBe("YYYY-MM-DD HH:MM");
+        expect(dateFieldValue(input)).toBe("2025-01-05T09:07");
+        expect(posted.value).toBe("2025-01-05T09:07");
+        expect(new FormData(/** @type {HTMLFormElement} */ (input.form)).get("when")).toBe("2025-01-05T09:07");
+    });
+
+    it("writes a picked day and time with a space", () => {
+        const input = mount({kind: "datetime", value: "2026-05-01T08:15"});
+        /** @type {HTMLElement} */ (document.querySelector(".date-field__toggle")).click();
+        /** @type {HTMLElement} */ (menu()?.querySelector('[data-day="2026-05-03"]')).click();
+        /** @type {HTMLElement} */ (menu()?.querySelector('[data-time="21:00"]')).click();
+
+        expect(input.value).toBe("2026-05-03 21:00");
+        expect(dateFieldValue(input)).toBe("2026-05-03T21:00");
     });
 });

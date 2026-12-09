@@ -279,9 +279,9 @@ final class ServarrQuality
         if (preg_match('/^(HDTV|WEBDL|WEBRip|Bluray|Remux)-(\d{3,4})p( Remux)?$/i', $quality, $match) === 1) {
             return $spellings[strtoupper($match[1])] . '-' . $match[2] . 'p' . (($match[3] ?? '') !== '' ? ' Remux' : '');
         }
-        foreach ([...array_keys(self::SONARR_QUALITIES), ...array_keys(self::RADARR_QUALITIES)] as $quality) {
-            if (strcasecmp($quality, $quality) === 0) {
-                return $quality;
+        foreach ([...array_keys(self::SONARR_QUALITIES), ...array_keys(self::RADARR_QUALITIES)] as $listed) {
+            if (strcasecmp($listed, $quality) === 0) {
+                return $listed;
             }
         }
 

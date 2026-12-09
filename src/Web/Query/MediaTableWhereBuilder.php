@@ -278,8 +278,12 @@ final class MediaTableWhereBuilder
      * `IN (SELECT ...)` each time the statement runs. A Whole folder slice measured about 2.1 ms
      * reading all 4,400 groups and 0.1 ms seeking its own, on the 138,000-file copy of
      * 2026-10-20, and a page runs one slice per folder it shows.
+     *
+     * `$scope` is a subquery of file ids, the files a statement reads, as a selection names
+     * them. The inline form then asks only about those files' folders and titles, so it seeks
+     * them rather than reading every file the filter matches.
      */
-    public function membershipCondition(FilterMembership $membership, MediaQueryState $match, SqlPlaceholderAllocator $alloc, ?string $sliceFolderParam = null): SqlFragment
+    public function membershipCondition(FilterMembership $membership, MediaQueryState $match, SqlPlaceholderAllocator $alloc, ?string $sliceFolderParam = null, ?SqlFragment $scope = null): SqlFragment
     {
         if ($membership->groupsTable !== null) {
             $groups = SqlIdentifier::quote('temp.' . $membership->groupsTable)->quoted;
@@ -298,22 +302,34 @@ final class MediaTableWhereBuilder
         $dependencies = MediaTableJoins::resolveDependencies($match, [], true);
         $joinSql = MediaTableJoins::buildJoinSql($dependencies);
         $matchWhere = $this->buildWhere($match, $dependencies, $alloc);
+        $scopeBindings = $scope->bindings ?? [];
+        // The scope's folders lead, so each is sought by its directory whatever else the filter
+        // or the library holds.
+        $folderFiles = $scope === null ? 'media_files mf '
+            : '(SELECT DISTINCT scope_f.directory AS directory FROM media_files scope_f WHERE scope_f.id IN (' . $scope->sql . ')) scope_d'
+                . ' CROSS JOIN media_files mf ON mf.directory = scope_d.directory ';
         if ($membership->mode !== AdditionalFiles::WholeTitle) {
             return new SqlFragment(
-                'mf.directory IN (SELECT mf.directory FROM media_files mf ' . $joinSql . $matchWhere->sql . ')',
-                $matchWhere->bindings,
+                'mf.directory IN (SELECT mf.directory FROM ' . $folderFiles . $joinSql . $matchWhere->sql . ')',
+                array_merge($scopeBindings, $matchWhere->bindings),
             );
         }
 
         $untitledWhere = $this->buildWhere($match, $dependencies, $alloc);
+        $inScopeTitles = $scope === null ? ''
+            : ' AND mf.media_item_id IN (SELECT scope_i.id FROM media_items scope_i WHERE scope_i.media_title_id IN ('
+                . 'SELECT scope_t.media_title_id FROM media_files scope_f CROSS JOIN media_items scope_t ON scope_t.id = scope_f.media_item_id'
+                . ' WHERE scope_f.id IN (' . $scope->sql . ')))';
 
         return new SqlFragment(
             '(mf.media_item_id IN (SELECT mi_fc.id FROM media_items mi_fc WHERE mi_fc.media_title_id IN ('
             . 'SELECT mi_fm.media_title_id FROM media_files mf CROSS JOIN media_items mi_fm ON mi_fm.id = mf.media_item_id '
-            . $joinSql . $matchWhere->sql . '))'
-            . ' OR mf.directory IN (SELECT mf.directory FROM media_files mf ' . $joinSql . $untitledWhere->sql
-            . ' AND mf.media_item_id IS NULL))',
-            array_merge($matchWhere->bindings, $untitledWhere->bindings),
+            . $joinSql . $matchWhere->sql . $inScopeTitles . '))'
+            . ' OR mf.directory IN (SELECT mf.directory FROM ' . $folderFiles . $joinSql . $untitledWhere->sql
+            // With a scope the folder is sought, and the unary plus keeps SQLite from seeking
+            // every untitled file of the library by its missing item instead.
+            . ' AND ' . ($scope === null ? '' : '+') . 'mf.media_item_id IS NULL))',
+            array_merge($matchWhere->bindings, $scopeBindings, $untitledWhere->bindings),
         );
     }
 

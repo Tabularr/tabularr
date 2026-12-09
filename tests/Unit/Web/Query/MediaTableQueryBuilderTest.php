@@ -452,7 +452,7 @@ final class MediaTableQueryBuilderTest extends TestCase
         $query = $builder->buildSelectionCountQuery($state, [3, 1, 2], []);
 
         self::assertStringContainsString('COUNT(DISTINCT mf.id)', $query->sql);
-        self::assertStringContainsString('mf.id IN (SELECT value FROM json_each(', $query->sql);
+        self::assertStringContainsString('FROM (SELECT value AS id FROM json_each(', $query->sql);
         self::assertStringNotContainsString('file_path', $query->sql);
         self::assertSame(['[3,1,2]'], $this->boundValues($query->bindings));
     }
@@ -488,7 +488,8 @@ final class MediaTableQueryBuilderTest extends TestCase
         self::assertSame(['[["/media/Show/","/media/Show0","/media/Show"]]'], $this->boundValues($query->bindings));
     }
 
-    public function testSelectionCountQueryCombinesFilesAndFoldersWithOr(): void
+    /** The selected files and the files of the selected folders form one list of candidates, which leads the statement. */
+    public function testSelectionCountQueryCombinesFilesAndFoldersInOneListOfCandidates(): void
     {
         $builder = new MediaTableQueryBuilder();
         $state = $this->makeState();
@@ -496,7 +497,7 @@ final class MediaTableQueryBuilderTest extends TestCase
         $sql = $builder->buildSelectionCountQuery($state, [1], ['/media/Show'])->sql;
 
         self::assertMatchesRegularExpression(
-            '/AND \(mf\.id IN \(SELECT value FROM json_each\(:\w+\)\) OR mf\.id IN \(SELECT sel\.id .*file_path.*\)\)/s',
+            '/FROM \(SELECT value AS id FROM json_each\(:\w+\) UNION ALL SELECT sel\.id .*file_path.*\) candidate CROSS JOIN media_files mf NOT INDEXED ON mf\.id = candidate\.id/s',
             $sql,
         );
     }

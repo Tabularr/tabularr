@@ -62,6 +62,12 @@ final class SelectionTrashDialog
     /**
      * Resolves every mode once. A title id in the selection stands for its live files.
      *
+     * The table's filters are asked once which of the files the dialog lists they show: the
+     * selected files, the files of the folders Folders mode can take, and the files of the
+     * titles Titles mode lists. Each mode, its fold, and its counts read that one answer, because
+     * each question reads the filter again, which took about 1.9 seconds on a large library
+     * with Also Show on.
+     *
      * A failed read of the titles or of their files is {@see self::TITLES_UNREAD} for the whole
      * dialog, while a title that holds no live file is left out of the list as before.
      *
@@ -81,7 +87,41 @@ final class SelectionTrashDialog
             $files = array_values(array_unique([...$fileIds, ...$titleFiles->getValue()]));
         }
 
-        $filesResult = $this->resolver->resolve($request, $files, $folders, $includeUntracked);
+        $liveResult = $this->resolver->liveFiles($files, $folders);
+        if ($liveResult->isFailure()) {
+            return Result::runtimeFailure(ReaderMessage::of($liveResult))->withCause($liveResult);
+        }
+        /** @var array<int, string> $live */
+        $live = $liveResult->getValue();
+        $liveIds = array_keys($live);
+
+        $titleIdsResult = $this->mediaFileRepository->collectTitleIdsForFiles($liveIds);
+        if ($titleIdsResult->isFailure()) {
+            return self::titlesUnread($titleIdsResult);
+        }
+        $titlesResult = $this->titles([...$titleIds, ...Cast::toPositiveIntList($titleIdsResult->getValue())], $liveIds);
+        if ($titlesResult->isFailure()) {
+            return self::titlesUnread($titlesResult);
+        }
+        $titles = $titlesResult->getValue();
+
+        // Folders mode takes the folders of the files the filters show, which are among the
+        // folders of every selected file, and a folder above a title is never taken.
+        $askedFolders = self::minimalRoots([
+            ...$folders,
+            ...array_filter(
+                array_unique(array_map(static fn(string $path): string => dirname($path), $live)),
+                fn(string $folder): bool => $this->titlePathResolver->isTitleOrBelowPath($folder),
+            ),
+        ]);
+        $shownResult = $this->resolver->shown($request, array_values(array_unique([...$files, ...array_merge([], ...$titles['idsByTitle'])])), $askedFolders);
+        if ($shownResult->isFailure()) {
+            return Result::runtimeFailure(ReaderMessage::of($shownResult))->withCause($shownResult);
+        }
+        /** @var array<int, true> $shown */
+        $shown = $shownResult->getValue();
+
+        $filesResult = $this->resolver->resolve($request, $files, $folders, $includeUntracked, $shown);
         if ($filesResult->isFailure()) {
             return Result::runtimeFailure(ReaderMessage::of($filesResult))->withCause($filesResult);
         }
@@ -95,7 +135,7 @@ final class SelectionTrashDialog
         $foldersReason = $this->foldersReason($folderRoots);
         $foldersResolution = null;
         if ($foldersReason === '') {
-            $foldersResult = $this->resolver->resolve($request, [], $folderRoots, $includeUntracked);
+            $foldersResult = $this->resolver->resolve($request, [], $folderRoots, $includeUntracked, self::coversAll($askedFolders, $folderRoots) ? $shown : null);
             if ($foldersResult->isFailure()) {
                 return Result::runtimeFailure(ReaderMessage::of($foldersResult))->withCause($foldersResult);
             }
@@ -108,16 +148,7 @@ final class SelectionTrashDialog
             };
         }
 
-        $titleIdsResult = $this->mediaFileRepository->collectTitleIdsForFiles($filesResolution['all']['ids']);
-        if ($titleIdsResult->isFailure()) {
-            return self::titlesUnread($titleIdsResult);
-        }
-        $titlesResult = $this->titles([...$titleIds, ...Cast::toPositiveIntList($titleIdsResult->getValue())], $filesResolution['all']['ids']);
-        if ($titlesResult->isFailure()) {
-            return self::titlesUnread($titlesResult);
-        }
-        $titles = $titlesResult->getValue();
-        $listingResult = $this->titlesListing($request, $titles['titles'], $titles['idsByTitle'], $filesResolution['entries']);
+        $listingResult = $this->titlesListing($request, $titles['titles'], $titles['idsByTitle'], $filesResolution['entries'], $shown);
         if ($listingResult->isFailure()) {
             return Result::runtimeFailure(ReaderMessage::of($listingResult))->withCause($listingResult);
         }
@@ -355,9 +386,10 @@ final class SelectionTrashDialog
      * @param list<array{id: int, name: string, path: string, fileCount: int, selectedCount: int}> $titles
      * @param list<list<int>> $idsByTitle Each title's live files, in the order of `$titles`.
      * @param list<array{id: int, path: string, hidden: bool}> $knownEntries
+     * @param array<int, true> $shown The files the filters show, which holds every title's files.
      * @return Result<array{sections: list<list<ListingGroup>>, more: int}>
      */
-    private function titlesListing(Request $request, array $titles, array $idsByTitle, array $knownEntries): Result
+    private function titlesListing(Request $request, array $titles, array $idsByTitle, array $knownEntries, array $shown): Result
     {
         /** @var array<int, ListingEntry> $entryOf */
         $entryOf = [];
@@ -366,7 +398,7 @@ final class SelectionTrashDialog
         }
         $unread = array_values(array_diff(array_merge([], ...$idsByTitle), array_keys($entryOf)));
         if ($unread !== []) {
-            $read = $this->resolver->resolve($request, $unread, [], false);
+            $read = $this->resolver->resolve($request, $unread, [], false, $shown);
             if ($read->isFailure()) {
                 return $read;
             }
@@ -422,6 +454,24 @@ final class SelectionTrashDialog
         }
 
         return $readsAs;
+    }
+
+    /**
+     * Whether every one of `$folders` lies in one of `$asked`, so the answer asked about `$asked`
+     * holds their files.
+     *
+     * @param list<string> $asked
+     * @param list<string> $folders
+     */
+    private static function coversAll(array $asked, array $folders): bool
+    {
+        foreach ($folders as $folder) {
+            if (!array_any($asked, static fn(string $root): bool => PathNormalizer::isAncestorOrEqualOnDisk($root, $folder))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

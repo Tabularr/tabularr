@@ -3,7 +3,7 @@
   "preset_type": "filter",
   "name": "4K Video",
   "category": "Video",
-  "description": "Finds video with a width of at least 3840 pixels, leaving out cover images stored as video tracks.",
+  "description": "Finds video with a resolution of 4K or more, leaving out cover images stored as video tracks.",
   "keywords": [
     "UHD",
     "2160p",
@@ -13,10 +13,12 @@
     "rules": [
       {
         "source": "video",
-        "field": "width",
-        "operator": "gte",
+        "field": "resolution",
+        "operator": "eq",
         "values": [
-          "3840"
+          "4K",
+          "5K",
+          "8K"
         ],
         "track": "same"
       },

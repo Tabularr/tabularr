@@ -1,7 +1,7 @@
 {
   "version": 1,
   "preset_type": "filter",
-  "name": "AAC Video",
+  "name": "Video with Only AAC Audio",
   "category": "Audio",
   "description": "Finds video whose audio uses only the AAC format.",
   "keywords": ["sound", "codec", "lossy"],

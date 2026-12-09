@@ -17,6 +17,8 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\MediaInfo\ServarrQuality;
+use App\MediaManager\Models\MediaManagerReleaseChange;
+use App\MediaManager\Models\MediaManagerReleaseTarget;
 use App\MediaManager\Models\RenamedFileQuality;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
@@ -118,8 +120,15 @@ class RenamedFileQualities
         if (strcasecmp($remote, $quality) === 0) {
             return null;
         }
+        $from = $remote !== '' ? $remote : $held;
+        // The change is built here as well as when it is set, so a dry run says the quality stays
+        // when the media manager has no quality of that name rather than promise a change.
+        $prepared = $this->prepared($target, $quality);
+        if ($prepared->isFailure()) {
+            return new RenamedFileQuality($mediaFileId, $service, $from, $quality, ReaderMessage::of($prepared), null);
+        }
 
-        return new RenamedFileQuality($mediaFileId, $service, $remote !== '' ? $remote : $held, $quality, null, $selection);
+        return new RenamedFileQuality($mediaFileId, $service, $from, $quality, null, $selection);
     }
 
     /**
@@ -133,8 +142,7 @@ class RenamedFileQualities
         if (!$plan->settable() || $plan->selection === null || $target === null) {
             return Result::invalidArgumentFailure((string) ($plan->refusal ?? 'The file was not matched to its ' . $plan->service . ' record.'), LogLevel::Warning);
         }
-        $prepared = $this->releases->prepare($target, $target->facts()->withChanged(['quality_name' => $plan->to]), ['quality_name'])
-            ->log($this->resultHandler, __METHOD__);
+        $prepared = $this->prepared($target, $plan->to);
         if ($prepared->isFailure()) {
             return Result::commandFailure(ReaderMessage::of($prepared))->withCause($prepared);
         }
@@ -144,5 +152,17 @@ class RenamedFileQualities
         }
 
         return Result::successWithBool(true, 'The quality was set to ' . $plan->to . ' in ' . $plan->service . '.');
+    }
+
+    /**
+     * The change that gives `$target` the quality `$quality`, built by its media manager's editor
+     * without asking the media manager anything.
+     *
+     * @return Result<MediaManagerReleaseChange>
+     */
+    private function prepared(MediaManagerReleaseTarget $target, string $quality): Result
+    {
+        return $this->releases->prepare($target, $target->facts()->withChanged(['quality_name' => $quality]), ['quality_name'])
+            ->log($this->resultHandler, __METHOD__);
     }
 }

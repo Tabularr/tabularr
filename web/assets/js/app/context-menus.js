@@ -3885,18 +3885,12 @@ function wireCtxDialogHtmxEvents() {
                 }
             });
             // A read-only input is a combobox's face, which a dialog does not open on.
+            // A dialog with no text field, such as Delete, keeps the focus modal-focus.js gives
+            // the dialog itself, so Enter or Space acts on no button until a person chooses one.
             const input = elt.querySelector('input[type="text"]:not([readonly])');
             if (input instanceof HTMLInputElement) {
                 input.focus();
                 input.select();
-                return;
-            }
-            // The Delete dialog has no text field, so the focus goes to the button it commits
-            // with, as a confirm's does, or to Cancel while Confirm Removal holds that back.
-            const trashForm = elt.querySelector("form[data-trash-dialog]");
-            const focusTarget = trashForm?.querySelector(VISIBLE_SUBMIT) ?? trashForm?.querySelector('[data-action="ctx.dismiss"]');
-            if (focusTarget instanceof HTMLButtonElement) {
-                focusTarget.focus();
             }
         }
     });
