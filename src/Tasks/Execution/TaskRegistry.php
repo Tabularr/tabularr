@@ -1479,7 +1479,7 @@ class TaskRegistry implements TaskLabels
         // the background runner's ReadSpeechProfilesDuty starts while an ask waits, so it never
         // shows in Run Task.
         $definitions[] = new TaskDefinition(
-            'b159ab9e',
+            '55d2172f',
             \App\Tasks\System\ReadSpeechProfilesSystemTask::class,
             'Read Speech Profiles',
             'The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.',

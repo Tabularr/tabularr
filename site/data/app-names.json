@@ -1732,6 +1732,11 @@
             "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
             "icon": "fa-route"
         },
+        "55d2172f": {
+            "label": "Read Speech Profiles",
+            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "icon": "fa-wave-square"
+        },
         "56b77da5": {
             "label": "Restore Watch History",
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
@@ -1956,11 +1961,6 @@
             "label": "Delete Title",
             "description": "Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
             "icon": "fa-folder-minus"
-        },
-        "b159ab9e": {
-            "label": "Read Speech Profiles",
-            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
-            "icon": "fa-wave-square"
         },
         "b299c95a": {
             "label": "Get Latest from Emby",

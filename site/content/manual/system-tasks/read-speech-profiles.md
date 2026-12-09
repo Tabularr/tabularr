@@ -3,7 +3,7 @@ title: Read Speech Profiles
 description: Read Speech Profiles reads the speech of each video a subtitle sync asks for, in the background, and keeps it, so the sync can line a subtitle up with the people speaking in the video.
 order: 62
 covers:
-  - task:b159ab9e
+  - task:55d2172f
   - src/Tasks/System/ReadSpeechProfilesSystemTask.php
   - src/Tasks/SubtitleChecks/ReadSpeechProfilesDuty.php
   - src/MediaProcessing/Subtitles/Speech/SpeechProfiles.php
@@ -11,7 +11,7 @@ covers:
   - src/MediaProcessing/Subtitles/Speech/SpeechTrackChooser.php
   - src/MediaProcessing/Subtitles/Speech/SpeechProfileStore.php
 help:
-  - task:b159ab9e
+  - task:55d2172f
 ---
 
 ## When to use it
@@ -26,7 +26,7 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 
 ## How it works
 
-<!-- task:summary b159ab9e -->
+<!-- task:summary 55d2172f -->
 
 1. It reads the videos one at a time, the video asked for last first, so the subtitle you looked at last does not wait behind the rest.
 2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture.
@@ -45,23 +45,23 @@ It changes no file, so there is nothing to undo. Each profile it keeps is droppe
 
 ## What it needs
 
-<!-- task:needs b159ab9e -->
+<!-- task:needs 55d2172f -->
 
 FFmpeg, and the video on a drive Tabularr can read. *Run Task* does not offer it.
 
 ## Options
 
-<!-- task:options b159ab9e -->
+<!-- task:options 55d2172f -->
 
 ## What it skips
 
-<!-- task:skips b159ab9e -->
+<!-- task:skips 55d2172f -->
 
 A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan, in which case the next scan reads the file first. Each of these is kept with its reason and not read again until a sync asks again.
 
 ## What overrides it
 
-<!-- task:overrides b159ab9e -->
+<!-- task:overrides 55d2172f -->
 
 Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread and nothing was asked for since, such as a run you canceled, the next run waits a minute, then two, and so on up to an hour. A video asked for anew starts a run at once. A dry run reads nothing.
 
