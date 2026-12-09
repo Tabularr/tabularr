@@ -160,7 +160,7 @@ readonly class EpisodeOrderFetch
      *         last title of the page, 0 when none was left, how many series the page held and the
      *         titles whose orders were kept, the requests sent, whether the provider ended the run,
      *         and why the provider could not be read when it ended the run by not answering or by
-     *         refusing the key.
+     *         refusing the key, or answered none of the page's requests.
      */
     public function fetchMissingPage(ExternalIdScheme $scheme, int $after, int $limit): Result
     {
@@ -212,7 +212,7 @@ readonly class EpisodeOrderFetch
             'fetched'  => array_values(array_diff($done['fetched'], $done['waiting'])),
             'requests' => count($requests) + $done['requests'],
             'stopped'  => $pass->isOver(),
-            'failure'  => $pass->connectionFailure(),
+            'failure'  => $pass->unansweredFailure(),
         ], 'Episode orders fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -255,7 +255,7 @@ readonly class EpisodeOrderFetch
         }
         $pass = new MetadataProviderPass();
         $answer = $titles->titles($connection, [['kind' => MediaKind::Series, 'id' => $providerId, 'locale' => $locale]], $pass)[0] ?? null;
-        $failure = $pass->connectionFailure() ?? ($answer?->isFailure() === true ? ConnectionFailure::of($answer) : null);
+        $failure = $pass->unansweredFailure() ?? ($answer?->isFailure() === true ? ConnectionFailure::of($answer) : null);
         if ($notRead !== null && $failure !== null && $answer?->isSuccess() !== true) {
             $notRead->failed($connection, $failure);
         }
@@ -270,7 +270,7 @@ readonly class EpisodeOrderFetch
         if ($fetched->isFailure()) {
             return $fetched;
         }
-        $failure = $pass->connectionFailure();
+        $failure = $pass->unansweredFailure();
         if ($notRead !== null && $failure !== null && !$fetched->getValue()->complete) {
             $notRead->failed($connection, $failure);
         }

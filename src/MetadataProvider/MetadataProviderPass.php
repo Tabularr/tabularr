@@ -213,6 +213,17 @@ final class MetadataProviderPass
     }
 
     /**
+     * {@see connectionFailure()}, and also why the provider could not be read when the pass has
+     * not ended but none of its requests got an answer, which is how a few requests to a provider
+     * that is down end before they reach the count that ends a pass.
+     */
+    public function unansweredFailure(): ?ConnectionFailure
+    {
+        return $this->connectionFailure()
+            ?? ($this->answers === 0 && $this->consecutiveNetworkFailures > 0 ? ($this->networkFailure ?? ConnectionFailure::NoAnswer) : null);
+    }
+
+    /**
      * The pass's counts and how it ended, which a scan's provider lane saves when it ends its
      * process to wait, so the lane that starts again counts on from them. The condition
      * {@see stopWhen()} set is not saved, because it belongs to the process that set it.

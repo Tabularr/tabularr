@@ -128,6 +128,28 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
     }
 
     /**
+     * A provider that answered none of a small library's few requests is named first too, though
+     * its requests were too few to end the run, and the next page is not asked of it.
+     */
+    public function testAProviderThatAnsweredNothingOnAPageIsNamedThoughTheRunWentOn(): void
+    {
+        $ran = $this->runTask([
+            'tmdb 0' => ['last' => 40, 'series' => 2, 'fetched' => [], 'requests' => 2, 'stopped' => false, 'failure' => ConnectionFailure::Refused],
+            'tvdb 0' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null],
+        ], ['tmdb' => 2, 'tvdb' => 0]);
+
+        self::assertTrue($ran->isSuccess());
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(['tmdb 0', 'tvdb 0'], $this->asked, 'TMDB is not asked for the page after 40.');
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertStringStartsWith(
+            'TMDB did not answer, so the orders it offers are fetched on the next run. Nothing is accepting connections at api.themoviedb.org.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /**
      * @param array<string, array{last: int, series: int, fetched: list<int>, requests: int, stopped: bool, failure: ConnectionFailure|null}> $pages
      * @param array<string, int> $missing
      * @return Result<mixed>

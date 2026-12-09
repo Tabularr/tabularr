@@ -107,7 +107,8 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                     $providers[self::providerLabel($scheme)] = true;
                 }
                 $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress(self::providerLabel($scheme), $seenHere, $missing[$index] ?? 0), null, 'info');
-                if ($done['stopped'] && $done['failure'] !== null && $connection !== null) {
+                // A provider that ended the run, or answered nothing on a page, is named once.
+                if ($done['failure'] !== null && ($done['stopped'] || $done['fetched'] === []) && $connection !== null) {
                     $notRead->failed($connection, $done['failure']);
                     break;
                 }
