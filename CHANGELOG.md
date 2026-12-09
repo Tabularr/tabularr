@@ -1879,6 +1879,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
+  Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
+  A run marks only its own server's cells on a series' Episode Matching card. A server that does
+  not answer is named once, by its connection's name, rather than once for each series. Set Episode
+  Order opened from Compare Episodes closes back to Compare Episodes with the focus on the button
+  that opened it. While a server is being set to one order, every order of the series shows it
+  busy, so a second Set cannot race the first.
+- **UI — The tooltip of an icon in a combo box shows above the box's open list.** Pointing at an
+  app's icon at the right end of Compare Episodes' order box showed its tooltip behind the list.
+- **UI — Wrong Episodes names the episode a file is matched to under On Disk.** A special held at
+  the number of another episode showed that other episode's name in the On Disk column.
+- **UI — Episode Matching counts series under a card that names a server's wrong files.** The pager
+  below such a card said "1–1 of 1 file" where it means one series.
+- **UI — Set Episode Order names an episode by its number when the new order lists it without a
+  name.** The Will Show column, and the same column of its CSV export, was blank for such an
+  episode, even on a row whose result says it becomes right.
+- **UI — A closed combo box is as wide as its longest choice, and its text never runs under the
+  arrow.** A box such as Set Episode Order's Closest Order of Each Series was as narrow as the
+  choice it showed, so a longer choice was cut with an ellipsis while the row had room. Every box
+  that sizes itself to its choices now takes the width of the longest one, and its text stops
+  before the arrow by the same gap the field keeps at its left edge. A box in a column that cannot
+  grow cuts its text before that gap.
+- **UI — A menu or calendar stays against its field when the page moves the field.** A list or a
+  calendar that was open while the page moved its field without a scroll or a resize, such as a
+  row above it growing, stayed where it was and covered the page. It now follows its field.
+- **UI — The column picker of the builders shrinks to the columns a search finds.** Searching in
+  the column picker of the Filter, Column, and Style Preset Builders kept the picker at its full
+  height, so a picker opened above a low row showed its results at the top and an empty area down
+  to the field. It now shrinks to its results and stays against its field, above or below it.
 - **Connections — The In Jellyfin and In Emby strip of Set Episode Order counts the series' own
   episodes.** Where Jellyfin or Emby matched several folders to one show, the strip counted every
   episode of that show on the server rather than the episodes the dialog read for the series.
