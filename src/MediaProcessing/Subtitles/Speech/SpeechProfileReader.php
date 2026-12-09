@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Speech;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use Closure;
+
+/**
+ * Reads a video's audio tracks and the speech profile of one of them, through FFmpeg on the
+ * machine that runs the task.
+ *
+ * The read decodes the whole track once with {@see SpeechProfileCommand}, which means reading the
+ * whole file, because a video's audio is interleaved with its picture. The values FFmpeg writes
+ * arrive as it writes them, about 1.4 MB for each hour of audio, and {@see SpeechProfileEncoder}
+ * turns them into the profile's bytes once FFmpeg ends.
+ */
+class SpeechProfileReader
+{
+    public function __construct(
+        private readonly CommandRunner $runner,
+        private readonly ToolPathResolver $toolPaths,
+        private readonly FfprobeClient $ffprobe,
+        private readonly LanguageUtils $languages,
+        private readonly ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * The file's audio tracks in the order FFmpeg counts them.
+     *
+     * @return Result<list<SpeechAudioTrack>>
+     */
+    public function tracks(string $path): Result
+    {
+        $streams = $this->ffprobe->audioStreams($path)->log($this->resultHandler, __METHOD__);
+        if ($streams->isFailure()) {
+            return Result::commandFailure('The audio tracks of ' . LogText::path($path) . ' could not be read.')->withCause($streams)->withCategory(self::category());
+        }
+        $tracks = [];
+        foreach ($streams->getValue() as $index => $stream) {
+            $tracks[] = SpeechAudioTrack::fromFfprobeStream($stream, $index, $this->languages);
+        }
+
+        return Result::successWithArray($tracks, 'Read ' . count($tracks) . ' audio tracks.', LogLevel::Debug)->withCategory(self::category());
+    }
+
+    /**
+     * The speech profile of this track of the file. It answers a no-op when `$shouldStop` said
+     * yes while FFmpeg ran, which ends FFmpeg.
+     *
+     * @param Closure(): bool $shouldStop Asked while FFmpeg runs, as often as it polls.
+     * @return Result<SpeechProfile>
+     */
+    public function read(string $path, SpeechAudioTrack $track, Closure $shouldStop): Result
+    {
+        $command = SpeechProfileCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track);
+        $power = '';
+        $ran = $this->runner->runWatched(
+            $command,
+            null,
+            static function (string $stdout) use (&$power): void {
+                $power .= $stdout;
+            },
+            $shouldStop,
+        )->log($this->resultHandler, __METHOD__);
+        $this->runner->clearOutput();
+        if ($ran->isNoOp()) {
+            return Result::noOp('The speech profile read of ' . LogText::path($path) . ' was stopped.', LogLevel::Info)->withCategory(self::category());
+        }
+        if ($ran->isFailure()) {
+            return Result::commandFailure('FFmpeg could not read the speech of ' . LogText::path($path) . '.')->withCause($ran)->withCategory(self::category());
+        }
+        $encoded = SpeechProfileEncoder::encode($power)->log($this->resultHandler, __METHOD__);
+        if ($encoded->isFailure()) {
+            return $encoded;
+        }
+        ['bytes' => $bytes, 'topDb' => $topDb] = $encoded->getValue();
+
+        return Result::successWithObject(
+            new SpeechProfile($bytes, $topDb, $track, $track->channel()),
+            'Read the speech profile of ' . LogText::path($path) . '.',
+            LogLevel::Debug,
+        )->withCategory(self::category());
+    }
+
+    private static function category(): string
+    {
+        return LogCategory::forClass(self::class);
+    }
+}

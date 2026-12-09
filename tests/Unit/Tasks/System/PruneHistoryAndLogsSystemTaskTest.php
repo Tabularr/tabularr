@@ -56,17 +56,18 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 5, 'Starting Prune History and Logs.'],
             ['running', 5, 'Task history (runtime database): history done'],
             ['running', 11, 'Event history (runtime database): ok.'],
-            ['running', 17, 'Requests Plex made of the metadata provider (runtime database): ok.'],
-            ['running', 23, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 29, 'Stored counts nothing counted again (runtime database): ok.'],
-            ['running', 35, 'Task metadata (main database): jobs done'],
-            ['running', 41, 'Log files: logs done'],
-            ['running', 47, 'Login attempts: Pruned 0 login attempt(s).'],
-            ['running', 53, 'MediaInfo History (main database): ok.'],
-            ['running', 59, 'Metadata provider data (main database): ok.'],
-            ['running', 65, 'Metadata provider images and credits: ok.'],
-            ['running', 71, 'People with no credit (main database): ok.'],
-            ['running', 77, 'NFO files not read any more (main database): ok.'],
+            ['running', 16, 'Requests Plex made of the metadata provider (runtime database): ok.'],
+            ['running', 22, 'Subtitle timing comparisons (runtime database): ok.'],
+            ['running', 27, 'Speech profiles no longer kept (runtime database): ok.'],
+            ['running', 33, 'Stored counts nothing counted again (runtime database): ok.'],
+            ['running', 39, 'Task metadata (main database): jobs done'],
+            ['running', 44, 'Log files: logs done'],
+            ['running', 50, 'Login attempts: Pruned 0 login attempt(s).'],
+            ['running', 55, 'MediaInfo History (main database): ok.'],
+            ['running', 61, 'Metadata provider data (main database): ok.'],
+            ['running', 67, 'Metadata provider images and credits: ok.'],
+            ['running', 72, 'People with no credit (main database): ok.'],
+            ['running', 78, 'NFO files not read any more (main database): ok.'],
             ['running', 83, 'Unused shared strings (main database): ok.'],
             ['running', 89, 'Filename layouts: Refreshed 2 Automatic layouts.'],
             ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
@@ -83,14 +84,15 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $rows->reporter());
         self::assertTrue($result->isFailure());
 
-        self::assertCount(16, $rows->rows());
+        self::assertCount(17, $rows->rows());
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
-        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[4]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[5], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[5][2]);
-        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[6], 'A step with nothing to clean up says so.');
-        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[15]);
+        self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
+        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[5]);
+        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[6], 0, 2));
+        self::assertStringStartsWith('Failed: ', $rows->rows()[6][2]);
+        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[7], 'A step with nothing to clean up says so.');
+        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[16]);
     }
 
     public function testFailureProgressNamesTheStepAndAReasonForTheReader(): void
@@ -179,6 +181,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -261,6 +264,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -341,6 +345,32 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         return $counts;
     }
 
+    /** Speech profiles Keep Speech Profiles no longer keeps are dropped, which the closing sentence names. */
+    public function testOldSpeechProfilesReachTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            speechProfiles: Result::successWithInt(2, 'Dropped 2 old speech profile(s) and ask(s).'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs cleaned up old speech profiles.', $outcome->terminalMessage());
+    }
+
+    /** @param Result<int>|null $pruned */
+    private function speechProfiles(?Result $pruned): \App\MediaProcessing\Subtitles\Speech\SpeechProfiles
+    {
+        $profiles = self::createStub(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class);
+        $profiles->method('prune')->willReturn($pruned ?? Result::successWithInt(0, 'ok.'));
+
+        return $profiles;
+    }
+
     public function testOldSubtitleTimingComparisonsReachTheClosingSentence(): void
     {
         $captured = [];
@@ -381,8 +411,9 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
  * @param Result<int>|null $expired The metadata provider sweep, a no-op by default.
  * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
  * @param Result<int>|null $sharedCounts The prune of the stored counts, a no-op by default.
+ * @param Result<int>|null $speechProfiles The prune of the kept speech profiles, a no-op by default.
  */
-    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null): PruneHistoryAndLogsSystemTask
+    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null, ?Result $speechProfiles = null): PruneHistoryAndLogsSystemTask
     {
         $historyPruner = self::createStub(TaskHistoryPruner::class);
         $historyPruner->method('run')->willReturn($history);
@@ -413,6 +444,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->comparisons($comparisons),
             $this->sharedCounts($sharedCounts),
+            $this->speechProfiles($speechProfiles),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
