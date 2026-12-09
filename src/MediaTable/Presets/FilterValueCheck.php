@@ -125,7 +125,7 @@ final class FilterValueCheck
                 'bitrate' => [self::parses($value, $type), 'a bitrate'],
                 'seconds', 'minutes' => [self::parses($value, $type), 'a duration'],
                 'unix_timestamp' => [self::parses($value, $type), 'a date'],
-                'integer', 'decimal', 'fps', 'ratio' => [is_numeric($value), 'a number'],
+                'integer', 'decimal', 'fps', 'ratio' => [is_numeric($value) || (($meta['year'] ?? false) === true && FilterValueParser::relativeYear($value) !== null), 'a number'],
                 'boolean' => [$value === '1' || $value === '0', 'yes or no'],
                 'presence' => [self::isChoice($value, $meta['static_values'] ?? null), 'one of the field\'s values'],
                 'resolution' => [in_array($value, VideoResolution::LABELS, true), 'a resolution'],

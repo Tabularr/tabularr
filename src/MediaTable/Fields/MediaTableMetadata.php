@@ -361,6 +361,9 @@ class MediaTableMetadata
         $e = static fn(string $l): array => ['type' => 'text', 'value_type' => 'enum', 'operators' => $enumOps, 'label' => $l];
         $n = static fn(string $l): array => ['type' => 'integer', 'value_type' => 'free', 'operators' => $numOps, 'label' => $l];
         $ne = static fn(string $l): array => ['type' => 'integer', 'value_type' => 'enum', 'operators' => $numEnum, 'label' => $l];
+        // A year is a number that a rule may also count back from this year, as `5 years ago`, which
+        // FilterValueParser::relativeYear() reads, so a filter of recent years moves with the date.
+        $yr = static fn(string $l): array => $n($l) + ['year' => true];
         $by = static fn(string $l): array => ['type' => 'bytes', 'value_type' => 'free', 'operators' => $numOps, 'label' => $l];
         $sc = static fn(string $l): array => ['type' => 'seconds', 'value_type' => 'free', 'operators' => $numOps, 'label' => $l];
         $mn = static fn(string $l): array => ['type' => 'minutes', 'value_type' => 'free', 'operators' => $numOps, 'label' => $l];
@@ -488,7 +491,7 @@ class MediaTableMetadata
                     'artist'            => $t('Artist'),
                     'sub_type'          => $e('Sub Type'),
                     'release_date'      => $tsd('Release Date'),
-                    'release_year'      => $n('Release Year'),
+                    'release_year'      => $yr('Release Year'),
                     'added_at'          => $tse('Title Added'),
                     'original_language' => $e('Original Language'),
                     'status'            => $e('Status'),
@@ -577,7 +580,7 @@ class MediaTableMetadata
                     'translated_titles' => $te('Translated Titles'),
                     'tags'              => $nm('Tags', 'mediamanager_tags'),
                     'status'            => $e('Status'),
-                    'year'              => $n('Year'),
+                    'year'              => $yr('Year'),
                     'release_date'      => $tsd('Release Date'),
                     // Radarr only. Its release date is the premiere, and this is the first of
                     // the digital and physical releases.
@@ -904,7 +907,7 @@ class MediaTableMetadata
                     // range compare would strftime a value that is often not a date.
                     'recorded_date'        => $t('Recorded Date'),
                     'original_released_date' => $t('Original Release Date'),
-                    'original_year'        => $n('Original Year'),
+                    'original_year'        => $yr('Original Year'),
                     'work'                 => $t('Work'),
                     'cover'                => $bo('Has Cover Art'),
                     'acoustid_id'          => $e('AcoustID'),
@@ -993,7 +996,7 @@ class MediaTableMetadata
                 'artist_remote_id'        => $idt('Artist Remote ID'),
                 'studio'                  => $e('Studio'),
                 'content_rating'          => $e('Content Rating'),
-                'year'                    => $n('Year'),
+                'year'                    => $yr('Year'),
                 'originally_available_at' => $t('Originally Available'),
                 'summary'                 => $t('Summary'),
                 'tagline'                 => $t('Tagline'),
@@ -1087,7 +1090,7 @@ class MediaTableMetadata
                 'id_conflict'             => $bo('ID Conflict'),
                 'title'                   => $t('Title'),
                 'original_title'          => $t('Original Title'),
-                'year'                    => $n('Year'),
+                'year'                    => $yr('Year'),
                 // The provider's date as it answers it, `YYYY-MM-DD`, compared as a date in a
                 // field comparison. See FieldComparisonCatalog::SHARED_DOMAINS.
                 'release_date'            => $t('Release Date'),
@@ -1241,7 +1244,7 @@ class MediaTableMetadata
                 'english_title'      => $t('English Title'),
                 'local_title'        => $t('Local Title'),
                 'title_sort'         => $t('Sort Title'),
-                'year'               => $n('Year'),
+                'year'               => $yr('Year'),
                 'release_date'       => $t('Release Date'),
                 'status'             => $e('Status'),
                 'duration'           => $sc('Duration'),

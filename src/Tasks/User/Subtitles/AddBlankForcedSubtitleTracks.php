@@ -50,7 +50,7 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     description: 'An invisible forced subtitle becomes the first subtitle track in MKV, MP4, and M4V files with a default subtitle in the selected language. Existing tracks and their flags stay unchanged.',
-    icon: 'fa-closed-captioning',
+    icon: 'fa-comment',
     category: 'subtitles',
     defaults: [
         'subtitle_format' => self::DEFAULT_SUBTITLE_FORMAT,

@@ -64,7 +64,7 @@ use App\Tasks\Execution\TaskRunOptions;
     renamesOnly  : true,
     description  : 'The codec, resolution, audio, and language tags in filenames are updated to match MediaInfo.',
     changeVerb   : 'renamed',
-    icon         : 'fa-tag',
+    icon         : 'fa-pen-ruler',
     category     : 'rename',
     defaults     : [
         'skip_processed'         => false,

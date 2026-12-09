@@ -40,7 +40,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists video files that cannot be decoded near their stated end.',
-    icon         : 'fa-scissors',
+    icon         : 'fa-stethoscope',
     category     : 'check',
     defaults     : [
         'include_extensions'   => ['@video'],

@@ -409,8 +409,8 @@ final class SetEpisodeOrderController
                     $show->libraryName,
                     $episode->now->code(),
                     $episode->held->name ?? '',
-                    $episode->now->matched() ? $episode->now->title : 'Not matched',
-                    $episode->then?->matched() === true ? $episode->then->title : 'Not matched',
+                    $episode->now->shownName(),
+                    $episode->then?->shownName() ?? 'Not matched',
                     OrderPreview::resultText($episode->result),
                 ]);
             }

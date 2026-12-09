@@ -80,8 +80,10 @@ final class EpisodeOrderRunner
         }
         // The changes the app keeps belong to the server, which may be another one at the address by now.
         $identified = $this->servers->identified($created)->log($this->resultHandler, __METHOD__);
+        // Every server's adapter says only that its kind did not answer, so the person reads the
+        // connection's own name once and the log keeps the adapter's failure as the cause.
         if ($identified->isFailure()) {
-            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer. ' . ReaderMessage::of($identified), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($identified);
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($identified);
         }
         $server = $identified->getValue();
         $adopted = $this->changes->adopt($rowId->getValue(), $server->id)->log($this->resultHandler, __METHOD__);

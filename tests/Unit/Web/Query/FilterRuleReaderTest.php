@@ -22,7 +22,7 @@ final class FilterRuleReaderTest extends TestCase
 {
     /** One value of each kind a field reads, and some no field of a number does. */
     private const array VALUES = [
-        'garbage', '5', '1', '0', '4GB', '2Mbps', '1h30m', '2025-01-10', '2025-01', '2025', '7 days ago', 'linked', 'missing', 'analyzed', 'matched', '1080p', 'SD',
+        'garbage', '5', '1', '0', '4GB', '2Mbps', '1h30m', '2025-01-10', '2025-01', '2025', '7 days ago', '5 years ago', 'linked', 'missing', 'analyzed', 'matched', '1080p', 'SD',
         '@video', 'Alpha', '-1', '1.5', ' ', "it's",
     ];
 
@@ -64,6 +64,25 @@ final class FilterRuleReaderTest extends TestCase
         }
         self::assertGreaterThan(10_000, $read);
         self::assertGreaterThan(10_000, $refused);
+    }
+
+    /**
+     * A field that holds a year reads a year counted back from this one, such as `5 years ago`, and a
+     * field that holds any other number or a date does not read it as that year.
+     */
+    public function testARelativeYearIsAValueOfAYearFieldAlone(): void
+    {
+        $fields = MediaTableMetadata::filterFields();
+        foreach (['title.release_year', 'mediamanager_title.year', 'plex_title.year', 'themoviedb_title.year'] as $key) {
+            [$source, $field] = explode('.', $key, 2);
+            self::assertTrue(($fields[$key]['year'] ?? false) === true, $key . ' holds a year.');
+            foreach (['this year', 'last year', '5 years ago', '2020'] as $value) {
+                self::assertNull(FilterValueCheck::valueProblem($source, $field, $value, $fields[$key]), $key . ' ' . $value);
+            }
+            self::assertSame('“5 days ago” is not a number', FilterValueCheck::valueProblem($source, $field, '5 days ago', $fields[$key]));
+        }
+        self::assertSame('“5 years ago” is not a number', FilterValueCheck::valueProblem('video', 'width', '5 years ago', $fields['video.width']));
+        self::assertFalse(isset($fields['video.width']['year']));
     }
 
     /** A rule that was read is the rule that was written, so its SQL and its key set are what they were. */

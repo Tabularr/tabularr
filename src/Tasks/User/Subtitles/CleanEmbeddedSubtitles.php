@@ -56,7 +56,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable : Triggerable::Yes,
     stagesOutput: true,
     description: 'Ads and credits are removed from the subtitle tracks inside videos, and their text is corrected.',
-    icon: 'fa-closed-captioning',
+    icon: 'fa-broom-ball',
     category: 'subtitles',
     defaults: [
         ...TrackTaskOption::DEFAULTS,

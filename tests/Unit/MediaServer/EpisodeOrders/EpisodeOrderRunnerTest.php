@@ -768,6 +768,18 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         return $this->runner()->run($this->connection(), new OrderRequest([1 => self::wish($wish)], $save, $putBack, $dryRun), static function (): void {}, static fn(): bool => false);
     }
 
+    /** A server that does not say who it is fails the run once, by its connection's name, and the log keeps the server's own words. */
+    public function testAServerThatDoesNotAnswerIsSaidOnce(): void
+    {
+        $this->orders->away = true;
+
+        $ran = $this->ran('order:tvdbDvd');
+
+        self::assertTrue($ran->isFailure());
+        self::assertSame(1, substr_count($ran->getMessage(), 'did not answer'), $ran->getMessage());
+        self::assertSame('Plex did not answer.', $ran->getCause()?->getMessage());
+    }
+
     /** The marks of a series are read again right before its turn, so one set since the start goes to the right file. */
     public function testAMarkSetSinceTheStartGoesToTheRightFile(): void
     {

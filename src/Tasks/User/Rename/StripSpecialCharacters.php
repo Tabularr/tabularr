@@ -49,7 +49,7 @@ use App\Tasks\User\Manage\MovedAlong;
     renamesOnly  : true,
     description  : 'Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.',
     changeVerb   : 'renamed',
-    icon         : 'fa-eraser',
+    icon         : 'fa-spell-check',
     category     : 'rename',
     defaults     : [
         'replacement_character' => StringUtils::DEFAULT_REPLACEMENT_CHARACTER,

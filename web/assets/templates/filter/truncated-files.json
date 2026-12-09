@@ -1,10 +1,10 @@
 {
   "version": 1,
   "preset_type": "filter",
-  "name": "Truncated / Damaged Files",
+  "name": "Truncated Files",
   "category": "Files",
-  "description": "Finds files with an IsTruncated marker in MediaInfo metadata.",
-  "keywords": ["damaged", "corrupt", "incomplete"],
+  "description": "Finds files that MediaInfo marks as truncated, because the file ends before its container says it should.",
+  "keywords": ["cut off", "incomplete", "short"],
   "config": {
     "rules": [
       {

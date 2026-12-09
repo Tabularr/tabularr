@@ -9,7 +9,7 @@
 
 import {requestJson} from "app/json-request";
 import {decorateFieldOption, ensureGroupFieldPopulation, refreshMarkersWhenIdle} from "app/field-population";
-import {hintValues} from "app/condition-values";
+import {hintValues, RELATIVE_YEARS, relativeYearOf} from "app/condition-values";
 import {conditionValueLabel, TASK_RESULT_SOURCE} from "app/task-result-conditions";
 
 export const FILTER_OPERATOR_LABELS = {
@@ -447,7 +447,7 @@ ${item.group || ""}`.toLowerCase().includes(query))
             if (overLimit) {
                 return templateSuggestions(meta, query);
             }
-            return namedValues(meta, values);
+            return [...relativeYears(meta, query), ...namedValues(meta, values)];
         } catch {
             return [];
         }
@@ -466,6 +466,25 @@ function namedValues(meta, values) {
     return items.map((item) => items.some((other) => other !== item && other.label === item.label)
         ? {value: item.value, label: `${item.label} (${item.value})`}
         : item);
+}
+
+/**
+ * The years a year field's rule can count back from this one that a query finds, each with the year
+ * it names now beside it, so a person picks the words a filter keeps and sees what they mean today.
+ * A query that is itself such words, such as "3 years ago", is offered too, so a count the list
+ * leaves out shows its year as well. A field that holds no year offers none.
+ * @param {*} meta @param {string} query @returns {Array<{value:string,label:string,group:string}>}
+ */
+function relativeYears(meta, query) {
+    if (meta?.year !== true) {
+        return [];
+    }
+    const typed = query.trim().replace(/\s+/g, " ").toLowerCase();
+    const words = relativeYearOf(typed) !== null && !RELATIVE_YEARS.includes(typed) ? [typed, ...RELATIVE_YEARS] : RELATIVE_YEARS;
+
+    return words
+        .filter((value) => value.includes(typed))
+        .map((value) => ({value, label: value, group: String(relativeYearOf(value))}));
 }
 
 /** @param {*} meta @param {string} query @returns {Array<{value:string,label:string,isTemplate:true}>} */

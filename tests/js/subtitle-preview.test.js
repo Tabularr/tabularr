@@ -387,4 +387,93 @@ describe('subtitle-preview', () => {
         expect(second.classList.contains('is-playing')).toBe(true);
         expect(scroller.scrollTop).toBe(0);
     });
+
+    /**
+     * A mounted column whose second cue sits below the scroll area, with its Follow video switch.
+     * @returns {Promise<{section: HTMLElement, scroller: HTMLElement, second: HTMLElement, follow: HTMLInputElement}>}
+     */
+    async function followedColumn() {
+        const section = column();
+        mountColumn(section);
+        await settle();
+        const scroller = /** @type {HTMLElement} */ (section.querySelector('.sp-cues-scroll'));
+        Object.defineProperty(scroller, 'clientHeight', {value: 30});
+        const second = /** @type {HTMLElement} */ (section.querySelectorAll('tbody tr')[1]);
+        Object.defineProperty(second, 'offsetTop', {value: 300});
+        const follow = /** @type {HTMLInputElement} */ (section.querySelector('.follow'));
+
+        return {section, scroller, second, follow};
+    }
+
+    /** Scrolls the list as the browser does after a person's input: the position moves, then `scroll` fires. */
+    function scrollTo(scroller, top) {
+        scroller.scrollTop = top;
+        scroller.dispatchEvent(new Event('scroll'));
+    }
+
+    it('turns Follow video off when the person scrolls the cue list with the wheel, and the list stays where they put it', async () => {
+        const {scroller, second, follow} = await followedColumn();
+
+        scroller.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 120}));
+        scrollTo(scroller, 120);
+        players[0].tick(3.5);
+
+        expect(follow.checked).toBe(false);
+        expect(second.classList.contains('is-playing')).toBe(true);
+        expect(scroller.scrollTop).toBe(120);
+    });
+
+    it('turns Follow video off for a scroll by touch, by dragging the scroll bar, and by a key', async () => {
+        for (const input of [
+            (scroller) => scroller.dispatchEvent(new Event('touchstart', {bubbles: true})),
+            (scroller) => scroller.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})),
+            () => document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'PageDown'})),
+        ]) {
+            document.body.innerHTML = '';
+            resetSubtitlePreviewForTests();
+            const {scroller, follow} = await followedColumn();
+
+            input(scroller);
+            scrollTo(scroller, 80);
+
+            expect(follow.checked).toBe(false);
+            document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true}));
+        }
+    });
+
+    it('keeps following through the scrolls Follow video makes itself, even right after a click in the list', async () => {
+        const {scroller, second, follow} = await followedColumn();
+
+        second.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        players[0].tick(3.5);
+        scroller.dispatchEvent(new Event('scroll'));
+
+        expect(scroller.scrollTop).toBe(290);
+        expect(follow.checked).toBe(true);
+    });
+
+    it('keeps following when the list moves with no person scrolling it, or while they type in the search', async () => {
+        const {section, scroller, follow} = await followedColumn();
+
+        scrollTo(scroller, 40);
+        const search = /** @type {HTMLInputElement} */ (section.querySelector('input[type="search"]'));
+        search.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'End'}));
+        scrollTo(scroller, 0);
+
+        expect(follow.checked).toBe(true);
+    });
+
+    it('jumps back to the playing cue when Follow video is turned on again', async () => {
+        const {scroller, follow} = await followedColumn();
+        scroller.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 60}));
+        scrollTo(scroller, 60);
+        players[0].tick(3.5);
+        expect(follow.checked).toBe(false);
+        expect(scroller.scrollTop).toBe(60);
+
+        follow.checked = true;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        expect(scroller.scrollTop).toBe(290);
+    });
 });

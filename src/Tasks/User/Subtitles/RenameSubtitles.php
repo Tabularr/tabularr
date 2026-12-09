@@ -69,7 +69,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     renamesOnly          : true,
     description          : 'Subtitle files are renamed to the names and languages chosen in Edit Subtitles.',
     changeVerb           : 'renamed',
-    icon                 : 'fa-language',
+    icon                 : 'fa-file-pen',
     category             : 'subtitles',
     defaults             : ['include_extensions' => [], 'skip_processed' => false],
     mutatesFiles         : true,

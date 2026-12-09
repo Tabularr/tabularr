@@ -229,28 +229,29 @@ final class TaskRegistryTest extends TestCase
 
     /**
      * Each shipped media server's Update from and Sync tasks read as they did before the
-     * catalog built them: the same id, runner, label, description, icon and options.
+     * catalog built them, with the same id, runner, label, description and options, and each
+     * shows the icon its connection type names, which no other task shares.
      *
-     * @return iterable<string, array{string, string, string, string}>
+     * @return iterable<string, array{string, string, string, string, string}>
      */
     public static function shippedMediaServerTasks(): iterable
     {
-        yield 'update from plex' => [TaskKeys::scan('force-populate-plex'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Plex', 'Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.'];
-        yield 'update from jellyfin' => [TaskKeys::scan('force-populate-jellyfin'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Jellyfin', 'Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.'];
-        yield 'update from emby' => [TaskKeys::scan('force-populate-emby'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Emby', 'Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.'];
-        yield 'sync plex' => [TaskKeys::sync('plex'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Plex Libraries', 'Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
-        yield 'sync jellyfin' => [TaskKeys::sync('jellyfin'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Jellyfin Libraries', 'Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
-        yield 'sync emby' => [TaskKeys::sync('emby'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Emby Libraries', 'Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
+        yield 'update from plex' => [TaskKeys::scan('force-populate-plex'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Plex', 'Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.', 'fa-server'];
+        yield 'update from jellyfin' => [TaskKeys::scan('force-populate-jellyfin'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Jellyfin', 'Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.', 'fa-house-signal'];
+        yield 'update from emby' => [TaskKeys::scan('force-populate-emby'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Emby', 'Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.', 'fa-network-wired'];
+        yield 'sync plex' => [TaskKeys::sync('plex'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Plex Libraries', 'Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-video'];
+        yield 'sync jellyfin' => [TaskKeys::sync('jellyfin'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Jellyfin Libraries', 'Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-couch'];
+        yield 'sync emby' => [TaskKeys::sync('emby'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Emby Libraries', 'Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-ticket'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('shippedMediaServerTasks')]
-    public function testEachShippedMediaServerTaskReadsAsItDid(string $key, string $class, string $label, string $description): void
+    public function testEachShippedMediaServerTaskReadsAsItDid(string $key, string $class, string $label, string $description, string $icon): void
     {
         $definition = (new TaskRegistry())->get($key);
 
         self::assertNotNull($definition);
         self::assertSame(
-            [$class, $label, $description, 'fa-photo-film', 'system', TaskDefinition::SCOPE_SYSTEM],
+            [$class, $label, $description, $icon, 'system', TaskDefinition::SCOPE_SYSTEM],
             [$definition->getClassName(), $definition->getLabel(), $definition->getDescription(), $definition->getIcon(), $definition->getCategory(), $definition->getScope()],
         );
     }

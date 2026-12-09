@@ -7,8 +7,8 @@ import {describe, expect, it} from "vitest";
  * A library or folder name of any length stays inside the folder picker. The note after a path
  * that names its library takes at most half the row and ends in an ellipsis, so the folder's own
  * name keeps its room; a crumb and the line under the list break a name with no spaces; the
- * line under the list stops at two lines, whose title holds the whole sentence; and Select All
- * keeps its width beside that line, so Clear and Select All stay in view.
+ * line under the list stops at two lines, whose title holds the whole sentence; and Clear keeps
+ * its width beside that line, so it stays in view.
  */
 const SHEET = path.resolve(import.meta.dirname, "..", "..", "web/assets/css/app/folder-picker.css");
 
@@ -49,9 +49,9 @@ describe("the folder picker with a long name", () => {
         expect(crumb["min-width"]).toBe("0");
     });
 
-    it("breaks the line under the list and keeps Select All beside it", () => {
+    it("breaks the line under the list and keeps Clear beside it", () => {
         expect(declared(".folder-picker__selected-count")["overflow-wrap"]).toBe("anywhere");
-        expect(declared(".folder-picker__select-all").flex).toBe("none");
+        expect(declared(".folder-picker__clear").flex).toBe("none");
     });
 
     it("holds the line under the list to two lines, so the list keeps its rows in a small window", () => {

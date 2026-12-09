@@ -230,6 +230,33 @@
     text-overflow: ellipsis;
 }
 
+/* The folders and files of one title in Delete's Titles fold, set in under the title's line so
+   each title reads as one block. */
+.ctx-dialog-affected-title-files {
+    padding-left: var(--space-5);
+}
+
+/* A file the table's filters hide, which only a Folders mode takes: its name dims, and a mark
+   after it says why the table does not show it. */
+.ctx-dialog-affected-item--hidden {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    color: var(--text-muted);
+}
+
+.ctx-dialog-affected-item-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ctx-dialog-affected-item-mark {
+    flex-shrink: 0;
+    font-style: italic;
+    color: var(--text-muted);
+}
+
 /* One mode of the Delete dialog. A fieldset groups the mode's inputs so disabling it keeps
    them out of the post, and it draws none of the UA's frame. */
 .ctx-dialog-trash-mode {

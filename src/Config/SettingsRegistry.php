@@ -4447,6 +4447,13 @@ final class SettingsRegistry
     public const int MEDIASERVER_INCREMENTAL_WALK_OVERLAP_SECONDS = 300;
 
     /**
+     * The most change keys of the items its walks read that one run of Get Recent Changes from
+     * Managers and Servers keeps, each a 64-bit hash, about 20 MB in all. A key past it is not
+     * kept, so its change is read again by the next run, as if no walk had read it.
+     */
+    public const int MEDIASERVER_READ_KEYS_LIMIT = 500_000;
+
+    /**
      * How many seconds before the server's count a Jellyfin or Emby show must have last changed
      * for the check of each show to read it, because the server may still be reading a show
      * that changed later, so its count can move under the read. Such a show waits for the next

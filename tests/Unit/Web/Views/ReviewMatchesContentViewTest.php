@@ -844,6 +844,27 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A card whose callout names the files a media server shows wrong, such as the specials of a
+     * series Plex shows as other specials, leaves the page's own names alone, so the pager under it
+     * still counts series and not files.
+     */
+    public function testThePagerUnderACardThatNamesAServersWrongFilesStillCountsSeries(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')];
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main')];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['fits' => 1], 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('data-card-wrong', $html, 'The card names the wrong files of a server.');
+        self::assertMatchesRegularExpression('~1–1 of 1 series\s*</span>~', $html);
+    }
+
+    /**
      * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
      * as the Matches list does, and its kind buttons count the files of that series.
      */

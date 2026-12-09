@@ -1,6 +1,11 @@
 /* Generic combobox (reusable drop-in replacement for <select>) */
 
 .combobox {
+    /* The arrow's cell, and how far it sits in from the field's edge. The text's gutter is
+       worked out from the two, so a variant that changes either keeps its text a clear gap
+       before the arrow. */
+    --combobox-toggle-width: 32px;
+    --combobox-toggle-inset: 1px;
     position: relative;
     min-width: 0;
     display: inline-flex;
@@ -83,12 +88,12 @@
 /* Toggle chevron */
 .combobox-toggle {
     position: absolute;
-    top: 1px;
-    right: 1px;
-    bottom: 1px;
+    top: var(--combobox-toggle-inset);
+    right: var(--combobox-toggle-inset);
+    bottom: var(--combobox-toggle-inset);
     display: grid;
     place-items: center;
-    width: 32px;
+    width: var(--combobox-toggle-width);
     padding: 0;
     border: 0;
     border-left: 1px solid var(--ctl-border);
@@ -241,6 +246,10 @@
 
 /* This gives the input room for the toggle chevron and keeps the text from wrapping.
  *
+ * The gutter is the arrow's cell and a clear gap before it, which is the field's own left
+ * padding, so the text stops as far from the arrow as it starts from the left edge. The
+ * input's 1px border sits inside the gutter's start, which the inset beyond 1px adds back.
+ *
  * The gutter is the fragile half of the pair, and it is the only thing keeping a long
  * value off the chevron. `text-overflow: ellipsis` truncates at the content box, and
  * the content box ends where this padding starts. An ambient `padding` shorthand that
@@ -259,12 +268,12 @@
  * The rule for generic control styling is therefore to exclude .combobox-input. The
  * component paints its own field chrome, meaning the height, background, border,
  * radius, color and font, and needs nothing from an ambient form rule. A context that
- * needs a smaller field takes `.combobox--sm`, which sets the chevron gutter and the
- * toggle width together, because the two are one measurement and drift apart the
- * moment they are split.
+ * needs a smaller field takes `.combobox--sm`, which sets the toggle width the gutter is
+ * worked out from, because the two are one measurement and drift apart the moment they
+ * are split.
  */
 .combobox .combobox-input {
-    padding-right: 34px;
+    padding-right: calc(var(--combobox-toggle-width) + var(--combobox-toggle-inset) - 1px + var(--ctl-padding-x));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -282,25 +291,17 @@
  * 34px input sitting inside it and overflowing by 3px top and bottom.
  */
 .combobox--sm {
+    --combobox-toggle-width: 24px;
     --ctl-height: var(--ctl-height-sm);
     --ctl-padding-x: var(--ctl-padding-x-compact);
     --ctl-font-size: var(--ctl-font-size-compact);
 }
 
-.combobox--sm .combobox-toggle {
-    width: 24px;
-}
-
-/* It is 26px rather than the toggle's 24px. The toggle is inset 1px from the border
-   box, so a flat 24px puts the text's last pixel on the chevron's leading edge, with
-   no collision and no daylight. The base size keeps the same 2px of slack, at a 34px
-   gutter against a 32px toggle. */
-.combobox--sm .combobox-input {
-    padding-right: 26px;
-}
-
-/* A combobox as wide as its value and its chevron, as `control--fit` sizes a field, such as Set
-   Episode Order's Media Server, where a list across the whole row reads as a longer value. */
+/* A combobox as wide as its longest option and its chevron, as a native list is, such as Set
+   Episode Order's Media Server, where a list across the whole row reads as a longer value. The
+   width is combobox.js's, which measures every option, and `field-sizing` sizes the field to its
+   value until then. The box never grows past its row, and there its input gives way and cuts a
+   long value before the gutter. */
 .combobox--fit {
     width: auto;
     max-width: 100%;
@@ -388,7 +389,10 @@
     border: 0;
     color: var(--ctl-text);
     height: auto;
-    padding: 0 20px 0 0;
+    /* The arrow's glyph sits in the middle of its cell, which is set in from the wrapper's
+       right padding, so this gutter leaves the text a gap before the glyph at least as wide as
+       the wrapper's left padding. */
+    padding: 0 var(--space-10) 0 0;
     font-size: var(--text-sm);
     flex: 0 1 auto;
     box-shadow: none;
@@ -432,7 +436,7 @@
 /* A field with a border of its own holds the mark inside it, before the chevron. */
 .combobox:not(.combobox--flat) > .combobox-mark {
     position: absolute;
-    right: 34px;
+    right: calc(var(--combobox-toggle-width) + var(--combobox-toggle-inset) + 1px);
     margin-right: 0;
 }
 
@@ -455,23 +459,15 @@
 .combobox-marks {
     position: absolute;
     top: 50%;
-    right: calc(34px + var(--space-4));
+    right: calc(var(--combobox-toggle-width) + var(--combobox-toggle-inset) + var(--ctl-padding-x));
     display: inline-flex;
     align-items: center;
     transform: translateY(-50%);
     cursor: pointer;
 }
 
-.combobox--sm > .combobox-marks {
-    right: calc(26px + var(--space-5));
-}
-
 .combobox.has-marks > .combobox-input {
-    padding-right: calc(34px + var(--space-4) + var(--combobox-marks-width, 0px) + var(--space-4));
-}
-
-.combobox--sm.has-marks > .combobox-input {
-    padding-right: calc(26px + var(--space-5) + var(--combobox-marks-width, 0px) + var(--space-4));
+    padding-right: calc(var(--combobox-toggle-width) + var(--combobox-toggle-inset) - 1px + var(--ctl-padding-x) + var(--combobox-marks-width, 0px) + var(--ctl-padding-x));
 }
 
 .combobox--flat:not(.is-active) .combobox-icon {

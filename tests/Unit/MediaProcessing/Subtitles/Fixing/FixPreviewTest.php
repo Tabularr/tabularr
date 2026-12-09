@@ -389,6 +389,38 @@ final class FixPreviewTest extends TestCase
         self::assertContains(FixReason::TextRestyled, array_merge(...array_map(static fn(FixPreviewGroup $group): array => $group->reasons, $restyled['groups'])));
     }
 
+    /**
+     * Repair Text Errors keeps the closing bracket of a sound description that has a stray
+     * opening bracket typed before it, as cue 407 of the Last Hit subtitle a user fixed had,
+     * and takes the stray bracket away, under the defaults where Restyle Punctuation and Capitals
+     * is off and nothing balances a bracket afterwards.
+     */
+    public function testRepairTextErrorsKeepsTheClosingBracketAStrayOpeningBracketStandsBefore(): void
+    {
+        $source = "407\n00:21:44,227 --> 00:21:46,900\n[tense orchestral music[]\n\n"
+            . "408\n00:21:47,500 --> 00:21:49,800\nYou'll never walk away from this.\n\n";
+
+        $preview = $this->preview($source, 'Last Hit (2026).en.sdh.srt', ['clean_first' => false]);
+
+        self::assertStringContainsString("00:21:44,227 --> 00:21:46,900\n[tense orchestral music]\n", $preview['afterText']);
+        self::assertContains(FixReason::TextNormalized, array_merge(...array_map(static fn(FixPreviewGroup $group): array => $group->reasons, $preview['groups'])));
+    }
+
+    /**
+     * Removing a smiley never takes the closing parenthesis of a sound description with it, as
+     * the smiley rule of Restyle Punctuation and Capitals would in (laughs :).
+     */
+    public function testTheSmileyRuleNeverLeavesAParenthesisOpen(): void
+    {
+        $source = "1\n00:00:01,000 --> 00:00:03,000\nThat's great (laughs :)\n\n"
+            . "2\n00:00:04,000 --> 00:00:06,000\nThat's great :)\n\n";
+
+        $preview = $this->preview($source, 'episode.en.srt', ['clean_first' => false, 'restyle_text' => true]);
+
+        self::assertStringContainsString("That's great (laughs :)\n", $preview['afterText']);
+        self::assertStringContainsString("00:00:04,000 --> 00:00:06,000\nThat's great\n", $preview['afterText']);
+    }
+
     /** The language gate skips the clean alone, and the fix still runs. */
     public function testASkippedCleanStillFixes(): void
     {

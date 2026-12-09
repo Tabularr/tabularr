@@ -81,6 +81,8 @@ final class ReaderNamesTest extends TestCase
         'src/Backup/LibraryList/LibraryListExporter.php' => 'a column header of the library list file',
         // The schema step that renames what Tabularr named after the task's former label has to name that label.
         'src/Core/Database/Migration/Steps/V274TvdbTaskName.php' => 'the former label of Get Latest from TVDB',
+        // The schema step that gives saved template copies their new descriptions has to name the descriptions earlier versions shipped.
+        'src/Core/Database/Migration/Steps/V314TemplateCopiesTakeTheSecondFixes.php' => 'the descriptions earlier versions of two templates shipped',
         // The names file holds the About credit's label and sentence.
         'site/data/app-names.json' => 'the credit on Settings → About',
     ];

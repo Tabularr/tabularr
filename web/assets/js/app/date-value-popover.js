@@ -13,8 +13,9 @@
  * on Escape, which leaves the rule as it was.
  *
  * The popover lives in the dialog rather than in the row, because adding a value draws the row
- * again, and it stays inside the dialog, under the value or above it when there is no room
- * below. The value's own menu of templates opens as the person types, and typing closes the
+ * again. It stands under the value, or above it when there is no room below, and follows the
+ * value through `trackAnchor()` as the date picker does, so it moves with its value when a row
+ * above grows or the rows scroll, and closes when the value leaves the rows. The value's own menu of templates opens as the person types, and typing closes the
  * popover, so the two never cover each other. Tab moves from the value to the calendar button
  * and into the popover, Tab from its last control leaves it for the control after the button,
  * and Shift+Tab from the start of the date field returns to the button.
@@ -22,40 +23,15 @@
 
 import {iconHtml} from "app/icons";
 import {openMenu} from "app/menu-controller";
-import {fixedOriginFor} from "app/popover-anchor";
+import {pinPopoverToAnchor, trackAnchor} from "app/popover-anchor";
 import {escapeHtml} from "app/core";
 import {dateFieldHtml, settleDateInput} from "app/date-field";
 
 /** Gap between the value and the popover, in px. */
 const GAP = 4;
 
-/** Room kept between the popover and the dialog's edges, in px. */
-const MARGIN = 8;
-
 /** What a keyboard can reach in the dialog, in document order. */
 const FOCUSABLE = "button:not([disabled]):not([tabindex='-1']), input:not([disabled]):not([type='hidden']), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
-
-/**
- * Where a popover of `size` goes beside `anchor` inside `bounds`: under the anchor when it fits
- * there or when there is more room below than above, else above it, and shifted left only as
- * far as keeps it inside. `maxHeight` is the room on the chosen side, which the popover scrolls
- * in when it is taller.
- *
- * @param {{top: number, bottom: number, left: number}} anchor
- * @param {{top: number, bottom: number, left: number, right: number}} bounds
- * @param {{width: number, height: number}} size
- * @returns {{top: number, left: number, above: boolean, maxHeight: number}}
- */
-export function placeWithin(anchor, bounds, size) {
-    const below = Math.max(0, bounds.bottom - MARGIN - anchor.bottom - GAP);
-    const above = Math.max(0, anchor.top - GAP - bounds.top - MARGIN);
-    const isAbove = size.height > below && above > below;
-    const maxHeight = isAbove ? above : below;
-    const height = Math.min(size.height, maxHeight);
-    const left = Math.max(bounds.left + MARGIN, Math.min(anchor.left, bounds.right - MARGIN - size.width));
-
-    return {top: isAbove ? anchor.top - GAP - height : anchor.bottom + GAP, left, above: isAbove, maxHeight};
-}
 
 /** @param {string} ruleId @returns {string} */
 function selectorFor(ruleId) {
@@ -151,48 +127,53 @@ export function bindDateValuePopover(container, host) {
     let handle = null;
     /** @type {MutationObserver | null} */
     let observer = null;
-    let frame = 0;
-
-    /** The rows' scroller, which moves the value under the popover. @type {Element | null} */
-    let scroller = null;
+    /** The value the popover follows now. @type {HTMLElement | null} */
+    let followed = null;
+    /** Stops following that value. */
+    let untrack = () => {};
 
     const dialog = () => root;
     const cell = () => (ruleId === "" ? null : /** @type {HTMLElement | null} */ (root.querySelector(selectorFor(ruleId))));
     const button = () => /** @type {HTMLElement | null} */ (cell()?.querySelector("[data-role='date-popover-button']") ?? null);
     const isOpen = () => !popover.hidden;
 
-    const place = () => {
-        frame = 0;
-        const anchor = cell();
+    /**
+     * True when the value has left the rows the person scrolls, so it has nothing to stand beside.
+     * @param {HTMLElement} anchor
+     */
+    const outOfRows = (anchor) => {
+        const rect = anchor.getBoundingClientRect();
+        const view = (anchor.closest(".shared-builder-body, .modal-body") ?? root).getBoundingClientRect();
+        return rect.bottom < view.top || rect.top > view.bottom;
+    };
+
+    /**
+     * Pins the popover beside its value and follows that value. A draw of the rows makes the value
+     * again, so the popover follows the new one from then on.
+     */
+    const follow = () => {
         if (!isOpen()) {
             return;
         }
-        if (!anchor) {
+        const anchor = cell();
+        if (!anchor || outOfRows(anchor)) {
             close(true);
             return;
         }
-        const bounds = dialog().getBoundingClientRect();
-        const rect = anchor.getBoundingClientRect();
-        // A value scrolled out of the rows has nothing to stand beside.
-        const rows = anchor.closest(".shared-builder-body, .modal-body");
-        const view = rows ? rows.getBoundingClientRect() : bounds;
-        if (rect.bottom < view.top || rect.top > view.bottom) {
-            close(true);
+        if (anchor === followed) {
             return;
         }
-        popover.style.maxHeight = "";
-        const spot = placeWithin(rect, bounds, {width: popover.offsetWidth, height: popover.scrollHeight});
-        const origin = fixedOriginFor(popover);
-        popover.style.left = `${Math.floor(spot.left - origin.left)}px`;
-        popover.style.top = `${Math.floor(spot.top - origin.top)}px`;
-        popover.style.maxHeight = `${Math.floor(spot.maxHeight)}px`;
-        popover.dataset.side = spot.above ? "above" : "below";
-    };
-
-    const schedule = () => {
-        if (frame === 0) {
-            frame = requestAnimationFrame(place);
-        }
+        untrack();
+        followed = anchor;
+        pinPopoverToAnchor(anchor, popover, {gap: GAP});
+        untrack = trackAnchor(anchor, popover, {
+            gap: GAP,
+            afterPin: () => {
+                if (outOfRows(anchor)) {
+                    close(true);
+                }
+            },
+        });
     };
 
     /** Marks the open rule's button, which a draw of the rows makes again. */
@@ -200,7 +181,7 @@ export function bindDateValuePopover(container, host) {
         root.querySelectorAll("[data-role='date-popover-button'][aria-expanded='true']").forEach((node) => node.setAttribute("aria-expanded", "false"));
         button()?.setAttribute("aria-expanded", isOpen() ? "true" : "false");
         if (isOpen()) {
-            schedule();
+            follow();
         }
     };
 
@@ -227,11 +208,10 @@ export function bindDateValuePopover(container, host) {
         handle = null;
         observer?.disconnect();
         observer = null;
+        untrack();
+        untrack = () => {};
+        followed = null;
         document.removeEventListener("focusin", onDocumentFocusin);
-        window.removeEventListener("resize", schedule);
-        window.removeEventListener("modaloffsetchange", schedule);
-        scroller?.removeEventListener("scroll", schedule);
-        scroller = null;
         ruleId = "";
         tools.dataset.ruleId = "";
     };
@@ -260,7 +240,7 @@ export function bindDateValuePopover(container, host) {
             dialog().append(popover);
         }
         popover.hidden = false;
-        place();
+        follow();
         sync();
         handle = openMenu({
             element: popover,
@@ -273,10 +253,6 @@ export function bindDateValuePopover(container, host) {
         observer = new MutationObserver(sync);
         observer.observe(root, {childList: true, subtree: true});
         document.addEventListener("focusin", onDocumentFocusin);
-        window.addEventListener("resize", schedule);
-        window.addEventListener("modaloffsetchange", schedule);
-        scroller = cell()?.closest(".shared-builder-body, .modal-body") ?? null;
-        scroller?.addEventListener("scroll", schedule, {passive: true});
     };
 
     /** @param {FocusEvent} event */

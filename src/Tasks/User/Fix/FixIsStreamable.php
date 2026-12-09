@@ -43,7 +43,7 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     description  : 'Files MediaInfo reports as not streamable are remuxed in their own container. An MP4\'s index or an MKV\'s track list moves to the start, so a player can begin sooner.',
-    icon         : 'fa-circle-check',
+    icon         : 'fa-tower-cell',
     category     : 'fix',
     defaults     : [
         'include_extensions' => ['avi', 'divx', 'flv', 'm2ts', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mpg', 'mts', 'ts', 'webm', 'wmv'],

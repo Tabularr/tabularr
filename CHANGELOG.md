@@ -46,6 +46,20 @@ All notable changes to this project are documented here. The format follows
   Qualities, a new permission under Sonarr Permissions and Radarr Permissions that is off until you
   turn it on, allows it. A dry run lists the quality it would set for each file, and a run lists the
   quality it set or why the file keeps its quality.
+- **UI — A click on a task's chip in the media table says what the task did to that file.** The
+  chip in a row's status lane opens a small card beside it, which names the task, says when the run
+  ended, and says in plain words what the run did to that file: its old and new name when the task
+  renamed it, or why the task left it, could not change it, or failed on it. The card's Open the
+  Task Log link opens the run's log, which the click opened before, and the chip's hover text ends
+  with "Select to see what the task did."
+- **UI — A filter on a year can count back from this year.** A year field, such as Release Year or
+  a media server's Year, takes this year, last year, or a number of years before this one, such as
+  5 years ago, in a filter, a style, and a tag rule, so a filter of recent years keeps up with the
+  date. The value's list in the filter and style builders offers these first, each with the year it
+  stands for today. The Recent Movies template, which found movies from 2020 on, is Released in the
+  Last 5 Years and counts back from this year, and a filter preset saved from it and never changed
+  takes the new name and rule when Tabularr updates.
+
 - **UI — Compare Episodes sets the order in every media server that holds the series.** The
   footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
   media server that holds the series, as the series' Episode Matching card offers them. Each button
@@ -389,9 +403,79 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
+  task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
+  as a failed chip already was, so a renamed file no longer shows a black icon on the bright
+  highlight color. A blocked or unchanged chip keeps a pale fill with text that is easy to read.
+  The same colors draw the chip, the label that grows out of it, and the chip on a Posters view
+  card, in the light and the dark theme, and a working chip no longer spins.
+- **UI — Each task has an icon of its own that says what it does to a file.** No two tasks share
+  an icon any more, so the chip in the media table names the task that ran, and tasks of one kind,
+  such as the rename tasks, use icons from one family. Rename from MediaInfo shows a pen and ruler
+  rather than the tag Add Release Group Tags now shows, and the chip shows the task's icon in every
+  state, waiting, working, and failed included, with the state in its color and its hover text.
+  The new icons show in the media table, the Run Task dialog, the task monitor, and the Task
+  Presets page.
+- **UI — Library Links, Metadata Compare, and Release Dates Compare show Jellyfin and Emby beside
+  Plex.** Each of the three column templates shows the same Jellyfin and Emby columns beside each
+  Plex column, under headers that name the server, such as Jellyfin Title and Emby Release, and
+  leaves out a column a server never fills, such as whether Emby can read a file. A column preset
+  saved from one of them and never changed takes the new columns when Tabularr updates.
+- **UI — People and Ratings writes Rotten Tomatoes in full.** The headers RT Critic and RT Audience
+  are Rotten Tomatoes Critics and Rotten Tomatoes Audience, in columns wide enough to show them.
+- **UI — Three filter templates are named for what they find.** Added This Month is Added in the
+  Last 30 Days, Changed This Week is Changed in the Last 7 Days, and Truncated / Damaged Files is
+  Truncated Files, which says that MediaInfo marks such a file as truncated. A filter preset saved
+  from one of them and never changed takes the new name when Tabularr updates, unless another
+  filter preset has that name already.
+- **UI — Yes and No Marks and Yes and No Dots mark an answer that is neither good nor bad in blue
+  and gray.** TheTVDB's Is Movie, TMDB's Video, In Production, Own Key, Explicit, and Has Trailer
+  show yes in blue and no in gray, where they showed yes in green and no in red, and every other
+  field keeps its green and red. A style preset saved from either one and never changed takes the
+  new colors when Tabularr updates.
+- **UI — Media Tracks and Video Tracks head the container column Container.** It read Format beside
+  the video track's V:Format. A column preset saved from either one and never changed takes the new
+  header when Tabularr updates.
+- **UI — A bitrate in Mbps or Gbps shows one decimal.** A Bitrate column in the Mbps style, or in
+  the Mbps and Gbps steps of the Auto Scale style, shows one decimal, such as 24.5 Mbps, where it
+  showed two.
+
+- **UI — The Delete dialog's buttons say what they trash, and each mode lists its files.** Trash
+  Selected and Trash All are gone. Files mode's button says how many files it trashes, such as
+  Trash 15 Files, and Folders mode's red button says how many folders and files, such as Trash 5
+  Folders (66 Files). Under the question, a list you can open names the files the button acts on,
+  grouped by folder, and in Folders mode it marks each file the filters hide, and a line says how
+  many there are and of what kind, such as "The 5 folders also hold 51 files the filters hide, 12
+  of them videos." A long list names its first 50 files and counts the rest.
+- **UI — Move to Folder and Copy to Folder follow the table's filters as Delete does.** Files moves
+  or copies exactly the checked files the table shows, and Folders takes the selected folders and
+  the folders the selected files are in, each whole with the files the filters hide, from a title
+  folder down. The dialog opens on Files whenever the selection holds files. Its button says what
+  it acts on, such as Move 15 Files or Move 5 Folders (66 Files), with the Folders button in red,
+  and Folders marks each file the filters hide and says how many there are and of what kind.
+- **UI — The folder picker's header row checks every row it shows.** Every list in the folder
+  picker starts with a header row whose box checks every row the list shows, shows a bar when
+  only some of them are checked, and clears them when all are, so the Select All button under the
+  list is gone, and the line under the list keeps the count of what is checked and Clear at the
+  size of its sentence. A switch beside the path goes between Libraries and Library Paths, in
+  place of the All Library Paths row. The picker of Run Task, of the destinations of Move and
+  Copy, and of Scan This Path all work this way.
+- **UI — Every library path in the folder picker names its library.** On Library Paths, the list
+  has a Folder column and a Library column, so each folder names the library it belongs to, such
+  as Kids Shows, and a folder in two libraries names both.
+- **UI — Delete's Titles mode lists the files of each title.** Under each title's name and file
+  count, the list you can open under the question names every file the Delete Title button moves
+  to the trash, grouped by folder as Files and Folders group them, and marks each file the table's
+  filters hide with Hidden by filters. A long list names its first 50 files across every title and
+  counts the rest.
+- **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
+  of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
+  touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
+  where you put it while the video plays. Turning the switch on again jumps back to the cue that is
+  playing.
 - **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
   decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
-  step of the Auto Scale style. Mbps and Gbps keep their two decimals.
+  step of the Auto Scale style.
 - **UI — Template names and descriptions say what each one shows.** The filter template English
   Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
   that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
@@ -1919,6 +2003,86 @@ All notable changes to this project are documented here. The format follows
   are repacks. It now reads a repack or a rerip with or without one digit after it, the forms
   Sonarr and Radarr read. Re-read Release Facts brings existing files up to date. A numbered
   PROPER2 stays no proper, because Sonarr and Radarr do not read it as one either.
+- **UI — A folder in the folder picker shows a bar when a folder inside it is checked.** A folder
+  row whose own box was clear showed nothing when a folder deeper inside it was checked, though a
+  library row showed a bar, so on Library Paths a library path with two checked shows inside it
+  looked unchecked. Its box now shows the bar on Libraries, on Library Paths, and inside a library
+  or a folder.
+- **UI — A checked folder in the folder picker covers the folders inside it.** Checking a folder
+  kept the checks made inside it before, so with every library path checked the line under the list
+  said "All 4 libraries and 2 other folders are selected." Checking a folder now clears the checks
+  inside it, the folders inside it show as checked with a box that cannot be cleared on its own,
+  and the line under the list and the run name each chosen folder once.
+- **Connections — Get Recent Changes from Managers and Servers no longer reads a Jellyfin or Emby title
+  twice after a flood.** A walk of a library now notes which version of each item it read, so the next
+  run passes over a change the walk already read and reads only a title the server saved again after
+  the walk passed it. On a lab library flooded with 1,100 saved episodes, the next run named 39 and 26
+  titles where it named 149 before.
+- **UI — A menu or a calendar stops following its field once both have left the page.** Closing a
+  dialog while one of its menus or its calendar was open left the page following a field that was no
+  longer there, on every frame, until the page was reloaded.
+
+- **UI — The date popover in the filter builder stays beside its value.** The popover with the date
+  field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
+  and covered the value. It now moves with the value, and closes when the value scrolls out of the
+  rows.
+- **UI — Older Video Codecs no longer counts VP9.** VP9 came out with HEVC, so the filter template
+  finds MPEG-4 Visual, which DivX and Xvid use, MPEG Video, and VC-1 alone, and its description names
+  each one. A filter preset saved from it and never changed takes the fix when Tabularr updates.
+
+- **UI — A checked folder the filters show part of no longer stands for the files they hide.** A
+  folder row in the Media Table counted as checked whole even while a filter, a search, or a
+  task's results hid some of its files, so an action on the selection reached files the table did
+  not show. Checking such a folder, checking each file of it the table shows, or checking every
+  row now checks the files the table shows and gives the folder row a bar in its box, and Delete,
+  Move to Folder, Copy to Folder, Run Task, and the other actions on the selection take those
+  files.
+- **UI — The Delete dialog's Files mode never trashes a file the filters hide.** Files is exactly
+  the checked files the table shows, and the dialog opens on Files whenever the selection holds
+  files, and on Folders only when the selection is whole folders.
+- **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
+  Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
+  A run marks only its own server's cells on a series' Episode Matching card. A server that does
+  not answer is named once, by its connection's name, rather than once for each series. Set Episode
+  Order opened from Compare Episodes closes back to Compare Episodes with the focus on the button
+  that opened it. While a server is being set to one order, every order of the series shows it
+  busy, so a second Set cannot race the first.
+- **UI — The tooltip of an icon in a combo box shows above the box's open list.** Pointing at an
+  app's icon at the right end of Compare Episodes' order box showed its tooltip behind the list.
+- **UI — Wrong Episodes names the episode a file is matched to under On Disk.** A special held at
+  the number of another episode showed that other episode's name in the On Disk column.
+- **UI — Episode Matching counts series under a card that names a server's wrong files.** The pager
+  below such a card said "1–1 of 1 file" where it means one series.
+- **UI — Set Episode Order names an episode by its number when the new order lists it without a
+  name.** The Will Show column, and the same column of its CSV export, was blank for such an
+  episode, even on a row whose result says it becomes right.
+- **UI — A closed combo box is as wide as its longest choice, and its text never runs under the
+  arrow.** A box such as Set Episode Order's Closest Order of Each Series was as narrow as the
+  choice it showed, so a longer choice was cut with an ellipsis while the row had room. Every box
+  that sizes itself to its choices now takes the width of the longest one, and its text stops
+  before the arrow by the same gap the field keeps at its left edge. A box in a column that cannot
+  grow cuts its text before that gap.
+- **UI — A menu or calendar stays against its field when the page moves the field.** A list or a
+  calendar that was open while the page moved its field without a scroll or a resize, such as a
+  row above it growing, stayed where it was and covered the page. It now follows its field.
+- **UI — The column picker of the builders shrinks to the columns a search finds.** Searching in
+  the column picker of the Filter, Column, and Style Preset Builders kept the picker at its full
+  height, so a picker opened above a low row showed its results at the top and an empty area down
+  to the field. It now shrinks to its results and stays against its field, above or below it.
+- **UI — A Review of a selection on New Subtitles selects every subtitle it opened.** Review in the
+  bar opened Edit Subtitles with only the first subtitle selected, so Fix or Clean acted on one of
+  them. Every subtitle New Subtitles names is now selected, and none of their videos' other
+  subtitles, such as an embedded track or an older subtitle file, so a step acts on all of them at
+  once. A row's own Review selects that row's subtitle alone. Checked and Ignore in the strip still
+  move the preview on to the next subtitle that waits, and they no longer change what is selected.
+  The steps the bar highlights for an alert now answer the alerts of every selected subtitle.
+- **Processing — Repair Text Errors keeps a closing bracket that a stray opening bracket stood
+  before.** Fix turned `[tense orchestral music[]` into `[tense orchestral music`, taking the
+  stray bracket for a pair around nothing. The stray opening bracket now goes and the closing one
+  stays, giving `[tense orchestral music]`, and the same holds for a parenthesis. No text rule of
+  Fix leaves a bracket or a parenthesis open that the subtitle closed, so a doubled parenthesis that
+  closes two, as in `(sighs (quietly))`, and a smiley inside one, as in `(laughs :)`, stay, and a
+  closing note and the next song's opening note, as in `♪ First ♪ ♪ Second ♪`, stay two notes.
 - **UI — Movie Browser and TV Episode Browser show each file's resolution under Resolution.** The
   two column templates labeled the Width column Resolution, so a 4K film cropped to 3840 by 1600
   showed 3840 there. They now show the Video section's Resolution column, such as 4K or 1080p, and a

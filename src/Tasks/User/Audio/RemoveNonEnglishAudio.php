@@ -52,7 +52,7 @@ use App\Tasks\User\Subtitles\SubtitleConversionReport;
         'message' => 'A video is never left without audio. A run on a library or a folder leaves out a video whose every audio track would be removed, and a run that names the video skips it.',
         'type' => 'info',
     ],
-    icon: 'fa-volume-high',
+    icon: 'fa-volume-off',
     category: 'audio',
     changeVerb: 'edited',
     defaults: [

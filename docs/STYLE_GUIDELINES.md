@@ -893,7 +893,7 @@ meaning drawn twice.
 | A text file shown read only, such as an NFO file a run wrote | `.compare-text` in `compare.css`, a `<pre>` inside `.compare-scroll` under the `compare-files` header, as `partials/written-file-modal.php` draws it |
 | One choice of a few, such as what to do with a taken name | [Segmented control](#segmented-control) |
 | A paragraph the reader must not skip | `.callout` with its tone |
-| A field with buttons at its end | `control-join` in [Inputs & selects](#inputs--selects) |
+| A field with buttons at its end | `control-join` in [Inputs](#inputs) |
 | A button that adds a row to a list | `btn btn--sm btn--ghost` with the add icon |
 | An action at the end of a row | `btn btn--xs btn--quiet`, with `btn--icon` for a glyph alone |
 | A glyph button with no frame beside a field or a file, such as a remove × | `btn btn--icon btn--sm btn--quiet`, with `btn--active` while what it opens is open |
@@ -909,19 +909,50 @@ meaning drawn twice.
 | A separator between groups of a menu, or the rule under a table's head | `1px solid var(--edge)`, because it separates rows inside one box rather than framing the box |
 | A divider between rows of one list | `1px solid var(--border-muted)`, because the panel's own border frames the set |
 
-### Row status badge palette (canonical)
+### Task status lane
 
-Status badges use solid, darker fills for contrast against rows. This is the one place literal status hexes are acceptable, and migrating them to tokens is preferred where possible:
-| Status | Fill | Text |
-|--------|------|------|
-| `queued` | `#14532d` | `--success-text` |
-| `scanning` | `#16a34a` | `#ffffff` |
-| `completed` / `updated` | `#15803d` | `#ffffff` |
-| `failed` | `#7f1d1d` | `#fca5a5` |
-| `skipped` / `no-op` | neutral/muted | inherit |
-| `blocked` | `--warning-bg` | `--warning-text` |
+A task's state on a file draws as a chip in the media table's status lane, on a Posters view
+card, and on the card a click on the chip opens. Each state has one fill and one ink, the
+`--lane-<state>-fill` and `--lane-<state>-ink` tokens in `tokens.css`, and every place that
+draws a task state reads those two tokens and no other color.
 
-The Font Awesome status icons are `fa-rotate` for scanning, `fa-circle-notch` for queued, `fa-circle-check` for completed and updated, `fa-circle-xmark` for failed, `fa-road-barrier` for blocked, and `fa-minus` for skipped and no-op. Keep that mapping fixed. In a media table row, a finished file's chip shows the run's own task icon in the state's colors instead.
+| State | Fill | Ink |
+|-------|------|-----|
+| `queued` | `--queued` at mid-tone | `--white` |
+| `running` | `--running` at mid-tone | `--white` |
+| `updated` | `--success` at mid-tone | `--white` |
+| `deferred` | `--warning` at mid-tone | `--white` |
+| `failed` | `--danger` | `--white` |
+| `blocked` | a warning tint of the elevated surface | `--warning-text` |
+| `unchanged` | a neutral tint of the elevated surface | `--text` |
+
+- A solid state is a white glyph on a fill of mid-tone lightness, as `failed` always was, and
+  never the neon highlight, because a black glyph on a bright fill is hard on the eyes. A tinted
+  state keeps its tint with ink that passes contrast against it.
+- The glyph and the label text pass 4.5:1 against their fill in the light theme, the dark
+  theme, and a dark system theme. `tests/js/task-status-lane-colors.test.js` measures each
+  state in each theme and finds every stylesheet rule that draws a task state, so a rule with a
+  color of its own fails it.
+- The chip shows the run's own task icon in every state, and the state shows only in the fill
+  and the hover text. A state's own glyph, such as `fa-circle-xmark` for `failed`, is drawn only
+  while the page does not know the run's task. A chip never spins.
+- A click on a chip opens the card of what the task did to that file, and the card's Open the
+  Task Log link opens the log. The hover text says "Select to see what the task did."
+
+### Task icons
+
+Each task's `#[Task] icon:`, and each system task's icon in `TaskRegistry`, follows one rule:
+the icon says what the task does to the file. Tasks of one kind, such as Rename or Subtitles,
+share a family of glyphs and differ inside it, and no two tasks a person could run on the same
+files share one icon, so a chip in the status lane names its task. A Get Latest or a sync task
+that a connection type adds takes the glyph its `ConnectionTypeDescriptor` names.
+
+- An icon is a glyph of the bundled Font Awesome Free solid set, which
+  `font-awesome-solid-catalog.js` lists.
+- The state of a run never changes a task's icon. It shows in the chip's fill and its hover
+  text, as [Task status lane](#task-status-lane) says.
+- `TaskIconRuleTest` fails when two tasks of one kind declare one icon, when two tasks a person
+  can run declare one icon, or when a task declares an icon outside the set.
 
 ### File and track icons
 
@@ -1034,7 +1065,7 @@ The spacing tokens are defined in `tokens.css` and adopted across all files: `--
 The canonical paddings are:
 
 - Buttons: `8px 16px` standard, `7px 12px` compact toolbar or ghost, `5px 10px` small or topbar.
-- Inputs and selects: `8px 10px` in a form, `5px 8px` in a compact toolbar.
+- Inputs and comboboxes: `8px 10px` in a form, `5px 8px` in a compact toolbar.
 - Cards: `10–12px` for a control card, `16px` for a modal section.
 - Modal header and footer: `12px 16px` in every dialog, and `16px` around the body.
 - List and menu items: `7px 12px`.
@@ -1105,7 +1136,7 @@ never builds a copy under its own prefix (CO9).
 | Component | Stylesheet | Sizes |
 |---|---|---|
 | [Buttons](#buttons) | `buttons.css` | `btn--xs`, `btn--sm`, default; `btn--icon`, `btn--fold` |
-| [Inputs & selects](#inputs--selects) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
+| [Inputs](#inputs) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
 | [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default; `combobox--fit` |
 | [Date field](#date-field) | `date-field.css` | `combobox--sm`, default |
 | [Modals](#modals-canonical-structure) | `modals.css` | `modal-size--sm`, `--md`, `--lg`, `--standard`, `--builder`, `--wide`, `--elastic`; `modal-header--sm`, `modal-title--sm`; `modal-header--wrap`, `modal-header__main--wrap`, `modal-header--toolbar`, `modal-body--scrollable`, `modal-body--flush-block`, `modal-statusbar--strip`, `modal-form-grid--described`, `--balanced`, `modal-footer--split` |
@@ -1250,7 +1281,7 @@ Rules:
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
 - Specialized controls that keep their own structural class (e.g. `.preset-dropdown__trigger`, `.view-toggle-btn`) must still source colors from `--ctl-*`, not raw tokens.
 
-### Inputs & selects
+### Inputs
 
 Stylesheet `forms.css`. `.control` is the one text field: a text, number, or password input,
 or a textarea. A `.field` draws the same look on the controls inside it
@@ -1267,12 +1298,8 @@ that differs from the saved one is `.control.is-modified`, a 1px border in `--mo
 with the `--modified-bg` tint behind the value.
 No view or script draws a native select, because Tabularr draws its own menus: a list a person
 picks from is the [Combobox](#combobox), and a date or a time is the [Date field](#date-field).
-The select rules forms.css still holds draw the combobox's chevron in a cell as wide as the
-combobox's toggle, 32px or 24px at `control--sm`, and a rule that styles every select of a
-container leaves a `.control` select out with `:not(.control)`, and a state or size of
-`.control` in forms.css sets `background-color`, never the shorthand, because the shorthand would
-clear that chevron.
-`SelectDrawsTheComboboxChevronTest` checks all three.
+So no stylesheet styles a select, which `NoBrowserDrawnMenusTest` checks with the views and the
+scripts.
 A feature places a field under its own class, such as `.br-input` for a width, and never
 restyles it.
 
@@ -1339,8 +1366,8 @@ A labeled-field row is a `<div class="field">`, or an equivalent, wrapping, in o
    control (`display: block; margin-bottom: var(--space-2)`). A Settings page row and a
    dialog form place it by the layouts in
    [Where a field's text goes](#where-a-fields-text-goes).
-2. The control, an `input`, a `select`, or a `textarea` styled per
-   [Inputs & selects](#inputs--selects). Its width is `100%` of the field unless the field is
+2. The control, an `input`, a `textarea`, or a [Combobox](#combobox), styled per
+   [Inputs](#inputs). Its width is `100%` of the field unless the field is
    explicitly sized, as a number field is, and `style="width:NNpx"` is never hard-coded.
 3. An optional `<div class="field-help">` or inline error, with
    `font-size: var(--ctl-help-size)` and `color: var(--ctl-help-color)`, which switches to
@@ -1460,9 +1487,15 @@ text box's ID `<id>-input`, which a `<label for>` names. A combobox with a `name
 through a hidden input of that name, and `form` names a form it stands outside of, as a
 `<select form>` did. One with no name and `changeEvent` fires `change` on its host, so a
 `data-action-change` there answers a pick. An `autofocus` or an `aria-describedby` on the host
-moves to the text box. `combobox--fit` makes it as wide as its value and its chevron, as
-`control--fit` sizes a field, such as Set Episode Order's Media Server, and keeps that width at
-the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
+moves to the text box. The text in a closed combobox stops before the chevron's cell by the
+field's own left padding, so it stands as far from the chevron as from the left edge, and
+`combobox.css` works that gutter out from the cell's width and inset, which a variant changes
+through `--combobox-toggle-width` and `--combobox-toggle-inset`. `combobox--fit` and
+`combobox--flat` are as wide as the longest option, plus the chevron and that gap, as a native
+list is, so no option is cut while the row has room and the box keeps its width while a person
+picks. `combobox.js` measures the options for them, and a box that cannot grow past its row cuts
+a long value before the gap. `combobox--fit` suits a field such as Set Episode Order's Media
+Server, and keeps its width at the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
 the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A
@@ -1718,7 +1751,7 @@ Each button in a row has one role, and the role decides its class and its place.
 |---|---|---|---|
 | Commit | `btn--primary` | Last in the end group | Save, Move, Save & Close, Run & Monitor |
 | Commit that warns | `btn--primary-warning` | Last in the end group | Dry run & Monitor |
-| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash All, Merge and delete, Delete and Remove from Sonarr |
+| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash 5 Folders (66 Files), Merge and delete, Delete and Remove from Sonarr |
 | Alternative commit | `btn--secondary` | Before the commit | Save and Apply beside Save & Close, Run beside Run & Monitor |
 | Other action | `btn--ghost` | Before the alternative commits | Copy to Clipboard, Test Connection, Preview |
 | Dismiss | `btn--ghost` | First in the end group | Cancel, Close |
@@ -1736,9 +1769,11 @@ The looks:
   confirm it is the solid `btn--primary-danger`. A row may hold two destructive commits, and
   only a confirm's last one is solid.
 - Red marks every destructive action, whether or not it comes back, so a move to the trash is
-  red too. Move to Trash and Trash All are `btn--danger`, and Trash Selected before Trash All is
-  the `btn--secondary` alternative commit. Orange stays for a commit that destroys nothing but
-  has a cost to weigh, such as a dry run.
+  red too. Each Trash button of the Delete dialog, such as Trash 15 Files, is `btn--danger`.
+  Red also marks a commit that reaches files the person cannot see, so the Folders button of
+  Move to Folder and Copy to Folder, which takes the files the table's filters hide, is
+  `btn--danger`. Orange stays for a commit that destroys nothing but has a cost to weigh, such
+  as a dry run.
 - A bare `.btn` with no variant does not appear in an action row. It stays for controls
   inside a dialog's body.
 - Two buttons that replace each other, such as a wizard's Next and Done, count as one.
@@ -4134,6 +4169,10 @@ the Move dialog draws it.
   only Run Task asks for. A library row is a `folder-picker__row` with `data-fp-library` and
   the paths its check box checks. It takes `is-selected` when every path is checked and
   `is-partial`, which draws a bar in the box, when only some are.
+- A folder row takes `is-partial` too, when its own box is clear and a folder inside it is
+  checked. A checked folder covers the folders inside it: their rows take `is-selected` and
+  their boxes are disabled, and `app/folder-picker` keeps no folder in the selection that
+  another chosen folder holds.
 - `folder-picker__row-meta` is the muted note after a row's name, such as the library of a
   path whose folder name another library path shares.
 

@@ -70,7 +70,16 @@ import {iconClasses} from "app/icons";
 import {fixedContainingBlockRect, opensTowardStart} from "app/popover-anchor";
 import {setValueTitle, valueTitleHtml} from "app/value-title";
 
-/** Chooses the direction and height within the visible space beside a combobox. */
+/**
+ * Chooses the direction and height within the visible space beside a combobox.
+ *
+ * @param {number} contentHeight the height the open list's content needs
+ * @param {number} cssHeight the most its stylesheet lets it be
+ * @param {number} top @param {number} bottom the field's edges in the viewport
+ * @param {number} viewportHeight
+ * @param {number} [headerBottom] the bottom of the fixed or sticky surfaces above the field
+ * @returns {{up: boolean, height: number}}
+ */
 export function comboboxPlacement(contentHeight, cssHeight, top, bottom, viewportHeight, headerBottom = 0) {
     const height = Math.min(contentHeight, cssHeight);
     const below = Math.max(0, viewportHeight - bottom - 8);
@@ -80,7 +89,12 @@ export function comboboxPlacement(contentHeight, cssHeight, top, bottom, viewpor
     return {up, height: Math.min(height, Math.max(96, up ? above : below))};
 }
 
-/** Measures fixed and sticky surfaces above the trigger in its viewport column. */
+/**
+ * Measures fixed and sticky surfaces above the trigger in its viewport column.
+ *
+ * @param {HTMLElement} wrapper
+ * @returns {number}
+ */
 function headerBoundary(wrapper) {
     const rect = wrapper.getBoundingClientRect();
     const x = Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2));
@@ -108,7 +122,7 @@ function headerBoundary(wrapper) {
 }
 
 /**
- * @typedef {{src: string, title?: string, alt?: string}} ComboboxImageIcon
+ * @typedef {{logo: string, title?: string}} ComboboxImageIcon a logo by its key in app/logo, which an option draws in place of an icon class
  *
  * @typedef {{value: string, label: string, optClass?: string, badge?: string, badgeTone?: import("app/badge").BadgeToneName, mark?: string, hint?: string, separator?: boolean, disabled?: boolean, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string, presetDescription?: "toolbar" | "builder" | "menu", group?: string, outsideAll?: boolean, marksHtml?: string, children?: ComboboxOption[]}} ComboboxOption
  *
@@ -334,39 +348,22 @@ function valuesEqual(a, b) {
  */
 export {fixedContainingBlockRect};
 
-// Content-width fallback for browsers without `field-sizing`.
+// The width of a content-sized combo box.
 //
-// A toolbar combobox sizes its trigger to the value it shows, and the CSS that asks for that
-// is `field-sizing: content` on .combobox-input. Chromium has the property since 123 and
-// Firefox gained it after 140 ESR, which is the build Debian 13 ships. There the declaration
-// is dropped, and an <input> with no width of its own falls back to the 20-character default
-// of its `size` attribute: every flat input renders 179 px wide whatever it says, so Styles,
-// Columns, Filters and Libraries come out 260 px to 276 px instead of the 149 px to 196 px
-// their labels need. A settings page looks right in the same browser because its comboboxes
-// are `width: 100%` and sized by the parent rather than by the input.
+// A closed content-sized box, such as a toolbar's list or Set Episode Order's Media Server, is as
+// wide as its longest option, plus the arrow's cell and the clear gap before it, as a native list
+// is. So no option's text reaches the arrow, and none is cut with an ellipsis while the row has
+// room, and the box keeps its width while the person picks another option. The script measures
+// every option's text in the field's own font and writes the width on the input. A box that cannot
+// grow is capped by its row, where the input gives way and cuts a long value before the gutter.
 //
-// The width is measured here, and only where the browser cannot work it out itself. With
-// `field-sizing` supported nothing below runs and no inline width is written, so the CSS
-// keeps sole ownership of the sizing on a current browser.
-//
-// Which comboboxes are content sized stays declared in CSS. The same rule that sets
-// `field-sizing` sets `--combobox-content-sized: 1`, and this reads that marker rather than
-// a variant's class name. The two belong in one declaration block: a variant that adopts
-// `field-sizing` and forgets the marker gets no fallback, and one that keeps the marker
-// after dropping `field-sizing` gets a measured width it never asked for.
-
-/** @type {boolean | null} */
-let _supportsFieldSizing = null;
-
-/** Says whether the browser can size an input to its own value unaided. */
-function supportsFieldSizing() {
-    if (_supportsFieldSizing === null) {
-        _supportsFieldSizing = typeof CSS !== "undefined"
-            && typeof CSS.supports === "function"
-            && CSS.supports("field-sizing", "content");
-    }
-    return _supportsFieldSizing;
-}
+// Which comboboxes are content sized stays declared in CSS. The rule that sets
+// `field-sizing: content` sets `--combobox-content-sized: 1` beside it, and this reads that
+// marker rather than a variant's class name. `field-sizing` sizes the field to the value it shows
+// until the script has measured, and on a browser without it, such as the Firefox 140 ESR that
+// Debian 13 ships, an input with no width of its own would otherwise fall back to the
+// 20-character default of its `size` attribute. A box whose CSS does not carry the marker, such
+// as a settings field that is as wide as its column, is never given a width here.
 
 /**
  * Offscreen ruler shared by every instance, one node per document rather than one per
@@ -394,6 +391,9 @@ function pxOrZero(value) {
 /**
  * Returns the width `text` occupies in the font the given computed style describes.
  *
+ * Text of several lines measures as wide as its widest line, so every option of a list is
+ * measured in one layout.
+ *
  * @param {string} text
  * @param {CSSStyleDeclaration} cs computed style of the input being sized
  * @returns {number} px
@@ -404,7 +404,7 @@ function measureTextWidth(text, cs) {
         _textRuler.setAttribute("aria-hidden", "true");
         // `pre` is required, because the default `normal` collapses a leading and a
         // trailing space, so a value carrying them measures short and is ellipsized at a
-        // width meant to fit it.
+        // width meant to fit it, and because it breaks a line at each newline.
         _textRuler.style.cssText = "position:absolute;top:0;left:-9999px;"
             + "visibility:hidden;white-space:pre;pointer-events:none;";
         document.body.appendChild(_textRuler);
@@ -669,6 +669,24 @@ export function createComboBox(config) {
     marks.className = "combobox-marks";
     marks.hidden = true;
     let marksShown = "";
+    // The marks' width can settle after they are drawn, such as once the box is shown or a font
+    // is in, so the gutter that makes room for them follows every change of their size. The
+    // observer reads the size the layout gives them, because a dialog that opens with a scaling
+    // animation draws them smaller for a moment, and a width read from the screen then is short.
+    const marksWatch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+        if (marksShown === "" || !wrapper.isConnected) {
+            return;
+        }
+        const size = entries.at(-1)?.borderBoxSize?.[0]?.inlineSize ?? marks.offsetWidth;
+        const width = Math.ceil(size) + "px";
+        if (wrapper.style.getPropertyValue("--combobox-marks-width") !== width) {
+            wrapper.style.setProperty("--combobox-marks-width", width);
+            syncContentWidth();
+        }
+    });
+    marksWatch?.observe(marks);
+    /** The width of the longest option's text, and the font it was measured in, which syncContentWidth() keeps. */
+    let longestOption = {font: "", width: 0};
 
     wrapper.appendChild(summary);
     wrapper.appendChild(mark);
@@ -994,26 +1012,49 @@ export function createComboBox(config) {
     }
 
     /**
-     * Gives a content-sized trigger the width its current value needs, on a browser that
-     * cannot do it itself.
+     * Returns the text of every option the field can show, its children's included.
      *
-     * It does nothing where `field-sizing: content` works, because there the CSS has sized
-     * the input and an inline width would fight it. The note above the factory has the
+     * @returns {string[]}
+     */
+    function optionTexts() {
+        /** @type {string[]} */
+        const texts = [];
+        const walk = (/** @type {ComboboxOption[]} */ list) => {
+            for (const opt of list) {
+                texts.push(opt.label);
+                if (hasChildren(opt)) {
+                    walk(/** @type {ComboboxOption[]} */ (opt.children));
+                }
+            }
+        };
+        walk(currentOptions);
+        return texts;
+    }
+
+    /**
+     * Gives a content-sized trigger the width of its longest option, or of the text it shows
+     * when that is longer, such as a value no option names. The note above the factory has the
      * reasoning.
      */
     function syncContentWidth() {
-        if (supportsFieldSizing() || !wrapper.isConnected) {
+        if (!wrapper.isConnected) {
             return;
         }
         const cs = getComputedStyle(input);
         if (cs.getPropertyValue("--combobox-content-sized").trim() !== "1") {
             return;
         }
-        const text = input.value !== "" ? input.value : input.placeholder;
+        // The options are measured once for each list and font, because a long list measured on
+        // every change of value would lay the page out again each time.
+        const font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily, cs.letterSpacing, cs.wordSpacing, cs.textTransform].join(" ");
+        if (longestOption.font !== font) {
+            longestOption = {font, width: measureTextWidth(optionTexts().join("\n"), cs)};
+        }
+        const shown = input.value !== "" ? input.value : input.placeholder;
         // .combobox-input is border-box, so the field's own chrome is added back on top of
         // the text. The padding-right gutter is what stops a long value before the chevron
         // rather than under it.
-        const width = measureTextWidth(text, cs)
+        const width = Math.max(longestOption.width, measureTextWidth(shown, cs))
             + pxOrZero(cs.paddingLeft)
             + pxOrZero(cs.paddingRight)
             + pxOrZero(cs.borderLeftWidth)
@@ -1063,9 +1104,10 @@ export function createComboBox(config) {
         } else {
             setValueTitle(input, allowFreeText ? "" : (tooltip || input.value));
         }
-        syncContentWidth();
         syncNarrowingMark();
         syncMarks();
+        // The marks widen the gutter, so the width is taken after them.
+        syncContentWidth();
     }
 
     /**
@@ -1412,8 +1454,7 @@ export function createComboBox(config) {
             // A combobox built into a detached container cannot be measured at
             // construction, because a detached element has no computed style to read a font
             // from. Opening is the first moment it is in the document and about to be
-            // looked at, so the fallback measures here, once per open, and not at all where
-            // `field-sizing` works.
+            // looked at, so the width is taken here too.
             syncContentWidth();
 
             // Find first selected option to highlight, or clearValue sentinel, or first option
@@ -2063,10 +2104,18 @@ export function createComboBox(config) {
             : String(currentValue);
     }
     container.appendChild(wrapper);
-    // The width fallback reads computed style, which a detached input does not have, and the
-    // marks are measured once they are laid out.
-    syncContentWidth();
+    // The width reads computed style, which a detached input does not have, and the marks are
+    // measured once they are laid out, before the width that makes room for them.
     syncMarks();
+    syncContentWidth();
+    // A font still loading measures in its stand-in, so the options are measured again once the
+    // page's fonts are in.
+    if (document.fonts && document.fonts.status !== "loaded") {
+        void document.fonts.ready.then(() => {
+            longestOption = {font: "", width: 0};
+            syncContentWidth();
+        });
+    }
 
     // --- Public API ---
 
@@ -2130,6 +2179,7 @@ export function createComboBox(config) {
          */
         setOptions(newOptions, newSelectedValue) {
             currentOptions = newOptions.slice();
+            longestOption = {font: "", width: 0};
             if (newSelectedValue !== undefined) {
                 currentValue = isMulti
                     ? multiValueOf(newSelectedValue)
@@ -2227,6 +2277,7 @@ export function createComboBox(config) {
             submenu.removeEventListener("mousedown", onMenuMousedown);
             submenu.removeEventListener("click", onMenuClick);
             wrapper.removeEventListener("focusout", onWrapperFocusout);
+            marksWatch?.disconnect();
             wrapper.remove();
             _registryByElement.delete(container);
             _registryByElement.delete(wrapper);
@@ -2354,14 +2405,13 @@ export function initComboboxAuto() {
         if (el.querySelector(":scope > .combobox[data-combobox]")) {
             return;
         }
-        /** @type {string} */
         const reference = el.getAttribute("data-combo-ref");
         const raw = reference
             ? (document.getElementById(reference)?.textContent || "{}")
             : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
         /** @type {{
          *   name?: string,
-         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | {src: string, title?: string, alt?: string}, iconTitle?: string, title?: string, marksHtml?: string}>,
+         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, marksHtml?: string}>,
          *   value?: string | string[],
          *   className?: string,
          *   multiSelect?: boolean,

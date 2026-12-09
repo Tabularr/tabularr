@@ -1173,18 +1173,24 @@ the subtitle file's `media_files` row, `SubtitleTreeTrack::$subtitleFileId`, or 
 `SubtitleSource::key()`. The walk holds every subtitle of the tree that waits, in the tree's order,
 starting at the row Review was pressed on, or at the first selected row in the tree's order for a
 Review of a selection, and it comes back round to the subtitles before that one. A checked row is
-no step. The dialog opens the tree on the walk's first subtitle with `SubtitleTree::withOpenedIds()`,
-and its footer holds the walk as `data-new-subtitle-walk`, with the tree row of each step and of
-each checked row, and the Checked badge in `<template data-checked-label>`.
+no step. The dialog selects every subtitle Review named and no other, through
+`NewSubtitleWalk::selectedSources()` and `SubtitleTree::withOpenedIds()`, with the walk's first
+subtitle first, which the preview opens on, so a step acts on all of them. Its footer holds the
+walk as `data-new-subtitle-walk`, with the tree row of each step and of each checked row, and the
+Checked badge in `<template data-checked-label>`. The strip names in `data-walk-alerts` the steps
+that fix the alerts of each subtitle of the walk that waits, and `markAlertSteps()` marks in the
+bar the steps of every selected subtitle, each time the strip is drawn and each time
+`subtitles:selection` says the selection changed.
 
 The strip names the steps in `data-walk`, and Checked and Ignore send them as `walk[]`. Each
 answers with the strip of the next step that still waits, by `NewSubtitleStrip::next()`, and
 raises `new-subtitles-walk` with the row it marked and the next one, or 0 when none is left.
 `new-subtitle-walk.js` then puts the Checked label in the status cell of the tree row Checked
-marked, and shows the next subtitle with `showSource()` of `subtitle-tree.js`, which checks it alone,
-opens its file row, and loads its preview, or closes the dialog through its X. A strip drawn again
-after a step sends the walk too, so `.ns-strip-left` keeps counting how many steps still wait, such
-as "2 of 5 still wait", which the strip shows while the walk holds more than one step. A
+marked, and shows the next subtitle with `showSource()` of `subtitle-tree.js`, which opens its file
+row and loads its preview without changing the selection, because the selection is the person's,
+or closes the dialog through its X. A strip drawn again after a step sends the walk too, so
+`.ns-strip-left` keeps counting how many steps still wait, such as "2 of 5 still wait", which the
+strip shows while the walk holds more than one step. A
 `new-subtitles-changed` that names a count, which another tab, a task, or Bazarr raised, draws the
 strip again through `drawStrip()`, so the count follows a subtitle of the walk checked elsewhere,
 while the strip's own Checked and Ignore answer with the strip and name no count. The X closes the
@@ -1258,7 +1264,7 @@ what cannot be a partial.
 | `subtitle-tree.js` | Selection, the chip and checkbox link, the `+N` menu, columns, expand and collapse, and opening on a subtitle file |
 | `subtitle-filters.js` | Which rows the filters hide, and everything the modal says about it, in the words of `hidden-line.js` |
 | `received-subtitles.js` | Dropped files, their transfer and analysis |
-| `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, and the Timing switch |
+| `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, which a person's scroll of the cue list turns off, and the Timing switch |
 | `subtitle-step-table.js` | Step 2's rows, row selection with modifier keys, and the bulk controls |
 | `diff-view.js` | Every diff's folds and their reveals, Surrounding cues, Changes only, and the kind chips, kept apart per scope |
 | `subtitle-diff.js` | Keep and Remove, the Only with changes switch, and the analysis of every selected subtitle in Clean, Fix, and Cover |

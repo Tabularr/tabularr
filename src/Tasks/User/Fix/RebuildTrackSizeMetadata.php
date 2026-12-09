@@ -50,7 +50,7 @@ use DI\NotFoundException;
     keepsNoCopy  : true,
     stagesOutput : true,
     description  : 'Track size statistics are rebuilt when they disagree with the file size.',
-    icon         : 'fa-database',
+    icon         : 'fa-weight-scale',
     category     : 'fix',
     defaults     : [
         // A run on a folder never hands it the music beside the videos.

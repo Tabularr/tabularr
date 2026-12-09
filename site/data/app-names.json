@@ -153,7 +153,7 @@
         "episode_guard.specials": {
             "label": "Specials Shown as Another Episode",
             "page": "Settings.Metadata",
-            "description": "Lists each special that a media server shows as another episode in the same places as a regular episode, and counts it on the series' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows."
+            "description": "Lists each special that a media server shows as another episode in Media Server: Wrong Episodes on the Metadata Matches page, as Shows Another Episode lists a regular episode, and counts it on the series' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows."
         },
         "events.retention_days": {
             "label": "Event History Retention",
@@ -1470,7 +1470,7 @@
         "007417ad": {
             "label": "Rename Subtitle Files",
             "description": "Subtitle files are renamed to the names and languages chosen in Edit Subtitles.",
-            "icon": "fa-language"
+            "icon": "fa-file-pen"
         },
         "02abd637": {
             "label": "Update Library Statistics",
@@ -1480,22 +1480,22 @@
         "035ebe58": {
             "label": "Get Latest from Plex",
             "description": "Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.",
-            "icon": "fa-photo-film"
+            "icon": "fa-server"
         },
         "03f0ea67": {
             "label": "Fix IsStreamable",
             "description": "Files MediaInfo reports as not streamable are remuxed in their own container. An MP4's index or an MKV's track list moves to the start, so a player can begin sooner.",
-            "icon": "fa-circle-check"
+            "icon": "fa-tower-cell"
         },
         "05b7ea32": {
             "label": "Re-read Release Facts",
             "description": "The release details in each filename, such as the release group and the resolution, are read again where they are missing or were read by an older version of Tabularr.",
-            "icon": "fa-tags"
+            "icon": "fa-receipt"
         },
         "0714303e": {
             "label": "Repair Files Missing Audio or Video",
             "description": "Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.",
-            "icon": "fa-triangle-exclamation"
+            "icon": "fa-bandage"
         },
         "07c478db": {
             "label": "Record Trash Drives",
@@ -1510,12 +1510,12 @@
         "0a44d5f0": {
             "label": "Get Latest from Media Managers",
             "description": "The latest data for every title in scope is read from Sonarr, Radarr, and Lidarr. No file discovery or MediaInfo runs, and no media manager is asked to rescan.",
-            "icon": "fa-database"
+            "icon": "fa-download"
         },
         "0add3a7e": {
             "label": "Fix Audio Sync Delay",
             "description": "Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.",
-            "icon": "fa-clock-rotate-left"
+            "icon": "fa-arrows-left-right"
         },
         "0c099b81": {
             "label": "Check Video Integrity",
@@ -1525,17 +1525,17 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "icon": "fa-scissors"
+            "icon": "fa-arrows-split-up-and-left"
         },
         "0efa4f47": {
             "label": "Check Video Truncation",
             "description": "Lists video files that cannot be decoded near their stated end.",
-            "icon": "fa-scissors"
+            "icon": "fa-stethoscope"
         },
         "0f412423": {
             "label": "Re-read Absolute Numbers",
             "description": "Filenames are reread, and missing canonical absolute episode numbers are filled for every file in scope.",
-            "icon": "fa-list-ol"
+            "icon": "fa-hashtag"
         },
         "15411cb5": {
             "label": "Sync Title Tags",
@@ -1550,17 +1550,17 @@
         "1708a5da": {
             "label": "Write .plexmatch Files",
             "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.",
-            "icon": "fa-file-signature"
+            "icon": "fa-file-circle-plus"
         },
         "17fdcb5c": {
             "label": "Get Latest from All Emby Libraries",
             "description": "Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
-            "icon": "fa-photo-film"
+            "icon": "fa-ticket"
         },
         "180674e4": {
             "label": "Shorten Long Paths for Windows",
             "description": "A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie's title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show's title is cut only when Shorten the Show's Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, and the extension are never cut, and no folder is cut unless Shorten the Title Folder is on. A file that cannot fit with the fewest characters kept fails, and its result says how much shorter its folder's name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.",
-            "icon": "fa-scissors"
+            "icon": "fa-text-width"
         },
         "180b9ff0": {
             "label": "Extract Audio",
@@ -1575,7 +1575,7 @@
         "1d5e6e3f": {
             "label": "Set Audio Languages in Media Manager",
             "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
-            "icon": "fa-language"
+            "icon": "fa-globe"
         },
         "20c92dd9": {
             "label": "Lock Titles and Summaries in Media Servers",
@@ -1590,7 +1590,7 @@
         "22da6dcb": {
             "label": "Embed Subtitles",
             "description": "Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-right-to-bracket"
         },
         "24498c2a": {
             "label": "Copy Files",
@@ -1600,22 +1600,22 @@
         "247a092a": {
             "label": "Remove Words from Track Titles",
             "description": "Chosen keywords are removed from the container and track titles of video files.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-delete-left"
         },
         "2522e26c": {
             "label": "Get Latest from TMDB",
             "description": "TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.",
-            "icon": "fa-database"
+            "icon": "fa-clapperboard"
         },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
-            "icon": "fa-wand-magic-sparkles"
+            "icon": "fa-wand-magic"
         },
         "2e9d5a3e": {
             "label": "Find Video Start Offsets",
             "description": "Lists files with a video track that starts at or after the configured offset.",
-            "icon": "fa-hourglass-start"
+            "icon": "fa-backward-step"
         },
         "344efb6d": {
             "label": "Read Detailed MediaInfo",
@@ -1630,17 +1630,17 @@
         "397a792f": {
             "label": "Restore File Version",
             "description": "An earlier version of a file moves back to its path and becomes the current file. Before that, the version that replaced it and any file at the path move to the trash, so the restore can be undone. For a track edit made in place, the old track values are written back instead.",
-            "icon": "fa-trash-arrow-up"
+            "icon": "fa-code-branch"
         },
         "3b3ffe32": {
             "label": "Rename Files to Episode Order",
             "description": "A series' files take the season and episode numbers of an order of the provider Tabularr numbers the series by, TMDB or TVDB.",
-            "icon": "fa-i-cursor"
+            "icon": "fa-arrow-down-short-wide"
         },
         "3bb18fdb": {
             "label": "Remove Audio in Other Languages",
             "description": "Audio tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.",
-            "icon": "fa-volume-high"
+            "icon": "fa-volume-off"
         },
         "3c52d11c": {
             "label": "Find Abnormal Episode Size",
@@ -1665,7 +1665,7 @@
         "44b898bb": {
             "label": "Fix AAC 5.1 Channel Layout",
             "description": "6-channel AAC tracks are re-encoded as standard 5.1 when an encoder such as HandBrake or Tdarr wrote them in the hexagonal layout, which plays the dialogue from the wrong speakers.",
-            "icon": "fa-volume-xmark"
+            "icon": "fa-wave-square"
         },
         "4517b819": {
             "label": "Show Custom Format Score",
@@ -1675,7 +1675,7 @@
         "46b98506": {
             "label": "Deep Scan & Update",
             "description": "Everything Tabularr holds about the titles in scope is checked again against every source except MediaInfo, and only what is out of date or wrong is corrected: every media manager and media server is read in full, every title is fetched again from TMDB and TVDB, and every NFO file is read again. It suits an occasional scheduled run that catches anything Scan & Update missed.",
-            "icon": "fa-arrows-rotate"
+            "icon": "fa-magnifying-glass-plus"
         },
         "47b73511": {
             "label": "Cover Burned-in Subtitles",
@@ -1685,7 +1685,7 @@
         "484d8c6c": {
             "label": "Accept Staged Output",
             "description": "Staged output accepted in Staged Files is installed.",
-            "icon": "fa-check"
+            "icon": "fa-stamp"
         },
         "48523bc2": {
             "label": "Remux",
@@ -1710,32 +1710,32 @@
         "4c0462e8": {
             "label": "Convert to MKV",
             "description": "Videos in other containers are converted to MKV without re-encoding their video or audio.",
-            "icon": "fa-file-video"
+            "icon": "fa-box"
         },
         "4f522198": {
             "label": "Convert Embedded VTT to SRT",
             "description": "Embedded VTT subtitle tracks are converted to SRT.",
-            "icon": "fa-file-lines"
+            "icon": "fa-align-left"
         },
         "506e6fc9": {
             "label": "Get Latest from All Jellyfin Libraries",
             "description": "Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
-            "icon": "fa-photo-film"
+            "icon": "fa-couch"
         },
         "5184af5c": {
             "label": "Add Release Group Tags",
             "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.",
-            "icon": "fa-lock"
+            "icon": "fa-tag"
         },
         "54415b89": {
             "label": "Record Trash Moves",
             "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
-            "icon": "fa-trash-arrow-up"
+            "icon": "fa-route"
         },
         "56b77da5": {
             "label": "Restore Watch History",
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
-            "icon": "fa-clock-rotate-left"
+            "icon": "fa-eye"
         },
         "57ce6efd": {
             "label": "Remove Audio Tracks",
@@ -1745,7 +1745,7 @@
         "5819ec84": {
             "label": "Join Video Parts",
             "description": "The parts of one film or episode, such as pt1 and pt2, are joined into one file, with a chapter at the start of each part.",
-            "icon": "fa-layer-group"
+            "icon": "fa-object-group"
         },
         "5ae46524": {
             "label": "Convert Embedded ASS to SRT",
@@ -1760,17 +1760,17 @@
         "5cf91dee": {
             "label": "Remove Subtitles in Other Languages",
             "description": "Subtitle tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-comment-dots"
         },
         "5e7bdd12": {
             "label": "Delete Provider Details",
             "description": "The keywords, companies, ratings, and official lists that a TMDB or TVDB connection kept while its Details to Keep was Detailed are deleted a range of titles at a time. Everything else the connection fetched stays.",
-            "icon": "fa-eraser"
+            "icon": "fa-rectangle-xmark"
         },
         "5eb1adbc": {
             "label": "Fix ASS Black Screen",
             "description": "MKV files with ASS subtitles are remuxed when their track statistics carry a language tag, which stops some TVs from playing the subtitles. mkvmerge 21 to 55 wrote these tags.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-display"
         },
         "61183c70": {
             "label": "Move Files",
@@ -1780,7 +1780,7 @@
         "67c2f357": {
             "label": "Check for Updates",
             "description": "The configured release feed is read, and the availability of a newer Tabularr version is recorded. Nothing is downloaded or installed.",
-            "icon": "fa-cloud-arrow-down"
+            "icon": "fa-circle-arrow-up"
         },
         "6e993606": {
             "label": "Fetch Other Orders",
@@ -1790,7 +1790,7 @@
         "6f3d725e": {
             "label": "Restore Watch History After Renames",
             "description": "After a rename to an episode order, or a Set Episode Order in Media Servers run that stopped partway, what people watched is put back on the files it was saved from.",
-            "icon": "fa-clock-rotate-left"
+            "icon": "fa-user-clock"
         },
         "70f261a3": {
             "label": "Import Files",
@@ -1800,17 +1800,17 @@
         "7338df0c": {
             "label": "Remove .plexmatch Files",
             "description": "Each .plexmatch that Tabularr wrote is emptied, Plex scans the series, and the file is then deleted. Plex shows the series by its files' own numbers again, and a file someone else wrote or changed stays. One that was left in a folder with no video is deleted too.",
-            "icon": "fa-eraser"
+            "icon": "fa-file-circle-minus"
         },
         "73a56416": {
             "label": "Get Latest from Jellyfin",
             "description": "Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.",
-            "icon": "fa-photo-film"
+            "icon": "fa-house-signal"
         },
         "748b6b6d": {
             "label": "Prune History and Logs",
             "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes Automatic Sonarr/Radarr filename layouts, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
-            "icon": "fa-broom"
+            "icon": "fa-calendar-xmark"
         },
         "7587aec0": {
             "label": "Write NFO Files",
@@ -1825,22 +1825,22 @@
         "79e7bc1a": {
             "label": "Set Episode Order in Media Servers",
             "description": "The episode order a media server shows series in is set, in Plex, Jellyfin, or Emby. Watch history is saved first, and what the change moved is put back.",
-            "icon": "fa-list-ol"
+            "icon": "fa-sort"
         },
         "7a631241": {
             "label": "Restore Backup Copy",
             "description": "A backup copy a task kept in the trash moves back into the library, or a rejected output returns to Staged Files for review. A file already at the path moves to the trash first, so the restore can be undone.",
-            "icon": "fa-trash-arrow-up"
+            "icon": "fa-rotate-left"
         },
         "7c1de84a": {
             "label": "Get Latest from NFO Files",
             "description": "Every NFO file in scope is read again, in the library paths that read NFO files. No file discovery or MediaInfo runs.",
-            "icon": "fa-file-lines"
+            "icon": "fa-file-arrow-down"
         },
         "7c4ee5d0": {
             "label": "Keep as One Title",
             "description": "A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.",
-            "icon": "fa-layer-group"
+            "icon": "fa-link"
         },
         "7d7227cb": {
             "label": "Find Mixed Release Groups",
@@ -1850,12 +1850,12 @@
         "82ba9f5d": {
             "label": "Measure Folder Sizes",
             "description": "The size and file count of Tabularr's data folders are recorded for Settings → Status and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.",
-            "icon": "fa-ruler"
+            "icon": "fa-ruler-combined"
         },
         "82dce7a0": {
             "label": "Clean Up After Media Manager Upgrades",
             "description": "A file that a task renamed moves to the trash when Sonarr, Radarr, or Lidarr upgrades it, because the media manager deletes the file only by the name it had before the task renamed it, so the renamed file would stay behind as a second copy.",
-            "icon": "fa-trash-can"
+            "icon": "fa-recycle"
         },
         "86b07fbf": {
             "label": "Ask the Subtitle Manager",
@@ -1870,7 +1870,7 @@
         "8dd9d4f9": {
             "label": "Upload Subtitles",
             "description": "Received subtitle files are installed beside their matched videos.",
-            "icon": "fa-upload"
+            "icon": "fa-file-arrow-up"
         },
         "8e1ef84d": {
             "label": "Finish Restores",
@@ -1880,27 +1880,27 @@
         "8edff3d9": {
             "label": "Back Up Database",
             "description": "The library database is copied with SQLite's VACUUM INTO, checked for damage, and compressed unless Compress Backups is off on the Settings → Backups page. The oldest backups beyond the Retention Count are then deleted. The run history and caches in runtime.db are left out.",
-            "icon": "fa-database"
+            "icon": "fa-box-archive"
         },
         "8ee24614": {
             "label": "Remove Subtitle Tracks",
             "description": "Subtitle tracks are removed from MKV, MP4, M4V, and MOV files by language, format, and role. Each file keeps its container.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-comment-slash"
         },
         "8f33f57a": {
             "label": "Get Recent Changes from Managers and Servers",
             "description": "Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby are asked what changed since the last run. Each changed title the library holds is read again from that connection, a changed file that no library scan has seen yet starts a scan of its folder, and media manager reads that are due run too. A file a media server has not listed is read again once the server has scanned the library that holds it.",
-            "icon": "fa-clock-rotate-left"
+            "icon": "fa-rss"
         },
         "92a9f0b3": {
             "label": "Get Latest from TVDB",
             "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
-            "icon": "fa-database"
+            "icon": "fa-tv"
         },
         "a3596770": {
             "label": "Read Missing MediaInfo",
             "description": "MediaInfo is read for live files that have none or changed since their last read. No file discovery runs.",
-            "icon": "fa-database"
+            "icon": "fa-circle-info"
         },
         "a41edb3f": {
             "label": "Install Update",
@@ -1910,7 +1910,7 @@
         "a5f0a296": {
             "label": "Optimize Databases",
             "description": "Stale rows are pruned, search indexes are compacted, and every SQLite database is vacuumed. This covers metadata caches, task history, and the main library.",
-            "icon": "fa-broom"
+            "icon": "fa-gears"
         },
         "a5f62764": {
             "label": "Convert Subtitle Files",
@@ -1920,7 +1920,7 @@
         "a7825133": {
             "label": "Export Support Database",
             "description": "A database copy and the task logs are written to two compressed files with the stored credentials removed. File paths and names stay in them, and they replace any previous support export.",
-            "icon": "fa-database"
+            "icon": "fa-life-ring"
         },
         "a7e6fd3d": {
             "label": "Empty Trash",
@@ -1930,17 +1930,17 @@
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
             "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",
-            "icon": "fa-broom"
+            "icon": "fa-soap"
         },
         "aaaae92c": {
             "label": "Rebuild Track Size Metadata",
             "description": "Track size statistics are rebuilt when they disagree with the file size.",
-            "icon": "fa-database"
+            "icon": "fa-weight-scale"
         },
         "aaae34bd": {
             "label": "Finish Media Server Reads",
             "description": "Titles that changed on Plex, Jellyfin, or Emby are read again from it once the read that was put off for each of them is due.",
-            "icon": "fa-photo-film"
+            "icon": "fa-flag-checkered"
         },
         "ae01d58d": {
             "label": "Add Streaming Service Tags",
@@ -1955,27 +1955,27 @@
         "b03d51b3": {
             "label": "Delete Title",
             "description": "Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
-            "icon": "fa-trash-can"
+            "icon": "fa-folder-minus"
         },
         "b299c95a": {
             "label": "Get Latest from Emby",
             "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
-            "icon": "fa-photo-film"
+            "icon": "fa-network-wired"
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
             "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
-            "icon": "fa-stopwatch"
+            "icon": "fa-hourglass-half"
         },
         "b4631100": {
             "label": "Purge Scanned Data",
             "description": "The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
-            "icon": "fa-eraser"
+            "icon": "fa-fire"
         },
         "b5c1ca5e": {
             "label": "Rename Temporary Episode Names",
             "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
-            "icon": "fa-pen"
+            "icon": "fa-heading"
         },
         "b7aeb8e3": {
             "label": "Find Abnormal Episode Duration",
@@ -1995,17 +1995,17 @@
         "bb911f39": {
             "label": "Write Artwork Files",
             "description": "Posters and other artwork are saved as image files in each title folder, where Plex, Jellyfin, Emby, and Kodi read them. Plex reads them only when Local Media Assets is turned on in the library's settings in Plex.",
-            "icon": "fa-image"
+            "icon": "fa-file-image"
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
             "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
-            "icon": "fa-list-ol"
+            "icon": "fa-list-check"
         },
         "bc92b037": {
             "label": "Trim Embedded Subtitles to Video Duration",
             "description": "Embedded subtitle cues that extend past the video duration in MKV files are trimmed.",
-            "icon": "fa-scissors"
+            "icon": "fa-crop-simple"
         },
         "c15d4521": {
             "label": "Find Upgradable Format Score",
@@ -2015,12 +2015,12 @@
         "c1ea4d0a": {
             "label": "Clear Connection Data",
             "description": "The data that a deleted connection, or a connection whose data you cleared, supplied is deleted a few rows at a time. Titles keep only what another source supplied. Files, titles, tags, and confirmed matches stay.",
-            "icon": "fa-eraser"
+            "icon": "fa-plug-circle-xmark"
         },
         "c3c0d7e8": {
             "label": "Find Mixed Streaming Platforms",
             "description": "Lists seasons whose episode filenames name different streaming platforms.",
-            "icon": "fa-tower-broadcast"
+            "icon": "fa-satellite"
         },
         "c4b90b07": {
             "label": "Remove Image Tracks",
@@ -2050,7 +2050,7 @@
         "cff71ed8": {
             "label": "Rename Files in Media Manager",
             "description": "Files are renamed to the names Sonarr or Radarr suggests, and the subtitles and other sidecars beside them follow.",
-            "icon": "fa-tag"
+            "icon": "fa-signature"
         },
         "d1f1d7e4": {
             "label": "Export Support Logs",
@@ -2060,17 +2060,17 @@
         "d306d14d": {
             "label": "Clean Embedded Subtitles",
             "description": "Ads and credits are removed from the subtitle tracks inside videos, and their text is corrected.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-broom-ball"
         },
         "d40f1014": {
             "label": "Replace Special Characters in Filenames",
             "description": "Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.",
-            "icon": "fa-eraser"
+            "icon": "fa-spell-check"
         },
         "d6082dac": {
             "label": "Mark New Subtitles as Checked",
             "description": "Every subtitle that waits on the New Subtitles page and matches its filters is marked as checked. The page starts this task when Mark as Checked takes more subtitles than it marks at once.",
-            "icon": "fa-circle-check"
+            "icon": "fa-check-double"
         },
         "dca621c0": {
             "label": "Fix Subtitle Files",
@@ -2080,7 +2080,7 @@
         "dd26fdf5": {
             "label": "Get Recent Changes from Metadata Providers",
             "description": "Titles each metadata provider changed since the last refresh are fetched again, read from the provider's change feed. Nothing runs when no metadata provider connection is enabled.",
-            "icon": "fa-arrows-rotate"
+            "icon": "fa-square-rss"
         },
         "df67aee3": {
             "label": "Scan & Update",
@@ -2095,17 +2095,17 @@
         "e14e526a": {
             "label": "Add Blank Forced Subtitle Tracks",
             "description": "An invisible forced subtitle becomes the first subtitle track in MKV, MP4, and M4V files with a default subtitle in the selected language. Existing tracks and their flags stay unchanged.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-comment"
         },
         "e2c0a608": {
             "label": "Get Latest from All Plex Libraries",
             "description": "Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
-            "icon": "fa-photo-film"
+            "icon": "fa-video"
         },
         "e40c0c9c": {
             "label": "Convert to MP4",
             "description": "Videos in other containers are converted to MP4 without re-encoding their video or audio.",
-            "icon": "fa-file-video"
+            "icon": "fa-mobile-screen"
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
@@ -2115,7 +2115,7 @@
         "e6079b05": {
             "label": "Find Mixed Audio Language",
             "description": "Lists seasons whose episodes have different audio language layouts.",
-            "icon": "fa-language"
+            "icon": "fa-comments"
         },
         "e6bac94b": {
             "label": "Rebuild Music Credits",
@@ -2125,17 +2125,17 @@
         "ea79ef4f": {
             "label": "Read New Subtitles",
             "description": "Each subtitle listed on the New Subtitles page is read once, newest first, so the page shows its alerts as soon as it is opened and its Alerts filter finds it. The run pauses while a library scan runs.",
-            "icon": "fa-closed-captioning"
+            "icon": "fa-inbox"
         },
         "ea85805a": {
             "label": "Rebuild Title Metadata",
             "description": "Every title takes its details again from the sources Tabularr already holds, in the order of Metadata Priority on the Settings → Metadata page. Tabularr asks no media manager or media server, and no sync is needed.",
-            "icon": "fa-layer-group"
+            "icon": "fa-hammer"
         },
         "eaed39c0": {
             "label": "Save Watch History",
             "description": "What each person has watched on Plex, Jellyfin, and Emby is saved to a file only Tabularr can read: the watched marks, play counts, last play, position, and star rating. Nothing changes on the server.",
-            "icon": "fa-clock-rotate-left"
+            "icon": "fa-floppy-disk"
         },
         "eb7dd9e5": {
             "label": "Ask Connections to Rescan",
@@ -2150,12 +2150,12 @@
         "ee3206ea": {
             "label": "Rename Files",
             "description": "Selected files are renamed in place.",
-            "icon": "fa-pen"
+            "icon": "fa-i-cursor"
         },
         "ee46c31f": {
             "label": "Find Unrecorded Trash Files",
             "description": "Files in the trash that no record names are listed, so Trash can show them. A run can record them, so Restore can put them back, or delete them.",
-            "icon": "fa-magnifying-glass"
+            "icon": "fa-dumpster"
         },
         "f1a3180f": {
             "label": "Export Library List",
@@ -2175,7 +2175,7 @@
         "f57a4307": {
             "label": "Remove ASS Tags from Embedded SRT",
             "description": "ASS tags in embedded SRT tracks are translated to SRT formatting or removed. Overlapping positioned cues become one cue.",
-            "icon": "fa-eraser"
+            "icon": "fa-text-slash"
         },
         "f716a4f8": {
             "label": "Unlock Titles and Summaries in Media Servers",
@@ -2200,12 +2200,12 @@
         "fa5b0d84": {
             "label": "Rename from MediaInfo",
             "description": "The codec, resolution, audio, and language tags in filenames are updated to match MediaInfo.",
-            "icon": "fa-tag"
+            "icon": "fa-pen-ruler"
         },
         "fb40e011": {
             "label": "Find Abnormal Episode Bitrate",
             "description": "Lists episode files whose bitrate differs from the season average beyond the configured limit.",
-            "icon": "fa-ruler"
+            "icon": "fa-gauge"
         }
     },
     "pages": {
@@ -2893,7 +2893,6 @@
         "folder-expanded": "fa-folder-open",
         "folder-open": "fa-folder-open",
         "folder-path": "fa-folder-open",
-        "folder-picker-all-paths": "fa-folder-open",
         "folder-picker-library": "fa-book",
         "forced-track": "fa-bolt",
         "forward": "fa-arrow-right",
@@ -3462,6 +3461,7 @@
         "Open in {}",
         "Open on TMDB",
         "Open on TVDB",
+        "Open the Task Log",
         "Open the task log for this file",
         "Open the video in the player",
         "Open {}",
@@ -3643,8 +3643,6 @@
         "Title format",
         "Title tags",
         "Today",
-        "Trash All",
-        "Trash Selected",
         "Try Again",
         "Turn On",
         "Turn On and Run",

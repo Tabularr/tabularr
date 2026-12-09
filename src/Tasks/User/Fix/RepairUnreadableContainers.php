@@ -49,7 +49,7 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.',
-    icon         : 'fa-triangle-exclamation',
+    icon         : 'fa-bandage',
     category     : 'fix',
     defaults     : [
         // An audio file has no video track, so it would read as damaged.
