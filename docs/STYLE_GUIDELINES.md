@@ -1455,8 +1455,8 @@ fails the build on a select, a datalist, or an input whose picker the browser dr
 Stylesheet `combobox.css`, and one markup source, `createComboBox()` in
 `web/assets/js/app/combobox.js`. Server markup declares a `data-combo` element with the
 options as JSON, and `initComboboxAuto()` builds the combobox inside it. A view writes that
-element with `ComboField::html()`, whose host `id` becomes the combobox's registry id and its
-text box's id `<id>-input`, which a `<label for>` names. A combobox with a `name` posts its value
+element with `ComboField::html()`, whose host `id` becomes the combobox's registry ID and its
+text box's ID `<id>-input`, which a `<label for>` names. A combobox with a `name` posts its value
 through a hidden input of that name, and `form` names a form it stands outside of, as a
 `<select form>` did. One with no name and `changeEvent` fires `change` on its host, so a
 `data-action-change` there answers a pick. An `autofocus` or an `aria-describedby` on the host
@@ -1502,7 +1502,7 @@ Stylesheet `date-field.css`, and `app/date-field`, with one markup source on eac
 `DateField::html()` in a view and `dateFieldHtml()` in a script. A date, a time, or a date and a
 time is a text box in the combobox's frame, never an `<input>` of type `date`, `time`,
 `datetime-local`, `month`, `week`, or `color`, whose picker the browser or the operating system
-draws. The text box carries the field's name, id, and attributes and posts what a native field
+draws. The text box carries the field's name, ID, and attributes and posts what a native field
 posts, `2026-12-31`, `15:30`, or `2026-12-31T15:30`, with the seconds when its step is under a
 minute. A person types into it or presses its button, which opens a [Menu](#menu) with a
 calendar for a date, a list of times every 30 minutes for a time, and both for a date and a
