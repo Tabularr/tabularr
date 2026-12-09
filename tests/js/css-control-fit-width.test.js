@@ -5,13 +5,14 @@ import {describe, expect, it} from "vitest";
 
 /**
  * A control with `control--fit`, or a combobox with `combobox--fit`, keeps the width of its value
- * wherever it stands, such as the Media Server list of Set Episode Order, which holds only a
- * server's name. A `.field` is a flex column,
- * whose default `align-items` stretches each child to the column's width, and a dialog's body gives
- * every select and text field the whole width, so the control's own rule has to undo both.
+ * wherever it stands, such as the Media Server list of Set Episode Order over several series, which
+ * holds only a server's name. For one series that list is a cell of the strip over the list and
+ * takes the cell's width. A `.field` is a flex column, whose default `align-items` stretches each
+ * child to the column's width, and a dialog's body gives every select and text field the whole
+ * width, so the control's own rule has to undo both.
  *
  * Mirrors: web/assets/css/app/forms.css, web/assets/css/app/combobox.css,
- * src/Web/Views/partials/set-episode-order/dialog.php
+ * src/Web/Views/partials/set-episode-order/server.php
  */
 const cssDir = path.resolve("web/assets/css/app");
 
@@ -41,7 +42,8 @@ describe("a control that fits its value", () => {
     it("is the fitted combobox of a field, such as the Media Server list of Set Episode Order", () => {
         expect(declared("combobox.css", ".combobox--fit")).toEqual({width: "auto", "max-width": "100%"});
         expect(declared("combobox.css", ".field > .combobox--fit")).toEqual({"align-self": "flex-start"});
-        const view = readFileSync(path.resolve("src/Web/Views/partials/set-episode-order/dialog.php"), "utf8");
-        expect(view).toMatch(/<div class="field"<\?=.*?\?>>\s*<label for="set-episode-order-connection-input">Media Server<\/label>\s*<\?= ComboField::html\([^;]*'className' => 'combobox--fit'[^;]*'id' => 'set-episode-order-connection'/s);
+        const view = readFileSync(path.resolve("src/Web/Views/partials/set-episode-order/server.php"), "utf8");
+        expect(view).toMatch(/'className' => \$serverInStrip \? 'combobox--sm' : 'combobox--fit'/);
+        expect(view).toMatch(/<div class="field" data-set-order-on="choose">\s*<label for="set-episode-order-connection-input">Media Server<\/label>/);
     });
 });
