@@ -4,11 +4,13 @@
  *
  * The field is a text box a person types into, in the combobox's frame, with a button at its end
  * that opens a calendar for a date, a list of times for a time, and both side by side for a date
- * and a time. The text box carries the field's `name`, so a form posts what it holds, and it holds
- * the value a native field posts: `2026-12-31` for a date, `15:30` for a time, and
- * `2026-12-31T15:30` for a date and a time, with seconds when the step is under a minute. A typed
- * value is written in that form when the field loses the focus, and a value that is no date, or
- * that `data-min` or `data-max` leaves out, marks the field invalid with a sentence that says
+ * and a time. The text box holds the value as its placeholder shows it: `2026-12-31` for a date,
+ * `15:30` for a time, and `2026-12-31 15:30` for a date and a time, with seconds only when the step
+ * is under a minute. A date or a time is what a native field posts, so its text box carries the
+ * field's `name`. A date and a time posts the native form, `2026-12-31T15:30`, from a hidden input
+ * beside the text box that carries the name, and code reads that form with `dateFieldValue()`. A
+ * typed value is written in its form when the field loses the focus, and a value that is no date,
+ * or that `data-min` or `data-max` leaves out, marks the field invalid with a sentence that says
  * what it takes, so the form refuses to submit it as it refused the native field's.
  *
  * `dateFieldHtml()` draws the field, as `App\Web\Presenters\DateField` draws it on the server.
@@ -170,6 +172,35 @@ function shown(value) {
 }
 
 /**
+ * The value a field's text box holds, in the native form a form posts: `2026-12-31T15:30` for a
+ * date and a time, which the text box shows as `2026-12-31 15:30`. It is "" for an empty field and
+ * for text that names no date or time.
+ *
+ * @param {HTMLInputElement} input the field's text box
+ * @returns {string}
+ */
+export function dateFieldValue(input) {
+    const field = fieldOf(input);
+    if (!field) {
+        return input.value;
+    }
+    return normalizeValue(field.kind, input.value, stepOf(field.frame)) ?? "";
+}
+
+/**
+ * Gives a field the value `value`, in its native form or as a person writes it, and fires what a
+ * native field fires when its value changes.
+ *
+ * @param {HTMLInputElement} input the field's text box
+ * @param {string} value
+ * @returns {void}
+ */
+export function setDateFieldValue(input, value) {
+    input.value = value;
+    settleDateInput(input);
+}
+
+/**
  * The field's markup, which matches `App\Web\Presenters\DateField`.
  *
  * @param {{
@@ -189,8 +220,10 @@ function shown(value) {
  * @returns {string}
  */
 export function dateFieldHtml(field) {
+    // A date and a time posts its native form from a hidden input, because its text box shows a space.
+    const posts = field.kind === "datetime" && field.name;
     const attributes = {
-        ...(field.name ? {name: field.name} : {}),
+        ...(field.name && !posts ? {name: field.name} : {}),
         ...(field.id ? {id: field.id} : {}),
         ...(field.ariaLabel ? {"aria-label": field.ariaLabel} : {}),
         ...(field.attributes ?? {}),
@@ -201,10 +234,12 @@ export function dateFieldHtml(field) {
         + (field.step ? ` data-step="${escapeHtml(String(field.step))}"` : "");
     const classes = ["combobox", "date-field", field.small ? "combobox--sm" : "", field.className ?? ""].filter(Boolean).join(" ");
     return `<div class="${escapeHtml(classes)}" data-date-field="${escapeHtml(field.kind)}"${limits}>`
-        + `<input type="text" class="${escapeHtml(["combobox-input", "date-field__input", field.inputClass ?? ""].filter(Boolean).join(" "))}" value="${escapeHtml(field.value ?? "")}" inputmode="numeric" autocomplete="off" spellcheck="false"`
+        + `<input type="text" class="${escapeHtml(["combobox-input", "date-field__input", field.inputClass ?? ""].filter(Boolean).join(" "))}" value="${escapeHtml(field.kind === "datetime" ? shown(field.value ?? "") : (field.value ?? ""))}" inputmode="numeric" autocomplete="off" spellcheck="false"`
         + ` placeholder="${escapeHtml(placeholderOf(field.kind))}" aria-haspopup="dialog" aria-expanded="false"${extra}>`
         + `<button type="button" class="combobox-toggle date-field__toggle" tabindex="-1" aria-label="${escapeHtml(toggleLabel(field.kind))}">`
-        + iconHtml(field.kind === "time" ? "time" : "date-picker") + "</button></div>";
+        + iconHtml(field.kind === "time" ? "time" : "date-picker") + "</button>"
+        + (posts ? `<input type="hidden" class="date-field__value" name="${escapeHtml(String(field.name))}" value="${escapeHtml(field.value ?? "")}">` : "")
+        + "</div>";
 }
 
 /** @param {DateFieldKind} kind */
@@ -250,8 +285,13 @@ export function settleDateField(field) {
     const {frame, input, kind} = field;
     const value = normalizeValue(kind, input.value, stepOf(frame));
     const message = validityMessage(kind, value, {min: frame.dataset.min, max: frame.dataset.max, required: input.required});
-    if (value !== null && value !== input.value) {
-        input.value = value;
+    const posted = frame.querySelector(".date-field__value");
+    if (posted instanceof HTMLInputElement && value !== null) {
+        posted.value = value;
+    }
+    const written = value === null ? null : shown(value);
+    if (written !== null && written !== input.value) {
+        input.value = written;
         announce(input);
     }
     input.setCustomValidity(message);
@@ -500,7 +540,7 @@ function choose(pick) {
     const time = pick.time ? pick.time + (seconds ? ":00" : "") : held.time
         ? `${pad(held.time.hour)}:${pad(held.time.minute)}` + (seconds ? `:${pad(held.time.second)}` : "")
         : (seconds ? "00:00:00" : "00:00");
-    field.input.value = field.kind === "date" ? date : field.kind === "time" ? time : `${date}T${time}`;
+    field.input.value = field.kind === "date" ? date : field.kind === "time" ? time : `${date} ${time}`;
     // A pick in a field of a date and a time keeps the picker open for its other half.
     const keepOpen = field.kind === "datetime" && pick.day !== undefined;
     settleDateField(field);

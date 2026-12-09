@@ -8,6 +8,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrPathContexts;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -50,6 +51,9 @@ final class SelectionTrashDialogTest extends TestCase
     /** @var list<int> The files the table's filters show. */
     private array $shown = [1, 2, 3, 4, 5, 6];
 
+    /** @var list<array{list<int>, list<string>}> The files and folders each question to the table's filters named. */
+    private array $asked = [];
+
     private const array TITLES = [
         7 => ['title' => 'Show', 'title_path' => '/media/Series/Show'],
         8 => ['title' => '', 'title_path' => '/media/Movies/Film'],
@@ -72,6 +76,27 @@ final class SelectionTrashDialogTest extends TestCase
         self::assertSame(SelectionHash::ofIds([1, 2, 3, 4]), $description['titles']['hash']);
         self::assertSame(0, $description['titles']['outside']);
         self::assertSame(['/media/Movies/Film', '/media/Series/Show'], $description['folders']['folders']);
+    }
+
+    /**
+     * The open asks the table's filters once about every file it lists: the selected file, the
+     * files of its folder for Folders mode, and the other files of its title for Titles mode.
+     * Each question read the filter again, three times for each open, which took about 1.9
+     * seconds a question on a large library with Also Show on.
+     */
+    public function testTheOpenAsksTheFiltersOnceAboutEveryFileItLists(): void
+    {
+        $this->shown = [1, 3];
+
+        $description = $this->describe([1]);
+
+        self::assertCount(1, $this->asked, 'The filters were asked more than once: ' . json_encode($this->asked));
+        self::assertSame([[1, 2, 3], ['/media/Series/Show']], $this->asked[0]);
+        self::assertSame(1, $description['files']['resolution']['shown']['count']);
+        self::assertSame(['/media/Series/Show'], $description['folders']['folders']);
+        self::assertSame(2, $description['folders']['resolution']['hidden']['count'] ?? null, 'E2 and its subtitle are hidden.');
+        $titleFiles = array_merge([], ...array_column($description['titles']['titles'][0]['groups'], 'files'));
+        self::assertSame(['E1.mkv' => false, 'E2.mkv' => true, 'E3.mkv' => false], array_column($titleFiles, 'hidden', 'name'));
     }
 
     public function testAFileNoTitleHoldsIsCountedOutsideAndKeepsFoldersOff(): void
@@ -257,7 +282,10 @@ final class SelectionTrashDialogTest extends TestCase
     private function dialog(): SelectionTrashDialog
     {
         $browser = $this->createStub(MediaTableService::class);
-        $browser->method('fetchSelectionIds')->willReturnCallback(fn(): Result => Result::successWithArray($this->shown));
+        $browser->method('fetchSelectionIds')->willReturnCallback(function (Request $request, array $fileIds, array $folders): Result {
+            $this->asked[] = [Cast::toPositiveIntList($fileIds), array_values(array_map(Cast::toString(...), $folders))];
+            return Result::successWithArray($this->shown);
+        });
         $scope = $this->createStub(MediaFileScopeRepository::class);
         $scope->method('streamLiveFilesByIds')->willReturnCallback(static function (array $ids, callable $onFile): bool {
             foreach ($ids as $id) {

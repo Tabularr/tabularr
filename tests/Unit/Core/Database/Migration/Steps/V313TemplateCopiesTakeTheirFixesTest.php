@@ -46,6 +46,7 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
     private const string TEMPLATES = __DIR__ . '/../../../../../../web/assets/templates/';
     private const string AT_V312 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v312.json';
     private const string AT_V313 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v313.json';
+    private const string AT_V314 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v314.json';
 
     /**
      * Movie Browser as V275 leaves the template of 2026-07-11: its Year and Codec columns named keys
@@ -272,7 +273,8 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
 
     /**
      * The template this version ships: the file, or its form at v313 that
-     * `tests/Fixtures/TemplateCopies/templates-at-v313.json` keeps, where a later version changed it.
+     * `tests/Fixtures/TemplateCopies/templates-at-v313.json` keeps, where a later version changed it,
+     * or else its form at v314 that `templates-at-v314.json` keeps, where step 315 changed it.
      *
      * @return array{name: string, description: string, config: array<array-key, mixed>}
      */
@@ -282,6 +284,11 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
         $atV313 = json_decode((string) file_get_contents(self::AT_V313), true, 512, JSON_THROW_ON_ERROR);
         if (isset($atV313[$id])) {
             return $atV313[$id];
+        }
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV314 */
+        $atV314 = json_decode((string) file_get_contents(self::AT_V314), true, 512, JSON_THROW_ON_ERROR);
+        if (isset($atV314[$id])) {
+            return $atV314[$id];
         }
 
         /** @var array{name: string, description: string, config: array<array-key, mixed>} */

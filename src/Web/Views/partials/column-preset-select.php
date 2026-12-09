@@ -71,6 +71,7 @@ $comboConfig = [
         'className'    => 'combobox--flat combobox--viewport-menu',
         'icon'         => Icon::BuilderColumns->classes(),
         'title'        => 'Columns',
+        'ariaLabel'    => 'Columns',
         'checkmark'    => true,
         'separators'   => [MediaTableMetadata::SIMPLE_COLUMN_PRESET_ID],
         'searchable'   => true,

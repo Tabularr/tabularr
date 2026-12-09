@@ -491,11 +491,20 @@ task, the cue list, and `app/subtitle-step-sync` all apply it.
 
 ### A change in parts
 
-`SubtitleSyncChange` is a list of `SubtitleSyncPart`s, each a first line, a last line, a factor,
-and an offset, and Basic Sync's offset and speed is the change of one part that covers every line.
-Lines are numbered from 1 in file order: each timing line of SRT or WebVTT, and each Dialogue or
-Comment event of ASS or SSA. `SubtitleSyncChange::inParts()` refuses parts that overlap, run out
-of order, or leave the offset and factor ranges above.
+`SubtitleSyncChange` is a list of `SubtitleSyncPart`s, each a list of its lines, a factor, and an
+offset, and Basic Sync's offset and speed is the change of one part that covers every line. Lines
+are numbered from 1 in file order: each timing line of SRT or WebVTT, and each Dialogue or Comment
+event of ASS or SSA. A part lists its lines rather than a first and a last, because an ASS file
+stored by style holds the lines of one stretch of the video scattered among the lines of others,
+and `SubtitleSyncPart::range()` makes the part of a run of lines. A part that runs through the end
+also covers every line after the last it lists, which is how a change of one part covers a file
+without knowing its length. The parts keep the order of the stretches of the video they move.
+`SubtitleSyncChange::inParts()` refuses a part that lists no line or lists its lines out of file
+order, a line in two parts, more than one part through the end or one through the end that
+another part's line comes after, and the offset and factor ranges above.
+
+- `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
+  moves alike, through `SpeechAlignment::change()`.
 
 - A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
   `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.

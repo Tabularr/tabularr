@@ -216,4 +216,14 @@ final class StylePresetSelectTest extends TestCase
 
         self::assertSame(['10' => 'Shows what the style preset is for.'], $descriptions);
     }
+
+    /**
+     * The box's text field is named Styles, as the Filters box is named Filters, because the field
+     * shows only the chosen preset's name and no label points at it, so a screen reader would read
+     * the name alone.
+     */
+    public function testTheBoxIsNamedForWhatItChooses(): void
+    {
+        $this->assertSame('Styles', $this->renderPartial()['config']['ariaLabel'] ?? null);
+    }
 }

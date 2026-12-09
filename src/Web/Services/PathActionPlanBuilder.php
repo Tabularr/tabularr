@@ -505,6 +505,30 @@ final class PathActionPlanBuilder
     }
 
     /**
+     * The folders a dialog asks the table's filters about with the selected files, so one answer
+     * holds every file Folders mode can take: the selected folders and the folders the selected
+     * files are in, without a folder above a title, which Folders mode never takes for a file.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     * @return Result<list<string>>
+     */
+    public function folderModeRootsToAskOf(array $fileIds, array $folderPaths): Result
+    {
+        $entries = $this->buildPlanEntries($fileIds);
+        if ($entries->isFailure()) {
+            return $entries;
+        }
+        $folderRoots = $this->minimalFolderRoots($folderPaths);
+        $parents = array_filter(
+            array_map(static fn(array $entry): string => PathNormalizer::normalize(dirname($entry['path'])), $this->entriesOutsideRoots($entries->getValue(), $folderRoots)),
+            fn(string $parent): bool => $this->titlePathResolver->isTitleOrBelowPath($parent),
+        );
+
+        return Result::successWithArray($this->minimalFolderRoots([...$folderRoots, ...$parents]));
+    }
+
+    /**
      * Folders mode's folders: the selected folders and the folders the selected files are in,
      * without any another one holds, and why Folders cannot run on them, or empty. A folder a
      * file is in must be a title folder or one inside it, because a folder above a title would

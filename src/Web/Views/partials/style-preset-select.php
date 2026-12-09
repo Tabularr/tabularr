@@ -72,6 +72,7 @@ $comboConfig = [
         'className'     => 'combobox--flat combobox--viewport-menu',
         'icon'          => Icon::BuilderStyle->classes(),
         'title'         => 'Styles',
+        'ariaLabel'     => 'Styles',
         'multiSelect'   => true,
         'checkmark'     => true,
         'closeOnSelect' => false,
