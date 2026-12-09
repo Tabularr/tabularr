@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeOrders;
 
-use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;

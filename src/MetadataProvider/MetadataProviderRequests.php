@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
-use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
