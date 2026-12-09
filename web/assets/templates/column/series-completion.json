@@ -62,8 +62,8 @@
     },
     {
       "key": "calc_title.completion_percent",
-      "label": "Title Complete",
-      "width": "120px",
+      "label": "Title Percent Complete",
+      "width": "170px",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
@@ -98,8 +98,8 @@
     },
     {
       "key": "calc_volume.completion_percent",
-      "label": "Season Complete",
-      "width": "140px",
+      "label": "Season Percent Complete",
+      "width": "190px",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
