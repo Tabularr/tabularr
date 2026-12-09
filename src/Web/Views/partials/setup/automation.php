@@ -7,6 +7,7 @@ use App\Core\Utils\ListWords;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
+use App\Web\Presenters\DateField;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
@@ -84,7 +85,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                             <label class="segmented-control__item" for="setup-library-scan-<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?></label>
                         <?php endforeach; ?>
                     </div>
-                    <input type="time" class="control setup-time" name="library_scan_time" value="<?= ViewEscape::escape($scan['time']) ?>" aria-label="Library Scan time"<?= $untimed($scan['value']) ? ' disabled' : '' ?> data-setup-scan-time>
+                    <?= DateField::html(DateField::TIME, $scan['time'], ['name' => 'library_scan_time', 'aria-label' => 'Library Scan time', 'disabled' => $untimed($scan['value']), 'data-setup-scan-time' => true], extra: 'setup-time') ?>
                 </div>
             </div>
             <div class="setup-row">

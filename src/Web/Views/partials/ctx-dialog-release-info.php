@@ -7,6 +7,7 @@ use App\Core\Utils\CountFormatter;
 use App\MediaManager\Models\MediaManagerQualityChoice;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
@@ -133,22 +134,29 @@ $noConnection = 'No usable Sonarr or Radarr connection matches these files.';
                             $inputId = 'er-field-' . $name;
                             ?>
                             <div class="field modal-form-row">
-                                <label for="<?= ViewEscape::escape($inputId) ?>" class="er-field-label"<?= $name === 'quality_name' && $qualityChoices !== [] ? ' data-tooltip="Source and resolution follow the selected quality."' : '' ?>><?= ViewEscape::escape($label) ?></label>
+                                <label for="<?= ViewEscape::escape($inputId . ($name === 'quality_name' && $qualityChoices !== [] ? '-input' : '')) ?>" class="er-field-label"<?= $name === 'quality_name' && $qualityChoices !== [] ? ' data-tooltip="Source and resolution follow the selected quality."' : '' ?>><?= ViewEscape::escape($label) ?></label>
                                 <div class="modal-form-control">
                                     <input type="hidden" name="changed[]" value="<?= ViewEscape::escape($name) ?>" <?= in_array($name, $dirtyFields, true) ? '' : 'disabled' ?>
                                            data-changed-for="<?= ViewEscape::escape($name) ?>">
                                     <?php if ($name === 'quality_name' && $qualityChoices !== []): ?>
-                                        <select id="<?= ViewEscape::escape($inputId) ?>" name="quality_name" class="control ctx-dialog-input" data-tooltip="Source and resolution follow the selected quality."
-                                                data-release-field="quality_name" data-mixed="<?= $mixed ? '1' : '0' ?>" data-original="<?= ViewEscape::escape($original) ?>">
-                                            <option value=""><?= $mixed ? 'Mixed' : 'Choose…' ?></option>
-                                            <?php if ($display !== '' && !isset($qualityChoices[$display])): ?>
-                                                <option value="<?= ViewEscape::escape($display) ?>" selected><?= ViewEscape::escape($display) ?></option>
-                                            <?php endif; ?>
-                                            <?php foreach ($qualityChoices as $key => $choice):
-                                                $local = $choice->releasePatch(); ?>
-                                                <option value="<?= ViewEscape::escape($key) ?>" data-source="<?= ViewEscape::escape($local['source'] ?? '') ?>" data-resolution="<?= ViewEscape::escape((string) ($local['resolution'] ?? '')) ?>" <?= $display === $key ? 'selected' : '' ?>><?= ViewEscape::escape($choice->label) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <?php
+                                        $qualityOptions = [['value' => '', 'label' => $mixed ? 'Mixed' : 'Choose…']];
+                                        if ($display !== '' && !isset($qualityChoices[$display])) {
+                                            $qualityOptions[] = ['value' => $display, 'label' => $display];
+                                        }
+                                        foreach ($qualityChoices as $key => $choice) {
+                                            $local = $choice->releasePatch();
+                                            $qualityOptions[] = ['value' => (string) $key, 'label' => $choice->label, 'source' => (string) ($local['source'] ?? ''), 'resolution' => (string) ($local['resolution'] ?? '')];
+                                        }
+                                        ?>
+                                        <?= ComboField::html($qualityOptions, $display, ['name' => 'quality_name', 'searchable' => true, 'searchAbove' => 10], [
+                                            'id' => $inputId,
+                                            'class' => 'ctx-dialog-input',
+                                            'data-tooltip' => 'Source and resolution follow the selected quality.',
+                                            'data-release-field' => 'quality_name',
+                                            'data-mixed' => $mixed ? '1' : '0',
+                                            'data-original' => $original,
+                                        ]) ?>
                                         <div class="er-derived" aria-live="polite" aria-label="Values from quality">
                                             <span class="er-derived-cue">From quality</span>
                                             <?php foreach (['source' => 'Source', 'resolution' => 'Resolution'] as $derivedName => $derivedLabel):

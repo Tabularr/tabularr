@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackCustomRuleFormMapper;
 
@@ -38,11 +39,13 @@ $textPlaceholders = ['title' => 'Title', 'title_template' => 'Title template', '
 <div class="shared-builder-row tpb-crule-row <?= ViewEscape::escape($rowState) ?>" role="group" aria-label="<?= ViewEscape::escape($actionLabel) ?>">
     <?php $ctlPart = $actionIndex === 0 ? 'remove' : ''; require __DIR__ . '/_custom-rule-ctl.php'; ?>
     <span class="tpb-crule-lead<?= $actionIndex === 0 ? '' : ' tpb-crule-lead--join' ?>"><?= $actionIndex === 0 ? 'THEN' : 'AND' ?></span>
-    <select id="<?= ViewEscape::escape("$actionKey-type") ?>" class="control control--sm tpb-crule-action" name="<?= ViewEscape::escape($actionBase) ?>[type]" aria-label="<?= ViewEscape::escape($actionLabel) ?>"<?= $structural("$actionKey-type") ?>>
-        <?php foreach (TrackCustomRuleFormMapper::actionTypesFor($actions, $actionIndex, $ruleTiming) as $typeValue): ?>
-            <option value="<?= ViewEscape::escape($typeValue) ?>"<?= $typeValue === $actionType ? ' selected' : '' ?>><?= ViewEscape::escape($actionLabels[$typeValue]) ?></option>
-        <?php endforeach; ?>
-    </select>
+    <?= ComboField::html(
+        array_map(static fn(string $typeValue): array => ['value' => $typeValue, 'label' => $actionLabels[$typeValue]], TrackCustomRuleFormMapper::actionTypesFor($actions, $actionIndex, $ruleTiming)),
+        $actionType,
+        ['name' => "{$actionBase}[type]", 'ariaLabel' => $actionLabel, 'className' => 'combobox--sm'],
+        ['id' => "$actionKey-type", 'class' => 'tpb-crule-action'],
+        $structural("$actionKey-type"),
+    ) ?>
     <span class="tpb-crule-values">
         <?php if ($actionType === 'language'): ?>
             <?php
@@ -52,15 +55,19 @@ $textPlaceholders = ['title' => 'Title', 'title_template' => 'Title template', '
             require __DIR__ . '/_language-select.php';
             ?>
         <?php elseif ($actionType === 'flag'): ?>
-            <select id="<?= ViewEscape::escape("$actionKey-flag") ?>" class="control control--sm" name="<?= ViewEscape::escape($actionBase) ?>[flag]" aria-label="<?= ViewEscape::escape("$actionLabel flag") ?>"<?= $structural("$actionKey-flag") ?>>
-                <?php foreach (TrackCustomRuleFormMapper::flagsFor($actions, $actionIndex, $ruleTiming) as $flagValue): ?>
-                    <option value="<?= ViewEscape::escape($flagValue) ?>"<?= $flagValue === $action['flag'] ? ' selected' : '' ?>><?= ViewEscape::escape($flagLabels[$flagValue]) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <select id="<?= ViewEscape::escape("$actionKey-state") ?>" class="control control--sm" name="<?= ViewEscape::escape($actionBase) ?>[state]" aria-label="<?= ViewEscape::escape("$actionLabel flag state") ?>">
-                <option value="on"<?= $action['state'] === 'on' ? ' selected' : '' ?>>On</option>
-                <option value="off"<?= $action['state'] === 'off' ? ' selected' : '' ?>>Off</option>
-            </select>
+            <?= ComboField::html(
+                array_map(static fn(string $flagValue): array => ['value' => $flagValue, 'label' => $flagLabels[$flagValue]], TrackCustomRuleFormMapper::flagsFor($actions, $actionIndex, $ruleTiming)),
+                $action['flag'],
+                ['name' => "{$actionBase}[flag]", 'ariaLabel' => "$actionLabel flag", 'className' => 'combobox--sm'],
+                ['id' => "$actionKey-flag", 'class' => 'tpb-crule-list'],
+                $structural("$actionKey-flag"),
+            ) ?>
+            <?= ComboField::html(
+                ComboField::options(['on' => 'On', 'off' => 'Off']),
+                $action['state'],
+                ['name' => "{$actionBase}[state]", 'ariaLabel' => "$actionLabel flag state", 'className' => 'combobox--sm'],
+                ['id' => "$actionKey-state", 'class' => 'tpb-crule-list'],
+            ) ?>
         <?php elseif ($actionType === 'replace'): ?>
             <input type="text" id="<?= ViewEscape::escape("$actionKey-pattern") ?>" name="<?= ViewEscape::escape($actionBase) ?>[pattern]" value="<?= ViewEscape::escape($action['pattern']) ?>"
                    placeholder="Pattern" aria-label="<?= ViewEscape::escape("$actionLabel pattern") ?>" autocomplete="off" spellcheck="false">

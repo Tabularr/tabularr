@@ -73,7 +73,7 @@ final class TaskOptionApplierTest extends TestCase
     /**
      * Every test above hands the applier a STUBBED RunOptions and asserts the calls it
      * makes. That pins the applier's own half of the contract and nothing else: a stub
-     * has no tiers, so it cannot answer the question CLAUDE.md actually states. "a tier
+     * has no tiers, so it cannot answer the question AGENTS.md actually states. "a tier
      * may only override the tiers below it". These three run the applier against the real
      * object, with tier 2 (`tasks.default_*`) already applied, and read the answer off the
      * getters a task would read.

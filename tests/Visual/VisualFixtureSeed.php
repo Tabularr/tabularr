@@ -511,7 +511,7 @@ final class VisualFixtureSeed
      *
      * Separate from {@see insertSql()} because it is a separate database file: the seeder has to
      * ATTACH it before running this, and a caller that has not cannot run it at all. Placement
-     * follows the rule in CLAUDE.md. Produced by the app at runtime and losable without losing
+     * follows the rule in AGENTS.md. Produced by the app at runtime and losable without losing
      * user data, so `job_files`, `job_logs` and `events` live here while `jobs` itself does not.
      */
     public static function runtimeInsertSql(): string

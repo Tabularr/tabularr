@@ -24,6 +24,7 @@ import {iconHtml} from "app/icons";
 import {openMenu} from "app/menu-controller";
 import {fixedOriginFor} from "app/popover-anchor";
 import {escapeHtml} from "app/core";
+import {dateFieldHtml, settleDateInput} from "app/date-field";
 
 /** Gap between the value and the popover, in px. */
 const GAP = 4;
@@ -32,7 +33,7 @@ const GAP = 4;
 const MARGIN = 8;
 
 /** What a keyboard can reach in the dialog, in document order. */
-const FOCUSABLE = "button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "button:not([disabled]):not([tabindex='-1']), input:not([disabled]):not([type='hidden']), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
 /**
  * Where a popover of `size` goes beside `anchor` inside `bounds`: under the anchor when it fits
@@ -130,7 +131,7 @@ export function bindDateValuePopover(container, host) {
     // to the calendar button. Shift+Tab inside the field moves between its parts as it always does.
     popover.innerHTML = `<span class="condition-date-popover__start" tabindex="0" data-role="date-popover-start"></span>
         <div class="condition-datetime-tools" data-rule-id="">
-            <input class="condition-datetime-input" type="datetime-local" step="1" data-role="datetime-input" aria-label="Date and Time">
+            ${dateFieldHtml({kind: "datetime", step: 1, small: true, className: "condition-datetime-field", ariaLabel: "Date and Time", attributes: {"data-role": "datetime-input"}})}
             <button class="condition-datetime-btn" type="button" data-date-source="now">Now</button>
             <button class="condition-datetime-btn" type="button" data-date-source="today">Today</button>
             <button class="condition-datetime-btn" type="button" data-date-source="picked">Add</button>
@@ -205,6 +206,7 @@ export function bindDateValuePopover(container, host) {
 
     /** Adds the date the field holds when it was never added. */
     const keepPending = () => {
+        settleDateInput(input);
         if (ruleId !== "" && input.value !== "" && input.value !== added && !Number.isNaN(new Date(input.value).getTime())) {
             added = input.value;
             hostOf(cell())?.apply(ruleId, "picked");
@@ -373,6 +375,7 @@ export function bindDateValuePopover(container, host) {
         const controls = [...popover.querySelectorAll(FOCUSABLE)];
         if (event.key === "Enter" && event.target === input) {
             event.preventDefault();
+            settleDateInput(input);
             hostOf(cell())?.apply(ruleId, "picked");
             added = input.value;
             return;

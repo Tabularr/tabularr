@@ -10,7 +10,6 @@
 import {requestJson} from "app/json-request";
 import {decorateFieldOption, ensureGroupFieldPopulation, refreshMarkersWhenIdle} from "app/field-population";
 import {hintValues} from "app/condition-values";
-import {escapeHtml} from "app/core";
 import {conditionValueLabel, TASK_RESULT_SOURCE} from "app/task-result-conditions";
 
 export const FILTER_OPERATOR_LABELS = {
@@ -382,33 +381,6 @@ export function applyOperatorChange(rule, operator) {
 /** @param {*} rule @param {string} connector */
 export function applyConnectorChange(rule, connector) {
     rule.connector = connector === "or" ? "or" : "and";
-}
-
-/** @param {Array<*>} catalog @param {string} selectedSource @returns {string} */
-export function renderSourceOptions(catalog, selectedSource) {
-    const empty = `<option value="" ${selectedSource ? "" : "selected"}></option>`;
-    return empty + catalog.map((group) =>
-        `<option value="${escapeHtml(group.group)}" ${group.group === selectedSource ? "selected" : ""}>${escapeHtml(group.label)}</option>`,
-    ).join("");
-}
-
-/** @param {Array<*>} catalog @param {string} source @param {string} selectedField @returns {string} */
-export function renderFieldOptions(catalog, source, selectedField) {
-    const group = getGroup(catalog, source);
-    if (!group) {
-        return "<option value=\"\" selected></option>";
-    }
-    const empty = `<option value="" ${selectedField ? "" : "selected"}></option>`;
-    return empty + group.fields.map((field) =>
-        `<option value="${escapeHtml(field.field)}" ${field.field === selectedField ? "selected" : ""}>${escapeHtml(field.label)}</option>`,
-    ).join("");
-}
-
-/** @param {Array<*>} catalog @param {string} source @param {string} field @param {string} selectedOperator @returns {string} */
-export function renderOperatorOptions(catalog, source, field, selectedOperator) {
-    return buildOperatorOptions(catalog, source, field).map((option) =>
-        `<option value="${escapeHtml(option.value)}" ${option.value === selectedOperator ? "selected" : ""}>${escapeHtml(option.label)}</option>`,
-    ).join("");
 }
 
 /**

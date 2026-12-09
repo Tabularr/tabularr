@@ -8,6 +8,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpTip;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\DateField;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
@@ -50,9 +51,7 @@ $taskKeyRoles = $taskKeyRoles ?? null;
                 <p class="modal-description">Writes every title and file of your libraries with each title's TMDB, TVDB, IMDb, and MusicBrainz IDs, so you can add them to Radarr, Sonarr, and Lidarr again after losing the files.</p>
                 <div class="field">
                     <label for="library-list-export-date">Date</label>
-                    <input type="date" id="library-list-export-date" name="date" class="control"
-                           value="<?= ViewEscape::escape($today) ?>" max="<?= ViewEscape::escape($today) ?>"
-                           <?= $earliest !== '' ? 'min="' . ViewEscape::escape($earliest) . '"' : '' ?> required>
+                    <?= DateField::html(DateField::DATE, $today, ['id' => 'library-list-export-date', 'name' => 'date', 'required' => true], min: $earliest, max: $today) ?>
                     <span class="field-help">
                         <?php if ($earliest !== ''): ?>
                             The earliest date is <?= ViewEscape::escape($earliest) ?>, when this database first scanned the library. It knows nothing removed before then.

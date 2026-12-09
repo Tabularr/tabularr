@@ -1,6 +1,7 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {changedFields, closeTitleEditDialog, initTitleEditModal, openTitleEditDialog, resultLines} from "app/title-edit-modal";
 import {holdCommitUntilChanged} from "app/dialog-commit";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 
 const refreshDetail = vi.fn();
 
@@ -16,6 +17,19 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
+
+/**
+ * A choice as the view draws it, a combobox host.
+ *
+ * @param {string} key @param {string} value @param {Array<[string, string]>} options @param {boolean} [locked]
+ */
+function choice(key, value, options, locked = false) {
+    const config = JSON.stringify({value, changeEvent: true, disabled: locked, options: options.map(([optionValue, label]) => ({value: optionValue, label}))});
+    return `<div id="title-edit-field-${key}" data-title-edit-field="${key}" data-title-edit-kind="choice" data-initial="${value}" data-combo='${config}'></div>`;
+}
+
+/** The value a choice's combobox shows. @param {string} key */
+const choiceValue = (key) => getComboboxFromElement(field(key))?.getValue();
 
 /** The dialog as partials/title-edit-dialog.php renders it, trimmed to its hooks. */
 function dialogHtml({tags = '<span class="badge badge--sm" data-title-edit-tag="3">anime</span>', readOnly = false} = {}) {
@@ -33,21 +47,15 @@ function dialogHtml({tags = '<span class="badge badge--sm" data-title-edit-tag="
                         <div class="inline-status" data-title-edit-error="monitored"></div>
                     </div>
                     <div data-title-edit-row="qualityProfileId">
-                        <select class="control" data-title-edit-field="qualityProfileId" data-title-edit-kind="choice" data-initial="2">
-                            <option value="1">Any</option><option value="2" selected>HD-1080p</option><option value="5">Anime</option>
-                        </select>
+                        ${choice("qualityProfileId", "2", [["1", "Any"], ["2", "HD-1080p"], ["5", "Anime"]])}
                         <div class="inline-status" data-title-edit-error="qualityProfileId"></div>
                     </div>
                     <div data-title-edit-row="seriesType">
-                        <select class="control" data-title-edit-field="seriesType" data-title-edit-kind="choice" data-initial="standard">
-                            <option value="standard" selected>Standard</option><option value="anime">Anime</option>
-                        </select>
+                        ${choice("seriesType", "standard", [["standard", "Standard"], ["anime", "Anime"]])}
                         <div class="inline-status" data-title-edit-error="seriesType"></div>
                     </div>
                     <div data-title-edit-row="seasonType">
-                        <select class="control" data-title-edit-field="seasonType" data-title-edit-kind="choice" data-initial="official" disabled>
-                            <option value="official" selected>Aired Order</option><option value="dvd">DVD Order</option>
-                        </select>
+                        ${choice("seasonType", "official", [["official", "Aired Order"], ["dvd", "DVD Order"]], true)}
                     </div>
                     <div data-title-edit-row="path"><button type="button" class="btn" data-title-edit-move${refused}>Move title</button></div>
                     <div data-title-edit-row="tags">
@@ -73,6 +81,8 @@ function openDialog(options = {}) {
     const ajax = vi.fn((_method, _url, request) => {
         request.target.outerHTML = dialogHtml(options).replace(/<button type="button" id="opener">Title actions<\/button>$/, "");
         const mount = document.getElementById("title-tag-dialog-mount");
+        // The page builds the comboboxes a swap brings at afterSwap.
+        initComboboxAuto();
         mount.dispatchEvent(new CustomEvent("htmx:afterSwap", {bubbles: true}));
         return Promise.resolve();
     });
@@ -88,10 +98,12 @@ function openDialog(options = {}) {
 function edit(control, value) {
     if (typeof value === "boolean") {
         control.checked = value;
-    } else {
-        control.value = value;
+        control.dispatchEvent(new Event("change", {bubbles: true}));
+        return;
     }
-    control.dispatchEvent(new Event("change", {bubbles: true}));
+    // A pick in the choice's own list, as a click on its option makes it.
+    getComboboxFromElement(control).open();
+    control.querySelector(`.combobox-option[data-value="${value}"]`).click();
 }
 
 /** Answers the form's Save as htmx would, with the `titleEditSaved` trigger or a refusal. */
@@ -152,7 +164,7 @@ describe("the Edit title dialog", () => {
 
     it("never posts a locked field", () => {
         const {dialog} = openDialog();
-        field("seasonType").value = "dvd";
+        getComboboxFromElement(field("seasonType")).setValue("dvd", true);
 
         expect(changedFields(dialog)).toEqual({});
     });
@@ -201,7 +213,7 @@ describe("the Edit title dialog", () => {
             "Sonarr Main kept Quality Profile as HD-1080p.",
             "Sonarr Main added the tag anime-series. Rule Anime titles adds it to titles it matches.",
         ]);
-        expect(field("qualityProfileId").value).toBe("2");
+        expect(choiceValue("qualityProfileId")).toBe("2");
         expect(field("seriesType").dataset.initial).toBe("anime");
         expect(changes()).toBe("");
         expect(save().disabled).toBe(true);
@@ -223,13 +235,26 @@ describe("the Edit title dialog", () => {
 
         expect(field("monitored").checked).toBe(false);
         expect(field("monitored").dataset.initial).toBe("0");
-        expect(field("qualityProfileId").value).toBe("1");
+        expect(choiceValue("qualityProfileId")).toBe("1");
         expect(field("qualityProfileId").dataset.initial).toBe("1");
-        expect(field("seasonType").value).toBe("dvd");
+        expect(choiceValue("seasonType")).toBe("dvd");
         expect(changes()).toBe("");
     });
 
-    it("keeps a select's value when the app holds one it does not offer", () => {
+    it("focuses the first choice's field when no toggle leads", () => {
+        document.body.innerHTML = '<div id="title-tag-dialog-mount"></div><button type="button" id="opener">Title actions</button>';
+        vi.stubGlobal("htmx", {ajax: vi.fn((_method, _url, request) => {
+            request.target.outerHTML = dialogHtml().replace(/<div data-title-edit-row="monitored">[\s\S]*?<\/div>\s*<\/div>/, "").replace(/<button type="button" id="opener">Title actions<\/button>$/, "");
+            initComboboxAuto();
+            document.getElementById("title-tag-dialog-mount").dispatchEvent(new CustomEvent("htmx:afterSwap", {bubbles: true}));
+            return Promise.resolve();
+        })});
+        openTitleEditDialog("42", 1, vi.fn());
+
+        expect(document.activeElement).toBe(field("qualityProfileId").querySelector(".combobox-input"));
+    });
+
+    it("keeps a choice's value when the app holds one it does not offer", () => {
         const {form} = openDialog();
         edit(field("seriesType"), "anime");
 
@@ -240,7 +265,7 @@ describe("the Edit title dialog", () => {
             values: {qualityProfileId: "99", seriesType: "anime"},
         })});
 
-        expect(field("qualityProfileId").value).toBe("2");
+        expect(choiceValue("qualityProfileId")).toBe("2");
         expect(changes()).toBe("");
     });
 
@@ -281,7 +306,7 @@ describe("the Edit title dialog", () => {
 
         expect(document.querySelector('[data-title-edit-error="qualityProfileId"]').textContent).toBe("Quality Profile does not exist");
         expect(document.querySelector("[data-title-edit-status]").textContent).toBe("Series is being refreshed.");
-        expect(field("qualityProfileId").value).toBe("5");
+        expect(choiceValue("qualityProfileId")).toBe("5");
         expect(JSON.parse(changes())).toEqual({qualityProfileId: "5"});
         expect(refreshDetail).not.toHaveBeenCalled();
     });

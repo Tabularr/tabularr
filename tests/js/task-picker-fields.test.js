@@ -239,13 +239,16 @@ describe('a task whose options a connected app has something to say about', () =
 });
 
 describe('date fields', () => {
-    it('renders a date picker with its bounds and reads its value as YYYY-MM-DD', () => {
+    it("renders Tabularr's own date field with its bounds, not the browser's picker, and reads its value as YYYY-MM-DD", () => {
         const host = render({options_schema: [{key: 'as_of', type: 'date', label: 'Date', min: '2020-01-01', max: '"x'}]}, {as_of: '2026-10-25'});
         const input = /** @type {HTMLInputElement} */ (host.querySelector('[data-option-key="as_of"]'));
+        const field = /** @type {HTMLElement} */ (input.closest('[data-date-field]'));
 
-        expect(input.type).toBe('date');
-        expect(input.getAttribute('min')).toBe('2020-01-01');
-        expect(input.getAttribute('max')).toBe('"x');
+        expect(input.type).toBe('text');
+        expect(field.dataset.dateField).toBe('date');
+        expect(field.dataset.min).toBe('2020-01-01');
+        expect(field.dataset.max).toBe('"x');
+        expect(host.querySelector('input[type="date"]')).toBeNull();
         expect(readFieldValue(input)).toBe('2026-10-25');
         expect(host.querySelector('label')?.htmlFor).toBe(input.id);
     });

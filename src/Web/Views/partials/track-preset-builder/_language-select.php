@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-use App\Web\Presenters\ViewEscape;
+use App\Web\Presenters\ComboField;
 
 /**
  * The one language a mode such as A Language reads.
@@ -13,14 +13,18 @@ use App\Web\Presenters\ViewEscape;
  */
 
 $selectId = 'tpb-' . rtrim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($selectName)), '-');
+// A code the list does not name stays chosen, under its code.
+$languageOptions = [['value' => '', 'label' => 'Choose…']];
+if ($selectValue !== '' && !isset($languageNames[$selectValue])) {
+    $languageOptions[] = ['value' => $selectValue, 'label' => $selectValue];
+}
+foreach ($languageNames as $optionCode => $optionName) {
+    $languageOptions[] = ['value' => (string) $optionCode, 'label' => $optionName];
+}
 ?>
-<select id="<?= ViewEscape::escape($selectId) ?>" class="control control--sm tpb-language-select" name="<?= ViewEscape::escape($selectName) ?>"
-        aria-label="<?= ViewEscape::escape($selectLabel) ?>">
-    <option value="">Choose…</option>
-    <?php if ($selectValue !== '' && !isset($languageNames[$selectValue])): ?>
-        <option value="<?= ViewEscape::escape($selectValue) ?>" selected><?= ViewEscape::escape($selectValue) ?></option>
-    <?php endif; ?>
-    <?php foreach ($languageNames as $optionCode => $optionName): ?>
-        <option value="<?= ViewEscape::escape($optionCode) ?>"<?= $optionCode === $selectValue ? ' selected' : '' ?>><?= ViewEscape::textName($optionName) ?></option>
-    <?php endforeach; ?>
-</select>
+<?= ComboField::html(
+    $languageOptions,
+    $selectValue,
+    ['name' => $selectName, 'ariaLabel' => $selectLabel, 'className' => 'combobox--sm', 'searchable' => true, 'searchPlaceholder' => 'Search languages'],
+    ['id' => $selectId, 'class' => 'tpb-language-select'],
+) ?>

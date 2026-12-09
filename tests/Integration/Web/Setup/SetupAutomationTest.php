@@ -285,7 +285,8 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         self::assertStringContainsString('name="library_scan" value="keep" checked data-setup-untimed>', $page);
         self::assertStringContainsString('name="library_scan" value="daily">', $page);
-        self::assertStringContainsString('name="library_scan_time" value="00:30" aria-label="Library Scan time" disabled data-setup-scan-time>', $page);
+        self::assertMatchesRegularExpression('#<div class="combobox date-field setup-time" data-date-field="time"><input type="text" class="combobox-input date-field__input" value="00:30"[^>]* name="library_scan_time" aria-label="Library Scan time" disabled data-setup-scan-time>#', $page, "The time is Tabularr's own field, not the browser's picker.");
+        self::assertStringNotContainsString('type="time"', $page);
         self::assertTrue($this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => 'soon', 'update_check' => '1'])->isFailure());
         self::assertSame('hours', $this->schedule(SetupSchedules::LIBRARY_SCAN)['unit']);
     }

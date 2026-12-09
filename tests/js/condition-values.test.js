@@ -5,6 +5,7 @@
 import {afterEach, beforeEach, describe, it, expect, vi} from "vitest";
 import {
     createConditionValues,
+    dateTimePickerHtml,
     formatDateTimeDisplay as fbFormatDateTimeDisplay,
     formatDateTimeLocal as fbFormatDateTimeLocal,
     hintValues as fbHintValues,
@@ -404,6 +405,28 @@ describe('fbHintValues()', () => {
     it('returns date hints for release_date keys', () => {
         const hints = fbHintValues({ key: 'movie.release_date' });
         expect(hints).toContain('2025-01-10');
+    });
+});
+
+// dateTimePickerHtml
+
+describe('dateTimePickerHtml()', () => {
+    it("draws Tabularr's own date and time field with seconds, not the browser's picker", () => {
+        const host = document.createElement('div');
+        host.innerHTML = dateTimePickerHtml({id: 'r1'}, {type: 'unix_timestamp'});
+        const input = /** @type {HTMLInputElement} */ (host.querySelector("[data-role='datetime-input']"));
+        const field = /** @type {HTMLElement} */ (input.closest('[data-date-field]'));
+
+        expect(input.type).toBe('text');
+        expect(input.dataset.ruleId).toBe('r1');
+        expect(input.getAttribute('aria-label')).toBe('Date and Time');
+        expect(field.dataset.dateField).toBe('datetime');
+        expect(field.dataset.step).toBe('1');
+        expect(host.querySelector('input[type="datetime-local"]')).toBeNull();
+    });
+
+    it('draws nothing for a field that holds no date', () => {
+        expect(dateTimePickerHtml({id: 'r1'}, {type: 'string'})).toBe('');
     });
 });
 

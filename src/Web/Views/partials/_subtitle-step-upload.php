@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpTip;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\HelpTipCallout;
@@ -25,6 +27,26 @@ use App\Web\Presenters\ViewEscape;
 $controls = $panel['controls'];
 $focus = $panel['focus'];
 $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Skip'];
+$types = ['full' => 'Full', 'forced' => 'Forced', 'sdh' => 'SDH'];
+$languageOptions = [];
+foreach ($panel['languages'] as $language) {
+    $languageOptions[] = ['value' => $language['code'], 'label' => $language['name']];
+}
+// A list for every selected row, whose hidden input's change `subtitles.step-combo` reads. Rows
+// that differ show Mixed, which cannot be picked.
+$stepList = static function (string $field, array $options, string $label, bool $searchable = false) use ($controls): string {
+    $value = $controls[$field === 'on_conflict' ? 'conflict' : $field] ?? '';
+    if ($value === 'mixed') {
+        array_unshift($options, ['value' => 'mixed', 'label' => 'Mixed', 'disabled' => true]);
+    }
+
+    return ComboField::html(
+        array_map(Cast::toStringKeyedArray(...), array_values($options)),
+        $value,
+        ['name' => 'upload_' . $field, 'ariaLabel' => $label, 'className' => 'combobox--sm', 'searchable' => $searchable, 'searchPlaceholder' => 'Search languages'],
+        ['class' => 'sm-fld-select', 'data-field' => $field, 'data-action-change' => 'subtitles.step-combo'],
+    );
+};
 ?>
 <div class="sm-act-head">
     <h3><?= Icon::SubtitleReceived->html() ?> Upload Files</h3>
@@ -33,36 +55,19 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
 <?php if ($panel['rows'] !== []): ?>
 <div class="sm-opts sm-upload-opts" data-step-controls>
     <span class="sm-applies" data-step-applies><?= ViewEscape::escape($panel['applies']) ?></span>
-    <label class="sm-fld">
+    <div class="sm-fld">
         <span class="sm-lab">Language</span>
-        <select class="control control--sm sm-fld-select" data-field="language" data-action-change="subtitles.step-select">
-            <?php if ($controls['language'] === 'mixed'): ?><option value="mixed" selected disabled>Mixed</option><?php endif; ?>
-            <option value=""<?= $controls['language'] === '' ? ' selected' : '' ?>>Choose…</option>
-            <?php foreach ($panel['languages'] as $language): ?>
-                <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $controls['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::textName($language['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label class="sm-fld">
+        <?= $stepList('language', [['value' => '', 'label' => 'Choose…'], ...$languageOptions], 'Language', true) ?>
+    </div>
+    <div class="sm-fld">
         <span class="sm-lab">Type</span>
-        <select class="control control--sm sm-fld-select" data-field="type" data-action-change="subtitles.step-select">
-            <?php if ($controls['type'] === 'mixed'): ?><option value="mixed" selected disabled>Mixed</option><?php endif; ?>
-            <?php foreach (['full' => 'Full', 'forced' => 'Forced', 'sdh' => 'SDH'] as $value => $label): ?>
-                <option value="<?= ViewEscape::escape($value) ?>"<?= $controls['type'] === $value ? ' selected' : '' ?>><?= ViewEscape::escape($label) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
+        <?= $stepList('type', ComboField::options($types), 'Type') ?>
+    </div>
     <?php if ($panel['hasTaken']): ?>
-        <label class="sm-fld">
+        <div class="sm-fld">
             <span class="sm-lab">Taken Name</span>
-            <select class="control control--sm sm-fld-select" data-field="on_conflict" data-action-change="subtitles.step-select">
-                <?php if ($controls['conflict'] === 'mixed'): ?><option value="mixed" selected disabled>Mixed</option><?php endif; ?>
-                <?php if ($controls['conflict'] === ''): ?><option value="" selected disabled>Decide…</option><?php endif; ?>
-                <?php foreach ($conflicts as $value => $label): ?>
-                    <option value="<?= ViewEscape::escape($value) ?>"<?= $controls['conflict'] === $value ? ' selected' : '' ?>><?= ViewEscape::escape($label) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </label>
+            <?= $stepList('on_conflict', [...($controls['conflict'] === '' ? [['value' => '', 'label' => 'Decide…', 'disabled' => true]] : []), ...ComboField::options($conflicts)], 'Taken Name') ?>
+        </div>
     <?php endif; ?>
     <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::SubtitlesUploadSelect)): ?>
         <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, extra: 'sm-upload-hint', tip: HelpTip::SubtitlesUploadSelect) ?><span>Ctrl-click or Shift-click selects several rows.</span><?= Callout::close() ?>
@@ -104,17 +109,18 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
                             ]) ?></div>
                         <?php endif; ?>
                     </td>
-                    <td><select class="control control--sm sm-upload-row-select" aria-label="Language for <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.upload-row-select" data-field="language">
-                        <option value=""<?= $row['language'] === '' ? ' selected' : '' ?>>Choose…</option>
-                        <?php foreach ($panel['languages'] as $language): ?>
-                            <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $row['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::textName($language['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select></td>
-                    <td><select class="control control--sm sm-upload-row-select" aria-label="Type for <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.upload-row-select" data-field="type">
-                        <?php foreach (['full' => 'Full', 'forced' => 'Forced', 'sdh' => 'SDH'] as $value => $label): ?>
-                            <option value="<?= ViewEscape::escape($value) ?>"<?= $row['type'] === $value ? ' selected' : '' ?>><?= ViewEscape::escape($label) ?></option>
-                        <?php endforeach; ?>
-                    </select></td>
+                    <td><?= ComboField::html(
+                        [['value' => '', 'label' => 'Choose…'], ...$languageOptions],
+                        $row['language'],
+                        ['ariaLabel' => 'Language for ' . $row['name'], 'className' => 'combobox--sm', 'changeEvent' => true, 'searchable' => true, 'searchPlaceholder' => 'Search languages'],
+                        ['class' => 'sm-upload-row-select', 'data-action-change' => 'subtitles.upload-row-select', 'data-field' => 'language'],
+                    ) ?></td>
+                    <td><?= ComboField::html(
+                        ComboField::options($types),
+                        $row['type'],
+                        ['ariaLabel' => 'Type for ' . $row['name'], 'className' => 'combobox--sm', 'changeEvent' => true],
+                        ['class' => 'sm-upload-row-select', 'data-action-change' => 'subtitles.upload-row-select', 'data-field' => 'type'],
+                    ) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

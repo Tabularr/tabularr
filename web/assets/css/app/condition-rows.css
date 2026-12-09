@@ -191,17 +191,10 @@
     flex-wrap: wrap;
 }
 
-.condition-datetime-input {
-    min-width: 190px;
-    max-width: 240px;
-    height: var(--ctl-height-sm);
-    padding: 0 var(--space-3);
-    font-size: var(--text-caption);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-elevated);
-    color: var(--text-emphasis);
-    box-sizing: border-box;
+/* The helper's date and time field, Tabularr's own, wide enough for a date and a time with seconds. */
+.condition-datetime-field {
+    flex: none;
+    width: 220px;
 }
 
 .condition-datetime-btn {

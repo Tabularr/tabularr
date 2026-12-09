@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * `*RuleTest` pins its message and its fixtures, and `docs/CODING_STANDARDS.md`'s
  * index lists it. The index is where anyone looks to find out what is enforced.
  *
- * `CLAUDE.md` states the count too, in the paragraph that sends a reader to that index,
+ * `AGENTS.md` states the count too, in the paragraph that sends a reader to that index,
  * and it was not one of the four. It said 48 while the directory held 49, which is the
  * drift this class exists to stop, one file over.
  *
@@ -34,7 +34,7 @@ final class PhpstanRuleInventoryTest extends TestCase
     private const string RULE_TESTS_DIR = __DIR__ . '/../PHPStan';
     private const string NEON = __DIR__ . '/../../../phpstan.neon';
     private const string STANDARDS = __DIR__ . '/../../../docs/CODING_STANDARDS.md';
-    private const string CLAUDE_MD = __DIR__ . '/../../../CLAUDE.md';
+    private const string AGENTS_MD = __DIR__ . '/../../../AGENTS.md';
 
     /** Not rules. The helpers the rules share. */
     private const array HELPERS = ['EntryPointScope', 'SourceTree'];
@@ -152,21 +152,21 @@ final class PhpstanRuleInventoryTest extends TestCase
     }
 
     /**
-     * `CLAUDE.md` states the same count, in the paragraph that sends a reader to the index.
+     * `AGENTS.md` states the same count, in the paragraph that sends a reader to the index.
      *
      * It is the first thing anybody reads in this repository, so a wrong number there is
      * read more often than the right one in the document it points at. It said 48 while the
      * directory held 49.
      */
-    public function testTheCountInClaudeMdMatchesTheDirectory(): void
+    public function testTheCountInAgentsMdMatchesTheDirectory(): void
     {
-        $matched = preg_match('/(\d+) custom PHPStan rules/', self::read(self::CLAUDE_MD), $match);
+        $matched = preg_match('/(\d+) custom PHPStan rules/', self::read(self::AGENTS_MD), $match);
 
-        self::assertSame(1, $matched, 'CLAUDE.md no longer states a custom PHPStan rule count.');
+        self::assertSame(1, $matched, 'AGENTS.md no longer states a custom PHPStan rule count.');
         self::assertSame(
             count(self::ruleProvider()),
             (int) ($match[1] ?? 0),
-            'the rule count in CLAUDE.md disagrees with tests/PHPStan/Rules/.',
+            'the rule count in AGENTS.md disagrees with tests/PHPStan/Rules/.',
         );
     }
 

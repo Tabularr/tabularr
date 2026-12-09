@@ -128,6 +128,21 @@ describe("a date rule's value", () => {
         expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:00:00"]);
     });
 
+    it("takes the date in Tabularr's own field, and adds a typed date and time on Enter with its seconds", () => {
+        text().focus();
+        const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));
+
+        expect(input.type).toBe("text");
+        expect(/** @type {HTMLElement} */ (input.closest("[data-date-field]")).dataset.dateField).toBe("datetime");
+        expect(popover().querySelector("input[type='datetime-local']")).toBeNull();
+
+        input.focus();
+        input.value = "2021-06-01 8:05";
+        input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+
+        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:05:00"]);
+    });
+
     it("closes on Escape without adding the picked date, and returns focus to the value", () => {
         text().focus();
         const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));

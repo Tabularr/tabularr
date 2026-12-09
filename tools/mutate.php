@@ -211,7 +211,7 @@ function mutate_main(array $argv): int
     //   printer partway through a couple of thousand mutants, a bare "Allowed memory
     //   size exhausted" with a parser stack trace and no hint that it is Infection's own
     //   limit. It has no --memory-limit flag of its own, so it has to come from here.
-    //   Same reason CLAUDE.md tells you to give PHPStan --memory-limit=2G.
+    //   Same reason AGENTS.md tells you to give PHPStan --memory-limit=2G.
     //
     // 4G, not the 1G that was here, because the parser is no longer the only thing that
     //   runs out. `src/Web/Repositories` (5,143 mutants) completed its whole run and then died

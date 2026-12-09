@@ -159,6 +159,21 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
+     * The New Order list is a combobox, which opens on the series' order and, while Tabularr knows
+     * no order of the series, on Choose… ahead of the orders, as the select it replaces did.
+     */
+    public function testTheNewOrderListOpensOnTheOrderOrOnChoose(): void
+    {
+        self::assertSame([['value' => 'order:tvdbDvd', 'label' => 'TheTVDB (DVD)'], ['value' => 'library', 'label' => 'Library Default']], $this->preview([])->comboOptions());
+        self::assertSame('order:tvdbDvd', $this->preview([])->comboValue());
+
+        $unknown = new OrderPreview(1, 'Some Show', [self::show('900', '1', 'tvdbDvd')], null, '', null);
+        self::assertSame(['', 'order:tvdbDvd', 'library'], array_column($unknown->comboOptions(), 'value'));
+        self::assertSame('Choose…', $unknown->comboOptions()[0]['label']);
+        self::assertSame('', $unknown->comboValue());
+    }
+
+    /**
      * Jellyfin and Emby list their Aired order under the empty ID, which on Plex means Library
      * Default, and they have no library order. So Closest Order on Aired selects Aired, the one
      * choice of the menu with that ID, and the menu offers no Library Default.
@@ -218,6 +233,26 @@ final class OrderPreviewTest extends TestCase
         self::assertFalse($emby('Absolute', [self::planned('1', 'A', 'A', 'B')])->absoluteMovesMarks(), 'Files of one season keep their numbers.');
         self::assertFalse($emby('', $seasons)->absoluteMovesMarks(), 'Aired is not Absolute.');
         self::assertFalse($emby('Absolute', $seasons, 'Jellyfin')->absoluteMovesMarks(), 'Jellyfin keeps a mark on the file.');
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 2: where Jellyfin matched several folders to one show, its series
+     * item counts the episodes of every folder, so the strip over the list counts the episodes the
+     * dialog read of the series' own files, as the list does. A Plex series counts only its own
+     * episodes, so it keeps the server's figure, and a series the dialog has read no plan for keeps
+     * it too.
+     */
+    public function testAFoldedJellyfinSeriesCountsTheEpisodesTheDialogRead(): void
+    {
+        $folded = new ServerShow('s1', 's1', '007: Road to a Million', 2023, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 38, numbersByFile: true);
+        $own = [self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'B', 'B'), self::planned('3', 'C', 'C', 'C')];
+        $jellyfin = new OrderPreview(1, '007: Road to a Million', [$folded], '', '', new EpisodeOrderPlan(1, [$folded], '', ['s1' => $own]), server: 'Jellyfin');
+
+        self::assertSame(3, $jellyfin->episodeCount($folded), 'The strip counts the series\' own files, not the 38 of every folder.');
+        self::assertSame(38, (new OrderPreview(1, '007: Road to a Million', [$folded], null, '', null, server: 'Jellyfin'))->episodeCount($folded), 'With no list read, the server\'s figure stands.');
+
+        $plex = self::show('900', '1');
+        self::assertSame(3, $this->preview([self::planned('1', 'A', 'A', 'B')])->episodeCount($plex), 'A Plex series counts its own episodes, as the server does.');
     }
 
     /** @param list<PlannedEpisode> $episodes */

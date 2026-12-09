@@ -21,6 +21,7 @@ use App\Web\Help\HelpSubject;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -143,12 +144,13 @@ $commit = match ($mode) {
                 <?php endif; ?>
                 <?php if (count($connections) > 1): ?>
                     <div class="field"<?= $several ? ' data-set-order-on="choose"' : '' ?>>
-                        <label for="set-episode-order-connection">Media Server</label>
-                        <select class="control control--fit" id="set-episode-order-connection" data-action-change="set-episode-order.connection">
-                            <?php foreach ($connections as $choice): ?>
-                                <option value="<?= ViewEscape::escape($choice->id) ?>"<?= $choice->id === $connection?->id ? ' selected' : '' ?>><?= ViewEscape::textName($choice->name) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="set-episode-order-connection-input">Media Server</label>
+                        <?= ComboField::html(
+                            array_map(static fn($choice): array => ['value' => $choice->id, 'label' => $choice->name], $connections),
+                            $connection->id ?? '',
+                            ['className' => 'combobox--fit', 'changeEvent' => true],
+                            ['id' => 'set-episode-order-connection', 'data-action-change' => 'set-episode-order.connection'],
+                        ) ?>
                     </div>
                 <?php endif; ?>
                 <?php if ($several): ?>

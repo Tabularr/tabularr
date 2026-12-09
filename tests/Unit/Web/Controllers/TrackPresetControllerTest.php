@@ -58,6 +58,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * The Tracks Preset Builder's endpoints. A preset id that belongs to another task type is a
@@ -221,6 +222,18 @@ final class TrackPresetControllerTest extends TestCase
         return $options;
     }
 
+    /**
+     * The value a list posting `$name` starts on, with its label.
+     *
+     * @return array{mixed, ?string}
+     */
+    private static function picked(string $html, string $name): array
+    {
+        $host = ComboHosts::named($html, $name);
+
+        return [$host['value'] ?? null, ComboHosts::pickedLabel($host)];
+    }
+
     private function assertError(Response $response, int $status): void
     {
         self::assertSame($status, $response->getStatusCode());
@@ -350,9 +363,12 @@ final class TrackPresetControllerTest extends TestCase
 
         $html = $this->renderingController()->builder(new Request('GET', '/b', ['file_ids' => '11,12,x,11']))->getBody();
 
-        self::assertMatchesRegularExpression('/<select id="tpb-sample-file"[^>]*name="_sample_file_id" form="track-preset-form"/', $html);
-        self::assertStringContainsString('<option value="11" selected>a.mkv</option>', $html);
-        self::assertStringContainsString('<option value="12">b.mkv</option>', $html);
+        $files = ComboHosts::withId($html, 'tpb-sample-file');
+        self::assertSame('_sample_file_id', $files['name'] ?? null);
+        self::assertSame('track-preset-form', $files['form'] ?? null, 'The list posts with the form it stands outside.');
+        self::assertSame(['11' => 'a.mkv', '12' => 'b.mkv'], ComboHosts::labels($files));
+        self::assertSame('11', $files['value'] ?? null);
+        self::assertStringNotContainsString('<select', $html);
         self::assertStringContainsString('2 files in Edit Tracks', $html);
         self::assertStringContainsString('Nothing changes yet. The&nbsp;tracks below stay as they are.', $html);
         self::assertStringContainsString('English 5.1', $html);
@@ -394,7 +410,7 @@ final class TrackPresetControllerTest extends TestCase
         self::assertStringContainsString('name="text[keep][mode]" value="only" checked', $html, 'A setting the parser would refuse comes back as it stood.');
         self::assertStringContainsString('name="text[names][mode]" value="template" checked', $html);
         self::assertStringContainsString(self::RULE_ID, $html, 'A rule keeps its id, because it is the same preset.');
-        self::assertStringContainsString('<option value="11" selected>a.mkv</option>', $html);
+        self::assertSame('11', ComboHosts::withId($html, 'tpb-sample-file')['value'] ?? null);
     }
 
     public function testReopenOfADeletedPresetOpensItAsANewOne(): void
@@ -603,7 +619,7 @@ final class TrackPresetControllerTest extends TestCase
             '_target' => 'text.order.rules',
         ]))->getBody();
 
-        self::assertStringContainsString('name="text[order][rules][1][by]"', $html);
+        ComboHosts::named($html, 'text[order][rules][1][by]');
         self::assertSame(['tl', 'en'], $this->listOptions($html, 'tpb-text-order-rules-1-values')['values'] ?? null);
     }
 
@@ -906,11 +922,11 @@ final class TrackPresetControllerTest extends TestCase
 
         self::assertStringContainsString('name="custom_rules[0][id]" value="' . self::RULE_ID . '"', $html);
         self::assertMatchesRegularExpression('/id="tpb-rule-0-enabled" class="shared-builder-enabled-check" name="custom_rules\[0\]\[enabled\]" value="1" aria-label="Rule 1 is on" hx-trigger/', $html);
-        self::assertStringContainsString('<option value="audio" selected>Audio</option>', $html);
-        self::assertStringContainsString('<option value="format" selected>Format</option>', $html);
+        self::assertSame(['audio', 'Audio'], self::picked($html, 'custom_rules[0][conditions][0][source]'));
+        self::assertSame(['format', 'Format'], self::picked($html, 'custom_rules[0][conditions][0][field]'));
         self::assertStringContainsString('name="custom_rules[0][conditions][0][value]"', $html);
         self::assertStringContainsString('value="TrueHD"', $html);
-        self::assertStringContainsString('<option value="remove" selected>Remove the Track</option>', $html);
+        self::assertSame(['remove', 'Remove the Track'], self::picked($html, 'custom_rules[0][actions][0][type]'));
         self::assertStringContainsString('shared-builder-row tpb-crule-row is-disabled', $html);
         self::assertStringNotContainsString('No custom rules.', $html);
     }
@@ -944,12 +960,12 @@ final class TrackPresetControllerTest extends TestCase
             ]],
         ]))->getBody();
 
-        self::assertStringContainsString('<option value="file_original_language" selected>Original Language</option>', $html);
-        self::assertStringContainsString('<option value="equals" selected>=</option>', $html);
-        self::assertStringNotContainsString('<option value="contains"', $html);
-        self::assertStringContainsString('<option value="ja" selected>Japanese</option>', $html);
-        self::assertStringContainsString('<option value="forced" selected>Forced</option>', $html);
-        self::assertStringContainsString('<option value="off" selected>Off</option>', $html);
+        self::assertSame(['file_original_language', 'Original Language'], self::picked($html, 'custom_rules[0][conditions][0][field]'));
+        self::assertSame(['equals', '='], self::picked($html, 'custom_rules[0][conditions][0][operator]'));
+        self::assertArrayNotHasKey('contains', ComboHosts::labels(ComboHosts::named($html, 'custom_rules[0][conditions][0][operator]')));
+        self::assertSame(['ja', 'Japanese'], self::picked($html, 'custom_rules[0][conditions][0][value]'));
+        self::assertSame(['forced', 'Forced'], self::picked($html, 'custom_rules[0][actions][0][flag]'));
+        self::assertSame(['off', 'Off'], self::picked($html, 'custom_rules[0][actions][0][state]'));
     }
 
     public function testFormKeepsARuleTheRowsCannotShow(): void

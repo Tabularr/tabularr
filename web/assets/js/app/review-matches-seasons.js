@@ -21,6 +21,7 @@
  */
 import {registerActions} from "app/actions";
 import {badgeHtml} from "app/badge";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {countNoun, formatCount} from "app/count-formatter";
 import {isolate} from "app/core";
 import {dismissToast, toast} from "app/toast";
@@ -137,9 +138,11 @@ export function forgetPair() {
  */
 function showPair(picker, pair) {
     const complete = isComplete(pair);
-    for (const select of picker.querySelectorAll("select[data-season-pick]")) {
-        if (select instanceof HTMLSelectElement) {
-            select.value = select.dataset.seasonPick === "target" ? pair.target : pair.base;
+    // The pickers are comboboxes, built here when the mount runs before the page builds them.
+    initComboboxAuto();
+    for (const host of picker.querySelectorAll("[data-season-pick]")) {
+        if (host instanceof HTMLElement) {
+            getComboboxFromElement(host)?.setValue(host.dataset.seasonPick === "target" ? pair.target : pair.base, true);
         }
     }
     for (const note of picker.querySelectorAll("[data-season-note]")) {
@@ -430,9 +433,10 @@ registerActions({
     "review-matches.season-pick": (select) => {
         const picker = select.closest("[data-season-picker]");
         const pair = {...currentPair()};
-        for (const each of picker?.querySelectorAll("select[data-season-pick]") ?? []) {
-            if (each instanceof HTMLSelectElement) {
-                pair[each.dataset.seasonPick === "target" ? "target" : "base"] = isPick(each.value) ? each.value : "";
+        for (const each of picker?.querySelectorAll("[data-season-pick]") ?? []) {
+            const value = each instanceof HTMLElement ? String(getComboboxFromElement(each)?.getValue() ?? "") : "";
+            if (each instanceof HTMLElement) {
+                pair[each.dataset.seasonPick === "target" ? "target" : "base"] = isPick(value) ? value : "";
             }
         }
         choosePair(pair);
