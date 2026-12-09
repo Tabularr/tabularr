@@ -371,6 +371,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Every list Tabularr shows is its own combo box, the same in every browser.** The lists
+  that the browser drew before now open as Tabularr's own menu, which follows the theme, opens
+  upward near the bottom of the window, and answers the arrow keys, typing, Enter, Escape, and
+  Tab as every other list does. A long list, such as a list of languages or of episodes, has a
+  search box at its top. This covers the Media Server list and the order lists of Set Episode
+  Order, the episode lists of Compare Episodes, the season picker of Title Matching, the lists
+  of Edit Title, Long Name Handling in Bulk Rename, Quality in Release Info, the local folder of
+  a path mapping, the lists of the Tracks Preset Builder, the lists of the Upload step and the
+  video list of a received subtitle in Edit Subtitles, and the Format of the MediaInfo, mkvmerge,
+  and FFprobe viewer. Each list posts the same value as before.
+- **UI — Every date and time field opens Tabularr's own calendar and list of times.** The Library
+  Scan time in Setup, the start date and time of a schedule, the dates of Export Library List,
+  the As-of Date of List Library File History, and the dates of a filter condition open a
+  calendar or a list of times that follows the theme and opens upward or to the side where the
+  window is short of room. A date can still be typed, a date outside the field's earliest or
+  latest day is marked as wrong, and each field posts the same format as before.
+- **UI — The local folder list of a path mapping says when it has nothing to suggest yet.** Until
+  the connection reports its folders, the open list says that Tabularr has no folder to suggest
+  and that the folder can be typed, rather than open as an empty strip.
+- **Docs — The coding standards and the style guide say that Tabularr draws its own menus.** They
+  name the combo box and the date field each list or picker uses, and give the reason: a menu the
+  browser draws ignores the theme, opens where the browser chooses, and differs between browsers.
 - **API — A trigger report that joins a waiting rescan says when that rescan starts.** When a
   report from Sonarr or Radarr names files missing from disk and joins a rescan already waiting,
   `startsInSeconds` is the seconds until the soonest of the named runs starts, from the joined
@@ -1837,6 +1859,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — The In Jellyfin and In Emby strip of Set Episode Order counts the series' own
+  episodes.** Where Jellyfin or Emby matched several folders to one show, the strip counted every
+  episode of that show on the server rather than the episodes the dialog read for the series.
+  It now counts the episodes the dialog read.
+- **UI — Set Episode Order keeps the focus on its Media Server list after a pick.** Choosing
+  another media server draws the dialog again for that server, and the focus now returns to the
+  Media Server list rather than to the dialog itself.
 - **UI — The Details tables of Title Matching keep their headings at the height of the text.**
   Opening Details on a Title Matching card showed the TMDB and TVDB marks in the table's heading
   row two pixels taller than the text, so that row stood taller than the others. The marks now
