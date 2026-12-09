@@ -33,6 +33,7 @@ use Closure;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Read Speech Profiles reads the asked videos one at a time, the latest ask first, keeps each
@@ -43,6 +44,8 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class ReadSpeechProfilesSystemTaskTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private SqliteConnection $db;
     private string $folder;
     private SettableMonotonicClock $clock;
@@ -64,8 +67,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL)');
         $this->db->exec('CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, original_language TEXT, original_language_code TEXT)');
         $this->db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, original_language TEXT)');
-        $this->folder = sys_get_temp_dir() . '/speech-profiles-' . bin2hex(random_bytes(4));
-        mkdir($this->folder);
+        $this->folder = $this->createTemporaryDirectory('speech-profiles');
         $this->clock = new SettableMonotonicClock();
         foreach ([1, 2, 3] as $id) {
             $this->video($id, [['codec_name' => 'eac3', 'channels' => 6, 'channel_layout' => '5.1(side)', 'tags' => ['language' => 'eng']]]);
@@ -75,8 +77,6 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
-        array_map(unlink(...), glob($this->folder . '/*') ?: []);
-        rmdir($this->folder);
     }
 
     /** The subtitle a person looked at last is read first, so it never waits behind a backlog. */

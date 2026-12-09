@@ -50,9 +50,11 @@ class SpeechProfileFileRead
             return $done->isFailure() ? $done : Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::GONE), '', LogLevel::Debug);
         }
         $path = $ask->filePath;
-        $php = WindowsLongPath::forPhp($path);
-        clearstatcache(true, $php);
-        if (!is_file($php) || filesize($php) !== $ask->fileSize || filemtime($php) !== $ask->fileMtime) {
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+        if (!is_file(WindowsLongPath::forPhp($path))
+            || filesize(WindowsLongPath::forPhp($path)) !== $ask->fileSize
+            || filemtime(WindowsLongPath::forPhp($path)) !== $ask->fileMtime
+        ) {
             return $this->refuse($ask, SpeechProfileRefusal::FileChanged);
         }
 
