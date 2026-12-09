@@ -24,13 +24,13 @@ help:
 
 ## Opened from New Subtitles
 
-*Review* on {page:NewSubtitles} opens the dialog on the subtitle with a strip at the bottom, in place of the *Close* button. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes one of the subtitle's alerts is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
+*Review* on {page:NewSubtitles} opens the dialog with a strip at the bottom, in place of the *Close* button. The subtitles *Review* named are selected, and no other subtitle of their videos, so a step acts on all of them, and the preview opens on the first of them. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes an alert of a selected subtitle is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
 
 ## Choose subtitles
 
 The list groups the subtitles under each video, with their *Name*, *Language*, *Flags*, *Format*, *Cues*, and *Status*. *Flags* shows whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in that order, as {page:NewSubtitles} does. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray. *Columns* picks what the list shows.
 
-Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. In a narrow window it becomes a strip that opens over the list.
+Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. *Follow video* keeps the cue that is playing in view, and scrolling the cue list yourself turns it off, so the list stays where you put it. Turning it on again jumps back to the cue that is playing. In a narrow window the panel becomes a strip that opens over the list.
 
 Dropping subtitle files on the dialog, or choosing *browse*, matches them to the video and runs {task:8dd9d4f9}.
 

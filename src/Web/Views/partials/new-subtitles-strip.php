@@ -50,8 +50,9 @@ use App\Web\Presenters\ViewEscape;
  * An alert that a step of Edit Subtitles fixes is a button that opens that step on the subtitle,
  * as the alert on the row does, and the strip names every such step in `data-alert-steps`, which
  * the dialog marks in its bar of steps each time the strip is drawn, so a person who came in
- * through Review sees which steps answer the subtitle's alerts, and the next subtitle of a walk
- * marks its own.
+ * through Review sees which steps answer the subtitle's alerts. A strip of a walk also names in
+ * `data-walk-alerts` the steps of every subtitle of the walk that waits, and the dialog marks the
+ * steps of each subtitle it has selected, because a step acts on all of them.
  *
  * A mark, an ignore, or a request answers with the strip again, which then says what was done,
  * and raises `new-subtitles-changed`, so the page's rows and the top bar count follow. The dialog
@@ -74,6 +75,7 @@ use App\Web\Presenters\ViewEscape;
  * @param string $request       What the row's newest request to the subtitle manager is doing or did, or empty.
  * @param string $refusal       Why Library Access turns both requests off, such as Read Only, or empty.
  * @param list<int> $walk       The rows of the dialog's walk, or none when Review did not open it.
+ * @param list<array{id: int, steps: array<string, list<string>>}> $walkAlerts For each row of the walk that waits, the steps that fix its alerts with the labels of the alerts each answers.
  * @param int    $left          How many rows of the walk still wait, this one with them.
  * @param int    $total         How many rows the walk holds.
  * @param int    $missing       How many subtitles of the selection the dialog could not show.
@@ -96,6 +98,7 @@ $offersResync = ($offersResync ?? false) === true;
 $request = is_string($request ?? null) ? $request : '';
 $refusal = is_string($refusal ?? null) ? $refusal : '';
 $walk = array_values(array_filter(is_array($walk ?? null) ? $walk : [], 'is_int'));
+$walkAlerts = array_values(array_filter(is_array($walkAlerts ?? null) ? $walkAlerts : [], 'is_array'));
 $left = is_int($left ?? null) ? $left : 1;
 $total = is_int($total ?? null) ? $total : 1;
 $missing = is_int($missing ?? null) ? max(0, $missing) : 0;
@@ -171,7 +174,7 @@ if ($waiting) {
         : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
 }
 ?>
-<div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>" data-alert-steps="<?= ViewEscape::escape(implode(' ', $steps)) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">
+<div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>" data-alert-steps="<?= ViewEscape::escape(implode(' ', $steps)) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '" data-walk-alerts="' . ViewEscape::jsonAttribute($walkAlerts) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">
     <?php if ($missingLine !== ''): ?>
         <?= Callout::html(ViewEscape::escape($missingLine), CalloutTone::Warning, Icon::StatusWarning, small: true, extra: 'ns-strip-callout') ?>
     <?php endif; ?>

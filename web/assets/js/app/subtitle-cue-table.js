@@ -131,8 +131,7 @@ export function activeCueRow(entries, timeMs) {
 }
 
 /**
- * Marks the playing row and, when following, scrolls it into the middle third of the table's
- * scroll area, without moving anything outside it.
+ * Marks the playing row and, when following, scrolls it into view as {@link revealRow} does.
  *
  * @param {HTMLElement} scroller the table's scroll container
  * @param {HTMLTableRowElement|null} previous the row marked before
@@ -148,11 +147,24 @@ export function markPlayingRow(scroller, previous, next, follow) {
         return;
     }
     next.classList.add("is-playing");
-    if (!follow || next.hidden) {
+    if (follow) {
+        revealRow(scroller, next);
+    }
+}
+
+/**
+ * Scrolls a shown row into the middle third of the table's scroll area when it is outside the
+ * area, without moving anything outside it, and leaves a row the area shows where it is.
+ *
+ * @param {HTMLElement} scroller the table's scroll container
+ * @param {HTMLTableRowElement} row
+ */
+export function revealRow(scroller, row) {
+    if (row.hidden) {
         return;
     }
-    const top = next.offsetTop;
-    const bottom = top + next.offsetHeight;
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
     if (top < scroller.scrollTop || bottom > scroller.scrollTop + scroller.clientHeight) {
         scroller.scrollTop = Math.max(0, top - Math.round(scroller.clientHeight / 3));
     }
