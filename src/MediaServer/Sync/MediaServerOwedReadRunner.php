@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Sync;
 
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\MediaServerService;
 
@@ -27,18 +29,21 @@ class MediaServerOwedReadRunner
     public function __construct(
         private readonly MediaServerOwedReads $owedReads,
         private readonly MediaServerSync $sync,
+        private readonly ConnectionRegistry $connectionRegistry,
     ) {}
 
     /**
      * Returns the number of title scopes read across the due connections.
      *
      * @param ChangedRows|null $changes Takes every row the reads changed.
+     * @param ConnectionsNotRead|null $notRead Takes each server that did not answer, or that the
+     *        connection monitor holds unavailable, and none of whose titles count as read.
      */
-    public function run(?ChangedRows $changes = null): int
+    public function run(?ChangedRows $changes = null, ?ConnectionsNotRead $notRead = null): int
     {
         $batch = $this->owedReads->due();
 
-        return $batch->rows === [] ? 0 : $this->read($batch, $changes);
+        return $batch->rows === [] ? 0 : $this->read($batch, $changes, $notRead);
     }
 
     /**
@@ -53,11 +58,11 @@ class MediaServerOwedReadRunner
     {
         $batch = $this->owedReads->due(libraryScans: true, timed: false);
 
-        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes);
+        return $batch->libraryRows === [] ? 0 : $this->read($batch, $changes, null);
     }
 
     /** Reads each connection's titles of the batch and settles the batch. */
-    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes): int
+    private function read(MediaServerOwedReadBatch $batch, ?ChangedRows $changes, ?ConnectionsNotRead $notRead): int
     {
         $titles = 0;
         $readKeys = [];
@@ -73,12 +78,21 @@ class MediaServerOwedReadRunner
                 pendingTitlePaths: $pathsByConnection,
                 sweepsAfterCountCheck: true,
             ));
-            foreach ($stats as $read) {
+            $unread = [];
+            foreach ($stats as $connectionId => $read) {
                 $changes?->absorb($read->changedRows());
+                $connection = $notRead === null ? null : $this->connectionRegistry->getConnection((string) $connectionId);
+                if ($notRead !== null && $connection !== null) {
+                    $before = $notRead->count();
+                    $read->noteNotRead($connection, $notRead);
+                    if ($notRead->count() > $before) {
+                        $unread[(string) $connectionId] = true;
+                    }
+                }
             }
             $readKeys = [...$readKeys, ...MediaServerOwedReads::readKeysOf($stats)];
-            foreach ($pathsByConnection as $paths) {
-                $titles += count($paths);
+            foreach ($pathsByConnection as $connectionId => $paths) {
+                $titles += isset($unread[$connectionId]) ? 0 : count($paths);
             }
         }
         $this->owedReads->settle($batch, $readKeys);

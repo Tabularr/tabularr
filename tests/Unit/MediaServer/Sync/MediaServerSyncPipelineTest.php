@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Sync;
 
+use Tests\Support\Connections\ConnectionReaches;
+use App\Config\Config;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
@@ -1130,6 +1135,24 @@ final class MediaServerSyncPipelineTest extends TestCase
     }
 
     /**
+     * A server the connection monitor holds unavailable is asked nothing, and its run counts as
+     * left out with the outage, so nothing is swept and the task can say since when and why.
+     */
+    public function testAServerHeldUnavailableIsAskedNothing(): void
+    {
+        $adapter = new FakeMediaServerSyncAdapter([$this->library('1', MediaKind::Movie)]);
+        $outage = new ConnectionOutage('2026-12-09 08:00:00', 'Nothing is accepting connections at plex.local:32400.');
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), ['plex_main' => $outage]);
+
+        $stats = $this->pipeline(reach: $reach)->syncAll($adapter, MediaServerService::from('plex'), new stdClass())['plex_main'];
+
+        self::assertSame([], $adapter->calls);
+        self::assertSame($outage, $stats->outage());
+        self::assertSame(1, $stats->getPagesFailed());
+        self::assertSame(0, $stats->getSwept());
+    }
+
+    /**
      * One server library spans a path that names the connection and one that names none.
      * The walk writes only the named path's file, and its sweep removes the row an earlier
      * run left under the other path, so unchecking a server clears it on the next full walk.
@@ -2101,7 +2124,7 @@ final class MediaServerSyncPipelineTest extends TestCase
      * @param list<array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}>|null $paths
      *        library path rows that replace the one `/media` row
      */
-    private function pipeline(?MetadataMergeService $merge = null, ?MediaServerUnmatchedSyncRepository $misses = null, array $servedBy = [1, 2], string $baseUrl = 'http://plex.local:32400', ?array $connections = null, ?MediaServerOwedReadRepository $owedReads = null, ?LoggerInterface $logger = null, ?array $paths = null, bool $realPause = false, ?\App\MediaServer\Repositories\MediaServerTargetRepository $targets = null): MediaServerSyncPipeline
+    private function pipeline(?MetadataMergeService $merge = null, ?MediaServerUnmatchedSyncRepository $misses = null, array $servedBy = [1, 2], string $baseUrl = 'http://plex.local:32400', ?array $connections = null, ?MediaServerOwedReadRepository $owedReads = null, ?LoggerInterface $logger = null, ?array $paths = null, bool $realPause = false, ?\App\MediaServer\Repositories\MediaServerTargetRepository $targets = null, ?ConnectionReach $reach = null): MediaServerSyncPipeline
     {
         $logger ??= self::createStub(LoggerInterface::class);
         $database = $this->mainDatabase();
@@ -2138,6 +2161,7 @@ final class MediaServerSyncPipelineTest extends TestCase
             self::createStub(\App\Library\Identity\MusicTagIdentityRefiner::class),
             new \App\MediaServer\Repositories\MediaServerTagRepository($database, $factory, $logger),
             $realPause ? new \App\MediaServer\MediaServerPause($connections, new ResultHandler($logger)) : self::createStub(\App\MediaServer\MediaServerPause::class),
+            $reach,
         );
     }
 

@@ -107,6 +107,12 @@ final class LibraryDefinitions
     {
         return [
             \App\Library\Cleanup\TrashLocations::class => autowire(),
+            // The reach is optional for the tests that build these without one, and PHP-DI
+            // skips an optional parameter, so it is named here.
+            \App\Library\TitleTags\Sync\TagSyncRunner::class => autowire()
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
+            \App\Library\TitleTags\Remote\TitleTagPushDrainer::class => autowire()
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             // Every move into the trash is recorded before it, in the main database.
             \App\Library\Files\TrashMoveRecords::class => get(\App\Library\Files\OwedTrashRecords::class),
             // Registered rather than autowired, because three of its collaborators are

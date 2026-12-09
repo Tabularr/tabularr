@@ -111,7 +111,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $listing = $this->listLibraries($run);
         $this->resultHandler->log($listing, __METHOD__);
         if ($listing->isFailure()) {
-            $run->stats->incrementPagesFailed();
+            $run->stats->failedRead($listing);
             return [];
         }
         $located = [];
@@ -154,7 +154,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                     );
                     $this->resultHandler->log($search, __METHOD__);
                     if ($search->isFailure()) {
-                        $run->stats->incrementPagesFailed();
+                        $run->stats->failedRead($search);
                         $failed = true;
                         continue;
                     }
@@ -176,7 +176,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                             $metadata = $this->plexApiClient->getMetadata($run->baseUrl, $run->token, Cast::toInt($id));
                             $this->resultHandler->log($metadata, __METHOD__);
                             if ($metadata->isFailure()) {
-                                $run->stats->incrementPagesFailed();
+                                $run->stats->failedRead($metadata);
                                 $failed = true;
                                 continue;
                             }
@@ -725,7 +725,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $batch = $this->plexApiClient->getMetadataBatch($run->baseUrl, $run->token, $chunk);
             $this->resultHandler->log($batch, __METHOD__);
             if ($batch->isFailure()) {
-                $run->stats->incrementPagesFailed();
+                $run->stats->failedRead($batch);
                 return false;
             }
             foreach ($batch->getValue() as $ratingKey => $item) {
@@ -895,7 +895,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $itemResult = $this->plexApiClient->getMetadata($run->baseUrl, $run->token, $ratingKey, false);
             $this->resultHandler->log($itemResult, __METHOD__);
             if ($itemResult->isFailure()) {
-                $stats->incrementPagesFailed();
+                $stats->failedRead($itemResult);
 
                 return $storedSectionId;
             }
@@ -918,7 +918,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $this->resultHandler->log($titleItemResult, __METHOD__);
         $titleItem = $titleItemResult->isSuccess() ? $titleItemResult->getValue() : null;
         if ($titleItemResult->isFailure()) {
-            $stats->incrementPagesFailed();
+            $stats->failedRead($titleItemResult);
         } elseif ($titleItem === null) {
             $stats->recordGoneTitle($mediaTitleId, (string) $ratingKey);
             return $storedSectionId;
@@ -951,7 +951,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $childrenResult = $this->plexApiClient->getChildren($run->baseUrl, $run->token, $ratingKey);
         $this->resultHandler->log($childrenResult, __METHOD__);
         if ($childrenResult->isFailure()) {
-            $stats->incrementPagesFailed();
+            $stats->failedRead($childrenResult);
         } else {
             foreach ($childrenResult->getValue() as $group) {
                 self::collectGroup($group, $groupsByKey);
@@ -1564,13 +1564,13 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $albums = $this->plexApiClient->getMetadataBatch($run->baseUrl, $run->token, array_keys($titleIdByAlbumKey));
         $this->resultHandler->log($albums, __METHOD__);
         if ($albums->isFailure()) {
-            $run->stats->incrementPagesFailed();
+            $run->stats->failedRead($albums);
             return;
         }
         $artists = $this->plexApiClient->getMetadataBatch($run->baseUrl, $run->token, array_values(array_unique(array_values($artistKeyByAlbumKey))));
         $this->resultHandler->log($artists, __METHOD__);
         if ($artists->isFailure()) {
-            $run->stats->incrementPagesFailed();
+            $run->stats->failedRead($artists);
             return;
         }
         $genresByArtistKey = [];

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\MediaServerSyncOption;
 use App\Core\Logging\LogCategory;
@@ -54,6 +56,8 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         private readonly TaskRegistry $taskRegistry,
         private readonly EpisodeMismatchNotifier $episodeMismatch,
         private readonly ChangedRowsAnnouncer $announcer,
+        private readonly ConnectionRegistry $connectionRegistry,
+        private readonly ConnectionReach $reach,
         private readonly ?TitleTagInboundSync $titleTagIntegrationSync = null,
     ) {}
 
@@ -133,6 +137,14 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         $files = 0;
         $unmatched = 0;
         $failedConnections = 0;
+        // The servers that did not answer, and those the connection monitor holds unavailable,
+        // which the message names together before anything else.
+        $notRead = $this->reach->notRead();
+        $partlyRead = 0;
+        $connections = [];
+        foreach ($this->connectionRegistry->getEnabledConnections($type) as $connection) {
+            $connections[$connection->id] = $connection;
+        }
         /** @var list<string> $paused why each paused connection was not read */
         $paused = [];
         /** @var array<int, true> $touchedTitleIds the run's tag-mapping scope; see below */
@@ -141,10 +153,15 @@ final class MediaServerSyncSystemTask implements ExecutableTask
             $titles += $stats->getTitles();
             $files += $stats->getFiles();
             $unmatched += $stats->getUnmatchedFiles();
+            $before = $notRead->count();
+            if (isset($connections[$connectionId])) {
+                $stats->noteNotRead($connections[$connectionId], $notRead);
+            }
             if ($stats->pausedBecause() !== '') {
                 $paused[] = $stats->pausedBecause();
             } elseif ($stats->getPagesFailed() > 0) {
                 $failedConnections++;
+                $partlyRead += $notRead->count() === $before ? 1 : 0;
             }
             foreach ($stats->getTouchedTitleIds() as $touchedTitleId) {
                 $touchedTitleIds[$touchedTitleId] = true;
@@ -176,8 +193,8 @@ final class MediaServerSyncSystemTask implements ExecutableTask
             CountFormatter::withNoun($titles, 'title', 'titles'),
             CountFormatter::withNoun($files, 'file', 'files'),
         );
-        if ($failedConnections > 0) {
-            $message .= sprintf(' %s could not be read completely.', CountFormatter::withNoun($failedConnections, 'server', 'servers'));
+        if ($partlyRead > 0) {
+            $message .= sprintf(' %s could not be read completely.', CountFormatter::withNoun($partlyRead, 'server', 'servers'));
         }
         if ($unmatched > 0) {
             $message .= sprintf(' %s could not be matched.', CountFormatter::withNoun($unmatched, 'file', 'files'));
@@ -202,6 +219,7 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         // no tag gateway has no tag sync connection, so nothing is queued for it.
         $this->tagSyncTrigger->afterAppSync([$type])
             ->log($this->resultHandler, __METHOD__);
+        $message = trim($notRead->sentences('its titles were not read', 'their titles were not read') . ' ' . $message);
         $this->logger->debug($message, LogCategory::forClass(self::class));
 
         return Result::successWithObject(

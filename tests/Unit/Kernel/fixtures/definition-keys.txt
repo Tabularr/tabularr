@@ -211,6 +211,7 @@ App\Library\Services\LiveFileRegistrar
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue
 App\Library\TitleTags\Remote\RemoteTagGatewayRegistry
+App\Library\TitleTags\Remote\TitleTagPushDrainer
 App\Library\TitleTags\Sync\RuleTagSendService
 App\Library\TitleTags\Sync\TagLinkService
 App\Library\TitleTags\Sync\TagNameResolver
@@ -221,6 +222,7 @@ App\Library\TitleTags\Sync\TagSyncEngine
 App\Library\TitleTags\Sync\TagSyncPlanner
 App\Library\TitleTags\Sync\TagSyncReapplyService
 App\Library\TitleTags\Sync\TagSyncRepository
+App\Library\TitleTags\Sync\TagSyncRunner
 App\Library\TitleTags\Sync\TagSyncScheduleStore
 App\Library\TitleTags\Sync\TagSyncSettingsRepository
 App\Library\TitleTags\Sync\TagSyncSettingsService
@@ -317,6 +319,7 @@ App\MediaServer\Plexmatch\PlexmatchReaders
 App\MediaServer\ProviderSetup\MediaServerProviderSetups
 App\MediaServer\SeriesWriters\SeriesWriters
 App\MediaServer\Sync\MediaServerAdapters
+App\MediaServer\Sync\MediaServerSyncPipeline
 App\MediaServer\Sync\MediaServerSync
 App\MediaServer\WatchHistory\MediaServerWatchHistories
 App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers
