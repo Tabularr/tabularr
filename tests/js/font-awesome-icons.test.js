@@ -96,7 +96,7 @@ describe("shared icon synonyms", () => {
         }
     });
 
-    it("sends the words from the owner's example to the icons that show them", () => {
+    it("sends block and film to the icons that show them", () => {
         expect(ICON_SEARCH_SYNONYMS.block.slice(0, 4)).toEqual(["cube", "square", "ban", "stop"]);
         expect(ICON_SEARCH_SYNONYMS.film.slice(0, 3)).toEqual(["movie", "video", "clapperboard"]);
     });

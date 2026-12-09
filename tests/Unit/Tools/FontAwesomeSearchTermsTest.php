@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tools;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 require_once __DIR__ . '/../../../tools/generate-font-awesome-solid-catalog.php';
 
@@ -16,20 +17,13 @@ require_once __DIR__ . '/../../../tools/generate-font-awesome-solid-catalog.php'
  */
 final class FontAwesomeSearchTermsTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $folder = '';
 
     protected function setUp(): void
     {
-        $this->folder = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'fa-terms-' . bin2hex(random_bytes(6));
-        mkdir($this->folder);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach (glob($this->folder . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
-            unlink($file);
-        }
-        rmdir($this->folder);
+        $this->folder = $this->createTemporaryDirectory('fa-terms');
     }
 
     public function testItKeepsTheFreeSolidIconsTermsLowercasedOnceEachAndKeyedByClass(): void
@@ -53,7 +47,7 @@ final class FontAwesomeSearchTermsTest extends TestCase
 
     public function testTheTermsFileItWritesReadsBackAsTheSameTerms(): void
     {
-        $terms = ['fa-0' => ['digit zero'], 'fa-masks-theater' => ['theatre', 'o’clock']];
+        $terms = ['fa-0' => ['digit zero'], 'fa-clock' => ['four o’clock', 'time']];
         $file = font_awesome_search_terms_file($terms);
 
         $decoded = json_decode($file, true, flags: JSON_THROW_ON_ERROR);

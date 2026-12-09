@@ -396,7 +396,7 @@ export const ICON_SEARCH_SYNONYMS = Object.freeze({
     school: ["graduation", "book", "pencil", "chalkboard"],
     science: ["flask", "atom", "microscope", "vial", "dna"],
     screen: ["monitor", "display", "desktop", "tv"],
-    search: ["magnifying", "find", "glass", "binoculars"],
+    search: ["magnifying", "glass", "binoculars", "lookup"],
     security: ["lock", "shield", "key", "fingerprint"],
     series: ["tv", "television", "show", "film", "list"],
     server: ["database", "network", "cloud", "computer"],

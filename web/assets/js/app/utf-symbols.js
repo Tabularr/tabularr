@@ -367,7 +367,7 @@ export const UTF_SYMBOLS = [
     {glyph: "⚲", name: "neuter", keywords: ["neuter", "gender", "symbol", "neutral", "genderless"]},
     {glyph: "⚤", name: "interlocked female and male sign", keywords: ["symbol", "sex", "gender", "male", "female", "couple"]},
     {glyph: "⌂", name: "house", keywords: ["house", "home", "building", "start"]},
-    {glyph: "⌕", name: "telephone recorder", keywords: ["telephone", "receiver", "phone", "search", "magnifier", "find"]},
+    {glyph: "⌕", name: "telephone recorder", keywords: ["telephone", "receiver", "phone", "search", "magnifier", "lookup"]},
     {glyph: "⌖", name: "position indicator", keywords: ["target", "point", "aim", "crosshair", "location", "position"]},
 
     // Country flags, which are pre-colored and ignore the style color.
