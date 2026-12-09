@@ -277,14 +277,39 @@ final class OrderPreviewTest extends TestCase
 
         self::assertTrue(self::shownNow($show, [$wrong])->showsOrderNow());
         self::assertSame(1, self::shownNow($show, [$wrong, $right])->shownWrongCount());
-        self::assertSame('Plex Main shows 1 file as the wrong episode.', self::shownNow($show, [$wrong, $right])->shownWrongSentence('Plex Main'));
-        self::assertSame('Plex Main shows 1 file as the wrong episode and 1 file as no episode.', self::shownNow($show, [$wrong, $right, $none])->shownWrongSentence('Plex Main'));
-        self::assertSame('Plex Main shows 1 file as no episode.', self::shownNow($show, [$right, $none])->shownWrongSentence('Plex Main'));
-        self::assertSame('Plex Main shows no file as the wrong episode.', self::shownNow($show, [$right])->shownWrongSentence('Plex Main'));
+        self::assertSame(2, self::shownNow($show, [$wrong, $right, $none])->shownWrongCount());
+        self::assertSame(0, self::shownNow($show, [$right])->shownWrongCount());
         $counts = self::shownNow($show, [$wrong, $right, $none])->filterCounts();
         self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Wrong Episodes filter counts the files shown wrong now.');
         self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbAiring', '', new EpisodeOrderPlan(7, [$show], 'tvdbAiring', ['900' => [$wrong]])))->showsOrderNow());
         self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', 'Gone.', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$wrong]])))->showsOrderNow(), 'A problem says why instead.');
+    }
+
+    /**
+     * 487-EPISODE-ORDER-DIALOG-AND-TEXT 1 (a): a series in two Plex libraries that hold the same
+     * two files counts each file once, by its path, as the Episode Matching card counts them, and
+     * a file only one library holds counts once too.
+     */
+    public function testAFileInTwoLibrariesIsCountedOnceByItsPath(): void
+    {
+        $first = self::show('900', '1', 'tvdbDvd');
+        $second = self::show('901', '2', 'tvdbDvd');
+        $file = static function (string $id, string $path, string $holds, string $now): PlannedEpisode {
+            $planned = self::planned($id, $holds, $now, $now);
+
+            return new PlannedEpisode(new ServerEpisode($id, 1, (int) $id, $planned->now->guid, $planned->now->title, $planned->now->date, $planned->now->ids, [$path]), $planned->held, $planned->then, [$id]);
+        };
+        $same = new OrderPreview(7, 'Some Show', [$first, $second], 'tvdbDvd', '', new EpisodeOrderPlan(7, [$first, $second], 'tvdbDvd', [
+            '900' => [$file('1', '/tv/Show/S01E01.mkv', 'A', 'B'), $file('2', '/tv/Show/S01E02.mkv', 'B', 'A'), $file('3', '/tv/Show/S01E03.mkv', 'C', 'C')],
+            '901' => [$file('11', '/tv/Show/S01E01.mkv', 'A', 'B'), $file('12', '/tv/Show/S01E02.mkv', 'B', 'A'), $file('13', '/tv/Show/S01E03.mkv', 'C', 'C')],
+        ]));
+        self::assertSame(2, $same->shownWrongCount(), 'The two libraries hold the same two wrong files.');
+
+        $apart = new OrderPreview(7, 'Some Show', [$first, $second], 'tvdbDvd', '', new EpisodeOrderPlan(7, [$first, $second], 'tvdbDvd', [
+            '900' => [$file('1', '/tv/Show/S01E01.mkv', 'A', 'B')],
+            '901' => [$file('11', '/kids/Show/S01E01.mkv', 'A', 'B')],
+        ]));
+        self::assertSame(2, $apart->shownWrongCount(), 'Each library holds a file of its own.');
     }
 
     /**

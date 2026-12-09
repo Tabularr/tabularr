@@ -15,8 +15,23 @@
     min-width: 0;
 }
 
-.so-new {
+.so-new,
+.so-server {
     width: 100%;
+}
+
+/* That no file on disk changes, beside Cancel and the button it is about. */
+.so-footnote {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The Tabularr task that fixes the files a server shows wrong, beside Shown as Wrong, whose run's
+   line takes the button's place. */
+.so-task {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-caption);
 }
 
 /* Each step of the dialog for several stacks its parts as the dialog's body does. */
@@ -323,10 +338,26 @@
     scrollbar-gutter: stable;
 }
 
+/* The head of the list covers the rows that scroll under it to its own bottom edge. A table whose
+   borders collapse paints each border with the table rather than with its cell, so the line under
+   the sticky head stayed where the table put it, and the text of a row scrolled under the head
+   showed between the head and the first row. The list keeps each border on its own cell instead. */
+.so-scroll .so-episodes {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
 .so-plan {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: var(--space-6);
+}
+
+/* A row of the strip under its cells, such as why nothing can be set on the media server chosen in
+   the Media Server menu above it. */
+.so-plan__row {
+    grid-column: 1 / -1;
+    min-width: 0;
 }
 
 .so-plan__cell {
@@ -385,6 +416,21 @@
     .so-plan__series,
     .so-plan__new {
         grid-column: span 2;
+    }
+
+    .so-plan__row {
+        padding: var(--space-6) var(--space-4) 0;
+    }
+
+    /* With the Media Server menu first, the strip holds its four settings in four columns of one
+       width, which no longer stand over the list's columns. */
+    .so-plan--server {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .so-plan--server > .so-plan__series,
+    .so-plan--server > .so-plan__new {
+        grid-column: auto;
     }
 
     .so-episodes {

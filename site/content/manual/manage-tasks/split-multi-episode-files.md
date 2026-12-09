@@ -30,7 +30,7 @@ The task cuts the file where one episode ends and the next begins, which is usua
 
 <!-- task:summary 0dd0c39e -->
 
-1. It finds out which episodes the file holds from what the library scan recorded, which includes the episodes Sonarr matched. When the scan recorded none, such as for a file a run names before any scan has read it, it reads them from the file name. It leaves alone a file with fewer than two episodes, one whose episodes belong to no season, and one whose name has no episode number to build the parts' names from. With *Split Only Multi-Episode Filenames* on, which it is by default, it also leaves alone a file whose name names one episode, as [Multi-episode names it reads](#multi-episode-names-it-reads) describes. When the database does not answer while it reads what the scan recorded, the file fails with that reason and nothing is cut, rather than being split by part of its episodes.
+1. It finds out which episodes the file holds from what the library scan recorded, which includes the episodes Sonarr matched. When the scan recorded none, such as for a file a run names before any scan has read it, it reads them from the file name. It leaves alone a file with fewer than two episodes, one whose episodes belong to no season, and one whose name has no episode number to build the parts' names from. With *Split Only Multi-Episode Filenames* on, which it is by default, it also leaves alone a file whose name names one episode, as [Multi-episode file names it reads](#multi-episode-file-names-it-reads) describes. When the database does not answer while it reads what the scan recorded, the file fails with that reason and nothing is cut, rather than being split by part of its episodes.
 2. Before it cuts anything, it checks that the trash can take the original. If not, the file fails with "The trash is unavailable for the original file", with the reason on the next line.
 3. It reads the runtime from the file's media information, or reads the file itself when no scan has.
 4. It works out where each cut should be. With two episodes that is half the runtime, with three a third and two thirds, and so on, each moved later by *Expected Intro Length*, because the next episode often opens with credits.
@@ -51,7 +51,7 @@ The task monitor shows a held split as "Split into 2 parts, waiting in *Staged F
 
 A dry run stops before the cut. It still searches for black screens, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentence that says why an unsure cut or a cut at the exact share is where it is below it, or skips the file as a run would when nothing confirms a cut and *Allow Unconfirmed Cuts* is off. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
 
-### Multi-episode names it reads
+### Multi-episode file names it reads
 
 A file's episodes come from the library, and the library learns them two ways:
 
@@ -119,7 +119,7 @@ The task reads only video files, and it cuts the subtitle files of each video it
 
 ### Split Only Multi-Episode Filenames
 
-It is on by default. A file is split only when its name names two or more episodes, in a form [Multi-episode names it reads](#multi-episode-names-it-reads) lists, so a run over a whole library touches only the files that say they hold several episodes. Turn it off to split a file whose name names one episode, such as `S01E01`, when Sonarr has matched it to two or more episodes.
+It is on by default. A file is split only when its file name names two or more episodes, in a form [Multi-episode file names it reads](#multi-episode-file-names-it-reads) lists, so a run over a whole library touches only the files that say they hold several episodes. Turn it off to split a file whose name names one episode, such as `S01E01`, when Sonarr has matched it to two or more episodes.
 
 ### Expected Intro Length
 

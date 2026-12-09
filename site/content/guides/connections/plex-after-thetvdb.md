@@ -127,7 +127,7 @@ This suits a show whose numbers are the same on both sites, or whose files you n
 1. Edit the show, choose *Advanced*, and set Episode ordering to "The Movie Database (Aired)". For a whole library, set it in *Edit Library* instead.
 2. For one show, wait a few seconds, because Plex refreshes the show by itself.
 3. For a library, choose *Refresh All Metadata* from the library's menu. A changed library default does nothing until then, and a scan does not do it.
-4. Compare the episode names with your files.
+4. Compare the episode titles with your files.
 
 Plex's scheduled task Refresh Metadata Periodically, on the *Scheduled Tasks* page of the server's settings, does not change the order for you. Plex's log says that it refreshes only the seasons that hold an episode released in the past week, so a show with no new episode keeps its old order. A refresh of one season keeps the old order as well, and only a refresh of the whole show changes it. So after you change the library's default, a show stays in the old order until you refresh the show or the whole library.
 

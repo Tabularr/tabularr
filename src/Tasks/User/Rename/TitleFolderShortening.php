@@ -378,12 +378,12 @@ class TitleFolderShortening
             return null;
         }
         if ($servers === []) {
-            $reason = 'its name holds no ID, so a media server could match the shorter name to another work';
+            $reason = 'its folder name holds no ID, so a media server could match the shorter folder name to another work';
             $servers = [['name' => '', 'tags' => ['{tvdb-', '{tmdb-', '{imdb-']]];
         } else {
             $names = array_column($servers, 'name');
             $reason = sprintf(
-                'its name holds no ID that %s %s, so %s could match the shorter name to another work',
+                'its folder name holds no ID that %s %s, so %s could match the shorter folder name to another work',
                 ListWords::bounded($names),
                 count($names) === 1 ? 'reads' : 'read',
                 match (count($names)) {

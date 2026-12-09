@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Connections\Registry\Connection;
 use App\Core\Utils\DateFormatter;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -43,7 +44,7 @@ final class HelpQuestionLinksTest extends TestCase
     {
         $shows = [self::show('100', 'Series'), self::show('200', 'Series 4K')];
         $html = $this->render('partials/set-episode-order/series.php', [
-            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null, best: 'TMDB DVD Order'),
+            'preview'    => new OrderPreview(7, 'Show', $shows, 'tmdbDvd', '', new EpisodeOrderPlan(7, $shows, 'tmdbDvd', []), best: 'TMDB DVD Order'),
             'mode'       => SetEpisodeOrderController::SET,
             'connection' => 'plex_main',
             'allowed'    => true,
@@ -57,7 +58,7 @@ final class HelpQuestionLinksTest extends TestCase
     {
         $shows = [self::show('100', 'Series'), self::show('200', 'Series 4K'), self::show('300', 'Series Kids')];
         $html = $this->render('partials/set-episode-order/series.php', [
-            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null),
+            'preview'    => new OrderPreview(7, 'Show', $shows, 'tmdbDvd', '', new EpisodeOrderPlan(7, $shows, 'tmdbDvd', [])),
             'mode'       => SetEpisodeOrderController::SET,
             'connection' => 'plex_main',
             'allowed'    => true,
