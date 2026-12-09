@@ -9,6 +9,7 @@
 
 import {toast} from "app/toast";
 import {escapeHtml} from "app/core";
+import {dateFieldHtml, settleDateInput} from "app/date-field";
 import {createTokenField, unmatchedNameMessage} from "app/token-field";
 import {prefetchValueCatalogs, valueNamed} from "app/value-catalogs";
 import {EPISODE_ORDINAL_FIELD} from "app/episode-ordinal";
@@ -143,7 +144,7 @@ export function dateTimePickerHtml(rule, meta) {
     }
     const id = escapeHtml(rule.id);
     return `<div class="condition-datetime-tools" data-rule-id="${id}">
-        <input class="condition-datetime-input" type="datetime-local" step="1" data-role="datetime-input" data-rule-id="${id}">
+        ${dateFieldHtml({kind: "datetime", step: 1, small: true, className: "condition-datetime-field", ariaLabel: "Date and Time", attributes: {"data-role": "datetime-input", "data-rule-id": String(rule.id)}})}
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-now" data-rule-id="${id}">Now</button>
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-today" data-rule-id="${id}">Today</button>
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-picked" data-rule-id="${id}">Add</button>
@@ -403,6 +404,7 @@ export function createConditionValues(host) {
         if (!(input instanceof HTMLInputElement)) {
             return;
         }
+        settleDateInput(input);
         if (source === "now") {
             input.value = formatDateTimeLocal(new Date());
         } else if (source === "today") {

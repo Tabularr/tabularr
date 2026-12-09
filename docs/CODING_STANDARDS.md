@@ -34,7 +34,7 @@ Read this header, then the sections the table below names for what your change t
 | A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
-| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
+| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
 | A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
 | A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
@@ -87,6 +87,7 @@ These rules hold for every change.
 - [Frontend: HTMX and Mercure first](#frontend-htmx-and-mercure-first)
   - [JavaScript structure (when you must write JS)](#javascript-structure-when-you-must-write-js)
   - [The browser floor](#the-browser-floor)
+- [Tabularr draws its own menus](#tabularr-draws-its-own-menus)
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
@@ -1030,6 +1031,37 @@ A module imports data from another module, never a JSON file `with {type: "json"
 attributes need Firefox 138 and Safari 17.2. `app/css-named-colors` exports its palette as a
 JSON object, which `CssNamedColor` reads on the server.
 Enforced: `ImportMapCoversEveryModuleTest`.
+
+---
+
+## Tabularr draws its own menus
+
+Every menu and picker a person opens is one Tabularr draws. A view, a presenter, or a script
+never renders a `<select>`, a `<datalist>`, or an `<input>` of type `date`, `time`,
+`datetime-local`, `month`, `week`, or `color`, and a script never creates one with
+`createElement()` or turns an input into one by its `type`. The browser or the operating system
+draws the menu or the picker of each, so it does not match the app, it looks different in each
+browser and in the desktop app, where the operating system draws it, and it cannot be styled or
+placed, so it opens over the control it belongs to or off the edge of a dialog.
+
+- A list a person picks from is the combo box. A view draws it with `ComboField::html()`, whose
+  host `initComboboxAuto()` builds, and a script with `createComboBox()` from `app/combobox`. A
+  combo box with a `name` posts its value through a hidden input of that name, as the select did,
+  and its `form` option names a form it stands outside of. One with no name and `changeEvent`
+  fires `change` on its host, so a `data-action-change` there answers a pick. A list that can be
+  long, such as languages, files, or episodes, takes the search box with `searchable`.
+- Suggestions under a text field are a combo box with `allowFreeText`, never a `<datalist>`.
+- A date or a time is the date field. A view draws it with `DateField::html()`, and a script with
+  `dateFieldHtml()` from `app/date-field`. Its text box posts the value a native field posts, its
+  button opens Tabularr's calendar or list of times, and its frame carries the limits, `data-min`,
+  `data-max`, and `data-step`, which a typed value is checked against.
+- Code reads a combo box's value with `getComboboxFromElement(host).getValue()` and answers a pick
+  with its `subscribe()` or the `change` its hidden input fires, never with a select's `options`.
+
+The [Combobox](STYLE_GUIDELINES.md#combobox) and [Date field](STYLE_GUIDELINES.md#date-field)
+entries of the style guide show each look.
+Enforced: `NoBrowserDrawnMenusTest` (scans `src/Web/Views`, `src/Web/Presenters`, and
+`web/assets/js/app`).
 
 ---
 

@@ -11,6 +11,7 @@ use App\Web\Help\HelpSubject;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
@@ -118,7 +119,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="so-plan__cell so-plan__series">
                 <span class="so-plan__label">In <?= ViewEscape::escape($preview->server) ?></span>
                 <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
-                <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($show->episodes, 'episode', 'episodes')) ?></span>
+                <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($preview->episodeCount($show), 'episode', 'episodes')) ?></span>
             </div>
             <div class="so-plan__cell so-plan__now">
                 <span class="so-plan__label">Order Now</span>
@@ -127,13 +128,8 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             </div>
             <div class="so-plan__cell so-plan__new">
                 <?php if ($mode === SetEpisodeOrderController::SET): ?>
-                    <label class="so-plan__label" for="set-episode-order-new-<?= (int) $preview->titleId ?>">New Order</label>
-                    <select class="control control--sm so-new" id="set-episode-order-new-<?= (int) $preview->titleId ?>" data-action-change="set-episode-order.series-wish">
-                        <?php if ($preview->orderId === null): ?><option value="" selected>Choose…</option><?php endif; ?>
-                        <?php foreach ($preview->choices() as $choice): ?>
-                            <option value="<?= ViewEscape::escape($choice['value']) ?>"<?= $choice['selected'] ? ' selected' : '' ?>><?= ViewEscape::escape($choice['label']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <label class="so-plan__label" for="set-episode-order-new-<?= (int) $preview->titleId ?>-input">New Order</label>
+                    <?= ComboField::html($preview->comboOptions(), $preview->comboValue(), ['className' => 'combobox--sm', 'changeEvent' => true], ['class' => 'so-new', 'id' => 'set-episode-order-new-' . (int) $preview->titleId, 'data-action-change' => 'set-episode-order.series-wish']) ?>
                 <?php else: ?>
                     <span class="so-plan__label"><?= $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order' ?></span>
                     <span class="so-plan__value"><?= ViewEscape::escape($preview->orderId === null ? '' : $show->orderNameFirst($preview->orderId)) ?></span>

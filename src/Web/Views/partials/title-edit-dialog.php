@@ -8,6 +8,7 @@ use App\MediaManager\Models\MediaManagerTitleForm;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\Badge;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\ModalArt;
@@ -124,7 +125,7 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                             <div class="field modal-form-row <?= $field->kind === MediaManagerTitleFieldKind::Toggle ? 'modal-form-row--check modal-form-row--switch' : '' ?>" data-title-edit-row="<?= ViewEscape::escape($field->key) ?>">
                                 <div class="modal-form-key">
                                     <?php if ($field->kind === MediaManagerTitleFieldKind::Choice): ?>
-                                        <label class="modal-form-label" for="<?= ViewEscape::escape($id) ?>"><?= ViewEscape::escape($field->label) ?></label>
+                                        <label class="modal-form-label" for="<?= ViewEscape::escape($id) ?>-input"><?= ViewEscape::escape($field->label) ?></label>
                                     <?php else: ?>
                                         <span class="modal-form-label" id="<?= ViewEscape::escape($id) ?>-label"><?= ViewEscape::escape($field->label) ?></span>
                                     <?php endif; ?>
@@ -145,14 +146,12 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                         $current = is_string($field->value) ? $field->value : '';
                                         $known = in_array($current, array_map(static fn($option): string => $option->value, $field->options), true);
                                         ?>
-                                        <select class="control"<?= $attributes($control + ['data-initial' => $current]) ?>>
-                                            <?php if (!$known): ?>
-                                                <option value="" selected>Choose…</option>
-                                            <?php endif; ?>
-                                            <?php foreach ($field->options as $option): ?>
-                                                <option value="<?= ViewEscape::escape($option->value) ?>"<?= $option->value === $current ? ' selected' : '' ?>><?= ViewEscape::escape($option->label) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <?= ComboField::html(
+                                            [...($known ? [] : [['value' => '', 'label' => 'Choose…']]), ...array_map(static fn($option): array => ['value' => $option->value, 'label' => $option->label], $field->options)],
+                                            $known ? $current : '',
+                                            ['changeEvent' => true, 'disabled' => !$editable, 'searchable' => true, 'searchAbove' => 10],
+                                            array_diff_key($control, ['disabled' => true]) + ['data-initial' => $current],
+                                        ) ?>
                                     <?php elseif ($field->kind === MediaManagerTitleFieldKind::Path): ?>
                                         <?php $appPath = is_string($field->value) ? $field->value : ''; ?>
                                         <?php

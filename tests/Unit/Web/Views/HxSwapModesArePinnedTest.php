@@ -829,8 +829,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=topbar-task-count', 'outerHTML'],
         ],
         'partials/track-preset-builder/_result-file.php' => [
-            ['id=tpb-sample-file', 'none'],
             ['id=tpb-sample-search', 'innerHTML'],
+            ['id=tpb-sample-file', 'none'],
         ],
         'partials/track-preset-builder/_sample-hits.php' => [
             ['hx-post=/partials/ctx-dialog/edit-tracks/preset-builder/form', 'none'],

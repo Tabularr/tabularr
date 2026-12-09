@@ -120,6 +120,34 @@ final readonly class OrderPreview
         return $choices;
     }
 
+    /**
+     * The options of the New Order list, which a combobox draws: the orders to choose from, after
+     * Choose… while the series has no order Tabularr knows.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public function comboOptions(): array
+    {
+        $options = $this->orderId === null ? [['value' => '', 'label' => 'Choose…']] : [];
+        foreach ($this->choices() as $choice) {
+            $options[] = ['value' => $choice['value'], 'label' => $choice['label']];
+        }
+
+        return $options;
+    }
+
+    /** The option the New Order list opens on: the series' order, or the first option when no option is its order. */
+    public function comboValue(): string
+    {
+        foreach ($this->choices() as $choice) {
+            if ($choice['selected']) {
+                return $choice['value'];
+            }
+        }
+
+        return $this->comboOptions()[0]['value'] ?? '';
+    }
+
     /** Whether the server lists an order of its own under the empty ID, as Jellyfin and Emby list Aired. */
     private function listsUnset(): bool
     {
@@ -136,6 +164,18 @@ final readonly class OrderPreview
     public function episodesOf(ServerShow $show): array
     {
         return $this->plan === null ? [] : $this->plan->of($show);
+    }
+
+    /**
+     * How many episodes the strip over the list says the series has in one library. A server whose
+     * episodes take their numbers from their files, Jellyfin and Emby, counts on its series item the
+     * episodes of every folder it matched to the same show, so there the count is the episodes the
+     * dialog read of the series' own files, as the list shows them. A Plex series holds only its own
+     * episodes, so its figure stands, as it does where the dialog has read no episodes yet.
+     */
+    public function episodeCount(ServerShow $show): int
+    {
+        return $show->numbersByFile && $this->plan !== null ? count($this->episodesOf($show)) : $show->episodes;
     }
 
     /**

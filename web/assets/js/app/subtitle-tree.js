@@ -15,6 +15,7 @@
 
 import {isolate} from "app/core";
 import {countText} from "app/count-formatter";
+import {createComboBox} from "app/combobox";
 import {registerActions} from "app/actions";
 import {openMenu} from "app/menu-controller";
 import {setCtxDialogDismissGuard} from "app/context-menus";
@@ -687,16 +688,26 @@ function renderReceived() {
         heading.textContent = `${countText(unmatched.length, "received file needs", "received files need")} a video. Drag onto a video, or pick one.`;
         group.append(heading);
         const videos = Array.from(tree.querySelectorAll("[data-video-block]"));
+        const options = [{value: "", label: "Pick a Video"}, ...videos.map((video) => {
+            const value = String(/** @type {HTMLElement} */ (video).dataset.videoId || "");
+            const name = video.querySelector(".sm-vn");
+            const label = [name?.querySelector(".sm-ep")?.textContent, name?.querySelector(".sm-ttl")?.textContent]
+                .map((part) => String(part || "").trim()).filter((part) => part !== "").join(" ") || value;
+            return {value, label};
+        })];
         unmatched.forEach((row) => {
-            const picker = row.querySelector(".sm-received-picker");
-            if (picker instanceof HTMLSelectElement) {
-                videos.forEach((video) => {
-                    const option = document.createElement("option");
-                    option.value = String(/** @type {HTMLElement} */ (video).dataset.videoId || "");
-                    const name = video.querySelector(".sm-vn");
-                    option.textContent = [name?.querySelector(".sm-ep")?.textContent, name?.querySelector(".sm-ttl")?.textContent]
-                        .map((part) => String(part || "").trim()).filter((part) => part !== "").join(" ") || option.value;
-                    picker.append(option);
+            const picker = row.querySelector("[data-received-picker]");
+            if (picker instanceof HTMLElement && !picker.querySelector(".combobox")) {
+                const id = row.getAttribute("data-received-id") || "";
+                createComboBox({
+                    container: picker,
+                    options,
+                    selectedValue: "",
+                    className: "combobox--sm",
+                    ariaLabel: picker.dataset.label || "Pick a Video",
+                    searchable: true,
+                    searchAbove: 10,
+                    onChange: (value) => pickReceivedVideo(id, value),
                 });
             }
             group.append(row);
@@ -755,14 +766,14 @@ function onReceivedFiles(event) {
     renderReceived();
 }
 
-/** @param {Event} event */
-function onReceivedPicker(event) {
-    const picker = event.target;
-    if (!(picker instanceof HTMLSelectElement) || !picker.classList.contains("sm-received-picker")) {
-        return;
-    }
-    const id = picker.closest("[data-received-id]")?.getAttribute("data-received-id") || "";
-    const videoId = Number(picker.value);
+/**
+ * Places a received file on the video picked in its list.
+ *
+ * @param {string} id the received file
+ * @param {string} value the picked video's id, or "" for Pick a Video
+ */
+function pickReceivedVideo(id, value) {
+    const videoId = Number(value);
     if (!received.files.has(id) || !Number.isSafeInteger(videoId) || videoId < 1) {
         return;
     }
@@ -799,7 +810,6 @@ function wireReceived(root) {
     }
     wiredReceivedRoots.add(root);
     root.addEventListener("subtitles:received", (event) => onReceivedFiles(/** @type {CustomEvent} */ (event)));
-    root.addEventListener("change", onReceivedPicker);
     root.addEventListener("drop", onReceivedDrop, true);
     root.addEventListener("dragstart", (event) => {
         const row = event.target instanceof Element ? event.target.closest(".sm-received-unmatched-row") : null;

@@ -14,6 +14,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * Pins the rows the Edit title dialog renders from a form, for the records the lab
@@ -84,14 +85,13 @@ final class TitleEditDialogViewTest extends TestCase
         self::assertSame(['1' => 'English', '8' => 'Japanese'], $this->options($xpath, 'language'));
         self::assertSame('8', $this->selected($xpath, 'language'));
 
-        $order = $this->control($xpath, 'seasonType');
-        self::assertTrue($order->hasAttribute('disabled'));
+        self::assertTrue($this->combo($xpath, 'seasonType')['disabled'] ?? false);
         self::assertSame(['official' => 'Aired Order', 'dvd' => 'DVD Order'], $this->options($xpath, 'seasonType'));
         self::assertSame(
             'Sonarr keeps the episode order of a series that has episode files.',
             $this->text($xpath, '//div[@data-title-edit-row="seasonType"]//p[@class="field-help"]'),
         );
-        self::assertFalse($this->control($xpath, 'language')->hasAttribute('disabled'));
+        self::assertFalse($this->combo($xpath, 'language')['disabled'] ?? true);
         self::assertSame(['No tags'], $this->texts($xpath, '//div[@data-title-edit-tags-list]/span'));
     }
 
@@ -276,21 +276,31 @@ final class TitleEditDialogViewTest extends TestCase
         return $this->element($xpath, sprintf('//*[@data-title-edit-field="%s"]', $key));
     }
 
+    /**
+     * The configuration of a field's list, which the browser builds into Tabularr's own dropdown.
+     *
+     * @return array<string, mixed>
+     */
+    private function combo(DOMXPath $xpath, string $key): array
+    {
+        $config = json_decode($this->element($xpath, sprintf('//div[@data-title-edit-field="%s"][@data-combo]', $key))->getAttribute('data-combo'), true);
+        self::assertIsArray($config);
+        /** @var array<string, mixed> $config */
+        return $config;
+    }
+
     /** @return array<string, string> */
     private function options(DOMXPath $xpath, string $key): array
     {
-        $options = [];
-        foreach ($xpath->query(sprintf('//select[@data-title-edit-field="%s"]/option', $key)) ?: [] as $option) {
-            self::assertInstanceOf(DOMElement::class, $option);
-            $options[$option->getAttribute('value')] = trim($option->textContent);
-        }
-
-        return $options;
+        return ComboHosts::labels($this->combo($xpath, $key));
     }
 
     private function selected(DOMXPath $xpath, string $key): string
     {
-        return $this->element($xpath, sprintf('//select[@data-title-edit-field="%s"]/option[@selected]', $key))->getAttribute('value');
+        $value = $this->combo($xpath, $key)['value'] ?? null;
+        self::assertIsString($value);
+
+        return $value;
     }
 
     private function element(DOMXPath $xpath, string $query): DOMElement

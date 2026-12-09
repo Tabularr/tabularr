@@ -85,8 +85,8 @@
     width: auto;
 }
 
-.schedule-time-control > input[type="time"] {
-    width: 150px;
+.schedule-time-control > .date-field {
+    width: 160px;
     max-width: 100%;
 }
 

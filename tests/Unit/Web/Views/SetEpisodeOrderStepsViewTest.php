@@ -15,6 +15,7 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\OrderPreview;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * The Set Episode Order in Plex dialog for several series in its two steps: step one chooses each
@@ -162,7 +163,9 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
         self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
-        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired), Plex stopped offering it</option>', $html);
+        $menu = ComboHosts::all($html);
+        self::assertCount(1, $menu);
+        self::assertSame('TheTVDB (Aired), Plex stopped offering it', ComboHosts::labels($menu[0])['order:tvdbAiring'] ?? null);
         self::assertStringNotContainsString('Deprecated', $html);
     }
 

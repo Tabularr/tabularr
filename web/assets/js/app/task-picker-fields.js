@@ -8,6 +8,7 @@ import {unitFor} from "app/control-affix";
 import {escapeHtml} from "app/core";
 import {taskKey as roleKey} from "app/dom";
 import {getCombobox} from "app/combobox";
+import {dateFieldHtml} from "app/date-field";
 import {emptyLineHtml} from "app/empty-state";
 import {learnMoreHtml} from "app/help-topics";
 import {iconClasses, iconHtml} from "app/icons";
@@ -700,12 +701,17 @@ function fieldControlHtml(f, value, inputId) {
 
     const val = value !== undefined && value !== null ? escapeHtml(String(value)) : "";
     if (type === "date") {
-        // A calendar date as YYYY-MM-DD, or blank. The server refuses any other shape.
-        const bounds = ["min", "max"]
-            .filter((a) => typeof f[a] === "string" && f[a] !== "")
-            .map((a) => ` ${a}="${escapeHtml(String(f[a]))}"`)
-            .join("");
-        return `<input type="date" id="${id}" class="task-picker-field-input" data-option-key="${key}"${bounds} value="${val}">`;
+        // A calendar date as YYYY-MM-DD, or blank, in Tabularr's own date field. The server
+        // refuses any other shape.
+        return dateFieldHtml({
+            kind: "date",
+            value: value !== undefined && value !== null ? String(value) : "",
+            min: typeof f.min === "string" ? f.min : "",
+            max: typeof f.max === "string" ? f.max : "",
+            id: inputId,
+            inputClass: "task-picker-field-input",
+            attributes: {"data-option-key": fieldKey(f)},
+        });
     }
     const textInputHtml = `<input type="text" id="${id}" class="task-picker-field-input" data-option-key="${key}" value="${val}">`;
     if (type === "folder") {

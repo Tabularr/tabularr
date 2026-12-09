@@ -24,7 +24,7 @@ import {requestJson} from "app/json-request";
 import {followJob} from "app/restore-job";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {initComboboxAuto} from "app/combobox";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {extractErrorMessage} from "app/core";
 import {postForm, postJson} from "app/csrf";
 import {installLanguageField} from "app/language-field";
@@ -1043,12 +1043,6 @@ registerActions({
         setValue(String(element.dataset.field || ""), String(element.dataset.value || ""));
         void renderStep();
     },
-    "subtitles.step-select": (element) => {
-        if (element instanceof HTMLSelectElement && element.value !== "mixed") {
-            setValue(String(element.dataset.field || ""), element.value);
-            void renderStep();
-        }
-    },
     "subtitles.step-combo": (element, event) => {
         const value = event?.target instanceof HTMLInputElement ? event.target.value : "";
         if (value !== "mixed" && element.contains(/** @type {Node} */ (event?.target))) {
@@ -1095,8 +1089,9 @@ registerActions({
     },
     "subtitles.upload-row-select": (element) => {
         const row = element.closest("[data-step-row]");
-        if (row instanceof HTMLElement && element instanceof HTMLSelectElement) {
-            setRowValue(String(row.dataset.stepRow || ""), String(element.dataset.field || ""), element.value);
+        const value = getComboboxFromElement(element)?.getValue();
+        if (row instanceof HTMLElement && typeof value === "string") {
+            setRowValue(String(row.dataset.stepRow || ""), String(element.dataset.field || ""), value);
             void renderStep();
         }
     },
