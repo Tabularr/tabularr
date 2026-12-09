@@ -28,8 +28,11 @@ final class MainVideoStream
     /** The MIME type a Matroska attachment read as a video track carries, among a track's extra fields. */
     private const string MIME_TYPE_FIELD = 'MIMETYPE';
 
-    /** The alias {@see sqlCondition()} gives the file's other video tracks, which no caller uses. */
-    private const string OTHER_TRACK_ALIAS = '_main_video_other';
+    /**
+     * The alias {@see sqlCondition()} gives the file's other video tracks, which no caller uses, and by
+     * which {@see \App\Web\Query\KeptFolderViews} tells that read of the same file's tracks apart.
+     */
+    public const string OTHER_TRACK_ALIAS = '_main_video_other';
 
     /** The table whose rows {@see sqlCondition()} tests. */
     private const string VIDEO_TABLE = 'mediainfo_video_tracks';
@@ -38,7 +41,7 @@ final class MainVideoStream
      * Whether `$track` is a cover image among the file's video tracks `$videoTracks`, which may
      * hold `$track` itself.
      *
-     * @param list<MediaInfoVideo> $videoTracks
+     * @param array<int, MediaInfoVideo> $videoTracks
      */
     public static function isCoverImage(MediaInfoVideo $track, array $videoTracks): bool
     {
