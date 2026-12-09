@@ -705,7 +705,7 @@ final class SettingsSearchIndex
     {
         $kept = [];
         foreach ($keys as $key) {
-            if (isset(SettingsRegistry::SETTING_DEFAULTS[$key]) && !in_array($key, $kept, true)) {
+            if (isset(SettingsRegistry::definitions()[$key]) && !in_array($key, $kept, true)) {
                 $kept[] = $key;
             }
         }

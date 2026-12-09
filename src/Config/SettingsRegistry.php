@@ -7,7 +7,7 @@ namespace App\Config;
 /**
  * The catalog of every configurable default in the app. It holds two kinds of entry.
  *
- * A setting is a {@see self::SETTING_DEFAULTS} row carrying its key, type, default, bounds
+ * A setting is a {@see self::definitions()} row carrying its key, type, default, bounds
  * and owning store. A user setting is editable through its settings page.
  *
  * An app default is a plain typed `public const` on this class, such as a timeout, a TTL, a
@@ -22,6 +22,8 @@ namespace App\Config;
  *
  * Per-task option defaults are not here. They live on the task's `#[Task]` attribute. See
  * CODING_STANDARDS "Settings storage — one owner per key".
+ *
+ * @phpstan-type SettingDefinition array{type: string, category: string, default: string, store: string, min?: int, max?: int, auto?: bool, advanced?: bool, internal?: bool}
  */
 final class SettingsRegistry
 {
@@ -68,7 +70,17 @@ final class SettingsRegistry
     public const string AUTO = 'auto';
 
     /**
-     * Every stored setting key, mapped onto its type, category, default and store.
+     * The joined rows, built on the first call of {@see self::definitions()} and kept for the
+     * life of the process, because the rows are constants.
+     *
+     * @var array<string, SettingDefinition>|null
+     */
+    private static ?array $definitions = null;
+
+    /**
+     * The internal state and the General settings, the first of the three lists of setting rows
+     * that {@see self::definitions()} joins. Each row maps a stored setting key onto its type,
+     * category, default and store.
      *
      * `store` names the key's one owner. A `file` key lives in config.json's `global_config`
      * and is deployment config, such as directories, the log level and worker counts. A `db`
@@ -83,9 +95,13 @@ final class SettingsRegistry
      * `internal => true` marks a key with no settings editor: app-written state, or a switch such as
      * `security_claim_code` that is decided before the first start.
      *
-     * @var array<string, array{type: string, category: string, default: string, store: string, min?: int, max?: int, auto?: bool, advanced?: bool, internal?: bool}>
+     * The rows are kept in three lists of fewer than 256 rows each, because PHPStan infers a
+     * constant array's shape row by row only up to 256 rows and reads a longer one as a plain
+     * array of scalars, so a misused field would pass unnoticed. Each list is returned through a
+     * method that declares the row type, which makes PHPStan check every row, and
+     * SettingsRegistryRowTypeTest fails when a list grows past the limit.
      */
-    public const array SETTING_DEFAULTS = [
+    private const array GENERAL_SETTINGS = [
         // Internal state has no settings editor.
         'config_sync.affinity_paths_hash' => ['type' => 'string', 'category' => 'config_sync', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         'config_sync.blocked_affected' => ['type' => 'int', 'category' => 'config_sync', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
@@ -240,6 +256,12 @@ final class SettingsRegistry
         // so it is off. Turn it on for a share or drive you have reason to distrust.
         'transfer.verify_full_hash' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'advanced' => true],
         'transcode_dir' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_FILE],
+    ];
+
+    /**
+     * The media table, the detail panel, the video player, and path navigation.
+     */
+    private const array INTERFACE_SETTINGS = [
         // Media Table UI.
         // The settings pages' Show Advanced switch. It applies to every settings page at
         // once. No page form owns it, so it stays out of every save list and Reset. It is
@@ -426,6 +448,13 @@ final class SettingsRegistry
         'ui.top_search_all_libraries' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         // A tag from the path bar's Tags list makes a jump to every library first.
         'ui.tags_all_libraries' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
+    ];
+
+    /**
+     * The tasks, scheduling, history, the trash, backups, connections, libraries, metadata,
+     * security, development, script tasks, and updates.
+     */
+    private const array TASKS_THROUGH_UPDATES_SETTINGS = [
         // Tasks.
         // Automatic scales with the CPU count between {@see MEDIAINFO_WORKERS_AUTO_MIN} and
         // {@see MEDIAINFO_WORKERS_AUTO_MAX}.
@@ -726,9 +755,11 @@ final class SettingsRegistry
         'security_claim_code' => ['type' => 'bool', 'category' => 'security', 'default' => '0', 'store' => self::STORE_FILE, 'internal' => true],
         // Web server (Caddyfile).
         // These configure the web server rather than the app, through
-        // {@see \App\Config\Deployment\CaddyfileRenderer}. Run
-        // `php bin/render-caddyfile.php --write` after changing one, then reload Caddy.
-        // Saving alone changes nothing.
+        // {@see \App\Config\Deployment\CaddyfileRenderer}. Saving one changes nothing in the
+        // running server, and the next start applies it, because every supervisor renders the
+        // Caddyfile before each launch, a restart from the power menu included. The Web Server
+        // section of Settings, General says what the running server keeps until then, through
+        // {@see \App\Config\Deployment\StartedWebServerSize}.
         //
         // Worker mode off makes each request about five times slower, and keeps nothing in
         // memory between requests.
@@ -847,6 +878,35 @@ final class SettingsRegistry
         // channels, as Sonarr's branch setting does.
         'updates.channel' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB],
     ];
+
+    /**
+     * The rows of every stored setting, keyed by setting key. Every reader takes the rows from
+     * here, where each one has the SettingDefinition row type the class docblock declares.
+     *
+     * @return array<string, SettingDefinition>
+     */
+    public static function definitions(): array
+    {
+        return self::$definitions ??= self::generalSettings() + self::interfaceSettings() + self::tasksThroughUpdatesSettings();
+    }
+
+    /** @return array<string, SettingDefinition> */
+    private static function generalSettings(): array
+    {
+        return self::GENERAL_SETTINGS;
+    }
+
+    /** @return array<string, SettingDefinition> */
+    private static function interfaceSettings(): array
+    {
+        return self::INTERFACE_SETTINGS;
+    }
+
+    /** @return array<string, SettingDefinition> */
+    private static function tasksThroughUpdatesSettings(): array
+    {
+        return self::TASKS_THROUGH_UPDATES_SETTINGS;
+    }
 
     /**
      * The file settings that name a directory. Saving one refuses a folder that does not
@@ -6192,7 +6252,7 @@ final class SettingsRegistry
      */
     public static function storeFor(string $key): string
     {
-        return self::SETTING_DEFAULTS[$key]['store'] ?? self::STORE_DB;
+        return self::definitions()[$key]['store'] ?? self::STORE_DB;
     }
 
     /**
@@ -6203,7 +6263,7 @@ final class SettingsRegistry
     public static function fileBackedKeys(): array
     {
         $keys = [];
-        foreach (self::SETTING_DEFAULTS as $key => $def) {
+        foreach (self::definitions() as $key => $def) {
             if ($def['store'] === self::STORE_FILE) {
                 $keys[] = $key;
             }
@@ -6290,7 +6350,7 @@ final class SettingsRegistry
      */
     public static function typeFor(string $key): string
     {
-        return self::SETTING_DEFAULTS[$key]['type'] ?? 'string';
+        return self::definitions()[$key]['type'] ?? 'string';
     }
 
     /**
@@ -6299,7 +6359,7 @@ final class SettingsRegistry
      */
     public static function categoryFor(string $key): string
     {
-        return self::SETTING_DEFAULTS[$key]['category'] ?? 'general';
+        return self::definitions()[$key]['category'] ?? 'general';
     }
 
     /** Return the canonical default string for a setting key. */
@@ -6360,7 +6420,7 @@ final class SettingsRegistry
      */
     public static function isAdvanced(string $key): bool
     {
-        return (self::SETTING_DEFAULTS[$key]['advanced'] ?? false) === true;
+        return (self::definitions()[$key]['advanced'] ?? false) === true;
     }
 
     /**
@@ -6371,7 +6431,7 @@ final class SettingsRegistry
     public static function advancedKeys(): array
     {
         $keys = [];
-        foreach (array_keys(self::SETTING_DEFAULTS) as $key) {
+        foreach (array_keys(self::definitions()) as $key) {
             if (self::isAdvanced($key)) {
                 $keys[] = $key;
             }
@@ -6383,7 +6443,7 @@ final class SettingsRegistry
     /** Does this key accept {@see AUTO} in place of a value? False for an unknown key. */
     private static function isAutoCapable(string $key): bool
     {
-        return (self::SETTING_DEFAULTS[$key]['auto'] ?? false) === true;
+        return (self::definitions()[$key]['auto'] ?? false) === true;
     }
 
     /**
@@ -6447,35 +6507,19 @@ final class SettingsRegistry
      * The registry row for a key. It throws for an unknown key, which is a typo or an
      * undeclared key, rather than inventing a default.
      *
-     * The row is taken apart field by field, because PHPStan reads {@see SETTING_DEFAULTS} as a
-     * plain array of scalars once it holds more than 256 keys, and the checks keep the row's shape.
-     *
-     * @return array{type: string, category: string, default: string, store: string, min?: int, max?: int, auto?: bool, advanced?: bool, internal?: bool}
+     * @return SettingDefinition
      */
     private static function entryFor(string $key): array
     {
-        if (!isset(self::SETTING_DEFAULTS[$key])) {
+        $definition = self::definitions()[$key] ?? null;
+        if ($definition === null) {
             throw new \LogicException(sprintf(
-                'No SettingsRegistry entry for "%s". Declare it in SETTING_DEFAULTS, or read '
+                'No SettingsRegistry entry for "%s". Declare it in SettingsRegistry::definitions(), or read '
                 . 'unregistered operational keys through Config::get*Setting() with an explicit default.',
                 $key,
             ));
         }
-        $row = self::SETTING_DEFAULTS[$key];
-        $text = static fn(string $field): string => is_string($row[$field] ?? null) ? $row[$field] : '';
-        $entry = ['type' => $text('type'), 'category' => $text('category'), 'default' => $text('default'), 'store' => $text('store')];
-        if (is_int($row['min'] ?? null)) {
-            $entry['min'] = $row['min'];
-        }
-        if (is_int($row['max'] ?? null)) {
-            $entry['max'] = $row['max'];
-        }
-        foreach (['auto', 'advanced', 'internal'] as $flag) {
-            if (is_bool($row[$flag] ?? null)) {
-                $entry[$flag] = $row[$flag];
-            }
-        }
 
-        return $entry;
+        return $definition;
     }
 }

@@ -26,7 +26,7 @@ final class ToolSettingKeysAreRegisteredTest extends TestCase
             $source = (string) file_get_contents($file->getPathname());
             preg_match_all("#SettingsRegistry::\\w+\\(\\s*'([a-z0-9_.]+)'#", $source, $matches);
             foreach ($matches[1] as $key) {
-                if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+                if (!isset(SettingsRegistry::definitions()[$key])) {
                     $unknown[] = substr($file->getPathname(), strlen($root) + 1) . ': ' . $key;
                 }
             }

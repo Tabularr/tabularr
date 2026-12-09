@@ -17,7 +17,7 @@ final class PresetMenuDescriptionsTest extends TestCase
 {
     public function testAutomaticIsTheDefaultAndOwnsEveryValueItDoesNotKnow(): void
     {
-        self::assertSame('automatic', SettingsRegistry::SETTING_DEFAULTS[PresetMenuDescriptions::SETTING]['default']);
+        self::assertSame('automatic', SettingsRegistry::definitions()[PresetMenuDescriptions::SETTING]['default']);
         self::assertSame(PresetMenuDescriptions::Automatic, PresetMenuDescriptions::fromSetting(null));
         self::assertSame(PresetMenuDescriptions::Automatic, PresetMenuDescriptions::fromSetting('sometimes'));
         self::assertSame(PresetMenuDescriptions::Show, PresetMenuDescriptions::fromSetting(' Show '));

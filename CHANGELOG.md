@@ -39,6 +39,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings — The Web Server section says how many web workers and PHP threads Tabularr is
+  running now.** When a saved number differs from the one the running server started with, a
+  sentence under the setting says so, such as "Tabularr is running 2 web workers now, and runs 16
+  after it restarts." It appears as soon as the number is saved, and after a hand edit of
+  `config.json` too, and it is gone once Tabularr has restarted with the new number.
+
 - **Processing — Tabularr can read the speech of a video for a subtitle sync.** One FFmpeg read
   keeps how loud the voices of one audio track are a hundred times a second, from the center
   channel of a surround track, where films put the dialogue, or from a mix of every channel of a
@@ -432,6 +438,11 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
+  until it answers pages, and up to about 100 MB once it has answered pages of a large library,
+  which Tabularr releases after it sits idle. The setting's description, the manual's General
+  page, and the More web workers guide say so.
 
 - **Connections — A connection that did not answer says why, in one sentence, everywhere.** The
   Test button, the line on the Connections settings page that says why a connection is
@@ -2023,6 +2034,14 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Deploy — Restart in Tabularr's menu applies the web server's settings on Linux, on a Mac, and in
+  a container.** A restart from the menu under the power button started the server again with the
+  web server's settings of its last start, so a change to Web Workers, PHP Threads, the port,
+  Reachable From, the memory limit, the time limit, or worker mode waited for a restart of the
+  service or the container. Every restart now writes them from `config.json` before the server
+  starts, as it already did on Windows. A container's first start keeps what its start script
+  wrote.
 
 - **Connections — Prune History and Logs no longer fails when Sonarr or Radarr is down.** A media
   manager that did not answer while the run refreshed the filename layouts ended the whole run as

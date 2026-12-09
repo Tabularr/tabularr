@@ -143,7 +143,7 @@ final class SettingsPathTranslationCopyTest extends TestCase
     {
         return $this->renderer->render('pages/settings/media-table.php', [
             'values'            => [],
-            'defaults'          => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'          => \App\Config\SettingsRegistry::definitions(),
             'columnPresets'     => [],
             'filterPresets'     => [],
             'stylePresets'      => [],

@@ -87,7 +87,7 @@ final class BackupRestoreConfirmationTest extends TestCase
     {
         return $this->renderer->render('pages/settings/logs.php', [
             'values'               => [],
-            'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'             => SettingsRegistry::definitions(),
             'showAdvancedSettings' => false,
             'supportExportDir'     => '',
         ]);
@@ -97,7 +97,7 @@ final class BackupRestoreConfirmationTest extends TestCase
     {
         return $this->renderer->render('pages/settings/backups.php', [
             'values'               => [],
-            'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'             => SettingsRegistry::definitions(),
             'showAdvancedSettings' => false,
             'supportExportDir'     => '',
             'backupDirDefault'     => 'C:\\data\\backups',

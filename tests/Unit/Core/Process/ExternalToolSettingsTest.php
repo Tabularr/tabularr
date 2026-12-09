@@ -27,7 +27,7 @@ final class ExternalToolSettingsTest extends TestCase
 
             self::assertArrayHasKey(
                 $key,
-                SettingsRegistry::SETTING_DEFAULTS,
+                SettingsRegistry::definitions(),
                 $tool->name . ' has no ' . $key . ' row, so its path can never be configured.',
             );
             self::assertSame(
@@ -48,7 +48,7 @@ final class ExternalToolSettingsTest extends TestCase
     public function testNoToolsKeyExistsWithoutACaseToReadIt(): void
     {
         $registered = array_filter(
-            array_keys(SettingsRegistry::SETTING_DEFAULTS),
+            array_keys(SettingsRegistry::definitions()),
             static fn(string $key): bool => str_starts_with($key, 'tools.'),
         );
         $owned = array_map(static fn(ExternalTool $t): string => $t->settingKey(), ExternalTool::cases());

@@ -39,7 +39,7 @@ final class RunOptionsRegistryDefaultsTest extends TestCase
                 }
             }
             self::assertNotNull($cliKey, $option);
-            $default = SettingsRegistry::SETTING_DEFAULTS[$setting]['type'] === 'bool'
+            $default = SettingsRegistry::definitions()[$setting]['type'] === 'bool'
                 ? SettingsRegistry::defaultBool($setting)
                 : SettingsRegistry::defaultInt($setting);
             yield $setting => [$setting, $option, $cliKey, $default];

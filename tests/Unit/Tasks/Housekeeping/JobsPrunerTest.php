@@ -222,7 +222,7 @@ final class JobsPrunerTest extends TestCase
  * This class's docblock *guarantees* that a job's per-run bulk is already gone before
  * its metadata row becomes eligible here, and that guarantee holds for exactly one
  * reason: 90 > 30. Three separate places state the ordering in prose. This class,
- * TaskHistoryPruner, and the SETTING_DEFAULTS comment. And until now nothing checked
+ * TaskHistoryPruner, and the registry row's comment. And until now nothing checked
  * it. Swap the two numbers and every one of those comments becomes a lie while every
  * test stays green: the `jobs` row vanishes first, leaving its own logs and file lists
  * orphaned in tasks.db, pointing at a job that no longer exists.

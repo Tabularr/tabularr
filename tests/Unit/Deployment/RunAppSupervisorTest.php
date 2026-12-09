@@ -16,8 +16,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  *
  * The fake answers `php-cli provision.php` and `php-cli render-caddyfile.php` with the exit
  * codes a case asks for, and a render given FAKE_RENDER_ROOT writes the Caddyfile on the port that
- * config.json names, as the real render does, and `run` either exits at once or writes the next intent from
- * `<data root>/intents`, else a shutdown, and waits for the supervisor's SIGTERM. Every run is
+ * config.json names, as the real render does. FAKE_RENDER_ERROR fails every render from the
+ * FAKE_RENDER_ERROR_FROM-th one on with FAKE_RENDER_EXIT. `run` either exits at once or writes the
+ * next intent from `<data root>/intents`, else a shutdown, and waits for the supervisor's SIGTERM.
+ * Before it writes the intent it moves `config-saved-before-intent.json` over config.json, as a
+ * person who saves a setting and then chooses Restart does. Every run is
  * recorded in `<data root>/runs`, so a case can assert how many servers were started. A look at
  * the port that runs its whole time is recorded in `checks-waited-out`, and one that a stop ends
  * in `checks-ended`. Each look is in `checks-ready` once a stop can end it. A server told to end
@@ -61,9 +64,10 @@ final class RunAppSupervisorTest extends TestCase
                         exit 0
                         ;;
                     */render-caddyfile.php)
-                        if [ -n "${FAKE_RENDER_ERROR:-}" ]; then
+                        echo attempt >> "$TABULARR_DATA_DIR/render-attempts"
+                        if [ -n "${FAKE_RENDER_ERROR:-}" ] && [ "$(wc -l < "$TABULARR_DATA_DIR/render-attempts")" -ge "${FAKE_RENDER_ERROR_FROM:-1}" ]; then
                             echo "$FAKE_RENDER_ERROR" >&2
-                            exit 1
+                            exit "${FAKE_RENDER_EXIT:-1}"
                         fi
                         if [ -n "${FAKE_RENDER_ROOT:-}" ]; then
                             port="$(sed -nE 's/.*"server[.]port"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' "$TABULARR_DATA_DIR/config.json" | head -n 1)"
@@ -152,6 +156,9 @@ final class RunAppSupervisorTest extends TestCase
                     tail -n +2 "$TABULARR_DATA_DIR/intents" > "$TABULARR_DATA_DIR/intents.rest"
                     mv "$TABULARR_DATA_DIR/intents.rest" "$TABULARR_DATA_DIR/intents"
                 fi
+                # A person who saved a setting and then chose Restart in the power menu.
+                [ ! -f "$TABULARR_DATA_DIR/config-saved-before-intent.json" ] \
+                    || mv -f "$TABULARR_DATA_DIR/config-saved-before-intent.json" "$TABULARR_DATA_DIR/config.json"
                 printf '%s\n' "$next" > "$TABULARR_DATA_DIR/runtime/power-intent"
                 trap 'exit 0' TERM
                 idle
@@ -307,6 +314,71 @@ final class RunAppSupervisorTest extends TestCase
         self::assertSame(78, $exit, $output);
         self::assertSame(0, $this->recorded('runs'));
         self::assertStringContainsString('does not exist', $output);
+    }
+
+    /**
+     * A restart from the power menu starts the server on what config.json says now, so a setting
+     * whose text says it takes effect when Tabularr restarts does, as on Windows.
+     */
+    public function testARestartFromThePowerMenuRendersTheCaddyfileBeforeTheServerStartsAgain(): void
+    {
+        $this->writePortSetting(7676);
+        $this->savePortSettingBeforeTheRestart(7677);
+        file_put_contents($this->dataDir . '/intents', "restart\nshutdown\n");
+
+        [$exit, $output] = $this->runApp(['FAKE_RENDER_ROOT' => self::ownWebRoot()]);
+
+        self::assertSame(0, $exit, $output);
+        self::assertSame(2, $this->recorded('runs'), $output);
+        self::assertSame(2, $this->recorded('provisions'), 'The restart did not provision before the server started again. ' . $output);
+        self::assertSame(['render 7676', 'render 7677'], $this->recordedLines('renders'), 'The restart started the server on the old Caddyfile. ' . $output);
+        self::assertStringContainsString(":7677 {\n", (string) file_get_contents($this->caddyfile));
+    }
+
+    /**
+     * A container's entrypoint provisions and renders before the first launch, so the supervisor
+     * does not do it again then, and does it before every launch after a restart.
+     */
+    public function testInAContainerARestartRendersWhileTheFirstLaunchKeepsTheEntrypointsRender(): void
+    {
+        $this->writePortSetting(7676);
+        $this->writeCaddyfile(self::ownWebRoot());
+        $this->savePortSettingBeforeTheRestart(7677);
+        file_put_contents($this->dataDir . '/intents', "restart\nshutdown\n");
+
+        [$exit, $output] = $this->runApp(['FAKE_RENDER_ROOT' => self::ownWebRoot(), 'APP_LIFECYCLE_PROVISIONED' => '1']);
+
+        self::assertSame(0, $exit, $output);
+        self::assertSame(2, $this->recorded('runs'), $output);
+        self::assertSame(1, $this->recorded('provisions'), 'The first launch repeated the entrypoint\'s provisioning, or the restart skipped it. ' . $output);
+        self::assertSame(['render 7677'], $this->recordedLines('renders'), 'The restart started the server on the old Caddyfile. ' . $output);
+    }
+
+    /** A render that fails at a restart starts the server on this install's previous Caddyfile, as at the first start. */
+    public function testARenderThatFailsAtARestartStartsOnThisInstallsPreviousCaddyfile(): void
+    {
+        $this->writeCaddyfile(self::ownWebRoot());
+        file_put_contents($this->dataDir . '/intents', "restart\nshutdown\n");
+
+        [$exit, $output] = $this->runApp(['FAKE_RENDER_ERROR' => 'refused', 'FAKE_RENDER_ERROR_FROM' => '2']);
+
+        self::assertSame(0, $exit, $output);
+        self::assertSame(2, $this->recorded('render-attempts'), 'The restart did not render. ' . $output);
+        self::assertSame(2, $this->recorded('runs'), $output);
+        self::assertStringContainsString('starting on the previous ones at ', $output);
+    }
+
+    /** A render that exits 78 at a restart stops the supervisor, as at the first start. */
+    public function testARenderThatRefusesAtARestartStaysDown(): void
+    {
+        $this->writeCaddyfile(self::ownWebRoot());
+        file_put_contents($this->dataDir . '/intents', "restart\nshutdown\n");
+
+        [$exit, $output] = $this->runApp(['FAKE_RENDER_ERROR' => 'no Mercure', 'FAKE_RENDER_ERROR_FROM' => '2', 'FAKE_RENDER_EXIT' => '78']);
+
+        self::assertSame(78, $exit, $output);
+        self::assertSame(1, $this->recorded('runs'), $output);
+        self::assertStringContainsString('Mercure cannot serve Tabularr (exit 78), so the server is not started', $output);
     }
 
     public function testAServerThatKeepsExitingAtOnceIsRetriedWithADoublingWaitThenGivenUp(): void
@@ -2434,6 +2506,12 @@ Content-Type: application/json
     private function writePortSetting(int $port): void
     {
         file_put_contents($this->dataDir . '/config.json', "{\n    \"global_config\": {\n        \"server.port\": $port\n    }\n}\n");
+    }
+
+    /** The config.json the fake moves into place before it asks for the next intent, with this server.port. */
+    private function savePortSettingBeforeTheRestart(int $port): void
+    {
+        file_put_contents($this->dataDir . '/config-saved-before-intent.json', "{\n    \"global_config\": {\n        \"server.port\": $port\n    }\n}\n");
     }
 
     /** A kernel listener table with one row, for the port in hex and the state given. */

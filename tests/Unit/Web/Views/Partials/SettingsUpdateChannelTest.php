@@ -142,7 +142,7 @@ final class SettingsUpdateChannelTest extends TestCase
 
         return $this->renderer->render('pages/settings/general.php', [
             'values'            => $values,
-            'defaults'          => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'          => SettingsRegistry::definitions(),
             'themes'            => ['dark' => 'Dark'],
             'automaticTimezone' => 'UTC',
             'updatesConfigured' => $configured,

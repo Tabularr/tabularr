@@ -9,6 +9,7 @@ use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -103,7 +104,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/general.php', [
             'values'            => $values,
-            'defaults'          => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'          => SettingsRegistry::definitions(),
             'themes'            => $this->themeDiscovery->discover(),
             // It is named in the "Automatic" option's label so the choice is auditable. A
             // dropdown entry reading only "Automatic" gives the user no way to tell what it
@@ -116,7 +117,15 @@ class SettingsController
             // settings form rather than made a template global: a global would invite
             // reading it on the pages that must not grow the toggle.
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
-            'webServerSize'     => WebServerSize::of($this->config),
+            // From the values the page's fields show, which are read from config.json for this
+            // request, so the sentence under each field names the number the field holds.
+            'webServerSize'     => WebServerSize::fromSaved(
+                $values[WebServerSize::WORKERS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::WORKERS_SETTING),
+                $values[WebServerSize::THREADS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::THREADS_SETTING),
+            ),
+            // What the running server was started with, from the Caddyfile it loaded, so the
+            // Web Server section says when a restart changes it.
+            'startedWebServerSize' => StartedWebServerSize::fromServer($_SERVER),
             'workerMode'        => $this->config->fileSettingBool('server.worker_mode'),
             // The Update Channel row of This Install, shown only while this install follows a
             // release feed. The pin, not the resolved channel, seeds the picker, because the
@@ -163,7 +172,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/media-table.php', [
             'values'        => $values,
-            'defaults'      => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'      => SettingsRegistry::definitions(),
             'columnPresets' => $columnPresets,
             'filterPresets' => $filterPresets,
             'stylePresets'  => $stylePresets,
@@ -203,7 +212,7 @@ class SettingsController
         $libraries = $this->subtitleChecks->libraries()->log($this->resultHandler, __METHOD__);
         $content = $this->viewRenderer->render('pages/settings/scanning.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'automatic' => $this->automaticStateFor(
                 ['mediainfo_workers', 'scan.parallel_enrichment_processes'],
                 $values,
@@ -275,7 +284,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/tasks.php', [
             'values'                => $values,
-            'defaults'              => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'              => SettingsRegistry::definitions(),
             'taskDefinitions'       => $this->taskRegistry->all(),
             'encoderConnectionNames' => $encoderNames,
             'encoderUnreadyText'     => MissingApiKeyText::clause($this->providerAvailability->keylessConnections(ConnectionRole::Processing->types())),
@@ -301,7 +310,7 @@ class SettingsController
         $radarrConnections = $this->providerAvailability->usableConnections('radarr');
         $content = $this->viewRenderer->render('pages/settings/file-naming.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'versionTag' => $this->versionTagSettingsPresenter->viewData($values),
             'sonarrConnectionName' => $sonarrConnections === [] ? '' : $sonarrConnections[0]->name,
             'radarrConnectionName' => $radarrConnections === [] ? '' : $radarrConnections[0]->name,
@@ -319,7 +328,7 @@ class SettingsController
 
         $content = $this->viewRenderer->render('pages/settings/database.php', [
             'values'           => $values,
-            'defaults'         => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'         => SettingsRegistry::definitions(),
             'config'           => $this->config,
             'automatic'        => $this->automaticStateFor(['library_cache_size_mb'], $values),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
@@ -340,7 +349,7 @@ class SettingsController
         $values = $this->loadSettingsForPage(SettingsPage::Backups->keys());
         $content = $this->viewRenderer->render('pages/settings/backups.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'backupDirDefault' => PathNormalizer::forDisplay($this->config->getDbBackupDir()),
             'currentPasswordNeeded' => $this->currentPasswordCheck->applies(),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
@@ -445,7 +454,7 @@ class SettingsController
      */
     private function developerSettingGroups(array $rawSettings): array
     {
-        $definitions = SettingsRegistry::SETTING_DEFAULTS;
+        $definitions = SettingsRegistry::definitions();
         $rawByKey = [];
         foreach ($rawSettings as $item) {
             if (!is_array($item)) {

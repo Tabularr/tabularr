@@ -90,13 +90,13 @@ final class SettingsKeyOwnershipTest extends TestCase
         return preg_match($pattern, $source, $matches) === 1 ? $matches[1] : null;
     }
 
-    /** @return list<string> Every key with a SETTING_DEFAULTS row. */
+    /** @return list<string> Every key with a registry row. */
     private function registryKeys(): array
     {
-        // SETTING_DEFAULTS is a `public const`. The registry's declared surface. Read it
-        // directly rather than through reflection, so this scan sees exactly what any
-        // production caller sees and cannot outlive the constant being made private.
-        $keys = array_map(static fn($k): string => (string) $k, array_keys(SettingsRegistry::SETTING_DEFAULTS));
+        // SettingsRegistry::definitions() is the registry's declared surface. Read it rather
+        // than the constants through reflection, so this scan sees exactly what any
+        // production caller sees.
+        $keys = array_map(static fn($k): string => (string) $k, array_keys(SettingsRegistry::definitions()));
         sort($keys);
 
         return $keys;

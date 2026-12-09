@@ -42,7 +42,7 @@ final class SettingsRegistryTest extends TestCase
     {
         self::assertTrue(SettingsRegistry::defaultBool(SubtitleChecks::ENABLED_SETTING));
         self::assertFalse(SettingsRegistry::defaultBool(SubtitleChecks::LIST_EMBEDDED_SETTING));
-        self::assertArrayNotHasKey('new_subtitles.embedded_as_checked', SettingsRegistry::SETTING_DEFAULTS);
+        self::assertArrayNotHasKey('new_subtitles.embedded_as_checked', SettingsRegistry::definitions());
     }
 
     public function testTheMediaPanelBandOptionsDefaultToTheFullBand(): void
