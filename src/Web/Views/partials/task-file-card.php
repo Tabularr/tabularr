@@ -26,7 +26,7 @@ $cardDates = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter 
 <div class="task-outcome" role="dialog" aria-label="What <?= ViewEscape::escape($card->taskName) ?> did to this file">
     <div class="task-outcome__head">
         <span class="task-outcome__lane"<?= $card->laneState !== '' ? ' data-lane-state="' . ViewEscape::escape($card->laneState) . '"' : '' ?> aria-hidden="true"><i class="<?= ViewEscape::escape($card->taskIcon) ?>"></i></span>
-        <span class="task-outcome__name"><?= ViewEscape::escape($card->taskName) ?></span>
+        <span class="task-outcome__name"><?= ViewEscape::name($card->taskName) ?></span>
     </div>
     <p class="task-outcome__when">
         <?php if ($card->runState === 'running'): ?>
@@ -44,10 +44,10 @@ $cardDates = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter 
     <?php if ($card->oldName !== '' || $card->details !== []): ?>
         <dl class="task-outcome__facts">
             <?php if ($card->oldName !== ''): ?>
-                <dt>Old name</dt>
-                <dd class="task-outcome__name-value"><?= ViewEscape::escape($card->oldName) ?></dd>
-                <dt>New name</dt>
-                <dd class="task-outcome__name-value"><?= ViewEscape::escape($card->newName) ?></dd>
+                <dt>Old Name</dt>
+                <dd class="task-outcome__name-value"><?= ViewEscape::name($card->oldName) ?></dd>
+                <dt>New Name</dt>
+                <dd class="task-outcome__name-value"><?= ViewEscape::name($card->newName) ?></dd>
             <?php endif; ?>
             <?php foreach ($card->details as $detail): ?>
                 <?php if ($detail->kind === FileReportDetail::TAGS): ?>

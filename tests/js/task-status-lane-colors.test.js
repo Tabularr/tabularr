@@ -32,7 +32,7 @@ const STATE_OF_STATUS = {
     completed: "updated", updated: "updated", unchanged: "unchanged", skipped: "unchanged", "no-op": "unchanged",
 };
 
-/** The states, the one the owner found harsh first. */
+/** The states, with the updated state first, because it is the one that drew a black glyph on the neon highlight. */
 const STATES = ["updated", "unchanged", "blocked", "deferred", "queued", "running", "failed"];
 
 /** The states drawn as a tint rather than as a solid fill. */
