@@ -389,7 +389,8 @@ All notable changes to this project are documented here. The format follows
   Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
   that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
   wrong media server match, which covers Plex, Jellyfin, and Emby. Movie Browser and TV Episode
-  Browser name the resolution among what they show.
+  Browser name the resolution among what they show, and Metadata Compare and Release Dates Compare
+  write TVDB in their headers, such as TVDB Year, where they wrote TheTVDB.
 - **UI — Every list Tabularr shows is its own combo box, the same in every browser.** The lists
   that the browser drew before now open as Tabularr's own menu, which follows the theme, opens
   upward near the bottom of the window, and answers the arrow keys, typing, Enter, Escape, and

@@ -79,7 +79,7 @@
     },
     {
       "key": "thetvdb_title.title",
-      "label": "TheTVDB Title",
+      "label": "TVDB Title",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -88,8 +88,8 @@
     },
     {
       "key": "thetvdb_title.year",
-      "label": "TheTVDB Year",
-      "width": "120px",
+      "label": "TVDB Year",
+      "width": "100px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -133,8 +133,8 @@
     },
     {
       "key": "thetvdb_title.original_language",
-      "label": "TheTVDB Language",
-      "width": "150px",
+      "label": "TVDB Language",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

@@ -159,6 +159,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         foreach (self::columns($template) as $column) {
             $label = Cast::toString($column['label'] ?? '');
             self::assertSame(TitleCase::apply($label), $label, $file . ': a column header is in title case.');
+            self::assertStringNotContainsString('TheTVDB', $label, $file . ': a column header says TVDB, as ReaderNamesTest asks of every text.');
         }
     }
 

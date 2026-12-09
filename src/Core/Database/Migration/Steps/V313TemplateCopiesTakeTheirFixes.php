@@ -22,7 +22,8 @@ use App\Core\Utils\RowCast;
  * Movie Browser and TV Episode Browser showed the Width column under the label Resolution, so they show
  * the Video section's Resolution column, and nineteen column templates write their headers in title
  * case, with a word they cut written out, such as Season Average Size. Sixteen column templates widen a
- * column that cut its header to an ellipsis, so the whole header shows. Large Audio Tracks compares 200 MB
+ * column that cut its header to an ellipsis, so the whole header shows, and Metadata Compare and Release
+ * Dates Compare name TVDB in their headers where they named TheTVDB. Large Audio Tracks compares 200 MB
  * where it compared 200 MiB, Mono or Stereo Only on 4K and Low Bitrate 1080p read the width or the
  * resolution on the same video track as their other rules, so a cover image no longer counts as 4K or as
  * 1080p video, DTS-HD Audio finds DTS-HD High Resolution Audio too, Lossless Audio finds every track
@@ -485,9 +486,10 @@ final class V313TemplateCopiesTakeTheirFixes implements MigrationStep
         'column/metadata-compare' => [
             'columns' => [
                 'mediamanager_title.year' => ['mediamanager_title.year', 'Media Manager Year', '160px'],
-                'thetvdb_title.year' => ['thetvdb_title.year', 'TheTVDB Year', '120px'],
+                'thetvdb_title.title' => ['thetvdb_title.title', 'TVDB Title', 'auto'],
+                'thetvdb_title.year' => ['thetvdb_title.year', 'TVDB Year', '100px'],
                 'mediamanager_title.original_language' => ['mediamanager_title.original_language', 'Media Manager Language', '190px'],
-                'thetvdb_title.original_language' => ['thetvdb_title.original_language', 'TheTVDB Language', '150px'],
+                'thetvdb_title.original_language' => ['thetvdb_title.original_language', 'TVDB Language', '140px'],
             ],
         ],
         'column/movie-browser' => [
@@ -546,9 +548,9 @@ final class V313TemplateCopiesTakeTheirFixes implements MigrationStep
         'column/release-dates-compare' => [
             'columns' => [
                 'mediamanager_title.release_date' => ['mediamanager_title.release_date', 'Media Manager Release', '180px'],
-                'thetvdb_title.release_date' => ['thetvdb_title.release_date', 'TheTVDB Release', '140px'],
+                'thetvdb_title.release_date' => ['thetvdb_title.release_date', 'TVDB Release', '120px'],
                 'mediamanager_entry.release_date' => ['mediamanager_entry.release_date', 'Media Manager Air Date', '180px'],
-                'thetvdb_entry.air_date' => ['thetvdb_entry.air_date', 'TheTVDB Air Date', '140px'],
+                'thetvdb_entry.air_date' => ['thetvdb_entry.air_date', 'TVDB Air Date', '130px'],
             ],
         ],
         'column/release-details' => [

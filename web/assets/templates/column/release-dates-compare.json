@@ -62,8 +62,8 @@
     },
     {
       "key": "thetvdb_title.release_date",
-      "label": "TheTVDB Release",
-      "width": "140px",
+      "label": "TVDB Release",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -107,8 +107,8 @@
     },
     {
       "key": "thetvdb_entry.air_date",
-      "label": "TheTVDB Air Date",
-      "width": "140px",
+      "label": "TVDB Air Date",
+      "width": "130px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

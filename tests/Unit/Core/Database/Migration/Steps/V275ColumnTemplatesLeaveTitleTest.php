@@ -61,12 +61,12 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Folder Review'              => ['file.file_size' => '100px'],
         'Languages Overview'         => ['calc_audio.language_count' => '120px', 'calc_text.language_count' => '130px', 'calc_audio.undefined_language_count' => '120px', 'mediamanager_file.languages' => '180px'],
         'Library Links'              => ['mediamanager_title.status' => '130px', 'mediamanager_entry.monitored' => '140px'],
-        'Metadata Compare'           => ['mediamanager_title.year' => '100px', 'thetvdb_title.year' => '100px', 'mediamanager_title.original_language' => '140px', 'thetvdb_title.original_language' => '140px'],
+        'Metadata Compare'           => ['mediamanager_title.year' => '100px', 'mediamanager_title.original_language' => '140px'],
         'Movie Browser'              => ['file.file_size' => '100px'],
         'Music Browser'              => ['file.file_size' => '100px', 'music.track_position' => '110px'],
         'Playback Summary'           => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
         'Quality Review'             => ['file.file_size' => '100px', 'audio.language_normalized' => '120px'],
-        'Release Dates Compare'      => ['mediamanager_title.release_date' => '160px', 'thetvdb_title.release_date' => '120px', 'mediamanager_entry.release_date' => '160px', 'thetvdb_entry.air_date' => '130px'],
+        'Release Dates Compare'      => ['mediamanager_title.release_date' => '160px', 'mediamanager_entry.release_date' => '160px'],
         'Release Details'            => ['mediamanager_file.quality_name' => '160px', 'mediamanager_file.quality_source' => '130px'],
         'Season Consistency'         => ['file.file_size' => '100px', 'calc_volume.distinct_audio_language_count' => '180px'],
         'Series Completion'          => ['calc_volume.completion_percent' => '130px'],
@@ -80,7 +80,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
     /**
      * The labels a template's columns had at v274 where the template has changed them since, by the
      * key the column has now, because a copy saved then holds the old label: schema step 313 gave the
-     * labels title case, and gave Movie Browser and TV Episode Browser the Resolution column in place
+     * labels title case and wrote TVDB for TheTVDB, and gave Movie Browser and TV Episode Browser the Resolution column in place
      * of Width, so such an entry holds the key and the label it had.
      */
     private const array COLUMNS_AT_V274 = [
@@ -98,6 +98,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Plex Collections and Labels' => ['mediamanager_title.tags' => 'Media manager tags'],
         'Plex Details' => ['plex_title.title' => 'Plex title', 'plex_file.file_exists' => 'File exists'],
         'Quality Review' => ['video.format' => 'Video codec', 'video.bit_depth' => 'Bit depth', 'video.bit_rate' => 'Video bitrate', 'audio.format' => 'Audio codec', 'audio.language_normalized' => 'Audio language', 'general.overall_bit_rate' => 'Overall bitrate'],
+        'Release Dates Compare' => ['thetvdb_title.release_date' => 'TheTVDB Release', 'thetvdb_entry.air_date' => 'TheTVDB Air Date'],
         'Release Details' => ['mediamanager_file.quality_name' => 'Media manager quality', 'mediamanager_file.quality_source' => 'Media manager source', 'mediamanager_file.custom_formats' => 'Custom formats', 'mediamanager_file.quality_cutoff_not_met' => 'Below cutoff'],
         'Season Consistency' => ['calc_volume.distinct_resolution_count' => 'Heights in season', 'audio.language_normalized' => 'Audio language', 'calc_volume.distinct_audio_language_count' => 'Audio languages in season', 'calc_title.distinct_extension_count' => 'Extensions in title'],
         'Series Completion' => ['calc_title.entry_count' => 'Episodes defined', 'calc_title.entry_with_file_count' => 'Episodes with a file', 'calc_title.missing_entry_count' => 'Episodes missing', 'calc_title.completion_percent' => 'Title complete', 'calc_volume.entry_count' => 'Season episodes', 'calc_volume.missing_entry_count' => 'Season missing', 'calc_volume.completion_percent' => 'Season complete', 'calc_title.total_duration' => 'Total duration', 'calc_title.total_file_size' => 'Total size'],
