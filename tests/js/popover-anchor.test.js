@@ -446,6 +446,24 @@ describe('trackAnchor()', () => {
         removed.mockRestore();
     });
 
+    // A frame a tracking left behind that lands after a later test turned on fake timers asks
+    // the fake clock for the next frame, so the fake clock runs it for ever: settings-search.test.js
+    // failed in the whole suite with "Aborting after running 10000 timers" when its first tests left
+    // the search popover tracked.
+    it('leaves no frame behind for fake timers to run once its field and its popover left the page', async () => {
+        const realTimeout = setTimeout;
+        trackAnchor(anchor, popover, {gap: 4});
+        await new Promise((resolve) => realTimeout(resolve, 50));
+        scroller.remove();
+        vi.useFakeTimers();
+        try {
+            await new Promise((resolve) => realTimeout(resolve, 80));
+            await vi.runAllTimersAsync();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('keeps following a field whose popover alone left the page for a moment', async () => {
         const stop = trackAnchor(anchor, popover, {gap: 4});
         popover.remove();
