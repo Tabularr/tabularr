@@ -11,8 +11,8 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitlesView;
-use App\Web\Services\NewSubtitleStrip;
 use App\Web\Services\NewSubtitlesPage;
+use App\Web\Services\NewSubtitleStrip;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 
