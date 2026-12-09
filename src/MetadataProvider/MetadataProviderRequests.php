@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
@@ -118,7 +119,7 @@ final readonly class MetadataProviderRequests
     public function unanswered(MetadataProviderRequester $requester, array $response, MetadataProviderPass $pass): ?Result
     {
         if ($response['status'] < 100) {
-            $pass->recordNetworkFailure();
+            $pass->recordNetworkFailure(ConnectionFailure::fromResponse($response));
 
             return self::failure($requester, $requester->name . ' could not be reached: ' . rtrim($response['error'] ?? 'no answer', '.') . '.', MetadataProviderFailure::Unreachable);
         }

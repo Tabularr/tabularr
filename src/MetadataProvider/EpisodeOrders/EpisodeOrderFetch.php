@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeOrders;
 
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRepository;
@@ -140,9 +142,11 @@ readonly class EpisodeOrderFetch
      * episodes are the provider's episodes Tabularr holds. A series whose record did not answer is
      * left for a later run.
      *
-     * @return Result<array{last: int, series: int, fetched: list<int>, requests: int, stopped: bool}> The
+     * @return Result<array{last: int, series: int, fetched: list<int>, requests: int, stopped: bool, failure: ConnectionFailure|null}> The
      *         last title of the page, 0 when none was left, how many series the page held and the
-     *         titles whose orders were kept, the requests sent, and whether the provider ended the run.
+     *         titles whose orders were kept, the requests sent, whether the provider ended the run,
+     *         and why the provider could not be read when it ended the run by not answering or by
+     *         refusing the key.
      */
     public function fetchMissingPage(ExternalIdScheme $scheme, int $after, int $limit): Result
     {
@@ -160,7 +164,7 @@ readonly class EpisodeOrderFetch
         }
         $series = $page->getValue();
         if ($series === []) {
-            return Result::successWithArray(['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false]);
+            return Result::successWithArray(['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null]);
         }
         $titleIds = array_keys($series);
         $choices = $this->metadataChoices->forTitles($titleIds);
@@ -194,7 +198,16 @@ readonly class EpisodeOrderFetch
             'fetched'  => array_values(array_diff($done['fetched'], $done['waiting'])),
             'requests' => count($requests) + $done['requests'],
             'stopped'  => $pass->isOver(),
+            'failure'  => $pass->connectionFailure(),
         ], 'Episode orders fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The connection of the provider of this id scheme that a fetch asks, or null for none. */
+    public function connectionFor(ExternalIdScheme $scheme): ?Connection
+    {
+        $service = $this->service($scheme);
+
+        return $service === '' ? null : ($this->availability->usableConnections($service)[0] ?? null);
     }
 
     /** The row id of the first connection of the provider of this scheme that is on, or null for none. */

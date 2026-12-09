@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Utils\Cast;
 use App\MetadataProvider\Repositories\MetadataProviderPassRepository;
 
@@ -33,6 +34,9 @@ final class MetadataProviderPass
     private int $consecutiveServerErrors = 0;
 
     private ?MetadataProviderFailure $endedBy = null;
+
+    /** Why the latest request that got no answer failed, or null when every request was answered. */
+    private ?ConnectionFailure $networkFailure = null;
 
     /** @var list<int> The titles answered with a failure while a run of server errors was open. */
     private array $heldFailures = [];
@@ -111,9 +115,14 @@ final class MetadataProviderPass
         }
     }
 
-    /** Records a request that got no answer, and ends the pass at the limit. */
-    public function recordNetworkFailure(): void
+    /**
+     * Records a request that got no answer, and ends the pass at the limit. The kind says why,
+     * such as nothing accepting connections at the provider's address, which a task's message
+     * names when the pass ended because the provider did not answer.
+     */
+    public function recordNetworkFailure(?ConnectionFailure $kind = null): void
     {
+        $this->networkFailure = $kind ?? ConnectionFailure::NoAnswer;
         $this->consecutiveNetworkFailures++;
         if ($this->consecutiveNetworkFailures >= SettingsRegistry::METADATA_PROVIDER_NETWORK_FAILURE_LIMIT) {
             $this->endedBy ??= MetadataProviderFailure::Unreachable;
@@ -187,6 +196,20 @@ final class MetadataProviderPass
     public function endedBy(): ?MetadataProviderFailure
     {
         return $this->endedBy;
+    }
+
+    /**
+     * Why the provider could not be read, when it ended the pass by not answering or by refusing
+     * the key, as the sentence every connection uses words it, or null when the pass runs or
+     * ended another way. A pass a run of server errors ended answered with errors of its own.
+     */
+    public function connectionFailure(): ?ConnectionFailure
+    {
+        return match ($this->endedBy) {
+            MetadataProviderFailure::KeyRefused => ConnectionFailure::CredentialRefused,
+            MetadataProviderFailure::Unreachable => $this->consecutiveNetworkFailures > 0 ? ($this->networkFailure ?? ConnectionFailure::NoAnswer) : ConnectionFailure::ServiceError,
+            default => null,
+        };
     }
 
     /**
