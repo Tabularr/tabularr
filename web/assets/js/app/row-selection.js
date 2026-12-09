@@ -1,6 +1,7 @@
 import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
 import {formatCount} from "app/count-formatter";
+import {askFolderCoverage} from "app/folder-coverage";
 import {confirmDialog} from "app/confirm";
 import {dom} from "app/dom";
 import {pushLayer} from "app/escape-layers";
@@ -222,6 +223,8 @@ async function doEagerIdFetch(masterCb) {
         appState.selectAllMatching = true;
         masterCb.checked = true;
         masterCb.indeterminate = false;
+        // The matches are not all of a folder the table does not show whole, which its box shows.
+        askFolderCoverage(getSelectionView()?.heldFolderPaths?.() ?? []);
     } catch (err) {
         // On a failure, select the held rows alone and say so.
         masterCb.checked = false;

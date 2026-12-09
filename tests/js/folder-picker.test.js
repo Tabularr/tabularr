@@ -15,8 +15,20 @@ import {
 } from 'app/folder-picker';
 
 /**
+ * The header row folder-picker-rows.php starts a list with, whose box checks every row shown in
+ * a picker of several folders.
+ */
+function headHtml(name = 'Folder') {
+    return `
+            <div class="folder-picker__head" data-fp-head>
+                <button type="button" class="folder-picker__row-select" data-fp-select-all aria-pressed="false"><i class="fa-solid fa-check"></i></button>
+                <span class="folder-picker__head-cells"><span class="folder-picker__head-name">${name}</span></span>
+            </div>`;
+}
+
+/**
  * Builds the markup the PHP partials render for one level: a breadcrumb plus
- * a set of folder rows (mirrors folder-picker-rows.php's structure).
+ * a header row and a set of folder rows (mirrors folder-picker-rows.php's structure).
  */
 function levelHtml(children, parentPath = '/media/Movies') {
     const rows = children
@@ -41,6 +53,7 @@ function levelHtml(children, parentPath = '/media/Movies') {
             <span class="folder-picker__crumb is-current">Movies</span>
         </div>
         <div class="folder-picker__rows" data-fp-rows data-parent-path="${parentPath}">
+            ${children.length > 0 ? headHtml() : ''}
             ${rows}
         </div>`;
 }
@@ -76,7 +89,6 @@ function buildContainer({
                 <span class="folder-picker__selected-count" data-fp-count></span>
                 <button type="button" data-fp-clear hidden>Clear</button>
             </span>
-            <button type="button" class="btn btn--sm btn--ghost" data-fp-select-all hidden>Select All</button>
             <button type="button" class="btn btn--sm btn--primary" data-fp-select-current hidden>Choose This Folder</button>
         </div>`;
 
@@ -158,21 +170,49 @@ describe('createFolderPicker()', () => {
         expect(countEl.textContent).toBe('1 folder selected');
     });
 
-    it('selects every visible folder, then deselects them, from the footer button', () => {
+    it('checks every folder shown from the header row, then clears them, and has no button for it under the list', () => {
         container = buildContainer({multi: true});
         const picker = createFolderPicker({container});
-        const button = container.querySelector('[data-fp-select-all]');
+        const head = container.querySelector('[data-fp-head]');
+        const box = head.querySelector('[data-fp-select-all]');
 
-        expect(button.hidden).toBe(false);
-        expect(button.textContent).toBe('Select All');
+        expect(container.querySelector('[data-fp-footer] [data-fp-select-all]')).toBeNull();
+        expect(head.parentElement.firstElementChild).toBe(head);
+        expect(box.getAttribute('aria-pressed')).toBe('false');
 
-        button.click();
+        box.click();
         expect(picker.getSelected().sort()).toEqual(['/media/Movies/Alpha', '/media/Movies/Beta']);
-        expect(button.textContent).toBe('Deselect All');
+        expect(head.classList.contains('is-selected')).toBe(true);
+        expect(box.getAttribute('aria-pressed')).toBe('true');
+        expect(box.getAttribute('aria-label')).toBe('Clear every folder in this list');
 
-        button.click();
+        box.click();
         expect(picker.getSelected()).toEqual([]);
-        expect(button.textContent).toBe('Select All');
+        expect(head.classList.contains('is-selected')).toBe(false);
+        expect(box.getAttribute('aria-label')).toBe('Select every folder in this list');
+    });
+
+    it('draws the header box partly checked while some rows shown are checked, and a click on it checks the rest', () => {
+        container = buildContainer({multi: true});
+        const picker = createFolderPicker({container});
+        const head = container.querySelector('[data-fp-head]');
+        const box = head.querySelector('[data-fp-select-all]');
+
+        container.querySelector('[data-path="/media/Movies/Alpha"] [data-fp-checkbox]').click();
+        expect(head.classList.contains('is-partial')).toBe(true);
+        expect(head.classList.contains('is-selected')).toBe(false);
+        expect(box.getAttribute('aria-pressed')).toBe('mixed');
+
+        // A check outside the folder open now leaves the box as the rows shown are.
+        picker.setSelected(['/media/Shows/Gamma']);
+        expect(head.classList.contains('is-partial')).toBe(false);
+        expect(box.getAttribute('aria-pressed')).toBe('false');
+
+        picker.setSelected(['/media/Movies/Alpha']);
+        box.click();
+        expect(picker.getSelected().sort()).toEqual(['/media/Movies/Alpha', '/media/Movies/Beta']);
+        expect(head.classList.contains('is-partial')).toBe(false);
+        expect(head.classList.contains('is-selected')).toBe(true);
     });
 
     it('shows Clear beside the selected count and clears selections without leaving the level', () => {
@@ -190,12 +230,6 @@ describe('createFolderPicker()', () => {
         expect(picker.getSelected()).toEqual([]);
         expect(clear.hidden).toBe(true);
         expect(container.querySelector('[data-fp-rows]').dataset.parentPath).toBe('/media/Movies');
-    });
-
-    it('hides the select-all button in single-select mode', () => {
-        container = buildContainer({multi: false});
-        createFolderPicker({container});
-        expect(container.querySelector('[data-fp-select-all]').hidden).toBe(true);
     });
 
     it('selects the folder currently being viewed when that option is enabled', () => {
@@ -498,7 +532,7 @@ describe('the Libraries level of Run Task', () => {
                 <button type="button" data-fp-up data-path="" data-level="" data-library="0" disabled></button>
                 <span class="folder-picker__crumb is-current">Libraries</span>
             </div>
-            <div class="folder-picker__rows" data-fp-rows data-parent-path="" data-level="libraries" data-library="0">${rows}</div>`;
+            <div class="folder-picker__rows" data-fp-rows data-parent-path="" data-level="libraries" data-library="0">${headHtml('Library')}${rows}</div>`;
     }
 
     /** One library's paths, opened from its arrow, with a crumb back to Libraries. */
@@ -569,15 +603,20 @@ describe('the Libraries level of Run Task', () => {
         expect(libraryRow(7).classList.contains('is-partial')).toBe(false);
     });
 
-    it('selects every library from Select All on the Libraries level', () => {
+    it('selects every library from the header row on the Libraries level', () => {
         const picker = libraryPicker();
-        const button = container.querySelector('[data-fp-select-all]');
+        const box = container.querySelector('[data-fp-head] [data-fp-select-all]');
 
-        button.click();
+        box.click();
         expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
-        expect(button.textContent).toBe('Deselect All');
-        button.click();
+        expect(box.getAttribute('aria-pressed')).toBe('true');
+        expect(box.getAttribute('aria-label')).toBe('Clear every library in this list');
+        box.click();
         expect(picker.getSelected()).toEqual([]);
+
+        // A library partly checked leaves the header partly checked too.
+        picker.setSelected(['/a/Movies']);
+        expect(box.getAttribute('aria-pressed')).toBe('mixed');
     });
 
     it('opens a library from its arrow, and the check made there shows on the Libraries level', async () => {
@@ -607,29 +646,28 @@ describe('the Libraries level of Run Task', () => {
     });
 
     /**
-     * All Library Paths at the top of the Libraries level leads back to the list of every library's
-     * paths, keeps every check, and is no folder Select All could check.
+     * The switch beside the breadcrumb leads from Libraries to the list of every library's
+     * paths and keeps every check, so the first row of each list is its header row.
      */
-    it('leads back to Library Paths from the All Library Paths row and keeps every check', async () => {
-        const allPaths = `
-            <div class="folder-picker__row folder-picker__row--all-paths">
-                <span class="folder-picker__row-select" aria-hidden="true"></span>
-                <button type="button" class="folder-picker__row-open" data-fp-crumb data-path="" data-level="" data-library="0"><span>All Library Paths</span></button>
+    it('leads to Library Paths from the switch beside the breadcrumb and keeps every check', async () => {
+        const switchHtml = `
+            <div class="segmented-control folder-picker__view-switch" role="group">
+                <button type="button" class="segmented-control__item is-active" data-fp-crumb data-path="" data-level="libraries" data-library="0" aria-pressed="true">Libraries</button>
+                <button type="button" class="segmented-control__item" data-fp-crumb data-path="" data-level="" data-library="0" aria-pressed="false">Library Paths</button>
             </div>`;
-        const picker = libraryPicker(librariesLevelHtml().replace('data-library="0">', 'data-library="0">' + allPaths));
-        picker.setSelected(['/a/Movies']);
-        container.querySelector('[data-fp-select-all]').click();
-        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        const picker = libraryPicker(librariesLevelHtml().replace('</div>\n            <div class="folder-picker__rows"', switchHtml + '</div>\n            <div class="folder-picker__rows"'));
+        expect(container.querySelector('[data-fp-rows]').firstElementChild.matches('[data-fp-head]')).toBe(true);
         picker.setSelected(['/a/Movies']);
 
         globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(levelHtml([{name: 'Movies', path: '/a/Movies'}], ''))}));
-        container.querySelector('.folder-picker__row--all-paths [data-fp-crumb]').click();
+        container.querySelector('.folder-picker__view-switch [data-level=""]').click();
         await tick();
         await tick();
 
         const url = new URL(globalThis.fetch.mock.calls[0][0], 'http://x');
         expect([url.searchParams.get('path'), url.searchParams.get('level'), url.searchParams.get('library')]).toEqual(['', '', '']);
         expect(picker.getSelected()).toEqual(['/a/Movies']);
+        expect(container.querySelector('[data-fp-head] [data-fp-select-all]').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('opens a folder of a library with that library, so its crumbs lead back through it', async () => {

@@ -7,13 +7,20 @@ namespace App\Web\Services;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
-use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\UntrackedFileCounter;
 use App\Web\Http\Request;
 
-/** Resolves the exact tracked files described by a filtered trash selection. */
+/**
+ * Resolves the exact tracked files a selection covers, and which of them the table's filters show.
+ *
+ * The Delete dialog's Files mode acts on the files the table shows, and its Folders mode on every
+ * file, so the answer carries both with a hash of each, and every file's path for the fold that
+ * names them.
+ *
+ * @phpstan-type Resolution array{all: array{ids: list<int>, count: int, hash: string}, shown: array{ids: list<int>, count: int, hash: string}, hidden: array{count: int, paths: list<string>}, untracked: array{checked: bool, count: int, complete: bool}, paths: list<string>, shownPaths: list<string>, entries: list<array{path: string, hidden: bool}>}
+ */
 final class SelectionTrashResolver
 {
     public function __construct(
@@ -24,14 +31,16 @@ final class SelectionTrashResolver
     ) {}
 
     /**
-     * A preview carries hashes and counts; the ids stay on the server side.
+     * A preview carries hashes and counts, and the ids stay on the server side.
      *
      * `paths` holds one file per directory the selection touches, which is what the trash
-     * task rescans afterwards and what the media manager option is judged against.
+     * task rescans afterwards and what the media manager option is judged against, and
+     * `shownPaths` the same for the files the table shows. `entries` is every file with whether
+     * the filters hide it, and `hidden.paths` the paths of the hidden ones.
      *
      * @param list<int> $fileIds
      * @param list<string> $folders
-     * @return Result<array{all: array{ids: list<int>, count: int, hash: string}, shown: array{ids: list<int>, count: int, hash: string}, hidden: array{count: int, sample: list<string>}, untracked: array{checked: bool, count: int, complete: bool}, paths: list<string>}>
+     * @return Result<Resolution>
      */
     public function resolve(Request $request, array $fileIds, array $folders, bool $includeUntracked = true): Result
     {
@@ -41,23 +50,11 @@ final class SelectionTrashResolver
         }
 
         $matches = array_fill_keys($shownResult->getValue(), true);
-        $all = [];
-        $sample = [];
-        /** @var array<string, string> $pathPerDirectory */
-        $pathPerDirectory = [];
-        $collect = static function (int $id, string $path) use (&$all, &$sample, &$pathPerDirectory, $matches, $folders): bool {
-            if ($id < 1 || isset($all[$id])) {
-                return true;
-            }
-            $all[$id] = true;
-            $pathPerDirectory[dirname($path)] ??= $path;
-            if (!isset($matches[$id])) {
-                $display = self::samplePath($path, $folders);
-                $sample[] = $display;
-                sort($sample, SORT_STRING);
-                if (count($sample) > 10) {
-                    array_pop($sample);
-                }
+        /** @var array<int, string> $pathOf */
+        $pathOf = [];
+        $collect = static function (int $id, string $path) use (&$pathOf): bool {
+            if ($id >= 1) {
+                $pathOf[$id] ??= $path;
             }
             return true;
         };
@@ -67,9 +64,25 @@ final class SelectionTrashResolver
             return Result::databaseFailure(PathActionPlanBuilder::DATABASE_SILENT)->withFailureReason(MessageAudience::Reader);
         }
 
-        $allIds = array_keys($all);
-        $shownIds = array_values(array_filter($allIds, static fn(int $id): bool => isset($matches[$id])));
-        $hiddenCount = count($allIds) - count($shownIds);
+        $allIds = array_keys($pathOf);
+        $shownIds = [];
+        $hiddenPaths = [];
+        $entries = [];
+        /** @var array<string, string> $pathPerDirectory */
+        $pathPerDirectory = [];
+        /** @var array<string, string> $shownPerDirectory */
+        $shownPerDirectory = [];
+        foreach ($pathOf as $id => $path) {
+            $shown = isset($matches[$id]);
+            $entries[] = ['path' => $path, 'hidden' => !$shown];
+            $pathPerDirectory[dirname($path)] ??= $path;
+            if ($shown) {
+                $shownIds[] = $id;
+                $shownPerDirectory[dirname($path)] ??= $path;
+            } else {
+                $hiddenPaths[] = $path;
+            }
+        }
 
         $untracked = ['checked' => false, 'count' => 0, 'complete' => false];
         if ($includeUntracked) {
@@ -84,28 +97,12 @@ final class SelectionTrashResolver
         return Result::successWithArray([
             'all' => ['ids' => $allIds, 'count' => count($allIds), 'hash' => SelectionHash::ofIds($allIds)],
             'shown' => ['ids' => $shownIds, 'count' => count($shownIds), 'hash' => SelectionHash::ofIds($shownIds)],
-            'hidden' => ['count' => $hiddenCount, 'sample' => $sample],
+            'hidden' => ['count' => count($hiddenPaths), 'paths' => $hiddenPaths],
             'untracked' => $untracked,
             'paths' => array_values($pathPerDirectory),
+            'shownPaths' => array_values($shownPerDirectory),
+            'entries' => $entries,
         ]);
     }
 
-    /**
-     * Returns a path relative to its selected folder or the filename.
-     *
-     * @param list<string> $folders
-     */
-    private static function samplePath(string $path, array $folders): string
-    {
-        $path = PathNormalizer::normalize($path);
-        $ancestor = '';
-        foreach ($folders as $folder) {
-            $folder = PathNormalizer::normalize($folder);
-            if ($folder !== '' && PathNormalizer::isDescendantOrSelf($path, $folder) && strlen($folder) > strlen($ancestor)) {
-                $ancestor = $folder;
-            }
-        }
-
-        return $ancestor !== '' ? ltrim(substr($path, strlen($ancestor)), '/') : basename($path);
-    }
 }

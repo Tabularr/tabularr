@@ -36,7 +36,8 @@ use App\Web\Templating\ViewRenderer;
 /**
  * The Delete dialog for a media selection, in Files, Folders or Titles mode.
  *
- * Files and Folders launch Move to Trash on the previewed scope. Titles launches
+ * Files launches Move to Trash on the checked files the table shows, and Folders on every file
+ * of the folders, the ones the filters hide included. Titles launches
  * {@see DeleteTitle}, and its removal from the media manager needs Confirm Removal checked.
  * Every post resolves the selection again and refuses one that changed since the preview.
  *
@@ -125,7 +126,8 @@ final class SelectionTrashController
     }
 
     /**
-     * Launches Move to Trash on the chosen scope of Files or Folders.
+     * Launches Move to Trash on the files the table shows in Files mode, or on every file of the
+     * folders in Folders mode.
      *
      * @param array{files: list<int>, folders: list<string>, titles: list<int>} $selection
      * @param Description $description
@@ -134,11 +136,10 @@ final class SelectionTrashController
      */
     private function trash(Request $request, array $selection, array $description, string $mode, array $choices): Response
     {
-        $scope = self::scope($request);
         $resolution = $mode === 'files' ? $description['files']['resolution'] : $description['folders']['resolution'];
-        $ids = $resolution === null ? [] : $resolution[$scope]['ids'];
+        $ids = $resolution === null ? [] : $resolution[self::part($mode)]['ids'];
         if ($ids === []) {
-            return $this->success($mode, $scope, $selection, [], 0, 0);
+            return $this->success($mode, $selection, [], [], 0, 0);
         }
 
         $launch = $this->fileTrashLauncher->launch(
@@ -153,9 +154,16 @@ final class SelectionTrashController
         }
 
         $this->logger->info(sprintf('The Delete dialog queued %s for the trash in %s mode.', CountFormatter::withNoun(count($ids), 'file', 'files'), $mode), LogCategory::forClass(self::class));
-        $folders = $mode === 'folders' ? $description['folders']['folders'] : $selection['folders'];
+        // A folder leaves the table when the run empties it, which Files does only to a folder the
+        // table shows whole.
+        $folders = match (true) {
+            $mode === 'folders' => $description['folders']['folders'],
+            $description['files']['resolution']['hidden']['count'] === 0 => $selection['folders'],
+            default => [],
+        };
+        $fileIds = $mode === 'files' ? $ids : $selection['files'];
 
-        return $this->success($mode, $scope, $selection, $folders, count($ids), self::jobId($launch->getValue()));
+        return $this->success($mode, $selection, $fileIds, $folders, count($ids), self::jobId($launch->getValue()));
     }
 
     /**
@@ -192,7 +200,7 @@ final class SelectionTrashController
             $remove ? ', removing them from ' . LogText::name($titles['removal']['label']) : '',
         ), LogCategory::forClass(self::class));
 
-        return $this->success('titles', 'all', $selection, array_column($titles['titles'], 'path'), count($titles['fileIds']), self::jobId($launch->getValue()), count($titles['titles']));
+        return $this->success('titles', $selection, $selection['files'], array_column($titles['titles'], 'path'), count($titles['fileIds']), self::jobId($launch->getValue()), count($titles['titles']));
     }
 
     /**
@@ -222,9 +230,8 @@ final class SelectionTrashController
             return 'The trash folder cannot go to the trash.';
         }
         $resolution = $mode === 'files' ? $description['files']['resolution'] : $description['folders']['resolution'];
-        $scope = self::scope($request);
-        $hash = $request->getStringInput($mode . '_hash_' . $scope);
-        if ($resolution === null || !hash_equals($resolution[$scope]['hash'], $hash)) {
+        $hash = $request->getStringInput($mode . '_hash');
+        if ($resolution === null || !hash_equals($resolution[self::part($mode)]['hash'], $hash)) {
             return 'The selection changed after this dialog opened. Close it and try again.';
         }
 
@@ -310,18 +317,21 @@ final class SelectionTrashController
 
     /**
      * Fires `ctx:selectionTrashed`, which drops the selection and marks the rows as leaving.
+     * `fileIds` and `folderPaths` are the rows that leave, and `selectedFolders` the checked
+     * folders the selection drops, which stay on the table when the filters hide files of them.
      *
      * @param array{files: list<int>, folders: list<string>, titles: list<int>} $selection
+     * @param list<int> $fileIds
      * @param list<string> $folderPaths
      */
-    private function success(string $mode, string $scope, array $selection, array $folderPaths, int $fileCount, int $jobId, int $titleCount = 0): Response
+    private function success(string $mode, array $selection, array $fileIds, array $folderPaths, int $fileCount, int $jobId, int $titleCount = 0): Response
     {
         return JsonResponseHeader::apply(Response::html(''), [
             'ctx:selectionTrashed' => [
                 'mode' => $mode,
-                'scope' => $scope,
-                'fileIds' => $selection['files'],
+                'fileIds' => $fileIds,
                 'folderPaths' => array_values(array_filter($folderPaths, static fn(string $path): bool => $path !== '')),
+                'selectedFolders' => $selection['folders'],
                 'fileCount' => $fileCount,
                 'titleCount' => $titleCount,
                 'jobId' => $jobId,
@@ -341,10 +351,15 @@ final class SelectionTrashController
         return $choices;
     }
 
-    /** @return 'shown'|'all' */
-    private static function scope(Request $request): string
+    /**
+     * The part of a resolution a mode acts on: the files the table shows for Files, and every
+     * file for Folders.
+     *
+     * @return 'shown'|'all'
+     */
+    private static function part(string $mode): string
     {
-        return $request->getStringInput('scope') === 'shown' ? 'shown' : 'all';
+        return $mode === 'files' ? 'shown' : 'all';
     }
 
     /** The job id in a task launch's answer, or 0. */

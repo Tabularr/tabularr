@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Web\Presenters\ModalArt;
+use App\Web\Services\SelectionFileListing;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -70,16 +71,41 @@ final class TrashDialogViewTest extends TestCase
         self::assertFalse($this->titlesButton($html)['disabled']);
     }
 
-    public function testFilesWithHiddenFilesOffersTrashSelectedAndTrashAll(): void
+    /**
+     * Files is the checked files the table shows, which its fold names and its button counts,
+     * and never a file the filters hide.
+     */
+    public function testFilesNamesTheFilesTheTableShowsAndItsButtonCountsThem(): void
     {
         $html = $this->render('files', hidden: 1);
+        $files = $this->fieldset($html, 'files');
 
-        self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="files">/', $html);
-        self::assertStringContainsString('1 of 2 files covered by this selection are hidden by the current filters.', $html);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--secondary" name="scope" value="shown" data-trash-mode-for="files">Trash Selected</', $html);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="files">Trash All</', $html);
+        self::assertStringContainsString('Move 1 file to the trash?', $files);
+        self::assertStringContainsString('<summary class="ctx-dialog-affected-summary">1 File</summary>', $files);
+        self::assertStringContainsString('E1.mkv', $files);
+        self::assertStringNotContainsString('E2.mkv', $files);
+        self::assertStringNotContainsString('Hidden by filters', $files);
+        self::assertStringContainsString('name="files_hash" value="' . str_repeat('b', 64) . '"', $files);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="files">Trash 1 File</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders" hidden disabled>Trash 1 Folder \(2 Files\)</', $html);
+        self::assertStringNotContainsString('Trash Selected', $html);
+        self::assertStringNotContainsString('Trash All', $html);
         self::assertMatchesRegularExpression('/data-trash-titles-submit[^>]*disabled\s*hidden>/', $html);
-        self::assertStringContainsString('name="files_hash_shown" value="' . str_repeat('b', 64) . '"', $html);
+    }
+
+    /** Folders takes every file of its folders, marks the ones the filters hide, and says their kinds. */
+    public function testFoldersMarksTheFilesTheFiltersHideAndSaysWhatKindTheyAre(): void
+    {
+        $html = $this->render('folders', hidden: 1);
+        $folders = $this->fieldset($html, 'folders');
+
+        self::assertStringContainsString('Move 2 files in Show to the trash?', $folders);
+        self::assertStringContainsString('The folder also holds 1 file the filters hide, a video.', $folders);
+        self::assertStringContainsString('<summary class="ctx-dialog-affected-summary">1 Folder</summary>', $folders);
+        self::assertMatchesRegularExpression('~<div class="ctx-dialog-affected-item"><bdi>E1\.mkv</bdi></div>~', $folders);
+        self::assertMatchesRegularExpression('~ctx-dialog-affected-item--hidden">\s*<span class="ctx-dialog-affected-item-name"><bdi>E2\.mkv</bdi></span>\s*<span class="ctx-dialog-affected-item-mark">Hidden by filters</span>~', $folders);
+        self::assertStringContainsString('name="folders_hash" value="' . str_repeat('a', 64) . '"', $folders);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--danger" data-trash-mode-for="folders">Trash 1 Folder \(2 Files\)</', $html);
     }
 
     /** A folder whose files resolve to nothing says there is nothing to do and draws no button that acts. */
@@ -96,7 +122,7 @@ final class TrashDialogViewTest extends TestCase
             self::assertStringContainsString('<p class="empty-state__hint">No file in this selection belongs to a title.</p>', $html, $mode);
             self::assertStringNotContainsString('modal-footer', $html, $mode);
             self::assertStringContainsString('data-action="ctx.dismiss"', $html, $mode);
-            self::assertStringNotContainsString('_hash_', $html, $mode);
+            self::assertStringNotContainsString('s_hash"', $html, $mode);
             self::assertStringNotContainsString('data-path-operation-mode', $html, $mode);
         }
     }
@@ -106,7 +132,7 @@ final class TrashDialogViewTest extends TestCase
     {
         $html = $this->render('files', foldersReason: 'A selected item sits above a title folder, so a folder would hold other titles.');
 
-        self::assertMatchesRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="files">Move to Trash</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="files">Trash 2 Files</', $html);
         self::assertDoesNotMatchRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="folders"/', $html);
         self::assertStringContainsString('<p class="empty-state__hint">A selected item sits above a title folder, so a folder would hold other titles.</p>', $html);
         self::assertMatchesRegularExpression('/data-action="ctx.dismiss">Cancel</', $html);
@@ -185,25 +211,35 @@ final class TrashDialogViewTest extends TestCase
         $resolution = [
             'all' => ['count' => 2, 'hash' => str_repeat('a', 64), 'ids' => [1, 2]],
             'shown' => ['count' => 2 - $hidden, 'hash' => str_repeat('b', 64)],
-            'hidden' => ['count' => $hidden, 'sample' => $hidden > 0 ? ['/media/Show/E2.mkv'] : []],
+            'hidden' => ['count' => $hidden, 'paths' => $hidden > 0 ? ['/media/Show/E2.mkv'] : []],
             'untracked' => ['checked' => true, 'count' => 0, 'complete' => true],
             'paths' => ['/media/Show/E1.mkv', '/media/Show/E2.mkv'],
+            'entries' => [['path' => '/media/Show/E1.mkv', 'hidden' => false], ['path' => '/media/Show/E2.mkv', 'hidden' => $hidden > 0]],
         ];
         if ($empty) {
             $resolution = [
                 'all' => ['count' => 0, 'hash' => str_repeat('a', 64), 'ids' => []],
                 'shown' => ['count' => 0, 'hash' => str_repeat('b', 64)],
-                'hidden' => ['count' => 0, 'sample' => []],
+                'hidden' => ['count' => 0, 'paths' => []],
                 'untracked' => ['checked' => true, 'count' => 2, 'complete' => true],
                 'paths' => [],
+                'entries' => [],
             ];
         }
         $description = [
             'mode' => $mode,
-            'files' => ['resolution' => $resolution, 'reason' => $empty ? 'No file in this selection is in the library.' : '', 'ask' => $ask, 'unmonitor' => $answer],
+            'files' => [
+                'resolution' => $resolution,
+                'listing' => SelectionFileListing::of(array_values(array_filter($resolution['entries'], static fn(array $entry): bool => !$entry['hidden']))),
+                'reason' => $empty ? 'No file in this selection is in the library.' : '',
+                'ask' => $ask,
+                'unmonitor' => $answer,
+            ],
             'folders' => [
                 'folders' => ['/media/Show'],
                 'resolution' => $foldersReason === '' ? $resolution : null,
+                'listing' => SelectionFileListing::of($resolution['entries']),
+                'hiddenNote' => SelectionFileListing::hiddenSentence(1, SelectionFileListing::kindCounts($resolution['hidden']['paths'])),
                 'reason' => $empty ? 'No file in this folder is in the library.' : $foldersReason,
                 'ask' => $ask,
                 'unmonitor' => $answer,
@@ -232,6 +268,16 @@ final class TrashDialogViewTest extends TestCase
             'csrfToken' => 'token',
             'art' => $art,
         ]);
+    }
+
+    /** The markup of one mode's fieldset. */
+    private function fieldset(string $html, string $mode): string
+    {
+        if (preg_match('~<fieldset[^>]*data-trash-mode="' . $mode . '"[^>]*>(.*?)</fieldset>~s', $html, $match) !== 1) {
+            self::fail('The dialog draws no ' . $mode . ' fieldset.');
+        }
+
+        return $match[1];
     }
 
     /** @return array{tag: string, label: string, disabled: bool} */

@@ -100,7 +100,7 @@ A file that *Accept* or *Reject* on the {page:Staged} page moves to the trash go
 
 *Move to Trash* in a file's or a folder's right-click menu, or the Delete key, opens the Delete dialog. *Files* and *Folders* there run {task:cb0081ea}, and *Titles* runs {task:b03d51b3}. The dialog can also ask your connections to rescan, and unmonitor the title so it isn't downloaded again. [The Delete dialog](../manage-tasks/move-to-trash.md#the-delete-dialog) explains the choices.
 
-When filters hide some of a folder's files, the dialog says how many and offers *Trash Selected*, for the files you can see, or *Trash All*. *Move to Trash* is unavailable while {setting:library_read_only} is *Read Only*.
+When filters hide some of a folder's files, *Files* moves only the files you can see, and *Folders* moves every file of the folder and says how many the filters hide. *Move to Trash* is unavailable while {setting:library_read_only} is *Read Only*.
 
 ## Trashed Files
 

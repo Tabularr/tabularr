@@ -265,6 +265,27 @@ describe("folders", () => {
         expect(appState.selectedFileIdToPath.get(510)).toBe("/media/c/1.mkv");
     });
 
+    /**
+     * A folder a filter hides some files of reads as partly checked once its shown files are
+     * checked, which is as checked as it gets, so a click on its box clears them rather than
+     * checking it again.
+     */
+    it("clears a folder the table does not show whole once every file of it the table shows is checked", () => {
+        const grid = fakeGrid(folderRows(), {view: "folder"});
+        appState.folderCoverage.set("/media/b", {whole: false, shown: new Map([[505, "/media/b/0.mkv"], [506, "/media/b/1.mkv"]])});
+        grid.click(5, {column: "__select"});
+        grid.click(6, {column: "__select"});
+        expect(grid.store.checkState(grid.rowAt(4))).toBe("indeterminate");
+
+        grid.click(4, {column: "__select"});
+        expect(getSelectionPayload()).toEqual({files: [], folders: []});
+
+        // With one shown file unchecked, the box checks the folder again.
+        grid.click(5, {column: "__select"});
+        grid.click(4, {column: "__select"});
+        expect(getSelectionPayload().folders).toEqual(["/media/b"]);
+    });
+
     it("selects folders and files alike in a Shift range", () => {
         const grid = fakeGrid(folderRows(), {view: "folder"});
         grid.click(2, {column: "__select"});

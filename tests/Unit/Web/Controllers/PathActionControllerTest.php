@@ -99,6 +99,9 @@ final class PathActionControllerTest extends TestCase
     private TaskHandler&Stub $taskHandler;
     private PathActionController $controller;
 
+    /** @var list<int>|null The files the table's filters show, or null when they hide none. */
+    private ?array $shownIds = null;
+
     /** @var \Closure(\App\Core\Files\UnreachableRootGuard): PathActionController */
     private \Closure $buildController;
     private AppSettingsRepository&Stub $settingsRepository;
@@ -202,6 +205,8 @@ final class PathActionControllerTest extends TestCase
             new FileOperationNamePlanner(FixedLongNameConfig::policy($this->longNames), new ResultHandler($this->logger)),
             $guard,
             $this->titleArt(),
+            $this->folderCoverage(),
+            $this->tableService(),
         );
         $this->controller = ($this->buildController)(\Tests\Support\Files\ProbeGuardFactory::probesEverything());
     }
@@ -508,6 +513,7 @@ final class PathActionControllerTest extends TestCase
         self::assertSame('partials/ctx-dialog-path-move.php', $this->rendered[0]['template']);
         self::assertSame(
             [
+                'filterQuery'            => '',
                 'fileIds'                => [7],
                 'folderPaths'            => [],
                 'prefillPath'            => '/media/dest',
@@ -527,18 +533,27 @@ final class PathActionControllerTest extends TestCase
                             'destination' => '/media/dest',
                             'resultSuffix' => 'ep.mkv',
                             'resultCount' => 1,
+                            'fileCount' => 1,
+                            'note' => '',
+                            'submitLabel' => 'Move 1 File',
+                            'submitTone' => 'primary',
                         ],
                         [
                             'value' => 'folders',
                             'label' => 'Folders',
                             'enabled' => false,
-                            'reason' => 'Folders works on a selection of folders alone.',
-                            'help' => 'Keeps each selected folder\'s name and its subfolders.',
-                            'sourceLabel' => '0 folders',
-                            'sourceDisplay' => '0 folders',
-                            'destination' => '',
-                            'resultSuffix' => '',
-                            'resultCount' => 0,
+                            // The file's folder is in no title, so a folder would take other titles too.
+                            'reason' => 'A selected item sits above a title folder, so a folder would hold other titles.',
+                            'help' => 'Keeps the name and the subfolders of each selected folder and of each folder a selected file is in, and takes every file they hold, the ones the filters hide included.',
+                            'sourceLabel' => 'Show',
+                            'sourceDisplay' => '/media/tv/Show',
+                            'destination' => '/media/tv',
+                            'resultSuffix' => 'Show',
+                            'resultCount' => 1,
+                            'fileCount' => 0,
+                            'note' => '',
+                            'submitLabel' => 'Move 1 Folder (0 Files)',
+                            'submitTone' => 'danger',
                         ],
                         [
                             'value' => 'titles',
@@ -551,9 +566,13 @@ final class PathActionControllerTest extends TestCase
                             'destination' => '',
                             'resultSuffix' => '',
                             'resultCount' => 0,
+                            'fileCount' => 0,
+                            'note' => '',
+                            'submitLabel' => 'Move 0 Titles (0 Files)',
+                            'submitTone' => 'primary',
                         ],
                     ],
-                    'folderPaths' => [],
+                    'folderPaths' => ['/media/tv/Show'],
                     'titlePaths' => [],
                     'movingTitle'         => false,
                 ],
@@ -564,8 +583,11 @@ final class PathActionControllerTest extends TestCase
                         // Exact, so the view can say how many names it did not list.
                         'affectedFileTotal' => 1,
                         'affectedFolders' => [],
+                        'listing' => ['groups' => [['folder' => '/media/tv/Show', 'files' => [['name' => 'ep.mkv', 'hidden' => false]]]], 'more' => 0],
                     ],
-                    'folders' => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => []],
+                    'folders' => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => [
+                        ['path' => '/media/tv/Show', 'name' => 'Show', 'fileCount' => 0, 'files' => [], 'hidden' => []],
+                    ]],
                     'titles' => ['affectedFiles' => [], 'affectedFileTotal' => 0, 'affectedFolders' => []],
                 ],
                 'askConnectionsData' => [
@@ -581,6 +603,43 @@ final class PathActionControllerTest extends TestCase
             ],
             $this->renderedData(),
         );
+    }
+
+    /**
+     * Under the table's filters a checked folder the table shows part of stands for the files of
+     * it the table shows, so Move opens on Files and moves no file the filters hide, and Folders
+     * takes the folder whole and says what the filters hide in it.
+     */
+    public function testAMoveUnderFiltersTakesOnlyTheFilesTheTableShows(): void
+    {
+        $this->givenFiles([11 => '/media/tv/Show/ep1.mkv']);
+        $this->givenLiveFiles([
+            ['id' => 11, 'file_path' => '/media/tv/Show/ep1.mkv'],
+            ['id' => 12, 'file_path' => '/media/tv/Show/ep1.en.srt'],
+        ]);
+        $this->shownIds = [11];
+        $this->titlePathResolver = $this->createMock(TitlePathResolver::class);
+        $this->titlePathResolver->method('isTitleOrBelowPath')->willReturn(true);
+        $this->captureLaunches();
+
+        $this->controller->moveDialogPartial($this->get(['folder_paths' => ['/media/tv/Show'], 'q' => 'ep1.mkv']));
+
+        $data = $this->renderedData();
+        self::assertSame([[11], [], 'q=ep1.mkv'], [$data['fileIds'] ?? null, $data['folderPaths'] ?? null, $data['filterQuery'] ?? null]);
+        $modeData = (array) ($data['operationModeData'] ?? []);
+        self::assertSame('files', $modeData['mode'] ?? null);
+        $options = array_map(static fn(mixed $option): array => (array) $option, array_column((array) ($modeData['options'] ?? []), null, 'value'));
+        self::assertSame('Move 1 File', $options['files']['submitLabel'] ?? null);
+        self::assertSame('Move 1 Folder (2 Files)', $options['folders']['submitLabel'] ?? null);
+        self::assertSame('danger', $options['folders']['submitTone'] ?? null);
+        self::assertSame('The folder also holds 1 file the filters hide, a subtitle.', $options['folders']['note'] ?? null);
+
+        $this->controller->moveDialogPost(new Request('POST', '/partials/ctx-dialog/move', query: ['q' => 'ep1.mkv'], body: [
+            'folder_paths' => ['/media/tv/Show'],
+            'destination_path' => '/media/dest',
+            'operation_mode' => 'files',
+        ]));
+        self::assertSame([11], array_column($this->launchedEntries(), 'media_file_id'));
     }
 
     public function testTheCopyDialogRendersItsOwnTemplate(): void
@@ -685,7 +744,7 @@ final class PathActionControllerTest extends TestCase
         $foldersMode = $affectedByMode['folders'] ?? null;
         self::assertIsArray($foldersMode);
         self::assertSame(
-            [['path' => '/media/tv/Show', 'name' => 'Show', 'fileCount' => 2, 'files' => ['ep2.mkv', 'ep10.mkv']]],
+            [['path' => '/media/tv/Show', 'name' => 'Show', 'fileCount' => 2, 'files' => ['ep2.mkv', 'ep10.mkv'], 'hidden' => []]],
             $foldersMode['affectedFolders'],
             'Natural sort puts ep2 before ep10.',
         );
@@ -1532,8 +1591,9 @@ final class PathActionControllerTest extends TestCase
         $reasons = array_column($options, 'reason', 'value');
         $foldersReason = $reasons['folders'] ?? null;
         self::assertIsString($foldersReason);
+        // The loose file's folder is in no title, so a folder would take other titles too.
         self::assertStringContainsString(
-            'selection of folders alone',
+            'sits above a title folder',
             $foldersReason,
         );
     }
@@ -2754,7 +2814,32 @@ final class PathActionControllerTest extends TestCase
             new FileOperationNamePlanner(FixedLongNameConfig::policy($this->longNames), new ResultHandler($this->logger)),
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             $this->titleArt(),
+            $this->folderCoverage(),
+            $this->tableService(),
         );
+    }
+
+    /**
+     * The table's answer about a selection: while {@see $shownIds} is null the filters hide
+     * nothing, and otherwise they show those files alone, so a checked folder that holds another
+     * stands for the files of it the table shows.
+     */
+    private function folderCoverage(): \App\Web\Services\SelectionFolderCoverage
+    {
+        $coverage = self::createStub(\App\Web\Services\SelectionFolderCoverage::class);
+        $coverage->method('cover')->willReturnCallback(fn(mixed $request, array $fileIds, array $folders): Result => $this->shownIds === null
+            ? Result::successWithArray(['narrows' => false, 'ids' => [], 'folders' => $folders, 'paths' => []])
+            : Result::successWithArray(['narrows' => true, 'ids' => $folders === [] ? array_values(array_filter($fileIds, fn(mixed $id): bool => in_array($id, $this->shownIds, true))) : $this->shownIds, 'folders' => [], 'paths' => []]));
+
+        return $coverage;
+    }
+
+    private function tableService(): \App\Web\Services\MediaTableService
+    {
+        $table = self::createStub(\App\Web\Services\MediaTableService::class);
+        $table->method('fetchTaskSelection')->willReturnCallback(fn(): Result => Result::successWithArray(['narrows' => $this->shownIds !== null, 'ids' => $this->shownIds ?? []]));
+
+        return $table;
     }
 
     private function titleArt(): TitleModalArt
@@ -2864,7 +2949,7 @@ final class PathActionControllerTest extends TestCase
         $reasons = $this->scopeFlags('reason');
         self::assertSame('', $reasons['files'], 'an enabled scope carries no reason');
         self::assertSame(
-            'Folders works on a selection of folders alone.',
+            'A selected item sits above a title folder, so a folder would hold other titles.',
             $reasons['folders'],
         );
         self::assertSame(

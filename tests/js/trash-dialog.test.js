@@ -30,9 +30,9 @@ const FIXTURE = `
             <input type="checkbox" name="confirm_removal" data-action-change="trash.confirm-removal" data-trash-confirm disabled>
         </div>
     </fieldset>
-    <button type="submit" name="scope" value="all" data-trash-mode-for="files">Move to Trash</button>
-    <button type="submit" name="scope" value="all" data-trash-mode-for="folders" hidden disabled>Move to Trash</button>
-    <button type="submit" name="scope" value="all" class="btn btn--danger" data-trash-mode-for="titles"
+    <button type="submit" data-trash-mode-for="files">Trash 2 Files</button>
+    <button type="submit" data-trash-mode-for="folders" hidden disabled>Trash 1 Folder (3 Files)</button>
+    <button type="submit" class="btn btn--danger" data-trash-mode-for="titles"
             data-trash-titles-submit data-label-plain="Delete Title" data-label-removal="Delete and Remove from Sonarr"
             disabled hidden>Delete Title</button>
 </form>`;

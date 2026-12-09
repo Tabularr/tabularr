@@ -414,6 +414,29 @@ All notable changes to this project are documented here. The format follows
   the Mbps and Gbps steps of the Auto Scale style, shows one decimal, such as 24.5 Mbps, where it
   showed two.
 
+- **UI — The Delete dialog's buttons say what they trash, and each mode lists its files.** Trash
+  Selected and Trash All are gone. Files mode's button says how many files it trashes, such as
+  Trash 15 Files, and Folders mode's red button says how many folders and files, such as Trash 5
+  Folders (66 Files). Under the question, a list you can open names the files the button acts on,
+  grouped by folder, and in Folders mode it marks each file the filters hide, and a line says how
+  many there are and of what kind, such as "The 5 folders also hold 51 files the filters hide, 12
+  of them videos." A long list names its first 50 files and counts the rest.
+- **UI — Move to Folder and Copy to Folder follow the table's filters as Delete does.** Files moves
+  or copies exactly the checked files the table shows, and Folders takes the selected folders and
+  the folders the selected files are in, each whole with the files the filters hide, from a title
+  folder down. The dialog opens on Files whenever the selection holds files. Its button says what
+  it acts on, such as Move 15 Files or Move 5 Folders (66 Files), with the Folders button in red,
+  and Folders marks each file the filters hide and says how many there are and of what kind.
+- **UI — The folder picker's header row checks every row it shows.** Every list in the folder
+  picker starts with a header row whose box checks every row the list shows, shows a bar when
+  only some of them are checked, and clears them when all are, so the Select All button under the
+  list is gone, and the line under the list keeps the count of what is checked and Clear at the
+  size of its sentence. A switch beside the path goes between Libraries and Library Paths, in
+  place of the All Library Paths row. The picker of Run Task, of the destinations of Move and
+  Copy, and of Scan This Path all work this way.
+- **UI — Every library path in the folder picker names its library.** On Library Paths, the list
+  has a Folder column and a Library column, so each folder names the library it belongs to, such
+  as Kids Shows, and a folder in two libraries names both.
 - **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
   of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
   touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
@@ -1933,6 +1956,16 @@ All notable changes to this project are documented here. The format follows
   finds MPEG-4 Visual, which DivX and Xvid use, MPEG Video, and VC-1 alone, and its description names
   each one. A filter preset saved from it and never changed takes the fix when Tabularr updates.
 
+- **UI — A checked folder the filters show part of no longer stands for the files they hide.** A
+  folder row in the Media Table counted as checked whole even while a filter, a search, or a
+  task's results hid some of its files, so an action on the selection reached files the table did
+  not show. Checking such a folder, checking each file of it the table shows, or checking every
+  row now checks the files the table shows and gives the folder row a bar in its box, and Delete,
+  Move to Folder, Copy to Folder, Run Task, and the other actions on the selection take those
+  files.
+- **UI — The Delete dialog's Files mode never trashes a file the filters hide.** Files is exactly
+  the checked files the table shows, and the dialog opens on Files whenever the selection holds
+  files, and on Folders only when the selection is whole folders.
 - **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
   Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
   A run marks only its own server's cells on a series' Episode Matching card. A server that does

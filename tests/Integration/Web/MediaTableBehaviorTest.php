@@ -796,29 +796,47 @@ final class MediaTableBehaviorTest extends TestCase
     {
         $answer = $this->json($this->service(MediaTableController::class)->selectionTaskFiles($this->request($query, [], ['files' => [], 'folders' => $folders])));
         self::assertTrue($answer['ok'] ?? false, json_encode($answer, JSON_THROW_ON_ERROR));
-        $ids = $answer['narrows'] === true
-            ? array_map(Cast::toInt(...), $this->arrayValue($answer['ids']))
-            : array_values(array_intersect_key($this->ids, array_flip(['Alpha one.mkv', 'Beta café.mkv', 'Zulu.mkv'])));
+        // A folder the table shows whole stands for every file it holds, which are the library's.
+        $whole = $answer['narrows'] !== true || in_array($this->library, $this->arrayValue($answer['folders']), true);
+        $ids = [
+            ...array_map(Cast::toInt(...), $answer['narrows'] === true ? $this->arrayValue($answer['ids']) : []),
+            ...($whole ? array_values(array_intersect_key($this->ids, array_flip(['Alpha one.mkv', 'Beta café.mkv', 'Zulu.mkv']))) : []),
+        ];
         sort($ids);
 
         return $ids;
     }
 
-    /** A task on a folder of a filtered table acts on the files of it the table shows, as the selection band counts them. */
+    /**
+     * A task on a folder of a filtered table acts on the files of it the table shows, as the
+     * selection band counts them, and the folder stands whole only where the table shows every
+     * file it holds.
+     */
     public function testATaskOnAFolderOfAFilteredTableActsOnTheFilesTheTableShows(): void
     {
         $this->rememberLibrary();
         $zulu = ['view' => 'folder', 'temp_filters' => json_encode([['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['a']]], JSON_THROW_ON_ERROR)];
+        $every = ['view' => 'folder', 'temp_filters' => json_encode([['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['.mkv']]], JSON_THROW_ON_ERROR)];
         $request = $this->request($zulu, [], ['files' => [], 'folders' => [$this->library]]);
         $band = $this->json($this->service(MediaTableController::class)->selectionSummary($request));
         $answer = $this->json($this->service(MediaTableController::class)->selectionTaskFiles($this->request($zulu, [], ['files' => [], 'folders' => [$this->library]])));
+        $whole = $this->json($this->service(MediaTableController::class)->selectionTaskFiles($this->request($every, [], ['files' => [], 'folders' => [$this->library]])));
         $plain = $this->json($this->service(MediaTableController::class)->selectionTaskFiles($this->request(['view' => 'folder'], [], ['files' => [], 'folders' => [$this->library]])));
         $answer['ids'] = $this->arrayValue($answer['ids']);
         sort($answer['ids']);
+        $answer['paths'] = array_keys($this->arrayValue($answer['paths']));
+        sort($answer['paths']);
 
+        $shown = [$this->ids['Alpha one.mkv'], $this->ids['Beta café.mkv']];
+        sort($shown);
         self::assertSame(
-            [2, ['ok' => true, 'narrows' => true, 'ids' => [$this->ids['Alpha one.mkv'], $this->ids['Beta café.mkv']]], ['ok' => true, 'narrows' => false, 'ids' => []]],
-            [$band['files'], $answer, $plain],
+            [
+                2,
+                ['ok' => true, 'narrows' => true, 'ids' => $shown, 'folders' => [], 'paths' => $shown],
+                ['ok' => true, 'narrows' => true, 'ids' => [], 'folders' => [$this->library], 'paths' => []],
+                ['ok' => true, 'narrows' => false, 'ids' => [], 'folders' => [$this->library], 'paths' => []],
+            ],
+            [$band['files'], $answer, $whole, $plain],
         );
     }
 

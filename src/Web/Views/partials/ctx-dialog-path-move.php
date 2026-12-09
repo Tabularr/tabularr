@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
@@ -35,6 +36,7 @@ use App\Web\Presenters\ViewEscape;
  * @param array{enabled?: bool, label?: string, reason?: string, names?: list<string>} $askConnectionsData Resolved Ask Connections to Rescan answer.
  * @param ModalArt|null $art The title's artwork when the dialog covers one title, else null.
  * @param bool $askConnectionsDefaultChecked Whether the box starts checked.
+ * @param string $filterQuery The table's filters, which the post carries back.
  */
 
 $fileIds = array_map(static fn(mixed $id): int => Cast::toInt($id), (array) ($fileIds ?? []));
@@ -43,6 +45,7 @@ $prefillPath = Cast::toString($prefillPath ?? '');
 $noteText = Cast::toString($noteText ?? '');
 $errorMessage = Cast::toString($errorMessage ?? '');
 $csrfToken = Cast::toString($csrfToken ?? '');
+$filterQuery = Cast::toString($filterQuery ?? '');
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $operationModeData = (array) ($operationModeData ?? []);
 // A menu item that says Title opens the dialog locked to the title, under its own name.
@@ -103,7 +106,7 @@ require __DIR__ . '/_path-display.php';
         <form class="modal-form"
               data-path-operation-dialog
               data-path-operation="move"
-              hx-post="/partials/ctx-dialog/move"
+              hx-post="<?= ViewEscape::escape('/partials/ctx-dialog/move' . ($filterQuery !== '' ? '?' . $filterQuery : '')) ?>"
               hx-ext="json-body"
               hx-target="#ctx-dialog-anchor"
               hx-swap="innerHTML" method="post">
@@ -146,10 +149,34 @@ require __DIR__ . '/_path-display.php';
                         // Exact total behind the capped flat list. Reset every
                         // iteration, because an include shares this scope.
                         $affectedFileTotal = Cast::toInt($affectedData['affectedFileTotal'] ?? count($affectedFiles));
+                        $affectedOption = [];
+                        foreach ($operationModeOptions as $option) {
+                            if (Cast::toString($option['value'] ?? '') === $affectedMode) {
+                                $affectedOption = $option;
+                            }
+                        }
+                        // The fold names what the mode's button acts on.
+                        $affectedSummary = match ($affectedMode) {
+                            'folders' => CountFormatter::withNoun(Cast::toInt($affectedOption['resultCount'] ?? 0), 'Folder', 'Folders'),
+                            'titles' => CountFormatter::withNoun(Cast::toInt($affectedOption['resultCount'] ?? 0), 'Title', 'Titles'),
+                            default => CountFormatter::withNoun(Cast::toInt($affectedOption['fileCount'] ?? $affectedFileTotal), 'File', 'Files'),
+                        };
+                        $affectedNote = Cast::toString($affectedOption['note'] ?? '');
                         ?>
                         <div class="ctx-dialog-operation-affected"
                              data-path-operation-affected="<?= ViewEscape::escape(Cast::toString($affectedMode)) ?>"<?= $currentOperationMode === $affectedMode ? '' : ' hidden' ?>>
-                            <?php include __DIR__ . '/ctx-dialog-affected.php'; ?>
+                            <?php if ($affectedNote !== ''): ?>
+                                <p class="ctx-dialog-note"><?= ViewEscape::escape($affectedNote) ?></p>
+                            <?php endif; ?>
+                            <?php if (isset($affectedData['listing'])): ?>
+                                <?php
+                                $listing = (array) $affectedData['listing'];
+                                $listingSummary = $affectedSummary;
+                                require __DIR__ . '/ctx-dialog-file-listing.php';
+                                ?>
+                            <?php else: ?>
+                                <?php include __DIR__ . '/ctx-dialog-affected.php'; ?>
+                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
 
@@ -165,10 +192,17 @@ require __DIR__ . '/_path-display.php';
                 include __DIR__ . '/ctx-dialog-after-options.php'; ?>
                 <div class="modal-footer__actions">
                     <button type="button" class="btn btn--ghost" data-action="ctx.dismiss">Cancel</button>
-                    <button type="submit"
-                            class="btn btn--primary"
-                            data-path-operation-submit
-                            <?= $currentOperationOff || str_starts_with($errorMessage, 'Cannot continue:') ? 'disabled' : '' ?>>Move</button>
+                    <?php
+                    // The button names what it acts on, and Folders, which takes the files the filters hide too, is red.
+                    // context-menus.js swaps the label and the class as the mode changes.
+                    $submitLabel = Cast::toString($currentOperationOption['submitLabel'] ?? 'Move');
+                    $submitOff = $currentOperationOff || str_starts_with($errorMessage, 'Cannot continue:') ? 'disabled' : '';
+                    ?>
+                    <?php if (Cast::toString($currentOperationOption['submitTone'] ?? 'primary') === 'danger'): ?>
+                        <button type="submit" class="btn btn--danger" data-path-operation-submit <?= $submitOff ?>><?= ViewEscape::escape($submitLabel) ?></button>
+                    <?php else: ?>
+                        <button type="submit" class="btn btn--primary" data-path-operation-submit <?= $submitOff ?>><?= ViewEscape::escape($submitLabel) ?></button>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php endif; ?>
