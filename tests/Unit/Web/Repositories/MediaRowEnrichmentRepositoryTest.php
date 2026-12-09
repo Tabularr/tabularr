@@ -53,7 +53,8 @@ final class MediaRowEnrichmentRepositoryTest extends TestCase
                 stream_order INTEGER,
                 format TEXT,
                 encoded_library_settings_id INTEGER,
-                extra_json TEXT
+                extra_json TEXT,
+                frame_count INTEGER
             )',
         );
         $db->exec('CREATE TABLE shared_strings (id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, hash INTEGER NOT NULL, value TEXT NOT NULL)');
