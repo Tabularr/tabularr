@@ -413,7 +413,7 @@ describe('fbHintValues()', () => {
 // dateTimePickerHtml
 
 describe('dateTimePickerHtml()', () => {
-    it("draws Tabularr's own date and time field with seconds, not the browser's picker", () => {
+    it("draws Tabularr's own date and time field to the minute, not the browser's picker", () => {
         const host = document.createElement('div');
         host.innerHTML = dateTimePickerHtml({id: 'r1'}, {type: 'unix_timestamp'});
         const input = /** @type {HTMLInputElement} */ (host.querySelector("[data-role='datetime-input']"));
@@ -423,7 +423,7 @@ describe('dateTimePickerHtml()', () => {
         expect(input.dataset.ruleId).toBe('r1');
         expect(input.getAttribute('aria-label')).toBe('Date and Time');
         expect(field.dataset.dateField).toBe('datetime');
-        expect(field.dataset.step).toBe('1');
+        expect(field.dataset.step ?? '60', 'The field writes no seconds.').toBe('60');
         expect(host.querySelector('input[type="datetime-local"]')).toBeNull();
     });
 
@@ -438,13 +438,13 @@ describe('fbFormatDateTimeLocal()', () => {
     it('formats a date for datetime-local input', () => {
         const date = new Date(2025, 0, 15, 14, 30, 45); // Jan = 0
         const result = fbFormatDateTimeLocal(date);
-        expect(result).toBe('2025-01-15T14:30:45');
+        expect(result).toBe('2025-01-15T14:30');
     });
 
     it('pads single-digit values', () => {
         const date = new Date(2025, 8, 5, 3, 7, 9); // Sep = 8
         const result = fbFormatDateTimeLocal(date);
-        expect(result).toBe('2025-09-05T03:07:09');
+        expect(result).toBe('2025-09-05T03:07');
     });
 });
 
@@ -452,13 +452,13 @@ describe('fbFormatDateTimeDisplay()', () => {
     it('formats a date for human display', () => {
         const date = new Date(2025, 0, 15, 14, 30, 45);
         const result = fbFormatDateTimeDisplay(date);
-        expect(result).toBe('2025-01-15 14:30:45');
+        expect(result).toBe('2025-01-15 14:30');
     });
 
     it('pads single-digit values', () => {
         const date = new Date(2025, 8, 5, 3, 7, 9);
         const result = fbFormatDateTimeDisplay(date);
-        expect(result).toBe('2025-09-05 03:07:09');
+        expect(result).toBe('2025-09-05 03:07');
     });
 });
 

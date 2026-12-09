@@ -91,16 +91,16 @@ describe("a date rule's value", () => {
     it("keeps a picked date that was not added when a click outside closes it", () => {
         text().focus();
         const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));
-        input.value = "2021-06-01T08:00:00";
+        input.value = "2021-06-01 08:00";
         document.body.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true}));
         document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}));
         document.body.click();
 
         expect(popover().hidden).toBe(true);
-        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:00:00"]);
+        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:00"]);
     });
 
-    it("takes the date in Tabularr's own field, and adds a typed date and time on Enter with its seconds", () => {
+    it("takes the date in Tabularr's own field, and adds a typed date and time on Enter as its placeholder shows it", () => {
         text().focus();
         const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));
 
@@ -112,7 +112,8 @@ describe("a date rule's value", () => {
         input.value = "2021-06-01 8:05";
         input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 
-        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:05:00"]);
+        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:05"]);
+        expect(input.value, "The field writes what was typed with a space and no seconds.").toBe("2021-06-01 08:05");
     });
 
     it("closes on Escape without adding the picked date, and returns focus to the value", () => {

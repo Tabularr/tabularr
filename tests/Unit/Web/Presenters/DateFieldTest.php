@@ -45,4 +45,17 @@ final class DateFieldTest extends TestCase
         self::assertStringContainsString('data-min="&quot;"', $html);
         self::assertStringContainsString('aria-label="Show the Calendar and the Times"', $html);
     }
+
+    /**
+     * A date and a time shows a space before its time, as its placeholder does, and posts the native
+     * form from a hidden input that carries its name.
+     */
+    public function testADateAndATimeShowsASpaceAndPostsTheNativeForm(): void
+    {
+        $html = DateField::html(DateField::DATETIME, '2025-01-05T09:07', ['name' => 'when', 'aria-label' => 'When']);
+
+        self::assertStringContainsString('<input type="text" class="combobox-input date-field__input" value="2025-01-05 09:07"', $html);
+        self::assertStringContainsString('<input type="hidden" class="date-field__value" name="when" value="2025-01-05T09:07">', $html);
+        self::assertSame(1, substr_count($html, 'name="when"'), 'Only the hidden input posts.');
+    }
 }
