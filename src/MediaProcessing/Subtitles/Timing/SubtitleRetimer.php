@@ -12,6 +12,13 @@ use App\MediaProcessing\Subtitles\CueTime;
  * Rewrites the cue times of an SRT, WebVTT, ASS or SSA text by a {@see SubtitleSyncChange}
  * and leaves every other byte as it was.
  *
+ * Each cue moves by the part of the change that covers its line, where lines are numbered from 1
+ * in file order: each timing line of SRT or WebVTT, and each Dialogue or Comment event of ASS or
+ * SSA. A line no part covers is taken out. Where one part ends and the next begins, a line of the
+ * earlier part that would run past the start of the later part's first line ends there, so the
+ * written file never overlaps a join, and a change that would start a line before a line of an
+ * earlier part is refused, because the lines would run out of order.
+ *
  * The times on an SRT or WebVTT timing line, the timestamps inside a WebVTT cue's text, and the
  * Start and End fields of an ASS event change. A speed also scales the lengths an ASS event's
  * override tags hold. The words, the styling, the cue settings, the line endings, and the byte
@@ -81,9 +88,13 @@ final class SubtitleRetimer
         }
         [$body, $mark, $encoding] = self::decode($text);
         $lines = self::lines($body);
-        [$lines, $cues, $dropped, $clamped] = in_array($format, ['ass', 'ssa'], true)
+        $retimed = in_array($format, ['ass', 'ssa'], true)
             ? self::retimeEvents($lines, $change)
             : self::retimeCues($lines, $change, $format === 'srt');
+        if ($retimed->isFailure()) {
+            return $retimed;
+        }
+        [$lines, $cues, $dropped, $clamped, $takenOut] = $retimed->getValue();
         if ($cues === 0) {
             return Result::parsingFailure('The subtitle holds no cue timing.', LogLevel::Notice);
         }
@@ -93,7 +104,7 @@ final class SubtitleRetimer
         }
 
         return Result::successWithObject(
-            new SubtitleRetiming(self::encode($written, $mark, $encoding), $cues, $dropped, $clamped),
+            new SubtitleRetiming(self::encode($written, $mark, $encoding), $cues, $dropped, $clamped, $takenOut),
             'Retimed ' . $cues . ' cues.',
             LogLevel::Debug,
         );
@@ -130,9 +141,11 @@ final class SubtitleRetimer
      * {@see cueBlock()} gives it.
      *
      * @param list<array{string, string}> $lines
-     * @return array{list<array{string, string}>, int, int, int}
+     * @return Result<array{list<array{string, string}>, int, int, int, list<int>}> The lines, the
+     *         count of cues, of removed cues, and of cues that start at zero, and the numbers of
+     *         the lines the change takes out.
      */
-    private static function retimeCues(array $lines, SubtitleSyncChange $change, bool $srt): array
+    private static function retimeCues(array $lines, SubtitleSyncChange $change, bool $srt): Result
     {
         $timings = [];
         foreach ($lines as $index => [$line]) {
@@ -140,32 +153,95 @@ final class SubtitleRetimer
                 $timings[] = [$index, $match];
             }
         }
+        $times = $partOf = [];
+        $takenOut = [];
+        foreach ($timings as $at => [, $match]) {
+            $number = $at + 1;
+            $part = $change->partIndexOf($number);
+            if ($part === null) {
+                $takenOut[] = $number;
+                continue;
+            }
+            $cue = $change->cueTimes(self::readTime($match[2]), self::readTime($match[4]), $number);
+            if ($cue !== null) {
+                $times[$number] = $cue;
+                $partOf[$number] = $part;
+            }
+        }
+        $joined = self::joined($times, $partOf);
+        if ($joined->isFailure()) {
+            return $joined;
+        }
+        $times = $joined->getValue();
+
         $dropped = $clamped = 0;
         $removed = [];
-        foreach ($timings as $number => [$index, $match]) {
-            $times = $change->cueTimes(self::readTime($match[2]), self::readTime($match[4]));
-            [$first, $last] = self::cueBlock($lines, $index, $timings[$number + 1][0] ?? null, $srt);
-            if ($times === null) {
+        foreach ($timings as $at => [$index, $match]) {
+            $number = $at + 1;
+            [$first, $last] = self::cueBlock($lines, $index, $timings[$at + 1][0] ?? null, $srt);
+            if (!isset($times[$number])) {
                 $dropped++;
                 $removed += array_fill_keys(range($first, $last), true);
                 continue;
             }
-            [$start, $finish] = $times;
-            $clamped += $change->timeOf(self::readTime($match[2])) < 0 ? 1 : 0;
+            [$start, $finish] = $times[$number];
+            $clamped += $change->timeOf(self::readTime($match[2]), $number) < 0 ? 1 : 0;
             $lines[$index] = [
                 $match[1] . self::writeTime($start, $match[2], $srt) . $match[3] . self::writeTime($finish, $match[4], $srt) . $match[5],
                 $lines[$index][1],
             ];
             for ($text = $index + 1; !$srt && $text <= $last; $text++) {
-                $lines[$text] = [self::retimeVttText($lines[$text][0], $change), $lines[$text][1]];
+                $lines[$text] = [self::retimeVttText($lines[$text][0], $change, $number), $lines[$text][1]];
             }
         }
-        if ($removed === []) {
-            return [$lines, count($timings), $dropped, $clamped];
+        if ($removed !== []) {
+            $lines = array_values(array_filter($lines, static fn(int $index): bool => !isset($removed[$index]), ARRAY_FILTER_USE_KEY));
+            $lines = $srt ? self::renumber($lines) : $lines;
         }
-        $kept = array_values(array_filter($lines, static fn(int $index): bool => !isset($removed[$index]), ARRAY_FILTER_USE_KEY));
 
-        return [$srt ? self::renumber($kept) : $kept, count($timings), $dropped, $clamped];
+        return Result::successWithArray([$lines, count($timings), $dropped, $clamped, $takenOut]);
+    }
+
+    /**
+     * The kept lines' times with every join made safe: a line of one part that would run past the
+     * earliest start of a later part ends at that start. A line that would itself start there or
+     * later is refused, because the parts would put the lines out of order. A change of one part
+     * has no join, so its lines keep the overlaps they had.
+     *
+     * @param array<int, array{int, int}> $times Each kept line's start and end, by its number.
+     * @param array<int, int> $partOf Each kept line's part, by its number.
+     * @return Result<array<int, array{int, int}>>
+     */
+    private static function joined(array $times, array $partOf): Result
+    {
+        $earliest = [];
+        foreach ($times as $line => [$start]) {
+            $part = $partOf[$line];
+            if (!isset($earliest[$part]) || $start < $earliest[$part][0]) {
+                $earliest[$part] = [$start, $line];
+            }
+        }
+        krsort($earliest);
+        $after = [];
+        $soonest = null;
+        foreach ($earliest as $part => $first) {
+            $after[$part] = $soonest;
+            if ($soonest === null || $first[0] < $soonest[0]) {
+                $soonest = $first;
+            }
+        }
+        foreach ($times as $line => [$start, $end]) {
+            $limit = $after[$partOf[$line]];
+            if ($limit === null || $end <= $limit[0]) {
+                continue;
+            }
+            if ($start >= $limit[0]) {
+                return Result::invalidArgumentFailure(sprintf('Line %d would start before line %d, so the parts would put the lines out of order.', $limit[1], $line));
+            }
+            $times[$line][1] = $limit[0];
+        }
+
+        return Result::successWithArray($times);
     }
 
     /**
@@ -210,12 +286,12 @@ final class SubtitleRetimer
         return $isNumber || $isIdentifier ? $above : $timing;
     }
 
-    /** One line of a WebVTT cue's text with its timestamps retimed, none of them before zero. */
-    private static function retimeVttText(string $line, SubtitleSyncChange $change): string
+    /** One line of a WebVTT cue's text with its timestamps retimed by the cue's part, none of them before zero. */
+    private static function retimeVttText(string $line, SubtitleSyncChange $change, int $cue): string
     {
         return preg_replace_callback(
             self::VTT_TIMESTAMP,
-            static fn(array $match): string => '<' . self::writeTime(max(0, $change->timeOf(self::readTime($match[1]))), $match[1], false) . '>',
+            static fn(array $match): string => '<' . self::writeTime(max(0, (int) $change->timeOf(self::readTime($match[1]), $cue)), $match[1], false) . '>',
             $line,
         ) ?? $line;
     }
@@ -245,50 +321,88 @@ final class SubtitleRetimer
 
     /**
      * Retimes the Start and End fields of the Dialogue and Comment lines of an ASS or SSA
-     * `[Events]` section. Only Dialogue lines count as cues.
+     * `[Events]` section. Both are numbered as lines, and only Dialogue lines count as cues. An
+     * event whose times cannot be read stays as it is unless the change takes its line out.
      *
      * @param list<array{string, string}> $lines
-     * @return array{list<array{string, string}>, int, int, int}
+     * @return Result<array{list<array{string, string}>, int, int, int, list<int>}> The lines, the
+     *         count of cues, of removed cues, and of cues that start at zero, and the numbers of
+     *         the lines the change takes out.
      */
-    private static function retimeEvents(array $lines, SubtitleSyncChange $change): array
+    private static function retimeEvents(array $lines, SubtitleSyncChange $change): Result
     {
-        $cues = $dropped = $clamped = 0;
+        $events = [];
         $section = '';
         $fields = self::DEFAULT_EVENT_FIELDS;
-        $kept = [];
-        foreach ($lines as [$line, $end]) {
+        foreach ($lines as $index => [$line]) {
             $trimmed = trim($line);
             if (str_starts_with($trimmed, '[')) {
                 $section = strtolower($trimmed);
             } elseif ($section === '[events]' && preg_match('/^format\s*:(.*)$/i', $trimmed, $format) === 1) {
                 $fields = array_map(static fn(string $field): string => strtolower(trim($field)), explode(',', $format[1]));
             } elseif ($section === '[events]' && preg_match('/^(\s*(dialogue|comment)\s*:)(.*)$/i', $line, $event) === 1) {
-                $retimed = self::retimeEvent($event[3], $fields, $change);
-                if ($retimed !== null) {
-                    $dialogue = strtolower($event[2]) === 'dialogue';
-                    $cues += $dialogue ? 1 : 0;
-                    if ($retimed['dropped']) {
-                        $dropped += $dialogue ? 1 : 0;
-                        continue;
-                    }
-                    $clamped += $retimed['clamped'] && $dialogue ? 1 : 0;
-                    $line = $event[1] . $retimed['values'];
-                }
+                $events[] = [
+                    'index' => $index,
+                    'key' => $event[1],
+                    'dialogue' => strtolower($event[2]) === 'dialogue',
+                    'read' => self::readEvent($event[3], $fields),
+                ];
             }
-            $kept[] = [$line, $end];
         }
 
-        return [$kept, $cues, $dropped, $clamped];
+        $times = $partOf = [];
+        $takenOut = [];
+        foreach ($events as $at => $event) {
+            $number = $at + 1;
+            $part = $change->partIndexOf($number);
+            if ($part === null) {
+                $takenOut[] = $number;
+                continue;
+            }
+            $read = $event['read'];
+            $cue = $read === null ? null : $change->cueTimes($read['startMs'], $read['endMs'], $number, hundredths: true);
+            if ($cue !== null) {
+                $times[$number] = $cue;
+                $partOf[$number] = $part;
+            }
+        }
+        $joined = self::joined($times, $partOf);
+        if ($joined->isFailure()) {
+            return $joined;
+        }
+        $times = $joined->getValue();
+
+        $cues = $dropped = $clamped = 0;
+        $removed = [];
+        $out = array_flip($takenOut);
+        foreach ($events as $at => $event) {
+            $number = $at + 1;
+            $read = $event['read'];
+            $cues += $event['dialogue'] && $read !== null ? 1 : 0;
+            if ($read === null || !isset($times[$number])) {
+                if ($read !== null || isset($out[$number])) {
+                    $dropped += $event['dialogue'] && $read !== null ? 1 : 0;
+                    $removed[$event['index']] = true;
+                }
+                continue;
+            }
+            $part = $change->partOf($number);
+            $clamped += $event['dialogue'] && $change->timeOf($read['startMs'], $number) < 0 ? 1 : 0;
+            $lines[$event['index']] = [$event['key'] . self::writeEvent($read, $times[$number], $part === null ? 1.0 : $part->factor), $lines[$event['index']][1]];
+        }
+        $kept = array_values(array_filter($lines, static fn(int $index): bool => !isset($removed[$index]), ARRAY_FILTER_USE_KEY));
+
+        return Result::successWithArray([$kept, $cues, $dropped, $clamped, $takenOut]);
     }
 
     /**
-     * One event's fields with its Start and End retimed, or null when the line holds no
-     * readable times.
+     * One event's fields with where its Start and End sit, and both times in milliseconds, or
+     * null when the line holds no readable times.
      *
      * @param list<string> $fields
-     * @return array{values: string, dropped: bool, clamped: bool}|null
+     * @return array{parts: list<string>, startAt: int, endAt: int, textAt: int|false, start: array<int, string>, end: array<int, string>, startMs: int, endMs: int}|null
      */
-    private static function retimeEvent(string $values, array $fields, SubtitleSyncChange $change): ?array
+    private static function readEvent(string $values, array $fields): ?array
     {
         $startAt = array_search('start', $fields, true);
         $endAt = array_search('end', $fields, true);
@@ -300,19 +414,38 @@ final class SubtitleRetimer
         if (preg_match($pattern, $parts[$startAt], $start) !== 1 || preg_match($pattern, $parts[$endAt], $finish) !== 1) {
             return null;
         }
-        $times = $change->cueTimes(self::readTime($start[2]), self::readTime($finish[2]), hundredths: true);
-        if ($times === null) {
-            return ['values' => $values, 'dropped' => true, 'clamped' => false];
-        }
-        $parts[$startAt] = $start[1] . self::assTime(intdiv($times[0], 10)) . $start[3];
-        $parts[$endAt] = $finish[1] . self::assTime(intdiv($times[1], 10)) . $finish[3];
-        $textAt = array_search('text', $fields, true);
+
+        return [
+            'parts' => $parts,
+            'startAt' => $startAt,
+            'endAt' => $endAt,
+            'textAt' => array_search('text', $fields, true),
+            'start' => $start,
+            'end' => $finish,
+            'startMs' => self::readTime($start[2]),
+            'endMs' => self::readTime($finish[2]),
+        ];
+    }
+
+    /**
+     * An event's fields with its new Start and End, and the lengths in its text scaled by its
+     * part's factor.
+     *
+     * @param array{parts: list<string>, startAt: int, endAt: int, textAt: int|false, start: array<int, string>, end: array<int, string>, startMs: int, endMs: int} $read
+     * @param array{int, int} $times
+     */
+    private static function writeEvent(array $read, array $times, float $factor): string
+    {
+        $parts = $read['parts'];
+        $parts[$read['startAt']] = $read['start'][1] . self::assTime(intdiv($times[0], 10)) . $read['start'][3];
+        $parts[$read['endAt']] = $read['end'][1] . self::assTime(intdiv($times[1], 10)) . $read['end'][3];
+        $textAt = $read['textAt'];
         // An event at zero, as an ASS template comment is, stays there with its text.
         if ($textAt !== false && isset($parts[$textAt]) && $times[1] > 0) {
-            $parts[$textAt] = self::scaleOverrides($parts[$textAt], $change->factor);
+            $parts[$textAt] = self::scaleOverrides($parts[$textAt], $factor);
         }
 
-        return ['values' => implode(',', $parts), 'dropped' => false, 'clamped' => $change->timeOf(self::readTime($start[2])) < 0];
+        return implode(',', $parts);
     }
 
     /**

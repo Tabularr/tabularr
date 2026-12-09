@@ -10,18 +10,24 @@ use App\MediaProcessing\Subtitles\Fixing\CueLossGuard;
  * A subtitle's text after Basic Sync, with how many cues it timed, removed and cut short.
  *
  * A cue that ends at or before zero is removed. A cue that starts before zero and ends after
- * it starts at zero, and counts as clamped.
+ * it starts at zero, and counts as clamped. A change in parts takes out the lines no part covers,
+ * which count as removed too, and `takenOut` lists their numbers, for a person to check.
  */
 final readonly class SubtitleRetiming
 {
     /** Why a result with no cue left is not written. */
     public const string EMPTIED = 'The sync would move every cue before the start of the video.';
 
+    /**
+     * @param list<int> $takenOut The numbers of the lines the change took out because no part
+     *        covers them, counted as {@see SubtitleSyncPart} numbers them.
+     */
     public function __construct(
         public string $text,
         public int $cues,
         public int $dropped,
         public int $clamped,
+        public array $takenOut = [],
     ) {}
 
     /** The cues the text keeps. */
