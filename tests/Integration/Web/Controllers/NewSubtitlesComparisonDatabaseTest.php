@@ -14,9 +14,14 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
+use Tests\Support\Speech\SpeechCheckExamples;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
@@ -43,7 +48,8 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     protected function setUp(): void
     {
         parent::setUp();
-        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr']);
+        // The comparison alone, as it is while new subtitles are not checked against the speech.
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'off']);
         $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 270 WHERE media_file_id = 1');
         $analysisService = $this->createStub(EmbeddedSubtitleAnalysisService::class);
         $analysisService->method('ready')->willReturnCallback(fn(): array => $this->extracted);
@@ -316,6 +322,60 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
 
         self::assertStringContainsString('Timing check waiting', $this->pageRow());
         self::assertStringContainsString('about 2 seconds late against the French subtitle file beside the video', $this->readRow());
+    }
+
+    /**
+     * While every new subtitle is checked against the speech, a text track no check has heard is
+     * passed over, and its check and the subtitle's own are asked for, so a track out of sync with
+     * its audio is never the reference a subtitle is moved to.
+     */
+    public function testATrackNoCheckHasHeardIsNoReferenceWhileEveryNewSubtitleIsChecked(): void
+    {
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Runs 1.4 s late', $row);
+        self::assertStringContainsString('Checking the speech', $row);
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NULL AND stream_order = 2'));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NOT NULL'));
+    }
+
+    public function testATrackTheSpeechFoundInSyncIsTheReference(): void
+    {
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->keepTrackCheck(SpeechCheckExamples::late(40));
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        self::assertStringContainsString('Runs 1.4 s late', $this->readRow());
+    }
+
+    public function testATrackTheSpeechFoundOffIsNeverTheReference(): void
+    {
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->keepTrackCheck(SpeechCheckExamples::late(3_000));
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Runs 1.4 s late', $row);
+        self::assertStringContainsString('Checking the speech', $row, 'The subtitle is checked against the speech instead.');
+    }
+
+    /** Keeps a check of track 2 of the episode against the speech, as Read Speech Profiles keeps one. */
+    private function keepTrackCheck(SpeechCheck $check): void
+    {
+        $video = $this->db->querySingle('SELECT file_size || \':\' || file_mtime FROM media_files WHERE id = 1');
+        [$size, $mtime] = explode(':', (string) $video);
+        $subject = new SpeechCheckSubject(1, SubtitleComparisonRequest::stamp((int) $size, (int) $mtime), 'en', null, '', 2, null);
+        $this->insert('runtime.cache_speech_checks', [
+            'subject_key' => $subject->key(), 'media_file_id' => 1, 'video_stamp' => $subject->videoStamp, 'stream_order' => 2,
+            'subtitle_language' => 'en', 'asked_at' => '2026-12-09 10:00:00', 'checked_at' => '2026-12-09 10:01:00', 'result_json' => $check->toJson(),
+        ]);
     }
 
     /**

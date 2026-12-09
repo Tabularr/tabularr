@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Web\Controllers;
+
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
+use App\Web\Controllers\NewSubtitlesController;
+use App\Web\Http\Request;
+use Tests\Support\Subtitles\FixedSubtitleComparisons;
+use Tests\Support\Web\ControllerDatabaseTest;
+
+/**
+ * Check Speech on a row of New Subtitles, through the page's own requests: which rows offer it,
+ * the link to the setting beside it, and the row that waits for the check once a person asks.
+ */
+final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
+{
+    private const int ROW = 1;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedFile(4, 1, $this->libraryPath . '/Example/episode.en.srt');
+        $this->db->exec('UPDATE media_files SET library_id = 1');
+        // The episode is as long as its subtitle, so nothing but the comparison speaks of its timing.
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 2.5 WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.srt', "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
+        $this->insert('media_new_subtitles', [
+            'id' => self::ROW, 'media_item_id' => 10, 'media_file_id' => 4, 'track_number' => null,
+            'subtitle_hash' => 'hash-1', 'source_kind' => 'scan', 'reason_kind' => 'new', 'listed_at' => '2026-11-28 10:00:00', 'language' => 'EN',
+        ]);
+    }
+
+    /** A row whose timing comparison could not say offers Check Speech, which waits for the check once clicked. */
+    public function testCheckSpeechAsksForTheCheckAndTheRowWaitsForIt(): void
+    {
+        $this->answer(self::unsure(), 'asked');
+        $row = $this->readRow();
+
+        self::assertStringContainsString('data-row-action="check-speech"', $row);
+        self::assertStringNotContainsString('Checking the speech', $row);
+
+        $response = $this->controller()->checkSpeech(new Request('POST', '/ui/new-subtitles/check-speech', body: ['ids' => [(string) self::ROW]]));
+
+        self::assertStringContainsString('Checking the speech', $response->getBody());
+        self::assertStringNotContainsString('data-row-action="check-speech"', $response->getBody());
+        self::assertSame(1, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 1'));
+    }
+
+    /** While the setting is not For Every New Subtitle, a row whose timing looks off links to it. */
+    public function testARowWhoseTimingLooksOffLinksToTheSetting(): void
+    {
+        $this->answer(self::unsure(), 'off');
+
+        self::assertStringContainsString('Always Check Speech', $this->readRow());
+    }
+
+    public function testARowWithNothingToCompareWithDoesNotLookOff(): void
+    {
+        $this->answer(SubtitleComparison::noReference(time()), 'asked');
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('data-row-action="check-speech"', $row);
+        self::assertStringNotContainsString('Always Check Speech', $row);
+    }
+
+    /** For Every New Subtitle asks for the check by itself, so the row waits for it with no button. */
+    public function testEveryNewSubtitleWithNoReferenceIsCheckedByItself(): void
+    {
+        $this->answer(SubtitleComparison::noReference(time()), 'every');
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Checking the speech', $row);
+        self::assertSame(0, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
+    }
+
+    private function answer(SubtitleComparison $comparison, string $setting): void
+    {
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => $setting]);
+        $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons($comparison));
+    }
+
+    private static function unsure(): SubtitleComparison
+    {
+        return SubtitleComparison::of(new SubtitleTimingMatch(false, SubtitleTimingMethod::Text, 0, SubtitleSpeed::None, 12, 40, 30, 0.2), 'the English subtitle inside the video', 'track:text:order:2', time());
+    }
+
+    private function readRow(): string
+    {
+        $html = $this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ROW]]))->getBody();
+        self::assertSame(1, preg_match('/<div class="ns-row[^"]*" id="new-subtitle-' . self::ROW . '".*?(?=<div class="ns-row|$)/s', $html, $match), 'The response draws the row.');
+
+        return $match[0];
+    }
+
+    private function controller(): NewSubtitlesController
+    {
+        return $this->service(NewSubtitlesController::class);
+    }
+}
