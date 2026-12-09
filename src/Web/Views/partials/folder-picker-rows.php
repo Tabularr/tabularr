@@ -56,7 +56,7 @@ foreach ($children as $child) {
 $showsLibraries = $level === 'libraries' || $level === 'library' || $libraryId > 0;
 /** A library's name, or several joined as a sentence joins them. */
 $libraryText = static function (array $names): string {
-    $names = array_values(array_map(strval(...), $names));
+    $names = array_values(array_map(static fn(mixed $name): string => Cast::toString($name), $names));
     return match (count($names)) {
         0 => '',
         1 => $names[0],

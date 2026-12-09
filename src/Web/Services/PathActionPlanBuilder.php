@@ -69,7 +69,7 @@ final class PathActionPlanBuilder
      *     operationModeData: array<string, mixed>,
      *     affectedByMode: array<string, array{
      *         affectedFiles: list<array{id: int, filename: string, dir: string}>,
-     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>}>
+     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
      *     }>,
      *     selectedFileEntries: list<array{media_file_id: int, path: string}>,
      *     folderRoots: list<string>

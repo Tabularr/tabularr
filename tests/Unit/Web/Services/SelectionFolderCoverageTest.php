@@ -29,7 +29,7 @@ final class SelectionFolderCoverageTest extends TestCase
     ];
 
     /**
-     * The owner's case: a subtitle filter shows the subtitles of a season and hides its video, so
+     * A subtitle filter case: the filter shows the subtitles of a season and hides its video, so
      * the season stands for its shown subtitles, while a season whose every file is shown stays
      * a whole folder.
      */
@@ -98,17 +98,19 @@ final class SelectionFolderCoverageTest extends TestCase
         $table = $this->createStub(MediaTableService::class);
         $table->method('fetchTaskSelection')->willReturn(Result::successWithArray(['narrows' => $narrows, 'ids' => $shown]));
         $scope = $this->createStub(MediaFileScopeRepository::class);
-        $scope->method('streamLiveFilesByFolderPaths')->willReturnCallback(static function (array $folders, callable $onFile): bool {
-            foreach (self::LIVE as $id => $path) {
-                foreach ($folders as $folder) {
-                    if (str_starts_with($path, $folder . '/')) {
-                        $onFile($id, $path);
-                        break;
+        $scope->method('streamLiveFilesByFolderPaths')->willReturnCallback(
+            static function (array $folders, callable $onFile): bool {
+                foreach (self::LIVE as $id => $path) {
+                    foreach ($folders as $folder) {
+                        if (str_starts_with($path, \App\Core\Utils\Cast::toString($folder) . '/')) {
+                            $onFile($id, $path);
+                            break;
+                        }
                     }
                 }
-            }
-            return true;
-        });
+                return true;
+            },
+        );
 
         return new SelectionFolderCoverage($table, $scope);
     }

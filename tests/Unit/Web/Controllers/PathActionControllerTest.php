@@ -628,7 +628,7 @@ final class PathActionControllerTest extends TestCase
         self::assertSame([[11], [], 'q=ep1.mkv'], [$data['fileIds'] ?? null, $data['folderPaths'] ?? null, $data['filterQuery'] ?? null]);
         $modeData = (array) ($data['operationModeData'] ?? []);
         self::assertSame('files', $modeData['mode'] ?? null);
-        $options = array_column((array) ($modeData['options'] ?? []), null, 'value');
+        $options = array_map(static fn(mixed $option): array => (array) $option, array_column((array) ($modeData['options'] ?? []), null, 'value'));
         self::assertSame('Move 1 File', $options['files']['submitLabel'] ?? null);
         self::assertSame('Move 1 Folder (2 Files)', $options['folders']['submitLabel'] ?? null);
         self::assertSame('danger', $options['folders']['submitTone'] ?? null);
@@ -2829,7 +2829,7 @@ final class PathActionControllerTest extends TestCase
         $coverage = self::createStub(\App\Web\Services\SelectionFolderCoverage::class);
         $coverage->method('cover')->willReturnCallback(fn(mixed $request, array $fileIds, array $folders): Result => $this->shownIds === null
             ? Result::successWithArray(['narrows' => false, 'ids' => [], 'folders' => $folders, 'paths' => []])
-            : Result::successWithArray(['narrows' => true, 'ids' => $folders === [] ? array_values(array_intersect($fileIds, $this->shownIds)) : $this->shownIds, 'folders' => [], 'paths' => []]));
+            : Result::successWithArray(['narrows' => true, 'ids' => $folders === [] ? array_values(array_filter($fileIds, fn(mixed $id): bool => in_array($id, $this->shownIds, true))) : $this->shownIds, 'folders' => [], 'paths' => []]));
 
         return $coverage;
     }

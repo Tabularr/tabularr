@@ -30,7 +30,7 @@ const {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
- * The answer the server gives for the owner's case: Season 09's subtitles are shown and its
+ * The answer the server gives for a subtitle filter: Season 09's subtitles are shown and its
  * video is hidden, while every file of Season 10 is shown.
  */
 function answer() {

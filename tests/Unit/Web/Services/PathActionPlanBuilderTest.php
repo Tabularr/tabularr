@@ -62,6 +62,17 @@ final class PathActionPlanBuilderTest extends TestCase
     }
 
     /**
+     * The mode switch's options, each as the array it is.
+     *
+     * @param array<string, mixed> $modeData
+     * @return list<array<mixed>>
+     */
+    private static function options(array $modeData): array
+    {
+        return array_values(array_map(static fn(mixed $option): array => (array) $option, (array) ($modeData['options'] ?? [])));
+    }
+
+    /**
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
      * @param list<int>|null $shownIds The files the table's filters show, or null when they hide none.
@@ -69,7 +80,7 @@ final class PathActionPlanBuilderTest extends TestCase
      *     operationModeData: array<string, mixed>,
      *     affectedByMode: array<string, array{
      *         affectedFiles: list<array{id: int, filename: string, dir: string}>,
-     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>}>
+     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
      *     }>,
      *     selectedFileEntries: list<array{media_file_id: int, path: string}>,
      *     folderRoots: list<string>
@@ -204,9 +215,9 @@ final class PathActionPlanBuilderTest extends TestCase
 
         $modes = $this->describe([1], [], '', '')['operationModeData'];
         self::assertSame('files', $modes['mode']);
-        self::assertSame([true, true, false], array_column($modes['options'], 'enabled'));
-        self::assertSame('/library/Amélie 作品/Season 01', $modes['options'][1]['sourceDisplay']);
-        self::assertSame([1, 1, 0], array_column($modes['options'], 'fileCount'));
+        self::assertSame([true, true, false], array_column(self::options($modes), 'enabled'));
+        self::assertSame('/library/Amélie 作品/Season 01', self::options($modes)[1]['sourceDisplay']);
+        self::assertSame([1, 1, 0], array_column(self::options($modes), 'fileCount'));
         self::assertSame(['/library/Amélie 作品/Season 01'], $modes['folderPaths']);
         self::assertSame(
             ['/destination/Season 01/épisode.mkv'],
@@ -224,11 +235,11 @@ final class PathActionPlanBuilderTest extends TestCase
             (4, '/library/Amélie 作品/Season 01/épisode.en.srt', 'épisode.en.srt', 'srt', 1, 0, '2026-10-01')");
 
         $description = $this->describe([1], [], '', '', [1]);
-        $folders = $description['operationModeData']['options'][1];
+        $folders = self::options($description['operationModeData'])[1];
         self::assertSame(2, $folders['fileCount']);
         self::assertSame('The folder also holds 1 file the filters hide, a subtitle.', $folders['note']);
         self::assertSame(['épisode.en.srt'], $description['affectedByMode']['folders']['affectedFolders'][0]['hidden']);
-        self::assertSame('', $this->describe([1], [], '', '')['operationModeData']['options'][1]['note']);
+        self::assertSame('', self::options($this->describe([1], [], '', '')['operationModeData'])[1]['note']);
     }
 
     /** Flattening combines selected and contained files once in stable path order. */
@@ -286,7 +297,7 @@ final class PathActionPlanBuilderTest extends TestCase
         self::assertFalse($modes['movingTitle']);
         self::assertSame([], $modes['titlePaths']);
         self::assertSame([2, 2, 0], array_column($modes['options'], 'resultCount'));
-        self::assertSame([true, false, false], array_column($modes['options'], 'enabled'));
+        self::assertSame([true, false, false], array_column(self::options($modes), 'enabled'));
         self::assertSame('2 files from 1 folder', $modes['options'][0]['sourceLabel']);
         self::assertSame('/chosen', $modes['options'][0]['destination']);
         self::assertSame('', $modes['options'][0]['resultSuffix']);
@@ -378,7 +389,7 @@ final class PathActionPlanBuilderTest extends TestCase
         self::assertCount(200, $description['affectedByMode']['files']['affectedFiles']);
         self::assertCount(200, $this->describe([], ['/library/Many'], '', 'folders')['affectedByMode']['folders']['affectedFolders'][0]['files']);
         // File 3 sits in a folder no title holds, so Folders cannot run and reads no count.
-        self::assertFalse($description['operationModeData']['options'][1]['enabled']);
+        self::assertFalse(self::options($description['operationModeData'])[1]['enabled']);
         $standalone = $this->describe(range(10, 210), [], '', 'files');
         self::assertCount(200, $standalone['affectedByMode']['files']['affectedFiles']);
         self::assertSame([201, 0, 0], array_column($standalone['affectedByMode'], 'affectedFileTotal'));
