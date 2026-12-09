@@ -87,6 +87,7 @@ These rules hold for every change.
 - [Frontend: HTMX and Mercure first](#frontend-htmx-and-mercure-first)
   - [JavaScript structure (when you must write JS)](#javascript-structure-when-you-must-write-js)
   - [The browser floor](#the-browser-floor)
+- [Tabularr draws its own menus](#tabularr-draws-its-own-menus)
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
