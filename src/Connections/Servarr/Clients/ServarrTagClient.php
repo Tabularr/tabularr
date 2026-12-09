@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Clients;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
@@ -148,11 +149,11 @@ class ServarrTagClient extends AbstractServarrClient
     public function getTagDetail(ServarrContext $context): Result
     {
         $url = $context->getApiPrefix() . '/tag/detail';
-        $rows = $this->getJsonList($context, $url, 'Error fetching tag detail');
-        if ($rows === null) {
+        $rows = $this->fetchJsonList($context, $url, 'Error fetching tag detail');
+        if ($rows instanceof ConnectionFailure) {
             return Result::commandFailure(
                 'Could not read the tag catalog from ' . LogText::name($context->getConnectionName()) . '.',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason($rows)->withCategory(LogCategory::forClass(self::class));
         }
 
         $out = [];

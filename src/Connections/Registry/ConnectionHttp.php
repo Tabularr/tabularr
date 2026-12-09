@@ -13,7 +13,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use Throwable;
 
@@ -123,15 +122,19 @@ final readonly class ConnectionHttp
     /**
      * The failure a test response means, or null when the service answered with a success.
      *
-     * A 401 or 403 is about the credential: `$missing` when none was sent and `$rejected` when
-     * one was, each a format taking the label and the status. A 429 says the service throttles
-     * the app, which answered and so is reachable. A 3xx is a redirect, which no API answers a
-     * test with. Another status is an answer too, and no status at all is unreachable.
+     * A 401 or 403 is about the credential: `$missing`, a format taking the label and the status,
+     * when none was sent, and {@see ConnectionFailure::CredentialRefused} when one was. A 429 says
+     * the service throttles the app, which answered and so is reachable. A 3xx is a redirect,
+     * which no API answers a test with. Every other failure is the sentence
+     * {@see ConnectionFailure} words for it at the address of `$url`, which the Settings line of a
+     * connection the monitor holds unavailable shows too, so the Test button, that line, and a
+     * task's message say the same thing. A 4xx other than those adds where to look, because it
+     * usually means the address reaches another program.
      *
      * @param HttpResponse $response
      * @return Result<never>|null
      */
-    public static function testFailure(array $response, string $label, bool $sentCredential, string $missing, string $rejected): ?Result
+    public static function testFailure(array $response, string $label, string $url, bool $sentCredential, string $missing, string $credential = 'API key'): ?Result
     {
         if ($response['status'] >= 300 && $response['status'] < 400 && $response['error'] === null) {
             return Result::invalidArgumentFailure(
@@ -140,13 +143,14 @@ final readonly class ConnectionHttp
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
 
-        if ($response['ok'] && $response['error'] === null) {
+        $kind = ConnectionFailure::fromResponse($response);
+        if ($kind === null) {
             return null;
         }
 
-        if (self::isAuthRefusal($response['status'])) {
+        if (self::isAuthRefusal($response['status']) && !$sentCredential) {
             return Result::invalidArgumentFailure(
-                sprintf($sentCredential ? $rejected : $missing, LogText::name($label), $response['status']),
+                sprintf($missing, LogText::name($label), $response['status']),
                 LogLevel::Warning,
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
@@ -158,39 +162,14 @@ final readonly class ConnectionHttp
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
 
-        if ($response['status'] >= 400) {
-            return Result::invalidArgumentFailure(
-                self::answeredWith($label, $response['status']),
-                LogLevel::Warning,
-            )->withCategory(LogChannel::CONNECTION_TESTER);
+        $sentence = $kind->sentence($label, ConnectionFailure::address($url), $credential);
+        if ($kind === ConnectionFailure::ServiceError && $response['status'] < 500) {
+            $sentence .= ' Check the address, the port, and the URL base.';
         }
 
-        return Result::invalidArgumentFailure(
-            self::timedOut($response, $label) ?? sprintf('%s unreachable: %s', LogText::name($label), $response['error'] ?? 'Unknown error'),
-            LogLevel::Warning,
-        )->withCategory(LogChannel::CONNECTION_TESTER);
-    }
-
-    /**
-     * The sentence for a test that ran out of time, or null for any other failure. Whether the
-     * service accepted the connection tells a person where to look: a service that accepted it
-     * and sent nothing is the wrong program or a stuck one, and one that did not accept it is the
-     * wrong address or a stopped program.
-     *
-     * @param HttpResponse $response
-     */
-    private static function timedOut(array $response, string $label): ?string
-    {
-        // A transfer that never ran, as a stand-in's, has no time to name.
-        if (($response['duration_ms'] ?? 0) < 1000 || $response['errno'] !== CURLE_OPERATION_TIMEDOUT) {
-            return null;
-        }
-        $seconds = intdiv(($response['duration_ms'] ?? 0) + 500, 1000);
-        $waited = CountFormatter::withNoun($seconds, 'second', 'seconds');
-
-        return ($response['connected'] ?? false)
-            ? sprintf('%1$s accepted the connection but sent no answer within %2$s, so Tabularr stopped waiting. Check that the address and the port belong to %1$s, and that %1$s is not stuck on other work.', $label, $waited)
-            : sprintf('%1$s did not accept a connection within %2$s. Check the address and the port, and that %1$s is running.', $label, $waited);
+        return Result::invalidArgumentFailure($sentence, LogLevel::Warning)
+            ->withFailureReason($kind)
+            ->withCategory(LogChannel::CONNECTION_TESTER);
     }
 
     /** A server answered with an error status. A 5xx is the server's own fault, and a 4xx is usually the address. */

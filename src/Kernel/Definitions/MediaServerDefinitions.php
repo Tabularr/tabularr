@@ -63,6 +63,10 @@ final class MediaServerDefinitions
     {
         return [
             LibraryChangeBroadcaster::class => autowire(),
+            // The reach is optional for the tests that build the pipeline without one, and
+            // PHP-DI skips an optional parameter, so it is named here.
+            \App\MediaServer\Sync\MediaServerSyncPipeline::class => autowire()
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             MediaServerNotifier::class => autowire(),
             ServerKeyReader::class => autowire(),
             MediaServerNotifyOptionsResolver::class => autowire(),

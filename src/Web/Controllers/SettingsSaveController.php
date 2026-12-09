@@ -219,10 +219,9 @@ final class SettingsSaveController
                 continue;
             }
 
-            $def = SettingsRegistry::SETTING_DEFAULTS[$key] ?? [];
             $fields[$key] = [
-                'type'     => $def['type'] ?? 'string',
-                'category' => $def['category'] ?? 'general',
+                'type'     => SettingsRegistry::typeFor($key),
+                'category' => SettingsRegistry::categoryFor($key),
             ];
         }
         return $fields;

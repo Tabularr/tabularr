@@ -79,7 +79,8 @@ the rule that no session outlives the dialog.
   read their files over NFS the first time. A batch of 50 episodes that Plex did not answer
   within the limit is therefore asked again once in the same run in batches of 10,
   `SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE`, and `PlexApiClient` marks such a failure
-  with `PlexRequestFailure::TimedOut`. A batch that failed in another way waits for the next run.
+  with `ConnectionFailure::TimedOut` or `ConnectionFailure::Silent`. A batch that failed in
+  another way waits for the next run.
   The first batch of 10 that times out as well ends the smaller batches of that run, because a
   Plex that answers ten episodes no sooner than fifty has stopped answering, and every later
   batch would otherwise wait six time limits in place of one.

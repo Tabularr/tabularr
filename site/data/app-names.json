@@ -1732,6 +1732,11 @@
             "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
             "icon": "fa-route"
         },
+        "55d2172f": {
+            "label": "Read Speech Profiles",
+            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "icon": "fa-wave-square"
+        },
         "56b77da5": {
             "label": "Restore Watch History",
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",

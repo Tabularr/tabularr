@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\FileFlows;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\ConnectionTester;
 use App\Connections\Registry\ConnectionTestPass;
@@ -57,7 +58,7 @@ final readonly class FileFlowsConnectionTester implements ConnectionTester
             $reason = trim(mb_substr(strip_tags($response['body']), 0, 200));
             return self::failure(sprintf('FileFlows refused the API token (HTTP 401)%s', $reason !== '' ? ': ' . $reason : '.'));
         }
-        $failure = ConnectionHttp::testFailure($response, 'FileFlows', true, '%s refused the request (HTTP %d).', '%s refused the API token (HTTP %d).');
+        $failure = ConnectionHttp::testFailure($response, 'FileFlows', $baseUrl, true, '%s refused the request (HTTP %d).', ConnectionFailure::credentialOf('fileflows'));
         if ($failure !== null) {
             return $failure;
         }

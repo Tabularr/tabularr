@@ -562,6 +562,12 @@ final class SettingsRegistry
         'new_subtitles.languages' => ['type' => 'string', 'category' => 'library', 'default' => 'en', 'store' => self::STORE_DB],
         'new_subtitles.list_no_language' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
+        // Keep Speech Profiles: how many days a video's speech profile is kept after a subtitle
+        // sync last used it, and the most megabytes all of them may take in runtime.db, past
+        // which the least recently used go first. A profile takes about 255 KB for each hour of
+        // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
+        'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650],
+        'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400],
         // Whether a library scan reads the MediaInfo of the files it finds. Off, every library
         // scan, Scan & Update and the folder watcher's included, reads everything else a new
         // file needs and leaves its MediaInfo for Read Missing MediaInfo or the next scan with
@@ -2366,6 +2372,41 @@ final class SettingsRegistry
 
     /** How often Read New Subtitles looks again at the extractions it waits for. */
     public const int NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS = 5;
+
+    /** Read Speech Profiles has no limit, because a stop leaves the rest asked for, which its next run reads. */
+    public const int SYSTEM_READ_SPEECH_PROFILES_RUN_TIME_LIMIT_SECONDS = 0;
+
+    /**
+     * The percentile of a track's power values that a speech profile's loudest byte stands for.
+     * The prototype of the method measured profiles with it, and the loudest single value would
+     * let one crash or click push every other value down.
+     */
+    public const float SPEECH_PROFILE_LOUDEST_PERCENTILE = 99.9;
+
+    /**
+     * The zlib level a speech profile is kept at in runtime.db. Measured on 34 profiles, level 6
+     * keeps 255 KB for each hour of audio against 352 KB uncompressed, and level 9 saves nothing more.
+     */
+    public const int SPEECH_PROFILE_COMPRESSION_LEVEL = 6;
+
+    /**
+     * How often a speech profile read asks whether a library scan started or the run was
+     * canceled, which ends the read. A read of a film takes from ten seconds to a few minutes.
+     */
+    public const int SPEECH_PROFILE_READ_STOP_LOOK_SECONDS = 2;
+
+    /**
+     * Words in an audio track's name, lower case, that mark it as a commentary or a description
+     * for people who cannot see the picture, which a speech profile never reads, because neither
+     * is the film's own speech. A name with the capital letters AD is one too.
+     *
+     * @var list<string>
+     */
+    public const array SPEECH_NARRATION_TRACK_WORDS = [
+        'commentary', 'commentaries', 'comment', 'kommentar', 'commentaire', 'comentario', 'commento',
+        'description', 'descriptive', 'described', 'audiodeskription', 'audiodescription', 'audiodescripción',
+        'audiodescrição', 'audiodescrizione', 'narration', 'narrated', 'visually impaired',
+    ];
 
     /**
      * Ask the Subtitle Manager has no limit of its own, because each sync it waits for has its
@@ -6408,7 +6449,10 @@ final class SettingsRegistry
      * The registry row for a key. It throws for an unknown key, which is a typo or an
      * undeclared key, rather than inventing a default.
      *
-     * @return array{type: string, category: string, default: string, store: string, min?: int, max?: int}
+     * The row is taken apart field by field, because PHPStan reads {@see SETTING_DEFAULTS} as a
+     * plain array of scalars once it holds more than 256 keys, and the checks keep the row's shape.
+     *
+     * @return array{type: string, category: string, default: string, store: string, min?: int, max?: int, auto?: bool, advanced?: bool, internal?: bool}
      */
     private static function entryFor(string $key): array
     {
@@ -6419,7 +6463,21 @@ final class SettingsRegistry
                 $key,
             ));
         }
+        $row = self::SETTING_DEFAULTS[$key];
+        $text = static fn(string $field): string => is_string($row[$field] ?? null) ? $row[$field] : '';
+        $entry = ['type' => $text('type'), 'category' => $text('category'), 'default' => $text('default'), 'store' => $text('store')];
+        if (is_int($row['min'] ?? null)) {
+            $entry['min'] = $row['min'];
+        }
+        if (is_int($row['max'] ?? null)) {
+            $entry['max'] = $row['max'];
+        }
+        foreach (['auto', 'advanced', 'internal'] as $flag) {
+            if (is_bool($row[$flag] ?? null)) {
+                $entry[$flag] = $row[$flag];
+            }
+        }
 
-        return self::SETTING_DEFAULTS[$key];
+        return $entry;
     }
 }
