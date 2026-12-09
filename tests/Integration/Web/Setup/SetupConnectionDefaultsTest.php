@@ -36,6 +36,9 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
 {
     use AssertsResults;
 
+    /** The permissions that Plex, Jellyfin, and Emby all offer. */
+    private const array SERVER_CHANGES = [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -271,6 +274,170 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         self::assertSame([ScanRequests::Off, []], [$jellyfin?->scanRequests, $jellyfin?->toArray()['allowed_changes'] ?? null]);
     }
 
+    /** @return iterable<string, array{ConnectionChange, bool, ConnectionChange, ConnectionChange}> each permission, on or off, with the other two the servers share */
+    public static function serverPermissions(): iterable
+    {
+        foreach ([[ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], [ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks, ConnectionChange::WatchHistory], [ConnectionChange::MetadataLocks, ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders]] as [$change, $first, $second]) {
+            yield $change->label() . ' turned on' => [$change, true, $first, $second];
+            yield $change->label() . ' turned off' => [$change, false, $first, $second];
+        }
+    }
+
+    /**
+     * Each permission that Plex, Jellyfin, and Emby all offer is one switch, and turning it on or
+     * off sets all three servers, while each server's other permissions stay as they were.
+     */
+    #[DataProvider('serverPermissions')]
+    public function testEachServerPermissionSetsPlexJellyfinAndEmby(ConnectionChange $change, bool $on, ConnectionChange $first, ConnectionChange $second): void
+    {
+        // Each server starts with the opposite value, and with the other permissions differing.
+        $start = $on ? [] : [$change->value];
+        $this->connect(self::servers(
+            [...$start, $first->value, ConnectionChange::LibraryAgents->value],
+            [...$start, $second->value],
+            $start,
+        ));
+
+        [$status, $body] = $this->saveEvery(['allow' => [$change->value => $on ? '1' : '0', $first->value => '', $second->value => '']]);
+
+        self::assertSame([200, true], [$status, $this->arrayValue($body)['ok'] ?? null]);
+        $registry = $this->service(ConnectionRegistry::class);
+        foreach (['plex', 'jellyfin', 'emby'] as $id) {
+            self::assertSame($on, $registry->getConnection($id)?->allows($change), $id . ' takes ' . $change->label() . '.');
+        }
+        self::assertSame(
+            [[true, false, false], [false, true, false]],
+            [
+                array_map(static fn(string $id): bool => (bool) $registry->getConnection($id)?->allows($first), ['plex', 'jellyfin', 'emby']),
+                array_map(static fn(string $id): bool => (bool) $registry->getConnection($id)?->allows($second), ['plex', 'jellyfin', 'emby']),
+            ],
+            'A permission posted blank keeps each server as it was.',
+        );
+        self::assertTrue((bool) $registry->getConnection('plex')?->allows(ConnectionChange::LibraryAgents), 'Allow Changing Library Agents was not posted.');
+
+        $row = self::changeRow($this->service(SetupConnectionDefaults::class)->rows(), $change);
+        self::assertSame([$on, ['Plex', 'Jellyfin', 'Emby']], [$row['shared'], $row['connections']], 'The switch shows the one value all three now hold.');
+        self::assertSame($on, self::switchOn($this->apps(), $change->value), 'The switch is drawn ' . ($on ? 'on.' : 'off.'));
+    }
+
+    /** Allow Changing Library Agents is Plex's alone, so its switch sets Plex and leaves Jellyfin and Emby as they were. */
+    public function testLibraryAgentsSetsOnlyPlex(): void
+    {
+        $this->connect(self::servers([], ['watch_history'], ['metadata_locks']));
+
+        [$status] = $this->saveEvery(['allow' => ['library_agents' => '1']]);
+
+        self::assertSame(200, $status);
+        $registry = $this->service(ConnectionRegistry::class);
+        self::assertSame(
+            [['library_agents'], ['watch_history'], ['metadata_locks']],
+            array_map(static fn(string $id): mixed => $registry->getConnection($id)?->toArray()['allowed_changes'] ?? null, ['plex', 'jellyfin', 'emby']),
+        );
+    }
+
+    /**
+     * Each row names exactly the servers whose type offers its permission: Plex, Jellyfin, and
+     * Emby for the three they share, and Plex alone for Allow Changing Library Agents. No media
+     * manager is connected, so Allow Changing File Qualities has no row.
+     */
+    public function testEachRowNamesTheServersItAppliesTo(): void
+    {
+        $this->connect(self::servers([], [], []));
+
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+
+        self::assertSame(
+            ['watch_history' => ['Plex', 'Jellyfin', 'Emby'], 'episode_orders' => ['Plex', 'Jellyfin', 'Emby'], 'library_agents' => ['Plex'], 'metadata_locks' => ['Plex', 'Jellyfin', 'Emby']],
+            array_combine(
+                array_map(static fn(array $row): string => $row['change']->value, $rows['changes']),
+                array_column($rows['changes'], 'connections'),
+            ),
+        );
+        $text = (string) preg_replace('/\s+/', ' ', strip_tags($this->apps()));
+        self::assertSame(3, substr_count($text, 'It applies to Plex, Jellyfin, and Emby.'));
+        self::assertSame(1, substr_count($text, 'It applies to Plex.'));
+        self::assertStringNotContainsString('Differs by connection', $text, 'All three servers start with every permission off.');
+    }
+
+    /** A permission whose servers differ says which have it on, and its switch posts blank until it is touched. */
+    public function testAServerPermissionWhoseServersDifferSaysSo(): void
+    {
+        $this->connect(self::servers(['watch_history'], ['watch_history', 'episode_orders'], ['watch_history', 'metadata_locks']));
+
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+
+        self::assertSame(
+            ['watch_history' => true, 'episode_orders' => null, 'library_agents' => false, 'metadata_locks' => null],
+            array_combine(array_map(static fn(array $row): string => $row['change']->value, $rows['changes']), array_column($rows['changes'], 'shared')),
+        );
+        $html = $this->apps();
+        $text = (string) preg_replace('/\s+/', ' ', strip_tags($html));
+        self::assertStringContainsString('Differs by connection. It is on for Jellyfin, and off for Plex and Emby.', $text);
+        self::assertStringContainsString('Differs by connection. It is on for Emby, and off for Plex and Jellyfin.', $text);
+        self::assertSame(2, substr_count($text, 'Differs by connection.'), 'Allow Writing Watch History is on for all three, and Allow Changing Library Agents off for Plex, its only server.');
+        foreach (['episode_orders', 'metadata_locks'] as $value) {
+            self::assertStringContainsString('name="allow[' . $value . ']" value=""', $html);
+            self::assertFalse(self::switchOn($html, $value), 'The switch of a permission whose servers differ is drawn off.');
+        }
+    }
+
+    /**
+     * A person who turns a switch on and then adds Jellyfin and Emby under Your Apps before saving
+     * the step: the step carries the touched switch across the new drawing (app/setup-connections),
+     * and the save sets every connection there is when it runs, so the servers added later take
+     * the switch too.
+     */
+    public function testServersAddedBeforeTheStepIsSavedTakeTheSwitch(): void
+    {
+        $this->connect([self::row('plex', 'plex', [])]);
+        self::assertSame(['Plex'], self::changeRow($this->service(SetupConnectionDefaults::class)->rows(), ConnectionChange::EpisodeOrders)['connections']);
+
+        $this->connect(self::servers([], [], []));
+        [$status] = $this->saveEvery(['allow' => ['episode_orders' => '1', 'metadata_locks' => '1']]);
+
+        self::assertSame(200, $status);
+        $registry = $this->service(ConnectionRegistry::class);
+        foreach (['plex', 'jellyfin', 'emby'] as $id) {
+            self::assertSame(['episode_orders', 'metadata_locks'], $registry->getConnection($id)?->toArray()['allowed_changes'] ?? null, $id);
+        }
+    }
+
+    /**
+     * A person who saves the step with a switch on and adds Jellyfin and Emby afterwards: the new
+     * servers start with every permission off, as a connection's own dialog adds them, and the
+     * section stores no default for later connections. The switch then says Differs by
+     * connection and is drawn off, rather than showing On while two of the servers are off, and
+     * turning it on again sets them.
+     */
+    public function testServersAddedAfterTheStepIsSavedShowTheDifference(): void
+    {
+        $this->connect([self::row('plex', 'plex', [])]);
+        $this->saveEvery(['allow' => ['watch_history' => '1', 'episode_orders' => '1', 'library_agents' => '1', 'metadata_locks' => '1']]);
+        $plex = $this->service(ConnectionRegistry::class)->getConnection('plex')?->toArray()['allowed_changes'] ?? [];
+        self::assertSame(['watch_history', 'episode_orders', 'library_agents', 'metadata_locks'], $plex);
+
+        $this->connect(self::servers(Cast::toStringList($plex), [], []));
+
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+        foreach (self::SERVER_CHANGES as $change) {
+            $row = self::changeRow($rows, $change);
+            self::assertSame([null, ['Plex']], [$row['shared'], $row['on']], $change->label());
+        }
+        self::assertTrue(self::changeRow($rows, ConnectionChange::LibraryAgents)['shared'], 'Plex alone offers Allow Changing Library Agents, so it still holds one value.');
+        $html = $this->apps();
+        self::assertSame(3, substr_count((string) preg_replace('/\s+/', ' ', strip_tags($html)), 'Differs by connection. It is on for Plex, and off for Jellyfin and Emby.'));
+        foreach (self::SERVER_CHANGES as $change) {
+            self::assertFalse(self::switchOn($html, $change->value), 'No switch shows On while Jellyfin and Emby are off: ' . $change->label());
+        }
+
+        $this->saveEvery(['allow' => ['watch_history' => '1', 'episode_orders' => '1', 'metadata_locks' => '1']]);
+
+        $registry = $this->service(ConnectionRegistry::class);
+        foreach (['jellyfin', 'emby'] as $id) {
+            self::assertSame(['watch_history', 'episode_orders', 'metadata_locks'], $registry->getConnection($id)?->toArray()['allowed_changes'] ?? null, $id);
+        }
+    }
+
     public function testTheScanChoiceWarnsWhenAServerWouldMissChanges(): void
     {
         $this->connect([
@@ -302,13 +469,38 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
      */
     private static function row(string $id, string $type, array $extra): array
     {
-        return [
+        return $extra + [
             'id' => $id, 'name' => match ($type) {
                 'themoviedb' => 'TMDB',
                 default => ucfirst($type),
             }, 'type' => $type, 'enabled' => true, 'address' => $type === 'themoviedb' ? '' : '10.0.0.9',
             'port' => 1000 + strlen($id), 'ssl' => false, 'base_url' => '', 'api_key' => 'own-key',
-        ] + $extra;
+        ];
+    }
+
+    /**
+     * Plex, Jellyfin, and Emby, each on its own port, with the permissions each has on.
+     *
+     * @param list<string> $plex
+     * @param list<string> $jellyfin
+     * @param list<string> $emby
+     * @return list<array<string, mixed>>
+     */
+    private static function servers(array $plex, array $jellyfin, array $emby): array
+    {
+        return [
+            self::row('plex', 'plex', ['port' => 32400, 'allowed_changes' => $plex]),
+            self::row('jellyfin', 'jellyfin', ['port' => 8096, 'allowed_changes' => $jellyfin]),
+            self::row('emby', 'emby', ['port' => 8097, 'allowed_changes' => $emby]),
+        ];
+    }
+
+    /** Whether the section draws the switch of a permission on. */
+    private static function switchOn(string $html, string $value): bool
+    {
+        self::assertSame(1, preg_match('/<input type="checkbox" role="switch" name="allow\[' . preg_quote($value, '/') . '\]"[^>]*>/', $html, $match), 'No switch for ' . $value);
+
+        return str_contains($match[0] ?? '', ' checked');
     }
 
     /** @param list<array<string, mixed>> $rows */

@@ -450,6 +450,12 @@ All notable changes to this project are documented here. The format follows
   Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
   part 1 before the cut, where it played the last 30, because a few seconds show whether the part
   ends well at its cut.
+- **Connections — Choices for Every Connection in setup is proved to set Jellyfin and Emby.** Allow
+  Writing Watch History, Allow Setting Episode Orders, and Allow Locking Metadata each set Plex,
+  Jellyfin, and Emby when turned on or off, and Allow Changing Library Agents sets Plex alone.
+  Tests now cover each one, and a server added before the step is saved takes the switches. A
+  server added after the step is saved starts with its permissions off, so a switch says Differs
+  by connection until it is turned on again.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
@@ -2059,6 +2065,10 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — The Filters menu's first option reads No Preset every time.** The Media Table page draws
+  it as No Preset, but the menu drawn again after the page loads, and after each change of filter
+  preset, read "No preset", so the option changed case. It now keeps the page's name.
 
 - **Deploy — Restart in Tabularr's menu applies the web server's settings on Linux, on a Mac, and in
   a container.** A restart from the menu under the power button started the server again with the
