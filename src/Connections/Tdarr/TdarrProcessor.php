@@ -8,10 +8,12 @@ use App\Config\Config;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Net\UrlRedactor;
@@ -381,17 +383,18 @@ class TdarrProcessor
     private function post(string $url, #[\SensitiveParameter] array $headers, array $payload): ?array
     {
         // Tdarr expects the body wrapped as { "data": ... }, and HttpClient JSON-encodes it.
+        // The one line about a failed request is written below, so the HTTP client logs none.
         $response = $this->httpClient->post($url, $headers, ['data' => $payload], [
             'connect_timeout' => 3,
             'timeout'         => 8,
+            'log_failure'     => false,
         ]);
 
         $body = $response['body'];
         if ($body === '') {
-            $this->logger->debug(
-                'TdarrProcessor: request failed for ' . UrlRedactor::redact($url)
-                . ' - ' . UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, $headers),
-            );
+            // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+            $line = ConnectionFailure::lineFor($response, 'Tdarr', 'POST', $url, $headers);
+            $this->logger->notice($line, LogCategory::forClass(self::class));
             return null;
         }
 

@@ -39,7 +39,7 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             $this->logger->error(ConnectionFailure::Unreadable->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), $e->getMessage()), LogCategory::forClass(self::class));
             $this->fetchFailures->recordFailure();
 
-            return Result::invalidJsonFailure(self::unreadMessage($context, $url), LogLevel::Debug)
+            return Result::invalidJsonFailure(self::unreadMessage($context, UrlRedactor::redact($url)), LogLevel::Debug)
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -65,13 +65,14 @@ class ServarrNamingConfigClient extends AbstractServarrClient
      */
     private function unreadConfig(ServarrContext $context, string $url, ConnectionFailure $failure): Result
     {
-        return Result::commandFailure(self::unreadMessage($context, $url), LogLevel::Debug)
+        return Result::commandFailure(self::unreadMessage($context, UrlRedactor::redact($url)), LogLevel::Debug)
             ->withFailureReason($failure)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    private static function unreadMessage(ServarrContext $context, string $url): string
+    /** The debug line for a naming config read that failed, from the read's address with its credentials taken out. */
+    private static function unreadMessage(ServarrContext $context, string $redactedUrl): string
     {
-        return 'Could not read naming config from ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').';
+        return 'Could not read naming config from ' . LogText::name($context->getConnectionName()) . ' (' . $redactedUrl . ').';
     }
 }

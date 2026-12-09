@@ -6,6 +6,7 @@ namespace App\Connections\Registry;
 
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
+use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 
 /**
@@ -210,12 +211,12 @@ enum ConnectionFailure: string
         if ($trimmed === '') {
             return '';
         }
-        $decoded = json_decode($trimmed, true);
+        // A body that is not JSON is read as it is, so the decode's error is not needed.
+        $decoded = Json::decodeValue($trimmed, $notJson);
         if (is_array($decoded) && isset($decoded['message']) && is_string($decoded['message'])) {
             $trimmed = $decoded['message'];
         }
-        $line = strtok(UrlRedactor::redactHttpMessage($trimmed, $url, $headers), "
-");
+        $line = strtok(UrlRedactor::redactHttpMessage($trimmed, $url, $headers), "\n");
 
         return mb_substr($line === false ? '' : $line, 0, 300);
     }

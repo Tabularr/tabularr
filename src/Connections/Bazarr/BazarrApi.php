@@ -6,6 +6,7 @@ namespace App\Connections\Bazarr;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
@@ -50,6 +51,9 @@ final readonly class BazarrApi
             $response = $this->http->get($url, self::headers($connection), self::options());
         } catch (Throwable $exception) {
             return Result::dependencyFailure($this->unansweredMessage($connection, UrlRedactor::redact($url), UrlRedactor::redactHttpMessage($exception->getMessage(), $url, self::headers($connection))), LogLevel::Warning)->withCategory(self::category());
+        }
+        if ($response['status'] < 100) {
+            return self::unanswered($connection, 'GET', $url, $response);
         }
         if (!$response['ok'] || $response['error'] !== null) {
             return $this->refused($connection, $url, $response['status'], $response['error']);
@@ -100,6 +104,9 @@ final readonly class BazarrApi
         } catch (Throwable $exception) {
             return Result::dependencyFailure($this->unansweredMessage($connection, UrlRedactor::redact($url), UrlRedactor::redactHttpMessage($exception->getMessage(), $url, self::headers($connection))), LogLevel::Warning)->withCategory(self::category());
         }
+        if ($response['status'] < 100) {
+            return self::unanswered($connection, $method, $url, $response);
+        }
         if (!$response['ok'] || $response['error'] !== null) {
             return $this->refused($connection, $url, $response['status'], $response['error'], $response['body'], $fields);
         }
@@ -129,10 +136,32 @@ final readonly class BazarrApi
         return ['Accept: application/json', 'X-API-KEY: ' . $connection->apiKey];
     }
 
-    /** @return array{connect_timeout: int, timeout: int} */
+    /**
+     * The options of every request, which ask the HTTP client to log nothing of a failure,
+     * because the Result a request returns is its one line.
+     *
+     * @return array{connect_timeout: int, timeout: int, log_failure: false}
+     */
     private static function options(): array
     {
-        return ['connect_timeout' => SettingsRegistry::BAZARR_API_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS];
+        return ['connect_timeout' => SettingsRegistry::BAZARR_API_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS, 'log_failure' => false];
+    }
+
+    /**
+     * The failure of a request Bazarr did not answer, whose message is the one line
+     * {@see ConnectionFailure::lineFor()} words: Bazarr's name, its address, and why, then the
+     * request and the transfer library's words, and whose reason is the kind of failure.
+     *
+     * @param array{status: int, error?: string|null, errno?: int, connected?: bool} $response
+     * @return Result<never>
+     */
+    private static function unanswered(Connection $connection, string $method, string $url, array $response): Result
+    {
+        $line = ConnectionFailure::lineFor($response, $connection->name !== '' ? $connection->name : 'Bazarr', $method, $url, self::headers($connection));
+
+        return Result::dependencyFailure($line, LogLevel::Warning)
+            ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::NoAnswer)
+            ->withCategory(self::category());
     }
 
     /** Why a request got no answer, from an address and an error with every credential taken out, logged for a developer. */
@@ -150,9 +179,6 @@ final readonly class BazarrApi
      */
     private function refused(Connection $connection, string $url, int $status, ?string $error, string $body = '', #[\SensitiveParameter] array $fields = []): Result
     {
-        if ($status < 100) {
-            return Result::dependencyFailure($this->unansweredMessage($connection, UrlRedactor::redact($url), $error ?? 'no answer'), LogLevel::Warning)->withCategory(self::category());
-        }
         $reason = match (true) {
             ConnectionHttp::isAuthRefusal($status) => sprintf('%s refused the API key (HTTP %d).', $connection->name, $status),
             // Bazarr refuses a setting it cannot take with 406 and its validator's words.
