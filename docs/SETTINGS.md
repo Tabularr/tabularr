@@ -52,7 +52,7 @@ kinds of entry.
 
 | Entry | Shape | Changed by |
 |---|---|---|
-| A setting | A row of `SETTING_DEFAULTS`, keyed by the setting key | A user, on its settings page, or the app itself for an internal row |
+| A setting | A row of `SettingsRegistry::definitions()`, keyed by the setting key | A user, on its settings page, or the app itself for an internal row |
 | An app default | A typed `public const` on the class, such as a timeout, a page size, or a curated map | A developer, by editing the file |
 
 A row carries these fields.
@@ -78,6 +78,15 @@ The static helpers answer every question about a key, and each one reads the row
 | `intBounds()`, `intBoundError()` | The bounds, and the message a save shows for a value outside them. |
 | `isAdvanced()`, `advancedKeys()` | The Show Advanced curation. |
 | `isAutoValue()` | Whether a stored value is the Automatic sentinel for a key that accepts it. |
+
+Every reader takes the rows from `SettingsRegistry::definitions()`, which declares each row's
+type, `SettingDefinition`, so PHPStan checks every field a reader uses. The rows live in three
+private constants of fewer than 256 rows each, joined by `definitions()`, because PHPStan infers
+a constant array's shape row by row only up to 256 rows and reads a longer one as a loose array
+of scalars, in which a misused field passes unnoticed. Each constant is returned through a method
+that declares the row type, which PHPStan then checks row by row, and `SettingsRegistryRowTypeTest`
+fails when one of them grows past 256 rows. A new row goes in the constant whose section it
+belongs to, and a section that would pass the limit is split in two.
 
 `defaultInt()` also throws for an auto-capable key, because `(int) 'auto'` is 0 and 0 is a
 plausible worker count. `AutomaticSettings` resolves those keys instead. The six auto-capable
@@ -361,7 +370,7 @@ names no folder. `PathNormalizer::namesNoFolder()` decides it.
 
 ## A new setting
 
-1. Add the row to `SETTING_DEFAULTS`, with its type, category, default, store, and any bounds.
+1. Add the row to the part list of `SettingsRegistry` that holds its section, with its type, category, default, store, and any bounds.
 2. A file key also goes into the `global_config` of `src/Config/.config.json.template`, which
    is the shape of a fresh install. A `db` key never does.
 3. Read it through the API for its store.

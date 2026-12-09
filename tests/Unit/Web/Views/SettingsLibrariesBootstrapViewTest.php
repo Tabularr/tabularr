@@ -96,7 +96,7 @@ final class SettingsLibrariesBootstrapViewTest extends TestCase
     public function testTheScanningPageOffersTheNfoReadingOfNewPathsAsSetupDoes(): void
     {
         $page = fn(bool $reads): string => $this->renderer->render('pages/settings/scanning.php', [
-            'values' => ['library.new_paths_read_nfo' => $reads ? '1' : '0'], 'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'values' => ['library.new_paths_read_nfo' => $reads ? '1' : '0'], 'defaults' => \App\Config\SettingsRegistry::definitions(),
         ]);
         $libraries = $this->renderer->render('pages/settings/libraries.php', [
             'libraries' => [], 'library_settings' => [], 'connections' => [], 'all_connections' => [], 'new_path_reads_nfo' => true,

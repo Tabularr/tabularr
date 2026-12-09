@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
@@ -21,10 +22,12 @@ use App\Web\Presenters\ViewEscape;
  *      number field, as an int, or the given fallback when the key declares none.
  * @var callable(string ...): string    $adv    Marks a row advanced (' data-advanced' or '').
  * @var callable(string, string=): string $sectionHead Renders a section header from `$shellSections`.
- * @var WebServerSize|null $webServerSize
+ * @var WebServerSize|null $webServerSize The size the next start runs.
+ * @var StartedWebServerSize|null $startedWebServerSize The size the running server was started with.
  * @var bool $workerMode
  */
 $webServerSize = ($webServerSize ?? null) instanceof WebServerSize ? $webServerSize : null;
+$startedWebServerSize = ($startedWebServerSize ?? null) instanceof StartedWebServerSize ? $startedWebServerSize : null;
 $workerMode = (bool) ($workerMode ?? true);
 ?>
 <section class="settings-section" id="web-server"<?= $adv('server.worker_count', 'server.php_threads') ?>>
@@ -34,7 +37,7 @@ $workerMode = (bool) ($workerMode ?? true);
         <div class="settings-row" data-setting-key="server.worker_count"<?= $adv('server.worker_count') ?>>
             <div class="settings-row-key">
                 <strong>Web Workers</strong>
-                <span class="settings-row-desc">Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. Each added worker uses about 100 MB of memory. A change takes effect when Tabularr restarts, and the <code>TABULARR_WEB_WORKERS</code> environment variable, when it is set, overrides this setting.</span>
+                <span class="settings-row-desc">Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, which Tabularr releases after it sits idle. A change takes effect when Tabularr restarts, and the <code>TABULARR_WEB_WORKERS</code> environment variable, when it is set, overrides this setting.</span>
                 <?php if (!$workerMode): ?>
                     <div class="settings-row-extra">
                         <?= Callout::html('Worker mode is off in config.json, so there are no web workers and the PHP threads answer every page.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
@@ -45,6 +48,7 @@ $workerMode = (bool) ($workerMode ?? true);
                         <?= Callout::html(ViewEscape::escape($note), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
                     </div>
                 <?php endforeach; ?>
+                <?php $runningId = 'web-server-workers-running'; $sentence = $webServerSize === null ? null : $startedWebServerSize?->workersSentence($webServerSize->workers); $oob = false; include __DIR__ . '/web-server-running.php'; ?>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?php if ($webServerSize?->workersFromEnvironment === true): ?>
@@ -65,6 +69,7 @@ $workerMode = (bool) ($workerMode ?? true);
             <div class="settings-row-key">
                 <strong>PHP Threads</strong>
                 <span class="settings-row-desc">PHP threads run beside the web workers and answer no pages, so adding more makes nothing faster, and each idle thread uses almost no memory. When worker mode is off in config.json, the PHP threads answer every page instead. A change takes effect when Tabularr restarts, and the <code>TABULARR_PHP_THREADS</code> environment variable, when it is set, overrides this setting.</span>
+                <?php $runningId = 'web-server-threads-running'; $sentence = $webServerSize === null ? null : $startedWebServerSize?->threadsSentence($webServerSize->phpThreads); $oob = false; include __DIR__ . '/web-server-running.php'; ?>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?php if ($webServerSize?->threadsFromEnvironment === true): ?>

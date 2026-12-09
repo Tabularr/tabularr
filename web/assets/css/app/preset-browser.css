@@ -383,17 +383,17 @@
     gap: var(--space-4);
 }
 
+/* A card's name wraps onto a second line rather than end in an ellipsis, because a person picks a
+   template by its name and a cut name such as "Added in the Last 30 Da…" says less than it should. */
 .preset-browser-item-head h3 {
     flex: 1;
     min-width: 0;
     margin: 0;
-    overflow: hidden;
     color: var(--text-emphasis);
     font-size: var(--text-base);
     font-weight: 600;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .preset-browser-item--compact .preset-browser-item-head h3 {

@@ -374,7 +374,7 @@ final class SettingsBundleNamedRowsTest extends ControllerDatabaseTest
     public function testEverySettingThatHoldsRowIdsIsCovered(): void
     {
         $holding = array_filter(
-            array_keys(SettingsRegistry::SETTING_DEFAULTS),
+            array_keys(SettingsRegistry::definitions()),
             static fn(string $key): bool => SettingsRegistry::typeFor($key) !== 'bool' && preg_match('/(?:_ids?|default_library|preset(?:_ids?|s)?)$/', $key) === 1,
         );
         $uncovered = array_filter($holding, static fn(string $key): bool => !PresetSelectionSettings::isTranslated($key)

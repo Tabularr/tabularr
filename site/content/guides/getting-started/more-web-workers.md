@@ -25,11 +25,13 @@ Scans and tasks run in processes of their own, so more web workers make neither 
 2. Under *Web Server*, set {setting:server.worker_count} and press *Save*.
 3. Restart Tabularr. *Restart* is in the menu under the power button at the top right.
 
+Until the restart, a sentence under the setting says how many web workers Tabularr is running now and how many it runs after it restarts. The sentence is gone once Tabularr has restarted with the new number.
+
 Any number from 1 to 32 can be saved. On Linux, try 4, use Tabularr as you usually do, and go back to 2 if nothing feels quicker. On Windows, keep 2, the quickest number in the table below.
 
 ## What it costs
 
-Each worker keeps its own database connection and its own memory, about 100 MB once it has answered pages of a library. The processor is the other limit: workers that run at once share its cores with the scan and the tasks.
+Each worker keeps its own database connection and its own memory. A new worker uses little memory, about 12 MB, until it answers pages. Once it has answered pages of a large library it uses up to about 100 MB, which Tabularr releases after it sits idle for the time set in *Idle Timeout* under *Memory* on the same page. On Windows, Tabularr can use the released memory again, but the figure Task Manager shows for it does not go down. The processor is the other limit: workers that run at once share its cores with the scan and the tasks.
 
 The table gives the median time until the *Media Table*'s page is whole, with a scan and a video check running, on a computer with four cores. Each tab loads the page again a second after its last load, and two searches run one after the other beside the six tabs.
 

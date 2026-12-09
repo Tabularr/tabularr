@@ -350,12 +350,18 @@ export {fixedContainingBlockRect};
 
 // The width of a content-sized combo box.
 //
-// A closed content-sized box, such as a toolbar's list or Set Episode Order's Media Server, is as
+// A closed content-sized box in a form or a dialog, such as Set Episode Order's Media Server, is as
 // wide as its longest option, plus the arrow's cell and the clear gap before it, as a native list
 // is. So no option's text reaches the arrow, and none is cut with an ellipsis while the row has
 // room, and the box keeps its width while the person picks another option. The script measures
 // every option's text in the field's own font and writes the width on the input. A box that cannot
 // grow is capped by its row, where the input gives way and cuts a long value before the gutter.
+//
+// A toolbar's box, such as the media toolbar's Styles or Columns, is as wide as the name it shows
+// instead, plus the same gap and arrow, and takes the new name's width when another is picked,
+// because boxes in a row each show one chosen name and a box as wide as its longest option left a
+// wide blank after a short one. Its CSS marks it with `--combobox-sized-to-value: 1`. Its open list
+// is still as wide as its longest option, because the list sizes itself to its options.
 //
 // Which comboboxes are content sized stays declared in CSS. The rule that sets
 // `field-sizing: content` sets `--combobox-content-sized: 1` beside it, and this reads that
@@ -1044,17 +1050,24 @@ export function createComboBox(config) {
         if (cs.getPropertyValue("--combobox-content-sized").trim() !== "1") {
             return;
         }
-        // The options are measured once for each list and font, because a long list measured on
-        // every change of value would lay the page out again each time.
-        const font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily, cs.letterSpacing, cs.wordSpacing, cs.textTransform].join(" ");
-        if (longestOption.font !== font) {
-            longestOption = {font, width: measureTextWidth(optionTexts().join("\n"), cs)};
-        }
         const shown = input.value !== "" ? input.value : input.placeholder;
+        const shownWidth = measureTextWidth(shown, cs);
+        // A toolbar's box is as wide as the name it shows, which its CSS marks. Every other box
+        // is as wide as its longest option. The options are measured once for each list and
+        // font, because a long list measured on every change of value would lay the page out
+        // again each time.
+        let textWidth = shownWidth;
+        if (cs.getPropertyValue("--combobox-sized-to-value").trim() !== "1") {
+            const font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily, cs.letterSpacing, cs.wordSpacing, cs.textTransform].join(" ");
+            if (longestOption.font !== font) {
+                longestOption = {font, width: measureTextWidth(optionTexts().join("\n"), cs)};
+            }
+            textWidth = Math.max(longestOption.width, shownWidth);
+        }
         // .combobox-input is border-box, so the field's own chrome is added back on top of
         // the text. The padding-right gutter is what stops a long value before the chevron
         // rather than under it.
-        const width = Math.max(longestOption.width, measureTextWidth(shown, cs))
+        const width = textWidth
             + pxOrZero(cs.paddingLeft)
             + pxOrZero(cs.paddingRight)
             + pxOrZero(cs.borderLeftWidth)

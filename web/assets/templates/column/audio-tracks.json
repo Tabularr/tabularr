@@ -23,7 +23,7 @@
     },
     {
       "key": "general.audio_count",
-      "label": "#",
+      "label": "Audio Tracks",
       "width": "auto",
       "format": "auto",
       "pinned": false,

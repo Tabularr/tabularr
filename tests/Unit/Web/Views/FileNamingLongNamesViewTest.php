@@ -91,7 +91,7 @@ final class FileNamingLongNamesViewTest extends TestCase
     {
         $html = $this->renderer->render('pages/settings/file-naming.php', [
             'values'               => $values,
-            'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'             => SettingsRegistry::definitions(),
             'showAdvancedSettings' => false,
             'longNamesAutomatic'   => (new AutomaticSettings(platform: $platform))->longNames(),
         ]);

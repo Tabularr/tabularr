@@ -74,7 +74,7 @@ final class SettingsEventsControllerTest extends TestCase
         self::assertSame(
             [200, 'text/html; charset=UTF-8', 'Events', 'events', 'csrf-events',
                 '/.well-known/mercure?match=%2Ftasks&match=%2Fmem&match=%2Fevents', ['events.retention_days' => '17'],
-                SettingsRegistry::SETTING_DEFAULTS, true],
+                SettingsRegistry::definitions(), true],
             [$response->getStatusCode(), $response->getHeaders()['Content-Type'] ?? '', $layout['pageTitle'], $layout['activeNav'],
                 $layout['csrfToken'], $layout['mercureUrl'], $page['values'], $page['defaults'], $page['showAdvancedSettings']],
         );

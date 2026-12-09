@@ -239,7 +239,7 @@ services:
                 # Creates temp/trash directories on demand; a directory that cannot be
                 # created is a hard failure with no useful Result-carrying caller.
                 - App\Core\Utils\DirectoryMaker
-                # A default-helper call with a key that has no SETTING_DEFAULTS row is a
+                # A default-helper call with a key that has no SettingsRegistry::definitions() row is a
                 # programmer error (a typo or an undeclared key), not a runtime condition —
                 # SettingReadMustUseRegistryDefaultRule keeps it unreachable in committed
                 # code, so the LogicException tripwire is the correct shape here.
@@ -370,6 +370,7 @@ services:
                 - App\Core\Database\Migration\Steps\V312NorwegianBokmalName
                 - App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes
                 - App\Core\Database\Migration\Steps\V314TemplateCopiesTakeTheSecondFixes
+                - App\Core\Database\Migration\Steps\V315TemplateCopiesTakeTheThirdFixes
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

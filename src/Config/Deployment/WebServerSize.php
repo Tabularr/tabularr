@@ -7,6 +7,7 @@ namespace App\Config\Deployment;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Process\ProcessEnvironment;
+use App\Core\Utils\Cast;
 
 /**
  * How many web workers and PHP threads the web server runs, and what decided each.
@@ -44,6 +45,22 @@ final readonly class WebServerSize
         return self::from(
             $config->fileSettingInt(self::WORKERS_SETTING),
             $config->fileSettingInt(self::THREADS_SETTING),
+            ProcessEnvironment::get(self::WORKERS_VARIABLE),
+            ProcessEnvironment::get(self::THREADS_VARIABLE),
+        );
+    }
+
+    /**
+     * The size the next start runs, from the two settings as config.json holds them now and this
+     * process's environment. The settings page passes the values it read from the file for its
+     * fields, because a running worker's Config keeps what it read until something it wrote tells
+     * it to read the file again, and a person may edit config.json by hand.
+     */
+    public static function fromSaved(string $workersSetting, string $threadsSetting): self
+    {
+        return self::from(
+            Cast::toInt($workersSetting),
+            Cast::toInt($threadsSetting),
             ProcessEnvironment::get(self::WORKERS_VARIABLE),
             ProcessEnvironment::get(self::THREADS_VARIABLE),
         );

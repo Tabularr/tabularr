@@ -7,6 +7,8 @@ namespace App\Web\Controllers;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\Deployment\StartedWebServerSize;
+use App\Config\Deployment\WebServerSize;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
@@ -217,10 +219,9 @@ final class SettingsSaveController
                 continue;
             }
 
-            $def = SettingsRegistry::SETTING_DEFAULTS[$key] ?? [];
             $fields[$key] = [
-                'type'     => $def['type'] ?? 'string',
-                'category' => $def['category'] ?? 'general',
+                'type'     => SettingsRegistry::typeFor($key),
+                'category' => SettingsRegistry::categoryFor($key),
             ];
         }
         return $fields;
@@ -873,7 +874,42 @@ final class SettingsSaveController
             return '';
         }
 
-        return $this->themeOobHtml($request) . $this->libraryAccessOobHtml($request);
+        return $this->themeOobHtml($request) . $this->libraryAccessOobHtml($request) . $this->webServerRunningOobHtml($request);
+    }
+
+    /**
+     * The sentences under Web Workers and PHP Threads, out of band, so a save that changes one
+     * says at once what the running server keeps until it restarts, and a save back to the
+     * running number clears it.
+     *
+     * The number after a restart is read from config.json after the write, as the page reads it
+     * for its fields, because both keys are `store=file` and the Config this request booted with
+     * still holds the old value, as {@see libraryAccessOobHtml()} explains. An environment variable
+     * that decides a number wins over it, as at the next start. A save that posts neither key
+     * changes neither, so it sends nothing.
+     */
+    private function webServerRunningOobHtml(Request $request): string
+    {
+        if ($request->getStringInputIfSent(WebServerSize::WORKERS_SETTING) === null
+            && $request->getStringInputIfSent(WebServerSize::THREADS_SETTING) === null) {
+            return '';
+        }
+        $saved = $this->loadSettingsForPage([WebServerSize::WORKERS_SETTING, WebServerSize::THREADS_SETTING]);
+        $next = WebServerSize::fromSaved(
+            $saved[WebServerSize::WORKERS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::WORKERS_SETTING),
+            $saved[WebServerSize::THREADS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::THREADS_SETTING),
+        );
+        $started = StartedWebServerSize::fromServer($_SERVER);
+
+        return $this->viewRenderer->render('partials/settings/general/web-server-running.php', [
+            'runningId' => 'web-server-workers-running',
+            'sentence'  => $started->workersSentence($next->workers),
+            'oob'       => true,
+        ]) . $this->viewRenderer->render('partials/settings/general/web-server-running.php', [
+            'runningId' => 'web-server-threads-running',
+            'sentence'  => $started->threadsSentence($next->phpThreads),
+            'oob'       => true,
+        ]);
     }
 
     /**
@@ -984,7 +1020,7 @@ final class SettingsSaveController
      *
      * Persists the map from client root to server path into config.json's
      * `path_mappings.client_mounts`. It is a repeating list rather than one of the scalar
-     * `SETTING_DEFAULTS` fields, so it has its own route, and it is still a
+     * registry settings, so it has its own route, and it is still a
      * config.json-owned setting. It goes through ConfigJsonStore, which bumps CONFIG_GLOBAL
      * so every worker re-reads the map on its next request, and never touches app_settings.
      *
@@ -1214,7 +1250,7 @@ final class SettingsSaveController
             return ApiResponder::error('Missing key', 400, 'validation_error', ['field' => 'key']);
         }
 
-        $definition = SettingsRegistry::SETTING_DEFAULTS[$key] ?? null;
+        $definition = SettingsRegistry::definitions()[$key] ?? null;
         if ($definition === null || ($definition['internal'] ?? false)) {
             $this->logger->notice('save refused unknown or internal key=' . $key, LogCategory::forClass(self::class));
             return ApiResponder::error('Unknown setting key', 400, 'validation_error', ['field' => 'key']);

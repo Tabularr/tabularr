@@ -88,7 +88,7 @@ class SchemaMigrator
      * The current main-database schema version. Every {@see migrate()} call compares it against
      * the header's `PRAGMA user_version`, and a header at or above it skips the whole block.
      */
-    public const int SCHEMA_VERSION = 314;
+    public const int SCHEMA_VERSION = 315;
 
     /**
      * The oldest `user_version` that can be brought current, which is the oldest install's
@@ -409,6 +409,7 @@ class SchemaMigrator
             new Steps\V312NorwegianBokmalName(),
             new Steps\V313TemplateCopiesTakeTheirFixes(),
             new Steps\V314TemplateCopiesTakeTheSecondFixes(),
+            new Steps\V315TemplateCopiesTakeTheThirdFixes(),
         ];
     }
 

@@ -53,6 +53,10 @@ final class SettingsSearchIndexTest extends TestCase
         'trash.event_copies_adopted',
         // Written by the web bootstrap, read to detect an upgrade.
         'app.last_seen_version',
+        // How long and how much of the speech profiles a subtitle sync reads are kept. The sync
+        // that reads them has no settings page yet, so the keys keep their defaults until it does.
+        'speech_profiles.keep_days',
+        'speech_profiles.max_mb',
         // Edited in config.json alone. Settings → Script Tasks says how, and has no setting row.
         'script_tasks_enabled',
         // Edited in config.json alone. The Custom Executable Paths section says so.
@@ -124,7 +128,7 @@ final class SettingsSearchIndexTest extends TestCase
         $checked = 0;
         foreach (SettingsPage::cases() as $page) {
             foreach ($page->keys() as $key) {
-                if ((SettingsRegistry::SETTING_DEFAULTS[$key]['type'] ?? '') !== 'int') {
+                if ((SettingsRegistry::definitions()[$key]['type'] ?? '') !== 'int') {
                     continue;
                 }
                 $checked++;
@@ -269,7 +273,7 @@ final class SettingsSearchIndexTest extends TestCase
         );
 
         $editableKeys = array_keys(array_filter(
-            SettingsRegistry::SETTING_DEFAULTS,
+            SettingsRegistry::definitions(),
             static fn(array $definition): bool => !($definition['internal'] ?? false),
         ));
         $missing = array_values(array_diff(

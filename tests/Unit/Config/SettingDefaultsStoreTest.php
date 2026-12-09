@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Every setting key has exactly one writable store (docs/CODING_STANDARDS.md,
  * "Settings storage. One owner per key"). The classification lives in
- * SettingsRegistry::SETTING_DEFAULTS, and the template is the shape of a fresh
+ * SettingsRegistry::definitions(), and the template is the shape of a fresh
  * install. So the two must agree: a `file` key that is missing from the template's
  * `global_config` would read as its default forever, and a `db` key that appears there
  * would be a shadow row waiting to happen. Either mistake fails the build here rather
@@ -43,7 +43,7 @@ final class SettingDefaultsStoreTest extends TestCase
 
     public function testEverySettingDeclaresAStore(): void
     {
-        foreach (SettingsRegistry::SETTING_DEFAULTS as $key => $def) {
+        foreach (SettingsRegistry::definitions() as $key => $def) {
             self::assertContains(
                 $def['store'],
                 [SettingsRegistry::STORE_FILE, SettingsRegistry::STORE_DB],
@@ -69,7 +69,7 @@ final class SettingDefaultsStoreTest extends TestCase
 
     public function testNoDbBackedKeyAppearsInTheTemplateGlobalConfig(): void
     {
-        foreach (SettingsRegistry::SETTING_DEFAULTS as $key => $def) {
+        foreach (SettingsRegistry::definitions() as $key => $def) {
             if ($def['store'] !== SettingsRegistry::STORE_DB) {
                 continue;
             }
@@ -94,7 +94,7 @@ final class SettingDefaultsStoreTest extends TestCase
     public function testFileBackedKeysMatchTheDeclaredClassification(): void
     {
         $expected = [];
-        foreach (SettingsRegistry::SETTING_DEFAULTS as $key => $def) {
+        foreach (SettingsRegistry::definitions() as $key => $def) {
             if ($def['store'] === SettingsRegistry::STORE_FILE) {
                 $expected[] = $key;
             }
