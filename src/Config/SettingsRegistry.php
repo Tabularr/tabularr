@@ -476,6 +476,10 @@ final class SettingsRegistry
         // shows as another episode, and those it matched to none. See ShownEpisodeKind.
         'episode_guard.another_episode' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'episode_guard.not_matched' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
+        // Whether the guard judges a special whose match is sure as it judges a regular episode, so
+        // a media server that shows it as another episode marks it. Off marks no special. See
+        // EpisodeGuard::SPECIALS_SETTING.
+        'episode_guard.specials' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
         // Scheduling.
         // Whether a schedule missed while the app was down runs once after startup, so an
         // install that is off overnight still gets its backup. Off skips the missed run. The

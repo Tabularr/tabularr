@@ -39,6 +39,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\VersionTagSettingsPresenter;
 use App\Web\Services\RebuildTitleMetadataTaskLauncher;
+use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -953,6 +954,30 @@ final class SettingsSaveControllerTest extends TestCase
         $this->controller->saveMetadataPage(new Request('POST', '/settings/metadata/save', body: ['_csrf' => self::CSRF, 'metadata.use_original_title' => '1']));
 
         self::assertSame(1, $launched);
+    }
+
+    /**
+     * A change of Specials Shown as Another Episode judges the series with specials again in the
+     * background, so the setting does what it says without waiting for the next scan, and a save
+     * that leaves it as it was judges nothing.
+     */
+    public function testAChangeToJudgingSpecialsJudgesTheirSeriesAgain(): void
+    {
+        $judged = 0;
+        $this->metadataLauncher = self::createStub(RebuildTitleMetadataTaskLauncher::class);
+        $this->metadataLauncher->method('launchForSpecialsJudgedAgain')->willReturnCallback(static function () use (&$judged): Result {
+            $judged++;
+
+            return Result::successWithArray(['job_id' => 7, 'status' => 'queued']);
+        });
+        $this->rebuildController();
+
+        $html = $this->controller->saveMetadataPage(new Request('POST', '/settings/metadata/save', body: ['_csrf' => self::CSRF, EpisodeGuard::SPECIALS_SETTING => '1']))->getBody();
+        self::assertSame(1, $judged);
+        self::assertStringContainsString('Tabularr checks the specials of each series again in the background.', $html);
+
+        $this->controller->saveMetadataPage(new Request('POST', '/settings/metadata/save', body: ['_csrf' => self::CSRF, 'metadata.use_original_title' => '0']));
+        self::assertSame(1, $judged);
     }
 
     /** The settings are saved either way, so a refused rebuild is said rather than called queued. */

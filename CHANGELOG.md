@@ -52,6 +52,15 @@ All notable changes to this project are documented here. The format follows
   Used By column does, at the end of its row in the open list and at the right end of the box for
   the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
   in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
+  The box that picks the order and each file's lists of episodes are Tabularr's own lists rather
+  than the browser's, and a file's list has a search field over the order's episodes.
+- **Metadata — Specials Shown as Another Episode lists the specials a media server shows wrong.**
+  The new setting in the Title Matching section of Settings, Metadata lists each special that Plex,
+  Jellyfin, or Emby shows as another episode, as Shows Another Episode does for a regular episode,
+  in Media Server Matching, on the series' Order tab, and in the Media Server Shows the Wrong
+  Episode event, and the series' card under Episode Matching counts them. A special counts only
+  when Tabularr is sure which special the file holds and the server's episode ID, name, and date all
+  disagree with it. It is off unless you turn it on, and while it is off no special is listed.
 - **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
   The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
   for every series whose orders Tabularr does not hold yet. Run it once after this update, so the

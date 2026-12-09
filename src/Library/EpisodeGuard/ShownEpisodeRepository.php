@@ -46,6 +46,13 @@ class ShownEpisodeRepository
      */
     private const string KNOWN = "((m.joined = 1 AND m.state IN ('sure', 'person')) OR (m.state = 'review' AND instr(COALESCE(m.proofs_json, ''), :known_name) > 0 AND instr(COALESCE(m.proofs_json, ''), :known_conflict) = 0))";
 
+    /**
+     * The match `m` of a special says which special the file holds: it is sure or a person's answer,
+     * and joined. A special whose own name names it still waits, because the specials of the
+     * providers and the media servers are seldom alike enough for a name to settle it.
+     */
+    private const string SURE_SPECIAL = "(m.joined = 1 AND m.state IN ('sure', 'person'))";
+
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
 
@@ -63,14 +70,18 @@ class ShownEpisodeRepository
     /**
      * The rows of these titles that may be wrong, which are those whose id differs from a known
      * match's ({@see KNOWN}), those the server matched to nothing, and those marked now. A marked
-     * row always comes back, so its mark goes when the reason does. A special, and an episode of an
-     * item that matched another work, is never wrong. Sonarr's name and date are among an episode's known
-     * ones except where the match says Sonarr differs, because then they are of another episode.
+     * row always comes back, so its mark goes when the reason does. An episode of an item that
+     * matched another work is never wrong. A special is never wrong unless `$specials` is true, and
+     * then only another episode its server's ID names against a sure match ({@see SURE_SPECIAL}),
+     * never unmatched, because which special the server shows is not known without an ID. Sonarr's
+     * name and date are among an episode's known ones except where the match says Sonarr differs,
+     * because then they are of another episode.
      *
      * @param non-empty-list<int> $titleIds
+     * @param bool $specials Whether specials are judged, which {@see EpisodeGuard::SPECIALS_SETTING} says.
      * @return Result<list<ShownEpisode>>
      */
-    public function suspects(array $titleIds): Result
+    public function suspects(array $titleIds, bool $specials): Result
     {
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
@@ -81,15 +92,17 @@ class ShownEpisodeRepository
             . " AND instr(COALESCE(m.provider_ids_json, ''), '\"' || s." . $column . " || '\"') = 0";
         $item = 'SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id AND t.remote_library_id IS s.remote_library_id';
         $named = "COALESCE(t.guid, '') NOT LIKE 'local://%' AND (t.tmdb_id IS NOT NULL OR t.tvdb_id IS NOT NULL OR t.imdb_id IS NOT NULL)";
-        $judged = 'mv.number >= 1 AND NOT EXISTS (' . $item . ' AND t.matched_another_work = 1)';
-        $sure = 'm.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . self::KNOWN;
+        $otherWork = 'NOT EXISTS (' . $item . ' AND t.matched_another_work = 1)';
+        $judged = 'mv.number >= 1 AND ' . $otherWork;
+        $sure = 'm.media_entry_id = me.id AND m.provider_id IS NOT NULL AND ' . ($specials ? '(CASE WHEN mv.number = 0 THEN ' . self::SURE_SPECIAL . ' ELSE ' . self::KNOWN . ' END)' : self::KNOWN);
+        $byId = $specials ? 'mv.number >= 0 AND ' . $otherWork : $judged;
         /* sql-identifier: the fragments are literals of this method and bound lists */
         $rows = $this->runner->fetchAll(
             'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
                 SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
                  WHERE ' . $of->sql . ' AND (ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL))
              SELECT s.id, me.id AS entry_id, s.title, s.originally_available_at, s.shown_episode, mme.title AS manager_name, mme.release_date AS manager_date,
-                    ((s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND ' . $judged . ' AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ' AND ((' . $tmdb->sql . ' AND ' . $differs('tmdb_id') . ')
+                    ((s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND ' . $byId . ' AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ' AND ((' . $tmdb->sql . ' AND ' . $differs('tmdb_id') . ')
                         OR (' . $tvdb->sql . ' AND ' . $differs('tvdb_id') . ")))) AS id_contradicts,
                     ((s.guid LIKE 'local://%' OR (COALESCE(s.guid, '') NOT LIKE 'plex://%' AND s.tmdb_id IS NULL AND s.tvdb_id IS NULL AND s.imdb_id IS NULL AND s.originally_available_at IS NULL
                             AND (me.media_title_id, s.connection_id) IN (SELECT media_title_id, connection_id FROM identified)))
@@ -546,6 +559,28 @@ class ShownEpisodeRepository
         );
 
         return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series that hold a special a media server shows, which a change of
+     * {@see EpisodeGuard::SPECIALS_SETTING} judges again. It reads the seasons numbered 0 and the
+     * files of each, so it reads no regular episode.
+     *
+     * @return Result<list<int>>
+     */
+    public function seriesWithSpecialsShown(): Result
+    {
+        $rows = $this->runner->fetchColumnList(
+            'SELECT /* bulk-read-allow: one int per series that has specials on a media server */ DISTINCT mv.media_title_id FROM media_volumes mv
+              WHERE mv.number = 0
+                AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id WHERE me.media_volume_id = mv.id)
+              ORDER BY mv.media_title_id',
+            [],
+            'series with specials on a media server',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series with specials read.', LogLevel::Debug);
     }
 
     /**

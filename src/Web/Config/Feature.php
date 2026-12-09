@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Config;
 
+use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaTable\OnlinePresets\OnlinePresetClient;
@@ -229,6 +230,14 @@ enum Feature: string
                     ShownEpisodeKind::Unmatched->label(),
                     'Files that a media server matched to no episode are listed and named in the same places, when Tabularr knows which episode they are.',
                     brief: 'Lists each file that a media server matched to no episode, when Tabularr knows which episode it is.',
+                ),
+                new FeatureSetting(
+                    EpisodeGuard::SPECIALS_SETTING,
+                    'Specials Shown as Another Episode',
+                    'Lists each special that a media server shows as another episode in the same places as a regular episode, and counts it on the series\' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server\'s episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.',
+                    brief: 'Lists each special that a media server shows as another episode, when Tabularr is sure which special the file holds.',
+                    // Setup leaves it out, because it is off by default.
+                    inSetup: false,
                 ),
             ],
             self::OnlinePresets => [

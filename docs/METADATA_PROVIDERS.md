@@ -1710,8 +1710,19 @@ files a media server shows wrong. It asks no server.
   ones, measured 2026-11-24. The other unmatched ones have no name to show.
 - An item that repeats an NFO file Tabularr wrote gives no ID to ask a provider by, and proves nothing of
   an episode.
-- An item that matched another work, a special, and a show the server itself left unmatched mark
-  nothing. An episode another of the server's sources gave the right name is not `unmatched`.
+- An item that matched another work and a show the server itself left unmatched mark nothing. An
+  episode another of the server's sources gave the right name is not `unmatched`.
+- A special marks nothing while `episode_guard.specials` (`EpisodeGuard::SPECIALS_SETTING`), Specials
+  Shown as Another Episode in the same section, is off, which it is by default. While it is on a
+  special is judged as `another` by the same three parts, but only against a match that is sure or a
+  person's answer and joined, because the providers and the servers list specials too differently for
+  a review the file's name names to settle one. A special is never `unmatched`, because a server that
+  gives no ID does not say which special it shows. A marked special counts under `specials` in
+  `ShownEpisodeRepository::seriesOnServers()`, so the card can say a server shows only specials wrong.
+  The guard judges a series inside its merge, so a saved change of the setting owes a merge of each
+  series with a special on a media server, through
+  `RebuildTitleMetadataTaskLauncher::launchForSpecialsJudgedAgain()`, which marks those specials or
+  takes their marks off. It is the same for every metadata provider and media server.
 - A server that is off or gone is in no count, list, or event, and the Episode Matching area reads nothing
   of what it showed. The guard leaves its rows, so its marks stand with the events that named them.
 - A server turned on waits too, through `connections.episodes_unread_since`, because its rows are what it
