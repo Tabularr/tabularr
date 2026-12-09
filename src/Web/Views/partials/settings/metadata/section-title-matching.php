@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
-use App\Library\EpisodeGuard\EpisodeGuard;
 use App\MetadataProvider\MetadataProviderMatching;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Feature;

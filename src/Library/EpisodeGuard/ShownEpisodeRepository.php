@@ -562,7 +562,7 @@ class ShownEpisodeRepository
     }
 
     /**
-     * The series that hold a special a media server shows, which a change of
+     * The series that hold a special a media server that is judged now shows, which a change of
      * {@see EpisodeGuard::SPECIALS_SETTING} judges again. It reads the seasons numbered 0 and the
      * files of each, so it reads no regular episode.
      *
@@ -571,9 +571,11 @@ class ShownEpisodeRepository
     public function seriesWithSpecialsShown(): Result
     {
         $rows = $this->runner->fetchColumnList(
+            /* sql-identifier: JUDGED is a literal constant of this class */
             'SELECT /* bulk-read-allow: one int per series that has specials on a media server */ DISTINCT mv.media_title_id FROM media_volumes mv
               WHERE mv.number = 0
-                AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id WHERE me.media_volume_id = mv.id)
+                AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+                    JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . ' WHERE me.media_volume_id = mv.id)
               ORDER BY mv.media_title_id',
             [],
             'series with specials on a media server',

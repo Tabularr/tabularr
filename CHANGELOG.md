@@ -54,7 +54,7 @@ All notable changes to this project are documented here. The format follows
   in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
   The box that picks the order and each file's lists of episodes are Tabularr's own lists rather
   than the browser's, and a file's list has a search field over the order's episodes.
-- **Metadata — Specials Shown as Another Episode lists the specials a media server shows wrong.**
+- **Settings — Specials Shown as Another Episode lists the specials a media server shows wrong.**
   The new setting in the Title Matching section of Settings, Metadata lists each special that Plex,
   Jellyfin, or Emby shows as another episode, as Shows Another Episode does for a regular episode,
   in Media Server Matching, on the series' Order tab, and in the Media Server Shows the Wrong
