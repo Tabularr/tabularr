@@ -60,13 +60,15 @@
 
 /* The preset, its menu, and its name stay on one line. The name is narrower than the preset's
    list, and the two give way alike when the header is short of room, so the list still reads a
-   preset's name where the header also holds the description and Also Show. */
+   preset's name where the header also holds the description and Also Show. The line is never
+   narrower than its boxes at their smallest, so in a narrow window Also Show wraps to the next
+   line rather than draw its label over the description. */
 .shared-builder-header-main {
     display: flex;
     flex: 1 1 500px;
     align-items: center;
     gap: var(--space-4);
-    min-width: 0;
+    min-width: min-content;
 }
 
 .shared-builder-header-main > [data-combo] {
