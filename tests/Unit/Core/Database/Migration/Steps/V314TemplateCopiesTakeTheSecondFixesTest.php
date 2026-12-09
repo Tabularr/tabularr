@@ -137,7 +137,7 @@ final class V314TemplateCopiesTakeTheSecondFixesTest extends TestCase
         $this->import([['type' => $kind, 'name' => $then['name'], 'config' => $then['config'], 'description' => $then['description']]]);
         $this->import([['type' => $kind, 'name' => 'Present ' . $now['name'], 'config' => $now['config'], 'description' => $now['description']]]);
 
-        $this->runStep($this->db, new V313TemplateCopiesTakeTheirFixes());
+        self::assertTrue($this->runStep($this->db, new V313TemplateCopiesTakeTheirFixes())->isSuccess());
         $this->apply();
 
         self::assertSame(

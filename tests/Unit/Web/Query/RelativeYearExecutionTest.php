@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Query;
 
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Utils\Cast;
 use App\MediaTable\Fields\FilterValueParser;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Query\FilterValueConditions;
@@ -73,7 +74,7 @@ final class RelativeYearExecutionTest extends TestCase
         self::assertNotFalse($result);
         $bySql = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $bySql[] = (int) $row[0];
+            $bySql[] = Cast::toInt($row[0]);
         }
 
         $byPhp = [];
