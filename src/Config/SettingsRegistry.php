@@ -4045,8 +4045,14 @@ final class SettingsRegistry
     public const int CONNECTION_MONITOR_CYCLE_SECONDS = 300;
     /** Consecutive failed probes required before a reachable connection is declared lost. */
     public const int CONNECTION_MONITOR_FAILURE_THRESHOLD = 2;
-    /** Connect timeout for one background reachability probe. */
-    public const int CONNECTION_MONITOR_CONNECT_TIMEOUT_SECONDS = 2;
+    /**
+     * Connect timeout for one background reachability probe. It is longer than the two seconds
+     * Windows takes to refuse a connection to a closed port, which it asks again twice before it
+     * gives up, so the probe hears the refusal and says that nothing is accepting connections
+     * there rather than that the request ran out of time. A live connection connects long
+     * before it, so it costs a check of one nothing.
+     */
+    public const int CONNECTION_MONITOR_CONNECT_TIMEOUT_SECONDS = 3;
     /** Total timeout for one background reachability probe. */
     public const int CONNECTION_MONITOR_REQUEST_TIMEOUT_SECONDS = 5;
 

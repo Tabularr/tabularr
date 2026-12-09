@@ -92,7 +92,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
             ->with(
                 self::callback(static fn(array $fields): bool => $fields['id'] === 'radarr_main'),
                 [
-                    'connect_timeout' => 2,
+                    'connect_timeout' => 3,
                     'timeout' => 5,
                     'log_failure' => false,
                 ],
