@@ -10,6 +10,7 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Statistics\LibraryAddedDates;
+use App\MediaInfo\MainVideoStream;
 
 /**
  * The single authority for calculated media-table fields, meaning values computed from
@@ -91,6 +92,15 @@ final class CalculatedFieldCatalog
      * the opposite of {@see CARRIES_NO_MEDIA}, read from the same list.
      */
     private const string COUNTED_FILE_CARRIES_MEDIA = '{{COUNTED_FILE_CARRIES_MEDIA}}';
+
+    /**
+     * The placeholders for the test that a video track under `_cvm` or `mv_c` is the video and no
+     * cover image, which {@see MainVideoStream} owns and a `const array` cannot call, so
+     * {@see collapse()} fills them in. A height a person reads is the video's, never a cover's.
+     */
+    private const string MAX_HEIGHT_TRACK_IS_VIDEO = '{{MAX_HEIGHT_TRACK_IS_VIDEO}}';
+
+    private const string COUNTED_TRACK_IS_VIDEO = '{{COUNTED_TRACK_IS_VIDEO}}';
 
     /**
      * 0 for an analyzed file, and empty for a file MediaInfo has not read, whose tracks are
@@ -477,7 +487,7 @@ final class CalculatedFieldCatalog
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
                          JOIN mediainfo_video_tracks mv_c ON mv_c.media_file_id = mf_c.id
-                              AND mv_c.height IS NOT NULL
+                              AND mv_c.height IS NOT NULL AND {{COUNTED_TRACK_IS_VIDEO}}
                          GROUP BY me_c.media_volume_id)',
             'on'    => 'cvv.volume_id = me.media_volume_id',
             'needs' => 'entries',
@@ -887,7 +897,7 @@ final class CalculatedFieldCatalog
         'calc_video.max_height'                     => [
             'label' => 'Max Video Height',
             'type'  => 'integer',
-            'sql'   => '(SELECT MAX(_cvm.height) FROM mediainfo_video_tracks _cvm WHERE _cvm.media_file_id = mf.id)',
+            'sql'   => '(SELECT MAX(_cvm.height) FROM mediainfo_video_tracks _cvm WHERE _cvm.media_file_id = mf.id AND {{MAX_HEIGHT_TRACK_IS_VIDEO}})',
         ],
         'calc_video.total_stream_size'              => [
             'label' => 'Video Stream Size',
@@ -1443,6 +1453,8 @@ final class CalculatedFieldCatalog
             self::MUSIC_TITLE_KIND => "'" . MediaKind::Music->titleKind() . "'",
             self::EXTRA_ITEM_KIND => "'" . MediaItemKind::EXTRA . "'",
             self::IN_DISC_FOLDER => self::inDiscFolderSql(),
+            self::MAX_HEIGHT_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('_cvm'),
+            self::COUNTED_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('mv_c'),
         ]);
     }
 

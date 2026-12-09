@@ -146,7 +146,11 @@ final readonly class SubtitleSyncStep
         }
         if ($preview !== null && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
             $kind = $panel['playerKind'];
-            $panel['rows'] = array_map(static fn(Cue $cue): array => self::row($cue, $change, $preview->isAss()), $preview->cues->cues);
+            $panel['rows'] = array_map(
+                static fn(Cue $cue, int $at): array => self::row($cue, $at + 1, $change, $preview->isAss()),
+                $preview->cues->cues,
+                array_keys($preview->cues->cues),
+            );
             $panel['source'] = ['kind' => $kind, 'text' => $preview->sourceText];
             $panel['after'] = $preview->retiming === null ? null : ['kind' => $kind, 'text' => $preview->retiming->text];
             $panel['result'] = self::result($source, $preview, $change);
@@ -210,10 +214,15 @@ final readonly class SubtitleSyncStep
         return new SubtitleComparisonRequest('edit:' . $source->key(), $video->videoId, $stamp, $source->languageCode, null, $source->streamOrder ?? -1, $source->uniqueId);
     }
 
-    /** @return SyncRow */
-    private static function row(Cue $cue, ?SubtitleSyncChange $change, bool $hundredths): array
+    /**
+     * One row of the cue table, where `$line` is the cue's place in the file, counted from 1, by
+     * which a change in parts finds the part that moves it.
+     *
+     * @return SyncRow
+     */
+    private static function row(Cue $cue, int $line, ?SubtitleSyncChange $change, bool $hundredths): array
     {
-        $times = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $hundredths);
+        $times = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $line, $hundredths);
         $classes = array_keys(array_filter(['is-italic' => $cue->italic, 'is-sound' => $cue->soundDescription, 'is-lyrics' => $cue->lyrics]));
 
         return [

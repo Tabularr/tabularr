@@ -8,6 +8,8 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
+use App\MediaInfo\VideoResolution;
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 
 /**
@@ -75,15 +77,16 @@ final class TrackFilterConditions
         $negative = FilterValueConditions::isNegativeOperator($operator);
         if ($position !== null) {
             $match = $negative ? "NOT COALESCE(({$innerCond->sql}), 0)" : $innerCond->sql;
-            $positionSql = self::positionSql($table, $a, $position);
+            $positionSql = self::positionSql($source, $a, $position);
+            $scope = MediaColumnReferenceCatalog::trackRowCondition($source, $a);
 
             return new SqlFragment(
-                "EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id AND {$positionSql} AND {$match})",
+                "EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id{$scope} AND {$positionSql} AND {$match})",
                 $innerCond->bindings,
             );
         }
 
-        $exists = self::existsOver($table, $a) . "{$innerCond->sql})";
+        $exists = self::existsOver($source) . "{$innerCond->sql})";
         $sql = $negative ? "NOT {$exists}" : $exists;
 
         return new SqlFragment($sql, $innerCond->bindings);
@@ -116,7 +119,12 @@ final class TrackFilterConditions
             $alloc,
         );
 
-        return $condition === null ? null : ['table' => $trackInfo['table'], 'alias' => $a, 'condition' => $condition];
+        if ($condition === null) {
+            return null;
+        }
+        $scope = MediaColumnReferenceCatalog::trackRowCondition($source, $a);
+
+        return ['table' => $trackInfo['table'], 'alias' => $a, 'condition' => $scope === '' ? $condition : new SqlFragment('(' . $condition->sql . ')' . $scope, $condition->bindings)];
     }
 
     /**
@@ -161,10 +169,16 @@ final class TrackFilterConditions
         }, $places);
     }
 
-    /** The start of the EXISTS a rule on a file's tracks compiles to, up to the rule's own condition. */
-    private static function existsOver(string $table, string $alias): string
+    /**
+     * The start of the EXISTS a rule on a file's tracks of `$source` compiles to, up to the rule's
+     * own condition, over the rows that are the source's tracks.
+     */
+    private static function existsOver(string $source): string
     {
-        return "EXISTS (SELECT 1 FROM {$table} {$alias} WHERE {$alias}.media_file_id = mf.id AND ";
+        ['table' => $table, 'alias' => $alias] = self::FILTER_MULTI_TRACK_MAP[$source];
+        $scope = MediaColumnReferenceCatalog::trackRowCondition($source, $alias);
+
+        return "EXISTS (SELECT 1 FROM {$table} {$alias} WHERE {$alias}.media_file_id = mf.id{$scope} AND ";
     }
 
     /**
@@ -179,8 +193,8 @@ final class TrackFilterConditions
         if (str_starts_with($sql, '(') && self::closesAtTheEnd($sql, 1)) {
             $sql = substr($sql, 1, -1);
         }
-        foreach (self::FILTER_MULTI_TRACK_MAP as ['table' => $table, 'alias' => $alias]) {
-            $prefix = self::existsOver($table, $alias);
+        foreach (array_keys(self::FILTER_MULTI_TRACK_MAP) as $source) {
+            $prefix = self::existsOver($source);
             if (str_starts_with($sql, $prefix) && self::closesAtTheEnd($sql, strlen('EXISTS ('))) {
                 return [$prefix, substr($sql, strlen($prefix), -1)];
             }
@@ -226,14 +240,15 @@ final class TrackFilterConditions
      * this kind. `stream_kind_order` is the 0-based position within the kind, and the
      * table cells list tracks in the same order.
      */
-    private static function positionSql(string $table, string $alias, int|string $position): string
+    private static function positionSql(string $source, string $alias, int|string $position): string
     {
         if (is_int($position)) {
             return "{$alias}.stream_kind_order = " . ($position - 1);
         }
+        $table = self::FILTER_MULTI_TRACK_MAP[$source]['table'];
 
         return "{$alias}.stream_kind_order = (SELECT MAX(_last.stream_kind_order) FROM {$table} _last"
-            . " WHERE _last.media_file_id = {$alias}.media_file_id)";
+            . " WHERE _last.media_file_id = {$alias}.media_file_id" . MediaColumnReferenceCatalog::trackRowCondition($source, '_last') . ')';
     }
 
     /**
@@ -587,7 +602,11 @@ final class TrackFilterConditions
             $innerConds[] = SqlFragment::raw('1 = 0');
         }
         if ($position !== null) {
-            $innerConds[] = SqlFragment::raw(self::positionSql($table, $a, $position));
+            $innerConds[] = SqlFragment::raw(self::positionSql($source, $a, $position));
+        }
+        $scope = MediaColumnReferenceCatalog::trackRowCondition($source, $a);
+        if ($scope !== '') {
+            $innerConds[] = SqlFragment::raw(substr($scope, strlen(' AND ')));
         }
         $combined = SqlFragment::merge(' AND ', ...$innerConds);
 
@@ -595,65 +614,47 @@ final class TrackFilterConditions
     }
 
     /**
-     * Builds a filter condition for the derived video.resolution column, translating a
-     * resolution label such as "1080p" or "4K" into width and height EXISTS subqueries.
+     * Builds a filter condition for the derived video.resolution column: a file matches a label
+     * when one of its video streams has that label by {@see VideoResolution}, the rule the column
+     * shows, and a negated label when none has.
      *
-     * Classification checks tiers from highest to lowest, and a video is classified as the
-     * first tier where at least one dimension reaches the threshold. The filter reproduces
-     * that: a video matches label L when it meets L's threshold on width or height and
-     * fails every higher tier on both dimensions. Thresholds increase monotonically, so
-     * failing the next-higher tier on both dimensions implies failing every tier above.
-     */
-    /**
+     * Every label is a {@see VideoResolution::LABELS} value, digits and ASCII letters, so the
+     * condition carries no bound parameters and returns a raw {@see SqlFragment}. A value that is
+     * no label is dropped. A position pins every operator to that one track, as on the other
+     * track fields.
+     *
      * @param string[] $values
-     *
-     * Every emitted value is an integer width or height threshold from the resolution
-     * catalog, so this condition carries no bound parameters and returns a raw
-     * {@see SqlFragment}. A resolution label is looked up rather than interpolated.
-     * A position pins every operator to that one track, as on the other track fields.
      */
     public static function buildVideoResolutionFilterCondition(string $operator, array $values, int|string|null $position = null): ?SqlFragment
     {
-        $a = '_fmv';
-        $table = 'mediainfo_video_tracks';
+        ['table' => $table, 'alias' => $a] = self::FILTER_MULTI_TRACK_MAP['video'];
+        $scope = MediaColumnReferenceCatalog::trackRowCondition('video', $a);
 
         if ($position !== null) {
-            return self::positionedResolutionCondition($table, $a, $operator, $values, $position);
+            $match = self::resolutionMatchSql($a, $operator, $values);
+            if ($match === null) {
+                return null;
+            }
+            $positionSql = self::positionSql('video', $a, $position);
+
+            return SqlFragment::raw("EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id{$scope} AND {$positionSql} AND {$match})");
         }
 
         if ($operator === 'is_null') {
-            return SqlFragment::raw("NOT EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id AND ({$a}.width IS NOT NULL OR {$a}.height IS NOT NULL))");
+            return SqlFragment::raw("NOT EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id{$scope} AND ({$a}.width IS NOT NULL OR {$a}.height IS NOT NULL))");
         }
         if ($operator === 'is_not_null') {
-            return SqlFragment::raw("EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id AND ({$a}.width IS NOT NULL OR {$a}.height IS NOT NULL))");
+            return SqlFragment::raw("EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id{$scope} AND ({$a}.width IS NOT NULL OR {$a}.height IS NOT NULL))");
         }
 
-        $innerCond = self::resolutionRangeSql($a, $values);
-        if ($innerCond === null) {
+        $labelCond = self::resolutionLabelInSql($a, $values);
+        if ($labelCond === null) {
             return null;
         }
 
-        $exists = "EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id AND {$innerCond})";
+        $exists = "EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id{$scope} AND {$labelCond})";
 
         return SqlFragment::raw(($operator === 'neq') ? "NOT {$exists}" : $exists);
-    }
-
-    /**
-     * The resolution rule on the one track at `$position`. The null tests ask whether that
-     * track has dimensions, and a negated label matches that track when it carries another
-     * label or none.
-     *
-     * @param string[] $values
-     */
-    private static function positionedResolutionCondition(string $table, string $a, string $operator, array $values, int|string $position): ?SqlFragment
-    {
-        $match = self::resolutionMatchSql($a, $operator, $values);
-        if ($match === null) {
-            return null;
-        }
-        $positionSql = self::positionSql($table, $a, $position);
-
-        return SqlFragment::raw("EXISTS (SELECT 1 FROM {$table} {$a} WHERE {$a}.media_file_id = mf.id AND {$positionSql} AND {$match})");
     }
 
     /**
@@ -669,51 +670,32 @@ final class TrackFilterConditions
         if ($operator === 'is_null' || $operator === 'is_not_null') {
             return $operator === 'is_null' ? "NOT {$hasDimensions}" : $hasDimensions;
         }
-        $range = self::resolutionRangeSql($a, $values);
-        if ($range === null) {
+        $labelCond = self::resolutionLabelInSql($a, $values);
+        if ($labelCond === null) {
             return null;
         }
 
-        return $operator === 'neq' ? "NOT COALESCE({$range}, 0)" : $range;
+        return $operator === 'neq' ? "NOT COALESCE({$labelCond}, 0)" : $labelCond;
     }
 
     /**
-     * The width and height test for any of the resolution labels in `$values`, or null
-     * when none of them is a known label.
+     * The test that a track's label is one of the labels in `$values`, or null when none of them
+     * is a label.
      *
      * @param string[] $values
      */
-    private static function resolutionRangeSql(string $a, array $values): ?string
+    private static function resolutionLabelInSql(string $a, array $values): ?string
     {
-        $width = FilterColumns::qualifiedColumn($a, 'video', 'width');
-        $height = FilterColumns::qualifiedColumn($a, 'video', 'height');
-        $rangeConds = [];
-        foreach ($values as $label) {
-            $range = \App\MediaTable\Fields\MediaColumnReferenceCatalog::resolutionRange($label);
-            if ($range === null) {
-                continue;
-            }
-
-            // It has to meet this tier on at least one dimension.
-            $meets = "({$width} >= {$range['min_width']} OR {$height} >= {$range['min_height']})";
-
-            // It also has to be below the next higher tier on both dimensions. That
-            // tier's thresholds are the exclusive upper bounds resolutionRange() returns.
-            if ($range['max_width'] !== null && $range['max_height'] !== null) {
-                $below = "({$width} < {$range['max_width']} AND {$height} < {$range['max_height']})";
-                $rangeConds[] = "({$meets} AND {$below})";
-            } else {
-                // The top tier has no upper bound.
-                $rangeConds[] = $meets;
-            }
-        }
-
-        if (empty($rangeConds)) {
+        $labels = array_values(array_intersect(VideoResolution::LABELS, $values));
+        if ($labels === []) {
             return null;
         }
+        $label = VideoResolution::labelSql(
+            FilterColumns::qualifiedColumn($a, 'video', 'width'),
+            FilterColumns::qualifiedColumn($a, 'video', 'height'),
+            FilterColumns::qualifiedColumn($a, 'video', 'frame_rate'),
+        );
 
-        return count($rangeConds) === 1
-            ? $rangeConds[0]
-            : '(' . implode(' OR ', $rangeConds) . ')';
+        return "({$label}) IN ('" . implode("', '", $labels) . "')";
     }
 }

@@ -53,6 +53,7 @@ final class PreviewLibraryCoverageTest extends TestCase
         'streamable-status'     => 'It marks yes and no.',
         'title-size-bars'       => 'It draws a bar for every kind of title.',
         'track-flag-dots'       => 'It marks yes and no.',
+        'video-codec-colors'    => 'It colors each video codec there is, and a cover image is no video stream.',
         'yes-and-no-dots'       => 'It marks yes and no.',
         'yes-and-no-marks'      => 'It marks yes and no.',
     ];

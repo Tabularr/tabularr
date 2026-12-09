@@ -43,6 +43,8 @@ final class ConnectionTest extends TestCase
             // connection edit silently clearing its path mappings.
             'path_mappings' => [],
             'scan_requests' => 'off',
+            // Sonarr offers a permission, so the form gets its list, which is empty until a person turns it on.
+            'allowed_changes' => [],
         ], $connection->toArray());
     }
 
