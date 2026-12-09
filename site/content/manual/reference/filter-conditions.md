@@ -87,6 +87,8 @@ Each key compares one kind of value. The builder reads what you type in the valu
 | `tag_key` | Tags from the list | A tag's `key`, from `GET /tags` |
 | `choice` | One of the key's values from the list | One of the values the key's row names |
 
+A year key, such as `title.release_year` or `plex_title.year`, takes `this year`, `last year`, or a number of years before this one, such as `5 years ago`, in the builder too, which counts back from the year it is each time the preset runs. An API search takes the year as a whole number.
+
 A `file.file_path` or `title.title_path` value is a path as Tabularr sees it. A `file.file_extension` or `general.file_extension` value that starts with `@` names an extension group, such as `@video`, and the value list offers every group.
 
 ## Tracks

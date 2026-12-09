@@ -11,6 +11,8 @@ import {
     hintValues as fbHintValues,
     iso2UpperValue,
     lookupLabel,
+    RELATIVE_YEARS,
+    relativeYearOf,
     valueHint as fbValueHint,
 } from "app/condition-values";
 import {toast} from "app/toast";
@@ -530,5 +532,31 @@ describe("a library in a rule", () => {
         expect(lookupLabel({libraries}, "libraries", "2")).toBe("1984");
         expect(lookupLabel({libraries}, "libraries", "2.0")).toBeNull();
         expect(lookupLabel({libraries}, "libraries", "1e0")).toBeNull();
+    });
+});
+
+describe('a year counted back from this one', () => {
+    const year = {type: 'integer', year: true};
+
+    it("names a year field's values in whole words in its hint", () => {
+        expect(fbValueHint(year)).toBe('A year, or a year counted back from this one in words. Examples: 2020, this year, last year, 5 years ago');
+        expect(fbValueHint({type: 'integer'})).toBe('');
+    });
+
+    it('offers this year, last year, and years ago on a year field alone', () => {
+        expect(fbHintValues(year)).toEqual(RELATIVE_YEARS);
+        expect(RELATIVE_YEARS).toEqual(['this year', 'last year', '5 years ago', '10 years ago', '20 years ago']);
+        expect(fbHintValues({type: 'integer'})).toEqual([]);
+    });
+
+    it('reads the year each value names as the server does', () => {
+        const today = new Date(2026, 5, 15);
+        expect(relativeYearOf('this year', today)).toBe(2026);
+        expect(relativeYearOf('last year', today)).toBe(2025);
+        expect(relativeYearOf('1 year ago', today)).toBe(2025);
+        expect(relativeYearOf(' 5  Years AGO ', today)).toBe(2021);
+        expect(relativeYearOf('1 years ago', today)).toBeNull();
+        expect(relativeYearOf('5 days ago', today)).toBeNull();
+        expect(relativeYearOf('2020', today)).toBeNull();
     });
 });
