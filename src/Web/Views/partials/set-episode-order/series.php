@@ -119,7 +119,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="so-plan__cell so-plan__series">
                 <span class="so-plan__label">In <?= ViewEscape::escape($preview->server) ?></span>
                 <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
-                <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($show->episodes, 'episode', 'episodes')) ?></span>
+                <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($preview->episodeCount($show), 'episode', 'episodes')) ?></span>
             </div>
             <div class="so-plan__cell so-plan__now">
                 <span class="so-plan__label">Order Now</span>

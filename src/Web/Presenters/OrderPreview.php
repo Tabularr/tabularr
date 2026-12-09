@@ -167,6 +167,18 @@ final readonly class OrderPreview
     }
 
     /**
+     * How many episodes the strip over the list says the series has in one library. A server whose
+     * episodes take their numbers from their files, Jellyfin and Emby, counts on its series item the
+     * episodes of every folder it matched to the same show, so there the count is the episodes the
+     * dialog read of the series' own files, as the list shows them. A Plex series holds only its own
+     * episodes, so its figure stands, as it does where the dialog has read no episodes yet.
+     */
+    public function episodeCount(ServerShow $show): int
+    {
+        return $show->numbersByFile && $this->plan !== null ? count($this->episodesOf($show)) : $show->episodes;
+    }
+
+    /**
      * How many episodes of each library every filter of the dialog shows, by the filter and then by
      * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
      * filter's count is that library's. `shown` counts the files the server shows as the wrong

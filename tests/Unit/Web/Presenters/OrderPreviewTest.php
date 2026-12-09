@@ -235,6 +235,26 @@ final class OrderPreviewTest extends TestCase
         self::assertFalse($emby('Absolute', $seasons, 'Jellyfin')->absoluteMovesMarks(), 'Jellyfin keeps a mark on the file.');
     }
 
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 2: where Jellyfin matched several folders to one show, its series
+     * item counts the episodes of every folder, so the strip over the list counts the episodes the
+     * dialog read of the series' own files, as the list does. A Plex series counts only its own
+     * episodes, so it keeps the server's figure, and a series the dialog has read no plan for keeps
+     * it too.
+     */
+    public function testAFoldedJellyfinSeriesCountsTheEpisodesTheDialogRead(): void
+    {
+        $folded = new ServerShow('s1', 's1', '007: Road to a Million', 2023, 'lib', 'Series', '', JellyfinFamilyItemMapper::offeredOrders(false), '', null, 38, numbersByFile: true);
+        $own = [self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'B', 'B'), self::planned('3', 'C', 'C', 'C')];
+        $jellyfin = new OrderPreview(1, '007: Road to a Million', [$folded], '', '', new EpisodeOrderPlan(1, [$folded], '', ['s1' => $own]), server: 'Jellyfin');
+
+        self::assertSame(3, $jellyfin->episodeCount($folded), 'The strip counts the series\' own files, not the 38 of every folder.');
+        self::assertSame(38, (new OrderPreview(1, '007: Road to a Million', [$folded], null, '', null, server: 'Jellyfin'))->episodeCount($folded), 'With no list read, the server\'s figure stands.');
+
+        $plex = self::show('900', '1');
+        self::assertSame(3, $this->preview([self::planned('1', 'A', 'A', 'B')])->episodeCount($plex), 'A Plex series counts its own episodes, as the server does.');
+    }
+
     /** @param list<PlannedEpisode> $episodes */
     private function preview(array $episodes): OrderPreview
     {
