@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Controllers;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
@@ -570,6 +571,65 @@ final class SettingsSaveControllerTest extends TestCase
 
         self::assertStringContainsString('Settings saved.', $response->getBody());
         self::assertStringNotContainsString('OOB-WARNING', $response->getBody());
+    }
+
+    /**
+     * A Web Workers save says at once what the running server keeps until it restarts, from the
+     * number it was started with and the number config.json holds after the write.
+     */
+    public function testAWebWorkersSaveSaysWhatTheRunningServerKeepsUntilItRestarts(): void
+    {
+        file_put_contents($this->configPath(), "{
+    \"global_config\": {
+        \"server.worker_count\": 2,
+        \"server.php_threads\": 4
+    }
+}
+");
+        $_SERVER[StartedWebServerSize::WORKERS_VARIABLE] = '2';
+        $_SERVER[StartedWebServerSize::THREADS_VARIABLE] = '4';
+        try {
+            $this->controller->saveGeneralPage(new Request('POST', '/settings/general/save', body: [
+                '_csrf' => self::CSRF,
+                'server.worker_count' => '16',
+            ]));
+        } finally {
+            unset($_SERVER[StartedWebServerSize::WORKERS_VARIABLE], $_SERVER[StartedWebServerSize::THREADS_VARIABLE]);
+        }
+
+        self::assertSame([
+            'web-server-workers-running' => ['Tabularr is running 2 web workers now, and runs 16 after it restarts.', true],
+            'web-server-threads-running' => [null, true],
+        ], $this->runningSentences());
+    }
+
+    /** A save of another General setting leaves the sentences as the page shows them. */
+    public function testAGeneralSaveOfAnotherSettingSendsNoRunningSentence(): void
+    {
+        $_SERVER[StartedWebServerSize::WORKERS_VARIABLE] = '2';
+        try {
+            $this->controller->saveGeneralPage(new Request('POST', '/settings/general/save', body: [
+                '_csrf' => self::CSRF,
+                'general.theme' => 'dark',
+            ]));
+        } finally {
+            unset($_SERVER[StartedWebServerSize::WORKERS_VARIABLE]);
+        }
+
+        self::assertSame([], $this->runningSentences());
+    }
+
+    /** @return array<string, array{mixed, mixed}> Each rendered running sentence by its element id, with whether it went out of band. */
+    private function runningSentences(): array
+    {
+        $sentences = [];
+        foreach ($this->rendered as $render) {
+            if ($render['template'] === 'partials/settings/general/web-server-running.php') {
+                $sentences[(string) $render['data']['runningId']] = [$render['data']['sentence'], $render['data']['oob']];
+            }
+        }
+
+        return $sentences;
     }
 
     public function testAFailedWriteIsReportedInsteadOfClaimingSuccess(): void

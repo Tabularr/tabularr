@@ -117,7 +117,12 @@ class SettingsController
             // settings form rather than made a template global: a global would invite
             // reading it on the pages that must not grow the toggle.
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
-            'webServerSize'     => WebServerSize::of($this->config),
+            // From the values the page's fields show, which are read from config.json for this
+            // request, so the sentence under each field names the number the field holds.
+            'webServerSize'     => WebServerSize::fromSaved(
+                $values[WebServerSize::WORKERS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::WORKERS_SETTING),
+                $values[WebServerSize::THREADS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::THREADS_SETTING),
+            ),
             // What the running server was started with, from the Caddyfile it loaded, so the
             // Web Server section says when a restart changes it.
             'startedWebServerSize' => StartedWebServerSize::fromServer($_SERVER),

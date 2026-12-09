@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Config\AppSettingsRepository;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Config;
 use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
@@ -46,6 +47,44 @@ final class SettingsControllerCoverageTest extends SettingsControllerFixture
         }
         $expected = ['ui.title_tag_style' => $style, 'ui.thin_scrollbars' => $scrollbars === '1' ? '1' : ''];
         self::assertSame($expected, $this->service(SettingsStoreReader::class)->loadForPage(array_keys($values)));
+    }
+
+    /**
+     * The Web Server section says what a restart changes, from the number the running server was
+     * started with and the number config.json holds now. config.json here is edited by hand, as a
+     * person on the server may do, so this worker's Config still holds the old number while the
+     * field shows the new one, and the sentence follows the field.
+     */
+    public function testTheWebServerSectionSaysWhatARestartChangesFromTheRunningServerAndTheFile(): void
+    {
+        $path = $this->root . '/config.json';
+        $document = Json::decodeObjectOrEmpty((string) file_get_contents($path));
+        $global = $this->arrayValue($document['global_config'] ?? []);
+        $global['server.worker_count'] = 16;
+        $global['server.php_threads'] = 4;
+        $document['global_config'] = $global;
+        file_put_contents($path, json_encode($document, JSON_THROW_ON_ERROR));
+        $_SERVER[StartedWebServerSize::WORKERS_VARIABLE] = '2';
+        $_SERVER[StartedWebServerSize::THREADS_VARIABLE] = '4';
+
+        $this->service(SettingsController::class)->generalSettings(new Request('GET', '/settings/general'));
+        $html = str_replace('&nbsp;', ' ', $this->realRenderer->render('pages/settings/general.php', $this->rendered['pages/settings/general.php']));
+
+        self::assertStringContainsString('Tabularr is running 2 web workers now, and runs 16 after it restarts.', $html);
+        self::assertMatchesRegularExpression('~<div id="web-server-threads-running" class="settings-row-extra" hidden>~', $html, 'The threads agree, so their sentence is hidden.');
+        self::assertStringContainsString('name="server.worker_count" step="1" required', $html);
+    }
+
+    /** A server started from no rendered Caddyfile, such as `php -S`, names no number, so the section says nothing. */
+    public function testTheWebServerSectionSaysNothingWhenTheRunningServerNamesNoSize(): void
+    {
+        unset($_SERVER[StartedWebServerSize::WORKERS_VARIABLE], $_SERVER[StartedWebServerSize::THREADS_VARIABLE]);
+
+        $this->service(SettingsController::class)->generalSettings(new Request('GET', '/settings/general'));
+        $html = $this->realRenderer->render('pages/settings/general.php', $this->rendered['pages/settings/general.php']);
+
+        self::assertStringNotContainsString('Tabularr is running', $html);
+        self::assertStringContainsString('<div id="web-server-workers-running" class="settings-row-extra" hidden>', $html);
     }
 
     /** General loads existing values and leaves their stored rows unchanged. */

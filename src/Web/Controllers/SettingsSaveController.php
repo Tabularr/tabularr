@@ -30,7 +30,6 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
-use App\Core\Process\ProcessEnvironment;
 use App\Core\Process\ToolLocator;
 use App\Core\Process\ToolPathSettings;
 use App\Core\Utils\Cast;
@@ -884,24 +883,22 @@ final class SettingsSaveController
      * says at once what the running server keeps until it restarts, and a save back to the
      * running number clears it.
      *
-     * The number after a restart is the one this request posted, held to the setting's bounds,
-     * because both keys are `store=file` and the Config this request booted with still holds the
-     * old value, as {@see libraryAccessOobHtml()} explains. The page posts only the fields that
-     * changed, so a key it did not post keeps the value this request's Config holds. An environment
-     * variable that decides a number wins over both, as at the next start.
+     * The number after a restart is read from config.json after the write, as the page reads it
+     * for its fields, because both keys are `store=file` and the Config this request booted with
+     * still holds the old value, as {@see libraryAccessOobHtml()} explains. An environment variable
+     * that decides a number wins over it, as at the next start. A save that posts neither key
+     * changes neither, so it sends nothing.
      */
     private function webServerRunningOobHtml(Request $request): string
     {
-        $workers = $request->getStringInputIfSent(WebServerSize::WORKERS_SETTING);
-        $threads = $request->getStringInputIfSent(WebServerSize::THREADS_SETTING);
-        if ($workers === null && $threads === null) {
+        if ($request->getStringInputIfSent(WebServerSize::WORKERS_SETTING) === null
+            && $request->getStringInputIfSent(WebServerSize::THREADS_SETTING) === null) {
             return '';
         }
-        $next = WebServerSize::from(
-            $workers === null ? $this->config->fileSettingInt(WebServerSize::WORKERS_SETTING) : Cast::toInt($workers),
-            $threads === null ? $this->config->fileSettingInt(WebServerSize::THREADS_SETTING) : Cast::toInt($threads),
-            ProcessEnvironment::get(WebServerSize::WORKERS_VARIABLE),
-            ProcessEnvironment::get(WebServerSize::THREADS_VARIABLE),
+        $saved = $this->loadSettingsForPage([WebServerSize::WORKERS_SETTING, WebServerSize::THREADS_SETTING]);
+        $next = WebServerSize::fromSaved(
+            $saved[WebServerSize::WORKERS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::WORKERS_SETTING),
+            $saved[WebServerSize::THREADS_SETTING] ?? SettingsRegistry::defaultFor(WebServerSize::THREADS_SETTING),
         );
         $started = StartedWebServerSize::fromServer($_SERVER);
 
