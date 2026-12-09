@@ -403,6 +403,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Shipped column templates head their columns in whole words.** `SE` is Season and Episode,
+  a `#` over a track count is Audio Tracks or Subtitle Tracks, `V:ID`, `V:Format`, and `V:Title` are
+  Video ID, Video Format, and Video Title, and Series Completion's percents are Title Percent
+  Complete and Season Percent Complete in columns wide enough to show them. The filter AAC Video is
+  Video with Only AAC Audio, which is what it finds. A preset saved from one of these templates and
+  never changed takes the new headers or name when Tabularr updates, through schema step 315.
+- **UI — A toolbar's combo box is as wide as the name it shows.** The Styles, Columns, Filters, and
+  Libraries boxes of the media toolbar, and the Alerts and Status boxes of New Subtitles, were as
+  wide as their longest name, so a short name such as Default sat before a wide empty gap while the
+  boxes beside it were cut. Each box now takes the width of the name it shows, with the same gap
+  before its arrow as at its left edge, and changes width when another name is picked. Its open
+  list is still as wide as its longest name, and a combo box in a form, a dialog, or the settings
+  keeps the width of its longest name.
+
 - **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
   task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
   as a failed chip already was, so a renamed file no longer shows a black icon on the bright
@@ -1978,6 +1992,46 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Library — Delete, Move, and Copy open at once under Also Show.** With a filter preset that shows
+  whole folders or whole titles, opening Delete for one file took about 5 seconds on a large
+  library, because the dialog asked the filters three times which of its files they show, and each
+  question read every file the filter matches in the library. Delete now asks once about every file
+  it lists, Move and Copy ask once, and the question reads only the folders and titles of the
+  selection, so each dialog opens in a few hundredths of a second.
+- **UI — The Delete dialog opens with the focus on the dialog.** The focus went to the button that
+  trashes the files, so Enter or Space trashed them at once. The dialog itself now takes the focus,
+  as a dialog with no text box does, and Tab goes on to its first control.
+- **UI — A date and time in a filter shows a space and no seconds.** A date picked or typed in the
+  Filter Preset Builder's date and time field was written as `2025-01-05T09:07:00` under a
+  placeholder of `YYYY-MM-DD HH:MM`. The field and the value it adds now read `2025-01-05 09:07`.
+- **UI — The Styles, Columns, and Libraries boxes of the media toolbar have names.** A screen reader
+  read only the preset each box showed. Each box is now named for what it chooses, as the Filters box
+  was.
+- **UI — The Filter Preset Builder's Also Show box wraps under the description at a narrow
+  window.** At 1024 pixels the Description box ran under the Also Show label. A gallery card's long
+  preset name now wraps rather than ends in an ellipsis.
+- **UI — The 4K filters find every picture the Resolution column calls 4K.** 4K Video, 4K Without
+  HEVC or AV1, and Mono or Stereo Only on 4K asked for a width of at least 3840 pixels, so a 3600 by
+  2160 picture that the Resolution column shows as 4K was left out. They now ask for the resolution
+  itself. Yes and No Marks and Yes and No Dots show no on Proper and Repack in gray rather than red,
+  because a release that is neither is no fault. A preset saved from one of these templates and never
+  changed takes the fix when Tabularr updates.
+- **MediaInfo — A video whose only track is Motion JPEG has a resolution.** Every video track in a
+  still image format such as JPEG or PNG was read as a cover image, so a file whose only video is
+  Motion JPEG, such as an old camera clip, showed no resolution and Rename from MediaInfo failed it.
+  Such a track is now a cover image only when it is an attached picture, holds one frame, or sits
+  beside a track in a video format such as HEVC or a track with more frames, so a poster beside the
+  video stays a cover image even when MediaInfo gives neither track a frame count.
+- **MediaInfo — A frame size too large to add gives the highest resolution.** A video track with a
+  side of billions of pixels stopped the resolution with an error, and a Sonarr or Radarr quality
+  whose name carries no resolution, such as Raw-HD, was read as SDTV. The first now gives the highest
+  resolution and the second keeps its own name.
+- **Connections — A dry run of Rename from MediaInfo says when the quality stays.** With Allow
+  Changing File Qualities on, a dry run promised to set a quality that Sonarr or Radarr has no
+  quality of that name for, and the real run then left the quality as it was. The dry run now says
+  that the quality stays and why, as it does when the permission is off or the qualities cannot be
+  read.
 
 - **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
   turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed
