@@ -60,6 +60,12 @@ let reading = 0;
  */
 let opening = {filter: "", note: "", back: "", into: ""};
 
+/**
+ * The id of the text box that takes the focus once the dialog is drawn again, the Media Server
+ * list's after a pick of another server, so the focus stays on the list the person picked from.
+ */
+let refocus = "";
+
 /** The parts the server is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
 
@@ -1477,10 +1483,17 @@ registerActions({
         }
         sync(root);
         void readPage(root);
+        if (refocus !== "") {
+            const id = refocus;
+            refocus = "";
+            // The combo boxes of the redrawn dialog are built once it settles, after its mount.
+            requestAnimationFrame(() => document.getElementById(id)?.focus());
+        }
     },
     "set-episode-order.connection": (select) => {
         const root = dialog();
         if (root) {
+            refocus = "set-episode-order-connection-input";
             void reopen(root, {connection: pickedValue(select), checked: []});
         }
     },

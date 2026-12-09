@@ -311,6 +311,21 @@ function heldParts(field) {
 }
 
 /**
+ * Whether the picker lines its right edge up with the field's, which it does only where it would
+ * run past the window's right edge from the field's left edge and has more room the other way, so
+ * a field near the right of the window opens its picker toward the left.
+ *
+ * @param {HTMLElement} frame
+ * @param {HTMLElement} menu
+ * @returns {boolean}
+ */
+function endsAtTheField(frame, menu) {
+    const rect = frame.getBoundingClientRect();
+
+    return rect.left + menu.getBoundingClientRect().width > window.innerWidth - 8 && opensTowardStart(frame);
+}
+
+/**
  * Opens a field's picker on the month it holds, or on this month.
  *
  * @param {{frame: HTMLElement, input: HTMLInputElement, kind: DateFieldKind}} field
@@ -343,7 +358,7 @@ export function openDateField(field, focusInside) {
         untrack: () => {},
     };
     draw();
-    open.untrack = trackAnchor(field.frame, menu, {end: opensTowardStart(field.frame)});
+    open.untrack = trackAnchor(field.frame, menu, {end: endsAtTheField(field.frame, menu), minWidth: field.kind === "time"});
     field.input.setAttribute("aria-expanded", "true");
     if (focusInside) {
         focusChoice();
@@ -386,7 +401,8 @@ function draw() {
     if (field.kind !== "date") {
         parts.push(timesHtml(held.time, field.frame));
     }
-    menu.innerHTML = `<div class="date-field-menu__body">${parts.join("")}</div>`;
+    const bodyHtml = parts.join("");
+    menu.innerHTML = `<div class="date-field-menu__body">${bodyHtml}</div>`;
     menu.querySelector(".date-field-time.is-selected")?.scrollIntoView?.({block: "nearest"});
 }
 
@@ -421,15 +437,15 @@ function calendarHtml(year, month, held, frame) {
         weeks.push(`<tr>${cells.join("")}</tr>`);
     }
     const heading = `${MONTHS[month - 1]} ${year}`;
-    return `<div class="date-field-calendar">`
-        + `<div class="date-field-calendar__head">`
+    return "<div class=\"date-field-calendar\">"
+        + "<div class=\"date-field-calendar__head\">"
         + `<button type="button" class="btn btn--icon btn--sm date-field-calendar__step" data-date-step="-1" aria-label="Previous Month">${iconHtml("previous-month")}</button>`
         + `<span class="date-field-calendar__month" aria-live="polite">${heading}</span>`
         + `<button type="button" class="btn btn--icon btn--sm date-field-calendar__step" data-date-step="1" aria-label="Next Month">${iconHtml("next-month")}</button></div>`
         + `<table class="date-field-calendar__grid" role="grid" aria-label="${heading}"><thead><tr>`
         + WEEKDAYS.map(([short, whole]) => `<th scope="col" abbr="${whole}">${short}</th>`).join("")
         + `</tr></thead><tbody>${weeks.join("")}</tbody></table>`
-        + `<div class="date-field-calendar__foot"><button type="button" class="btn btn--sm btn--ghost" data-date-today>Today</button></div></div>`;
+        + "<div class=\"date-field-calendar__foot\"><button type=\"button\" class=\"btn btn--sm btn--ghost\" data-date-today>Today</button></div></div>";
 }
 
 /**
@@ -453,7 +469,7 @@ function timesHtml(held, frame) {
     }
     const chosen = held && held.second === 0 && heldMinutes % every === 0 ? `${pad(held.hour)}:${pad(held.minute)}` : "";
     const focusTime = chosen || (held ? closest : "09:00");
-    return `<div class="menu-scroll date-field-times" role="listbox" aria-label="Times">`
+    return "<div class=\"menu-scroll date-field-times\" role=\"listbox\" aria-label=\"Times\">"
         + options.map((time) => `<button type="button" class="menu-item date-field-time${time === chosen ? " is-selected" : ""}" role="option" data-time="${time}"`
             + ` tabindex="${time === focusTime ? "0" : "-1"}" aria-selected="${time === chosen ? "true" : "false"}">${time}</button>`).join("")
         + "</div>";

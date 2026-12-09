@@ -110,6 +110,8 @@
 
 /* The times scroll beside the calendar, as tall as it, or on their own for a time field. */
 .date-field-times {
+    /* A list of times alone fills a menu that is as wide as its field. */
+    flex: 1 1 auto;
     max-height: 248px;
     min-width: 88px;
     overflow-y: auto;
@@ -122,7 +124,8 @@
 
 /* A field that takes nothing now, such as Library Scan's time while the scan has none, fades as
    a disabled combobox does, and its button opens nothing. */
-.date-field:has(.date-field__input:disabled) {
+.date-field__input:disabled,
+.date-field__input:disabled ~ .date-field__toggle {
     opacity: var(--ctl-disabled-opacity);
     pointer-events: none;
 }

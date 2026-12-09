@@ -558,7 +558,7 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "set", titles: "1,2", group: "", wish: "library", connection: "plex-1", checked: "2"}}));
     });
 
-    it("opens the dialog again on the media server picked in its list", async () => {
+    it("opens the dialog again on the media server picked in its list, with the focus back on that list", async () => {
         const root = several([1, 2]);
         answers = {1: row("order:a"), 2: row("order:b")};
         actions["set-episode-order.opened"](root);
@@ -566,6 +566,12 @@ describe("set-episode-order", () => {
         root.insertAdjacentHTML("afterbegin", list("set-episode-order.connection", "plex-1", [["plex-1", "Plex"], ["jf-1", "Jellyfin"]], ' id="set-episode-order-connection"'));
         actions["set-episode-order.connection"](choose(document.getElementById("set-episode-order-connection"), "jf-1"));
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: expect.objectContaining({connection: "jf-1"})}));
+
+        // The dialog drawn again on that server mounts, and the focus goes back to the list.
+        /** @type {HTMLElement} */ (document.activeElement).blur?.();
+        actions["set-episode-order.opened"](root);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(document.activeElement?.id).toBe("set-episode-order-connection-input");
     });
 
     it("reads one series by itself, with the series as the request's source", async () => {
