@@ -1490,12 +1490,16 @@ through a hidden input of that name, and `form` names a form it stands outside o
 moves to the text box. The text in a closed combobox stops before the chevron's cell by the
 field's own left padding, so it stands as far from the chevron as from the left edge, and
 `combobox.css` works that gutter out from the cell's width and inset, which a variant changes
-through `--combobox-toggle-width` and `--combobox-toggle-inset`. `combobox--fit` and
-`combobox--flat` are as wide as the longest option, plus the chevron and that gap, as a native
-list is, so no option is cut while the row has room and the box keeps its width while a person
-picks. `combobox.js` measures the options for them, and a box that cannot grow past its row cuts
-a long value before the gap. `combobox--fit` suits a field such as Set Episode Order's Media
-Server, and keeps its width at the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
+through `--combobox-toggle-width` and `--combobox-toggle-inset`. `combobox--fit` is as wide as
+the longest option, plus the chevron and that gap, as a native list is, so no option is cut while
+the row has room and the box keeps its width while a person picks. `combobox--flat`, the toolbar's
+box, is as wide as the name it shows, plus the chevron and that gap, and takes a new width when
+another name is picked, because a toolbar's boxes share one row and a short name beside a wide gap
+cut the boxes next to it. Its open list is still as wide as its longest option. `combobox.js`
+measures both, through the `--combobox-content-sized` and `--combobox-sized-to-value` markers in
+`combobox.css`, and a box that cannot grow past its row cuts a long value before the gap.
+`combobox--fit` suits a field such as Set Episode Order's Media Server, and keeps its width at the
+start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
 the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A

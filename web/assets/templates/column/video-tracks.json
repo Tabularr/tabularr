@@ -24,7 +24,7 @@
     {
       "key": "video.track_id",
       "shows_for": "video",
-      "label": "V:ID",
+      "label": "Video ID",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -34,7 +34,7 @@
     {
       "key": "video.format",
       "shows_for": "video",
-      "label": "V:Format",
+      "label": "Video Format",
       "width": "auto",
       "format": "auto",
       "pinned": false,

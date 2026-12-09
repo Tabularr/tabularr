@@ -1,12 +1,13 @@
 /**
  * The width of a content-sized combo box.
  *
- * A closed content-sized box, such as a toolbar's list or Set Episode Order's Media Server, is as
+ * A closed content-sized box in a form or a dialog, such as Set Episode Order's Media Server, is as
  * wide as its longest option, plus the arrow's cell and a clear gap before it, so no option's
  * text reaches the arrow or is cut while the row has room. combobox.js measures every option's
  * text and writes the width on the input, on every browser, because `field-sizing: content`
- * sizes a field only to the value it shows. A box whose CSS does not mark it content sized, such
- * as a settings field as wide as its column, gets no width.
+ * sizes a field only to the value it shows. A toolbar's box, which its CSS marks sized to its
+ * value, is as wide as the name it shows instead. A box whose CSS does not mark it content sized,
+ * such as a settings field as wide as its column, gets no width.
  *
  * jsdom has no layout, so the tests that check the number stand a ruler in for the text: each
  * line of text measures seven pixels a character. The others check which inputs get a width and
@@ -191,6 +192,79 @@ describe('a content-sized combo box is as wide as its longest option', () => {
         cb.setValue('best');
 
         expect(input.style.width).toBe('');
+    });
+});
+
+describe("a toolbar's combo box is as wide as the name it shows", () => {
+    const NAMES = [
+        { value: 'default', label: 'Default' },
+        { value: 'browser', label: 'Movie Browser' },
+        { value: 'long', label: 'English Audio Without English Subtitles' },
+    ];
+    // The field's own chrome, as combobox.css draws a toolbar's box: no left padding, because the
+    // wrapper holds it, and a gutter before the arrow at the right.
+    const CHROME = 20;
+    const nativeSupports = CSS.supports;
+    const nativeRect = HTMLElement.prototype.getBoundingClientRect;
+
+    beforeAll(() => {
+        CSS.supports = () => true;
+        HTMLElement.prototype.getBoundingClientRect = function () {
+            if (this.style.left === '-9999px') {
+                const width = Math.max(...(this.textContent ?? '').split('\n').map((line) => line.length)) * 7;
+                return { left: -9999, right: -9999 + width, width, top: 0, bottom: 16, height: 16, x: -9999, y: 0 };
+            }
+            return nativeRect.call(this);
+        };
+    });
+
+    afterAll(() => {
+        CSS.supports = nativeSupports;
+        HTMLElement.prototype.getBoundingClientRect = nativeRect;
+    });
+
+    /** @type {HTMLElement | null} */
+    let container = null;
+
+    afterEach(() => {
+        container?.remove();
+        container = null;
+    });
+
+    /** Builds a toolbar's box, with the two markers the flat variant's CSS sets on its input. */
+    function build(selected) {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const cb = createComboBox({ container, options: NAMES, selectedValue: selected, className: 'combobox--flat' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.style.cssText = `padding: 0 ${CHROME}px 0 0; border: 0; --combobox-content-sized: 1; --combobox-sized-to-value: 1`;
+        cb.setOptions(NAMES, selected);
+        return { cb, input };
+    }
+
+    it('is no wider than its shown name and the gap and arrow after it', () => {
+        const { input } = build('default');
+
+        expect(input.style.width).toBe(`${'Default'.length * 7 + CHROME + 1}px`);
+    });
+
+    it("takes the new name's width when the person picks another", () => {
+        const { cb, input } = build('default');
+
+        cb.setValue('browser');
+        expect(input.style.width).toBe(`${'Movie Browser'.length * 7 + CHROME + 1}px`);
+
+        cb.setValue('long');
+        expect(input.style.width).toBe(`${'English Audio Without English Subtitles'.length * 7 + CHROME + 1}px`);
+    });
+
+    it('is marked in the CSS of the toolbar variant and of no box in a dialog or a form', () => {
+        const css = readFileSync('web/assets/css/app/combobox.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const block = (selector) => css.split('}').find((b) => b.trim().split('{')[0].trim() === selector) ?? '';
+
+        expect(block('.combobox--flat .combobox-input')).toMatch(/--combobox-sized-to-value:\s*1/);
+        expect(block('.combobox--fit .combobox-input')).not.toMatch(/--combobox-sized-to-value/);
+        expect(css.match(/--combobox-sized-to-value:\s*1/g)).toHaveLength(1);
     });
 });
 

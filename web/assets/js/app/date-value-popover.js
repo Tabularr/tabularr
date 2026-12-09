@@ -25,7 +25,7 @@ import {iconHtml} from "app/icons";
 import {openMenu} from "app/menu-controller";
 import {pinPopoverToAnchor, trackAnchor} from "app/popover-anchor";
 import {escapeHtml} from "app/core";
-import {dateFieldHtml, settleDateInput} from "app/date-field";
+import {dateFieldHtml, dateFieldValue, settleDateInput} from "app/date-field";
 
 /** Gap between the value and the popover, in px. */
 const GAP = 4;
@@ -107,7 +107,7 @@ export function bindDateValuePopover(container, host) {
     // to the calendar button. Shift+Tab inside the field moves between its parts as it always does.
     popover.innerHTML = `<span class="condition-date-popover__start" tabindex="0" data-role="date-popover-start"></span>
         <div class="condition-datetime-tools" data-rule-id="">
-            ${dateFieldHtml({kind: "datetime", step: 1, small: true, className: "condition-datetime-field", ariaLabel: "Date and Time", attributes: {"data-role": "datetime-input"}})}
+            ${dateFieldHtml({kind: "datetime", small: true, className: "condition-datetime-field", ariaLabel: "Date and Time", attributes: {"data-role": "datetime-input"}})}
             <button class="condition-datetime-btn" type="button" data-date-source="now">Now</button>
             <button class="condition-datetime-btn" type="button" data-date-source="today">Today</button>
             <button class="condition-datetime-btn" type="button" data-date-source="picked">Add</button>
@@ -188,8 +188,9 @@ export function bindDateValuePopover(container, host) {
     /** Adds the date the field holds when it was never added. */
     const keepPending = () => {
         settleDateInput(input);
-        if (ruleId !== "" && input.value !== "" && input.value !== added && !Number.isNaN(new Date(input.value).getTime())) {
-            added = input.value;
+        const value = dateFieldValue(input);
+        if (ruleId !== "" && value !== "" && value !== added && !Number.isNaN(new Date(value).getTime())) {
+            added = value;
             hostOf(cell())?.apply(ruleId, "picked");
         }
     };
@@ -343,7 +344,7 @@ export function bindDateValuePopover(container, host) {
         const source = event.target instanceof Element ? event.target.closest("[data-date-source]") : null;
         if (source instanceof HTMLElement && ruleId !== "") {
             hostOf(cell())?.apply(ruleId, String(source.dataset.dateSource));
-            added = input.value;
+            added = dateFieldValue(input);
         }
     });
 
@@ -353,7 +354,7 @@ export function bindDateValuePopover(container, host) {
             event.preventDefault();
             settleDateInput(input);
             hostOf(cell())?.apply(ruleId, "picked");
-            added = input.value;
+            added = dateFieldValue(input);
             return;
         }
         if (event.key !== "Tab") {

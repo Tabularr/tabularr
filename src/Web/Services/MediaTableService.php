@@ -1353,6 +1353,20 @@ class MediaTableService
      */
     public function fetchTaskSelection(Request $request, array $fileIds, array $folderPaths): Result
     {
+        return $this->fetchTaskSelectionOf($request, $fileIds, static fn(): Result => Result::successWithArray(array_values($folderPaths)));
+    }
+
+    /**
+     * {@see fetchTaskSelection()} for folders `$folderPaths` reads only once the filters narrow
+     * the table, so a dialog that asks about the folders its files are in reads them only when
+     * the answer needs them.
+     *
+     * @param int[] $fileIds
+     * @param callable(): Result<list<string>> $folderPaths
+     * @return Result<array{narrows: bool, ids: list<int>}>
+     */
+    public function fetchTaskSelectionOf(Request $request, array $fileIds, callable $folderPaths): Result
+    {
         $stateResult = $this->selectionState($request);
         if ($stateResult->isFailure()) {
             return $stateResult;
@@ -1361,7 +1375,11 @@ class MediaTableService
         if (!$state->filterNarrows()) {
             return Result::successWithArray(['narrows' => false, 'ids' => []]);
         }
-        $idsResult = $this->mediaTableRepository->fetchSelectionIds($state, $fileIds, $folderPaths)->log($this->resultHandler, __METHOD__);
+        $foldersResult = $folderPaths();
+        if ($foldersResult->isFailure()) {
+            return $foldersResult;
+        }
+        $idsResult = $this->mediaTableRepository->fetchSelectionIds($state, $fileIds, $foldersResult->getValue())->log($this->resultHandler, __METHOD__);
         if ($idsResult->isFailure()) {
             return $idsResult;
         }

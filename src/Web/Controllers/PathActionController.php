@@ -85,32 +85,61 @@ final class PathActionController
      * every checked folder it does not show whole, and the folders it shows whole. `shown` is the
      * files the filters show under Folders mode's folders, or null while the filters hide none.
      *
+     * The table's filters are asked once, about the selected files and every folder Folders mode
+     * can take, and the coverage and Folders mode read that one answer, because each question
+     * reads the filter again. A Folders mode folder the question did not name, which only a
+     * selection with a file above a title can have, is asked about on its own.
+     *
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
      * @return Result<array{files: list<int>, folders: list<string>, shown: list<int>|null}>
      */
     private function asTheTableShowsIt(Request $request, array $fileIds, array $folderPaths): Result
     {
-        $covered = $this->folderCoverage->cover($request, $fileIds, $folderPaths)->log($this->resultHandler, __METHOD__);
+        /** @var list<string> $asked */
+        $asked = [];
+        $answered = $this->tableService->fetchTaskSelectionOf($request, $fileIds, function () use ($fileIds, $folderPaths, &$asked): Result {
+            $roots = $this->planBuilder->folderModeRootsToAskOf($fileIds, $folderPaths);
+            $asked = $roots->isSuccess() ? $roots->getValue() : [];
+
+            return $roots;
+        })->log($this->resultHandler, __METHOD__);
+        if ($answered->isFailure()) {
+            return $answered;
+        }
+        $answer = $answered->getValue();
+        if (!$answer['narrows']) {
+            return Result::successWithArray(['files' => $fileIds, 'folders' => $folderPaths, 'shown' => null]);
+        }
+        $covered = $this->folderCoverage->cover($request, $fileIds, $folderPaths, $answer)->log($this->resultHandler, __METHOD__);
         if ($covered->isFailure()) {
             return $covered;
         }
         $coverage = $covered->getValue();
-        if (!$coverage['narrows']) {
-            return Result::successWithArray(['files' => $fileIds, 'folders' => $folderPaths, 'shown' => null]);
-        }
         $files = $coverage['ids'];
         $folders = $coverage['folders'];
-        $roots = $this->planBuilder->folderModeRootsOf($files, $folders)->log($this->resultHandler, __METHOD__);
-        if ($roots->isFailure()) {
-            return $roots;
+        $rootsResult = $this->planBuilder->folderModeRootsOf($files, $folders)->log($this->resultHandler, __METHOD__);
+        if ($rootsResult->isFailure()) {
+            return $rootsResult;
         }
-        $shown = $this->tableService->fetchTaskSelection($request, [], $roots->getValue())->log($this->resultHandler, __METHOD__);
+        $roots = $rootsResult->getValue();
+        $unasked = array_values(array_filter($roots, static fn(string $root): bool => !array_any(
+            $asked,
+            static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, $root),
+        )));
+        if ($unasked !== []) {
+            $more = $this->tableService->fetchTaskSelection($request, [], $unasked)->log($this->resultHandler, __METHOD__);
+            if ($more->isFailure()) {
+                return $more;
+            }
+            $answer['ids'] = [...$answer['ids'], ...$more->getValue()['ids']];
+        }
+        $shown = $this->folderCoverage->shownUnder($answer['ids'], $roots)->log($this->resultHandler, __METHOD__);
         if ($shown->isFailure()) {
             return $shown;
         }
 
-        return Result::successWithArray(['files' => $files, 'folders' => $folders, 'shown' => $shown->getValue()['narrows'] ? $shown->getValue()['ids'] : null]);
+        return Result::successWithArray(['files' => $files, 'folders' => $folders, 'shown' => $shown->getValue()]);
     }
 
     /**

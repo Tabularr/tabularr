@@ -26,6 +26,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MainVideoStream;
 
 /**
  * Keeps the files and folders of a Folder view across a scan's writes, so a page of the view counts
@@ -44,7 +45,8 @@ use App\Core\Utils\RowCast;
  * The journal covers what a file's own row, its general MediaInfo row, its video, audio, and text
  * tracks, its media item, its title, and its item's entry link hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
  * files does, other than the clause that leaves out the files of hidden work folders, which reads
- * only the file's own row, or reads a column the journal does not watch, or a TEMP table, is not kept, and is
+ * only the file's own row, and the cover image test, which reads only the file's own video tracks,
+ * or reads a column the journal does not watch, or a TEMP table, is not kept, and is
  * counted as it was before. Any other table its filter reads is kept by its change count, see
  * {@see TableChangeCounts}: a write to it leaves the view stale, which a page then counts the usual
  * way until the next build.
@@ -86,6 +88,14 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      * of hidden work folders, which reads the row of the file it tests under another name.
      */
     private const string HIDDEN_LIBRARIES_CLAUSE = '/mf\.id NOT IN \(SELECT hidden\.id FROM media_files hidden INDEXED BY idx_media_files_library_live WHERE hidden\.library_id IN \([0-9,]+\) AND hidden\.deleted_at IS NULL\)/';
+
+    /**
+     * The start of the test {@see MainVideoStream::sqlCondition()} writes for whether another video
+     * track of the same file makes a still image a cover image. It reads the video tracks again,
+     * but only those of the file it tests, whose every write the journal names.
+     */
+    private const string SAME_FILE_TRACKS_CLAUSE = '/FROM mediainfo_video_tracks ' . MainVideoStream::OTHER_TRACK_ALIAS
+        . ' WHERE ' . MainVideoStream::OTHER_TRACK_ALIAS . '\.media_file_id = \w+\.media_file_id/';
 
     /** What {@see apply()} says when a table the journal does not cover has changed. */
     private const string FIXED_MOVED = 'fixed moved';
@@ -329,8 +339,9 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     public function fixedTables(BuiltQuery $full): ?array
     {
         // The clause that leaves out the hidden work folders' files reads media_files again, but
-        // only the row of the file it tests, see MediaTableWhereBuilder::libraryScopeCondition().
-        $ownRows = preg_replace(self::HIDDEN_LIBRARIES_CLAUSE, '', $full->sql) ?? $full->sql;
+        // only the row of the file it tests, see MediaTableWhereBuilder::libraryScopeCondition(),
+        // and the cover image test reads only the video tracks of the file it tests.
+        $ownRows = preg_replace([self::HIDDEN_LIBRARIES_CLAUSE, self::SAME_FILE_TRACKS_CLAUSE], '', $full->sql) ?? $full->sql;
         foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
             if (preg_match_all('/\b' . $table . '\b/', $ownRows) > 1) {
                 return null;

@@ -53,7 +53,8 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
      * The widths a template's columns had at v274 where the template has changed them since, because
      * a copy saved then holds the old width: each Size column was 100 pixels until it became 110 so
      * that "1,023.99 MB" fits, schema step 313 widened each other column listed so its header fits, and
-     * schema step 314 widened the Rotten Tomatoes columns of People and Ratings to write the name out.
+     * schema step 314 widened the Rotten Tomatoes columns of People and Ratings to write the name out,
+     * and schema step 315 widened the percent columns of Series Completion for their whole-word headers.
      */
     private const array WIDTHS_AT_V274 = [
         'Audio Review'               => ['calc_audio.max_channels' => '110px'],
@@ -71,7 +72,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         'Release Dates Compare'      => ['mediamanager_title.release_date' => '160px', 'mediamanager_entry.release_date' => '160px'],
         'Release Details'            => ['mediamanager_file.quality_name' => '160px', 'mediamanager_file.quality_source' => '130px'],
         'Season Consistency'         => ['file.file_size' => '100px', 'calc_volume.distinct_audio_language_count' => '180px'],
-        'Series Completion'          => ['calc_volume.completion_percent' => '130px'],
+        'Series Completion'          => ['calc_title.completion_percent' => '120px', 'calc_volume.completion_percent' => '130px'],
         'Storage Review'             => ['file.file_size' => '100px'],
         'Subtitle Review'            => ['calc_text.language_count' => '140px', 'audio.language_normalized' => '120px', 'calc_text.undefined_language_count' => '120px'],
         'TV Episode Browser'         => ['file.file_size' => '100px'],
