@@ -551,6 +551,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::speechProfileStatements() as $sql) {
+            /* sql-identifier: speechProfileStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1772,6 +1777,61 @@ final class RuntimeSchema
                 rules_key       TEXT    NOT NULL,
                 alert_kinds     INTEGER NOT NULL
             )',
+        ];
+    }
+
+    /**
+     * `runtime.cache_speech_profiles`, the speech profile of each video read for a subtitle sync,
+     * and `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for
+     * and Read Speech Profiles has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
+     * and {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
+     *
+     * A profile holds while the file's row keeps `file_size` and `file_mtime`, so a replaced or
+     * edited file reads again. `audio_stream` is the track's place among the file's audio tracks,
+     * with its language, layout, codec, and name, `track_reason` why it was chosen, and
+     * `original_language` and `has_original_track` what was known of the film's original language
+     * then. `channel` is `center` or `downmix`, `top_db` the loudest level, and `profile` one byte
+     * for each hundredth of a second compressed with `gzcompress()`. `read_ms` is how long the read
+     * took, and `used_at` when a sync last used it, which the prune of Keep Speech Profiles reads.
+     *
+     * An ask that cannot be read, such as a file with only dubs, keeps its row with `refused_kind`
+     * and `refused_at`, so it is not read again until something asks again. Tabularr can lose every
+     * row of both, because a lost profile is read again when it is asked for.
+     *
+     * @return list<string>
+     */
+    public static function speechProfileStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_profiles" (
+                media_file_id      INTEGER NOT NULL PRIMARY KEY,
+                file_size          INTEGER NOT NULL,
+                file_mtime         INTEGER NOT NULL,
+                audio_stream       INTEGER NOT NULL,
+                audio_language     TEXT,
+                audio_layout       TEXT    NOT NULL,
+                audio_codec        TEXT    NOT NULL,
+                audio_title        TEXT    NOT NULL,
+                track_reason       TEXT    NOT NULL,
+                original_language  TEXT,
+                has_original_track INTEGER,
+                channel            TEXT    NOT NULL CHECK (channel IN (\'center\', \'downmix\')),
+                top_db             REAL    NOT NULL,
+                profile            BLOB    NOT NULL,
+                read_at            TEXT    NOT NULL,
+                read_ms            INTEGER NOT NULL,
+                used_at            TEXT    NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_profiles_used_at" ON "cache_speech_profiles" (used_at)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."media_file_owed_speech_profiles" (
+                media_file_id     INTEGER NOT NULL PRIMARY KEY,
+                subtitle_language TEXT,
+                audio_stream      INTEGER,
+                asked_at          TEXT    NOT NULL,
+                refused_kind      TEXT,
+                refused_at        TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_media_file_owed_speech_profiles_next" ON "media_file_owed_speech_profiles" (asked_at, media_file_id) WHERE refused_kind IS NULL',
         ];
     }
 

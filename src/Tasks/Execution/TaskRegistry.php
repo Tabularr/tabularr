@@ -332,7 +332,9 @@ class TaskRegistry implements TaskLabels
      * after a first scan, and a place it held would be one fewer for every task a person starts
      * in that time. Read New Subtitles reads the subtitles the New Subtitles page lists, a few
      * seconds after each arrives, and a run that waited behind a long task would leave the page
-     * without its alerts for as long as that task runs.
+     * without its alerts for as long as that task runs. Read Speech Profiles reads one video at a
+     * time for a subtitle sync a person may be waiting on, and a run that waited behind a long
+     * task would leave the sync waiting as long.
      *
      * @return list<string>
      */
@@ -341,6 +343,7 @@ class TaskRegistry implements TaskLabels
         return [
             $this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
+            $this->keyFor(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
         ];
     }
 
@@ -1468,6 +1471,30 @@ class TaskRegistry implements TaskLabels
             'fa-inbox',
             'system',
             showInTaskPicker: false,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+        );
+
+        // The read of the speech of each video whose profile a subtitle sync asked for, which
+        // the background runner's ReadSpeechProfilesDuty starts while an ask waits, so it never
+        // shows in Run Task.
+        $definitions[] = new TaskDefinition(
+            '55d2172f',
+            \App\Tasks\System\ReadSpeechProfilesSystemTask::class,
+            'Read Speech Profiles',
+            'The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_READ_SPEECH_PROFILES_RUN_TIME_LIMIT_SECONDS],
+            'fa-wave-square',
+            'system',
+            showInTaskPicker: false,
+            requiredTools: [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
             writesFiles: false,
             schedulable: Schedulable::StartedByTabularr,
         );

@@ -51,9 +51,11 @@ final class IdSequenceFloor
         ],
         'media_files' => [
             'cache_embedded_subtitle_analyses' => ['media_file_id'],
+            'cache_speech_profiles'            => ['media_file_id'],
             'cache_subtitle_timing_comparisons' => ['video_file_id'],
             'job_files'                        => ['media_file_id', 'new_media_file_id'],
             'job_listed_files'                 => ['media_file_id'],
+            'media_file_owed_speech_profiles'  => ['media_file_id'],
             'media_file_owed_track_listings'   => ['media_file_id'],
             'mediaserver_file_absences'        => ['media_file_id'],
             'mediaserver_owed_reads'           => ['media_file_id'],

@@ -11,6 +11,7 @@ use App\Core\Database\Migration\RuntimeSteps\R103OrderReadsWithoutMarks;
 use App\Core\Database\Migration\RuntimeSteps\R104NewSubtitleAlerts;
 use App\Core\Database\Migration\RuntimeSteps\R105RenamedTaskHandles;
 use App\Core\Database\Migration\RuntimeSteps\R106OrderFollowUps;
+use App\Core\Database\Migration\RuntimeSteps\R107SpeechProfiles;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
@@ -127,7 +128,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 106;
+    public const int SCHEMA_VERSION = 107;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -240,6 +241,7 @@ final class RuntimeSchemaMigrator
             new R104NewSubtitleAlerts(),
             new R105RenamedTaskHandles(),
             new R106OrderFollowUps(),
+            new R107SpeechProfiles(),
         ];
     }
 

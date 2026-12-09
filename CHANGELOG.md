@@ -39,6 +39,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Tabularr can read the speech of a video for a subtitle sync.** One FFmpeg read
+  keeps how loud the voices of one audio track are a hundred times a second, from the center
+  channel of a surround track, where films put the dialogue, or from a mix of every channel of a
+  stereo one. A sync to come compares it with the times of a subtitle's lines, so it needs no
+  speech recognition. A read takes from about 10 to 30 seconds for each hour of audio, and about
+  two minutes for each hour of a Dolby TrueHD track, whose decoding is the slow part.
+- **Processing — The speech is read from the audio track in the original language.** Tabularr
+  picks the track in the language TMDB or TVDB gives as the original one, so a Japanese anime is
+  read from its Japanese track behind an English dub that plays first. When the original language
+  is not known, it picks the track in the subtitle's language. It never picks a commentary or a
+  track that describes the picture, and it says so when every track is a dub in another language.
+- **Processing — Each video's speech is kept, so it is read only once.** Tabularr keeps what it
+  read in its runtime database, about 255 KB for each hour of audio, and gives it back only while
+  the file is unchanged on its drive. Prune History and Logs drops a profile no sync used for 90
+  days, and drops the ones used longest ago first when all of them take more than 1 GB.
+- **Processing — Read Speech Profiles reads the speech a sync asks for in the background.** The
+  new system task reads the videos one at a time, the one asked for last first, and stops and
+  waits while a library scan runs. Nothing asks for a video's speech yet, so the task does not run
+  until the sync that uses it lands.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
