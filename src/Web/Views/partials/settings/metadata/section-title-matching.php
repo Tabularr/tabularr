@@ -19,9 +19,11 @@ use App\Web\Presenters\ViewEscape;
  * by a title's name, which providers the Metadata Matches page asks about for each kind, and which
  * wrong matches in a media server that page lists. All variables and closures below are inherited
  * from the page. Match Titles by Name takes its description from {@see Feature::TitleMatching}, and
- * Shows Another Episode, Not Matched, and Specials Shown as Another Episode take theirs from
- * {@see Feature::WrongEpisodes}, which Setup's Features step draws too, and each name stays written
- * out here, because the settings search reads it from this file.
+ * Shows Another Episode and Not Matched take theirs from {@see Feature::WrongEpisodes}, which Setup's
+ * Features step draws too, and each name stays written out here, because the settings search reads
+ * it from this file. Specials Shown as Another Episode is no switch of that feature, because it
+ * changes which files the guard judges rather than turning a kind on or off, so Setup leaves it out
+ * and its description is written here.
  *
  * Each control is named by its setting and is a field of the page form, so a change waits for
  * the page's Save button. Movie Matching and Series Matching link to Metadata Matches, so the page
@@ -113,10 +115,12 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
         <div class="settings-row" data-setting-key="episode_guard.specials">
             <div class="settings-row-key">
                 <strong>Specials Shown as Another Episode</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape(Feature::WrongEpisodes->setting(EpisodeGuard::SPECIALS_SETTING)->description ?? '') ?></span>
+                <span class="settings-row-desc">
+                    Lists each special that a media server shows as another episode in the same places as a regular episode, and counts it on the series' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.
+                </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <?= ToggleSwitch::setting(EpisodeGuard::SPECIALS_SETTING, $on(EpisodeGuard::SPECIALS_SETTING), ['aria-label' => 'Specials Shown as Another Episode']) ?>
+                <?= ToggleSwitch::setting('episode_guard.specials', $on('episode_guard.specials'), ['aria-label' => 'Specials Shown as Another Episode']) ?>
             </div>
         </div>
     </div>

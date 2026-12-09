@@ -19,6 +19,7 @@ use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\TitleArtworkResolver;
 use App\Library\Libraries\LibraryAffinityRefresh;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\LibraryPathChoices;
@@ -409,7 +410,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
                 new LibraryScanService($repository, $affinity, $tasks, $handler, $this->logger, $registry),
             ),
             new CachedTitleArtwork($this->logger, (new \ReflectionClass(TitleArtworkResolver::class))->newInstanceWithoutConstructor(), new ArtworkCacheStore($this->config(), $this->logger)),
-            new RebuildTitleMetadataTaskLauncher($tasks, $registry, self::createStub(MediaTitleOwedMergeRepository::class)),
+            new RebuildTitleMetadataTaskLauncher($tasks, $registry, self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class)),
             $handler,
         );
     }
