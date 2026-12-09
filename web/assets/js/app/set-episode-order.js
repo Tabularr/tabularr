@@ -917,6 +917,7 @@ export function takeOpening(root) {
         button.dataset.setOrderBackTo = back;
         button.dataset.setOrderBackInto = into;
         button.hidden = false;
+        closeToCompare(root, back, into || MOUNT);
     }
     const why = root.querySelector("[data-set-order-why]");
     // The callout's last element is its text, after its icon.
@@ -924,6 +925,59 @@ export function takeOpening(root) {
         // The note is markup Compare Episodes received, with each order's name in its own element.
         why.lastElementChild.innerHTML = note;
         why.hidden = false;
+    }
+}
+
+/**
+ * Draws again the Compare Episodes that opened the dialog once the dialog closes by any way but
+ * Back, which draws it itself: Set Order, Cancel, Close, Escape, or a click beside it. The person
+ * is then where they left Compare Episodes, on the same order, with the focus on the button that
+ * opened the dialog, or on Compare Episodes itself while a run keeps that button disabled. Back,
+ * or another dialog drawn in the dialog's place, leaves the place filled, and a page that left
+ * takes the place with it, so neither draws Compare Episodes.
+ *
+ * @param {HTMLElement} root @param {string} url @param {string} target
+ */
+function closeToCompare(root, url, target) {
+    const backdrop = root.closest("#" + MODAL);
+    const place = backdrop?.parentElement;
+    if (!backdrop || !place) {
+        return;
+    }
+    const server = root.dataset.setOrderConnection ?? "";
+    const watch = new MutationObserver(() => {
+        if (backdrop.isConnected) {
+            return;
+        }
+        watch.disconnect();
+        if (!place.isConnected || place.childElementCount > 0 || !window.htmx) {
+            return;
+        }
+        reading++;
+        place.addEventListener("htmx:afterSettle", () => focusOpener(place, server), {once: true});
+        void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target, swap: "innerHTML"}))
+            .catch(() => toast.error("Compare Episodes could not be opened again."));
+    });
+    watch.observe(place, {childList: true});
+}
+
+/**
+ * Focuses the button of Compare Episodes that opens the dialog on `server`, or Compare Episodes
+ * itself when that button is disabled.
+ *
+ * @param {HTMLElement} place @param {string} server
+ */
+function focusOpener(place, server) {
+    const button = [...place.querySelectorAll("[data-action='episode-compare.set-in-server']")]
+        .find((one) => one instanceof HTMLElement && one.dataset.setOrderConnection === server);
+    if (button instanceof HTMLButtonElement && !button.disabled) {
+        button.focus();
+        return;
+    }
+    const dialog = place.querySelector("[role='dialog']");
+    if (dialog instanceof HTMLElement) {
+        dialog.tabIndex = -1;
+        dialog.focus();
     }
 }
 

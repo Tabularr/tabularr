@@ -932,6 +932,79 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-monitor-stack-anchor", swap: "innerHTML"});
     });
 
+    /**
+     * COMPARE-EPISODES-EVERY-SERVER-AND-ROWS 2 SET-DIALOG-CLOSES-PAST-COMPARE: the dialog Compare
+     * Episodes opened closes back to Compare Episodes on the same order, by Set Order, Cancel,
+     * Close, Escape, or a click beside it, with the focus on the button that opened it, or on
+     * Compare Episodes itself while a run keeps that button disabled.
+     */
+    it("closes back to the Compare Episodes that opened it, with the focus on its button", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        const back = "/partials/title/9/episode-compare?service=tmdb&order=aired";
+        const compare = (disabled) => `<div id="episode-compare-modal"><div role="dialog"><button data-action="episode-compare.set-in-server" data-set-order-connection="jf-1">Set in Jellyfin</button>`
+            + `<button data-action="episode-compare.set-in-server" data-set-order-connection="plex-1" ${disabled ? "disabled aria-busy=\"true\"" : ""}>Set in Plex</button></div></div>`;
+        for (const disabled of [false, true]) {
+            window.htmx.ajax.mockClear();
+            void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Why.", back});
+            const root = one(9, {wish: "order:a"});
+            root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+            answers = {};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            answers = {9: compare(disabled)};
+
+            document.getElementById("set-episode-order-modal").remove();
+            await settle();
+            document.getElementById("task-log-modal-anchor").dispatchEvent(new Event("htmx:afterSettle", {bubbles: true}));
+
+            expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", back, {target: "#task-log-modal-anchor", swap: "innerHTML"});
+            expect(document.activeElement).toBe(disabled ? document.querySelector("#episode-compare-modal [role='dialog']") : document.querySelector("[data-set-order-connection='plex-1']"));
+        }
+    });
+
+    it("draws Compare Episodes once when Back draws it, and not when another dialog takes the place", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        const back = "/partials/title/9/episode-compare?service=tmdb&order=aired";
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", back});
+        const root = one(9, {wish: "order:a"});
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+        answers = {};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        window.htmx.ajax.mockClear();
+        answers = {9: `<div id="episode-compare-modal"></div>`};
+
+        actions["set-episode-order.to-compare"](root.querySelector("[data-set-order-to-compare]"));
+        await settle();
+        expect(window.htmx.ajax.mock.calls.filter(([method]) => method === "GET")).toHaveLength(1);
+
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", back});
+        const again = one(9, {wish: "order:a"});
+        again.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+        answers = {};
+        actions["set-episode-order.opened"](again);
+        await settle();
+        window.htmx.ajax.mockClear();
+        document.getElementById("task-log-modal-anchor").innerHTML = `<div id="help-modal"></div>`;
+        await settle();
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
+    });
+
+    it("closes without Compare Episodes when nothing opened it from there", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a"});
+        const root = one(9, {wish: "order:a"});
+        answers = {};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        window.htmx.ajax.mockClear();
+
+        document.getElementById("set-episode-order-modal").remove();
+        await settle();
+
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
+    });
+
     it("opens with no filter, reason, or Back when nothing else opened it", async () => {
         const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
         void openEpisodeOrder({titles: [9], wish: "order:a"});
