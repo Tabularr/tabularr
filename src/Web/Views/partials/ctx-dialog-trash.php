@@ -13,7 +13,6 @@ use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
-use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ValueTitle;
