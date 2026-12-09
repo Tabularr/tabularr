@@ -877,30 +877,6 @@ function showFirstShownWrong(part) {
 }
 
 /**
- * Chooses the order that fixes the files the server shows as the wrong episode, as the New Order
- * menu would, so the list shows what that order does before a person presses Set Order.
- *
- * @param {HTMLElement} button
- */
-function chooseOrder(button) {
-    const root = dialog();
-    const part = button.closest("[data-set-order-series]");
-    const wish = String(button.dataset.setOrderChoose ?? "");
-    if (!root || !(part instanceof HTMLElement) || wish === "") {
-        return;
-    }
-    const host = part.querySelector(".so-new");
-    const combo = host instanceof HTMLElement ? getComboboxFromElement(host) : null;
-    if (host instanceof HTMLElement && combo && combo.getOptions().some((option) => option.value === wish)) {
-        combo.setValue(wish, true);
-        rowWish(host);
-        return;
-    }
-    const uncover = coverWhileReading(part);
-    void readOne(root, part, wish).finally(uncover);
-}
-
-/**
  * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
  * opened, and the Compare Episodes its Back goes back to.
  *
@@ -1012,13 +988,25 @@ export function followRun(jobId, title, wish, then, connection = "") {
     });
 }
 
-/** Shows the episodes of one filter. @param {HTMLElement} button */
+/**
+ * Shows the episodes of one filter, and what belongs to that filter alone, such as the step in the
+ * server under the list in the Shown as Wrong view.
+ *
+ * @param {HTMLElement} button
+ */
 function filterEpisodes(button) {
-    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix", shown: "setOrderShown"}[String(button.dataset.setOrderFilter)] ?? "";
+    const filter = String(button.dataset.setOrderFilter);
+    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix", shown: "setOrderShown"}[filter] ?? "";
     press(button);
-    for (const row of button.closest("[data-set-order-series]")?.querySelectorAll("tr[data-set-order-change]") ?? []) {
+    const series = button.closest("[data-set-order-series]");
+    for (const row of series?.querySelectorAll("tr[data-set-order-change]") ?? []) {
         if (row instanceof HTMLElement) {
             row.hidden = flag !== "" && row.dataset[flag] !== "1";
+        }
+    }
+    for (const part of series?.querySelectorAll("[data-set-order-in-filter]") ?? []) {
+        if (part instanceof HTMLElement) {
+            part.hidden = part.dataset.setOrderInFilter !== filter;
         }
     }
 }
@@ -1592,7 +1580,6 @@ registerActions({
     "set-episode-order.new-orders": (button) => void lookForNewOrders(button),
     "set-episode-order.fetch-orders": (button) => void fetchOtherOrders(button),
     "set-episode-order.episodes": filterEpisodes,
-    "set-episode-order.choose-order": chooseOrder,
     "set-episode-order.library": showLibrary,
     "set-episode-order.open-series": openSeries,
     "set-episode-order.back": back,

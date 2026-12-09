@@ -226,7 +226,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                                 <button type="button" class="btn btn--sm btn--primary" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($panel->wish) ?>"<?= $panel->connection !== '' ? ' data-set-order-connection="' . ViewEscape::escape($panel->connection) . '"' : '' ?>><?= ViewEscape::escape($panel->setLabel()) ?></button>
                             <?php elseif ($panel->action === EpisodeOrderWayAction::WritePlexmatch): ?>
                                 <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
-                                        hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?> data-tooltip="Starts Write .plexmatch Files on this series"><?= $spinner ?> Write Files</button>
+                                        hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?> data-tooltip="Starts Write .plexmatch Files on this series"><?= $spinner ?> Write .plexmatch Files</button>
                             <?php elseif ($panel->action === EpisodeOrderWayAction::Rename): ?>
                                 <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
                                         hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?>

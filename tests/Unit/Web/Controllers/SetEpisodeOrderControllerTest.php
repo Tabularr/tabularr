@@ -186,9 +186,16 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $html = $this->dialog(['titles' => '1']);
 
-        self::assertStringContainsString('<span class="option-name">Allow Setting Episode Orders</span> is off in Tabularr&#039;s <span class="option-name">Plex</span> connection. Turn&nbsp;it&nbsp;on under Plex Permissions in ' . SettingsPath::Connections->value . '.', $html);
+        self::assertStringContainsString('<span class="option-name">Allow Setting Episode Orders</span> is off in Tabularr&#039;s <span class="option-name">Plex</span> connection.', $html);
+        self::assertStringContainsString('data-tooltip="Opens Plex in ' . SettingsPath::Connections->value . ', where Allow Setting Episode Orders is under Plex Permissions."', $html, 'Where to turn it on is the button\'s tooltip.');
         self::assertStringNotContainsString('data-set-order-allowed', $html);
         self::assertStringNotContainsString('set-episode-order-preserve', $html);
+        self::assertLessThan(strpos($html, 'data-set-order-waiting'), strpos($html, 'is off in Tabularr'), 'For one series the refusal stands in the strip over the list while the series reads.');
+        self::assertStringContainsString('<div class="so-plan__row">', $html);
+
+        $series = $this->series(['wish' => 'order:tvdbDvd']);
+        self::assertStringContainsString('<div class="so-plan__row"><div class="callout callout--warning callout--sm">', $series, 'The series drawn keeps the refusal in its strip.');
+        self::assertGreaterThan(strpos($series, 'so-plan__new'), strpos($series, 'is off in Tabularr'));
     }
 
     public function testWithoutWritingTheBoxStillSavesAndSaysWhereThePermissionIs(): void
@@ -299,7 +306,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('data-set-order-now>', $html);
         self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
         self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
-        self::assertStringContainsString('data-set-order-choose="' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '">Set in Plex…</button>', $html, 'What fixes the files comes from the Episode Matching row of the series.');
+        self::assertStringContainsString('&quot;value&quot;:&quot;' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '&quot;', $html);
+        self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
     }
 
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
@@ -362,7 +370,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->orders->items = ['900' => '1', '901' => '2'];
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertStringContainsString('both of its libraries', $html);
+        self::assertStringContainsString('Set Order changes the order in both libraries,', strip_tags($html));
         self::assertStringContainsString('title="Library 1, Library 2" data-title-value>Library 1, Library 2</span>', $html);
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
@@ -523,7 +531,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $open();
 
         self::assertSame([], $this->fetched, 'Opening the dialog fetches nothing.');
-        self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet, so it cannot list the episodes Jellyfin shows in this order.', $html);
+        self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet.', $html);
         self::assertStringNotContainsString('Tabularr cannot tell which episodes', $html, 'The sentence stands in place of the problem, which says the same.');
         self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
 

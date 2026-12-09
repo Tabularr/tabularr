@@ -150,6 +150,8 @@ final class SetEpisodeOrderController
             'now'           => time(),
             'fix'           => $row ? null : $this->fix($preview, $key, $dates),
             'fetchOrders'   => !$row && $this->ordersUnfetched($preview),
+            // One series' strip holds the Media Server menu, which lists the servers that hold the series.
+            'connections'   => $row ? [] : $this->preview->connections([$preview->titleId]),
         ]));
     }
 
@@ -199,7 +201,7 @@ final class SetEpisodeOrderController
         $found = $wrong === 0 ? null : $this->review->rowFor($preview->titleId)->log($this->resultHandler, __METHOD__);
         $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
 
-        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $wrong, $dates);
+        return $row === null ? null : EpisodeOrderFix::of($row, $connection, $dates);
     }
 
     /**
