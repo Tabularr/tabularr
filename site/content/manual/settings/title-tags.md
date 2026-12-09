@@ -56,9 +56,9 @@ Below the cards, the left column narrows the list. It holds:
 - one entry for each connection
 - one entry for each group
 
-The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column, from every list of tags, *Local only* and *Archived* included. Dragging a checked tag moves every checked tag with it.
 
-A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link.
+A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link. In *Imported* and *All*, dragging the chip of the tag here onto a group in the left column moves that tag, and the tags of the other checked rows when its row is checked. A connection tag that is not linked to a tag here has no chip to drag.
 
 In a window narrower than 960 pixels, a button showing the open view replaces the left column and lists every view with its count. Use *Set Group* to move a tag to a group there. Where there is no room for a group's name, its first letters show beside its color, and hovering, focusing, or tapping them shows the name. A tag with five or more links shows three, and clicking the number of the rest opens them.
 
@@ -101,7 +101,7 @@ A link at the bottom opens the tag's titles in the {page:MediaTable}. *Archive* 
 
 ## Groups
 
-A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *Color*, and *Icon*.
+A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *Color*, and *Icon*. *Preview* shows the group as the left column will show it, with its number of tags, and the chip of a tag that follows the group's color and icon. It changes as you type the name and pick the color and the icon. When *New Group…* in a tag's *Group* list opened the dialog, the chip carries that tag's name.
 
 *New tags join automatically* has the filters that decide which tags join. They are checked once, when a sync creates a tag, so a tag you move out by hand stays out. The first group in order with a matching filter gets the tag, and a group with no filter gets none.
 
