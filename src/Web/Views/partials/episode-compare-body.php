@@ -3,14 +3,12 @@
 declare(strict_types=1);
 
 use App\Core\Logging\LogText;
-use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
-use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -24,8 +22,8 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The side by side list: the order, the filter by how a file fits, and every file with its episode
  * there. A file has a list of what it may be, Tabularr's own combo box, which `app/episode-compare`
- * fills with the order's episodes from `#eo-free` when it is opened, because every list would hold
- * the same hundreds. The list of a sure
+ * fills with the order's episodes from `#eo-free` when it is first pressed or reached by the
+ * keyboard, because every list would hold the same hundreds. The list of a sure
  * match waits in a template until Change is chosen. A file a person answered has a list for each
  * further episode it holds, and Add an Episode gives it one more, so a file that holds two episodes
  * is answered with both. Each list sends the file's whole answer. A file's name and its proofs
@@ -79,22 +77,27 @@ $orderCombo = [
 $query = http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986);
 $vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value']]) ?? '{}';
 $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId]) ?? '{}';
-// A file's list of episodes, which posts its choice with the file's other lists and gains the
-// order's episodes when it is opened.
-$episodeList = static fn(array $options, string $value, string $label, int $entryId): string => ComboField::html(
-    array_map(Cast::toStringKeyedArray(...), array_values($options)),
-    $value,
-    ['name' => 'provider_ids[]', 'className' => 'combobox--sm', 'ariaLabel' => $label, 'searchable' => true, 'searchAbove' => 10, 'searchPlaceholder' => 'Search episodes'],
-    [
-        'class'      => 'eo-choice',
-        'hx-post'    => '/ui/title/' . $titleId . '/episode-match',
-        'hx-trigger' => 'change',
-        'hx-include' => 'closest .eo-answer',
-        'hx-target'  => '#episode-compare-body',
-        'hx-swap'    => 'innerHTML',
-        'hx-vals'    => $entryVals($entryId),
-    ],
-);
+/**
+ * A file's list of what it may be, as Tabularr's combo box: it posts its episode as one of the
+ * file's `provider_ids[]`, with the file's other lists, and searches the order's episodes once
+ * they are filled in.
+ *
+ * @param list<array{value: string, label: string}> $options
+ * @return array<string, mixed>
+ */
+$choice = static fn(string $ariaLabel, array $options, string $value): array => [
+    'name'        => 'provider_ids[]',
+    'value'       => $value,
+    'className'   => 'combobox--sm',
+    'ariaLabel'   => $ariaLabel,
+    'searchable'  => true,
+    'searchAbove' => 10,
+    'options'     => $options,
+];
+$freeEpisodes = [
+    ...$compared['free'],
+    ...array_map(static fn(array $option): array => [...$option, 'group' => 'Held by Another File'], $compared['held']),
+];
 ?>
 <div class="list-toolbar eo-toolbar">
     <div id="eo-order-pick" class="eo-order-pick" data-combo="<?= ViewEscape::jsonAttribute($orderCombo) ?>"
@@ -133,15 +136,18 @@ $episodeList = static fn(array $options, string $value, string $label, int $entr
                     <template>
                 <?php endif; ?>
                     <div class="eo-answer">
-                        <?php $own = array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . LogText::name($row->orderName)) : $option['label']], $row->options); ?>
-                        <?= $episodeList($own, in_array($row->chosen, array_column($row->options, 'value'), true) ? $row->chosen : ($row->options[0]['value'] ?? ''), 'What ' . $row->number . ' is', $row->entryId) ?>
+                        <?php $firstOptions = array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . LogText::name($row->orderName)) : $option['label']], $row->options); ?>
+                        <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute($choice('What ' . $row->number . ' is', $firstOptions, $row->chosen)) ?>"
+                             hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>"></div>
                         <?php foreach ($row->further as $index => $option): ?>
-                            <?= $episodeList([['value' => '', 'label' => 'Remove This Episode'], ['value' => $option['value'], 'label' => $option['label']]], $option['value'], 'Episode ' . ($index + 2) . ' of ' . $row->number, $row->entryId) ?>
+                            <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute($choice('Episode ' . ($index + 2) . ' of ' . $row->number, [['value' => '', 'label' => 'Remove This Episode'], ['value' => $option['value'], 'label' => $option['label']]], $option['value'])) ?>"
+                                 hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>"></div>
                         <?php endforeach; ?>
                         <?php if ($row->canAdd()): ?>
                             <button type="button" class="btn btn--link eo-add" data-action="episode-compare.add" aria-label="<?= ViewEscape::escape('Add an episode that ' . $row->number . ' holds too') ?>">Add an Episode</button>
                             <template>
-                                <?= $episodeList([['value' => '', 'label' => 'Choose an Episode']], '', 'Episode ' . (count($row->further) + 2) . ' of ' . $row->number, $row->entryId) ?>
+                                <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute($choice('Episode ' . (count($row->further) + 2) . ' of ' . $row->number, [['value' => '', 'label' => 'Choose an Episode']], '')) ?>"
+                                     hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>"></div>
                             </template>
                         <?php endif; ?>
                     </div>
@@ -157,10 +163,7 @@ $episodeList = static fn(array $options, string $value, string $label, int $entr
     </tbody>
 </table>
 </div>
-<div id="eo-free" hidden data-eo-free="<?= ViewEscape::jsonAttribute([
-    ...array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['label']], $compared['free']),
-    ...array_map(static fn(array $option): array => ['value' => $option['value'], 'label' => $option['label'], 'group' => 'Held by Another File'], $compared['held']),
-]) ?>"></div>
+<div id="eo-free" hidden data-episodes="<?= ViewEscape::jsonAttribute($freeEpisodes) ?>"></div>
 <p class="eo-hint">
     An episode you choose here is yours and stands until you clear it. A file that held it is matched again.
     When a file holds more than one episode, choose its first episode in its list, and then press <?= OptionName::html('Add an Episode') ?> for each of the others.

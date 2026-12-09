@@ -14,7 +14,6 @@ use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
-use Tests\Support\Web\ComboHosts;
 
 /** The rows of Compare Episodes: which columns they have and what marks a file's list. */
 final class EpisodeCompareBodyViewTest extends TestCase
@@ -91,20 +90,17 @@ final class EpisodeCompareBodyViewTest extends TestCase
         );
         $html = $this->render([$two]);
 
-        preg_match_all('~<div class="eo-choice" hx-post="/ui/title/1/episode-match" hx-trigger="change" hx-include="closest \.eo-answer"[^>]*hx-vals="([^"]*)"~', $html, $lists);
+        preg_match_all('~<div class="eo-choice" data-combo="[^"]*"\s+hx-post="/ui/title/1/episode-match" hx-trigger="change" hx-include="closest \.eo-answer" hx-target="\#episode-compare-body" hx-swap="innerHTML" hx-vals="([^"]*)"></div>~', $html, $lists);
         self::assertCount(3, $lists[1], 'The first list, the second episode\'s, and the one Add an Episode puts in place.');
         self::assertSame([7, 7, 7], array_map(static fn(string $vals): mixed => Json::decodeArrayOrEmpty(html_entity_decode($vals))['entry_id'] ?? null, $lists[1]));
-        $choices = self::choices($html);
-        self::assertCount(3, $choices, "Each list is Tabularr's combo box, which posts the file's answer.");
-        self::assertSame(['41', 'S01E01 Pilot'], [$choices[0]['value'] ?? null, ComboHosts::pickedLabel($choices[0])]);
-        self::assertSame(['' => 'Remove This Episode', '42' => 'Not in This Order'], ComboHosts::labels($choices[1]));
-        self::assertSame('42', $choices[1]['value'] ?? null);
-        self::assertSame(['' => 'Choose an Episode'], ComboHosts::labels($choices[2]));
-        self::assertTrue($choices[0]['searchable'] ?? false, 'A list that gains the order\'s episodes gets the search box.');
-        self::assertStringNotContainsString('<select', $html);
-        self::assertStringNotContainsString('<option', $html);
+        $choices = $this->choices($html);
+        self::assertSame(['provider_ids[]', 'provider_ids[]', 'provider_ids[]'], array_column($choices, 'name'), 'Each list posts its episode as one of the file\'s provider_ids[].');
+        self::assertSame(['What S01E01 is', 'Episode 2 of S01E01', 'Episode 3 of S01E01'], array_column($choices, 'ariaLabel'));
+        self::assertSame(['41', '42', ''], array_column($choices, 'value'));
+        self::assertSame([['auto', 'Automatic'], ['none', 'No Episode'], ['41', 'S01E01 Pilot']], array_map(static fn(array $option): array => [$option['value'], $option['label']], $choices[0]['options']));
+        self::assertSame([['', 'Remove This Episode'], ['42', 'Not in This Order']], array_map(static fn(array $option): array => [$option['value'], $option['label']], $choices[1]['options']));
+        self::assertSame([['', 'Choose an Episode']], array_map(static fn(array $option): array => [$option['value'], $option['label']], $choices[2]['options']));
         self::assertSame(1, substr_count($html, 'data-action="episode-compare.add"'));
-        self::assertSame('Episode 3 of S01E01', $choices[2]['ariaLabel'] ?? null);
 
         foreach ([$this->row(EpisodeMatchState::Review, EpisodeOrderFit::Review), new EpisodeCompareRow(7, 'S01E01', 'Pilot', '', '', '', '', EpisodeMatchState::Person, [], EpisodeOrderFit::Missing, [], 'none')] as $row) {
             self::assertSame(0, substr_count($this->render([$row]), 'data-action="episode-compare.add"'));
@@ -156,18 +152,55 @@ final class EpisodeCompareBodyViewTest extends TestCase
     {
         $html = $this->render([new EpisodeCompareRow(1, 'S01E02', 'פרק שני 4K', '', '#2', 'סרטים בעברית 4K', '', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic'], ['value' => 'none', 'label' => 'No Episode']], 'auto')]);
 
-        self::assertSame('Automatic: #2 ' . "\u{2068}סרטים בעברית 4K\u{2069}", ComboHosts::pickedLabel(self::choices($html)[0] ?? []));
+        self::assertSame('Automatic: #2 ' . "\u{2068}סרטים בעברית 4K\u{2069}", $this->choices($html)[0]['options'][0]['label']);
         self::assertStringContainsString(' title="S01E02 ' . "\u{2068}פרק שני 4K\u{2069}" . '"', $html);
     }
 
     /**
-     * The files' lists of episodes, each a combo box that posts `provider_ids[]`.
-     *
-     * @return list<array<string, mixed>>
+     * No list in Compare Episodes is one the browser draws: a file's lists are Tabularr's combo box,
+     * which the order's episodes fill when one is opened, those another file holds under their own
+     * heading.
      */
-    private static function choices(string $html): array
+    public function testAFilesListsAreTabularrsComboBoxAndTheEpisodesWaitForTheFirstOneOpened(): void
     {
-        return array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => ($host['name'] ?? null) === 'provider_ids[]'));
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
+            'titleId'  => 1,
+            'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => [], 'rows' => [$this->row(EpisodeMatchState::Review, EpisodeOrderFit::Review)], 'free' => [['value' => '43', 'label' => 'S01E03 Landfall']], 'held' => [['value' => '41', 'label' => 'S01E01 Pilot (S01E01)']], 'answered' => false, 'usedInTabularr' => false, 'servers' => [], 'usedBy' => []],
+        ]);
+
+        self::assertStringNotContainsString('<select', $html);
+        self::assertStringNotContainsString('<option', $html);
+        self::assertSame(['combobox--sm'], array_column($this->choices($html), 'className'));
+        self::assertTrue($this->choices($html)[0]['searchable'], 'A list of the order\'s hundreds of episodes has a search box.');
+        self::assertMatchesRegularExpression('~<div id="eo-free" hidden data-episodes="([^"]*)"></div>~', $html);
+        preg_match('~<div id="eo-free" hidden data-episodes="([^"]*)"></div>~', $html, $free);
+        self::assertSame(
+            [['value' => '43', 'label' => 'S01E03 Landfall'], ['value' => '41', 'label' => 'S01E01 Pilot (S01E01)', 'group' => 'Held by Another File']],
+            Json::decodeArrayOrEmpty(html_entity_decode($free[1] ?? '[]', ENT_QUOTES)),
+        );
+    }
+
+    /**
+     * The configuration of each of a file's combo boxes, in the order the page draws them.
+     *
+     * @return list<array{name: string, value: string, ariaLabel: string, className: string, searchable: bool, options: list<array{value: string, label: string}>}>
+     */
+    private function choices(string $html): array
+    {
+        preg_match_all('~<div class="eo-choice" data-combo="([^"]*)"~', $html, $matches);
+        $choices = [];
+        foreach ($matches[1] as $attribute) {
+            $config = Json::decodeArrayOrEmpty(html_entity_decode($attribute, ENT_QUOTES));
+            $text = static fn(array $from, string $key): string => is_string($from[$key] ?? null) ? $from[$key] : '';
+            $options = [];
+            foreach (is_array($config['options'] ?? null) ? $config['options'] : [] as $option) {
+                $option = is_array($option) ? $option : [];
+                $options[] = ['value' => $text($option, 'value'), 'label' => $text($option, 'label')];
+            }
+            $choices[] = ['name' => $text($config, 'name'), 'value' => $text($config, 'value'), 'ariaLabel' => $text($config, 'ariaLabel'), 'className' => $text($config, 'className'), 'searchable' => ($config['searchable'] ?? false) === true, 'options' => $options];
+        }
+
+        return $choices;
     }
 
     /** @return list<string> */

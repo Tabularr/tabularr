@@ -433,6 +433,11 @@ or none. "A connection that is off" below has the rule.
 Any merge of a title that owes one merges it as the repayment does, so a scan or a sync that reaches
 the title first gives the same values as the repayment, which then changes nothing.
 
+A saved change of `episode_guard.specials` owes the same plain merge of each series that holds a
+special a media server shows, because the wrong episode guard judges a series inside its merge, and
+`RebuildTitleMetadataTaskLauncher::launchForSpecialsJudgedAgain()` queues the run of the owed
+titles, so the specials are marked or cleared without waiting for a scan.
+
 A file read first, and one that only says more, owes one too, with `data_went` 0 in the owed row while it
 takes no other file's place. A plain merge settles that row, so a stored value no source gives any more stays, as after any
 other read.

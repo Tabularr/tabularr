@@ -235,6 +235,25 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A special a media server shows wrong keeps its series under Matched, because Tabularr counts
+     * no special in an episode order and no order fixes it, so the file is listed under Wrong
+     * Episodes rather than Order Pending. A regular episode shown wrong still moves its series.
+     */
+    public function testASpecialShownWrongKeepsItsSeriesMatched(): void
+    {
+        $now = self::NOW;
+        $this->series(1, fits: 1);
+        $this->jellyfin(1, wrong: true);
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (9001, 1, 0, '{$now}', '{$now}')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 9001 WHERE id = 1101');
+        $this->series(2, fits: 1);
+        $this->jellyfin(2, wrong: true);
+
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Fits));
+        self::assertSame([2], $this->titles(EpisodeOrderGroup::Switch));
+    }
+
+    /**
      * A series with TVDB's episodes and none of TMDB's gets its card on TVDB's orders, and Missing a
      * Match, Not Fetched, and No Episodes ask about every provider: a series waits for TVDB's fetch,
      * TVDB lists no episodes of it, a person marked it as not on TVDB, or neither provider matched it.

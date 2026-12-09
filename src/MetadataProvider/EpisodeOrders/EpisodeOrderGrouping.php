@@ -44,7 +44,7 @@ final class EpisodeOrderGrouping
      * A series is Matched when the stored order of the row Tabularr numbers it by, which
      * {@see MetadataProviderNumberingRow} names, has every file at its episode number and no media
      * server whose rows Tabularr judges shows a file wrong, which leaves out a file a person hid
-     * from Media Server Matching. Order Found holds a series that is not Matched but that an order
+     * from Media Server Matching and a special, because no order fixes a special. Order Found holds a series that is not Matched but that an order
      * of either provider fits, the stored order of either row or any other order the provider
      * offers, because that order is not yet the one Tabularr numbers by or not yet the one each
      * media server shows. No Match holds the rest.
@@ -66,8 +66,11 @@ final class EpisodeOrderGrouping
         $waits = static fn(string $row, string $choice): string => '(' . $row . '.id IS NOT NULL AND ' . $row . '.episodes_fetched_at IS NULL AND ' . $choice . '.not_on_provider_at IS NULL)';
         $byTvdb = MetadataProviderNumberingRow::byTvdbSql('p', 'v');
         $numbered = 'CASE WHEN ' . $byTvdb . ' THEN v.episodes_fit ELSE p.episodes_fit END = 1';
+        // A special a server shows wrong keeps its series Matched, because no episode order counts a
+        // special, so no order fixes it, and it is listed under Wrong Episodes.
         $shownWrong = 'EXISTS (SELECT 1 FROM media_entries wme CROSS JOIN mediaserver_entries wse ON wse.media_entry_id = wme.id AND wse.shown_episode IS NOT NULL AND wse.shown_episode_hidden_at IS NULL
                                  JOIN connections c ON c.id = wse.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
+                                 JOIN media_volumes wmv ON wmv.id = wme.media_volume_id AND wmv.number IS NOT 0
                                 WHERE wme.media_title_id = mt.id)';
         $fits = 'o.media_title_id = mt.id AND ((o.service = :tmdb AND p.id IS NOT NULL) OR (o.service = :tvdb AND v.id IS NOT NULL))
                  AND o.at_number > 0 AND o.at_another = 0 AND o.needs_review = 0 AND o.without_match = 0';

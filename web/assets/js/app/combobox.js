@@ -1794,6 +1794,13 @@ export function createComboBox(config) {
         // Focus does not open the menu, because it races the click event when moving
         // between comboboxes: focus opens and the click then toggles it closed. A click,
         // the toggle button and ArrowDown open it.
+        // A field that only shows its choice puts its caret at the start, because a browser can
+        // put it at the end, which scrolls a long choice sideways and leaves it scrolled after
+        // the focus leaves.
+        if (input.readOnly) {
+            input.setSelectionRange(0, 0);
+            input.scrollLeft = 0;
+        }
     }
 
     function onInputClick() {
@@ -1801,6 +1808,8 @@ export function createComboBox(config) {
     }
 
     function onWrapperFocusout(/** @type {FocusEvent} */ event) {
+        // A long choice the focus scrolled sideways shows its start again.
+        input.scrollLeft = 0;
         const relatedTarget = event.relatedTarget;
         if (relatedTarget instanceof Node && wrapper.contains(relatedTarget)) {
             return;

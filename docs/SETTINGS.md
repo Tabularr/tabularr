@@ -308,8 +308,10 @@ of the step leaves its value as it is. Accepting task results
 by default, `tasks.default_auto_accept`, stays on the Tasks page only, because it is how a task
 behaves rather than a feature. A feature's first setting is its switch and the settings after it
 dim while it is off, except that `Feature::switches()` gives both guard settings, which each turn
-one kind of wrong episode on and off, so the guard has no other setting and neither switch dims
-the other. The
+one kind of wrong episode on and off, so the feature has no other setting and neither switch dims
+the other. Specials Shown as Another Episode, `episode_guard.specials`, sits beside them on the
+Metadata page but is no setting of the feature, because it changes which files the guard judges
+rather than turning a kind on or off, so Setup leaves it out. The
 step and the feature's Settings page show the same setting by the same name, and the label,
 the description, and the control come from the feature's `FeatureSetting`, so both say the
 same thing. The Settings view keeps its `<strong>` label literal, because the settings search

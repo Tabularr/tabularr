@@ -270,6 +270,7 @@ enum SettingsPage: string
                 'metadata.required_series_providers',
                 'episode_guard.another_episode',
                 'episode_guard.not_matched',
+                'episode_guard.specials',
                 'plex_provider.host',
             ],
         };

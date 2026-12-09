@@ -87,10 +87,12 @@
     max-width: none;
 }
 
+/* A file's list is 420px wide, the most the browser's own list grew to, so its Automatic choice
+   shows the episode's whole name, and it narrows with a narrow column. */
 .eo-choice {
-    width: auto;
+    width: 420px;
     min-width: 320px;
-    max-width: 420px;
+    max-width: 100%;
 }
 
 /* A file's lists, one for each episode it holds, above Add an Episode. */

@@ -181,9 +181,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
         ],
         'partials/episode-compare-body.php' => [
-            // The order, each of a file's lists, which one builder draws, and Clear My Choices draw the list
-            // again under the dialog's head.
+            // The order, each of a file's lists, and Clear My Choices draw the list again under the dialog's head.
             ['id=eo-order-pick', 'innerHTML'],
+            ['hx-target=#episode-compare-body', 'innerHTML'],
+            ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
         ],

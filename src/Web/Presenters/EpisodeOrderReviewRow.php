@@ -566,7 +566,9 @@ final readonly class EpisodeOrderReviewRow
      * with. A server whose only wrong files are specials says how many, which opens nothing, because no
      * order fixes a special. A server that shows every file right says All right, and one Tabularr
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
-     * stands apart from its word and no value wraps inside itself.
+     * stands apart from its word and no value wraps inside itself, except that the specials' value
+     * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise
+     * break inside a word.
      *
      * @return array{values: list<string>, connection: string, type: string, wrong: bool}
      */
@@ -577,8 +579,12 @@ final readonly class EpisodeOrderReviewRow
         if ($shows === null) {
             return $plain(self::NOT_READ);
         }
+        if ($shows->wrongSpecialsAlone()) {
+            // The column is narrow, so "wrong" goes to a line of its own rather than break a word.
+            return ['values' => [CountFormatter::format($shows->specials) . self::NBSP . CountFormatter::noun($shows->specials, 'special', 'specials') . ' wrong'], 'connection' => '', 'type' => '', 'wrong' => false];
+        }
         if ($shows->wrong() === 0) {
-            return $plain($shows->wrongSpecialsAlone() ? CountFormatter::withNoun($shows->specials, 'special', 'specials') . ' wrong' : self::ALL_RIGHT);
+            return $plain(self::ALL_RIGHT);
         }
         $values = array_values(array_filter([
             $shows->another > 0 ? CountFormatter::format($shows->another) . self::NBSP . 'wrong' : '',
