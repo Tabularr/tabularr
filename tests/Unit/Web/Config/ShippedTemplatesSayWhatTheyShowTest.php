@@ -6,11 +6,11 @@ namespace Tests\Unit\Web\Config;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\TitleCase;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
-use App\MediaServer\MediaServerService;
-use App\MediaServer\Support\MediaServerColumnGroups;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
