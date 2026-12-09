@@ -1,6 +1,6 @@
 /**
  * Tests for row-status.js on the canvas grid, where a row is the grid's row store rather than
- * a `<tr>`: the lane state each event writes there, the task label, the task log a chip opens,
+ * a `<tr>`: the lane state each event writes there, the task label, the card a chip opens,
  * the state a new grid takes back, and the rows a launch queues.
  *
  * Mirrors: web/assets/js/app/row-status.js
@@ -29,6 +29,7 @@ const {
     laneRowsForJob,
     laneStateByFileId,
     laneTooltipText,
+    openRowTaskCard,
     pendingJobStatusMap,
     queueAffectedRowsForTask,
     transferRowLane,
@@ -55,6 +56,7 @@ function fakeGrid(rows) {
         },
         indexOfId: (/** @type {number | string} */ id) => held.findIndex((row) => String(row.id) === String(id)),
         rowAt: (/** @type {number} */ index) => held[index] ?? null,
+        cellRect: () => new DOMRect(10, 20, 62, 36),
         *heldRows() {
             yield* held;
         },
@@ -113,7 +115,7 @@ describe("a grid row's lane", () => {
         grid = fakeGrid([{id: 7, attrs: {missing: true}}]);
         const row = /** @type {any} */ (laneRowForFile(7));
         applyRowStatus(row, "41", "failed", {label: "Edit Tracks"});
-        expect(laneTooltipText(row)).toBe("Edit Tracks failed on this file. Select to open the task log.\nMissing from disk. The file is not at its path.");
+        expect(laneTooltipText(row)).toBe("Edit Tracks failed on this file. Select to see what the task did.\nMissing from disk. The file is not at its path.");
     });
 
     it("names an awaiting scan placeholder in the hover text", () => {
@@ -131,7 +133,7 @@ describe("a grid row's lane", () => {
 });
 
 describe("a new grid", () => {
-    it("takes back the task state its files had and opens a task log from a chip", () => {
+    it("takes back the task state its files had and opens the card of what the task did from a chip, not the task log", () => {
         grid = fakeGrid([{id: 5}]);
         applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated", {label: "Fix Subtitles"});
 
@@ -144,15 +146,45 @@ describe("a new grid", () => {
 
         let prevented = 0;
         const click = (/** @type {string} */ part) => grid.handlers.get("click")?.forEach((handler) => handler({
-            part, row: grid.rowAt(0), preventDefault: () => {
+            part, row: grid.rowAt(0), index: 0, preventDefault: () => {
                 prevented += 1;
             },
         }));
         click("checkbox");
         expect(ajax).not.toHaveBeenCalled();
         click("lane");
-        expect(prevented).toBe(1);
-        expect(ajax).toHaveBeenCalledWith("GET", expect.stringContaining("12"), expect.objectContaining({target: "#task-log-modal-anchor"}));
+        expect(prevented).toBeGreaterThan(0);
+        expect(ajax).not.toHaveBeenCalledWith("GET", expect.anything(), expect.objectContaining({target: "#task-log-modal-anchor"}));
+        const card = document.querySelector("[data-task-file-card]");
+        expect(card).not.toBeNull();
+        expect(ajax).toHaveBeenLastCalledWith("GET", "/partials/task-file-card/12?media_file_id=5&lane=updated", {target: card, swap: "innerHTML"});
+        expect(card?.classList.contains("popover--fixed")).toBe(true);
+    });
+
+    it("opens the task log from the card's Open the Task Log, and closes the card", () => {
+        grid = fakeGrid([{id: 5}]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "failed", {label: "Edit Tracks"});
+        const ajax = vi.fn();
+        vi.stubGlobal("htmx", {ajax});
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
+        const card = /** @type {HTMLElement} */ (document.querySelector("[data-task-file-card]"));
+        expect(ajax).toHaveBeenLastCalledWith("GET", "/partials/task-file-card/12?media_file_id=5&lane=failed", expect.anything());
+        card.innerHTML = "<div class=\"task-file-card\"><button type=\"button\" data-task-file-card-log>Open the Task Log</button></div>";
+        /** @type {HTMLElement} */ (card.querySelector("[data-task-file-card-log]")).click();
+        expect(document.querySelector("[data-task-file-card]")).toBeNull();
+        expect(ajax).toHaveBeenLastCalledWith("GET", "/partials/task-log/12?media_file_id=5", expect.objectContaining({target: "#task-log-modal-anchor"}));
+    });
+
+    it("keeps one card open at a time", () => {
+        grid = fakeGrid([{id: 5}, {id: 6}]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated");
+        applyRowStatus(/** @type {any} */ (laneRowForFile(6)), "12", "blocked");
+        vi.stubGlobal("htmx", {ajax: vi.fn()});
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(6)), new DOMRect(10, 56, 62, 36));
+        const cards = document.querySelectorAll("[data-task-file-card]");
+        expect(cards).toHaveLength(1);
+        expect(/** @type {HTMLElement} */ (cards[0]).dataset.taskFileCard).toBe("6");
     });
 
     it("gives a replacement file the lane of the file it replaced", () => {

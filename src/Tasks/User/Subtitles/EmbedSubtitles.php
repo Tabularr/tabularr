@@ -94,7 +94,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
     triggerable        : Triggerable::Yes,
     description        : 'Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.',
     changeVerb         : 'embedded',
-    icon               : 'fa-closed-captioning',
+    icon               : 'fa-right-to-bracket',
     category           : 'subtitles',
     defaults           : [
         'languages'               => self::DEFAULT_LANGUAGES,

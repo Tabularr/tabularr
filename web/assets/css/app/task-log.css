@@ -25,3 +25,131 @@
     min-height: 0;
     margin: 0 var(--space-9) var(--space-9);
 }
+
+/* The card a click on a file's status chip opens in the media table, which says what a run did
+   to the file and links to the task log, so it lives in this stylesheet the media page loads
+   already. app/row-status puts it in a fixed popover at the chip, and the server's partial
+   task-file-card.php fills it. Its lane chip repeats the row's in the same lane colors, and like
+   the Posters view's chip it takes its fill only from its state. */
+.task-outcome {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 340px;
+    max-width: calc(100vw - 2 * var(--space-6));
+    font-size: var(--text-sm);
+    color: var(--text);
+}
+
+.task-outcome p {
+    margin: 0;
+}
+
+.task-outcome__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.task-outcome__lane {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-caption);
+}
+
+.task-outcome__lane[data-lane-state="queued"] {
+    background: var(--lane-queued-fill);
+    color: var(--lane-queued-ink);
+}
+
+.task-outcome__lane[data-lane-state="running"] {
+    background: var(--lane-running-fill);
+    color: var(--lane-running-ink);
+}
+
+.task-outcome__lane[data-lane-state="updated"] {
+    background: var(--lane-updated-fill);
+    color: var(--lane-updated-ink);
+}
+
+.task-outcome__lane[data-lane-state="unchanged"] {
+    background: var(--lane-unchanged-fill);
+    color: var(--lane-unchanged-ink);
+}
+
+.task-outcome__lane[data-lane-state="blocked"] {
+    background: var(--lane-blocked-fill);
+    color: var(--lane-blocked-ink);
+}
+
+.task-outcome__lane[data-lane-state="deferred"] {
+    background: var(--lane-deferred-fill);
+    color: var(--lane-deferred-ink);
+}
+
+.task-outcome__lane[data-lane-state="failed"] {
+    background: var(--lane-failed-fill);
+    color: var(--lane-failed-ink);
+}
+
+.task-outcome__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.task-outcome__when {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+.task-outcome__said {
+    color: var(--text-emphasis);
+}
+
+/* The names and the report's rows: a label column and a value column. */
+.task-outcome__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    font-size: var(--text-xs);
+}
+
+.task-outcome__facts dt {
+    color: var(--text-muted);
+}
+
+.task-outcome__facts dd {
+    min-width: 0;
+    margin: 0;
+}
+
+.task-outcome__name-value {
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+}
+
+.task-outcome__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A sentence of the report spans both columns. */
+.task-outcome__text {
+    grid-column: 1 / -1;
+}
+
+.task-outcome__foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+}

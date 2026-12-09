@@ -117,7 +117,7 @@ final class SiteRoutingTest extends TestCase
         self::assertStringContainsString('<title>Subtitles · Tabularr</title>', $response->body);
         self::assertStringContainsString('<a class="docs-nav-category" href="/manual/subtitle-tasks" aria-current="page"><i class="fa-solid fa-closed-captioning docs-nav-icon" aria-hidden="true"></i>Subtitles</a>', $response->body);
         self::assertStringContainsString('<div class="docs-list">', $response->body);
-        self::assertStringContainsString('<a class="docs-list-title" href="/manual/subtitle-tasks/rename-subtitle-files"><i class="fa-solid fa-language docs-list-icon" aria-hidden="true"></i>Rename Subtitle Files</a>', $response->body);
+        self::assertStringContainsString('<a class="docs-list-title" href="/manual/subtitle-tasks/rename-subtitle-files"><i class="fa-solid fa-file-pen docs-list-icon" aria-hidden="true"></i>Rename Subtitle Files</a>', $response->body);
         self::assertStringContainsString('<span class="docs-list-label" title="Changes file or folder names and leaves their contents as they are.">Renames</span>', $response->body);
         self::assertStringContainsString('<h2 class="docs-list-head">Not listed in Run Task</h2>', $response->body);
         self::assertStringNotContainsString('<dt>Starts from</dt>', $response->body);

@@ -65,6 +65,7 @@ use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
+use App\Web\Presenters\TaskFileCard;
 use App\Web\Presenters\TaskPresetMenuOption;
 use App\Web\Security\CsrfService;
 use App\Web\Services\ExportedViewFiles;
@@ -722,6 +723,31 @@ class TaskPartialsController
         ]);
 
         return Response::html($html);
+    }
+
+    /**
+     * The card a click on a file's status chip opens in the media table: what the run did to the
+     * file, in plain words, with Open the Task Log at its foot. `lane` names the state the chip
+     * draws, which colors the card's own chip.
+     */
+    public function taskFileCardPartial(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $mediaFileId = $request->getIntQuery('media_file_id', 0);
+        $job = $id > 0 ? $this->taskJobRepository->getById($id)->log($this->resultHandler, __METHOD__) : null;
+        if ($job === null || $job->isFailure() || !$job->getValue() instanceof TaskJob || $mediaFileId < 1) {
+            return Response::html($this->viewRenderer->render('partials/task-file-card.php', ['card' => null]));
+        }
+        $run = $job->getValue();
+        $row = $this->taskFileHistoryRepository->getLatestFileHistoryForJobAndMediaFile($id, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        $card = TaskFileCard::of(
+            $run,
+            $this->taskRegistry->get($run->taskKey),
+            $row->isSuccess() ? $row->getValue() : [],
+            $request->getStringQuery('lane'),
+        );
+
+        return Response::html($this->viewRenderer->render('partials/task-file-card.php', ['card' => $card]));
     }
 
     public function taskLogPartial(Request $request): Response

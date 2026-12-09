@@ -28,6 +28,7 @@ final class KeyedTvdbModule implements ConnectionModule
             metadataDescription: $tvdb->metadataDescription,
             updateDescription: $tvdb->updateDescription,
             updateTaskKey: $tvdb->updateTaskKey,
+            updateTaskIcon: $tvdb->updateTaskIcon,
             fixedBaseUrl: $tvdb->fixedBaseUrl,
             apiKeyLocation: $tvdb->apiKeyLocation,
             textNeedsOwnKey: $tvdb->textNeedsOwnKey,

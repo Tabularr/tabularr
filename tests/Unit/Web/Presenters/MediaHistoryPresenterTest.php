@@ -537,7 +537,7 @@ final class MediaHistoryPresenterTest extends TestCase
             'created_at' => '2026-07-06 20:04', 'task_file_history_id' => 1, 'media_file_id' => 5, 'task_job_status' => 'completed',
         ]);
         self::assertSame('Convert to MKV', $named['task_label']);
-        self::assertSame('fa-solid fa-file-video', $named['task_icon']);
+        self::assertSame('fa-solid fa-box', $named['task_icon']);
         self::assertSame('convert', $named['task_category']);
         self::assertNotSame('', $named['task_description']);
         self::assertSame('success', $named['result_status']);

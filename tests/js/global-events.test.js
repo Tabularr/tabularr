@@ -299,7 +299,7 @@ describe('task-progress-event row-status mapping', () => {
             detail: JSON.stringify({task_key: 't', task_label: 'Extract Audio', task_job_id: '9016', status: 'running', current_media_file_id: 7}),
         }));
 
-        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(7)))).toBe('Extract Audio is running on this file. Select to open the task log.');
+        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(7)))).toBe('Extract Audio is running on this file. Select to see what the task did.');
     });
 
     /**
@@ -361,7 +361,7 @@ describe('task-progress-event row-status mapping', () => {
         const row = document.querySelector('tr.media-row');
         expect(row.getAttribute('data-task-label')).toBe('Convert to MKV');
         expect(laneTooltipText(/** @type {any} */ (laneRowForFile(1))))
-            .toBe('Convert to MKV is waiting to run on this file. Select to open the task log.');
+            .toBe('Convert to MKV is waiting to run on this file. Select to see what the task did.');
         window.appState.taskDefinitions = [];
     });
 

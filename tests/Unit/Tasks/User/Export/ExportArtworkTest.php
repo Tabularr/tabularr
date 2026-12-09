@@ -33,7 +33,7 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertSame('Write Artwork Files', $definition->getLabel());
         self::assertSame('write-artwork-files', $definition->handle());
         self::assertSame('metadata', $definition->getCategory());
-        self::assertSame('fa-image', $definition->getIcon());
+        self::assertSame('fa-file-image', $definition->getIcon());
         self::assertTrue($definition->writesFiles());
         self::assertFalse($definition->mutatesFiles());
         self::assertSame(TaskResultProfile::Metadata, $definition->getResultProfile());

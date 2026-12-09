@@ -41,7 +41,7 @@ use App\Tasks\Execution\TaskRunOptions;
     renamesOnly : true,
     description: 'Files are renamed to the names Sonarr or Radarr suggests, and the subtitles and other sidecars beside them follow.',
     changeVerb: 'renamed',
-    icon: 'fa-tag',
+    icon: 'fa-signature',
     category: 'rename',
     defaults: [
         'skip_processed'           => false,

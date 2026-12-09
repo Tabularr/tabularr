@@ -35,6 +35,8 @@ final readonly class ConnectionTypeDescriptor
      * @param ConnectionScopeCosts $scopeCosts A media server's measured costs of fetching one item by id and of walking one file.
      * @param string|null $updateTaskKey The task key of a media server's or metadata provider's Get Latest task, minted once like any task key.
      * @param string|null $syncTaskKey The task key of a media server's Sync task, minted once like any task key.
+     * @param string|null $updateTaskIcon The Font Awesome glyph of the Get Latest task, which no other task shares, as docs/STYLE_GUIDELINES.md "Task icons" asks.
+     * @param string|null $syncTaskIcon The Font Awesome glyph of a media server's Sync task, which no other task shares either.
      * @param bool $autoTagRulesOnWrite Whether the tag editor applies auto tagging rules before returning.
      * @param list<ServiceVersionRefresh> $versionRefreshes The refreshes a connection owes once its service reaches a version.
      * @param string|null $fixedBaseUrl The API base URL of a service on the internet, which takes the place of the address, port and path mapping, or null for a service on the user's network.
@@ -96,6 +98,8 @@ final readonly class ConnectionTypeDescriptor
         public ConnectionScopeCosts $scopeCosts = new ConnectionScopeCosts(),
         public ?string $updateTaskKey = null,
         public ?string $syncTaskKey = null,
+        public ?string $updateTaskIcon = null,
+        public ?string $syncTaskIcon = null,
         public bool $autoTagRulesOnWrite = true,
         public array $versionRefreshes = [],
         public ?string $fixedBaseUrl = null,
