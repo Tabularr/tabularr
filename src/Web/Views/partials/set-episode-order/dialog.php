@@ -146,8 +146,8 @@ $commit = match ($mode) {
                     <div class="field"<?= $several ? ' data-set-order-on="choose"' : '' ?>>
                         <label for="set-episode-order-connection-input">Media Server</label>
                         <?= ComboField::html(
-                            array_map(static fn($choice): array => ['value' => $choice->id, 'label' => $choice->name], array_values($connections)),
-                            $connection?->id ?? '',
+                            array_map(static fn($choice): array => ['value' => $choice->id, 'label' => $choice->name], $connections),
+                            $connection->id ?? '',
                             ['className' => 'combobox--fit', 'changeEvent' => true],
                             ['id' => 'set-episode-order-connection', 'data-action-change' => 'set-episode-order.connection'],
                         ) ?>

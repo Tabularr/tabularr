@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support\Web;
 
+use App\Core\Utils\Cast;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -76,7 +77,7 @@ final class ComboHosts
     {
         $labels = [];
         foreach (self::options($host) as $option) {
-            $labels[(string) ($option['value'] ?? '')] = (string) ($option['label'] ?? '');
+            $labels[Cast::toString($option['value'] ?? '')] = Cast::toString($option['label'] ?? '');
         }
 
         return $labels;
@@ -103,7 +104,7 @@ final class ComboHosts
      */
     public static function pickedLabel(array $host): ?string
     {
-        return self::labels($host)[(string) ($host['value'] ?? '')] ?? null;
+        return self::labels($host)[Cast::toString($host['value'] ?? '')] ?? null;
     }
 
     /**

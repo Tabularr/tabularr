@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpTip;
 use App\Web\Presenters\Badge;
@@ -40,7 +41,7 @@ $stepList = static function (string $field, array $options, string $label, bool 
     }
 
     return ComboField::html(
-        $options,
+        array_map(Cast::toStringKeyedArray(...), array_values($options)),
         $value,
         ['name' => 'upload_' . $field, 'ariaLabel' => $label, 'className' => 'combobox--sm', 'searchable' => $searchable, 'searchPlaceholder' => 'Search languages'],
         ['class' => 'sm-fld-select', 'data-field' => $field, 'data-action-change' => 'subtitles.step-combo'],

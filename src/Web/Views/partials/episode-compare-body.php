@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Logging\LogText;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
@@ -81,7 +82,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
 // A file's list of episodes, which posts its choice with the file's other lists and gains the
 // order's episodes when it is opened.
 $episodeList = static fn(array $options, string $value, string $label, int $entryId): string => ComboField::html(
-    $options,
+    array_map(Cast::toStringKeyedArray(...), array_values($options)),
     $value,
     ['name' => 'provider_ids[]', 'className' => 'combobox--sm', 'ariaLabel' => $label, 'searchable' => true, 'searchAbove' => 10, 'searchPlaceholder' => 'Search episodes'],
     [

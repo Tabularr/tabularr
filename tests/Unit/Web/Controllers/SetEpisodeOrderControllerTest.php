@@ -122,7 +122,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
         $every = array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => ($host['ariaLabel'] ?? null) === 'Order for every series'));
         self::assertCount(1, $every);
-        self::assertStringContainsString('combobox--fit', (string) ($every[0]['className'] ?? ''));
+        self::assertStringContainsString('combobox--fit', Cast::toString($every[0]['className'] ?? ''));
         self::assertStringNotContainsString('<select', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
