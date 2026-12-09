@@ -58,8 +58,13 @@ final class PathActionPlanBuilder
      * A failed read of the folders is {@see self::DATABASE_SILENT}, because a folder it did not
      * reach would otherwise read as one that holds no file.
      *
+     * Folders mode takes the selected folders and the folders the selected files are in. With
+     * `$shownIds`, the files the table's filters show, it also says how many files of those
+     * folders the filters hide and of what kind, and its fold marks each one.
+     *
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
+     * @param list<int>|null $shownIds The files the table's filters show, or null when they hide none.
      * @return Result<array{
      *     operationModeData: array<string, mixed>,
      *     affectedByMode: array<string, array{
@@ -75,6 +80,7 @@ final class PathActionPlanBuilder
         array $folderPaths,
         string $prefillPath,
         string $operationMode,
+        ?array $shownIds = null,
     ): Result {
         $folderRoots = $this->minimalFolderRoots($folderPaths);
         $titleRoots = $fileIds === [] ? $this->resolveTitleRoots($folderRoots) : null;
@@ -100,6 +106,26 @@ final class PathActionPlanBuilder
             return self::databaseSilent($titleRead);
         }
         $titleSummary = $titleRead->getValue();
+        $folderMode = $this->folderModeRoots($selectedFileEntries, $folderRoots);
+        $folderModeKeys = array_map(PathNormalizer::onDiskKey(...), $folderMode['roots']);
+        sort($folderModeKeys);
+        // Folders mode that cannot run reads nothing more, because its count would not be shown.
+        $folderModeRead = match (true) {
+            $folderModeKeys === $folderKeys => $folderRead,
+            $folderMode['reason'] !== '' => $this->summarizeLiveFilesUnder([]),
+            default => $this->summarizeLiveFilesUnder($folderMode['roots']),
+        };
+        if ($folderModeRead->isFailure()) {
+            return self::databaseSilent($folderModeRead);
+        }
+        $hidden = ['kinds' => [], 'paths' => []];
+        if ($shownIds !== null && $folderMode['reason'] === '' && $folderMode['roots'] !== []) {
+            $hiddenRead = $this->hiddenUnder($folderMode['roots'], $shownIds);
+            if ($hiddenRead->isFailure()) {
+                return self::databaseSilent($hiddenRead);
+            }
+            $hidden = $hiddenRead->getValue();
+        }
         $modeData = $this->buildOperationModeData(
             $fileIds,
             $folderRoots,
@@ -109,6 +135,7 @@ final class PathActionPlanBuilder
             $titleSummary['count'],
             $prefillPath,
             $operationMode,
+            $folderMode + ['summary' => $folderModeRead->getValue(), 'hiddenKinds' => $hidden['kinds']],
         );
 
         return Result::successWithArray([
@@ -119,6 +146,9 @@ final class PathActionPlanBuilder
                 $selectedFileEntries,
                 $folderSummary,
                 $titleSummary,
+                $folderMode['roots'],
+                $folderModeRead->getValue(),
+                $hidden['paths'],
             ),
             'selectedFileEntries' => $selectedFileEntries,
             'folderRoots'         => $folderRoots,
@@ -180,6 +210,9 @@ final class PathActionPlanBuilder
      * @param list<array{media_file_id: int, path: string}> $selectedFileEntries
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $folderSummary
      * @param int $titleFileCount The live files under the title roots.
+     * @param array{roots: list<string>, reason: string, summary: array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths: list<string>}>}, hiddenKinds: array<string, int>} $folderMode
+     *        Folders mode's folders, why it cannot run or empty, their files, and the kinds of
+     *        the files the filters hide there.
      * @return array{
      *     mode: 'files'|'folders'|'titles',
      *     options: list<array{
@@ -192,7 +225,9 @@ final class PathActionPlanBuilder
      *         sourceDisplay: string,
      *         destination: string,
      *         resultSuffix: string,
-     *         resultCount: int
+     *         resultCount: int,
+     *         fileCount: int,
+     *         note: string
      *     }>,
      *     folderPaths: list<string>,
      *     titlePaths: list<string>,
@@ -208,13 +243,16 @@ final class PathActionPlanBuilder
         int $titleFileCount,
         string $prefillPath,
         string $requestedMode,
+        array $folderMode,
     ): array {
         $fallbackMode = $fileIds === [] && $folderRoots !== [] ? 'folders' : 'files';
         $mode = $this->normalizeOperationMode($requestedMode);
         if ($mode === '' || $mode === 'selected') {
             $mode = $fallbackMode;
         }
-        if ($mode === 'folders' && ($fileIds !== [] || $folderRoots === [])) {
+        $folderModeRoots = $folderMode['roots'];
+        $folderModeCount = $folderMode['summary']['count'];
+        if ($mode === 'folders' && ($folderModeRoots === [] || $folderMode['reason'] !== '')) {
             $mode = $fallbackMode;
         }
         if ($mode === 'titles' && $titleRoots === null) {
@@ -229,7 +267,7 @@ final class PathActionPlanBuilder
         $standalonePaths = array_column($standalone, 'path');
 
         $fileCount = $folderSummary['count'] + count($standalone);
-        $folderCount = count($folderRoots);
+        $folderCount = count($folderModeRoots);
         $titleCount = count($titleRoots ?? []);
         $singleFilePath = $this->singleSelectedPath($fileCount, $folderSummary['singlePath'], $standalonePaths);
 
@@ -246,7 +284,7 @@ final class PathActionPlanBuilder
 
         $destinations = [
             'files'   => $this->commonAncestorOfDirs($fileParents),
-            'folders' => $this->commonParentPath($folderRoots),
+            'folders' => $this->commonParentPath($folderModeRoots),
             'titles'  => $this->commonParentPath($titleRoots ?? []),
         ];
         if ($prefillPath !== '') {
@@ -254,11 +292,11 @@ final class PathActionPlanBuilder
         }
 
         $filesLabel = CountFormatter::withNoun($fileCount, 'file', 'files');
-        if ($folderCount > 0) {
-            $filesLabel .= ' from ' . CountFormatter::withNoun($folderCount, 'folder', 'folders');
+        if ($folderRoots !== []) {
+            $filesLabel .= ' from ' . CountFormatter::withNoun(count($folderRoots), 'folder', 'folders');
         }
         $foldersLabel = $folderCount === 1
-            ? $this->folderBasename($folderRoots[0])
+            ? $this->folderBasename($folderModeRoots[0])
             : CountFormatter::withNoun($folderCount, 'folder', 'folders');
         $titlesLabel = $titleCount === 1
             ? $this->folderBasename(($titleRoots ?? [])[0])
@@ -276,23 +314,27 @@ final class PathActionPlanBuilder
                 'destination'   => $destinations['files'],
                 'resultSuffix'  => $fileCount === 1 ? basename($singleFilePath) : '',
                 'resultCount'   => $fileCount,
+                'fileCount'     => $fileCount,
+                'note'          => '',
             ],
             [
                 'value'         => 'folders',
                 'label'         => 'Folders',
-                'enabled'       => $fileIds === [] && $folderCount > 0 && $folderSummary['count'] > 0,
+                'enabled'       => $folderMode['reason'] === '' && $folderCount > 0 && $folderModeCount > 0,
                 'reason'        => match (true) {
-                    $fileIds !== [] => 'Folders works on a selection of folders alone.',
+                    $folderMode['reason'] !== '' => $folderMode['reason'],
                     $folderCount === 0 => 'No folders are selected.',
-                    $folderSummary['count'] === 0 => 'The library holds no file in ' . ($folderCount === 1 ? 'this folder.' : 'these folders.'),
+                    $folderModeCount === 0 => 'The library holds no file in ' . ($folderCount === 1 ? 'this folder.' : 'these folders.'),
                     default => '',
                 },
-                'help'          => 'Keeps each selected folder\'s name and its subfolders.',
+                'help'          => 'Keeps the name and the subfolders of each selected folder and of each folder a selected file is in, and takes every file they hold, the ones the filters hide included.',
                 'sourceLabel'   => $foldersLabel,
-                'sourceDisplay' => $folderCount === 1 ? $folderRoots[0] : $foldersLabel,
+                'sourceDisplay' => $folderCount === 1 ? $folderModeRoots[0] : $foldersLabel,
                 'destination'   => $destinations['folders'],
-                'resultSuffix'  => $folderCount === 1 ? $this->folderBasename($folderRoots[0]) : '',
+                'resultSuffix'  => $folderCount === 1 ? $this->folderBasename($folderModeRoots[0]) : '',
                 'resultCount'   => $folderCount,
+                'fileCount'     => $folderModeCount,
+                'note'          => SelectionFileListing::hiddenSentence($folderCount, $folderMode['hiddenKinds']),
             ],
             [
                 'value'         => 'titles',
@@ -310,10 +352,12 @@ final class PathActionPlanBuilder
                 'destination'   => $destinations['titles'],
                 'resultSuffix'  => $titleCount === 1 ? $this->folderBasename(($titleRoots ?? [])[0]) : '',
                 'resultCount'   => $titleCount,
+                'fileCount'     => $titleFileCount,
+                'note'          => '',
             ],
         ];
         $mode = self::openingMode($options, $mode, $fallbackMode);
-        $folderKeys = array_map(PathNormalizer::onDiskKey(...), $folderRoots);
+        $folderKeys = array_map(PathNormalizer::onDiskKey(...), $folderModeRoots);
         $titleKeys = array_map(PathNormalizer::onDiskKey(...), $titleRoots ?? []);
         sort($folderKeys);
         sort($titleKeys);
@@ -322,7 +366,7 @@ final class PathActionPlanBuilder
         return [
             'mode'        => $mode,
             'options'     => $options,
-            'folderPaths' => $folderRoots,
+            'folderPaths' => $folderModeRoots,
             'titlePaths'  => $titleRoots ?? [],
             'movingTitle' => $mode === 'titles' || ($mode === 'folders' && $selectedFoldersAreTitles),
         ];
@@ -389,12 +433,19 @@ final class PathActionPlanBuilder
 
         if ($mode === 'folders') {
             if ($fileIds !== []) {
-                return [
-                    'mode'         => $fallbackMode,
-                    'folderPaths'  => $folderRoots,
-                    'fallbackMode' => $fallbackMode,
-                    'error'        => 'Folders works on a selection of folders alone.',
-                ];
+                $entries = $this->buildPlanEntries($fileIds);
+                $folderMode = $entries->isFailure()
+                    ? ['roots' => $folderRoots, 'reason' => self::DATABASE_SILENT]
+                    : $this->folderModeRoots($entries->getValue(), $folderRoots);
+                if ($folderMode['reason'] !== '') {
+                    return [
+                        'mode'         => $fallbackMode,
+                        'folderPaths'  => $folderRoots,
+                        'fallbackMode' => $fallbackMode,
+                        'error'        => $folderMode['reason'],
+                    ];
+                }
+                $folderRoots = $folderMode['roots'];
             }
             if ($folderRoots === []) {
                 return [
@@ -433,6 +484,86 @@ final class PathActionPlanBuilder
             'fallbackMode' => $fallbackMode,
             'error'        => '',
         ];
+    }
+
+    /**
+     * Folders mode's folders for a selection, which the caller asks the table's filters about,
+     * or {@see self::DATABASE_SILENT} when the selected files could not be read.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     * @return Result<list<string>>
+     */
+    public function folderModeRootsOf(array $fileIds, array $folderPaths): Result
+    {
+        $entries = $this->buildPlanEntries($fileIds);
+        if ($entries->isFailure()) {
+            return $entries;
+        }
+
+        return Result::successWithArray($this->folderModeRoots($entries->getValue(), $this->minimalFolderRoots($folderPaths))['roots']);
+    }
+
+    /**
+     * Folders mode's folders: the selected folders and the folders the selected files are in,
+     * without any another one holds, and why Folders cannot run on them, or empty. A folder a
+     * file is in must be a title folder or one inside it, because a folder above a title would
+     * take other titles too, which is the rule the Delete dialog's Folders mode keeps.
+     *
+     * @param list<array{media_file_id: int, path: string}> $selectedFileEntries
+     * @param list<string> $folderRoots
+     * @return array{roots: list<string>, reason: string}
+     */
+    private function folderModeRoots(array $selectedFileEntries, array $folderRoots): array
+    {
+        $parents = array_map(
+            static fn(array $entry): string => PathNormalizer::normalize(dirname($entry['path'])),
+            $this->entriesOutsideRoots($selectedFileEntries, $folderRoots),
+        );
+        $roots = $this->minimalFolderRoots([...$folderRoots, ...$parents]);
+        $selected = array_fill_keys(array_map(PathNormalizer::onDiskKey(...), $folderRoots), true);
+        foreach ($roots as $root) {
+            if (!isset($selected[PathNormalizer::onDiskKey($root)]) && !$this->titlePathResolver->isTitleOrBelowPath($root)) {
+                return ['roots' => $roots, 'reason' => 'A selected item sits above a title folder, so a folder would hold other titles.'];
+            }
+        }
+
+        return ['roots' => $roots, 'reason' => ''];
+    }
+
+    /**
+     * The files under the folders the table's filters hide: how many of each kind, and their
+     * paths, which the fold marks. It reads each file of the folders, so it runs only while the
+     * filters narrow the table.
+     *
+     * @param list<string> $folderRoots
+     * @param list<int> $shownIds
+     * @return Result<array{kinds: array<string, int>, paths: list<string>}>
+     */
+    private function hiddenUnder(array $folderRoots, array $shownIds): Result
+    {
+        $shown = array_fill_keys($shownIds, true);
+        /** @var array<string, int> $kinds */
+        $kinds = [];
+        $paths = [];
+        $read = $this->mediaFileScopeRepository->streamLiveFilesByFolderPaths(
+            $folderRoots,
+            static function (int $id, string $path) use ($shown, &$kinds, &$paths): bool {
+                if ($id > 0 && !isset($shown[$id]) && !isset($paths[$path])) {
+                    $paths[$path] = true;
+                    $kind = SelectionFileListing::kindOf($path);
+                    $kinds[$kind] = ($kinds[$kind] ?? 0) + 1;
+                }
+
+                return true;
+            },
+        );
+        if (!$read) {
+            return Result::databaseFailure('The files in the folders could not be read.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray(['kinds' => $kinds, 'paths' => array_keys($paths)]);
     }
 
     /**
@@ -693,10 +824,13 @@ final class PathActionPlanBuilder
      * @param list<array{media_file_id: int, path: string}> $selectedFileEntries
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $folderSummary
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $titleSummary
+     * @param list<string> $folderModeRoots Folders mode's folders.
+     * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths: list<string>}>} $folderModeSummary
+     * @param list<string> $hiddenPaths The files under Folders mode's folders the filters hide.
      * @return array<string, array{
      *     affectedFiles: list<array{id: int, filename: string, dir: string}>,
      *     affectedFileTotal: int,
-     *     affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>}>
+     *     affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
      * }>
      */
     private function buildAffectedByMode(
@@ -705,6 +839,9 @@ final class PathActionPlanBuilder
         array $selectedFileEntries,
         array $folderSummary,
         array $titleSummary,
+        array $folderModeRoots,
+        array $folderModeSummary,
+        array $hiddenPaths,
     ): array {
         // "Files" mode shows the whole selection flat, both the individually picked files
         // and the files the chosen folders contain. The folder half comes from the capped
@@ -729,9 +866,9 @@ final class PathActionPlanBuilder
         }
         $fileTotal = count($standalone) + $folderSummary['count'];
 
-        $folderPreview = $this->folderPreviewFromSummary($folderRoots, $folderSummary);
+        $folderPreview = $this->folderPreviewFromSummary($folderModeRoots, $folderModeSummary, array_fill_keys($hiddenPaths, true));
 
-        $titlePreview = $this->folderPreviewFromSummary($titleRoots, $titleSummary);
+        $titlePreview = $this->folderPreviewFromSummary($titleRoots, $titleSummary, []);
 
         return [
             'files'   => ['affectedFiles' => $filePreview, 'affectedFileTotal' => $fileTotal, 'affectedFolders' => []],
@@ -742,22 +879,30 @@ final class PathActionPlanBuilder
 
     /**
      * Disclosure groups straight from the streamed summary. No per-file entry list is
-     * built or scanned.
+     * built or scanned. `hidden` names the listed files the table's filters hide.
      *
      * @param list<string> $folderRoots
-     * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>}>} $summary
-     * @return list<array{path: string, name: string, fileCount: int, files: list<string>}>
+     * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths?: list<string>}>} $summary
+     * @param array<string, true> $hiddenPaths
+     * @return list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
      */
-    private function folderPreviewFromSummary(array $folderRoots, array $summary): array
+    private function folderPreviewFromSummary(array $folderRoots, array $summary, array $hiddenPaths): array
     {
         $preview = [];
         foreach ($folderRoots as $folderPath) {
-            $group = $summary['perRoot'][$folderPath] ?? ['count' => 0, 'sample' => []];
+            $group = $summary['perRoot'][$folderPath] ?? ['count' => 0, 'sample' => [], 'samplePaths' => []];
+            $hidden = [];
+            foreach ($group['samplePaths'] ?? [] as $path) {
+                if (isset($hiddenPaths[$path])) {
+                    $hidden[] = basename($path);
+                }
+            }
             $preview[] = [
                 'path'      => $folderPath,
                 'name'      => $this->folderBasename($folderPath),
                 'fileCount' => $group['count'],
                 'files'     => $group['sample'],
+                'hidden'    => $hidden,
             ];
         }
 
@@ -1027,7 +1172,7 @@ final class PathActionPlanBuilder
      *     count: int,
      *     commonParent: string,
      *     singlePath: string,
-     *     perRoot: array<string, array{count: int, sample: list<string>}>
+     *     perRoot: array<string, array{count: int, sample: list<string>, samplePaths: list<string>}>
      * }>
      */
     private function summarizeLiveFilesUnder(array $folderRoots): Result
@@ -1051,7 +1196,7 @@ final class PathActionPlanBuilder
         $highestPath = '';
         /** @var array<string, true> $totaled */
         $totaled = [];
-        /** @var array<string, array{count: int, sample: list<string>}> $perRoot */
+        /** @var array<string, array{count: int, sample: list<string>, samplePaths: list<string>}> $perRoot */
         $perRoot = [];
 
         foreach ($roots as $root) {
@@ -1074,7 +1219,7 @@ final class PathActionPlanBuilder
 
             $sample = array_map(static fn(string $path): string => basename($path), $group['sample']);
             sort($sample, SORT_NATURAL | SORT_FLAG_CASE);
-            $perRoot[$root] = ['count' => $group['count'], 'sample' => $sample];
+            $perRoot[$root] = ['count' => $group['count'], 'sample' => $sample, 'samplePaths' => $group['sample']];
         }
 
         return Result::successWithArray([

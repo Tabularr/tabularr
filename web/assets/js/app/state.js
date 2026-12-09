@@ -107,6 +107,16 @@ const _fallback = {
     selectedFolderPaths: new Set(),
     /** @type {Map<number, string>} file id -> file path, recorded whenever a held file row is toggled. A folder's tri-state is derived from it for files the grid no longer holds. */
     selectedFileIdToPath: new Map(),
+    /**
+     * @type {Map<string, {whole: boolean, shown: Map<number, string>}>} What the server said of
+     * each folder checked while the table was narrowed: whether the table shows every file it
+     * holds, and otherwise the files of it the table shows, by id with their paths. A folder the
+     * table does not show whole stands for those files. It holds the answers for the filters in
+     * `folderCoverageKey` alone, and a change of filters drops them.
+     */
+    folderCoverage: new Map(),
+    /** The filters `folderCoverage` was asked under, as their query string. */
+    folderCoverageKey: "",
     /** True after the master checkbox's eager fetch of everything matching the filters. It lets the count readout show the filtered total the server knows without a summary round trip, and any single deselect clears it. */
     selectAllMatching: false,
     selectMode: false,

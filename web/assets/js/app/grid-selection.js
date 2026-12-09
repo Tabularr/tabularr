@@ -5,9 +5,11 @@
  * The selection lives in app/selection-model alone. This module hands the grid's store each
  * row's check state from that model, gives the model the grid's rows to walk, and turns the
  * grid's clicks into model changes. A range over rows the grid does not hold asks the server
- * for them.
+ * for them. A folder checked as a unit is asked about by app/folder-coverage, which puts the
+ * files the table shows in place of a folder a filter hides some files of.
  */
 
+import {askFolderCoverage, installFolderCoverage} from "app/folder-coverage";
 import {onMediaGrid, rowFocusKey} from "app/media-grid";
 import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
@@ -18,6 +20,7 @@ import {clearChecksForPlainClick, nextRangeRequest, rangeRequestCurrent} from "a
 import {
     applyModelToDom,
     deriveFolderCheckboxState,
+    folderShownFilesAllChecked,
     hasAnySelection,
     isPathWithin,
     setSelectionView,
@@ -57,6 +60,7 @@ export function installGridSelection() {
         return;
     }
     installed = true;
+    installFolderCoverage();
     onMediaGrid(bindGridSelection);
 }
 
@@ -79,6 +83,7 @@ export function bindGridSelection(grid) {
 
     const view = {
         fileRows: () => fileRowsOf(grid),
+        heldFolderPaths: () => [...grid.heldRows()].filter((row) => row.kind === "folder").map((row) => String(row.id)),
         allRows: () => grid.allRows()?.map(selectionRow) ?? null,
         totalRows: () => grid.totalRows,
         applied: () => {
@@ -93,6 +98,11 @@ export function bindGridSelection(grid) {
         if (takeRowsIntoSelection(rows)) {
             folderStates.clear();
             grid.store.changed();
+        }
+        // A select all of the filter's matches draws a folder the table does not show whole as
+        // partly checked, which the server says as its row arrives.
+        if (appState.selectAllMatching) {
+            askFolderCoverage(rows.filter((row) => row.kind === "folder").map((row) => String(row.id)));
         }
     });
     grid.on("click", (event) => onClick(grid, event));
@@ -235,7 +245,7 @@ function onClick(grid, detail) {
             return;
         }
         if (folder) {
-            const checked = grid.store.checkState(row) !== "checked";
+            const checked = !isFolderChecked(grid, row);
             if (ctrl) {
                 checkFocusedRow(grid, key);
             }
@@ -274,7 +284,7 @@ function onClick(grid, detail) {
 export function toggleRowAt(grid, row, index) {
     nextRangeRequest();
     const key = rowFocusKey(row);
-    const checked = grid.store.checkState(row) !== "checked";
+    const checked = row.kind === "folder" ? !isFolderChecked(grid, row) : grid.store.checkState(row) !== "checked";
     if (row.kind === "folder") {
         toggleFolder(String(row.id), checked);
     } else {
@@ -299,6 +309,17 @@ function afterFileCheck(row, key, checked) {
     } else {
         clearRowFocusKey(key);
     }
+}
+
+/**
+ * Whether a folder's box clears it when clicked: a folder checked as a unit, and a folder the
+ * table does not show whole whose every shown file is checked, which reads as partly checked.
+ *
+ * @param {MediaGrid} grid
+ * @param {GridRow} row
+ */
+function isFolderChecked(grid, row) {
+    return grid.store.checkState(row) === "checked" || folderShownFilesAllChecked(String(row.id));
 }
 
 /** @param {GridRow} row */

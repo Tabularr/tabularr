@@ -23,12 +23,18 @@ vi.mock('app/toast', async (importOriginal) => ({
     ...(await importOriginal()),
     toast,
 }));
+vi.mock('app/grid-pending', async (importOriginal) => ({
+    ...(await importOriginal()),
+    pendRemoval: vi.fn(),
+}));
 vi.mock('app/task-picker', async (importOriginal) => ({
     ...(await importOriginal()),
     setActionsStatus,
 }));
 
 import {openTrashDialog, wireCtxDialogHtmxEvents} from 'app/context-menus';
+import {pendRemoval} from 'app/grid-pending';
+import {appState} from 'app/state';
 import {dialogAddress} from './support/dialog-request.js';
 
 /** Dispatches a server payload the way htmx does, one event per key. */
@@ -101,9 +107,8 @@ describe('the Delete dialog in the anchor', () => {
             <form data-trash-dialog hx-post="/partials/ctx-dialog/trash">
                 <button type="button" data-operation-mode="files">Files</button>
                 <button type="button" class="btn btn--ghost" data-action="ctx.dismiss">Cancel</button>
-                <button type="submit" name="scope" value="shown" data-trash-mode-for="files" hidden disabled>Trash Selected</button>
-                <button type="submit" name="scope" value="all" data-trash-mode-for="files" hidden disabled>Trash All</button>
-                <button type="submit" name="scope" value="all" data-trash-mode-for="titles" data-trash-titles-submit>Delete Title</button>
+                <button type="submit" data-trash-mode-for="files" hidden disabled>Trash 2 Files</button>
+                <button type="submit" data-trash-mode-for="titles" data-trash-titles-submit>Delete Title</button>
             </form>
         </div></div>`;
 
@@ -150,16 +155,32 @@ describe('ctx:selectionTrashed status line', () => {
 
     it('names the run for files', () => {
         fireServerEvent({'ctx:selectionTrashed': {
-            mode: 'files', scope: 'all', fileIds: [1, 2], folderPaths: [], fileCount: 2, titleCount: 0, jobId: 7,
+            mode: 'files', fileIds: [1, 2], folderPaths: [], fileCount: 2, titleCount: 0, jobId: 7,
         }});
 
         expect(lastStatus()).toBe('Trashing 2 files (#7)…');
         expect(setActionsStatus.mock.calls.at(-1)?.[1]).toBe('busy');
     });
 
+    /**
+     * Files trashes the files the table shows of a folder the filters show part of, so the
+     * folder lets go of its check and stays on the table with the files the filters hide.
+     */
+    it('unchecks a folder Files leaves on the table and removes only the trashed files', () => {
+        appState.selectedFolderPaths.add('/media/Show');
+        vi.mocked(pendRemoval).mockClear();
+
+        fireServerEvent({'ctx:selectionTrashed': {
+            mode: 'files', fileIds: [1], folderPaths: [], selectedFolders: ['/media/Show'], fileCount: 1, titleCount: 0, jobId: 7,
+        }});
+
+        expect(appState.selectedFolderPaths.has('/media/Show')).toBe(false);
+        expect(pendRemoval).toHaveBeenCalledWith(7, [1], []);
+    });
+
     it('names the titles and their files for a title delete', () => {
         fireServerEvent({'ctx:selectionTrashed': {
-            mode: 'titles', scope: 'all', fileIds: [1, 2, 3], folderPaths: ['/media/Show'], fileCount: 3, titleCount: 1, jobId: 9,
+            mode: 'titles', fileIds: [1, 2, 3], folderPaths: ['/media/Show'], fileCount: 3, titleCount: 1, jobId: 9,
         }});
 
         expect(lastStatus()).toBe('Deleting 1 title. Trashing 3 files…');
@@ -167,7 +188,7 @@ describe('ctx:selectionTrashed status line', () => {
 
     it('reports a launch that trashed nothing as an error', () => {
         fireServerEvent({'ctx:selectionTrashed': {
-            mode: 'files', scope: 'all', fileIds: [], folderPaths: [], fileCount: 0, titleCount: 0, jobId: 0,
+            mode: 'files', fileIds: [], folderPaths: [], fileCount: 0, titleCount: 0, jobId: 0,
         }});
 
         expect(lastStatus()).toBe('Nothing in this selection went to the trash.');

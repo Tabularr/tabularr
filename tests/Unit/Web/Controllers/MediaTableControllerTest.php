@@ -104,6 +104,7 @@ final class MediaTableControllerTest extends TestCase
             self::createStub(\App\Web\Services\MediaDiskCheck::class),
             self::createStub(\App\Web\Services\TitleCards::class),
             self::createStub(\App\Web\Services\LibraryViews::class),
+            self::createStub(\App\Web\Services\SelectionFolderCoverage::class),
         );
     }
 
@@ -1492,6 +1493,7 @@ final class MediaTableControllerTest extends TestCase
             $diskCheck,
             $titleCards,
             $libraryViews,
+            self::createStub(\App\Web\Services\SelectionFolderCoverage::class),
         );
     }
 

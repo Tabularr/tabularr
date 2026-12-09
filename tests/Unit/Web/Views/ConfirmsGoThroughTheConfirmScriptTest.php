@@ -25,6 +25,8 @@ final class ConfirmsGoThroughTheConfirmScriptTest extends TestCase
 
     /** Each dialog with a red or amber submit that is not a confirm, and why. */
     private const array EXCEPTIONS = [
+        'src/Web/Views/partials/ctx-dialog-path-copy.php' => 'Copy to Folder asks for a destination and picks Files, Folders or Titles, and its red Folders button names a copy that takes the files the filters hide, which a yes-or-no confirm cannot hold.',
+        'src/Web/Views/partials/ctx-dialog-path-move.php' => 'Move to Folder asks for a destination and picks Files, Folders or Titles, and its red Folders button names a move that takes the files the filters hide, which a yes-or-no confirm cannot hold.',
         'src/Web/Views/partials/ctx-dialog-trash.php' => 'Delete picks Files, Folders or Titles with the Move and Copy mode switch, which a yes-or-no confirm cannot hold.',
         'src/Web/Views/partials/settings/tags/tag-merge.php' => 'Merge Into picks the tag to keep in a form, which a yes-or-no confirm cannot hold.',
     ];

@@ -24,7 +24,8 @@ use App\Web\Services\SelectionTrashDialog;
  * The Delete dialog, in Files, Folders or Titles mode, behind the shared mode switch.
  *
  * Each mode is a fieldset, and only the active one is enabled, so a post carries that mode's
- * options and hashes alone. A mode that cannot run draws its reason in place of a question, and
+ * options and hash alone. Files names the checked files the table shows, Folders every file of
+ * its folders with the ones the filters hide marked, and each button says what it trashes. A mode that cannot run draws its reason in place of a question, and
  * the footer draws no button for it. app/trash-dialog switches modes and holds the removal behind
  * Confirm Removal. Posts to `/partials/ctx-dialog/trash` with the table's filters.
  *
@@ -151,59 +152,35 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                             <?= EmptyState::html('There is nothing to delete.', $reasons[$mode], Icon::DeleteItem) ?>
                         <?php elseif (is_array($resolution)): ?>
                             <?php
-                            $allPart = (array) ($resolution['all'] ?? []);
-                            $shownPart = (array) ($resolution['shown'] ?? []);
-                            $hiddenPart = (array) ($resolution['hidden'] ?? []);
-                            $all = Cast::toInt($allPart['count'] ?? 0);
-                            $shown = Cast::toInt($shownPart['count'] ?? 0);
-                            $hidden = Cast::toInt($hiddenPart['count'] ?? 0);
+                            // Files acts on the files the table shows, and Folders on every file of its folders.
+                            $part = (array) ($resolution[$mode === 'files' ? 'shown' : 'all'] ?? []);
+                            $count = Cast::toInt($part['count'] ?? 0);
                             $folders = $mode === 'folders' ? Cast::toStringList($modeData['folders'] ?? []) : [];
+                            $fileNoun = CountFormatter::withNoun($count, 'file', 'files');
                             $where = match (true) {
-                                $mode === 'files' => 'covered by this selection',
-                                count($folders) === 1 => 'in ' . basename($folders[0]),
-                                default => 'in these folders',
+                                $mode === 'files' => '',
+                                count($folders) === 1 => ' in ' . basename($folders[0]),
+                                default => ' in these ' . CountFormatter::format(count($folders)) . ' folders',
                             };
-                            $fileNoun = CountFormatter::withNoun($all, 'file', 'files');
                             $untracked = (array) ($resolution['untracked'] ?? []);
                             $untrackedCount = Cast::toInt($untracked['count'] ?? 0);
+                            $hiddenNote = Cast::toString($modeData['hiddenNote'] ?? '');
                             ?>
-                            <input type="hidden" name="<?= ViewEscape::escape($mode) ?>_hash_shown" value="<?= ViewEscape::escape(Cast::toString($shownPart['hash'] ?? '')) ?>">
-                            <input type="hidden" name="<?= ViewEscape::escape($mode) ?>_hash_all" value="<?= ViewEscape::escape(Cast::toString($allPart['hash'] ?? '')) ?>">
-                            <p class="ctx-dialog-question">
-                                <?php if ($hidden === 0): ?>
-                                    Move <?= ViewEscape::escape($fileNoun) ?> <?= $mode === 'folders' ? ViewEscape::escape($where) . ' ' : '' ?>to the trash?
-                                <?php elseif ($shown > 0): ?>
-                                    <?= ViewEscape::escape(CountFormatter::format($hidden)) ?> of <?= ViewEscape::escape($fileNoun) ?> <?= ViewEscape::escape($where) ?> are hidden by the current filters.
-                                <?php else: ?>
-                                    All <?= ViewEscape::escape($fileNoun) ?> <?= ViewEscape::escape($where) ?> <?= $all === 1 ? 'is' : 'are' ?> hidden by the current filters.
-                                <?php endif; ?>
-                            </p>
-                            <?php if (count($folders) > 1): ?>
-                                <details class="ctx-dialog-affected">
-                                    <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape(CountFormatter::withNoun(count($folders), 'folder', 'folders')) ?></summary>
-                                    <div class="ctx-dialog-affected-list">
-                                        <?php foreach ($folders as $folder): ?>
-                                            <div class="ctx-dialog-affected-item"<?= ValueTitle::attribute($showPath($folder)) ?>><?= ViewEscape::shownPath($showPath($folder)) ?></div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                </details>
-                            <?php elseif (count($folders) === 1): ?>
+                            <input type="hidden" name="<?= ViewEscape::escape($mode) ?>_hash" value="<?= ViewEscape::escape(Cast::toString($part['hash'] ?? '')) ?>">
+                            <p class="ctx-dialog-question">Move <?= ViewEscape::escape($fileNoun . $where) ?> to the trash?</p>
+                            <?php if (count($folders) === 1): ?>
                                 <p class="ctx-dialog-note"<?= ValueTitle::attribute($showPath($folders[0])) ?>><?= ViewEscape::shownPath($showPath($folders[0])) ?></p>
                             <?php endif; ?>
-                            <?php if ($hidden > 0): ?>
-                                <?php $sample = Cast::toStringList($hiddenPart['sample'] ?? []); ?>
-                                <details class="ctx-dialog-affected">
-                                    <summary class="ctx-dialog-affected-summary">Files Hidden by Filters</summary>
-                                    <div class="ctx-dialog-affected-list">
-                                        <?php foreach ($sample as $name): ?>
-                                            <div class="ctx-dialog-affected-item"><?= ViewEscape::name($name) ?></div>
-                                        <?php endforeach; ?>
-                                        <?php if ($hidden > count($sample)): ?>
-                                            <div class="ctx-dialog-affected-item">and <?= ViewEscape::escape(CountFormatter::format($hidden - count($sample))) ?> more</div>
-                                        <?php endif; ?>
-                                    </div>
-                                </details>
+                            <?php if ($hiddenNote !== ''): ?>
+                                <p class="ctx-dialog-note"><?= ViewEscape::escape($hiddenNote) ?></p>
                             <?php endif; ?>
+                            <?php
+                            $listing = (array) ($modeData['listing'] ?? []);
+                            $listingSummary = $mode === 'files'
+                                ? CountFormatter::withNoun($count, 'File', 'Files')
+                                : CountFormatter::withNoun(count($folders), 'Folder', 'Folders');
+                            require __DIR__ . '/ctx-dialog-file-listing.php';
+                            ?>
 
                             <?php if (($bazarrFiles ?? 0) > 0): ?>
                                 <?php $fileCount = count($selection['files'] ?? []); require __DIR__ . '/new-subtitles-bazarr-note.php'; ?>
@@ -220,9 +197,6 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                             </div>
 
                             <p class="ctx-dialog-note">
-                                <?php if ($hidden > 0 && $shown > 0): ?>
-                                    <?= OptionName::html('Trash Selected') ?> moves the <?= ViewEscape::escape(CountFormatter::withNoun($shown, 'selected file', 'selected files')) ?> that <?= $shown === 1 ? 'matches' : 'match' ?> the current filters. <?= OptionName::html('Trash All') ?> also moves the <?= ViewEscape::escape(CountFormatter::withNoun($hidden, 'file', 'files')) ?> hidden by the filters.
-                                <?php endif; ?>
                                 <?php if ($untrackedCount > 0): ?>
                                     <?= $mode === 'folders' && count($folders) > 1 ? 'The folders also hold' : 'The folder also holds' ?> <?= ViewEscape::escape(((bool) ($untracked['complete'] ?? false) ? '' : 'at least ') . CountFormatter::withNoun($untrackedCount, 'file', 'files')) ?> that <?= $untrackedCount === 1 ? 'is' : 'are' ?> not in the library. <?= $untrackedCount === 1 ? 'It stays' : 'They stay' ?> on disk.
                                 <?php endif; ?>
@@ -350,19 +324,15 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                     if ($reasons[$mode] !== '') {
                         continue;
                     }
-                    $resolution = (array) (((array) ($description[$mode] ?? []))['resolution'] ?? []);
-                    $hidden = Cast::toInt(((array) ($resolution['hidden'] ?? []))['count'] ?? 0);
-                    $shown = Cast::toInt(((array) ($resolution['shown'] ?? []))['count'] ?? 0);
+                    $fileTotal = SelectionTrashDialog::fileCounts($description)[$mode];
+                    $folderTotal = count(Cast::toStringList(((array) ($description['folders'] ?? []))['folders'] ?? []));
+                    // The button names what it trashes: "Trash 15 Files", or "Trash 5 Folders (66 Files)".
+                    $buttonLabel = $mode === 'files'
+                        ? 'Trash ' . CountFormatter::withNoun($fileTotal, 'File', 'Files')
+                        : 'Trash ' . CountFormatter::withNoun($folderTotal, 'Folder', 'Folders') . ' (' . CountFormatter::withNoun($fileTotal, 'File', 'Files') . ')';
                     $off = $mode === $activeMode ? '' : ' hidden disabled';
                     ?>
-                    <?php if ($hidden === 0): ?>
-                        <button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Move to Trash</button>
-                    <?php else: ?>
-                        <?php if ($shown > 0): ?>
-                            <button type="submit" class="btn btn--secondary" name="scope" value="shown" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Trash Selected</button>
-                        <?php endif; ?>
-                        <button type="submit" class="btn btn--danger" name="scope" value="all" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>>Trash All</button>
-                    <?php endif; ?>
+                    <button type="submit" class="btn btn--danger" data-trash-mode-for="<?= ViewEscape::escape($mode) ?>"<?= $off ?>><?= ViewEscape::escape($buttonLabel) ?></button>
                 <?php endforeach; ?>
                 <?php if ($titleCount > 0): ?>
                 <?php
@@ -371,8 +341,6 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                 ?>
                 <button type="submit"
                         class="btn btn--danger"
-                        name="scope"
-                        value="all"
                         data-trash-mode-for="titles"
                         data-trash-titles-submit
                         data-label-plain="<?= ViewEscape::escape($plainLabel) ?>"

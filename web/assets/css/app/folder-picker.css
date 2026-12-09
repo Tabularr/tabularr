@@ -375,7 +375,9 @@
     min-width: 0;
 }
 
+/* Clear keeps its width beside a long sentence, so it stays in view. */
 .folder-picker__clear {
+    flex: none;
     padding: 0;
     border: 0;
     background: transparent;

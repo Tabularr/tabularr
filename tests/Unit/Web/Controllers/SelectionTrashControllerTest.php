@@ -287,13 +287,15 @@ final class SelectionTrashControllerTest extends TestCase
         ))->willReturn(Result::successWithArray(['job_id' => 17]));
 
         $response = $this->controller()->submit($this->post([
-            'files' => ['1', '2'], 'operation_mode' => 'files', 'scope' => 'shown',
-            'files_hash_shown' => SelectionHash::ofIds([1]),
+            'files' => ['1', '2'], 'operation_mode' => 'files',
+            'files_hash' => SelectionHash::ofIds([1]),
             'ask_connections_to_rescan' => '1', 'unmonitor_in_media_manager' => '1',
         ]));
 
         $trigger = $this->trigger($response);
-        self::assertSame(['files', 'shown', 1, 17], [$trigger['mode'], $trigger['scope'], $trigger['fileCount'], $trigger['jobId']]);
+        self::assertSame(['files', [1], 1, 17], [$trigger['mode'], $trigger['fileIds'], $trigger['fileCount'], $trigger['jobId']]);
+        // The folder of the files the filters show part of stays on the table, with its hidden file.
+        self::assertSame([], $trigger['folderPaths']);
     }
 
     public function testFoldersTrashesEveryFileOfTheFolders(): void
@@ -305,8 +307,8 @@ final class SelectionTrashControllerTest extends TestCase
         ))->willReturn(Result::successWithArray(['job_id' => 4]));
 
         $response = $this->controller()->submit($this->post([
-            'files' => ['1'], 'operation_mode' => 'folders', 'scope' => 'all',
-            'folders_hash_all' => SelectionHash::ofIds([1, 2, 3]),
+            'files' => ['1'], 'operation_mode' => 'folders',
+            'folders_hash' => SelectionHash::ofIds([1, 2, 3]),
         ]));
 
         self::assertSame([self::SHOW], $this->trigger($response)['folderPaths']);
@@ -330,9 +332,9 @@ final class SelectionTrashControllerTest extends TestCase
             static fn(array $launch): bool => $launch['media_file_ids'] === [1],
         ))->willReturn(Result::successWithArray(['job_id' => 4]));
         $this->controller()->submit($this->post([
-            'files' => ['1'], 'operation_mode' => 'folders', 'files_locked' => '1', 'scope' => 'all',
-            'files_hash_all' => SelectionHash::ofIds([1]),
-            'folders_hash_all' => SelectionHash::ofIds([1, 2, 3]),
+            'files' => ['1'], 'operation_mode' => 'folders', 'files_locked' => '1',
+            'files_hash' => SelectionHash::ofIds([1]),
+            'folders_hash' => SelectionHash::ofIds([1, 2, 3]),
         ]));
     }
 
@@ -353,24 +355,24 @@ final class SelectionTrashControllerTest extends TestCase
         $this->taskHandler->expects(self::never())->method('launch');
 
         $this->controller()->submit($this->post([
-            'files' => ['1', '2'], 'operation_mode' => 'files', 'scope' => 'all',
-            'files_hash_all' => str_repeat('0', 64),
+            'files' => ['1', '2'], 'operation_mode' => 'files',
+            'files_hash' => str_repeat('0', 64),
         ]));
 
         self::assertStringContainsString('changed after this dialog opened', Cast::toString($this->at('errorMessage')));
     }
 
-    public function testAnEmptyShownScopeLaunchesNothing(): void
+    public function testFilesRefusesASelectionWhoseEveryFileTheFiltersHide(): void
     {
         $this->shownIds = [];
         $this->taskHandler->expects(self::never())->method('launch');
 
-        $response = $this->controller()->submit($this->post([
-            'files' => ['1'], 'operation_mode' => 'files', 'scope' => 'shown',
-            'files_hash_shown' => SelectionHash::ofIds([]),
+        $this->controller()->submit($this->post([
+            'files' => ['1'], 'operation_mode' => 'files',
+            'files_hash' => SelectionHash::ofIds([]),
         ]));
 
-        self::assertSame(0, $this->trigger($response)['fileCount']);
+        self::assertSame('The filters hide every file in this selection.', $this->at('errorMessage'));
     }
 
     public function testTheTrashDirectoryIsRefused(): void
@@ -379,7 +381,7 @@ final class SelectionTrashControllerTest extends TestCase
         $this->taskHandler->expects(self::never())->method('launch');
 
         $response = $this->controller()->submit($this->post([
-            'folders' => [$this->trashDir], 'operation_mode' => 'folders', 'scope' => 'all',
+            'folders' => [$this->trashDir], 'operation_mode' => 'folders',
         ]));
 
         self::assertStringContainsString('The trash folder cannot go to the trash', $response->getBody());

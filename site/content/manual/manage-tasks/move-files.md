@@ -18,6 +18,8 @@ You never pick this task yourself. *Move to Folder…* on a file, a folder, or a
 
 The dialog moves only files that are in the library. A choice of *Files*, *Folders*, or *Titles* that covers none of them is unavailable, with the reason under it, and the dialog opens on the first choice that can run. A selection with no such file says there is nothing to move. When the library database doesn't answer, Tabularr says so and offers nothing to move, rather than taking the folder for an empty one. The dialog opens on at most 10,000 selected files, and a larger selection says so and asks you to select the folders instead, which move whole. *Copy to Folder…* has the same limit.
 
+The dialog follows the table's filters as the Delete dialog does. *Files* moves exactly the checked files the table shows, and never a file its filters hide, so a checked folder the filters show part of stands for the files the table shows of it. *Folders* moves the selected folders and the folders the selected files are in, each whole with the files the filters hide, and only from a title folder down, because a folder above a title would take other titles too. The dialog opens on *Files* whenever the selection holds files. The button says what it moves, such as *Move 15 Files* or *Move 5 Folders (66 Files)*, and the button for *Folders* is red. The list under the paths names the files or the folders, and in *Folders* it marks each file the filters hide, with a line that says how many there are and of what kind.
+
 ## What it does
 
 When you move a file in a file manager, the library loses track of it: the scan sees a new file and a missing one, and the history, artwork, and tags stay with the old path until the scan pairs the two up again.

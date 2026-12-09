@@ -42,9 +42,13 @@ final class SelectionTrashDialogTest extends TestCase
         3 => '/media/Series/Show/Season 02/E3.mkv',
         4 => '/media/Movies/Film/Film.mkv',
         5 => '/media/Loose/clip.mkv',
+        6 => '/media/Series/Show/E1.en.srt',
     ];
 
     private const array TITLE_OF = [1 => 7, 2 => 7, 3 => 7, 4 => 8];
+
+    /** @var list<int> The files the table's filters show. */
+    private array $shown = [1, 2, 3, 4, 5, 6];
 
     private const array TITLES = [
         7 => ['title' => 'Show', 'title_path' => '/media/Series/Show'],
@@ -85,7 +89,59 @@ final class SelectionTrashDialogTest extends TestCase
 
         self::assertSame('folders', $description['mode']);
         self::assertSame(['/media/Series/Show'], $description['folders']['folders']);
-        self::assertSame(3, $description['folders']['resolution']['all']['count'] ?? null);
+        self::assertSame(4, $description['folders']['resolution']['all']['count'] ?? null);
+        self::assertSame('', $description['folders']['hiddenNote']);
+    }
+
+    /**
+     * A folder the filters show part of opens on Files, which is the files the table shows and
+     * never a hidden one, and Folders is every file the folder holds, which says what it hides.
+     */
+    public function testAFolderTheFiltersShowPartOfOpensOnFilesWithOnlyTheFilesTheTableShows(): void
+    {
+        $this->shown = [1, 2, 4, 5];
+        $description = $this->describe([], ['/media/Series/Show']);
+
+        self::assertSame('files', $description['mode']);
+        self::assertSame([1, 2], $description['files']['resolution']['shown']['ids']);
+        self::assertSame(2, SelectionTrashDialog::fileCounts($description)['files']);
+        self::assertSame(['/media/Series/Show'], $description['folders']['folders']);
+        self::assertSame(4, $description['folders']['resolution']['all']['count'] ?? null);
+        self::assertSame('The folder also holds 2 files the filters hide, 1 of them a video and 1 a subtitle.', $description['folders']['hiddenNote']);
+        self::assertSame(
+            [['folder' => '/media/Series/Show', 'files' => [['name' => 'E1.mkv', 'hidden' => false], ['name' => 'E2.mkv', 'hidden' => false]]]],
+            $description['files']['listing']['groups'],
+        );
+        self::assertSame([
+            ['folder' => '/media/Series/Show', 'files' => [
+                ['name' => 'E1.en.srt', 'hidden' => true],
+                ['name' => 'E1.mkv', 'hidden' => false],
+                ['name' => 'E2.mkv', 'hidden' => false],
+            ]],
+            ['folder' => '/media/Series/Show/Season 02', 'files' => [['name' => 'E3.mkv', 'hidden' => true]]],
+        ], $description['folders']['listing']['groups']);
+    }
+
+    /** Files the table shows of a folder that also holds hidden files reach Folders as that folder. */
+    public function testFilesOfAPartlyShownFolderOpenOnFilesAndFoldersTakesTheirFolder(): void
+    {
+        $this->shown = [1, 2, 4, 5];
+        $description = $this->describe([1, 2]);
+
+        self::assertSame('files', $description['mode']);
+        self::assertSame([1, 2], $description['files']['resolution']['shown']['ids']);
+        self::assertSame(['/media/Series/Show'], $description['folders']['folders']);
+        self::assertSame(4, $description['folders']['resolution']['all']['count'] ?? null);
+    }
+
+    /** A selection whose every file the filters hide has nothing for Files to act on. */
+    public function testFilesSaysWhyWhenTheFiltersHideEveryFile(): void
+    {
+        $this->shown = [4];
+        $description = $this->describe([], ['/media/Series/Show']);
+
+        self::assertSame('The filters hide every file in this selection.', $description['files']['reason']);
+        self::assertSame('folders', $description['mode']);
     }
 
     /** A folder whose files resolve to nothing opens on Folders, which says so in its own words. */
@@ -169,7 +225,7 @@ final class SelectionTrashDialogTest extends TestCase
     private function dialog(): SelectionTrashDialog
     {
         $browser = $this->createStub(MediaTableService::class);
-        $browser->method('fetchSelectionIds')->willReturn(Result::successWithArray(array_keys(self::PATHS)));
+        $browser->method('fetchSelectionIds')->willReturnCallback(fn(): Result => Result::successWithArray($this->shown));
         $scope = $this->createStub(MediaFileScopeRepository::class);
         $scope->method('streamLiveFilesByIds')->willReturnCallback(static function (array $ids, callable $onFile): bool {
             foreach ($ids as $id) {

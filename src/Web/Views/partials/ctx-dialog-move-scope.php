@@ -6,7 +6,10 @@ use App\Core\Utils\Cast;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Compact Files / Folders / Titles switch shared by Move and Copy.
+ * Compact Files / Folders / Titles switch shared by Move, Copy, and Delete.
+ *
+ * In Move and Copy an option carries the label and the tone of the button that runs it, such as
+ * "Move 5 Folders (66 Files)" in red, which context-menus.js puts on the button as the mode changes.
  *
  * Every option is server-resolved. The browser posts only the mode name, so it
  * cannot promote an arbitrary path to a folder or title operation. A `locked` dialog is
@@ -65,6 +68,7 @@ foreach ($operationModeOptions as $option) {
                         data-destination="<?= ViewEscape::escape(Cast::toString($option['destination'] ?? '')) ?>"
                         data-result-suffix="<?= ViewEscape::escape(Cast::toString($option['resultSuffix'] ?? '')) ?>"
                         data-result-count="<?= Cast::toInt($option['resultCount'] ?? 0) ?>"
+                        <?php if (isset($option['submitLabel'])): ?>data-submit-label="<?= ViewEscape::escape(Cast::toString($option['submitLabel'])) ?>" data-submit-tone="<?= ViewEscape::escape(Cast::toString($option['submitTone'] ?? 'primary')) ?>"<?php endif; ?>
                         aria-pressed="<?= $selected ? 'true' : 'false' ?>"
                         <?= $enabled ? '' : 'disabled' ?>
                         <?= $reason !== '' ? 'aria-describedby="' . ViewEscape::escape($reasonId) . '"' : ($help !== '' ? 'data-tooltip="' . ViewEscape::escape($help) . '"' : '') ?>><?= ViewEscape::escape(Cast::toString($option['label'] ?? $value)) ?></button>

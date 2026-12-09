@@ -54,6 +54,7 @@ use App\Web\Services\MediaDiskCheck;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MediaTreeService;
 use App\Web\Services\PinnedTasks\PinnedTaskService;
+use App\Web\Services\SelectionFolderCoverage;
 use App\Web\Services\SelectionRequest;
 use App\Web\Services\TitleCards;
 use App\Web\Templating\ViewRenderer;
@@ -90,6 +91,7 @@ class MediaTableController
         private readonly MediaDiskCheck          $diskCheck,
         private readonly TitleCards              $titleCards,
         private readonly LibraryViews            $libraryViews,
+        private readonly SelectionFolderCoverage $folderCoverage,
     ) {}
 
     /** Returns the shared condition catalog to an authenticated builder request. */
@@ -832,16 +834,20 @@ class MediaTableController
     }
 
     /**
-     * The files a task launched on the selection acts on, under the table's filters, so a
-     * folder checked in a filtered table stands for the files of it the table shows. Body:
-     * `{files: number[], folders: string[]}`. It answers `{ok, narrows, ids}`, and `narrows`
-     * is false when nothing narrows the table, where a folder stands for all of it.
+     * What a selection of the table stands for, under the table's filters. A checked folder
+     * stands for the whole folder only while the table shows every file it holds, and otherwise
+     * for the files of it the table shows. Body: `{files: number[], folders: string[]}`. It
+     * answers `{ok, narrows, ids, folders, paths}`: `folders` holds the folders that stand whole,
+     * `ids` the checked files the table shows and the shown files of every other folder, and
+     * `paths` those folders' files by id. `narrows` is false when nothing narrows the table, where
+     * every folder stands whole. The browser asks it as a folder is checked, and every action on
+     * rows asks it again before it names a folder. See {@see SelectionFolderCoverage}.
      * POST /ui/media/selection/task-files
      */
     public function selectionTaskFiles(Request $request): Response
     {
         $selection = SelectionRequest::read($request, $this->appSettingsRepository);
-        $result = $this->mediaTableService->fetchTaskSelection($request, $selection['files'], $selection['folders'])->log($this->resultHandler, __METHOD__);
+        $result = $this->folderCoverage->cover($request, $selection['files'], $selection['folders'])->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice(__METHOD__ . ' Service call failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(
@@ -851,7 +857,14 @@ class MediaTableController
         }
         $answer = $result->getValue();
 
-        return Response::json(['ok' => true, 'narrows' => $answer['narrows'], 'ids' => $answer['ids']]);
+        return Response::json([
+            'ok' => true,
+            'narrows' => $answer['narrows'],
+            'ids' => $answer['ids'],
+            'folders' => $answer['folders'],
+            // An object keyed by id, which JSON keeps as an object even when it is empty.
+            'paths' => (object) $answer['paths'],
+        ]);
     }
 
     /**
