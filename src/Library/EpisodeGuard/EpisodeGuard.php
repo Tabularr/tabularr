@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\EpisodeGuard;
 
+use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -16,7 +17,16 @@ use App\Library\Identity\ChangedRows;
  */
 class EpisodeGuard
 {
-    public function __construct(private readonly ShownEpisodeRepository $repository) {}
+    /**
+     * Specials Shown as Another Episode: while it is on, a special whose match is sure is judged as a
+     * regular episode is, and while it is off no special is marked and a special's mark goes.
+     */
+    public const string SPECIALS_SETTING = 'episode_guard.specials';
+
+    public function __construct(
+        private readonly ShownEpisodeRepository $repository,
+        private readonly Config $config,
+    ) {}
 
     /**
      * @param list<int> $titleIds
@@ -26,8 +36,9 @@ class EpisodeGuard
     public function check(array $titleIds, ?ChangedRows $changes = null): Result
     {
         $changed = 0;
+        $specials = $this->config->settingBool(self::SPECIALS_SETTING);
         foreach (array_chunk($titleIds, SettingsRegistry::EPISODE_MAP_TITLE_CHUNK) as $chunk) {
-            $shown = $this->repository->suspects(array_values($chunk));
+            $shown = $this->repository->suspects(array_values($chunk), $specials);
             if ($shown->isFailure()) {
                 return Result::databaseFailure($shown->getMessage())->withCategory(LogCategory::forClass(self::class));
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\EpisodeGuard;
@@ -100,7 +101,7 @@ final class MediaServersReadAgainTest extends LibraryMutationDatabaseTest
         (new MediaServersReadAgain(
             $this->repository(),
             new MediaServerLibraryFillRepository($this->main, $this->factory, $this->logger),
-            new EpisodeGuard($this->repository()),
+            new EpisodeGuard($this->repository(), self::createStub(Config::class)),
             new ResultHandler($this->logger),
         ))->judge($readWhole, $startedAt);
     }
