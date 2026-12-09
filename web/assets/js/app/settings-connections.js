@@ -1075,6 +1075,8 @@ function addPathMappingRow(mapping, locked) {
         allowFreeText: true,
         name: "local[]",
         ariaLabel: "Local path",
+        // The folders come from what the service reports, so a list that has none yet says so.
+        emptyMessageHtml: "Tabularr has no folder to suggest yet, so type the folder it uses.",
     });
     localCombos.add(localCombo);
 

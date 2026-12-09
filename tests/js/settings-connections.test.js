@@ -1820,6 +1820,20 @@ describe('the local half of a mapping row', () => {
     });
 });
 
+describe('the local half of a mapping row with nothing to suggest', () => {
+    it('says so in its open list, rather than open an empty strip', () => {
+        document.querySelector('[data-manage-path-mappings]').click();
+        const row = document.querySelector('.path-mapping-row');
+        const field = row.querySelector('.path-mapping-local .combobox-input');
+
+        field.focus();
+        field.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+
+        expect(row.querySelector('.combobox-option')).toBeNull();
+        expect(row.querySelector('.combobox-menu__empty')?.textContent).toBe('Tabularr has no folder to suggest yet, so type the folder it uses.');
+    });
+});
+
 describe('mapping rows put the local path first', () => {
     it('renders local, then the reported path, then remove', () => {
         document.querySelector('[data-manage-path-mappings]').click();
