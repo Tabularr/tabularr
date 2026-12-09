@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileFileRead;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRead;
@@ -22,12 +23,19 @@ use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
 use Override;
 
 /**
  * Read Speech Profiles: reads the speech profile of each video something asked for through
  * {@see SpeechProfiles::ask()}, one video at a time, the latest ask first, and keeps it for the
- * subtitle syncs that line a subtitle up with the speech.
+ * subtitle syncs that line a subtitle up with the speech, and runs each check of a subtitle
+ * against the speech that {@see SpeechChecks} keeps waiting once its video's profile is kept.
+ *
+ * The checks whose profile is kept already run first, because each takes about a second and
+ * reads no video, and the checks of each video run as soon as its profile is read, so a person
+ * who asked sees the answer without waiting for the other videos. {@see SpeechCheckFollowUp}
+ * then draws the rows and the steps that wait on them again.
  *
  * {@see \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty} starts it while an ask waits. Each read decodes one audio track of
  * the whole video through FFmpeg, which reads the whole file from its drive, so it reads nothing
@@ -42,6 +50,8 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         private SpeechProfileAsks $asks,
         private SpeechProfileFileRead $fileRead,
         private SpeechProfiles $profiles,
+        private SpeechChecks $checks,
+        private SpeechCheckFollowUp $followUp,
         private ActiveLibraryScans $scans,
         private MonotonicClock $clock,
         private RunOptions $runOptions,
@@ -68,6 +78,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 
         $read = 0;
         $refused = 0;
+        $checked = $this->runChecks($reporter);
         $stopped = '';
         /** @var array<string, true> $seen the asks this run took, so one it could not settle is not taken again */
         $seen = [];
@@ -99,6 +110,9 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             }
             $read += $done === SpeechProfileRead::READ ? 1 : 0;
             $refused += $done === SpeechProfileRead::REFUSED ? 1 : 0;
+            if ($done === SpeechProfileRead::READ || $done === SpeechProfileRead::REFUSED) {
+                $checked += $this->runChecks($reporter);
+            }
             $taken = count($seen);
             $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the speech of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
         }
@@ -111,14 +125,31 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         if ($stopped === 'canceled') {
             return Result::noOp(trim('Read Speech Profiles was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
+        $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the speech.';
         $message = trim(match (true) {
             $stopped === 'scan' => 'Paused for a library scan ' . $sofar . '. The next run goes on after the scan.',
             $read > 0 => 'Read the speech of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
-            $refused > 0 => '',
+            $refused > 0, $checked > 0 => '',
             default => 'No video was waiting for its speech to be read.',
-        } . ' ' . $notRead);
+        } . ' ' . $checks . ' ' . $notRead);
+        $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs the checks against the speech whose profile is kept now, and draws again what waits
+     * on them. It answers how many it ran.
+     */
+    private function runChecks(TaskProgressReporter $reporter): int
+    {
+        $settled = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
+        if ($settled->isFailure()) {
+            return 0;
+        }
+        $this->followUp->after($settled->getValue());
+
+        return count($settled->getValue());
     }
 
     /**

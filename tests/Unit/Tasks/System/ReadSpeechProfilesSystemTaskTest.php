@@ -15,7 +15,18 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Speech\SpeechOriginalLanguage;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
@@ -27,11 +38,17 @@ use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
+use App\Realtime\Mercure\Events\SpeechCheckedEvent;
+use App\Realtime\Mercure\MercureEvent;
+use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
 use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use Closure;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -50,6 +67,9 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     private string $folder;
     private SettableMonotonicClock $clock;
     private SpeechProfileAsks $asks;
+    private ?SpeechChecks $checks = null;
+    /** @var list<array{string, MercureEvent}> */
+    private array $published = [];
     private bool $scanning = false;
     /** @var list<string> the files the stand-in read, in order */
     private array $read = [];
@@ -94,6 +114,27 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
         self::assertSame(1_500, (int) $this->db->querySingle('SELECT read_ms FROM runtime.cache_speech_profiles WHERE media_file_id = 3'), 'The read time is kept.');
         self::assertSame('center', $this->db->querySingle('SELECT channel FROM runtime.cache_speech_profiles WHERE media_file_id = 3'));
+    }
+
+    /** A check that waits for its video's profile runs as soon as the profile is read, and its step hears that it ended. */
+    public function testAWaitingCheckRunsOnceItsProfileIsRead(): void
+    {
+        $subtitle = $this->folder . '/1.en.srt';
+        file_put_contents($subtitle, "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
+        clearstatcache();
+        $subject = new SpeechCheckSubject(1, '100:1', 'en', $subtitle, filesize($subtitle) . ':' . filemtime($subtitle));
+        $task = $this->task(self::createStub(RunOptions::class), null);
+        self::assertNotNull($this->checks);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+
+        $result = $task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Read the speech of 1 video. Checked 1 subtitle against the speech.', $outcome->message);
+        self::assertSame(SpeechCheckKind::TooFewLines, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'One line is too few to line up.');
+        self::assertSame([['/subtitles/speech/1', SpeechCheckedEvent::class]], array_map(static fn(array $sent): array => [$sent[0], $sent[1]::class], $this->published));
     }
 
     public function testALibraryScanThatStartsBetweenTwoVideosEndsTheRun(): void
@@ -240,7 +281,34 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
 
-        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, new SpeechProfiles($store, $this->asks, $languages, $config, $handler), $scans, $this->clock, $options, $handler);
+        $profiles = new SpeechProfiles($store, $this->asks, $languages, $config, $handler);
+        $this->checks = new SpeechChecks(
+            new SpeechCheckStore($main, $logger, new SqliteRunnerFactory()),
+            $profiles,
+            CueListLoaderFactory::real(),
+            new EmbeddedTextCache(new EmbeddedTextStore($this->folder), self::createStub(EmbeddedTextExtractionLauncher::class), $handler, $logger),
+            new SpeechAligner(),
+            $languages,
+            $config,
+            $handler,
+            $logger,
+        );
+        $publisher = $this->createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(function (string $topic, MercureEvent $event): Result {
+            $this->published[] = [$topic, $event];
+
+            return Result::success();
+        });
+        $followUp = new SpeechCheckFollowUp(
+            self::createStub(SubtitleChecks::class),
+            self::createStub(NewSubtitleReads::class),
+            self::createStub(NewSubtitlesNotifier::class),
+            self::createStub(SubtitleComparisonRepository::class),
+            $publisher,
+            $handler,
+        );
+
+        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler);
     }
 
     /** @param list<array<string, mixed>> $streams */

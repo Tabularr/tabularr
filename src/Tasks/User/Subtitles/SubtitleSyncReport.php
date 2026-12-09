@@ -13,26 +13,30 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 
 /**
- * Words the change both sync tasks made, the cues it moved, removed, and cut short, and the
- * tracks of a video it left as they were, each under its reason.
+ * Words the change both sync tasks made, the cues it moved, removed, and cut short, the lines a
+ * sync against the speech took out because the video lacks their scene, and the tracks of a
+ * video it left as they were, each under its reason.
  */
 final class SubtitleSyncReport
 {
     /**
      * @param list<SubtitleRetiming> $retimings
      * @param list<array{track: SubtitleTrackSummary, reason: string}> $left
+     * @param bool $speech Whether the change was found against the speech.
      */
-    public static function of(SubtitleSyncChange $change, array $retimings, bool $dryRun, array $left = []): FileReport
+    public static function of(SubtitleSyncChange $change, array $retimings, bool $dryRun, array $left = [], bool $speech = false): FileReport
     {
-        $report = FileReport::summary(($dryRun ? 'Would sync: ' : 'Synced: ') . $change->describe());
-        $cues = $dropped = $clamped = 0;
+        $report = FileReport::summary(($dryRun ? 'Would sync' : 'Synced') . ($speech ? ' to the speech: ' : ': ') . $change->describe());
+        $cues = $dropped = $clamped = $takenOut = 0;
         foreach ($retimings as $retiming) {
             $cues += $retiming->cues;
             $dropped += $retiming->dropped;
             $clamped += $retiming->clamped;
+            $takenOut += count($retiming->takenOut);
         }
         $rows = [
-            'Cues retimed' => [$cues - $dropped, FileReportTagTone::Changed],
+            'Cues retimed' => [$cues - $dropped - $takenOut, FileReportTagTone::Changed],
+            'Taken out, because the video lacks their scene' => [$takenOut, FileReportTagTone::Removed],
             'Removed before the start' => [$dropped, FileReportTagTone::Removed],
             'Cut at the start' => [$clamped, FileReportTagTone::Changed],
         ];
@@ -42,14 +46,30 @@ final class SubtitleSyncReport
             }
         }
 
+        foreach (self::leftDetails($left) as $detail) {
+            $report = $report->withDetail($detail);
+        }
+
+        return $report;
+    }
+
+    /**
+     * The tracks a sync left as they were, each reason with its tracks.
+     *
+     * @param list<array{track: SubtitleTrackSummary, reason: string}> $left
+     * @return list<FileReportDetail>
+     */
+    public static function leftDetails(array $left): array
+    {
         $kept = [];
         foreach ($left as ['track' => $track, 'reason' => $reason]) {
             $kept[$reason][] = SubtitleFixReport::tag($track);
         }
+        $details = [];
         foreach ($kept as $reason => $tracks) {
-            $report = $report->withDetail(FileReportDetail::tags((string) $reason, $tracks, FileReportTagTone::Kept));
+            $details[] = FileReportDetail::tags((string) $reason, $tracks, FileReportTagTone::Kept);
         }
 
-        return $report;
+        return $details;
     }
 }

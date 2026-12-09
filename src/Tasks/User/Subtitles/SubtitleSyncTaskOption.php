@@ -10,13 +10,30 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Execution\TaskRunOptions;
 
 /**
- * The Basic Sync options both sync tasks declare, and the change they resolve to.
+ * The sync options both sync tasks declare, and the change they resolve to.
  *
  * Edit Subtitles' Basic Sync sends the same keys, so a preset and a preview mean the same for
- * a file and a track.
+ * a file and a track. The Sync Method chooses between those keys and Against the Speech, which
+ * Edit Subtitles' Sync to Speech sends with the audio track a person chose, and which finds each
+ * subtitle's change by listening to its video instead.
  */
 final class SubtitleSyncTaskOption
 {
+    public const string METHOD = 'sync_method';
+
+    public const string AUDIO_TRACK = 'speech_audio_track';
+
+    /** Moves every cue by the offset and the speed. */
+    public const string METHOD_OFFSET = 'offset';
+
+    /** Lines each subtitle up with the speech of its video. */
+    public const string METHOD_SPEECH = 'speech';
+
+    public const string DEFAULT_METHOD = self::METHOD_OFFSET;
+
+    /** No audio track is chosen, so the film's original language chooses it. */
+    public const int DEFAULT_AUDIO_TRACK = 0;
+
     public const string OFFSET = 'offset_ms';
 
     public const string SPEED = 'speed';
@@ -30,12 +47,22 @@ final class SubtitleSyncTaskOption
     public const float DEFAULT_FACTOR = 1.0;
 
     public const array DEFAULTS = [
+        self::METHOD => self::DEFAULT_METHOD,
+        self::AUDIO_TRACK => self::DEFAULT_AUDIO_TRACK,
         self::OFFSET => self::DEFAULT_OFFSET,
         self::SPEED => self::DEFAULT_SPEED,
         self::FACTOR => self::DEFAULT_FACTOR,
     ];
 
     public const array FIELDS = [
+        ['key' => self::METHOD, 'type' => 'select', 'label' => 'Sync Method', 'heading' => 'Sync',
+            'description' => 'Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.',
+            'options' => [
+                ['value' => self::METHOD_OFFSET, 'label' => 'Offset and Speed'],
+                ['value' => self::METHOD_SPEECH, 'label' => 'Against the Speech'],
+            ]],
+        ['key' => self::AUDIO_TRACK, 'type' => 'number', 'label' => 'Audio Track', 'heading' => 'Sync', 'min' => 0, 'max' => 99,
+            'description' => 'With Against the Speech, the audio track to listen to, counted from 1 among the video\'s audio tracks. 0 listens to the track in the film\'s original language.'],
         ['key' => self::OFFSET, 'type' => 'number', 'label' => 'Subtitle Time Offset', 'unit' => 'ms', 'heading' => 'Sync',
             'min' => -SubtitleSyncChange::MAX_OFFSET_MS, 'max' => SubtitleSyncChange::MAX_OFFSET_MS,
             'description' => 'Every cue moves by this many milliseconds. A negative offset shows the subtitles earlier, and a cue that would end before the video starts is removed.'],
@@ -55,6 +82,21 @@ final class SubtitleSyncTaskOption
             'min' => SubtitleSyncChange::MIN_FACTOR, 'max' => SubtitleSyncChange::MAX_FACTOR, 'step' => 0.0001,
             'description' => 'With the Custom speed, every time is multiplied by this factor before the offset. 1.0427 makes the subtitle 4.27% longer.'],
     ];
+
+    /** Whether the run syncs each subtitle against the speech of its video. */
+    public static function againstTheSpeech(TaskRunOptions $options): bool
+    {
+        return $options->get(self::METHOD, self::DEFAULT_METHOD) === self::METHOD_SPEECH;
+    }
+
+    /** The audio track the run listens to, by its place among the video's audio tracks from 0, or null when the language chooses it. */
+    public static function audioStream(TaskRunOptions $options): ?int
+    {
+        $track = $options->get(self::AUDIO_TRACK, self::DEFAULT_AUDIO_TRACK);
+        $number = is_numeric($track) ? (int) $track : 0;
+
+        return $number > 0 ? $number - 1 : null;
+    }
 
     /**
      * The change the run's options describe.

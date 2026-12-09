@@ -17,6 +17,22 @@ use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
+use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
+use App\MediaProcessing\Subtitles\Speech\SpeechSync;
+use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\User\Subtitles\SpeechSyncedTrack;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Subtitles\CueListLoaderFactory;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
@@ -443,6 +459,130 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame('No timing change', $result->getValue()->report?->summary);
     }
 
+    /**
+     * The speech decides the change, and the lines the retimer takes out are the aligner's line
+     * numbers, counted from 1 in the file's order, never the cue numbers the file prints.
+     */
+    public function testAgainstTheSpeechTheCheckDecidesTheChangeByLinePlaceNotCueNumber(): void
+    {
+        $srt = "101\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n102\n00:00:05,000 --> 00:00:06,000\nBeta\n\n103\n00:00:07,000 --> 00:00:08,000\nGamma\n";
+        [$root, $path] = $this->sidecar($srt);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(3, [new SubtitleSyncPart([1, 3], 1.0, -2_000)], [8.0], 3, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nAlpha\n\n2\n00:00:05,000 --> 00:00:06,000\nGamma\n", str_replace("\r", '', (string) file_get_contents($path)));
+        self::assertStringStartsWith('Synced to the speech: ', (string) $result->getValue()->report?->summary);
+        self::assertContains('Taken out, because the video lacks their scene', array_column($result->getValue()->report->details ?? [], 'label'));
+    }
+
+    /** A subtitle the speech does not line up clearly is left as it was, with the reason. */
+    public function testAgainstTheSpeechARefusedSubtitleIsLeftWithTheReason(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::refused(2, SpeechRefusal::TooFewLines, 2, 0.4, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        self::assertStringStartsWith('Not synced to the speech, because ', (string) $result->getValue()->report?->summary);
+        self::assertSame(self::SRT, file_get_contents($path));
+    }
+
+    public function testAgainstTheSpeechASubtitleInSyncIsLeft(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(2, [SubtitleSyncPart::everyLine(1.0, 40)], [8.0], 2, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, 40, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        self::assertSame('Already in sync with the speech', $result->getValue()->report?->summary);
+        self::assertSame(self::SRT, file_get_contents($path));
+    }
+
+    public function testAgainstTheSpeechASubtitleWithNoVideoIsLeft(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $speech = $this->createMock(SpeechSync::class);
+        $speech->expects(self::never())->method('check');
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech, videoId: null)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        self::assertSame('No video to listen to', $result->getValue()->report?->summary);
+    }
+
+    /** Each track gets its own change against the speech, and a refused track is listed with its reason. */
+    public function testAgainstTheSpeechEachEmbeddedTrackGetsItsOwnChange(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-speech', 'Movie.mkv');
+        $late = self::check(SpeechAlignment::lined(2, [SubtitleSyncPart::everyLine(1.0, -1_000)], [8.0], 2, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -1_000, 1.0));
+        $refused = self::check(SpeechAlignment::refused(2, SpeechRefusal::TooFewLines, 2, 0.4, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0));
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturnOnConsecutiveCalls(Result::successWithObject($late), Result::successWithObject($refused));
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('extractFixEmbed')->willReturnCallback(
+            /** @param callable(SubtitleTrack, string): Result<string> $fix */
+            static function (TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix): Result {
+                $synced = $fix(new SubtitleTrack(), self::SRT);
+                self::assertInstanceOf(Result::class, $synced);
+                self::assertSame("1\r\n00:00:00,000 --> 00:00:02,000\r\nAlpha\r\n\r\n2\r\n00:00:03,000 --> 00:00:05,000\r\nBeta\r\n", $synced->getValue());
+                $left = $fix(new SubtitleTrack(), self::SRT);
+                self::assertInstanceOf(Result::class, $left);
+                self::assertTrue($left->isNoOp());
+                self::assertStringStartsWith('Not synced to the speech, because ', $left->getMessage());
+
+                return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'srt')], [['track' => new SubtitleTrackSummary(3, 'spa', 'srt'), 'reason' => $left->getMessage()]], 'output.mkv'));
+            },
+        );
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Synced to the speech: Earlier by 1 s', $result->getValue()->report?->summary);
+    }
+
+    /** With no change asked for, the method Against the Speech still reads the tracks. */
+    public function testAgainstTheSpeechAnEmbeddedRunNeedsNoOffset(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-speech-left', 'Movie.mkv');
+        $workflow = $this->createMock(SubtitlesWorkflow::class);
+        $workflow->expects(self::once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([
+            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Not synced to the speech, because it has too few lines'],
+        ])));
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, self::createStub(SpeechSync::class))->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        self::assertSame('No track synced to the speech', $result->getValue()->report?->summary);
+    }
+
+    private static function check(SpeechAlignment $alignment): SpeechCheck
+    {
+        $profile = new SpeechProfile(str_repeat("\x80", 2_000), -10.0, new SpeechAudioTrack(1, 'eac3', 6, '5.1', 'en', ''), SpeechChannel::Center);
+
+        return SpeechCheck::ofAlignment($alignment, $profile, 'English', 8_000, '2026-12-09 10:00:00');
+    }
+
+    private function tracked(string $path): TaskRunFile
+    {
+        $file = new TaskRunFile($path);
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 40]);
+
+        return $file;
+    }
+
     /** @return array{string, string} the folder and the sidecar's path */
     private function sidecar(string $text): array
     {
@@ -455,7 +595,7 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null): SyncSubtitleFiles
+    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7): SyncSubtitleFiles
     {
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['auto_accept' => !$stage, 'dry_run' => $dry]);
@@ -466,6 +606,8 @@ final class SyncSubtitlesTest extends TestCase
         $taskOptions->initialize($options);
         $temp = self::createStub(OutputTempPathProvider::class);
         $temp->method('forSource')->willReturn(Result::successWithString($root . '/staged.srt'));
+        $checks = self::createStub(SubtitleChecks::class);
+        $checks->method('videoOfSubtitle')->willReturn(Result::successWithNullableInt($videoId));
 
         return new SyncSubtitleFiles(
             $config,
@@ -483,11 +625,16 @@ final class SyncSubtitlesTest extends TestCase
             FileTransferFactory::sameDevice(),
             $temp,
             SubtitleFilePlanAdmissionFactory::withoutPlan(),
+            $checks,
+            $speech ?? self::createStub(SpeechSync::class),
+            CueListLoaderFactory::real(),
+            new SubtitleNameParser(new LanguageUtils()),
+            new TaskDeadline(new SettableMonotonicClock()),
         );
     }
 
     /** @param array<string, mixed> $options */
-    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry): SyncEmbeddedSubtitles
+    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null): SyncEmbeddedSubtitles
     {
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => true]);
@@ -514,6 +661,7 @@ final class SyncSubtitlesTest extends TestCase
             $taskOptions,
             VideoSubtitlePlanAdmissionFactory::withoutPlan(),
             new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new SpeechSyncedTrack($speech ?? self::createStub(SpeechSync::class), CueListLoaderFactory::real(), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(FileTransferFactory::silentLogger())),
         );
     }
 }
