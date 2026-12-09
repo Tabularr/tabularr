@@ -62,7 +62,7 @@
     },
     {
       "key": "calc_general.track_count_total",
-      "label": "All tracks",
+      "label": "All Tracks",
       "width": "100px",
       "format": "auto",
       "pinned": false,
@@ -72,7 +72,7 @@
     {
       "key": "calc_video.track_count",
       "shows_for": "video",
-      "label": "Video tracks",
+      "label": "Video Tracks",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -82,7 +82,7 @@
     {
       "key": "calc_video.hdr_track_count",
       "shows_for": "video",
-      "label": "HDR tracks",
+      "label": "HDR Tracks",
       "width": "100px",
       "format": "auto",
       "pinned": false,
@@ -91,8 +91,8 @@
     },
     {
       "key": "calc_audio.language_count",
-      "label": "Audio languages",
-      "width": "130px",
+      "label": "Audio Languages",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -100,7 +100,7 @@
     },
     {
       "key": "calc_audio.format_count",
-      "label": "Audio formats",
+      "label": "Audio Formats",
       "width": "120px",
       "format": "auto",
       "pinned": false,
@@ -109,7 +109,7 @@
     },
     {
       "key": "calc_text.language_count",
-      "label": "Subtitle languages",
+      "label": "Subtitle Languages",
       "width": "150px",
       "format": "auto",
       "pinned": false,
@@ -118,7 +118,7 @@
     },
     {
       "key": "calc_text.format_count",
-      "label": "Subtitle formats",
+      "label": "Subtitle Formats",
       "width": "140px",
       "format": "auto",
       "pinned": false,

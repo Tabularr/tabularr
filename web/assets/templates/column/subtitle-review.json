@@ -44,7 +44,7 @@
     },
     {
       "key": "text.language_normalized",
-      "label": "Subtitle language",
+      "label": "Subtitle Language",
       "width": "140px",
       "format": "auto",
       "pinned": false,
@@ -53,7 +53,7 @@
     },
     {
       "key": "text.format",
-      "label": "Subtitle format",
+      "label": "Subtitle Format",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -62,7 +62,7 @@
     },
     {
       "key": "text.title",
-      "label": "Subtitle title",
+      "label": "Subtitle Title",
       "width": "180px",
       "format": "auto",
       "pinned": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "calc_text.language_count",
-      "label": "Subtitle languages",
-      "width": "140px",
+      "label": "Subtitle Languages",
+      "width": "150px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -98,7 +98,7 @@
     },
     {
       "key": "calc_text.sdh_count",
-      "label": "SDH tracks",
+      "label": "SDH Tracks",
       "width": "100px",
       "format": "auto",
       "pinned": false,
@@ -107,8 +107,8 @@
     },
     {
       "key": "audio.language_normalized",
-      "label": "Audio language",
-      "width": "120px",
+      "label": "Audio Language",
+      "width": "130px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -116,8 +116,8 @@
     },
     {
       "key": "calc_text.undefined_language_count",
-      "label": "Untagged subs",
-      "width": "120px",
+      "label": "Untagged Subtitles",
+      "width": "150px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

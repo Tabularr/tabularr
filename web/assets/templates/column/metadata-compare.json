@@ -53,7 +53,7 @@
     {
       "key": "mediamanager_title.year",
       "label": "Media Manager Year",
-      "width": "100px",
+      "width": "160px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -89,7 +89,7 @@
     {
       "key": "thetvdb_title.year",
       "label": "TheTVDB Year",
-      "width": "100px",
+      "width": "120px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -116,7 +116,7 @@
     {
       "key": "mediamanager_title.original_language",
       "label": "Media Manager Language",
-      "width": "140px",
+      "width": "190px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -134,7 +134,7 @@
     {
       "key": "thetvdb_title.original_language",
       "label": "TheTVDB Language",
-      "width": "140px",
+      "width": "150px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

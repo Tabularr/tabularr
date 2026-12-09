@@ -36,7 +36,7 @@
     {
       "key": "mediamanager_title.release_date",
       "label": "Media Manager Release",
-      "width": "160px",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "thetvdb_title.release_date",
       "label": "TheTVDB Release",
-      "width": "120px",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -90,7 +90,7 @@
     {
       "key": "mediamanager_entry.release_date",
       "label": "Media Manager Air Date",
-      "width": "160px",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -108,7 +108,7 @@
     {
       "key": "thetvdb_entry.air_date",
       "label": "TheTVDB Air Date",
-      "width": "130px",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

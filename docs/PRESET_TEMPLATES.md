@@ -77,7 +77,13 @@ except Metadata Compare, which sets Tabularr's title beside the other sources' t
 Metadata Provider, which shows what Tabularr sends to a media server. `ColumnTemplatesLeaveTitleTest`
 holds both rules. A column preset saved from one of the other templates while they still had the Title
 column, and never changed since, loses that column in schema step 275, and a changed or renamed copy
-keeps its columns. A filter template's `config` holds `rules`
+keeps its columns. `ShippedTemplatesSayWhatTheyShowTest` holds every column template to columns the
+Columns menu offers, each once, to headers in title case that name what their column shows, and to
+widths that show the whole header, and every filter and style template to fields the builders offer.
+A column or filter preset saved from a template and never changed since takes the keys, labels,
+widths, rules, and description that template took in schema step 313, which tells such a copy by the
+SHA-256 of each form the template shipped in. A changed or renamed copy, a person's own preset with a
+template's name, and a starter that follows its template stay as they are. A filter template's `config` holds `rules`
 and `additional_files`, the default Also Show mode. A style template's `config` holds
 `styles`, described under [Style configuration](#style-configuration). A tracks template's `config`
 is a track recipe, whose shape [TRACK_PRESETS.md](TRACK_PRESETS.md#stored-shape) holds.

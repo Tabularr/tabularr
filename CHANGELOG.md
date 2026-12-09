@@ -371,6 +371,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
+  decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
+  step of the Auto Scale style. Mbps and Gbps keep their two decimals.
+- **UI — Template names and descriptions say what each one shows.** The filter template English
+  Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
+  that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
+  wrong media server match, which covers Plex, Jellyfin, and Emby. Movie Browser and TV Episode
+  Browser name the resolution among what they show.
 - **API — A trigger report that joins a waiting rescan says when that rescan starts.** When a
   report from Sonarr or Radarr names files missing from disk and joins a rescan already waiting,
   `startsInSeconds` is the seconds until the soonest of the named runs starts, from the joined
@@ -1837,6 +1845,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Movie Browser and TV Episode Browser show each file's resolution under Resolution.** The
+  two column templates labeled the Width column Resolution, so a 4K film cropped to 3840 by 1600
+  showed 3840 there. They now show the Video section's Resolution column, such as 4K or 1080p, and a
+  column preset saved from either one and never changed since takes the fix when Tabularr updates.
+- **UI — Five filter templates find what their names say.** Large Audio Tracks compares 200 MB, as
+  its description says, where it compared 200 MiB. Mono or Stereo Only on 4K and Low Bitrate 1080p
+  read the width or the resolution on the same video track as their other rules, so a cover image
+  stored as a video track no longer counts as 4K or 1080p video. DTS-HD Audio finds DTS-HD High
+  Resolution Audio as well as DTS-HD Master Audio, Lossless Audio finds every audio track MediaInfo
+  calls lossless, DTS-HD Master Audio, PCM, and ALAC among them, and Sidecar Subtitles finds SUP
+  files. A filter preset saved from one of them and never changed since takes the fix when
+  Tabularr updates.
+- **UI — Every column template shows its whole headers, in title case.** Nineteen column templates
+  wrote their headers in sentence case, with some words cut, such as "Season avg size", and
+  sixteen gave a column too narrow for its header, so the table cut it to an ellipsis. The headers
+  are now in title case and written out, such as Season Average Size, and each column is wide
+  enough for its header. A column preset saved from one of them and never changed since takes the
+  new headers and widths when Tabularr updates.
 - **UI — The Details tables of Title Matching keep their headings at the height of the text.**
   Opening Details on a Title Matching card showed the TMDB and TVDB marks in the table's heading
   row two pixels taller than the text, so that row stood taller than the others. The marks now

@@ -44,7 +44,7 @@
     },
     {
       "key": "audio.format_commercial_if_any",
-      "label": "Commercial name",
+      "label": "Commercial Name",
       "width": "220px",
       "format": "auto",
       "pinned": false,
@@ -89,7 +89,7 @@
     },
     {
       "key": "audio.sampling_rate",
-      "label": "Sample rate",
+      "label": "Sample Rate",
       "width": "110px",
       "format": "thousands",
       "pinned": false,
@@ -98,7 +98,7 @@
     },
     {
       "key": "audio.bit_depth",
-      "label": "Bit depth",
+      "label": "Bit Depth",
       "width": "90px",
       "format": "raw",
       "pinned": false,
@@ -116,7 +116,7 @@
     },
     {
       "key": "audio.title",
-      "label": "Track title",
+      "label": "Track Title",
       "width": "180px",
       "format": "auto",
       "pinned": false,
@@ -134,8 +134,8 @@
     },
     {
       "key": "calc_audio.max_channels",
-      "label": "Max channels",
-      "width": "110px",
+      "label": "Max Channels",
+      "width": "120px",
       "format": "raw",
       "pinned": false,
       "wrap": false,

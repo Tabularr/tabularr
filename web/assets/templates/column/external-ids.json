@@ -26,7 +26,7 @@
     },
     {
       "key": "title.sub_type",
-      "label": "Sub type",
+      "label": "Sub Type",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -71,7 +71,7 @@
     },
     {
       "key": "title.musicbrainz_release_id",
-      "label": "MusicBrainz release",
+      "label": "MusicBrainz Release",
       "width": "280px",
       "format": "auto",
       "pinned": false,
@@ -80,7 +80,7 @@
     },
     {
       "key": "entry.musicbrainz_recording_id",
-      "label": "Recording id",
+      "label": "Recording ID",
       "width": "280px",
       "format": "auto",
       "pinned": false,
@@ -90,7 +90,7 @@
     {
       "key": "music.musicbrainz_recording_id",
       "shows_for": "music",
-      "label": "Tag recording id",
+      "label": "Tag Recording ID",
       "width": "280px",
       "format": "auto",
       "pinned": false,
@@ -120,7 +120,7 @@
     {
       "key": "music.catalog_number",
       "shows_for": "music",
-      "label": "Catalog number",
+      "label": "Catalog Number",
       "width": "140px",
       "format": "auto",
       "pinned": false,

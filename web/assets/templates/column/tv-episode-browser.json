@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "TV Episode Browser",
   "category": "Series",
-  "description": "Shows series titles, seasons, episodes, and playback details.",
+  "description": "Shows each episode's season and episode numbers, video codec, resolution, duration, and size.",
   "keywords": ["television", "TV", "browse"],
   "config": [
     {
@@ -44,7 +44,7 @@
       "enabled": true
     },
     {
-      "key": "video.width",
+      "key": "video.resolution",
       "shows_for": "video",
       "label": "Resolution",
       "width": "100px",

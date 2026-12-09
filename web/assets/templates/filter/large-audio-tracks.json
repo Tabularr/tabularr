@@ -26,7 +26,7 @@
         "field": "stream_size",
         "operator": "gt",
         "values": [
-          "200MiB"
+          "200MB"
         ]
       },
       {

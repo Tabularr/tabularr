@@ -176,15 +176,15 @@ final class MediaRowPresenterFormatMatrixTest extends TestCase
         // bitrate `auto` is Kbps whatever the magnitude; `auto_scale` is the one
         // that picks. The pair below is what tells them apart.
         foreach ([
-            'auto'       => '5,000.00 Kbps',
+            'auto'       => '5,000 Kbps',
             'auto_scale' => '5.00 Mbps',
             'bps'        => '5,000,000 bps',
-            'kbps'       => '5,000.00 Kbps',
+            'kbps'       => '5,000 Kbps',
             'mbps'       => '5.00 Mbps',
         ] as $style => $expected) {
             $cases["bitrate/{$style}"] = [5_000_000, 'bitrate', $style, $expected];
         }
-        $cases['bitrate/auto_scale steps down'] = [5000, 'bitrate', 'auto_scale', '5.00 Kbps'];
+        $cases['bitrate/auto_scale steps down'] = [5000, 'bitrate', 'auto_scale', '5 Kbps'];
 
         // decimal
         foreach ([

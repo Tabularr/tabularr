@@ -531,11 +531,11 @@ final class MediaRowPresenter
                                 return number_format($bps / 1_000_000, 2) . ' Mbps';
                             }
                             if ($bps >= 1_000) {
-                                return number_format($bps / 1_000, 2) . ' Kbps';
+                                return number_format($bps / 1_000) . ' Kbps';
                             }
                             return number_format($bps) . ' bps';
                         })((int) $item),
-                        default => number_format((float) $item / 1_000, 2) . ' Kbps',
+                        default => number_format((float) $item / 1_000) . ' Kbps',
                     }
                 : Cast::toString($item),
                 'decimal' => is_numeric($item)

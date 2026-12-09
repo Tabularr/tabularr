@@ -17,7 +17,8 @@
           "ssa",
           "sub",
           "vtt",
-          "idx"
+          "idx",
+          "sup"
         ]
       }
     ],
