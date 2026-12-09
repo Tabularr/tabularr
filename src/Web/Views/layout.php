@@ -111,7 +111,7 @@ $__titleTagStyle = ($titleTagStyle ?? 'simple') === 'colorful' ? 'colorful' : 's
             'features' => [
                     'library-stats-panel', 'media-detail-panel', 'column-builder', 'task-picker', 'history-modal', 'preview', 'audio-player', 'cli-viewer', 'ctx-dialog', 'bulk-rename', 'upload',
                     'edit-tracks', 'edit-tracks-bulk', 'edit-tracks-presets', 'metadata-choices',
-                    'filter-builder', 'style-builder', 'preset-merge', 'preset-browser', 'track-preset-builder', 'task-monitor', 'task-log', 'task-outcome',
+                    'filter-builder', 'style-builder', 'preset-merge', 'preset-browser', 'track-preset-builder', 'task-monitor', 'task-log',
                     'subtitle-preview', 'settings', 'settings-shell', 'settings-connections', 'settings-libraries', 'settings-security',
                     'settings-schedules', 'settings-task-presets', 'settings-script-tasks', 'settings-triggers', 'settings-notifications', 'settings-title-tags', 'settings-title-tags-page', 'settings-title-tags-sync', 'title-tag-editor', 'title-edit', 'settings-logs', 'settings-events',
                     'settings-trash', 'settings-status', 'settings-keyboard', 'shortcut-help', 'help-page', 'task-dashboard', 'staged-files', 'setup', 'provider-match', 'new-subtitles', 'subtitle-manager', 'subtitle-step', 'subtitle-step-layout', 'subtitle-step-sync', 'subtitle-step-convert', 'subtitle-step-cover', 'default-apps',
