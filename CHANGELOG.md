@@ -1967,6 +1967,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Get Recent Changes from Managers and Servers no longer reads a Jellyfin or Emby title
+  twice after a flood.** A walk of a library now notes which version of each item it read, so the next
+  run passes over a change the walk already read and reads only a title the server saved again after
+  the walk passed it. On a lab library flooded with 1,100 saved episodes, the next run named 39 and 26
+  titles where it named 149 before.
+- **UI — A menu or a calendar stops following its field once both have left the page.** Closing a
+  dialog while one of its menus or its calendar was open left the page following a field that was no
+  longer there, on every frame, until the page was reloaded.
+
 - **UI — The date popover in the filter builder stays beside its value.** The popover with the date
   field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
   and covered the value. It now moves with the value, and closes when the value scrolls out of the

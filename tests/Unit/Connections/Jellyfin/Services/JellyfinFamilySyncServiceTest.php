@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
+use App\Connections\Jellyfin\Services\JellyfinFamilyChangeFeed;
 use App\Connections\Jellyfin\Services\JellyfinFamilyIdentityRefresher;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Registry\Connection;
@@ -2918,13 +2919,28 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $api = $this->createMock(JellyfinFamilyApiClient::class);
         $api->method('getLibraries')->willReturn($this->librariesPayload());
         $api->method('getItems')->willReturnCallback(
-            static fn(string $b, string $t, string $p, array $types, int $start): Result => Result::successWithArray([
-                'items' => $start === 0 ? $items : [],
+            static fn(string $b, string $t, string $p, array $types, int $start, mixed ...$rest): Result => Result::successWithArray([
+                'items' => $start === 0 ? self::etagsWhenAsked($items, $rest[7] ?? false) : [],
                 'total' => count($items),
             ]),
         );
 
         return $api;
+    }
+
+    /**
+     * The items as a server answers a page: with each item's `Etag` only when the page asked for
+     * it, which is getItems()' thirteenth argument.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return list<array<string, mixed>>
+     */
+    private static function etagsWhenAsked(array $items, mixed $asked): array
+    {
+        return $asked === true ? $items : array_map(static function (array $item): array {
+            unset($item['Etag']);
+            return $item;
+        }, $items);
     }
 
     // The music split
@@ -4350,6 +4366,43 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
+     * A walk for Get Recent Changes from Managers and Servers keeps the change key of each movie it
+     * read, its id and etag as the change feed spells them, so a later part of the run counts a
+     * change the walk read as seen and leaves a later save of the movie to the next run. A pass for
+     * anything else keeps no key, so a plain scan of a large library pays nothing for them.
+     */
+    public function testAWalkForRecentChangesKeepsTheKeyOfEachItemItRead(): void
+    {
+        $movie = $this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv') + ['Etag' => 'etag-1'];
+        $kept = $this->syncConnection($this->service($this->apiWithMovies([$movie])), $this->connection(), keepsReadKeys: true);
+
+        self::assertTrue($kept->readKeys()->holds(JellyfinFamilyChangeFeed::changeKey('jf-1', 'etag-1')), 'The walk keeps the key of the movie it read.');
+        self::assertFalse($kept->readKeys()->holds(JellyfinFamilyChangeFeed::changeKey('jf-1', 'etag-2')), 'A later save of the movie is no version the walk read.');
+
+        $plain = $this->syncConnection($this->service($this->apiWithMovies([$movie])), $this->connection());
+        self::assertSame(0, $plain->readKeys()->count(), 'A pass for anything else keeps no key.');
+    }
+
+    /**
+     * The check of each show reads again the episodes of a show whose count differs, so it keeps
+     * the key of each of them as a walk does, and a later part of Get Recent Changes counts the
+     * change of such an episode as seen.
+     */
+    public function testACheckOfEachShowKeepsTheKeyOfEachEpisodeItRead(): void
+    {
+        $this->seedShow(3, 'series-a', ['ep-a1'], leafCount: 1);
+        $this->seedShow(4, 'series-b', ['ep-b1', 'ep-b2'], leafCount: 2);
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 3, lastWalkedAt: $this->recentDate());
+
+        $calls = [];
+        $api = $this->apiWithShows(probedTotal: 2, shows: ['series-a' => ['ep-a1'], 'series-b' => ['ep-b1']], calls: $calls);
+        $stats = $this->syncConnection($this->service($api), $this->connection(), null, false, false, null, false, sweepsAfterCountCheck: true, keepsReadKeys: true);
+
+        self::assertContains('Episode under series-b', $calls, 'probe: the check read series-b again');
+        self::assertTrue($stats->readKeys()->holds(JellyfinFamilyChangeFeed::changeKey('ep-b1', 'etag-ep-b1')));
+    }
+
+    /**
      * A show that changed in the last minutes waits for the next run, but the filtered walk before
      * the check already read every item of it the server saved, and the episodes it adds or loses
      * are no change the server lists, so the pass still notes the library, and the stored count
@@ -4567,6 +4620,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             'MediaSources' => [['Id' => $episodeId, 'Path' => '/media/Movies/Show' . $titleOf($seriesId) . '/S01E0' . substr($episodeId, -1) . '.mkv']],
             'SeriesId'     => $seriesId,
             'SeasonId'     => 'season-' . $seriesId,
+            'Etag'         => 'etag-' . $episodeId,
         ];
         $series = static fn(string $seriesId): array => [
             'Id' => $seriesId, 'Type' => 'Series', 'Name' => 'Show ' . $titleOf($seriesId),
@@ -4612,7 +4666,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             return Result::successWithArray($out);
         });
         $api->method('getItems')->willReturnCallback(
-            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound) use (&$calls, $shows, $episode, $series): Result {
+            static function (string $b, string $t, string $parentId, array $types, int $start, int $limit, bool $music, ?string $bound, mixed ...$rest) use (&$calls, $shows, $episode, $series): Result {
                 $type = Cast::toString($types[0] ?? '');
                 if ($parentId === self::LIBRARY_ID) {
                     $calls[] = $bound === null ? 'full walk' : 'filtered walk';
@@ -4629,13 +4683,13 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                             };
                         }
                     }
-                    $items = array_values(array_unique($items, SORT_REGULAR));
+                    $items = self::etagsWhenAsked(array_values(array_unique($items, SORT_REGULAR)), $rest[4] ?? false);
 
                     return Result::successWithArray(['items' => $start === 0 ? $items : [], 'total' => count($items)]);
                 }
                 $calls[] = $type . ' under ' . $parentId;
                 $items = $type === 'Episode'
-                    ? array_map(static fn(string $id): array => $episode($parentId, $id), $shows[$parentId] ?? [])
+                    ? self::etagsWhenAsked(array_map(static fn(string $id): array => $episode($parentId, $id), $shows[$parentId] ?? []), $rest[4] ?? false)
                     : (isset($shows[$parentId]) ? [['Id' => 'season-' . $parentId, 'Type' => 'Season', 'Name' => 'Season 1']] : []);
 
                 return Result::successWithArray(['items' => $start === 0 ? $items : [], 'total' => count($items)]);
@@ -4767,6 +4821,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         MusicSectionMode          $musicSections = MusicSectionMode::Include,
         bool                      $sweepsAfterCountCheck = false,
         ?MediaServerWalkCover     $cover = null,
+        bool                      $keepsReadKeys = false,
     ): MediaServerSyncStats {
         $sync = new MediaServerSync(
             $this->pipelines[$service],
@@ -4782,6 +4837,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             progress: $progress,
             sweepsAfterCountCheck: $sweepsAfterCountCheck,
             walkCovers: $cover === null ? [] : [$connection->id => $cover],
+            keepsReadKeys: $keepsReadKeys,
         ), $scopePaths);
     }
 

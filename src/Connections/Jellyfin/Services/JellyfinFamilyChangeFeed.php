@@ -248,7 +248,7 @@ final class JellyfinFamilyChangeFeed implements ConnectionChangeFeed
                 }
                 $taken[$id] = true;
                 $path = Cast::toString($item['Path'] ?? '');
-                $fresh[] = new ConnectionChange($id . ':' . Cast::toString($item['Etag'] ?? ''), null, $path === '' ? [] : [$path], titleItemId: self::titleItemId($item, $id));
+                $fresh[] = new ConnectionChange(self::changeKey($id, Cast::toString($item['Etag'] ?? '')), null, $path === '' ? [] : [$path], titleItemId: self::titleItemId($item, $id));
             }
             array_push($changes, ...$fresh);
             $query->took($fresh);
@@ -258,6 +258,17 @@ final class JellyfinFamilyChangeFeed implements ConnectionChangeFeed
         } while ($items !== [] && $start < $total);
 
         return Result::successWithArray([$changes, $through, null, [], null], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The key of the change an item makes, its id and its etag, which every save of the item
+     * changes. A walk that serves Get Recent Changes from Managers and Servers keeps this key for
+     * each item it read, see {@see \App\MediaServer\Support\MediaServerReadKeys}, so both spell it
+     * here.
+     */
+    public static function changeKey(string $id, string $etag): string
+    {
+        return $id . ':' . $etag;
     }
 
     /**

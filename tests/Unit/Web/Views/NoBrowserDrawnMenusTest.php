@@ -13,19 +13,22 @@ use SplFileInfo;
 use Tests\Support\ReadsFolders;
 
 /**
- * No view, presenter, or script of the app draws a control whose menu or picker the browser or
- * the operating system draws: a `<select>`, a `<datalist>`, or an `<input>` of type `date`,
- * `time`, `datetime-local`, `month`, `week`, or `color`.
+ * No source of the web app, its views, presenters, controllers, and services under `src/Web` and
+ * its scripts, draws a control whose menu or picker the browser or the operating system draws: a
+ * `<select>`, a `<datalist>`, or an `<input>` of type `date`, `time`, `datetime-local`, `month`,
+ * `week`, or `color`.
  *
  * Such a menu does not match the app, differs between browsers and the desktop app, and cannot
  * be styled or placed, so a list a person picks from is Tabularr's combobox (`ComboField` in a
  * view, `createComboBox()` in a script) and a date or a time is Tabularr's date field
  * (`DateField` in a view, `dateFieldHtml()` in a script). docs/CODING_STANDARDS.md "Tabularr
- * draws its own menus" states the rule. The scan reads the markup a source writes and a
- * `createElement()`, `.type =`, or `setAttribute("type", ...)` that builds one in a script, with
- * the comments blanked, because a comment may name the control it replaces.
+ * draws its own menus" states the rule. The scan reads the markup a source writes, in any case as
+ * HTML does, and a `createElement()`, a `.type =` or `["type"] =`, a `setAttribute("type", ...)`,
+ * or an `Object.assign()` with a `type` that builds one in a script, with the comments blanked,
+ * because a comment may name the control it replaces. A script that builds a control from a name
+ * it computes at run time is past what a scan of the source can read.
  */
-#[ReadsFolders('src/Web/Views', 'src/Web/Presenters', 'web/assets/js/app', 'web/assets/css')]
+#[ReadsFolders('src/Web', 'web/assets/js/app', 'web/assets/css')]
 final class NoBrowserDrawnMenusTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';
@@ -36,11 +39,10 @@ final class NoBrowserDrawnMenusTest extends TestCase
     public function testNoViewPresenterOrScriptDrawsABrowserMenu(): void
     {
         $files = [
-            ...self::filesUnder('src/Web/Views', 'php'),
-            ...self::filesUnder('src/Web/Presenters', 'php'),
+            ...self::filesUnder('src/Web', 'php'),
             ...self::filesUnder('web/assets/js/app', 'js'),
         ];
-        self::assertGreaterThan(300, count($files), 'The scan reaches the views, the presenters, and the scripts.');
+        self::assertGreaterThan(300, count($files), 'The scan reaches the views, the presenters, the controllers, the services, and the scripts.');
 
         $found = [];
         foreach ($files as $relative) {
@@ -102,6 +104,10 @@ final class NoBrowserDrawnMenusTest extends TestCase
         yield 'a datalist a script creates' => ["const list = document.createElement('datalist');", "createElement('datalist')"];
         yield 'an input a script turns into a date picker' => ['input.type = "date";', '.type = "date"'];
         yield 'an input a script turns into a color picker by its attribute' => ['input.setAttribute("type", "color");', 'setAttribute("type", "color")'];
+        yield 'a select a script creates by its name in capitals' => ['const list = document.createElement("SELECT");', 'createElement("SELECT")'];
+        yield 'a select written in capitals' => ['html += "<SELECT name=\\"x\\">";', '<SELECT'];
+        yield 'an input a script turns into a date picker through brackets' => ["input['type'] = 'date';", "['type'] = 'date'"];
+        yield 'an input a script builds with its type assigned at once' => ['Object.assign(input, {type: "time", value: "10:00"});', 'type: "time"'];
     }
 
     #[DataProvider('planted')]
@@ -137,12 +143,14 @@ final class NoBrowserDrawnMenusTest extends TestCase
     {
         $patterns = [
             /* A `>` after `?`, `=`, or `-` closes PHP inside the tag or is an arrow of it, and does
-               not end the tag. */
-            '/<(?:select|datalist)\b(?:[^>]|(?<=[?=-])>)*>/s',
-            '/<input\b(?:[^>]|(?<=[?=-])>)*?\btype\s*=\s*(["\']?)(?:' . self::PICKER_TYPES . ')\1(?![\w-])(?:[^>]|(?<=[?=-])>)*>/s',
-            '/\bcreateElement\(\s*(["\'`])(?:select|datalist)\1\s*\)/',
-            '/\.type\s*=\s*(["\'`])(?:' . self::PICKER_TYPES . ')\1/',
-            '/\bsetAttribute\(\s*(["\'`])type\1\s*,\s*(["\'`])(?:' . self::PICKER_TYPES . ')\2\s*\)/',
+               not end the tag. HTML reads a tag's name and a type in any case, so the patterns
+               do as well. */
+            '/<(?:select|datalist)\b(?:[^>]|(?<=[?=-])>)*>/si',
+            '/<input\b(?:[^>]|(?<=[?=-])>)*?\btype\s*=\s*(["\']?)(?:' . self::PICKER_TYPES . ')\1(?![\w-])(?:[^>]|(?<=[?=-])>)*>/si',
+            '/\bcreateElement\(\s*(["\'`])(?:select|datalist)\1\s*\)/i',
+            '/(?:\.type|\[\s*(["\'`])type\1\s*\])\s*=\s*(["\'`])(?:' . self::PICKER_TYPES . ')\2/i',
+            '/\bsetAttribute\(\s*(["\'`])type\1\s*,\s*(["\'`])(?:' . self::PICKER_TYPES . ')\2\s*\)/i',
+            '/\bObject\.assign\(\s*[\w.]+\s*,\s*\{[^}]*?\btype\s*:\s*(["\'`])(?:' . self::PICKER_TYPES . ')\1/i',
         ];
         $found = [];
         foreach ($patterns as $pattern) {

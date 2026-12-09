@@ -74,7 +74,7 @@ class JellyfinFamilyApiClient
      * Only fields the listing returns are requested. `ChildCount` and `RecursiveItemCount`
      * are included because both servers return them on the ordinary listing when a
      * full-access `UserId` is supplied, measured 2026-08-08. `DateLastSaved` is absent on
-     * both servers.
+     * both servers. `Etag` is asked for only by a walk that keeps it, see {@see getItems()}.
      */
     private const string VIDEO_FIELDS = 'Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
 
@@ -434,6 +434,11 @@ class JellyfinFamilyApiClient
      *        `RecursiveItemCount`. See {@see MUSIC_FIELDS_WITHOUT_COUNTS} for what they cost.
      * @param string|null $sortBy the `SortBy` names, in ascending order, such as
      *        {@see self::WALK_ORDER}, or null to ask no order
+     * @param bool $etag whether the page asks for each item's `Etag` too, which changes with every
+     *        save of the item. A walk that serves Get Recent Changes from Managers and Servers keeps
+     *        it with the item's ID, the key the change feed gives the item's change, see
+     *        {@see \App\MediaServer\Support\MediaServerReadKeys}. Every other walk leaves it out,
+     *        so it sends the request the contract recordings hold.
      * @return Result<array{items: list<array<array-key, mixed>>, total: int, bytes: int, offset?: int}>
      */
     public function getItems(
@@ -450,6 +455,7 @@ class JellyfinFamilyApiClient
         array   $albumArtistIds = [],
         bool    $childCounts = true,
         ?string $sortBy = null,
+        bool    $etag = false,
     ): Result {
         $typeGuard = $this->requireItemTypes($itemTypes);
         if ($typeGuard !== null) {
@@ -462,7 +468,7 @@ class JellyfinFamilyApiClient
             'IncludeItemTypes' => implode(',', $itemTypes),
             'StartIndex'       => max(0, $startIndex),
             'Limit'            => max(1, $limit),
-            'Fields'           => match (true) {
+            'Fields'           => ($etag ? 'Etag,' : '') . match (true) {
                 !$musicFields && in_array('Series', $itemTypes, true) => self::SERIES_FIELDS,
                 !$musicFields => self::VIDEO_FIELDS,
                 $childCounts  => self::MUSIC_FIELDS,

@@ -97,6 +97,7 @@ export function openColumnPicker({
     const sourceList = /** @type {HTMLElement} */ (element.querySelector(".columns-picker-sources"));
     const fieldList = /** @type {HTMLElement} */ (element.querySelector(".columns-picker-fields"));
 
+    /** @param {string} key */
     const isPicked = (key) => picked.some((column) => columnKey(column) === key);
 
     /** @param {BuilderColumn[]} next */

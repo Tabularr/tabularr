@@ -5,7 +5,7 @@
  * Mirrors: web/assets/js/app/popover-anchor.js
  */
 
-import {describe, it, expect, beforeEach, afterEach} from 'vitest';
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {fixedContainingBlockRect, fixedOriginFor, opensTowardStart, pinPopoverToAnchor, trackAnchor, unpinPopover} from 'app/popover-anchor';
 
 /**
@@ -426,6 +426,54 @@ describe('trackAnchor()', () => {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
 
         expect(popover.style.top).toBe('234px');
+    });
+
+    // A dialog swapped or closed under an open calendar takes the field and the calendar out of
+    // the page with nobody to call stop(), and the check of the field's place once a frame would
+    // then run for as long as the page stays open.
+    it('stops by itself once its field and its popover have left the page', async () => {
+        const frames = vi.spyOn(window, 'requestAnimationFrame');
+        const removed = vi.spyOn(window, 'removeEventListener');
+        trackAnchor(anchor, popover, {gap: 4});
+        scroller.remove();
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        const asked = frames.mock.calls.length;
+        await new Promise((resolve) => setTimeout(resolve, 80));
+
+        expect(frames.mock.calls.length).toBe(asked);
+        expect(removed.mock.calls.map(([type]) => type)).toEqual(expect.arrayContaining(['resize', 'scroll', 'modaloffsetchange']));
+        frames.mockRestore();
+        removed.mockRestore();
+    });
+
+    // A frame a tracking left behind that lands after a later test turned on fake timers asks
+    // the fake clock for the next frame, so the fake clock runs it for ever: settings-search.test.js
+    // failed in the whole suite with "Aborting after running 10000 timers" when its first tests left
+    // the search popover tracked.
+    it('leaves no frame behind for fake timers to run once its field and its popover left the page', async () => {
+        const realTimeout = setTimeout;
+        trackAnchor(anchor, popover, {gap: 4});
+        await new Promise((resolve) => realTimeout(resolve, 50));
+        scroller.remove();
+        vi.useFakeTimers();
+        try {
+            await new Promise((resolve) => realTimeout(resolve, 80));
+            await vi.runAllTimersAsync();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps following a field whose popover alone left the page for a moment', async () => {
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        popover.remove();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+        scroller.append(popover);
+        stubRect(anchor, {left: 100, top: 260, width: 40, height: 30});
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+
+        expect(popover.style.top).toBe('294px');
+        stop();
     });
 
     it('stops repositioning after teardown', () => {

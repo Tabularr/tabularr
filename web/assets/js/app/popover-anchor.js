@@ -354,6 +354,12 @@ export function trackAnchor(anchor, popover, options = {}) {
     let place = placeOf();
     let watch = 0;
     const follow = () => {
+        // A field and a popover that have both left the page, as when a dialog is swapped or
+        // closed under an open calendar, have nobody left to stop the tracking, so it stops itself.
+        if (!anchor.isConnected && !popover.isConnected) {
+            stop();
+            return;
+        }
         watch = requestAnimationFrame(follow);
         if (!anchor.isConnected || popover.hidden) {
             return;
@@ -374,7 +380,7 @@ export function trackAnchor(anchor, popover, options = {}) {
         scrollHost.addEventListener("scroll", reposition, {passive: true});
     }
 
-    return () => {
+    const stop = () => {
         sizeObserver?.disconnect();
         cancelAnimationFrame(watch);
         if (frame !== 0) {
@@ -388,4 +394,6 @@ export function trackAnchor(anchor, popover, options = {}) {
             scrollHost.removeEventListener("scroll", reposition);
         }
     };
+
+    return stop;
 }

@@ -344,8 +344,10 @@ A `ConnectionChangeFeed` gives each change the service's own time for it in
 `ConnectionChange::$stamp`, or null when the service gives none, as Jellyfin and Emby do. Get
 Recent Changes from Managers and Servers reads a media server's library at most once a run, and
 the stamp is what tells a change that read answered from one the service made after the read
-began. A change with no stamp in a library the run read already is therefore not counted as seen,
-so the next run reads it again when the service lists it again, which it does for every change it
+began. A change with no stamp in a library the run read already is counted as seen only when the
+read kept the change's own key for the item, which Jellyfin and Emby build from the item's etag, so
+it names the version of the item the read saw. Any other such change is not counted as seen, so
+the next run reads it again when the service lists it again, which it does for every change it
 made after this run began reading its changes. LIBRARY_SCAN_CONTRACT.md
 [A run walks a library at most once](LIBRARY_SCAN_CONTRACT.md#a-run-walks-a-library-at-most-once)
 holds the rule.

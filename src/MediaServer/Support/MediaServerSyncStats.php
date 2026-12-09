@@ -105,6 +105,12 @@ final class MediaServerSyncStats
      */
     private array $walkedFolders = [];
 
+    /**
+     * The change keys of the items this pass read, kept only when {@see keepReadKeys()} asked for
+     * them, which Get Recent Changes from Managers and Servers does. See {@see MediaServerReadKeys}.
+     */
+    private ?MediaServerReadKeys $readKeys = null;
+
     /** The rows of any level this run changed, which a scan announces to the Media Table. */
     private readonly ChangedRows $changedRows;
 
@@ -296,6 +302,33 @@ final class MediaServerSyncStats
     }
 
     /**
+     * Keeps from now on the change key of each item a walk reads, which a pass that serves Get
+     * Recent Changes from Managers and Servers asks for, and no other pass pays for.
+     */
+    public function keepReadKeys(): void
+    {
+        $this->readKeys ??= new MediaServerReadKeys();
+    }
+
+    /** Whether {@see keepReadKeys()} asked for the change keys, so a walk asks for each item's etag. */
+    public function keepsReadKeys(): bool
+    {
+        return $this->readKeys !== null;
+    }
+
+    /** Keeps the change key of an item the pass read, when {@see keepReadKeys()} asked for them. */
+    public function noteReadKey(string $key): void
+    {
+        $this->readKeys?->note($key);
+    }
+
+    /** The change keys {@see noteReadKey()} kept, none when nothing asked for them. */
+    public function readKeys(): MediaServerReadKeys
+    {
+        return $this->readKeys ?? new MediaServerReadKeys();
+    }
+
+    /**
      * The folders {@see noteWalkedFolders()} noted.
      *
      * @return list<string>
@@ -387,6 +420,10 @@ final class MediaServerSyncStats
         $this->failedFolders += $other->failedFolders;
         $this->readFolders += $other->readFolders;
         $this->walkedFolders += $other->walkedFolders;
+        if ($other->readKeys !== null) {
+            $this->readKeys ??= new MediaServerReadKeys();
+            $this->readKeys->absorb($other->readKeys);
+        }
         $this->listingsMoved += $other->listingsMoved;
         $this->sectionsSkipped += $other->sectionsSkipped;
         $this->sectionsFresh += $other->sectionsFresh;
