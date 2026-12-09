@@ -35,6 +35,7 @@ import {paintCover, resetCover} from "app/subtitle-step-cover";
 import {paintLayout, resetLayout} from "app/subtitle-step-layout";
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
+import {paintSpeech, resetSpeech} from "app/subtitle-step-speech";
 import {foldPreviewIn} from "app/subtitle-preview";
 import {releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
 import {
@@ -330,6 +331,7 @@ function openStep(action, options = {}) {
     resetConvert();
     resetCover();
     resetSync();
+    resetSpeech();
     resetLayout();
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
     void renderStep();
@@ -489,6 +491,7 @@ function placeStep(root, html) {
     paintConvert(root);
     paintCover(root);
     paintSync(root);
+    paintSpeech(root);
     syncFixPlayer(root);
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.

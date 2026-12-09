@@ -151,14 +151,17 @@ final readonly class SpeechCheck
     /** The frame rate pair of a change of one part, or null when its speed is none of them. */
     public function speed(): ?SubtitleSpeed
     {
-        if (count($this->parts) !== 1) {
-            return null;
-        }
+        return count($this->parts) === 1 ? self::speedOf($this->parts[0]->factor) : null;
+    }
+
+    /** The frame rate pair a part's factor stands for, or null when it is none of them. */
+    public static function speedOf(float $factor): ?SubtitleSpeed
+    {
         foreach (SubtitleSpeed::cases() as $speed) {
             if ($speed === SubtitleSpeed::None || $speed === SubtitleSpeed::Custom) {
                 continue;
             }
-            if (abs($this->parts[0]->factor - $speed->factor(1.0)) < self::SPEED_TOLERANCE) {
+            if (abs($factor - $speed->factor(1.0)) < self::SPEED_TOLERANCE) {
                 return $speed;
             }
         }

@@ -1,6 +1,7 @@
-/* Edit Subtitles, step 2's Basic Sync panel: the offset and speed, and the cue list with each
-   cue's time before and after. The file bar is subtitle-step.css's, and the video's size and
-   place are subtitle-step-layout.css's. */
+/* Edit Subtitles, step 2's Basic Sync and Sync to Speech panels: the offset and speed, what the
+   check against the speech found with its strip and parts, and the cue list with each cue's time
+   before and after. The file bar is subtitle-step.css's, and the video's size and place are
+   subtitle-step-layout.css's. */
 
 .sm-sync-controls {
     display: flex;
@@ -96,4 +97,104 @@
 .sm-sync-text:is(.is-sound, .is-lyrics) {
     font-style: italic;
     color: var(--text-muted);
+}
+
+/* Sync to Speech: a refusal's sentence with what a person can do instead, beside each other. */
+.sm-speech-refusal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.sm-speech-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.sm-speech-taken-out {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    color: var(--danger-text);
+    font-size: var(--text-xs);
+}
+
+/* The figures behind what the check found, a label over each value in one row that wraps. */
+.sm-speech-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-xs);
+}
+
+.sm-speech-facts dt {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.sm-speech-facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The speech strip: one lane each for the speech, the cues now, and the cues after the sync,
+   over the length of the video, with each join of a change in parts drawn across the last. */
+.sm-speech-strip {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+}
+
+.sm-speech-lane {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-xs);
+}
+
+.sm-speech-lane-name {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.sm-speech-lane-svg {
+    display: block;
+    width: 100%;
+    height: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-deeper);
+}
+
+.sm-speech-span--speech {
+    fill: var(--text-muted);
+}
+
+.sm-speech-span--now {
+    fill: var(--warning-text);
+}
+
+.sm-speech-span--after {
+    fill: var(--accent-text);
+}
+
+.sm-speech-join {
+    fill: var(--danger-text);
+}
+
+.sm-speech-parts {
+    margin-bottom: var(--space-4);
+}
+
+.sm-speech-track {
+    min-width: 220px;
+}
+
+/* A cue at a join between two parts is marked at its number, so the eye finds where a part ends. */
+.sm-sync-row.is-join > td:first-child {
+    box-shadow: inset 3px 0 0 var(--danger-text);
 }

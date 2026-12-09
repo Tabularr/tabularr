@@ -10,6 +10,8 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
+use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
@@ -132,7 +134,9 @@ final readonly class SubtitleApplyController
     private function parse(Request $request): array|Response
     {
         $actionName = $request->getStringRoute('action');
-        $action = SubtitleApplyAction::tryFrom($actionName);
+        // Sync to Speech runs Basic Sync's tasks with the method Against the Speech.
+        $speech = $actionName === SubtitleAction::SpeechSync->value;
+        $action = $speech ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($actionName);
         if ($action === null) {
             $this->logger->notice('Apply refused an unknown action: ' . LogText::name($actionName), LogCategory::forClass(self::CATEGORY));
             return ApiResponder::error('Unknown action: ' . $actionName, 404, 'not_found');
@@ -144,7 +148,7 @@ final readonly class SubtitleApplyController
             return ApiResponder::error(ReaderMessage::of($applyRequest), 400, 'validation_error');
         }
 
-        return [$action, $applyRequest->getValue()];
+        return [$action, $speech ? $applyRequest->getValue()->withOptions([SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH]) : $applyRequest->getValue()];
     }
 
     private static function sessionId(): string
