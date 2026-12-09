@@ -1920,6 +1920,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The date popover in the filter builder stays beside its value.** The popover with the date
+  field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
+  and covered the value. It now moves with the value, and closes when the value scrolls out of the
+  rows.
 - **UI — Older Video Codecs no longer counts VP9.** VP9 came out with HEVC, so the filter template
   finds MPEG-4 Visual, which DivX and Xvid use, MPEG Video, and VC-1 alone, and its description names
   each one. A filter preset saved from it and never changed takes the fix when Tabularr updates.
