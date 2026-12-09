@@ -80,7 +80,7 @@ Performance: Cut the move/copy dialog's 402 MB peak to a few megabytes
 
 ## A merge subject
 
-Branches land by local merge keeping the merge commit, which [CLAUDE.md](../CLAUDE.md)
+Branches land by local merge keeping the merge commit, which [AGENTS.md](../AGENTS.md)
 states. The merge subject takes the same form, so `git log --merges --oneline` reads as a
 per-feature ledger rather than a list of branch names:
 

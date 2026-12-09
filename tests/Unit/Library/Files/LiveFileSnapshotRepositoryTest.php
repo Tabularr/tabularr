@@ -307,7 +307,7 @@ final class LiveFileSnapshotRepositoryTest extends TestCase
      * `markMissingLivePathsDeleted()` chunks its paths at 500 and accumulates with `+=`;
      * `$updated = $this->db->changes()` (`:535` Assignment) reports the last chunk only,
      * which below 501 paths is indistinguishable. The count is what the scan reports as
-     * "files removed", and this is the exact path CLAUDE.md's durability invariant runs
+     * "files removed", and this is the exact path AGENTS.md's durability invariant runs
      * through: the files go soft-deleted, the `media_item_id` link and every identity row
      * above it stay.
      */

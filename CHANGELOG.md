@@ -404,6 +404,15 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The coding standards and the style guide say that Tabularr draws its own menus.** They
   name the combo box and the date field each list or picker uses, and give the reason: a menu the
   browser draws ignores the theme, opens where the browser chooses, and differs between browsers.
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library once a run while the server
+  still saves new items or a TV library's count of episodes differs.** A flood of changes larger
+  than one part of 1,000 titles read such a library again for every part, because a read that
+  waited for items the server had not saved yet, or that checked a TV library show by show, did
+  not count as a read of the library. Both read every change the server lists up to their start,
+  so they count now, and the later parts read only the titles they name in other libraries. A
+  title of such a library that the server saved again after the read passed it is read by the next
+  run, because Jellyfin and Emby give no time for a change to tell it from one the read answered.
+
 - **API — A trigger report that joins a waiting rescan says when that rescan starts.** When a
   report from Sonarr or Radarr names files missing from disk and joins a rescan already waiting,
   `startsInSeconds` is the seconds until the soonest of the named runs starts, from the joined

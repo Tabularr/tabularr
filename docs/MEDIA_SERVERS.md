@@ -799,9 +799,12 @@ libraries costs two fetches.
   at the descriptor's cost, and a walk asks it between libraries. A pass told to stop fetches or
   walks nothing more, marks its stats as stopped early, and leaves the caller to read those
   titles again, as Get Recent Changes from Managers and Servers does with the part it stopped in.
-- A pass notes the folders on this machine of each library it walked to its last page with no
-  failed page, through `MediaServerSyncStats::noteWalkedFolders()`, and a narrowed walk, a fenced
-  pass, and a walk that failed a page note none. Get Recent Changes from Managers and Servers keeps
+- A pass notes the folders on this machine of each library whose walk answered every change of
+  the library up to its start with no failed page, through
+  `MediaServerSyncStats::noteWalkedFolders()`. That is a walk to its last page, and a Jellyfin or
+  Emby filtered walk that read its whole listing, whether it proved itself, waits for items the
+  server has not saved yet, or was followed by the check of each show. A read of the albums of some
+  artists, a fenced pass, and a walk that failed a page note none. Get Recent Changes from Managers and Servers keeps
   them for the rest of its run, so a later part of the same changes reads again only the titles
   it names in other libraries and walks no library twice. LIBRARY_SCAN_CONTRACT.md
   [A run walks a library at most once](LIBRARY_SCAN_CONTRACT.md#a-run-walks-a-library-at-most-once)
