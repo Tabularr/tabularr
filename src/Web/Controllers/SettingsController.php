@@ -9,6 +9,7 @@ use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
 use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
@@ -117,6 +118,9 @@ class SettingsController
             // reading it on the pages that must not grow the toggle.
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
             'webServerSize'     => WebServerSize::of($this->config),
+            // What the running server was started with, from the Caddyfile it loaded, so the
+            // Web Server section says when a restart changes it.
+            'startedWebServerSize' => StartedWebServerSize::fromServer($_SERVER),
             'workerMode'        => $this->config->fileSettingBool('server.worker_mode'),
             // The Update Channel row of This Install, shown only while this install follows a
             // release feed. The pin, not the resolved channel, seeds the picker, because the

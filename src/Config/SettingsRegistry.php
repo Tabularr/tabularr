@@ -720,9 +720,11 @@ final class SettingsRegistry
         'security_claim_code' => ['type' => 'bool', 'category' => 'security', 'default' => '0', 'store' => self::STORE_FILE, 'internal' => true],
         // Web server (Caddyfile).
         // These configure the web server rather than the app, through
-        // {@see \App\Config\Deployment\CaddyfileRenderer}. Run
-        // `php bin/render-caddyfile.php --write` after changing one, then reload Caddy.
-        // Saving alone changes nothing.
+        // {@see \App\Config\Deployment\CaddyfileRenderer}. Saving one changes nothing in the
+        // running server, and the next start applies it, because every supervisor renders the
+        // Caddyfile before each launch, a restart from the power menu included. The Web Server
+        // section of Settings, General says what the running server keeps until then, through
+        // {@see \App\Config\Deployment\StartedWebServerSize}.
         //
         // Worker mode off makes each request about five times slower, and keeps nothing in
         // memory between requests.
