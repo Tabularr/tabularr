@@ -1,4 +1,5 @@
 import {escapeHtml} from "app/core";
+import {iconSearchFields, searchIconsByWords} from "app/font-awesome-icons";
 import {flagImageUrl} from "app/utf-symbols";
 
 /**
@@ -44,11 +45,18 @@ export function automaticIcon(spec) {
     return AUTOMATIC_ICONS.find((icon) => icon.spec === spec);
 }
 
-/** @param {string} query @returns {AutomaticIcon[]} the icons whose name or description holds every word */
+/**
+ * Searches the automatic icons by name and description, and through the shared synonyms.
+ *
+ * @param {string} query
+ * @returns {AutomaticIcon[]} the icons that match, closest first
+ */
 export function searchAutomaticIcons(query) {
-    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return AUTOMATIC_ICONS.filter((icon) => {
-        const text = [icon.spec, icon.label, icon.description].join(" ").toLowerCase();
-        return terms.every((term) => text.includes(term));
-    });
+    if (query.trim() === "") {
+        return AUTOMATIC_ICONS.slice();
+    }
+    return searchIconsByWords(AUTOMATIC_ICONS, query, (icon) => iconSearchFields(
+        [icon.label, icon.spec],
+        [icon.description],
+    ));
 }

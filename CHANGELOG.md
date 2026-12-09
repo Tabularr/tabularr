@@ -446,6 +446,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
+  Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
+  Unicode name and more words, and Tabularr keeps one list of synonyms for the words people type,
+  so searching for block finds a cube, a square, a ban sign, and a stop sign. The closest icons come
+  first: an icon whose name holds the word, then one whose own search words hold it, then one a
+  synonym finds. Recommended and Automatic use the same synonyms. When the Icon library tab finds
+  few icons for one word, it also searches for up to four of the word's synonyms and says which
+  ones above the results.
 - **Tasks — The first part of a split plays its last 10 seconds in Staged Files.** The button in the
   Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
   part 1 before the cut, where it played the last 30, because a few seconds show whether the part

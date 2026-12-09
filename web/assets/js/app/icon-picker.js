@@ -10,18 +10,18 @@ import {formatCount} from "app/count-formatter";
 import {
     FONT_AWESOME_SOLID_ICON_COUNT,
     FONT_AWESOME_QUICK_ICONS,
-    FONT_AWESOME_RECOMMENDED,
     fontAwesomeIconLabel,
     fontAwesomeClass,
     isFontAwesomeSolidIcon,
     searchFontAwesomeIcons,
+    searchRecommendedIcons,
 } from "app/font-awesome-icons";
 import {
     ICONIFY_PREFIX_LABELS,
     iconifyPreviewIsUnavailable,
     iconifySpec,
     iconifySvgUrl,
-    searchIconify,
+    searchIconifyWithSynonyms,
 } from "app/icon-picker-iconify";
 import {advancedIconError} from "app/icon-picker-validation";
 import {automaticIcon, automaticSampleHtml, searchAutomaticIcons} from "app/automatic-icons";
@@ -57,6 +57,19 @@ const ICONIFY_UNREACHABLE =
     + "Recommended and Symbols work without an internet connection.";
 const ICONIFY_PREVIEWS_UNAVAILABLE =
     "These icons were found earlier and cannot be drawn without an internet connection.";
+
+/**
+ * The sentence above Icon library results that a word's synonyms added to.
+ *
+ * @param {string} query
+ * @param {string[]} synonyms
+ * @returns {string}
+ */
+function iconifySynonymsHint(query, synonyms) {
+    return "Few icons match “" + query.trim() + "”, so the icons that match "
+        + new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(synonyms)
+        + " follow them.";
+}
 
 /** @type {string[]} */
 let recentSpecs = [];
@@ -314,11 +327,7 @@ export function initIconPicker(config) {
         }
 
         if (activeTab === "recommended") {
-            const choices = FONT_AWESOME_RECOMMENDED.filter(function (choice) {
-                const search = [choice.name, choice.label, choice.keywords, choice.category].join(" ").toLowerCase();
-                return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => search.includes(term));
-            });
-            renderRecommended(choices, query === "");
+            renderRecommended(searchRecommendedIcons(query), query === "");
         } else if (activeTab === "all") {
             renderFontAwesomeResults(searchFontAwesomeIcons(query, FONT_AWESOME_SOLID_ICON_COUNT), query);
         } else if (activeTab === "automatic") {
@@ -440,7 +449,7 @@ export function initIconPicker(config) {
         debounce = setTimeout(async function () {
             request = new AbortController();
             try {
-                const found = await searchIconify(query, request.signal, SEARCH_LIMIT);
+                const found = await searchIconifyWithSynonyms(query, request.signal, SEARCH_LIMIT);
                 if (destroyed || !results) {
                     return;
                 }
@@ -471,6 +480,9 @@ export function initIconPicker(config) {
                 results.innerHTML = (blank
                     ? '<div class="icon-picker-result-hint">' + ICONIFY_PREVIEWS_UNAVAILABLE + "</div>"
                     : "")
+                    + (found.synonyms.length > 0
+                        ? '<div class="icon-picker-result-hint">' + escapeHtml(iconifySynonymsHint(query, found.synonyms)) + "</div>"
+                        : "")
                     + '<div class="icon-picker-grid" role="group" aria-label="Icon library results">'
                     + found.icons.map(function (icon) {
                         const spec = iconifySpec(icon.prefix, icon.name);

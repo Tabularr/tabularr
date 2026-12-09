@@ -1979,9 +1979,12 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 Font Awesome Free 6.5.1
 --------------------------------------------------------------------------------
-In Tabularr: Draws Tabularr's icons.
-Files: web/assets/fontawesome/
-License: CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code
+In Tabularr: Draws Tabularr's icons, and the search terms it publishes for each
+icon let the icon picker find an icon by what it shows.
+Files: web/assets/js/app/font-awesome-solid-catalog.js for the search terms, and
+web/assets/fontawesome/ for the icons and fonts
+License: CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code and
+the search terms
 Home page: https://fontawesome.com
 Copyright 2023 Fonticons, Inc.
 

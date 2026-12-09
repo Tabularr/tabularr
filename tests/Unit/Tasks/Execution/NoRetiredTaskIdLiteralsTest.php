@@ -66,6 +66,7 @@ final class NoRetiredTaskIdLiteralsTest extends TestCase
         'src/Web/Presenters/TaskChoiceOptions.php' => ['ids' => ['find'], 'reason' => 'The Find category.'],
         'src/Web/Config/Icon.php' => ['ids' => ['edit-tracks'], 'reason' => 'An Icon value.'],
         'web/assets/js/app/icons.js' => ['ids' => ['edit-tracks'], 'reason' => 'An icon name.'],
+        'web/assets/js/app/font-awesome-solid-catalog.js' => ['ids' => ['find'], 'reason' => 'A search term Font Awesome publishes for an icon.'],
         'src/Web/Views/layout.php' => ['ids' => ['edit-tracks'], 'reason' => 'A stylesheet name.'],
         'src/Web/Controllers/TrackEditorController.php' => ['ids' => ['edit-tracks'], 'reason' => 'The Ask Connections to Rescan context of the track editor.'],
         'src/Web/Views/partials/ctx-dialog-edit-tracks.php' => ['ids' => ['edit-tracks'], 'reason' => 'The Ask Connections to Rescan context of the track editor.'],

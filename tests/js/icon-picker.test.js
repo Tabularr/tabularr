@@ -622,3 +622,175 @@ describe("shared icon picker", () => {
         expect(panel.querySelector(".icon-search-input-row .search-field-input").value).toBe("shield");
     });
 });
+
+describe("icon search by what an icon shows", () => {
+    let trigger;
+    let input;
+    let destroy;
+
+    beforeEach(() => {
+        document.body.innerHTML = '<button id="trigger"><span data-icon-picker-preview></span></button>'
+            + '<input id="value" type="hidden"><div id="quick"></div>';
+        trigger = document.getElementById("trigger");
+        input = document.getElementById("value");
+    });
+
+    afterEach(() => {
+        destroy?.();
+        destroy = null;
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        document.body.innerHTML = "";
+    });
+
+    /**
+     * Types one word into one tab of a fresh picker and returns the specs it shows, in order.
+     *
+     * The Title Tags dialogs use the Font Awesome profile, with Recommended and All icons, and
+     * the style builder uses the style profile, with Recommended, Automatic, and Symbols.
+     */
+    function searchTab(profile, tab, word) {
+        destroy?.();
+        destroy = initIconPicker({
+            trigger,
+            valueInput: input,
+            profile,
+            inlineQuickPickRoot: profile === "font-awesome-solid" ? document.getElementById("quick") : null,
+        });
+        trigger.click();
+        const panel = document.querySelector(".icon-picker-panel");
+        panel.querySelector('[data-icon-picker-tab="' + tab + '"]').click();
+        const search = panel.querySelector(".icon-search-input-row .search-field-input");
+        search.value = word;
+        search.dispatchEvent(new Event("input", {bubbles: true}));
+        const specs = Array.from(panel.querySelectorAll(".icon-search-results [data-spec]"))
+            .map((item) => item.getAttribute("data-spec"));
+        trigger.click();
+        return specs;
+    }
+
+    it.each([
+        ["block", "fa-ban", ["fa-cube", "fa-cubes", "fa-square", "fa-stop", "fa-shield"]],
+        ["film", "fa-film", ["fa-clapperboard", "fa-video", "fa-ticket"]],
+        ["trash", "fa-trash", ["fa-trash-can", "fa-dumpster", "fa-recycle"]],
+        ["person", "fa-person", ["fa-user", "fa-users", "fa-child"]],
+        ["warning", "fa-triangle-exclamation", ["fa-circle-exclamation", "fa-bell", "fa-skull-crossbones"]],
+    ])("finds icons that show %s in All icons", (word, first, fitting) => {
+        const specs = searchTab("font-awesome-solid", "all", word);
+        expect(specs[0]).toBe(first);
+        for (const spec of fitting) {
+            expect(specs, spec).toContain(spec);
+        }
+        expect(specs.length).toBeGreaterThanOrEqual(12);
+    });
+
+    it.each([
+        ["block", "█", ["◼", "⛔", "🚫", "📦"]],
+        ["film", "🎬", ["🎥", "📷", "📀", "▶"]],
+        ["trash", "🗑", ["⌫", "❌"]],
+        ["person", "👤", ["👥", "🗣"]],
+        ["warning", "⚠", ["❗", "☢", "☠"]],
+    ])("finds symbols that show %s in Symbols", (word, first, fitting) => {
+        const specs = searchTab("style", "utf", word).map((spec) => spec.slice(4));
+        expect(specs[0]).toBe(first);
+        for (const glyph of fitting) {
+            expect(specs, glyph).toContain(glyph);
+        }
+    });
+
+    it.each([
+        ["block", ["fa-box-archive", "fa-shield"]],
+        ["film", ["fa-film", "fa-video", "fa-camera"]],
+        ["person", ["fa-user", "fa-users", "fa-user-group", "fa-face-smile"]],
+        ["warning", ["fa-triangle-exclamation"]],
+    ])("finds icons that show %s in Recommended from both kinds of picker", (word, fitting) => {
+        for (const profile of ["font-awesome-solid", "style"]) {
+            const specs = searchTab(profile, "recommended", word);
+            expect(specs[0], profile).toBe(fitting[0]);
+            for (const spec of fitting) {
+                expect(specs, profile + " " + spec).toContain(spec);
+            }
+        }
+    });
+
+    it("finds a Recommended group by its name, but never through a synonym", () => {
+        const people = searchTab("font-awesome-solid", "recommended", "people");
+        expect(people).toContain("fa-envelope");
+        const person = searchTab("font-awesome-solid", "recommended", "person");
+        expect(person).not.toContain("fa-envelope");
+        expect(person).not.toContain("fa-bell");
+    });
+
+    it("shows no trash can in Recommended, because none of its icons shows one", () => {
+        expect(searchTab("font-awesome-solid", "recommended", "trash")).toEqual([]);
+    });
+
+    it("finds an automatic icon by its own words and by a synonym", () => {
+        expect(searchTab("style", "automatic", "country")[0]).toBe("auto:country-flag");
+        expect(searchTab("style", "automatic", "nation")).toEqual(["auto:country-flag"]);
+        expect(searchTab("style", "automatic", "flag")).toEqual(["auto:language-flag", "auto:country-flag"]);
+        expect(searchTab("style", "automatic", "extension")).toEqual(["auto:file-type"]);
+    });
+
+    it("ranks a name match first, then the icon's own search words, then a synonym", () => {
+        const specs = searchTab("font-awesome-solid", "all", "film");
+        const at = (spec) => {
+            const index = specs.indexOf(spec);
+            expect(index, spec).toBeGreaterThanOrEqual(0);
+            return index;
+        };
+        // fa-film is the name itself, fa-photo-film holds it as a word of its name, the
+        // clapperboard and the video camera list it among their own search terms, and the
+        // ticket lists only "movie", a synonym Tabularr keeps for film.
+        expect(at("fa-film")).toBe(0);
+        expect(at("fa-photo-film")).toBeLessThan(at("fa-clapperboard"));
+        expect(at("fa-clapperboard")).toBeLessThan(at("fa-ticket"));
+        expect(at("fa-video")).toBeLessThan(at("fa-ticket"));
+
+        // The warning sign is labeled warning, the exclamation mark lists it among its own
+        // words, and the bell is found only through alert, a synonym for warning.
+        const symbols = searchTab("style", "utf", "warning").map((spec) => spec.slice(4));
+        expect(symbols.indexOf("⚠")).toBe(0);
+        expect(symbols.indexOf("❗")).toBeGreaterThan(0);
+        const icons = searchTab("font-awesome-solid", "all", "warning");
+        expect(icons.indexOf("fa-circle-exclamation")).toBeLessThan(icons.indexOf("fa-bell"));
+
+        // Person is the whole name of fa-person and only the start of the personal computer's.
+        expect(searchTab("style", "utf", "person").map((spec) => spec.slice(4))[0]).toBe("👤");
+    });
+
+    it("searches the icon library for synonyms too when the word finds few icons, and says so", async () => {
+        vi.useFakeTimers();
+        const asked = [];
+        vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+            const address = String(url);
+            if (!address.startsWith("/ui/icons/search")) {
+                return {ok: true, headers: {get: () => null}, text: async () => "<svg></svg>"};
+            }
+            const query = new URL(address, "http://localhost").searchParams.get("query");
+            asked.push(query);
+            const icons = query === "block" ? ["mdi:block-helper"] : ["mdi:" + query, "tabler:" + query];
+            return {ok: true, headers: {get: (name) => (name === "X-Icon-Catalog" ? "reachable" : null)}, json: async () => ({icons})};
+        });
+
+        destroy = initIconPicker({trigger, valueInput: input, profile: "style"});
+        trigger.click();
+        const panel = document.querySelector(".icon-picker-panel");
+        panel.querySelector('[data-icon-picker-tab="iconify"]').click();
+        const search = panel.querySelector(".icon-search-input-row .search-field-input");
+        search.value = "block";
+        search.dispatchEvent(new Event("input", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(300);
+        for (let turn = 0; turn < 20; turn++) {
+            await Promise.resolve();
+        }
+
+        expect(asked[0]).toBe("block");
+        expect(asked).toContain("cube");
+        const specs = Array.from(panel.querySelectorAll(".icon-search-results [data-spec]"))
+            .map((item) => item.getAttribute("data-spec"));
+        expect(specs[0]).toBe("mdi-block-helper");
+        expect(specs).toContain("mdi-cube");
+        expect(panel.querySelector(".icon-search-results").textContent).toContain("cube");
+    });
+});
