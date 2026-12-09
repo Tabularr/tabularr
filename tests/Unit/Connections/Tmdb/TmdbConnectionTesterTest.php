@@ -63,7 +63,7 @@ final class TmdbConnectionTesterTest extends TestCase
         $result = $tester->test('themoviedb', ['type' => 'themoviedb', 'api_key' => $key], []);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('TMDB refused the API key (HTTP 401).', $result->getMessage());
+        self::assertStringContainsString('TMDB at api.themoviedb.org refused the API key.', $result->getMessage());
     }
 
     public function testACheckoutWithNoKeyAsksForOneWithoutARequest(): void
@@ -87,7 +87,7 @@ final class TmdbConnectionTesterTest extends TestCase
         $result = $tester->test('themoviedb', ['type' => 'themoviedb', 'api_key' => self::V3_KEY], []);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('TMDB unreachable', $result->getMessage());
+        self::assertStringContainsString('TMDB did not answer at api.themoviedb.org', $result->getMessage());
     }
 
     /**

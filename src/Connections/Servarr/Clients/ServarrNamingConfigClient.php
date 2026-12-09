@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
@@ -24,12 +25,12 @@ class ServarrNamingConfigClient extends AbstractServarrClient
     public function fetch(ServarrContext $context): Result
     {
         $url = $context->getApiPrefix() . '/config/naming';
-        $body = $this->getRawJsonBody($context, $url, 'Error fetching naming config');
-        if ($body === null) {
+        $body = $this->fetchRawJsonBody($context, $url, 'Error fetching naming config');
+        if ($body instanceof ConnectionFailure) {
             return Result::commandFailure(
                 'Could not read naming config from '
                 . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason($body)->withCategory(LogCategory::forClass(self::class));
         }
 
         try {
@@ -39,14 +40,14 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             return Result::invalidJsonFailure(
                 'Naming config from '
                 . LogText::name($context->getConnectionName()) . ' was not valid JSON.',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason(ConnectionFailure::Unreadable)->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!is_array($decoded)) {
             return Result::commandFailure(
                 'Naming config from '
                 . LogText::name($context->getConnectionName()) . ' was not a JSON object.',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason(ConnectionFailure::Unreadable)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithObject(new ServarrNamingConfig(

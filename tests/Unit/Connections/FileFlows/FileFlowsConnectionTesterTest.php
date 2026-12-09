@@ -41,7 +41,7 @@ final class FileFlowsConnectionTesterTest extends TestCase
         yield 'wrong token' => [Fixture::response('Unauthorized: Invalid signature', 401), 'FileFlows refused the API token (HTTP 401): Unauthorized: Invalid signature'];
         yield 'clock out of step' => [Fixture::response('Unauthorized: The request timestamp is too old, or the clocks are out of sync', 401), 'FileFlows refused the API token (HTTP 401): Unauthorized: The request timestamp is too old, or the clocks are out of sync'];
         yield 'bare 401' => [Fixture::response('', 401), 'FileFlows refused the API token (HTTP 401).'];
-        yield 'unreachable' => [Fixture::response('', 0, 'Connection refused'), 'FileFlows unreachable: Connection refused'];
+        yield 'unreachable' => [Fixture::response('', 0, 'Connection refused'), 'FileFlows did not answer at fixture.invalid:19200; nothing is accepting connections there.'];
     }
 
     /** @param array<string, mixed> $response */

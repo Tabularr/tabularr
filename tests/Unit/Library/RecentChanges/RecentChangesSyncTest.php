@@ -9,6 +9,11 @@ use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Config\Config;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use Tests\Support\Connections\ConnectionReaches;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -65,6 +70,9 @@ final class RecentChangesSyncTest extends TestCase
 
     /** @var array<string, string> why each connection, by config key, is paused */
     private array $paused = [];
+
+    /** @var array<string, ConnectionOutage> the connections the connection monitor holds unavailable, by id */
+    private array $outages = [];
     private MediaManagerScanSync&MockObject $sonarr;
     private MediaManagerOwedReads&MockObject $owedReads;
     private MediaServerSync&MockObject $mediaServers;
@@ -403,9 +411,55 @@ final class RecentChangesSyncTest extends TestCase
 
         $outcome = $this->sync()->run(self::NOW);
 
-        self::assertSame(['Sonarr'], array_keys($outcome->failed));
+        self::assertSame(['Sonarr'], $outcome->notRead->names());
         self::assertSame([['sonarr_main', self::NOW - 900, '[]']], $this->cursorRows());
-        self::assertSame('No connection was read. The request for the recent changes of Sonarr failed, so the next run asks again from the same place.', $outcome->sentence());
+        self::assertSame(
+            'Sonarr could not be read, so its recent changes are read again on the next run. The request to Sonarr at 127.0.0.1:8989 failed. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
+    }
+
+    /**
+     * Two connections that do not answer are named together first, with why, and once, rather
+     * than one paragraph each that the Tasks row cuts before it names the second.
+     */
+    public function testConnectionsThatDoNotAnswerAreNamedTogetherFirst(): void
+    {
+        $this->connections = [
+            new Connection('sonarr_main', 'Sonarr', 'sonarr', true, '127.0.0.1', 8989, false, '', 'key-for-a-test', ''),
+            new Connection('jellyfin_main', 'Jellyfin', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key-for-a-test', ''),
+        ];
+        $this->storeCursor(self::NOW - 900, []);
+        $this->storeCursor(self::NOW - 900, [], 'jellyfin_main');
+        $this->answers[] = Result::commandFailure('Could not read the history of Sonarr.')->withFailureReason(ConnectionFailure::Refused);
+        $this->answers[] = Result::runtimeFailure('Empty response from http://127.0.0.1:8096/Items.')->withFailureReason(ConnectionFailure::Refused);
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertSame(
+            'Sonarr and Jellyfin did not answer, so their recent changes are read again on the next run. '
+            . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:8096. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
+    }
+
+    /** A connection the connection monitor holds unavailable is not asked, and the sentence says since when and why. */
+    public function testAConnectionTheMonitorHoldsUnavailableIsNotAsked(): void
+    {
+        $this->storeCursor(self::NOW - 900, []);
+        $this->outages = ['sonarr_main' => new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.')];
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertCount(0, $this->queries, 'no request is sent to a connection held unavailable');
+        self::assertSame(
+            'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its recent changes are read again on the next run. '
+            . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
     }
 
     /**
@@ -1847,6 +1901,7 @@ final class RecentChangesSyncTest extends TestCase
             new ResultHandler($logger),
             $logger,
             $this->clock,
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
         );
     }
 

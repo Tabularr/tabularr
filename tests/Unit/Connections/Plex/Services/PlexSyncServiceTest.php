@@ -589,7 +589,7 @@ final class PlexSyncServiceTest extends TestCase
             $batches[] = count($keys);
             if (count($keys) > SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE) {
                 return $timedOut
-                    ? Result::runtimeFailure('Empty response: Operation timed out', LogLevel::Warning)->withFailureReason(\App\Connections\Plex\Clients\PlexRequestFailure::TimedOut)
+                    ? Result::runtimeFailure('Empty response: Operation timed out', LogLevel::Warning)->withFailureReason(\App\Connections\Registry\ConnectionFailure::Silent)
                     : Result::runtimeFailure('HTTP 500', LogLevel::Warning);
             }
 
@@ -634,7 +634,7 @@ final class PlexSyncServiceTest extends TestCase
         $api->method('getMetadataBatch')->willReturnCallback(static function (string $base, string $token, array $keys) use (&$batches): Result {
             $batches[] = count($keys);
 
-            return Result::runtimeFailure('Empty response: Operation timed out', LogLevel::Warning)->withFailureReason(\App\Connections\Plex\Clients\PlexRequestFailure::TimedOut);
+            return Result::runtimeFailure('Empty response: Operation timed out', LogLevel::Warning)->withFailureReason(\App\Connections\Registry\ConnectionFailure::Silent);
         });
 
         $stats = $this->syncConnection($this->service($api), $this->plexConnection(), enrichLeaves: true);

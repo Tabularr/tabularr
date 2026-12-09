@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
@@ -1816,16 +1817,22 @@ class JellyfinFamilyApiClient
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
             if ($body === '') {
-                return Result::runtimeFailure('Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : ''), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : ''), LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
             if ($status < 200 || $status >= 300) {
-                return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::ServiceError)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($decoded)) {
-                return Result::runtimeFailure('Non-array JSON body from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('Non-array JSON body from ' . UrlRedactor::redact($url), LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::Unreadable)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             /** @var Result<array{data: array<array-key, mixed>, headers: array<string, string>, bytes: int}> */
@@ -1835,7 +1842,9 @@ class JellyfinFamilyApiClient
                 'bytes'   => strlen($body),
             ]);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
             $this->logger->error('Request failed for ' . UrlRedactor::redact($url) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             return Result::runtimeFailure('Request failed: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));

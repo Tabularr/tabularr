@@ -91,7 +91,7 @@ final class ConnectionProbeCoverageTest extends TestCase
             foreach ([401, 403] as $status) {
                 foreach ([false, true] as $hasKey) {
                     $message = $hasKey
-                        ? $label . ' rejected the ' . ($type === 'plex' ? 'token' : 'API key') . ' (HTTP ' . $status . ').'
+                        ? $label . ' at probe.invalid refused the ' . ($type === 'plex' ? 'token' : 'API key') . '.'
                         : match ($type) {
                             'plex' => 'Plex requires authentication but no token was provided (HTTP ' . $status . ').',
                             'jellyfin', 'emby' => $label . ' requires an API key but none was provided (HTTP ' . $status . ').',
@@ -100,20 +100,29 @@ final class ConnectionProbeCoverageTest extends TestCase
                     yield $type . ' ' . $status . ' key=' . (int) $hasKey => [$type, $hasKey, false, $status, 'Unauthorized', $message];
                 }
             }
-            foreach (['Connection refused', 'Operation timed out', null] as $error) {
-                yield $type . ' ' . ($error ?? 'unknown') => [$type, true, false, 0, $error, $label . ' unreachable: ' . ($error ?? 'Unknown error')];
+            foreach ([
+                'Connection refused' => '; nothing is accepting connections there.',
+                'Operation timed out' => '; the request ran out of time.',
+                'unknown' => '.',
+            ] as $error => $why) {
+                yield $type . ' ' . $error => [$type, true, false, 0, $error === 'unknown' ? null : $error, $label . ' did not answer at probe.invalid' . $why];
             }
-            yield $type . ' HTTP 500' => [$type, true, false, 500, null, $label . ' answered HTTP 500. The error is on its side or in a proxy in front of it.'];
-            yield $type . ' error despite ok' => [$type, true, true, 200, 'partial read', $label . ' unreachable: partial read'];
+            yield $type . ' HTTP 500' => [$type, true, false, 500, null, $label . ' at probe.invalid answered with an error of its own.'];
+            yield $type . ' error despite ok' => [$type, true, true, 200, 'partial read', $label . ' at probe.invalid sent an answer Tabularr could not read.'];
         }
     }
 
-    /** Distinguishes missing credentials, rejected credentials, and unreachable services. */
+    /** Distinguishes missing credentials, rejected credentials, and unreachable services, in the words of ConnectionFailure. */
     #[DataProvider('failureResponses')]
     public function testFailureVerdict(string $type, bool $hasKey, bool $ok, int $status, ?string $error, string $message): void
     {
         $client = self::createStub(HttpClient::class);
-        $client->method('get')->willReturn(['ok' => $ok, 'status' => $status, 'body' => '{}', 'error' => $error]);
+        $errno = match ($error) {
+            'Connection refused' => CURLE_COULDNT_CONNECT,
+            'Operation timed out' => CURLE_OPERATION_TIMEDOUT,
+            default => 0,
+        };
+        $client->method('get')->willReturn(['ok' => $ok, 'status' => $status, 'body' => '{}', 'error' => $error, 'errno' => $errno]);
         $result = ConnectionPorts::probe($client, self::createStub(LoggerInterface::class))->test(
             ['type' => $type, 'address' => 'probe.invalid', 'api_key' => $hasKey ? 'key' : ''],
         );

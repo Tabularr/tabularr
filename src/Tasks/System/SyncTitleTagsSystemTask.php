@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Connections\Registry\ConnectionReach;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -58,6 +59,10 @@ use Override;
  */
 final class SyncTitleTagsSystemTask implements ExecutableTask
 {
+    /** What the run did about one connection it could not read, and about several. */
+    private const string NOT_READ_ONE = 'its tags were not synced';
+    private const string NOT_READ_MANY = 'their tags were not synced';
+
     public function __construct(
         private readonly TitleTagRuleService $ruleService,
         private readonly TitleTagInboundSync $titleTagIntegrationSync,
@@ -68,6 +73,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         private readonly MercurePublisher $mercurePublisher,
         private readonly ResultHandler $resultHandler,
         private readonly TaskDeadline $deadline,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -144,11 +150,14 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         /** @var list<TagSyncConnectionOutcome> $outcomes */
         $outcomes = [];
+        // The connections that did not answer, and those the connection monitor holds
+        // unavailable, which the closing sentence names together before anything else.
+        $notRead = $this->reach->notRead();
         if ($refreshRemote) {
             $stages->activate('remote-sync');
             $reporter->forceNextStageFlush();
             $reporter->emit('running', 40, 'Reading tags from the connected applications.', null, 'info');
-            $synced = $this->tagSyncRunner->run($connectionIds, $dryRun);
+            $synced = $this->tagSyncRunner->run($connectionIds, $dryRun, $notRead);
             $synced->log($this->resultHandler, __METHOD__);
             if ($synced->isFailure()) {
                 return $synced;
@@ -267,13 +276,14 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         $closingSentence = !$dryRun && $titleCount === 0 && $outcomes === [] && $sentCount === 0 && $queuedCount === 0 && $waiting === [] && $ruleFailures === [] && $refreshRemote
             ? self::nothingSynced($connectionIds)
             : self::closingSentence($outcomes, $dryRun, $ruleCount, $titleCount, $sentCount, $queuedCount, $ruleFailures, $waiting);
+        $closingSentence = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . $closingSentence);
         return Result::successWithObject(
             new SystemTaskOutcome(
                 message: $closingSentence,
                 notable: $ruleCount + $pushed + $synced + $failed + $sentCount + count($waiting) > 0,
                 withErrors: $failed > 0,
             ),
-            ($dryRun ? 'Dry run. ' : '') . implode(' ', array_filter($sentences)),
+            ($dryRun ? 'Dry run. ' : '') . trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . implode(' ', array_filter($sentences))),
         );
     }
 
@@ -304,7 +314,9 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             );
         }
         foreach ($outcomes as $outcome) {
-            $details[] = $outcome->sentence();
+            if ($outcome->sentence() !== '') {
+                $details[] = $outcome->sentence();
+            }
         }
         if ($sentCount > 0) {
             $details[] = sprintf(

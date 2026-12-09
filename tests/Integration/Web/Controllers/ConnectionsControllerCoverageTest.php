@@ -161,8 +161,8 @@ final class ConnectionsControllerCoverageTest extends SettingsControllerFixture
     public static function connectionFailures(): array
     {
         return [
-            'invalid credential' => [401, '{}', '', CURLE_OK, 'Sonarr rejected the API key (HTTP 401).'],
-            'timeout' => [0, false, 'Operation timed out', CURLE_OPERATION_TIMEDOUT, 'Sonarr unreachable: Operation timed out'],
+            'invalid credential' => [401, '{}', '', CURLE_OK, 'Sonarr at sonarr.invalid:8989 refused the API key.'],
+            'timeout' => [0, false, 'Operation timed out', CURLE_OPERATION_TIMEDOUT, 'Sonarr did not answer at sonarr.invalid:8989; the request ran out of time.'],
         ];
     }
 

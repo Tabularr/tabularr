@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Models\Result;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
@@ -96,6 +97,9 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
      * @var list<int>
      */
     public array $failSnapshotOnConnectionIds = [];
+
+    /** The kind a failed snapshot carries, as a client's failed request does, or null for none. */
+    public ?ConnectionFailure $snapshotFailure = null;
 
     /**
      * A snapshot per connection id, for two instances whose tag ids collide. A connection
@@ -220,7 +224,9 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
         $this->calls[] = 'readSnapshot';
         $this->reads[] = $target->connectionId;
         if ($this->failSnapshot || in_array($target->connectionId, $this->failSnapshotOnConnectionIds, true)) {
-            return Result::commandFailure('The remote could not be read.');
+            $failed = Result::commandFailure('The remote could not be read.');
+
+            return $this->snapshotFailure === null ? $failed : $failed->withFailureReason($this->snapshotFailure);
         }
 
         return Result::successWithObject($this->snapshotsByConnection[$target->connectionId] ?? $this->snapshot);

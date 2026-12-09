@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Servarr\Clients;
 
 use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
@@ -83,6 +84,30 @@ final class ServarrNamingConfigClientTest extends TestCase
             ['Error fetching naming config: ' . ($error === null ? 'HTTP ' . $status : 'Timeout at https://user:[redacted]@host.test with X-Api-Key: [redacted]')],
             1,
         ], [$result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), $logger->messagesAt(LogLevel::Error), $tracker->count()]);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, ConnectionFailure}> */
+    public static function failureKinds(): iterable
+    {
+        yield 'nothing accepts connections' => [['status' => 0, 'error' => 'Failed to connect to host.test port 443 after 0 ms: Could not connect to server', 'errno' => CURLE_COULDNT_CONNECT], ConnectionFailure::Refused];
+        yield 'a refused key' => [['status' => 401, 'error' => null, 'errno' => 0], ConnectionFailure::CredentialRefused];
+        yield 'an error of its own' => [['status' => 500, 'error' => null, 'errno' => 0], ConnectionFailure::ServiceError];
+        yield 'an unreadable answer' => [['ok' => true, 'status' => 200, 'body' => '{"broken":', 'error' => null, 'errno' => 0], ConnectionFailure::Unreadable];
+    }
+
+    /**
+     * A failed read carries why it failed, so a task says which connection did not answer and why.
+     *
+     * @param array<string, mixed> $response
+     */
+    #[DataProvider('failureKinds')]
+    public function testAFailedReadCarriesItsKind(array $response, ConnectionFailure $kind): void
+    {
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn($response + ['ok' => false, 'body' => '', 'content_type' => '']);
+        $result = (new ServarrNamingConfigClient(new SpyLogger(), $http, new ServarrFetchFailureTracker()))->fetch($this->context('sonarr'));
+
+        self::assertSame($kind, ConnectionFailure::of($result));
     }
 
     /** @return iterable<string, array{string, ResultSubtype, string, int}> */

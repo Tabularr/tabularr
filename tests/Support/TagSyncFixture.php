@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Connections\Registry\ConnectionReach;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnectionFactory;
@@ -246,8 +247,8 @@ final class TagSyncFixture
         );
     }
 
-    public function runner(TitleTagRemoteRefresher $refresher): TagSyncRunner
+    public function runner(TitleTagRemoteRefresher $refresher, ?ConnectionReach $reach = null): TagSyncRunner
     {
-        return new TagSyncRunner($this->settings, $refresher, $this->engine, $this->schedules, new ResultHandler($this->logger));
+        return new TagSyncRunner($this->settings, $refresher, $this->engine, $this->schedules, new ResultHandler($this->logger), $reach);
     }
 }

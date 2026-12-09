@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Registry;
+
+use App\Core\Models\Result;
+use App\Core\Utils\ListWords;
+
+/**
+ * Why a request to a connection failed, and the one sentence a person reads for it.
+ *
+ * Every place that tells a person why a connection did not answer words it here: the Test
+ * button, the Settings line that says why the connection monitor holds a connection
+ * unavailable, and the message of every task that reads a connection. A client that reads a
+ * connection carries the kind as its failure Result's reason, so a task names the cause
+ * without reading the transfer library's own words, which only the log keeps.
+ *
+ * The first five kinds and {@see NoAnswer} mean nothing answered at the address, and the last
+ * three mean something answered and its answer was no use.
+ */
+enum ConnectionFailure: string
+{
+    /** Nothing at the address accepts connections, which is a stopped service or the wrong port. */
+    case Refused = 'refused';
+
+    /** The host name of the address could not be found. */
+    case HostNotFound = 'host_not_found';
+
+    /** No connection was accepted before the request ran out of time. */
+    case TimedOut = 'timed_out';
+
+    /**
+     * The connection was accepted and nothing came back before the request ran out of time,
+     * which is another program at the address or a service stuck on other work.
+     */
+    case Silent = 'silent';
+
+    /** The secure connection failed, such as a certificate that is not trusted. */
+    case SecureConnection = 'secure_connection';
+
+    /** Nothing answered, for a reason none of the kinds above names. */
+    case NoAnswer = 'no_answer';
+
+    /** The service refused the API key or the sign-in. */
+    case CredentialRefused = 'credential_refused';
+
+    /** The service answered with an error status of its own. */
+    case ServiceError = 'service_error';
+
+    /** The service answered, and its answer could not be read. */
+    case Unreadable = 'unreadable';
+
+    /**
+     * The kind of a failed response, or null when the response is a success.
+     *
+     * A status of 100 or more means something answered, so the status decides, and with no
+     * status the transfer library's error number does. Every key but the status is read as
+     * optional, because a response a test double builds may leave them out.
+     *
+     * @param array{status: int, ok?: bool, error?: string|null, errno?: int, connected?: bool} $response
+     */
+    public static function fromResponse(array $response): ?self
+    {
+        $status = $response['status'];
+        if ($status >= 100) {
+            if ($status === 401 || $status === 403) {
+                return self::CredentialRefused;
+            }
+            if ($status < 200 || $status >= 300) {
+                return self::ServiceError;
+            }
+
+            return ($response['ok'] ?? false) && ($response['error'] ?? null) === null ? null : self::Unreadable;
+        }
+
+        return match ($response['errno'] ?? CURLE_OK) {
+            CURLE_COULDNT_CONNECT => self::Refused,
+            CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY => self::HostNotFound,
+            CURLE_OPERATION_TIMEDOUT => ($response['connected'] ?? false) ? self::Silent : self::TimedOut,
+            CURLE_SSL_CONNECT_ERROR, CURLE_SSL_PEER_CERTIFICATE, CURLE_SSL_CERTPROBLEM,
+            CURLE_SSL_CIPHER, CURLE_SSL_CACERT_BADFILE, CURLE_SSL_ENGINE_NOTFOUND => self::SecureConnection,
+            default => self::NoAnswer,
+        };
+    }
+
+    /**
+     * The kind a failed Result carries as its reason, on itself or on a Result it was
+     * translated from, or null when none of them carries one.
+     *
+     * @param Result<mixed> $result
+     */
+    public static function of(Result $result): ?self
+    {
+        for ($at = $result; $at !== null; $at = $at->getCause()) {
+            $reason = $at->getFailureReason();
+            if ($reason instanceof self) {
+                return $reason;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The address a person knows a URL by: its host, and its port when the URL names one, such
+     * as `127.0.0.1:8989`. A URL with no host gives itself back.
+     */
+    public static function address(string $url): string
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') {
+            return $url;
+        }
+        $port = parse_url($url, PHP_URL_PORT);
+
+        return is_int($port) ? $host . ':' . $port : $host;
+    }
+
+    /** The address of a connection, as {@see address()} words it from the connection's base URL. */
+    public static function addressOf(Connection $connection): string
+    {
+        return self::address(ConnectionHttp::baseUrl($connection->toArray()));
+    }
+
+    /** The credential a connection of the type sends, as a sentence names it. */
+    public static function credentialOf(string $type): string
+    {
+        return match (strtolower($type)) {
+            'plex' => 'token',
+            'fileflows' => 'API token',
+            default => 'API key',
+        };
+    }
+
+    /** Whether something answered at the address, so the failure is in its answer rather than in reaching it. */
+    public function answered(): bool
+    {
+        return match ($this) {
+            self::CredentialRefused, self::ServiceError, self::Unreadable => true,
+            default => false,
+        };
+    }
+
+    /**
+     * The sentence for a failed request to one connection, which names the connection, its
+     * address, and why, such as "Sonarr did not answer at 127.0.0.1:8989; nothing is accepting
+     * connections there."
+     */
+    public function sentence(string $label, string $address, string $credential = 'API key'): string
+    {
+        return match ($this) {
+            self::Refused => sprintf('%s did not answer at %s; nothing is accepting connections there.', $label, $address),
+            self::HostNotFound => sprintf('%s did not answer at %s; the name %s could not be found.', $label, $address, self::hostOf($address)),
+            self::TimedOut => sprintf('%s did not answer at %s; the request ran out of time.', $label, $address),
+            self::Silent => sprintf('%s did not answer at %s in time; it accepted the connection and sent nothing back.', $label, $address),
+            self::SecureConnection => sprintf('%s did not answer at %s; the secure connection failed.', $label, $address),
+            self::NoAnswer => sprintf('%s did not answer at %s.', $label, $address),
+            self::CredentialRefused => sprintf('%s at %s refused the %s.', $label, $address, $credential),
+            self::ServiceError => sprintf('%s at %s answered with an error of its own.', $label, $address),
+            self::Unreadable => sprintf('%s at %s sent an answer Tabularr could not read.', $label, $address),
+        };
+    }
+
+    /**
+     * The sentence that says why several connections failed in this same way, by their
+     * addresses alone, because the sentence before it names the connections, such as
+     * "Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:7878."
+     *
+     * @param non-empty-list<string> $addresses
+     */
+    public function reasonAt(array $addresses, string $credential = 'API key'): string
+    {
+        $one = count($addresses) === 1;
+        $and = ListWords::joined($addresses);
+        $or = ListWords::joined($addresses, 'or');
+
+        return match ($this) {
+            self::Refused => sprintf('Nothing is accepting connections at %s.', $or),
+            self::HostNotFound => sprintf(
+                $one ? 'The name %s could not be found.' : 'The names %s could not be found.',
+                ListWords::joined(array_values(array_unique(array_map(self::hostOf(...), $addresses)))),
+            ),
+            self::TimedOut => sprintf($one ? 'The request to %s ran out of time.' : 'The requests to %s ran out of time.', $and),
+            self::Silent => sprintf('%s accepted the connection and sent nothing back in time.', $and),
+            self::SecureConnection => sprintf($one ? 'The secure connection to %s failed.' : 'The secure connections to %s failed.', $and),
+            self::NoAnswer => sprintf('Tabularr could not connect to %s.', $or),
+            self::CredentialRefused => sprintf('The %s was refused at %s.', $credential, $and),
+            self::ServiceError => sprintf($one ? 'The service at %s answered with an error of its own.' : 'The services at %s answered with errors of their own.', $and),
+            self::Unreadable => sprintf($one ? 'The answer from %s could not be read.' : 'The answers from %s could not be read.', $and),
+        };
+    }
+
+    /** The host of an address, without its port. */
+    private static function hostOf(string $address): string
+    {
+        $host = parse_url('http://' . $address, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? $host : $address;
+    }
+}

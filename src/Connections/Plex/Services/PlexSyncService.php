@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\Services;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
-use App\Connections\Plex\Clients\PlexRequestFailure;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgent;
 use App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries;
 use App\Connections\Plex\Support\PlexItemMapper;
@@ -2133,7 +2133,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         if ($batch->isSuccess()) {
             return $batch->getValue();
         }
-        if (!$asksSmaller || $batch->getFailureReason() !== PlexRequestFailure::TimedOut || count($ratingKeys) <= SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE) {
+        if (!$asksSmaller || !self::ranOutOfTime($batch) || count($ratingKeys) <= SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE) {
             $this->resultHandler->log($batch, __METHOD__);
 
             return [];
@@ -2151,13 +2151,24 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $this->resultHandler->log($retry, __METHOD__);
             if ($retry->isSuccess()) {
                 $items += $retry->getValue();
-            } elseif ($retry->getFailureReason() === PlexRequestFailure::TimedOut) {
+            } elseif (self::ranOutOfTime($retry)) {
                 $asksSmaller = false;
                 break;
             }
         }
 
         return $items;
+    }
+
+    /**
+     * Whether a request to Plex ran out of time, which a batch of full details does while Plex
+     * reads files it has not read before, so a smaller batch can still be answered.
+     *
+     * @param Result<mixed> $result
+     */
+    private static function ranOutOfTime(Result $result): bool
+    {
+        return in_array(ConnectionFailure::of($result), [ConnectionFailure::TimedOut, ConnectionFailure::Silent], true);
     }
 
     /**

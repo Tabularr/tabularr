@@ -60,7 +60,7 @@ final class PlexConnectionTesterTest extends TestCase
             self::createStub(\App\Core\Utils\ResultHandler::class),
         ))->test('plex', ['address' => 'fixture.invalid', 'api_key' => 'token'], []);
 
-        self::assertSame([true, 'Plex rejected the token (HTTP 401).', 'ConnectionTester'], [$result->isFailure(), $result->getMessage(), $result->getCategory()]);
+        self::assertSame([true, 'Plex at fixture.invalid refused the token.', 'ConnectionTester'], [$result->isFailure(), $result->getMessage(), $result->getCategory()]);
     }
 
     public function testMalformedLibraryJsonRefusesTheConnection(): void

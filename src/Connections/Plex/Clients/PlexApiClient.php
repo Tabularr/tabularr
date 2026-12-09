@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
@@ -517,7 +518,7 @@ class PlexApiClient
      *
      * Items are keyed by their own `ratingKey`, so the caller does not rely on response
      * order. A key Plex no longer knows is absent from the map. A batch Plex did not answer in
-     * time fails with {@see PlexRequestFailure::TimedOut}.
+     * time fails with {@see ConnectionFailure::TimedOut} or {@see ConnectionFailure::Silent}.
      *
      * @param list<int> $ratingKeys
      * @return Result<array<int, array<array-key, mixed>>>
@@ -981,28 +982,36 @@ class PlexApiClient
         $curlError = UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, ['X-Plex-Token: ' . $token]);
 
         if ($body === '') {
+            // A request that ran out of time carries ConnectionFailure::TimedOut or Silent, which
+            // a batch of full details meets while Plex reads files it has not read before, so a
+            // caller can ask again for a smaller batch.
             $message = 'Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : '');
-            if (($response['errno'] ?? 0) === CURLE_OPERATION_TIMEDOUT) {
-                return Result::runtimeFailure($message, LogLevel::Warning)->withFailureReason(PlexRequestFailure::TimedOut)->withCategory(LogCategory::forClass(self::class));
-            }
 
-            return Result::runtimeFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure($message, LogLevel::Warning)
+                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
         if ($status === 404 && $classifyNotFound) {
             return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         if ($status < 200 || $status >= 300) {
-            return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)
+                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::ServiceError)
+                ->withCategory(LogCategory::forClass(self::class));
         }
         try {
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
         $container = is_array($decoded) ? ($decoded['MediaContainer'] ?? null) : null;
         if (!is_array($container)) {
-            return Result::runtimeFailure('Missing MediaContainer in response from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure('Missing MediaContainer in response from ' . UrlRedactor::redact($url), LogLevel::Warning)
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         /** @var Result<array<string, mixed>> */

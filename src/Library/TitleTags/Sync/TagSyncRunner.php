@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -21,7 +24,10 @@ use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
  * whole app, because a Plex read is its label catalog alone, and the Plex sync reads which titles
  * carry each label. A connection that is on then applies its plan, which creates links and pulls
  * their assignments, and one that is off applies none. A connection that cannot be read, or whose
- * plan fails, stops alone with its reason recorded, and the others go on.
+ * plan fails, stops alone with its reason recorded, and the others go on. A run given a
+ * {@see ConnectionsNotRead} sends no request to a connection the connection monitor holds
+ * unavailable, and adds it, and every connection whose read did not answer, there, so the run's
+ * message names them together.
  */
 final class TagSyncRunner
 {
@@ -31,6 +37,7 @@ final class TagSyncRunner
         private readonly TagSyncEngine $engine,
         private readonly TagSyncScheduleStore $schedules,
         private readonly ResultHandler $resultHandler,
+        private readonly ?ConnectionReach $reach = null,
     ) {}
 
     /**
@@ -40,9 +47,11 @@ final class TagSyncRunner
      * did all of it, and the tag sync dialog then knows the app was read even when it holds no tag.
      *
      * @param list<int>|null $connectionIds
+     * @param ConnectionsNotRead|null $notRead where the connections that were not read are named, or
+     *        null to ask every connection and give each failure its own sentence
      * @return Result<list<TagSyncConnectionOutcome>>
      */
-    public function run(?array $connectionIds, bool $dryRun): Result
+    public function run(?array $connectionIds, bool $dryRun, ?ConnectionsNotRead $notRead = null): Result
     {
         $targets = $this->targets($connectionIds);
         if ($targets->isFailure()) {
@@ -51,7 +60,7 @@ final class TagSyncRunner
 
         $outcomes = [];
         foreach ($targets->getValue() as $connection) {
-            $outcome = $this->syncOne($connection, $dryRun);
+            $outcome = $this->syncOne($connection, $dryRun, $notRead);
             if (!$dryRun || $connection->settings->mode === TagSyncMode::Off) {
                 $this->settingsService->recordRun($connection->connectionId, $outcome->error)
                     ->log($this->resultHandler, __METHOD__);
@@ -89,11 +98,25 @@ final class TagSyncRunner
         return Result::successWithArray($targets, sprintf('%s connection(s) to sync.', CountFormatter::format(count($targets))), LogLevel::Debug);
     }
 
-    private function syncOne(TagSyncConnection $connection, bool $dryRun): TagSyncConnectionOutcome
+    private function syncOne(TagSyncConnection $connection, bool $dryRun, ?ConnectionsNotRead $notRead): TagSyncConnectionOutcome
     {
         $id = $connection->connectionId;
+        $registered = $notRead === null || $this->reach === null ? null : $this->refresher->registryConnection($id);
+        $outage = $registered === null || $this->reach === null ? null : ($this->reach->outages([$registered])[$registered->id] ?? null);
+        if ($registered !== null && $notRead !== null && $outage !== null) {
+            $notRead->leftOut($registered, $outage);
+
+            return new TagSyncConnectionOutcome($id, $connection->name, null, 0, $outage->failure !== '' ? $outage->failure : $connection->name . ' is unavailable.', notRead: true);
+        }
         $refreshed = $this->refresher->refreshConnection($id)->log($this->resultHandler, __METHOD__);
         if ($refreshed->isFailure()) {
+            $failure = ConnectionFailure::of($refreshed);
+            if ($registered !== null && $notRead !== null && $failure !== null) {
+                $notRead->failed($registered, $failure);
+
+                return new TagSyncConnectionOutcome($id, $connection->name, null, 0, $failure->sentence($connection->name, ConnectionFailure::addressOf($registered), ConnectionFailure::credentialOf($registered->type)), notRead: true);
+            }
+
             return new TagSyncConnectionOutcome($id, $connection->name, null, 0, ReaderMessage::of($refreshed));
         }
         if ($connection->settings->mode === TagSyncMode::Off) {
