@@ -63,7 +63,7 @@
     {
       "key": "title.certification",
       "label": "Certification",
-      "width": "100px",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

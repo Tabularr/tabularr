@@ -26,7 +26,7 @@
     },
     {
       "key": "plex_title.title",
-      "label": "Plex title",
+      "label": "Plex Title",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -134,7 +134,7 @@
     },
     {
       "key": "plex_file.file_exists",
-      "label": "File exists",
+      "label": "File Exists",
       "width": "110px",
       "format": "yes_no",
       "pinned": false,

@@ -98,8 +98,8 @@
     },
     {
       "key": "mediamanager_file.quality_name",
-      "label": "Media manager quality",
-      "width": "160px",
+      "label": "Media Manager Quality",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -107,8 +107,8 @@
     },
     {
       "key": "mediamanager_file.quality_source",
-      "label": "Media manager source",
-      "width": "130px",
+      "label": "Media Manager Source",
+      "width": "170px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -116,7 +116,7 @@
     },
     {
       "key": "mediamanager_file.custom_formats",
-      "label": "Custom formats",
+      "label": "Custom Formats",
       "width": "200px",
       "format": "auto",
       "pinned": false,
@@ -134,7 +134,7 @@
     },
     {
       "key": "mediamanager_file.quality_cutoff_not_met",
-      "label": "Below cutoff",
+      "label": "Below Cutoff",
       "width": "110px",
       "format": "yes_no",
       "pinned": false,

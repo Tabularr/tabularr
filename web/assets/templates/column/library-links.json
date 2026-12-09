@@ -35,8 +35,8 @@
     },
     {
       "key": "mediamanager_title.status",
-      "label": "Media manager status",
-      "width": "130px",
+      "label": "Media Manager Status",
+      "width": "170px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -44,7 +44,7 @@
     },
     {
       "key": "mediamanager_title.monitored",
-      "label": "Title monitored",
+      "label": "Title Monitored",
       "width": "130px",
       "format": "yes_no",
       "pinned": false,
@@ -53,7 +53,7 @@
     },
     {
       "key": "mediamanager_title.quality_profile",
-      "label": "Quality profile",
+      "label": "Quality Profile",
       "width": "160px",
       "format": "auto",
       "pinned": false,
@@ -62,8 +62,8 @@
     },
     {
       "key": "mediamanager_entry.monitored",
-      "label": "Episode monitored",
-      "width": "140px",
+      "label": "Episode Monitored",
+      "width": "150px",
       "format": "yes_no",
       "pinned": false,
       "wrap": false,
@@ -71,7 +71,7 @@
     },
     {
       "key": "mediamanager_file.quality_cutoff_not_met",
-      "label": "Below cutoff",
+      "label": "Below Cutoff",
       "width": "110px",
       "format": "yes_no",
       "pinned": false,
@@ -80,7 +80,7 @@
     },
     {
       "key": "plex_title.library_title",
-      "label": "Plex library",
+      "label": "Plex Library",
       "width": "140px",
       "format": "auto",
       "pinned": false,
@@ -89,7 +89,7 @@
     },
     {
       "key": "plex_title.title",
-      "label": "Plex title",
+      "label": "Plex Title",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -98,7 +98,7 @@
     },
     {
       "key": "plex_file.file_exists",
-      "label": "Plex file exists",
+      "label": "Plex File Exists",
       "width": "130px",
       "format": "yes_no",
       "pinned": false,
@@ -107,7 +107,7 @@
     },
     {
       "key": "plex_file.file_accessible",
-      "label": "Plex accessible",
+      "label": "Plex Accessible",
       "width": "130px",
       "format": "yes_no",
       "pinned": false,
@@ -116,7 +116,7 @@
     },
     {
       "key": "plex_file.has_preview_thumbnails",
-      "label": "Plex thumbnails",
+      "label": "Plex Thumbnails",
       "width": "130px",
       "format": "yes_no",
       "pinned": false,

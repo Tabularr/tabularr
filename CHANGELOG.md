@@ -382,6 +382,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
+  decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
+  step of the Auto Scale style. Mbps and Gbps keep their two decimals.
+- **UI — Template names and descriptions say what each one shows.** The filter template English
+  Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
+  that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
+  wrong media server match, which covers Plex, Jellyfin, and Emby. Movie Browser and TV Episode
+  Browser name the resolution among what they show, and Metadata Compare and Release Dates Compare
+  write TVDB in their headers, such as TVDB Year, where they wrote TheTVDB.
 - **UI — Every list Tabularr shows is its own combo box, the same in every browser.** The lists
   that the browser drew before now open as Tabularr's own menu, which follows the theme, opens
   upward near the bottom of the window, and answers the arrow keys, typing, Enter, Escape, and
@@ -1908,6 +1917,24 @@ All notable changes to this project are documented here. The format follows
   the column picker of the Filter, Column, and Style Preset Builders kept the picker at its full
   height, so a picker opened above a low row showed its results at the top and an empty area down
   to the field. It now shrinks to its results and stays against its field, above or below it.
+- **UI — Movie Browser and TV Episode Browser show each file's resolution under Resolution.** The
+  two column templates labeled the Width column Resolution, so a 4K film cropped to 3840 by 1600
+  showed 3840 there. They now show the Video section's Resolution column, such as 4K or 1080p, and a
+  column preset saved from either one and never changed since takes the fix when Tabularr updates.
+- **UI — Five filter templates find what their names say.** Large Audio Tracks compares 200 MB, as
+  its description says, where it compared 200 MiB. Mono or Stereo Only on 4K and Low Bitrate 1080p
+  read the width or the resolution on the same video track as their other rules, so a cover image
+  stored as a video track no longer counts as 4K or 1080p video. DTS-HD Audio finds DTS-HD High
+  Resolution Audio as well as DTS-HD Master Audio, Lossless Audio finds every audio track MediaInfo
+  calls lossless, DTS-HD Master Audio, PCM, and ALAC among them, and Sidecar Subtitles finds SUP
+  files. A filter preset saved from one of them and never changed since takes the fix when
+  Tabularr updates.
+- **UI — Every column template shows its whole headers, in title case.** Nineteen column templates
+  wrote their headers in sentence case, with some words cut, such as "Season avg size", and
+  sixteen gave a column too narrow for its header, so the table cut it to an ellipsis. The headers
+  are now in title case and written out, such as Season Average Size, and each column is wide
+  enough for its header. A column preset saved from one of them and never changed since takes the
+  new headers and widths when Tabularr updates.
 - **Connections — The In Jellyfin and In Emby strip of Set Episode Order counts the series' own
   episodes.** Where Jellyfin or Emby matched several folders to one show, the strip counted every
   episode of that show on the server rather than the episodes the dialog read for the series.

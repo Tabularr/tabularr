@@ -53,7 +53,7 @@
     },
     {
       "key": "calc_file.parse_state",
-      "label": "Parse state",
+      "label": "Parse State",
       "width": "120px",
       "format": "auto",
       "pinned": false,
@@ -62,7 +62,7 @@
     },
     {
       "key": "calc_file.directory_file_count",
-      "label": "Files in folder",
+      "label": "Files in Folder",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -71,7 +71,7 @@
     },
     {
       "key": "calc_file.directory_extension_count",
-      "label": "Extensions in folder",
+      "label": "Extensions in Folder",
       "width": "160px",
       "format": "auto",
       "pinned": false,
@@ -80,7 +80,7 @@
     },
     {
       "key": "calc_title.distinct_extension_count",
-      "label": "Extensions in title",
+      "label": "Extensions in Title",
       "width": "150px",
       "format": "auto",
       "pinned": false,
@@ -89,7 +89,7 @@
     },
     {
       "key": "calc_title.distinct_directory_count",
-      "label": "Folders in title",
+      "label": "Folders in Title",
       "width": "140px",
       "format": "auto",
       "pinned": false,

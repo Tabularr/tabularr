@@ -56,7 +56,7 @@
     {
       "key": "video.bit_depth",
       "shows_for": "video",
-      "label": "Bit depth",
+      "label": "Bit Depth",
       "width": "90px",
       "format": "raw",
       "pinned": false,
@@ -76,7 +76,7 @@
     {
       "key": "video.encoded_library_version",
       "shows_for": "video",
-      "label": "Encoder version",
+      "label": "Encoder Version",
       "width": "180px",
       "format": "mid_md",
       "pinned": false,
@@ -86,7 +86,7 @@
     {
       "key": "video.encoded_library_settings",
       "shows_for": "video",
-      "label": "Encoder settings",
+      "label": "Encoder Settings",
       "width": "240px",
       "format": "mid_md",
       "pinned": false,
@@ -96,7 +96,7 @@
     {
       "key": "video.encoded_date",
       "shows_for": "video",
-      "label": "Video encoded",
+      "label": "Video Encoded",
       "width": "150px",
       "format": "auto",
       "pinned": false,
@@ -105,7 +105,7 @@
     },
     {
       "key": "general.encoded_date",
-      "label": "File encoded",
+      "label": "File Encoded",
       "width": "150px",
       "format": "auto",
       "pinned": false,
@@ -124,8 +124,8 @@
     {
       "key": "video.frame_rate_mode",
       "shows_for": "video",
-      "label": "Frame mode",
-      "width": "110px",
+      "label": "Frame Rate Mode",
+      "width": "140px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

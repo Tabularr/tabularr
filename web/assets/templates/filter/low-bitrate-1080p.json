@@ -9,6 +9,7 @@
     "rules": [
       {
         "source": "video",
+        "track": "same",
         "field": "resolution",
         "operator": "eq",
         "values": [

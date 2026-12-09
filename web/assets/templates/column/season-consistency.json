@@ -55,7 +55,7 @@
     },
     {
       "key": "calc_volume.distinct_resolution_count",
-      "label": "Heights in season",
+      "label": "Heights in Season",
       "width": "140px",
       "format": "auto",
       "pinned": false,
@@ -64,7 +64,7 @@
     },
     {
       "key": "audio.language_normalized",
-      "label": "Audio language",
+      "label": "Audio Language",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -73,8 +73,8 @@
     },
     {
       "key": "calc_volume.distinct_audio_language_count",
-      "label": "Audio languages in season",
-      "width": "180px",
+      "label": "Audio Languages in Season",
+      "width": "200px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -91,7 +91,7 @@
     },
     {
       "key": "calc_title.distinct_extension_count",
-      "label": "Extensions in title",
+      "label": "Extensions in Title",
       "width": "150px",
       "format": "auto",
       "pinned": false,

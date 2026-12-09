@@ -3,7 +3,7 @@
   "preset_type": "tag_set",
   "name": "Starter Rules",
   "category": "Packs",
-  "description": "Twelve Auto Tagging rules with their tags: 4K, Dolby Vision, HDR10+, low bitrate 1080p, remux, Atmos, dual audio, commentary, missing English subtitles, Anime folders, missing episodes, and a wrong Plex match.",
+  "description": "Twelve Auto Tagging rules with their tags: 4K, Dolby Vision, HDR10+, low bitrate 1080p, remux, Atmos, dual audio, commentary, missing English subtitles, Anime folders, missing episodes, and a wrong media server match.",
   "keywords": [
     "auto tagging",
     "starter",

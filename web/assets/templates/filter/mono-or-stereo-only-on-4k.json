@@ -3,7 +3,7 @@
   "preset_type": "filter",
   "name": "Mono or Stereo Only on 4K",
   "category": "Audio",
-  "description": "Finds 4K video whose audio tracks all have two channels or fewer.",
+  "description": "Finds 4K video whose audio tracks all have two channels or fewer, leaving out cover images stored as video tracks.",
   "keywords": [
     "UHD",
     "2160p",
@@ -16,10 +16,22 @@
     "rules": [
       {
         "source": "video",
+        "track": "same",
         "field": "width",
         "operator": "gte",
         "values": [
           "3840"
+        ]
+      },
+      {
+        "source": "video",
+        "track": "same",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "PNG",
+          "V_MJPEG",
+          "JPEG"
         ]
       },
       {
