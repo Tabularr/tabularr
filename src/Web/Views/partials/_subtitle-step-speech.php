@@ -40,11 +40,11 @@ $trackCombo = ViewEscape::jsonAttribute([
     'className' => 'sm-speech-track-combo',
 ]);
 $strip = $panel['strip'];
-/** @param list<array{int, int}> $spans */
 $lane = static function (array $spans, int $length, string $class): string {
     $html = '';
     foreach ($spans as $span) {
-        [$start, $end] = $span;
+        $start = Cast::toInt(is_array($span) ? ($span[0] ?? 0) : 0);
+        $end = Cast::toInt(is_array($span) ? ($span[1] ?? 0) : 0);
         $x = round($start / $length * 1000, 2);
         $width = max(0.8, round(($end - $start) / $length * 1000, 2));
         $html .= '<rect class="' . $class . '" x="' . $x . '" width="' . $width . '" height="10"></rect>';
