@@ -237,13 +237,21 @@ export function openColumnPicker({
         onClose(restoreFocus);
     };
 
+    /** The side of its field the picker opened on, which it keeps while its list fits there. */
+    let side = /** @type {"under" | "over" | ""} */ ("");
     const position = () => {
         const rect = anchor.getBoundingClientRect();
         element.style.maxHeight = "";
         const full = element.offsetHeight || 420;
         const below = window.innerHeight - rect.bottom - 12;
         const above = rect.top - 12;
-        const under = below >= full || below >= above;
+        // A search that narrows the list, or a scroll, keeps the picker on the side it opened on
+        // while the list fits there, so it never jumps across its field while a person types.
+        const need = Math.min(full, MIN_HEIGHT);
+        const under = side === "under" && below >= need ? true
+            : side === "over" && above >= need ? false
+                : below >= full || below >= above;
+        side = under ? "under" : "over";
         // A short window leaves a shorter list, so the picker never lies over its own cell.
         const height = Math.min(full, Math.max(MIN_HEIGHT, under ? below : above));
         element.style.maxHeight = height + "px";
@@ -307,6 +315,9 @@ export function openColumnPicker({
         query = search.value.trim().toLowerCase();
         drawFields();
         fieldList.scrollTop = 0;
+        // The list is shorter or longer now, so the picker is placed again and ends against its
+        // field on the side it opened on.
+        position();
     });
 
     element.addEventListener("keydown", (event) => onKeydown(event));
