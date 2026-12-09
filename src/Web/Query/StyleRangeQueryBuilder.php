@@ -66,7 +66,7 @@ final class StyleRangeQueryBuilder
 
             return "SELECT CAST({$column} AS REAL) AS number FROM {$track['table']} {$track['alias']}"
                 . " JOIN media_files mf ON mf.id = {$track['alias']}.media_file_id"
-                . " WHERE {$where} AND {$column} IS NOT NULL AND {$column} <> ''";
+                . " WHERE {$where} AND {$column} IS NOT NULL AND {$column} <> ''" . MediaColumnReferenceCatalog::trackRowCondition($source, $track['alias']);
         }
 
         $key = $source . '.' . $field;

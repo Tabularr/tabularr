@@ -13,6 +13,8 @@ use App\Library\Extensions\FileTypeName;
 use App\Library\Files\LibraryOfPathSql;
 use App\Library\TitleNames\TitleNameKind;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
+use App\MediaInfo\MainVideoStream;
+use App\MediaInfo\VideoResolution;
 use App\MediaManager\Repositories\MediaManagerFileCustomFormatSql;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerCalendarDay;
@@ -71,95 +73,15 @@ class MediaColumnReferenceCatalog
     private static ?array $groupHeaderTagsMemo = null;
 
     /**
-     * Resolution tiers ordered from highest to lowest. Each entry carries the standard
-     * width and height thresholds for that tier. A video matches a tier when its width or
-     * its height reaches the standard dimension for that tier.
-     *
-     * Reading both dimensions classifies cropped widescreen content, such as a
-     * 1920x804 Blu-ray rip with its letterbox bars removed, as 1080p, and still classifies
-     * 4:3 HD content of 1440x1080 as 1080p.
-     *
-     * @var array<int, array{width: int, height: int, label: string}>
+     * The condition a row of the group's track table under `$alias` meets to be one of the
+     * group's tracks, joined after a leading ` AND `, or '' for a group that takes every row. The
+     * Video section takes a file's video streams and never a cover image stored as a video track,
+     * {@see MainVideoStream}, so every column, filter, style, and count of the section reads the
+     * picture a person watches.
      */
-    private const array RESOLUTION_TIERS = [
-        ['width' => 7680, 'height' => 4320, 'label' => '8K'],
-        ['width' => 5120, 'height' => 2880, 'label' => '5K'],
-        ['width' => 3840, 'height' => 2160, 'label' => '4K'],
-        ['width' => 2560, 'height' => 1440, 'label' => '1440p'],
-        ['width' => 1920, 'height' => 1080, 'label' => '1080p'],
-        ['width' => 1600, 'height' => 900, 'label' => '900p'],
-        ['width' => 1280, 'height' => 720, 'label' => '720p'],
-        ['width' => 1024, 'height' => 576, 'label' => '576p'],
-        ['width' => 854, 'height' => 480, 'label' => '480p'],
-        ['width' => 640, 'height' => 360, 'label' => '360p'],
-        ['width' => 426, 'height' => 240, 'label' => '240p'],
-        ['width' => 256, 'height' => 144, 'label' => '144p'],
-    ];
-
-    /**
-     * Every resolution label value, in RESOLUTION_TIERS order with the 'SD' catch-all last.
-     *
-     * @var string[]
-     */
-    public const array RESOLUTION_LABELS = ['8K', '5K', '4K', '1440p', '1080p', '900p', '720p', '576p', '480p', '360p', '240p', '144p', 'SD'];
-
-    /**
-     * Translates a video width/height pair to the nearest standard resolution label.
-     *
-     * A video matches a tier when its width or its height reaches the standard dimension
-     * for that tier. That covers three shapes:
-     *
-     *   - Cropped widescreen, 1920x804, is 1080p because the width matches the tier.
-     *   - 4:3 HD, 1440x1080, is 1080p because the height matches the tier.
-     *   - Standard 16:9, 1920x1080, is 1080p because both dimensions match.
-     */
-    public static function resolveResolutionLabel(int $width, int $height): string
+    public static function trackRowCondition(string $group, string $alias): string
     {
-        foreach (self::RESOLUTION_TIERS as $tier) {
-            if ($width >= $tier['width'] || $height >= $tier['height']) {
-                return $tier['label'];
-            }
-        }
-
-        return 'SD';
-    }
-
-    /**
-     * Returns the inclusive and exclusive width and height bounds for a resolution label,
-     * or null when the label is not recognized.
-     *
-     * A video is classified as $label when its width and height match the tier's
-     * thresholds and fail every higher tier. The returned ranges encode that band for
-     * filtering.
-     *
-     * @return array{min_width: int, max_width: int|null, min_height: int, max_height: int|null}|null
-     */
-    public static function resolutionRange(string $label): ?array
-    {
-        if ($label === 'SD') {
-            // SD is the catch-all, below every named tier on both dimensions.
-            $lowest = self::RESOLUTION_TIERS[array_key_last(self::RESOLUTION_TIERS)];
-            return [
-                'min_width'  => 0,
-                'max_width'  => $lowest['width'],
-                'min_height' => 0,
-                'max_height' => $lowest['height'],
-            ];
-        }
-
-        foreach (self::RESOLUTION_TIERS as $i => $tier) {
-            if ($tier['label'] === $label) {
-                $next = self::RESOLUTION_TIERS[$i - 1] ?? null;
-                return [
-                    'min_width'  => $tier['width'],
-                    'max_width'  => $next['width'] ?? null,
-                    'min_height' => $tier['height'],
-                    'max_height' => $next['height'] ?? null,
-                ];
-            }
-        }
-
-        return null;
+        return $group === 'video' ? ' AND ' . MainVideoStream::sqlCondition($alias) : '';
     }
 
     /**
@@ -1452,7 +1374,7 @@ class MediaColumnReferenceCatalog
             // than gated on the user preference: it is one narrow column on an already-batched
             // read, and keeping this catalog free of config reads is worth more than skipping it.
             $multiTrack[$group]['columns'][$field] = match (true) {
-                $group === 'video' && $field === 'resolution' => ['width', 'height'],
+                $group === 'video' && $field === 'resolution' => ['width', 'height', 'frame_rate'],
                 MediaInfoDisplayLabels::translates($group, $field)
                     => array_values(array_unique([$field, ...MediaInfoDisplayLabels::extraColumns($group)])),
                 default => [$field],
@@ -1749,7 +1671,7 @@ class MediaColumnReferenceCatalog
                     FROM (
                         SELECT NULLIF(TRIM(CAST({$value} AS TEXT)), '') AS track_value
                         FROM {$table} {$alias}
-                        WHERE {$alias}.media_file_id = mf.id
+                        WHERE {$alias}.media_file_id = mf.id" . self::trackRowCondition($group, $alias) . "
                         ORDER BY COALESCE({$alias}.stream_order, {$alias}.id), {$alias}.id
                     ) track_values
                 )";
@@ -1781,7 +1703,7 @@ class MediaColumnReferenceCatalog
 
             return "COALESCE((SELECT COALESCE({$width}, 0) * 100000 + COALESCE({$height}, 0)"
                 . " FROM {$table} {$alias}"
-                . " WHERE {$alias}.media_file_id = mf.id AND ({$width} IS NOT NULL OR {$height} IS NOT NULL)"
+                . " WHERE {$alias}.media_file_id = mf.id AND ({$width} IS NOT NULL OR {$height} IS NOT NULL)" . self::trackRowCondition($group, $alias)
                 . " {$streamOrder}), 0)";
         }
 
@@ -1790,7 +1712,7 @@ class MediaColumnReferenceCatalog
             $value = self::qualifiedColumn($alias, $group, $field);
 
             return "COALESCE((SELECT CAST({$value} AS REAL) FROM {$table} {$alias}"
-                . " WHERE {$alias}.media_file_id = mf.id AND {$value} IS NOT NULL"
+                . " WHERE {$alias}.media_file_id = mf.id AND {$value} IS NOT NULL" . self::trackRowCondition($group, $alias)
                 . " {$streamOrder}), 0)";
         }
 
@@ -1798,7 +1720,8 @@ class MediaColumnReferenceCatalog
     }
 
     /**
-     * Generates a subquery that derives a structured resolution value from each video track.
+     * Generates a subquery that derives a structured resolution value from each video stream, in
+     * stream order, leaving out a cover image as {@see trackRowCondition()} does.
      *
      * Each track value is encoded as "label:width:height", such as "1080p:1920:1080", so
      * the display formatter can render it several ways:
@@ -1814,10 +1737,11 @@ class MediaColumnReferenceCatalog
     {
         $width = self::qualifiedColumn('mt', 'video', 'width');
         $height = self::qualifiedColumn('mt', 'video', 'height');
-        $labelCase = self::resolutionCaseSql($width, $height);
+        $label = VideoResolution::labelSql($width, $height, self::qualifiedColumn('mt', 'video', 'frame_rate'));
+        $table = self::groupTables()['video'];
 
         // Produce "label:width:height"; width/height default to 0 if NULL.
-        $trackExpr = "({$labelCase})"
+        $trackExpr = "({$label})"
             . " || ':' || COALESCE(CAST({$width} AS TEXT), '0')"
             . " || ':' || COALESCE(CAST({$height} AS TEXT), '0')";
 
@@ -1826,43 +1750,13 @@ class MediaColumnReferenceCatalog
                         SELECT NULLIF(
                             CASE WHEN {$width} IS NOT NULL OR {$height} IS NOT NULL THEN ({$trackExpr}) ELSE NULL END,
                         '') AS track_value
-                        FROM mediainfo_video_tracks mt
-                        WHERE mt.media_file_id = mf.id
+                        FROM {$table} mt
+                        WHERE mt.media_file_id = mf.id" . self::trackRowCondition('video', 'mt') . "
                         ORDER BY COALESCE(mt.stream_order, mt.id), mt.id
                     ) track_values
                 ) AS {$rowKey}";
     }
 
-
-    /**
-     * The resolution label of a track of `$width` by `$height`, NULL for one with neither.
-     *
-     * @param string $width an expression yielding the track's width
-     * @param string $height an expression yielding its height
-     */
-    public static function resolutionLabelSql(string $width, string $height): string
-    {
-        return "CASE WHEN {$width} IS NOT NULL OR {$height} IS NOT NULL THEN " . self::resolutionCaseSql($width, $height) . ' END';
-    }
-
-    /**
-     * The label of a size. A video matches a tier when its width or its height reaches the standard
-     * dimension for that tier, so 1920x804 is 1080p by width and 1440x1080 is 1080p by height.
-     *
-     * Every label is a RESOLUTION_TIERS value, which is a class constant of digits and ASCII letters,
-     * so it goes into the literal as it stands. MediaColumnReferenceCatalogTest pins that shape.
-     */
-    private static function resolutionCaseSql(string $width, string $height): string
-    {
-        $caseParts = [];
-        foreach (self::RESOLUTION_TIERS as $tier) {
-            $caseParts[] = "WHEN {$width} >= {$tier['width']} OR {$height} >= {$tier['height']} THEN '{$tier['label']}'";
-        }
-
-        return "CASE\n                                    "
-            . implode("\n                                    ", $caseParts)
-            . "\n                                    ELSE 'SD'\n                                END";
-    }
 
     private static function rowKey(string $group, string $column): string
     {

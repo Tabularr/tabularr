@@ -20,6 +20,7 @@ use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\VideoResolution;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -349,15 +350,10 @@ final class TrackEditorPresenter
         return $bitDepth !== null && $bitDepth > 0 ? $bitDepth . '-bit' : '';
     }
 
+    /** The track's resolution as {@see VideoResolution} names it, or '' for a track with no size. */
     private function resolutionDisplay(MediaInfoVideo $track): string
     {
-        $width = $track->width ?? 0;
-        $height = $track->height ?? 0;
-        if ($height <= 0) {
-            return '';
-        }
-        $map = [480 => '480p', 576 => '576p', 720 => '720p', 1080 => '1080p', 1440 => '1440p', 2160 => '4K', 4320 => '8K'];
-        return $map[$height] ?? ($width > 0 ? $width . 'x' . $height : $height . 'p');
+        return VideoResolution::ofTrack($track) ?? '';
     }
 
     /**
@@ -474,11 +470,9 @@ final class TrackEditorPresenter
     private function videoSpec(MediaInfoVideo $track): array
     {
         $parts = [];
-        $width = $track->width ?? 0;
-        $height = $track->height ?? 0;
-        if ($height > 0) {
-            $map = [480 => '480p', 576 => '576p', 720 => '720p', 1080 => '1080p', 1440 => '1440p', 2160 => '4K', 4320 => '8K'];
-            $parts[] = $map[$height] ?? ($width > 0 ? $width . 'x' . $height : $height . 'p');
+        $resolution = $this->resolutionDisplay($track);
+        if ($resolution !== '') {
+            $parts[] = $resolution;
         }
         if ($track->frameRate !== null && $track->frameRate > 0) {
             $parts[] = (rtrim(rtrim(number_format($track->frameRate, 3), '0'), '.') ?: (string) $track->frameRate) . ' fps';

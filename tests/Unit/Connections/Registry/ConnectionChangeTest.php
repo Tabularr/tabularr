@@ -13,10 +13,10 @@ use PHPUnit\Framework\TestCase;
 /** The permissions of a connection: what Tabularr may change in its service. */
 final class ConnectionChangeTest extends TestCase
 {
-    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksAndPlexAloneItsLibraryAgents(): void
+    public function testEveryMediaServerOffersWatchHistoryEpisodeOrdersAndLocksPlexAloneItsLibraryAgentsAndSonarrAndRadarrFileQualities(): void
     {
         self::assertSame(
-            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks]],
+            ['emby' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'jellyfin' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], 'plex' => [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::LibraryAgents, ConnectionChange::MetadataLocks], 'radarr' => [ConnectionChange::FileQualities], 'sonarr' => [ConnectionChange::FileQualities]],
             ConnectionTypeCatalog::changesByType(),
         );
     }
@@ -24,11 +24,12 @@ final class ConnectionChangeTest extends TestCase
     public function testEveryPermissionIsNamedForWhatItAllows(): void
     {
         self::assertSame(
-            ['Allow Writing Watch History', 'Allow Setting Episode Orders', 'Allow Changing Library Agents', 'Allow Locking Metadata'],
+            ['Allow Writing Watch History', 'Allow Setting Episode Orders', 'Allow Changing Library Agents', 'Allow Locking Metadata', 'Allow Changing File Qualities'],
             array_map(static fn(ConnectionChange $change): string => $change->label(), ConnectionChange::cases()),
         );
         self::assertSame('Plex Permissions', ConnectionChange::heading('plex'));
         self::assertSame('Jellyfin Permissions', ConnectionChange::heading('jellyfin'));
+        self::assertSame('Sonarr Permissions', ConnectionChange::heading('sonarr'));
     }
 
     public function testARefusalSaysTheConnectionsOwnPermissionIsOffAndWhereToTurnItOn(): void
@@ -83,12 +84,13 @@ final class ConnectionChangeTest extends TestCase
         self::assertSame(['watch_history'], $connection->toConfigArray()['allowed_changes'] ?? null);
         self::assertSame([ConnectionChange::WatchHistory], ConnectionChange::listFrom(['watch_history', 'nonsense'], 'plex'));
         self::assertSame([], ConnectionChange::listFrom(['watch_history'], 'sonarr'), 'A type that does not offer it cannot be given it by hand.');
+        self::assertSame([ConnectionChange::FileQualities], ConnectionChange::listFrom(['file_qualities'], 'radarr'));
         self::assertSame([], ConnectionChange::listFrom('watch_history', 'plex'));
     }
 
     public function testATypeThatOffersNoneHoldsNoList(): void
     {
-        self::assertArrayNotHasKey('allowed_changes', new Connection('s', 'Sonarr', 'sonarr', true, 'host', 8989, false, '', 'key', '')->toArray());
+        self::assertArrayNotHasKey('allowed_changes', new Connection('l', 'Lidarr', 'lidarr', true, 'host', 8686, false, '', 'key', '')->toArray());
     }
 
     public function testARowFromOutsidePermitsWhatItsConnectionPermitsHere(): void

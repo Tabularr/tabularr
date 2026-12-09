@@ -39,6 +39,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
+  When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
+  file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
+  Radarr no longer puts the old quality back in the name. It does so only when Allow Changing File
+  Qualities, a new permission under Sonarr Permissions and Radarr Permissions that is off until you
+  turn it on, allows it. A dry run lists the quality it would set for each file, and a run lists the
+  quality it set or why the file keeps its quality.
 - **UI — A click on a task's chip in the media table says what the task did to that file.** The
   chip in a row's status lane opens a small card beside it, which names the task, says when the run
   ended, and says in plain words what the run did to that file: its old and new name when the task
@@ -1972,6 +1979,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
+  turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed
+  square-pixel DVD encodes such as 720 by 540 and 704 by 528, and wide frames such as 800 by 450,
+  with "Could not read the video resolution", which left 2,583 files of a large library without
+  an answer. One rule now names the resolution in the Resolution column, its filters and styles,
+  track titles, the track editor, the statistics, and Rename from MediaInfo. It takes the label
+  nearest the picture's lines, judged by both sides, so a cropped 1920 by 804 film is 1080p, a 720
+  by 540 DVD encode is 480p, or 576p at the 25 frames a second of a PAL source, and 960 by 540 is
+  the new 540p. Rename from MediaInfo now fails a file over its resolution only when MediaInfo gives
+  the video no width or height, and says so.
+- **MediaInfo — A cover image is never read as the video.** A file that holds a cover picture as a
+  video track, such as a 3840 by 2160 PNG beside a 1080p episode, was marked by 4K Highlight and
+  Height Colors as if the picture were the video. The Video section's columns, filters, and styles
+  now read the main video stream and leave cover images out, as the Resolution column does.
+- **Library — A quality in a renamed name follows Sonarr's and Radarr's own rule.** Rename from
+  MediaInfo wrote Tabularr's resolution into a quality such as [HDTV-720p], so an HDTV episode of
+  576 lines became [HDTV-576p], a quality Sonarr does not have. The quality now becomes the one
+  Sonarr gives that source at the file's size for a series, and the one Radarr gives for a movie,
+  so that episode becomes [SDTV] and a WEB-DL under 720 lines [WEBDL-480p].
+- **Library — Numbered repacks are read as repacks.** The release name reader missed REPACK2,
+  Repack3, RERIP, and the like, so the Repack Releases filter found 1 file in a library where 37
+  are repacks. It now reads a repack or a rerip with or without one digit after it, the forms
+  Sonarr and Radarr read. Re-read Release Facts brings existing files up to date. A numbered
+  PROPER2 stays no proper, because Sonarr and Radarr do not read it as one either.
 - **UI — A folder in the folder picker shows a bar when a folder inside it is checked.** A folder
   row whose own box was clear showed nothing when a folder deeper inside it was checked, though a
   library row showed a bar, so on Library Paths a library path with two checked shows inside it

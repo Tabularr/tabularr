@@ -95,6 +95,8 @@ final class TrackEditSecondRun
                 cueCount: $source->cueCount,
                 duration: $source->duration,
                 codecId: $source->codecId,
+                width: $source->width,
+                frameRate: $source->frameRate,
             );
         }
 
