@@ -78,14 +78,16 @@
     border-left: 1px solid var(--ctl-border);
 }
 
-/* A flat combobox in the addon drops its own box and shares the field's frame. */
+/* A flat combobox in the addon drops its own box and shares the field's frame. Its padding stays
+   the flat box's own on both sides, so its value keeps the same gap before the arrow as the box
+   keeps at its left edge. */
 .search-field-addon > .combobox--flat,
 .search-field-addon > .combobox--flat:hover {
     height: auto;
     border: 0;
     border-radius: 0 var(--ctl-radius) var(--ctl-radius) 0;
     background: transparent;
-    padding: 0 var(--space-3) 0 var(--space-5);
+    padding: 0 var(--space-5);
 }
 
 /* A trigger inside the addon that opens a menu of filters, such as the staged files run

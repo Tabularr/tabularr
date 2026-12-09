@@ -383,16 +383,22 @@
        content-sized variant carries both. `field-sizing` alone gets no fallback, and
        the marker alone gets a measured width it never asked for. */
     --combobox-content-sized: 1;
+    /* A toolbar's box stands in a row and shows one chosen name, so it is as wide as that name
+       rather than as its longest option, which left a wide blank after a short name. combobox.js
+       reads this marker. A box in a form or a dialog keeps the longest option's width, because
+       there a box that changes width while a person picks is worse. */
+    --combobox-sized-to-value: 1;
     width: auto;
     min-width: 0;
     background: transparent;
     border: 0;
     color: var(--ctl-text);
     height: auto;
-    /* The arrow's glyph sits in the middle of its cell, which is set in from the wrapper's
-       right padding, so this gutter leaves the text a gap before the glyph at least as wide as
-       the wrapper's left padding. */
-    padding: 0 var(--space-10) 0 0;
+    /* The arrow's glyph sits in the middle of its cell, which is set in from the wrapper's right
+       padding. With the spare pixel combobox.js adds against an ellipsis, this gutter leaves the
+       text a 10px gap before the glyph, as wide as the gap the box keeps at its left edge, as
+       measured in the browser. */
+    padding: 0 var(--space-9) 0 0;
     font-size: var(--text-sm);
     flex: 0 1 auto;
     box-shadow: none;
