@@ -79,6 +79,11 @@ The static helpers answer every question about a key, and each one reads the row
 | `isAdvanced()`, `advancedKeys()` | The Show Advanced curation. |
 | `isAutoValue()` | Whether a stored value is the Automatic sentinel for a key that accepts it. |
 
+`entryFor()` reads a row one field at a time and checks each field's type, and code outside the
+registry that needs one field of a row asks the helper for it, such as `typeFor()`, rather than
+read `SETTING_DEFAULTS` itself. PHPStan infers the shape of a constant array of more than 256 rows
+only as a loose array, so code that reads the constant whole has no precise row type to check.
+
 `defaultInt()` also throws for an auto-capable key, because `(int) 'auto'` is 0 and 0 is a
 plausible worker count. `AutomaticSettings` resolves those keys instead. The six auto-capable
 keys are `general.timezone`, `mediainfo_workers`, `library_cache_size_mb`,
