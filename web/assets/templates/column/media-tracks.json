@@ -117,7 +117,7 @@
     },
     {
       "key": "general.format",
-      "label": "Format",
+      "label": "Container",
       "width": "auto",
       "format": "auto",
       "pinned": false,

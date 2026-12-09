@@ -156,6 +156,8 @@ A date with no time means the whole day, in the time zone set in {setting:genera
 
 In the builder a date rule's value has a calendar button beside it. Clicking or tabbing into the value, or pressing the button, opens a panel over the builder with a date and time field and the *Now*, *Today*, and *Add* buttons. *Now* adds this moment, *Today* adds the start of today, and *Add* adds the date and time in the field, as Enter in the field does. A date you picked and didn't add is added when the panel closes, unless you close it with Escape. Typing in the value closes the panel and lists the kinds of value a date takes, such as `7 days ago`.
 
+A year field, such as *Release Year* or a media server's *Year*, takes `this year`, `last year`, or a number of years before this one, such as `5 years ago`, as well as a year such as `2020`. It counts back from the year it is in the time zone set in {setting:general.timezone}, so *Release Year* *newer than or on* `5 years ago` finds this year and the five years before it, and moves on with the date. The value's list offers these first, each with the year it stands for today. The Released in the Last 5 Years template is such a filter.
+
 `2025-08` means the whole month and `2025` the whole year, the same way. *File Modified* *on* `2025-08` finds every file changed in August 2025, and *older than* `2025` finds those changed before that year. Four digits are read as a year from 1000 to 9999. A time of day alone, such as `10:30`, a month name alone, and a day its month doesn't have aren't dates, and a rule with one [can't be read](#a-rule-that-cannot-be-read).
 
 ### A service with no connection

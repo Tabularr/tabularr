@@ -486,8 +486,9 @@ class MediaFilterRuleResolver
 
     /**
      * The rule with each value of a date field naming the app's time zone, so a date with no time
-     * is that zone's day. A relative value keeps its text, so the rule stays the same from one
-     * request to the next.
+     * is that zone's day, and each year a year field counts back from this one naming it too, so
+     * this year is that zone's year. A relative value keeps its text, so the rule stays the same
+     * from one request to the next.
      *
      * @param array<string, mixed> $rule
      * @return array<string, mixed>
@@ -495,12 +496,15 @@ class MediaFilterRuleResolver
     private function withDatesInZone(array $rule): array
     {
         $meta = FilterValueConditions::resolveFilterFieldMeta(Cast::toString($rule['source'] ?? ''), Cast::toString($rule['field'] ?? ''));
-        if (($meta['type'] ?? null) !== 'unix_timestamp' || !is_array($rule['values'] ?? null)) {
+        $isYear = ($meta['year'] ?? false) === true;
+        if ((($meta['type'] ?? null) !== 'unix_timestamp' && !$isYear) || !is_array($rule['values'] ?? null)) {
             return $rule;
         }
         $zone = $this->dateFormatterFactory?->create()->timezone() ?? new \DateTimeZone(date_default_timezone_get());
         $rule['values'] = array_map(
-            static fn(mixed $value): string => FilterValueParser::dateInZone(Cast::toString($value), $zone),
+            static fn(mixed $value): string => !$isYear
+                ? FilterValueParser::dateInZone(Cast::toString($value), $zone)
+                : (FilterValueParser::relativeYear(Cast::toString($value)) !== null && !str_ends_with(trim(Cast::toString($value)), ']') ? trim(Cast::toString($value)) . '[' . $zone->getName() . ']' : Cast::toString($value)),
             $rule['values'],
         );
 

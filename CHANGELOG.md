@@ -39,6 +39,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A filter on a year can count back from this year.** A year field, such as Release Year or
+  a media server's Year, takes this year, last year, or a number of years before this one, such as
+  5 years ago, in a filter, a style, and a tag rule, so a filter of recent years keeps up with the
+  date. The value's list in the filter and style builders offers these first, each with the year it
+  stands for today. The Recent Movies template, which found movies from 2020 on, is Released in the
+  Last 5 Years and counts back from this year, and a filter preset saved from it and never changed
+  takes the new name and rule when Tabularr updates.
+
 - **UI — Compare Episodes sets the order in every media server that holds the series.** The
   footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
   media server that holds the series, as the series' Episode Matching card offers them. Each button
@@ -382,6 +390,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Library Links, Metadata Compare, and Release Dates Compare show Jellyfin and Emby beside
+  Plex.** Each of the three column templates shows the same Jellyfin and Emby columns beside each
+  Plex column, under headers that name the server, such as Jellyfin Title and Emby Release, and
+  leaves out a column a server never fills, such as whether Emby can read a file. A column preset
+  saved from one of them and never changed takes the new columns when Tabularr updates.
+- **UI — People and Ratings writes Rotten Tomatoes in full.** The headers RT Critic and RT Audience
+  are Rotten Tomatoes Critics and Rotten Tomatoes Audience, in columns wide enough to show them.
+- **UI — Three filter templates are named for what they find.** Added This Month is Added in the
+  Last 30 Days, Changed This Week is Changed in the Last 7 Days, and Truncated / Damaged Files is
+  Truncated Files, which says that MediaInfo marks such a file as truncated. A filter preset saved
+  from one of them and never changed takes the new name when Tabularr updates, unless another
+  filter preset has that name already.
+- **UI — Yes and No Marks and Yes and No Dots mark an answer that is neither good nor bad in blue
+  and gray.** TheTVDB's Is Movie, TMDB's Video, In Production, Own Key, Explicit, and Has Trailer
+  show yes in blue and no in gray, where they showed yes in green and no in red, and every other
+  field keeps its green and red. A style preset saved from either one and never changed takes the
+  new colors when Tabularr updates.
+- **UI — Media Tracks and Video Tracks head the container column Container.** It read Format beside
+  the video track's V:Format. A column preset saved from either one and never changed takes the new
+  header when Tabularr updates.
+- **UI — A bitrate in Mbps or Gbps shows one decimal.** A Bitrate column in the Mbps style, or in
+  the Mbps and Gbps steps of the Auto Scale style, shows one decimal, such as 24.5 Mbps, where it
+  showed two.
+
 - **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
   of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
   touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
@@ -389,7 +421,7 @@ All notable changes to this project are documented here. The format follows
   playing.
 - **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
   decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
-  step of the Auto Scale style. Mbps and Gbps keep their two decimals.
+  step of the Auto Scale style.
 - **UI — Template names and descriptions say what each one shows.** The filter template English
   Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
   that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
@@ -1892,6 +1924,14 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — The date popover in the filter builder stays beside its value.** The popover with the date
+  field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
+  and covered the value. It now moves with the value, and closes when the value scrolls out of the
+  rows.
+- **UI — Older Video Codecs no longer counts VP9.** VP9 came out with HEVC, so the filter template
+  finds MPEG-4 Visual, which DivX and Xvid use, MPEG Video, and VC-1 alone, and its description names
+  each one. A filter preset saved from it and never changed takes the fix when Tabularr updates.
 
 - **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
   Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
