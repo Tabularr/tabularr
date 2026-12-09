@@ -488,6 +488,27 @@ task, the cue list, and `app/subtitle-step-sync` all apply it.
   skip a file with "No timing change" before reading it.
 - An embedded track syncs through `SubtitlesWorkflow::extractFixEmbed()`, as Fix Embedded
   Subtitles does, so only SRT tracks take part.
+
+### A change in parts
+
+`SubtitleSyncChange` is a list of `SubtitleSyncPart`s, each a first line, a last line, a factor,
+and an offset, and Basic Sync's offset and speed is the change of one part that covers every line.
+Lines are numbered from 1 in file order: each timing line of SRT or WebVTT, and each Dialogue or
+Comment event of ASS or SSA. `SubtitleSyncChange::inParts()` refuses parts that overlap, run out
+of order, or leave the offset and factor ranges above.
+
+- A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
+  `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
+- `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
+  part's factor. A line of one part that would run past the earliest start of a later part ends
+  there, so the written file never overlaps a join, and a change that would start a line before a
+  line of an earlier part is refused, because the lines would run out of order. Lines that overlap
+  inside one part keep their overlap.
+- `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
+  refuses a change that takes out a picture a kept set of the same epoch leans on.
+- `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
+  several languages takes only one part over every picture. A factor changes when a picture shows
+  but not how long, because that length is inside the picture's own bytes.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. While a value changes, the browser retimes the rows and the
