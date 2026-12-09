@@ -94,8 +94,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             [
                 'completed_with_errors',
                 'TMDB and TVDB did not answer, so the orders they offer are fetched on the next run. '
-                . 'Nothing is accepting connections at api.themoviedb.org or api4.thetvdb.com. '
-                . 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.',
+                . 'Nothing is accepting connections at api.themoviedb.org or api4.thetvdb.com.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );

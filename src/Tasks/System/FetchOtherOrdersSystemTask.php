@@ -124,7 +124,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         }
         // The providers that did not answer lead, so the part of the line the Tasks row shows
         // before it is cut names them.
-        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems));
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty()));
 
         return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || !$notRead->isEmpty(), $problems !== [] || !$notRead->isEmpty()), $message)
             ->withCategory(LogCategory::forClass(self::class));
@@ -146,14 +146,19 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
      *
      * @param list<string> $providers
      * @param list<string> $problems
+     * @param bool $allRead Whether every provider was read, without which a run that fetched
+     *                      nothing cannot say that every series holds its orders, and the
+     *                      sentence before this one says why nothing was fetched.
      */
-    public static function sentence(int $fetched, int $requests, array $providers, array $problems): string
+    public static function sentence(int $fetched, int $requests, array $providers, array $problems, bool $allRead = true): string
     {
-        $first = $fetched > 0
-            ? 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.'
-            : 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.';
+        $first = match (true) {
+            $fetched > 0 => 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.',
+            $allRead => 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.',
+            default => '',
+        };
 
-        return implode(' ', [$first, ...array_values(array_unique($problems))]);
+        return implode(' ', array_filter([$first, ...array_values(array_unique($problems))], static fn(string $sentence): bool => $sentence !== ''));
     }
 
     private static function providerLabel(ExternalIdScheme $scheme): string

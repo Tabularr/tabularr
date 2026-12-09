@@ -460,6 +460,13 @@ All notable changes to this project are documented here. The format follows
   why, rather than one sentence per connection after the counts, where the Tasks page cut it off.
   A connection the connection monitor already holds unavailable is not sent a request, and the
   sentence says it was left out, since when, and why.
+- **Connections — Fetch Other Orders, Look for New Orders, and Ask the Subtitle Manager name the
+  connections that did not answer first, and only once.** Their message opens with one sentence
+  that names TMDB, TVDB, the media server, or the subtitle manager that did not answer, and why,
+  and a connection that did not answer is not asked again for the series or the requests after it.
+  A connection the connection monitor holds unavailable is not asked at all, and the sentence says
+  since when. Fetch Other Orders and Look for New Orders end Completed with errors, because what the
+  other connections answered was still done.
 
 - **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
   task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
@@ -2089,6 +2096,21 @@ All notable changes to this project are documented here. The format follows
   Failed with "Filename layouts." as its only reason, though every pruning step had run. The run
   now ends Completed with errors, names the managers that did not answer and why, and says what it
   pruned. A step of its own that fails still fails the run, and the message says why.
+- **Connections — A failed request to a connection writes one row on the Events page.** A request
+  to Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, Bazarr, Tdarr, Unmanic, or FileFlows that did not
+  answer wrote two rows, one from the transfer and one from the client, in two wordings. It now
+  writes one, which says why in the same sentence as the Test button, followed by the request's
+  method, its address, and the transfer library's own words.
+- **Connections — Fetch Other Orders no longer says that every series holds its orders while TMDB
+  and TVDB are down.** A run whose requests to TMDB and TVDB all went unanswered ended Completed
+  with "Every series holds the episode orders its metadata providers offer, so nothing was
+  fetched." It now names the providers that did not answer and why, and ends Completed with errors.
+  A small library whose few requests went unanswered names them too.
+- **Connections — The connection monitor on Windows says that nothing is accepting connections at
+  a closed port.** Windows takes about two seconds to refuse a connection to a port nothing listens
+  on, which was as long as the monitor's quick check waited, so the Connections settings page said
+  the request ran out of time. The check now waits three seconds to connect, which a connection
+  that answers never needs.
 
 - **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
   turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed

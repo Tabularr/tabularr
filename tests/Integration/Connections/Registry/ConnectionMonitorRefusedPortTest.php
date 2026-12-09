@@ -80,8 +80,9 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             new SpyServiceVersionObserver(),
         );
 
-        $duty->check($connection);
+        $checked = $duty->check($connection);
 
+        self::assertTrue($checked->isSuccess(), $checked->getMessage());
         self::assertSame(['Sonarr did not answer at 127.0.0.1:' . $port . '; nothing is accepting connections there.'], $failures);
     }
 
