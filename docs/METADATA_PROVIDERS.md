@@ -1389,7 +1389,7 @@ fits them. A provider holds a series' episodes when its row was fetched and list
 | Episode: Not Fetched | That neither provider holds episodes of, while a provider's row waits for its fetch. The row shows why the last fetch failed |
 | Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
-| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file wrong |
+| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file outside the specials wrong |
 | Episode: Order Found (`Switch`) | That is not Matched, but that an order of either provider has every file of at its episode number |
 | Episode: No Match (`Needs`) | Any other |
 
