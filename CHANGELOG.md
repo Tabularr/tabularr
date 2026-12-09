@@ -405,6 +405,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — Every library path in the folder picker names its library.** On Library Paths, the list
   has a Folder column and a Library column, so each folder names the library it belongs to, such
   as Kids Shows, and a folder in two libraries names both.
+- **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
+  of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
+  touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
+  where you put it while the video plays. Turning the switch on again jumps back to the cue that is
+  playing.
 - **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
   decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
   step of the Auto Scale style. Mbps and Gbps keep their two decimals.
@@ -1921,6 +1926,49 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Delete dialog's Files mode never trashes a file the filters hide.** Files is exactly
   the checked files the table shows, and the dialog opens on Files whenever the selection holds
   files, and on Folders only when the selection is whole folders.
+- **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
+  Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
+  A run marks only its own server's cells on a series' Episode Matching card. A server that does
+  not answer is named once, by its connection's name, rather than once for each series. Set Episode
+  Order opened from Compare Episodes closes back to Compare Episodes with the focus on the button
+  that opened it. While a server is being set to one order, every order of the series shows it
+  busy, so a second Set cannot race the first.
+- **UI — The tooltip of an icon in a combo box shows above the box's open list.** Pointing at an
+  app's icon at the right end of Compare Episodes' order box showed its tooltip behind the list.
+- **UI — Wrong Episodes names the episode a file is matched to under On Disk.** A special held at
+  the number of another episode showed that other episode's name in the On Disk column.
+- **UI — Episode Matching counts series under a card that names a server's wrong files.** The pager
+  below such a card said "1–1 of 1 file" where it means one series.
+- **UI — Set Episode Order names an episode by its number when the new order lists it without a
+  name.** The Will Show column, and the same column of its CSV export, was blank for such an
+  episode, even on a row whose result says it becomes right.
+- **UI — A closed combo box is as wide as its longest choice, and its text never runs under the
+  arrow.** A box such as Set Episode Order's Closest Order of Each Series was as narrow as the
+  choice it showed, so a longer choice was cut with an ellipsis while the row had room. Every box
+  that sizes itself to its choices now takes the width of the longest one, and its text stops
+  before the arrow by the same gap the field keeps at its left edge. A box in a column that cannot
+  grow cuts its text before that gap.
+- **UI — A menu or calendar stays against its field when the page moves the field.** A list or a
+  calendar that was open while the page moved its field without a scroll or a resize, such as a
+  row above it growing, stayed where it was and covered the page. It now follows its field.
+- **UI — The column picker of the builders shrinks to the columns a search finds.** Searching in
+  the column picker of the Filter, Column, and Style Preset Builders kept the picker at its full
+  height, so a picker opened above a low row showed its results at the top and an empty area down
+  to the field. It now shrinks to its results and stays against its field, above or below it.
+- **UI — A Review of a selection on New Subtitles selects every subtitle it opened.** Review in the
+  bar opened Edit Subtitles with only the first subtitle selected, so Fix or Clean acted on one of
+  them. Every subtitle New Subtitles names is now selected, and none of their videos' other
+  subtitles, such as an embedded track or an older subtitle file, so a step acts on all of them at
+  once. A row's own Review selects that row's subtitle alone. Checked and Ignore in the strip still
+  move the preview on to the next subtitle that waits, and they no longer change what is selected.
+  The steps the bar highlights for an alert now answer the alerts of every selected subtitle.
+- **Processing — Repair Text Errors keeps a closing bracket that a stray opening bracket stood
+  before.** Fix turned `[tense orchestral music[]` into `[tense orchestral music`, taking the
+  stray bracket for a pair around nothing. The stray opening bracket now goes and the closing one
+  stays, giving `[tense orchestral music]`, and the same holds for a parenthesis. No text rule of
+  Fix leaves a bracket or a parenthesis open that the subtitle closed, so a doubled parenthesis that
+  closes two, as in `(sighs (quietly))`, and a smiley inside one, as in `(laughs :)`, stay, and a
+  closing note and the next song's opening note, as in `♪ First ♪ ♪ Second ♪`, stay two notes.
 - **UI — Movie Browser and TV Episode Browser show each file's resolution under Resolution.** The
   two column templates labeled the Width column Resolution, so a 4K film cropped to 3840 by 1600
   showed 3840 there. They now show the Video section's Resolution column, such as 4K or 1080p, and a

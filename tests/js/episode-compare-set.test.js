@@ -149,6 +149,81 @@ describe("A run that ends while Compare Episodes is open", () => {
         await vi.waitFor(() => expect(document.querySelector("#eo-order-pick .combobox-marks")?.hasAttribute("hidden")).toBe(true));
     });
 
+    /**
+     * 467-REVIEW: a run this tab did not follow, such as one started in another tab or before the
+     * page was loaded again, raises no redraw of the cards, but its end comes through the live
+     * update, so a busy Set in an open Compare Episodes ends as the card's does.
+     */
+    it("draws the footer again when any task ends while a Set there is busy", async () => {
+        openCompare();
+
+        document.body.dispatchEvent(new CustomEvent("task-run-ended", {bubbles: true}));
+        await vi.waitFor(() => expect(document.querySelector("#episode-compare-footer [aria-busy]")).toBeNull());
+
+        expect(fetch).toHaveBeenCalledWith("/partials/title/7/episode-compare?body=1&pick=themoviedb%7Caired%3A");
+    });
+
+    it("draws the footer again when any task ends while an app in the order's box is being moved", async () => {
+        openCompare();
+        const box = /** @type {HTMLElement} */ (document.querySelector("#eo-order-pick .combobox"));
+        getComboboxFromElement(box)?.setOptions([
+            {value: "themoviedb|aired:", label: "TMDB Aired", marksHtml: ""},
+            {value: "themoviedb|dvd:d1", label: "TMDB DVD", marksHtml: '<span class="pm-users"><span class="pm-users__logo" data-order-waiting>spinner</span></span>'},
+        ]);
+        document.querySelector("#episode-compare-footer [aria-busy]")?.removeAttribute("aria-busy");
+
+        document.body.dispatchEvent(new CustomEvent("task-run-ended", {bubbles: true}));
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    });
+
+    it("asks nothing when a task ends and nothing in Compare Episodes waits", async () => {
+        openCompare();
+        document.querySelector("#episode-compare-footer [aria-busy]")?.removeAttribute("aria-busy");
+
+        document.body.dispatchEvent(new CustomEvent("task-run-ended", {bubbles: true}));
+        await Promise.resolve();
+
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    /**
+     * 467-REVIEW: Set in Tabularr answers with only the footer, so the marks in the order's box
+     * still showed Tabularr on the order it left until Compare Episodes was opened again.
+     */
+    it("draws the marks again when Set in Tabularr moves the series to another order", async () => {
+        openCompare();
+
+        document.body.dispatchEvent(new CustomEvent("metadataChoicesSaved", {bubbles: true, detail: {titleIds: [7], quiet: true}}));
+        await vi.waitFor(() => expect(document.querySelector("#eo-order-pick .combobox-marks")?.textContent).toBe("Den"));
+    });
+
+    /**
+     * 467-REVIEW: the footer drawn again after a run ended dropped what Set in Tabularr did and its
+     * Undo, because the server draws a footer without either, so the Undo went away unasked.
+     */
+    it("keeps what Set in Tabularr did and its Undo when the footer is drawn again", async () => {
+        openCompare();
+        const footer = /** @type {HTMLElement} */ (document.getElementById("episode-compare-footer"));
+        footer.innerHTML = `<div class="inline-status inline-status--success" id="episode-compare-footer-status" data-compare-footer-status>Tabularr numbers this series by TMDB DVD now.</div>
+            <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
+            <button type="button" class="btn btn--ghost" data-row-action="undo-use" hx-post="/ui/title/7/episode-orders/undo-use">Undo</button>
+            <button type="button" class="btn btn--primary" disabled aria-busy="true">Set in Jellyfin…</button>`;
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(`<div id="eo-order-pick" data-combo="${orderCombo(den)}" hx-get="/partials/title/7/episode-compare?body=1"></div>
+            <div class="modal-footer" id="episode-compare-footer" hx-swap-oob="true">
+                <div class="inline-status" id="episode-compare-footer-status" data-compare-footer-status></div>
+                <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
+                <button type="button" class="btn btn--ghost" disabled aria-pressed="true">Set in Tabularr</button>
+                <button type="button" class="btn btn--secondary" disabled aria-pressed="true">Set in Jellyfin…</button>
+            </div>`, {status: 200}));
+
+        document.body.dispatchEvent(new CustomEvent("episode-order-cards-redraw", {bubbles: true, detail: {titleIds: ["7"]}}));
+        await vi.waitFor(() => expect(document.querySelector("#episode-compare-footer [aria-busy]")).toBeNull());
+
+        expect(document.getElementById("episode-compare-footer-status")?.textContent).toBe("Tabularr numbers this series by TMDB DVD now.");
+        expect(document.getElementById("episode-compare-footer-status")?.classList.contains("inline-status--success")).toBe(true);
+        expect([...document.querySelectorAll("#episode-compare-footer button")].map((button) => button.textContent?.trim())).toEqual(["Close", "Undo", "Set in Jellyfin…"]);
+    });
+
     it("leaves the footer of another series as it is", async () => {
         openCompare();
 

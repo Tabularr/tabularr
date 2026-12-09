@@ -60,8 +60,8 @@ $orderNow = $preview->showsOrderNow();
                         <td class="data-table__mono data-table__fit" data-so-label="File"><?= ViewEscape::escape($episode->now->code()) ?></td>
                         <?php
                         $holds = $episode->held->name ?? '';
-                        $nowTitle = $episode->now->matched() ? $episode->now->title : 'Not matched';
-                        $thenTitle = $episode->then?->matched() === true ? $episode->then->title : 'Not matched';
+                        $nowTitle = $episode->now->shownName();
+                        $thenTitle = $episode->then?->shownName() ?? 'Not matched';
                         ?>
                         <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
                         <?php if ($orderNow): ?>

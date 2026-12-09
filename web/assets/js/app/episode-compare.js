@@ -7,8 +7,12 @@
  *
  * Set in Plex, Set in Jellyfin, and Set in Emby in the footer open Set Episode Order in Media
  * Servers on their server with the order chosen, as the series' Episode Matching card does, in the
- * layer the list is in, and its Back comes back here on the same order. When a run of the series
- * ends, the footer is drawn again, as the series' card is, so a busy Set shows how it ended.
+ * layer the list is in, and its Back comes back here on the same order. The footer and the marks in
+ * the order's box are drawn again in place when a run of the series ends, as the series' card is,
+ * and when any task ends while something in them waits, because a run this tab did not start raises
+ * only the live update's end, so a busy Set shows how it ended wherever it was started. They are
+ * drawn again too when Set in Tabularr or its Undo moved the series to another order, and what Set
+ * in Tabularr did stays beside its Undo.
  */
 import {registerActions} from "app/actions";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
@@ -287,6 +291,7 @@ export async function redrawFooter(titleIds) {
         return;
     }
     drawn.removeAttribute("hx-swap-oob");
+    keepUndo(current, drawn);
     const focused = current.contains(document.activeElement) ? document.activeElement?.textContent?.trim() ?? "" : "";
     current.replaceWith(drawn);
     if (window.htmx) {
@@ -295,6 +300,47 @@ export async function redrawFooter(titleIds) {
     if (focused !== "") {
         [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === focused)?.focus();
     }
+}
+
+/**
+ * Moves the Undo of a Set in Tabularr, and what that Set said, into a footer drawn again, because
+ * the server draws a footer without them, so the Undo would go away unasked. The Undo takes the
+ * place of the drawn Set in Tabularr, which Tabularr's use of the order disables, and the sentence
+ * stays unless the drawn footer has one of its own, such as why a Set in a server failed.
+ *
+ * @param {HTMLElement} current the footer on the page
+ * @param {HTMLElement} drawn the footer drawn again
+ */
+function keepUndo(current, drawn) {
+    const undo = current.querySelector("[data-row-action='undo-use']");
+    if (!undo) {
+        return;
+    }
+    const setInTabularr = [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Set in Tabularr");
+    if (setInTabularr) {
+        setInTabularr.replaceWith(undo);
+    }
+    const said = current.querySelector("[data-compare-footer-status]");
+    const drawnSaid = drawn.querySelector("[data-compare-footer-status]");
+    if (said && drawnSaid && (drawnSaid.textContent ?? "").trim() === "") {
+        drawnSaid.replaceWith(said);
+    }
+}
+
+/**
+ * Whether an open Compare Episodes waits on a run: a Set in its footer is busy, or an app in its
+ * order's box is being moved to an order, which the app's spinner marks with `data-order-waiting`.
+ *
+ * @returns {string} the series it shows, or "" when it waits on nothing
+ */
+function waitingTitle() {
+    const pick = document.querySelector("#episode-compare-modal #eo-order-pick");
+    if (!(pick instanceof HTMLElement)) {
+        return "";
+    }
+    const busy = document.querySelector("#episode-compare-footer [aria-busy='true']") !== null;
+    const moving = (getComboboxFromElement(pick)?.getOptions() ?? []).some((option) => (option.marksHtml ?? "").includes("data-order-waiting"));
+    return busy || moving ? /\/partials\/title\/(\d+)\//.exec(pick.getAttribute("hx-get") ?? "")?.[1] ?? "" : "";
 }
 
 /**
@@ -331,6 +377,20 @@ function comboConfig(element) {
 }
 
 document.addEventListener(CARDS_EVENT, (event) => {
+    const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    void redrawFooter(titleIds);
+});
+
+// A run this tab did not start raises only the live update's end, which names no series.
+document.addEventListener("task-run-ended", () => {
+    const title = waitingTitle();
+    if (title !== "") {
+        void redrawFooter([title]);
+    }
+});
+
+// Set in Tabularr and its Undo answer with the footer alone, so the marks follow the order's move.
+document.addEventListener("metadataChoicesSaved", (event) => {
     const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
     void redrawFooter(titleIds);
 });

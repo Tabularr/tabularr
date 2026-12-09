@@ -47,6 +47,19 @@ final readonly class ServerEpisode
             || array_any($this->ids, static fn(array $ids, string $scheme): bool => array_intersect($ids, $other->ids[$scheme] ?? []) !== []);
     }
 
+    /**
+     * What a person reads for it: its name, its number where the server or the stored order gives it
+     * no name, and "Not matched" where the server does not know which episode it is.
+     */
+    public function shownName(): string
+    {
+        if (!$this->matched()) {
+            return 'Not matched';
+        }
+
+        return $this->title !== '' ? $this->title : $this->code();
+    }
+
     /** Its number, such as "S02E01". */
     public function code(): string
     {

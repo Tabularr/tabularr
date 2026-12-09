@@ -13,7 +13,7 @@ use App\Core\Utils\CountFormatter;
  * reason. `unlistedFolders` are folders the app could not list, whose external files come
  * from the library index and may be out of date. `truncated` is true when the scope held
  * more than `limit` videos. `openedIds` are the rows of the subtitle files the modal was
- * opened on.
+ * opened on, which it selects, and it previews the first of them.
  */
 final readonly class SubtitleTree
 {
@@ -35,8 +35,8 @@ final readonly class SubtitleTree
     ) {}
 
     /**
-     * The same tree, opened on these rows, as a Review of a selection opens on the first subtitle
-     * of its walk.
+     * The same tree, opened on these rows, as Review opens on every subtitle it named. The first
+     * row is the one the dialog previews.
      *
      * @param list<string> $openedIds
      */

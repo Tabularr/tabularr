@@ -893,7 +893,7 @@ meaning drawn twice.
 | A text file shown read only, such as an NFO file a run wrote | `.compare-text` in `compare.css`, a `<pre>` inside `.compare-scroll` under the `compare-files` header, as `partials/written-file-modal.php` draws it |
 | One choice of a few, such as what to do with a taken name | [Segmented control](#segmented-control) |
 | A paragraph the reader must not skip | `.callout` with its tone |
-| A field with buttons at its end | `control-join` in [Inputs & selects](#inputs--selects) |
+| A field with buttons at its end | `control-join` in [Inputs](#inputs) |
 | A button that adds a row to a list | `btn btn--sm btn--ghost` with the add icon |
 | An action at the end of a row | `btn btn--xs btn--quiet`, with `btn--icon` for a glyph alone |
 | A glyph button with no frame beside a field or a file, such as a remove × | `btn btn--icon btn--sm btn--quiet`, with `btn--active` while what it opens is open |
@@ -1034,7 +1034,7 @@ The spacing tokens are defined in `tokens.css` and adopted across all files: `--
 The canonical paddings are:
 
 - Buttons: `8px 16px` standard, `7px 12px` compact toolbar or ghost, `5px 10px` small or topbar.
-- Inputs and selects: `8px 10px` in a form, `5px 8px` in a compact toolbar.
+- Inputs and comboboxes: `8px 10px` in a form, `5px 8px` in a compact toolbar.
 - Cards: `10–12px` for a control card, `16px` for a modal section.
 - Modal header and footer: `12px 16px` in every dialog, and `16px` around the body.
 - List and menu items: `7px 12px`.
@@ -1105,7 +1105,7 @@ never builds a copy under its own prefix (CO9).
 | Component | Stylesheet | Sizes |
 |---|---|---|
 | [Buttons](#buttons) | `buttons.css` | `btn--xs`, `btn--sm`, default; `btn--icon`, `btn--fold` |
-| [Inputs & selects](#inputs--selects) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
+| [Inputs](#inputs) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
 | [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default; `combobox--fit` |
 | [Date field](#date-field) | `date-field.css` | `combobox--sm`, default |
 | [Modals](#modals-canonical-structure) | `modals.css` | `modal-size--sm`, `--md`, `--lg`, `--standard`, `--builder`, `--wide`, `--elastic`; `modal-header--sm`, `modal-title--sm`; `modal-header--wrap`, `modal-header__main--wrap`, `modal-header--toolbar`, `modal-body--scrollable`, `modal-body--flush-block`, `modal-statusbar--strip`, `modal-form-grid--described`, `--balanced`, `modal-footer--split` |
@@ -1250,7 +1250,7 @@ Rules:
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
 - Specialized controls that keep their own structural class (e.g. `.preset-dropdown__trigger`, `.view-toggle-btn`) must still source colors from `--ctl-*`, not raw tokens.
 
-### Inputs & selects
+### Inputs
 
 Stylesheet `forms.css`. `.control` is the one text field: a text, number, or password input,
 or a textarea. A `.field` draws the same look on the controls inside it
@@ -1267,12 +1267,8 @@ that differs from the saved one is `.control.is-modified`, a 1px border in `--mo
 with the `--modified-bg` tint behind the value.
 No view or script draws a native select, because Tabularr draws its own menus: a list a person
 picks from is the [Combobox](#combobox), and a date or a time is the [Date field](#date-field).
-The select rules forms.css still holds draw the combobox's chevron in a cell as wide as the
-combobox's toggle, 32px or 24px at `control--sm`, and a rule that styles every select of a
-container leaves a `.control` select out with `:not(.control)`, and a state or size of
-`.control` in forms.css sets `background-color`, never the shorthand, because the shorthand would
-clear that chevron.
-`SelectDrawsTheComboboxChevronTest` checks all three.
+So no stylesheet styles a select, which `NoBrowserDrawnMenusTest` checks with the views and the
+scripts.
 A feature places a field under its own class, such as `.br-input` for a width, and never
 restyles it.
 
@@ -1339,8 +1335,8 @@ A labeled-field row is a `<div class="field">`, or an equivalent, wrapping, in o
    control (`display: block; margin-bottom: var(--space-2)`). A Settings page row and a
    dialog form place it by the layouts in
    [Where a field's text goes](#where-a-fields-text-goes).
-2. The control, an `input`, a `select`, or a `textarea` styled per
-   [Inputs & selects](#inputs--selects). Its width is `100%` of the field unless the field is
+2. The control, an `input`, a `textarea`, or a [Combobox](#combobox), styled per
+   [Inputs](#inputs). Its width is `100%` of the field unless the field is
    explicitly sized, as a number field is, and `style="width:NNpx"` is never hard-coded.
 3. An optional `<div class="field-help">` or inline error, with
    `font-size: var(--ctl-help-size)` and `color: var(--ctl-help-color)`, which switches to
@@ -1460,9 +1456,15 @@ text box's ID `<id>-input`, which a `<label for>` names. A combobox with a `name
 through a hidden input of that name, and `form` names a form it stands outside of, as a
 `<select form>` did. One with no name and `changeEvent` fires `change` on its host, so a
 `data-action-change` there answers a pick. An `autofocus` or an `aria-describedby` on the host
-moves to the text box. `combobox--fit` makes it as wide as its value and its chevron, as
-`control--fit` sizes a field, such as Set Episode Order's Media Server, and keeps that width at
-the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
+moves to the text box. The text in a closed combobox stops before the chevron's cell by the
+field's own left padding, so it stands as far from the chevron as from the left edge, and
+`combobox.css` works that gutter out from the cell's width and inset, which a variant changes
+through `--combobox-toggle-width` and `--combobox-toggle-inset`. `combobox--fit` and
+`combobox--flat` are as wide as the longest option, plus the chevron and that gap, as a native
+list is, so no option is cut while the row has room and the box keeps its width while a person
+picks. `combobox.js` measures the options for them, and a box that cannot grow past its row cuts
+a long value before the gap. `combobox--fit` suits a field such as Set Episode Order's Media
+Server, and keeps its width at the start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
 the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A

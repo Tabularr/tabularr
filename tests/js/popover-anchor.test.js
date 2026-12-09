@@ -403,6 +403,31 @@ describe('trackAnchor()', () => {
         stop();
     });
 
+    // A row that grows above the field under an open calendar moves the field with no scroll
+    // and no resize, so nothing but the field's own place says the popover must follow.
+    it('follows its field when the page moves the field without a scroll or a resize', async () => {
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        window.dispatchEvent(new Event('resize'));
+        expect(popover.style.top).toBe('234px');
+
+        stubRect(anchor, {left: 100, top: 260, width: 40, height: 30});
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+
+        expect(popover.style.top).toBe('294px');
+        stop();
+    });
+
+    it('stops reading its field once tracking stops', async () => {
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        window.dispatchEvent(new Event('resize'));
+        stop();
+
+        stubRect(anchor, {left: 100, top: 260, width: 40, height: 30});
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+
+        expect(popover.style.top).toBe('234px');
+    });
+
     it('stops repositioning after teardown', () => {
         const stop = trackAnchor(anchor, popover, {gap: 4});
         window.dispatchEvent(new Event('resize'));

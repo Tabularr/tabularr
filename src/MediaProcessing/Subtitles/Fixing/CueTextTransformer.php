@@ -153,10 +153,10 @@ final class CueTextTransformer
             '/(\]|\))\h+(?=\{)/um'  => '$1'], __LINE__, $config, $reasons, $restyle, 'remove_space_in_ass_tags');
 
         // Brackets, parentheses, or braces around nothing.
-        $text = $this->applyReplacements($line, $text, [
-            '/\[\s*\]/um' => '',
-            '/\(\s*\)/um' => '',
-            '/\{\s*\}/um' => ''], __LINE__, $config, $reasons, log: 'remove_empty_tags');
+        $text = $this->applyRewrites($line, $text, [
+            static fn(string $text): string => self::withoutEmptyPair($text, '[', ']'),
+            static fn(string $text): string => self::withoutEmptyPair($text, '(', ')'),
+            static fn(string $text): string => preg_replace('/\{\s*\}/um', '', $text) ?? $text], __LINE__, $config, $reasons, log: 'remove_empty_tags');
 
         // A tag left alone on the first or the last row, which leaves that row empty.
         $text = $this->applyReplacements($line, $text, [
@@ -176,8 +176,8 @@ final class CueTextTransformer
             '/(^\h+|\h+$)/um' => ''], __LINE__, $config, $reasons, $restyle, 'trim_every_line');
 
         // Replace double musical notes
-        $text = $this->applyReplacements($line, $text, [
-            '/([♫♪♬])(\h*[♫♪♬])+/um' => '$1'], __LINE__, $config, $reasons, $restyle);
+        $text = $this->applyRewrites($line, $text, [
+            self::withSingleNotes(...)], __LINE__, $config, $reasons, $restyle);
 
         // The top-of-screen tag written twice.
         $text = $this->applyReplacements($line, $text, [
@@ -188,9 +188,12 @@ final class CueTextTransformer
         $text = $this->applyReplacements($line, $text, [
             '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L})/um' => ''], __LINE__, $config, $reasons, $restyle);
 
-        // Replace double punctuations
+        // Replace double punctuations. Brackets and parentheses each run on their own, so a pair
+        // the guard keeps, as in (sighs (quietly)), keeps nothing else from being repaired.
         $text = $this->applyReplacements($line, $text, [
-            '/([[\]():;,’~=+\/\\\\])(?:\h*\1)+/mu' => '$1',
+            '/([[\]])(?:\h*\1)+/mu'               => '$1',
+            '/([()])(?:\h*\1)+/mu'                 => '$1',
+            '/([:;,’~=+\/\\\\])(?:\h*\1)+/mu' => '$1',
             '/--(\h*-)+/mu'                        => '--',
             '/\.{3}\.+/m'                          => '...'], __LINE__, $config, $reasons, $restyle);
 
@@ -215,17 +218,11 @@ final class CueTextTransformer
     }
 
     /**
-     * Applies one rule when its option is on, and records its reason when it changed the text.
+     * Applies one rule's patterns when its option is on, as {@see self::applyRewrites()} does.
      *
-     * @param SrtLine $line
-     * @param string $text
      * @param array<string, string> $patterns
-     * @param int $codeLine
-     * @param SubFixerOptions $config
      * @param array<string, true> $reasons
      * @param FixReason $reason Repair Text Errors or Restyle Punctuation and Capitals.
-     * @param string $log
-     * @return string
      */
     private function applyReplacements(
         SrtLine $line,
@@ -237,12 +234,39 @@ final class CueTextTransformer
         FixReason $reason = FixReason::TextNormalized,
         string $log = '',
     ): string {
+        $rewrites = [];
+        foreach ($patterns as $pattern => $replacement) {
+            $rewrites[] = static fn(string $text): string => preg_replace($pattern, $replacement, $text) ?? $text;
+        }
+
+        return $this->applyRewrites($line, $text, $rewrites, $codeLine, $config, $reasons, $reason, $log);
+    }
+
+    /**
+     * Applies one rule when its option is on, and records its reason when it changed the text.
+     * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
+     * parenthesis open that the source closed, or closes one the source left open.
+     *
+     * @param list<\Closure(string): string> $rewrites
+     * @param array<string, true> $reasons
+     * @param FixReason $reason Repair Text Errors or Restyle Punctuation and Capitals.
+     */
+    private function applyRewrites(
+        SrtLine $line,
+        string $text,
+        array $rewrites,
+        int $codeLine,
+        SubFixerOptions $config,
+        array &$reasons,
+        FixReason $reason = FixReason::TextNormalized,
+        string $log = '',
+    ): string {
         if (!self::runs($reason, $config)) {
             return $text;
         }
         $origText = $text;
-        foreach ($patterns as $pattern => $replacement) {
-            $text = preg_replace($pattern, $replacement, $text) ?? $text;
+        foreach ($rewrites as $rewrite) {
+            $text = BracketBalance::keep($text, $rewrite($text));
         }
         if ($text !== $origText) {
             $reasons[$reason->value] = true;
@@ -256,6 +280,70 @@ final class CueTextTransformer
         );
 
         return $text;
+    }
+
+    /**
+     * The text without a bracket pair around nothing, as in Hello [] there. A pair typed just
+     * after an opening bracket that nothing closes, as in [tense music[], is that bracket's
+     * opening bracket typed twice, so the stray opening bracket goes and the closing bracket
+     * stays, and a pair typed just before a closing bracket that nothing opened, as in []tense
+     * music], loses its closing bracket. A pair removed whole between two words leaves one space.
+     */
+    public static function withoutEmptyPair(string $text, string $open, string $close): string
+    {
+        $pattern = '/(\h*)' . preg_quote($open, '/') . '\s*' . preg_quote($close, '/') . '(\h*)/u';
+        if (preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) < 1) {
+            return $text;
+        }
+        $result = '';
+        $from = 0;
+        foreach ($matches as $match) {
+            [$whole, $at] = $match[0];
+            $before = $match[1][0];
+            $after = $match[2][0];
+            $result .= substr($text, $from, $at - $from);
+            $from = $at + strlen($whole);
+            if (BracketBalance::openAtEnd(substr($text, 0, $at), $open, $close) > 0) {
+                $result .= $close . $after;
+            } elseif (BracketBalance::unopenedIn(substr($text, $from), $open, $close) > 0) {
+                $result .= $before . $open;
+            } else {
+                $result .= $before !== '' && $after !== '' ? ' ' : $before . $after;
+            }
+        }
+
+        return $result . substr($text, $from);
+    }
+
+    /**
+     * The text with each run of musical notes on a row written as one note, as in ♪♪ La la. A
+     * run between the closing note of one song and the opening note of the next, which an odd
+     * number of notes stands before and after on its row, stays two notes, as in ♪ First ♪ ♪
+     * Second ♪, so both songs keep a note at each end.
+     */
+    public static function withSingleNotes(string $text): string
+    {
+        $rows = [];
+        foreach (explode("\n", $text) as $row) {
+            if (preg_match_all('/[♫♪♬](?:\h*[♫♪♬])+/u', $row, $runs, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) < 1) {
+                $rows[] = $row;
+                continue;
+            }
+            $result = '';
+            $from = 0;
+            foreach ($runs as $run) {
+                [$notes, $at] = $run[0];
+                $result .= substr($row, $from, $at - $from);
+                $from = $at + strlen($notes);
+                $first = mb_substr($notes, 0, 1);
+                $last = mb_substr($notes, -1);
+                $between = preg_match_all('/[♫♪♬]/u', substr($row, 0, $at)) % 2 === 1 && preg_match_all('/[♫♪♬]/u', substr($row, $from)) % 2 === 1;
+                $result .= $between ? $first . ' ' . $last : $first;
+            }
+            $rows[] = $result . substr($row, $from);
+        }
+
+        return implode("\n", $rows);
     }
 
     /** Whether the option that owns a rule of this reason is on. */

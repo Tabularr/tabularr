@@ -306,6 +306,10 @@ function pinnedSide(popover) {
  * A scroll inside the popover does not move its anchor, so it is ignored. Repinning on it
  * would fight the user's own scrolling of a clamped popover.
  *
+ * A page can also move the anchor with no scroll and no resize, such as a row that grows above
+ * the field under an open calendar, and no event reports a move. So the anchor's place is read
+ * once a frame while the popover is tracked, and the popover follows when the place changed.
+ *
  * @param {HTMLElement} anchor
  * @param {HTMLElement} popover
  * @param {{gap?: number, zIndex?: string, minWidth?: boolean, maxHeight?: number, above?: boolean, below?: boolean, end?: boolean, afterPin?: () => void}} [options]
@@ -341,6 +345,27 @@ export function trackAnchor(anchor, popover, options = {}) {
     const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resized) : null;
     sizeObserver?.observe(popover);
 
+    // One read of the anchor's box a frame costs no layout the frame does not already do, and
+    // a hidden page draws no frames, so the check stops while nobody looks.
+    const placeOf = () => {
+        const box = anchor.getBoundingClientRect();
+        return `${box.left} ${box.top} ${box.width} ${box.height}`;
+    };
+    let place = placeOf();
+    let watch = 0;
+    const follow = () => {
+        watch = requestAnimationFrame(follow);
+        if (!anchor.isConnected || popover.hidden) {
+            return;
+        }
+        const now = placeOf();
+        if (now !== place) {
+            place = now;
+            reposition();
+        }
+    };
+    watch = requestAnimationFrame(follow);
+
     const scrollHost = anchor.closest(".app-layout, .shared-builder-body, .modal-body, [data-scroll-host]");
     window.addEventListener("resize", reposition);
     window.addEventListener("scroll", reposition, {passive: true, capture: true});
@@ -351,6 +376,7 @@ export function trackAnchor(anchor, popover, options = {}) {
 
     return () => {
         sizeObserver?.disconnect();
+        cancelAnimationFrame(watch);
         if (frame !== 0) {
             cancelAnimationFrame(frame);
             frame = 0;
