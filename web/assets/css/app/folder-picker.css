@@ -50,7 +50,7 @@
     pointer-events: none;
 }
 
-/* Breadcrumb */
+/* Breadcrumb, with Run Task's switch between Libraries and Library Paths at its end. */
 
 .folder-picker__breadcrumb {
     display: flex;
@@ -93,6 +93,11 @@
     color: var(--text-muted);
 }
 
+.folder-picker__view-switch {
+    flex: none;
+    margin-left: auto;
+}
+
 /* Rows */
 
 .folder-picker__rows {
@@ -113,6 +118,52 @@
 
 .folder-picker__rows > .folder-picker__row:first-child {
     border-top: none;
+}
+
+/* The header row names the columns and stays at the top while the rows scroll under it. In a
+   picker of several folders its check box checks every row shown. */
+.folder-picker__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 500;
+}
+
+.folder-picker__head + .folder-picker__row {
+    border-top: none;
+}
+
+/* The cells line up with a row's own: the name where the folder icon starts, the library over
+   the library column, and an empty cell over the arrow. */
+.folder-picker__head-cells {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+    width: 100%;
+    min-height: var(--ctl-height);
+    padding: 0 var(--space-6);
+}
+
+[data-folder-picker][data-multi="1"] .folder-picker__head-cells {
+    padding-left: var(--space-5);
+}
+
+.folder-picker__head-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.folder-picker__head-enter {
+    flex-shrink: 0;
+    width: var(--ctl-height-sm);
+    margin-left: var(--space-2);
 }
 
 .folder-picker__row:hover {
@@ -165,24 +216,19 @@
 }
 
 .folder-picker__row.is-selected .folder-picker__row-select > i,
-.folder-picker__row.is-partial .folder-picker__row-select > i {
+.folder-picker__row.is-partial .folder-picker__row-select > i,
+.folder-picker__head.is-selected .folder-picker__row-select > i,
+.folder-picker__head.is-partial .folder-picker__row-select > i {
     background: var(--ctl-active-bg);
     border-color: var(--ctl-active-border);
     color: var(--ctl-active-text);
 }
 
-/* A library whose paths are only partly checked draws a bar in its box, as a browser draws a
-   check box that is neither checked nor clear. */
-.folder-picker__row.is-partial .folder-picker__row-select > i::before {
+/* A library whose paths are only partly checked, and a header row whose rows are, draws a bar in
+   its box, as a browser draws a check box that is neither checked nor clear. */
+.folder-picker__row.is-partial .folder-picker__row-select > i::before,
+.folder-picker__head.is-partial .folder-picker__row-select > i::before {
     content: "\f068";
-}
-
-/* All Library Paths, at the top of the Libraries level, leads back to the list of every
-   library's paths and checks nothing, so its column is an empty space the width of a check box. */
-.folder-picker__row--all-paths .folder-picker__row-select,
-.folder-picker__row--all-paths .folder-picker__row-select:hover {
-    background: transparent;
-    cursor: default;
 }
 
 /* A library with no folder to reach has nothing its box could check. */
@@ -242,9 +288,24 @@
     text-overflow: ellipsis;
 }
 
-/* A muted note after the name, such as the library of a path whose folder name another path
-   shares. It takes at most half the row, so a long library name leaves the folder's own name its
-   room, and its title shows it whole. */
+/* The Library column of Library Paths, and the same width in the header over it. A long library
+   name ends in an ellipsis, and its title shows it whole. */
+.folder-picker__row-library,
+.folder-picker__head-library {
+    flex: 0 0 34%;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.folder-picker__row-library {
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+/* A muted note after the name, such as a library with no folder to reach. It takes at most half
+   the row, so the name keeps its room. */
 .folder-picker__row-meta {
     min-width: 0;
     max-width: 50%;
@@ -320,6 +381,7 @@
     background: transparent;
     color: var(--accent-text);
     font: inherit;
+    font-size: var(--text-caption);
     cursor: pointer;
 }
 
@@ -331,8 +393,3 @@
     display: none;
 }
 
-/* Select All keeps its width beside a long line, which wraps instead. */
-.folder-picker__select-all {
-    flex: none;
-    margin-left: auto;
-}
