@@ -37,7 +37,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists seasons whose episodes have different audio language layouts.',
-    icon         : 'fa-language',
+    icon         : 'fa-comments',
     category     : 'find',
     defaults     : [
         'check_file_use'     => false,

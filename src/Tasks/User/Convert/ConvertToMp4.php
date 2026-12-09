@@ -47,7 +47,7 @@ use App\Tasks\Facts\LiveFileQuery;
     stagesOutput              : true,
     description               : 'Videos in other containers are converted to MP4 without re-encoding their video or audio.',
     changeVerb                : 'converted',
-    icon                      : 'fa-file-video',
+    icon                      : 'fa-mobile-screen',
     category                  : 'convert',
     defaults                  : [
         'include_extensions'                   => ['@video'],

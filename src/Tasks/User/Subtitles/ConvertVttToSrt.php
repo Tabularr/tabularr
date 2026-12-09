@@ -58,7 +58,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     stagesOutput : true,
     description  : 'Embedded VTT subtitle tracks are converted to SRT.',
     changeVerb   : 'converted',
-    icon         : 'fa-file-lines',
+    icon         : 'fa-align-left',
     category     : 'subtitles',
     defaults     : [
         ...TrackTaskOption::DEFAULTS,

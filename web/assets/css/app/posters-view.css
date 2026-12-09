@@ -250,7 +250,9 @@
     content: "\f068";
 }
 
-/* The highest task state of the title's files, drawn as a row's lane chip. */
+/* The highest task state of the title's files, drawn as a row's lane chip, with the same
+   `--lane-<state>-fill` and `--lane-<state>-ink`. It shows the run's task's icon, and the state's
+   own glyph only while the page does not know the task. */
 .title-tile__lane {
     position: absolute;
     right: var(--space-3);
@@ -259,8 +261,6 @@
     width: 22px;
     height: 22px;
     border-radius: var(--radius-pill);
-    background: var(--neutral-bg-emphasis);
-    color: var(--white);
     font-family: "Font Awesome 6 Free", sans-serif;
     font-size: var(--text-caption);
     font-weight: 900;
@@ -268,8 +268,8 @@
 }
 
 .title-tile__lane[data-lane-state="unchanged"] {
-    background: var(--overlay-loading);
-    color: var(--text);
+    background: var(--lane-unchanged-fill);
+    color: var(--lane-unchanged-ink);
 }
 
 .title-tile__lane[data-lane-state="unchanged"]::before {
@@ -277,18 +277,17 @@
 }
 
 .title-tile__lane[data-lane-state="updated"] {
-    background: var(--accent-highlight);
-    color: var(--accent-highlight-content);
+    background: var(--lane-updated-fill);
+    color: var(--lane-updated-ink);
 }
 
 .title-tile__lane[data-lane-state="updated"]::before {
     content: "\f058";
 }
 
-/* Its tint stands on the elevated fill, because a poster is no ground for one. */
 .title-tile__lane[data-lane-state="blocked"] {
-    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated);
-    color: var(--warning-text);
+    background: var(--lane-blocked-fill);
+    color: var(--lane-blocked-ink);
 }
 
 .title-tile__lane[data-lane-state="blocked"]::before {
@@ -296,8 +295,8 @@
 }
 
 .title-tile__lane[data-lane-state="deferred"] {
-    background: var(--warning);
-    color: var(--warning-content);
+    background: var(--lane-deferred-fill);
+    color: var(--lane-deferred-ink);
 }
 
 .title-tile__lane[data-lane-state="deferred"]::before {
@@ -305,7 +304,8 @@
 }
 
 .title-tile__lane[data-lane-state="queued"] {
-    background: var(--queued);
+    background: var(--lane-queued-fill);
+    color: var(--lane-queued-ink);
 }
 
 .title-tile__lane[data-lane-state="queued"]::before {
@@ -313,16 +313,17 @@
 }
 
 .title-tile__lane[data-lane-state="running"] {
-    background: var(--running);
+    background: var(--lane-running-fill);
+    color: var(--lane-running-ink);
 }
 
 .title-tile__lane[data-lane-state="running"]::before {
     content: "\f021";
-    animation: row-lane-spin 1s linear infinite;
 }
 
 .title-tile__lane[data-lane-state="failed"] {
-    background: var(--danger);
+    background: var(--lane-failed-fill);
+    color: var(--lane-failed-ink);
 }
 
 .title-tile__lane[data-lane-state="failed"]::before {
@@ -331,12 +332,6 @@
 
 .title-tile__lane[data-task-icon]::before {
     content: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .title-tile__lane[data-lane-state="running"]::before {
-        animation: none;
-    }
 }
 
 .title-tile__badges {

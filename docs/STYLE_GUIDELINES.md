@@ -909,19 +909,50 @@ meaning drawn twice.
 | A separator between groups of a menu, or the rule under a table's head | `1px solid var(--edge)`, because it separates rows inside one box rather than framing the box |
 | A divider between rows of one list | `1px solid var(--border-muted)`, because the panel's own border frames the set |
 
-### Row status badge palette (canonical)
+### Task status lane
 
-Status badges use solid, darker fills for contrast against rows. This is the one place literal status hexes are acceptable, and migrating them to tokens is preferred where possible:
-| Status | Fill | Text |
-|--------|------|------|
-| `queued` | `#14532d` | `--success-text` |
-| `scanning` | `#16a34a` | `#ffffff` |
-| `completed` / `updated` | `#15803d` | `#ffffff` |
-| `failed` | `#7f1d1d` | `#fca5a5` |
-| `skipped` / `no-op` | neutral/muted | inherit |
-| `blocked` | `--warning-bg` | `--warning-text` |
+A task's state on a file draws as a chip in the media table's status lane, on a Posters view
+card, and on the card a click on the chip opens. Each state has one fill and one ink, the
+`--lane-<state>-fill` and `--lane-<state>-ink` tokens in `tokens.css`, and every place that
+draws a task state reads those two tokens and no other color.
 
-The Font Awesome status icons are `fa-rotate` for scanning, `fa-circle-notch` for queued, `fa-circle-check` for completed and updated, `fa-circle-xmark` for failed, `fa-road-barrier` for blocked, and `fa-minus` for skipped and no-op. Keep that mapping fixed. In a media table row, a finished file's chip shows the run's own task icon in the state's colors instead.
+| State | Fill | Ink |
+|-------|------|-----|
+| `queued` | `--queued` at mid-tone | `--white` |
+| `running` | `--running` at mid-tone | `--white` |
+| `updated` | `--success` at mid-tone | `--white` |
+| `deferred` | `--warning` at mid-tone | `--white` |
+| `failed` | `--danger` | `--white` |
+| `blocked` | a warning tint of the elevated surface | `--warning-text` |
+| `unchanged` | a neutral tint of the elevated surface | `--text` |
+
+- A solid state is a white glyph on a fill of mid-tone lightness, as `failed` always was, and
+  never the neon highlight, because a black glyph on a bright fill is hard on the eyes. A tinted
+  state keeps its tint with ink that passes contrast against it.
+- The glyph and the label text pass 4.5:1 against their fill in the light theme, the dark
+  theme, and a dark system theme. `tests/js/task-status-lane-colors.test.js` measures each
+  state in each theme and finds every stylesheet rule that draws a task state, so a rule with a
+  color of its own fails it.
+- The chip shows the run's own task icon in every state, and the state shows only in the fill
+  and the hover text. A state's own glyph, such as `fa-circle-xmark` for `failed`, is drawn only
+  while the page does not know the run's task. A chip never spins.
+- A click on a chip opens the card of what the task did to that file, and the card's Open the
+  Task Log link opens the log. The hover text says "Select to see what the task did."
+
+### Task icons
+
+Each task's `#[Task] icon:`, and each system task's icon in `TaskRegistry`, follows one rule:
+the icon says what the task does to the file. Tasks of one kind, such as Rename or Subtitles,
+share a family of glyphs and differ inside it, and no two tasks a person could run on the same
+files share one icon, so a chip in the status lane names its task. A Get Latest or a sync task
+that a connection type adds takes the glyph its `ConnectionTypeDescriptor` names.
+
+- An icon is a glyph of the bundled Font Awesome Free solid set, which
+  `font-awesome-solid-catalog.js` lists.
+- The state of a run never changes a task's icon. It shows in the chip's fill and its hover
+  text, as [Task status lane](#task-status-lane) says.
+- `TaskIconRuleTest` fails when two tasks of one kind declare one icon, when two tasks a person
+  can run declare one icon, or when a task declares an icon outside the set.
 
 ### File and track icons
 

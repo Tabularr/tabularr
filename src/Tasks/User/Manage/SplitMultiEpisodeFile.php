@@ -69,7 +69,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     triggerable  : Triggerable::NeedsAJudgment,
     description  : 'Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.',
     changeVerb   : 'split',
-    icon         : 'fa-scissors',
+    icon         : 'fa-arrows-split-up-and-left',
     category     : 'manage',
     defaults     : [
         'skip_processed'              => false,

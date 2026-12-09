@@ -36,7 +36,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.',
-    icon         : 'fa-file-signature',
+    icon         : 'fa-file-circle-plus',
     category     : 'metadata',
     defaults     : [
         'include_extensions'       => ['@video'],

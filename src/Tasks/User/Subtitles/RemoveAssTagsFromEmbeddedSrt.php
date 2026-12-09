@@ -54,7 +54,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable : Triggerable::Yes,
     stagesOutput: true,
     description: 'ASS tags in embedded SRT tracks are translated to SRT formatting or removed. Overlapping positioned cues become one cue.',
-    icon: 'fa-eraser',
+    icon: 'fa-text-slash',
     category: 'subtitles',
     defaults: [...TrackTaskOption::DEFAULTS, 'include_extensions' => ['mkv'], 'skip_processed' => false, 'check_file_use' => true],
     planClass: VideoSubtitlePlan::class,

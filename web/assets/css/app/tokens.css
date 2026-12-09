@@ -419,6 +419,31 @@
     /* The whole bar of a finished run that processed no file, half the unchanged gray. */
     --task-result-none: color-mix(in oklab, var(--task-result-unchanged) 50%, transparent);
 
+    /* The status lane of a media file: the chip in a row's select column, the label that grows
+       out of it, and the chip on a poster all draw one state with these two colors, which
+       task-status-lane-colors.test.js holds every drawing to. A solid state draws a white glyph
+       on a fill of the state's hue at one middle lightness, as the failed chip's red is, so
+       every solid chip is as calm as the others and its glyph and label read at 4.5 to 1 in
+       every theme. The chroma is the most each hue keeps inside sRGB at that lightness, and the
+       red is the theme's own. The neon highlight marks a selection and stays off the lane. A
+       state that asks for no attention, a file left blocked or unchanged, is a tint of its hue
+       over the card, opaque so the chip and its label look the same over any row, with text
+       that reads on it. */
+    --lane-queued-fill: oklch(from var(--queued) 54% c h);
+    --lane-queued-ink: var(--white);
+    --lane-running-fill: oklch(from var(--running) 54% 0.14 h);
+    --lane-running-ink: var(--white);
+    --lane-updated-fill: oklch(from var(--success) 54% 0.09 h);
+    --lane-updated-ink: var(--white);
+    --lane-deferred-fill: oklch(from var(--warning) 54% 0.125 h);
+    --lane-deferred-ink: var(--white);
+    --lane-failed-fill: var(--danger);
+    --lane-failed-ink: var(--white);
+    --lane-blocked-fill: color-mix(in srgb, var(--elevated-bg-mix) 88%, var(--warning) 12%);
+    --lane-blocked-ink: var(--warning-text);
+    --lane-unchanged-fill: color-mix(in srgb, var(--elevated-bg-mix) 75%, var(--neutral) 25%);
+    --lane-unchanged-ink: var(--text);
+
     /* A task row on the Run Task dialog's Recently Used tray. A light ground sets the tray's
        tint apart from its plain rows well enough, so a row keeps the card and its edge, and
        the dark theme gives the rows a share of the tray's tint and an accent edge. */

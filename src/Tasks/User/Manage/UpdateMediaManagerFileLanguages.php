@@ -52,7 +52,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
     description  : 'The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.',
-    icon         : 'fa-language',
+    icon         : 'fa-globe',
     category     : 'connections',
     defaults     : [
         'check_file_use'          => false,

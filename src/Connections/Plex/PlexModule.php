@@ -108,6 +108,8 @@ final class PlexModule implements ConnectionModule
                 scopeCosts: new ConnectionScopeCosts(SettingsRegistry::PLEX_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::PLEX_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::PLEX_SCAN_WALK_FILE_COST_MICROSECONDS),
                 updateTaskKey: '035ebe58',
                 syncTaskKey: 'e2c0a608',
+                updateTaskIcon: 'fa-server',
+                syncTaskIcon: 'fa-video',
                 writesCast: true,
                 keepsEditsByNumber: true,
                 collectionsAreLists: true,

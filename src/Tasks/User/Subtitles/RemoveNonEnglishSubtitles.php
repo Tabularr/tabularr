@@ -49,7 +49,7 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     description  : 'Subtitle tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.',
-    icon         : 'fa-closed-captioning',
+    icon         : 'fa-comment-dots',
     category     : 'subtitles',
     changeVerb   : 'edited',
     defaults     : [

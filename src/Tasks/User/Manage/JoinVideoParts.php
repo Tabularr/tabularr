@@ -83,7 +83,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     triggerable          : Triggerable::NeedsAJudgment,
     description          : 'The parts of one film or episode, such as pt1 and pt2, are joined into one file, with a chapter at the start of each part.',
     changeVerb           : 'joined',
-    icon                 : 'fa-layer-group',
+    icon                 : 'fa-object-group',
     category             : 'manage',
     defaults             : [
         'skip_processed'            => false,

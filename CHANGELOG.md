@@ -39,6 +39,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A click on a task's chip in the media table says what the task did to that file.** The
+  chip in a row's status lane opens a small card beside it, which names the task, says when the run
+  ended, and says in plain words what the run did to that file: its old and new name when the task
+  renamed it, or why the task left it, could not change it, or failed on it. The card's Open the
+  Task Log link opens the run's log, which the click opened before, and the chip's hover text ends
+  with "Select to see what the task did."
 - **UI — Compare Episodes sets the order in every media server that holds the series.** The
   footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
   media server that holds the series, as the series' Episode Matching card offers them. Each button
@@ -382,6 +388,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
+  task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
+  as a failed chip already was, so a renamed file no longer shows a black icon on the bright
+  highlight color. A blocked or unchanged chip keeps a pale fill with text that is easy to read.
+  The same colors draw the chip, the label that grows out of it, and the chip on a Posters view
+  card, in the light and the dark theme, and a working chip no longer spins.
+- **UI — Each task has an icon of its own that says what it does to a file.** No two tasks share
+  an icon any more, so the chip in the media table names the task that ran, and tasks of one kind,
+  such as the rename tasks, use icons from one family. Rename from MediaInfo shows a pen and ruler
+  rather than the tag Add Release Group Tags now shows, and the chip shows the task's icon in every
+  state, waiting, working, and failed included, with the state in its color and its hover text.
+  The new icons show in the media table, the Run Task dialog, the task monitor, and the Task
+  Presets page.
 - **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
   decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
   step of the Auto Scale style. Mbps and Gbps keep their two decimals.

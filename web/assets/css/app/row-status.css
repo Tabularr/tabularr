@@ -3,7 +3,12 @@
    idle row adds no node. A task draws as a filled chip and a fact about the file as a plain
    glyph. app/row-status writes the lane's hover text to the cell's `data-tooltip`. With row
    checkboxes off the lane fills the 32 px column, and with them on it sits right of the
-   checkbox. */
+   checkbox.
+
+   A task state takes its fill and its ink from the `--lane-<state>-fill` and
+   `--lane-<state>-ink` tokens, in the chip and in its label alike, as the Posters view's chip
+   does. Its `content` is the state's glyph, which the canvas grid draws only while it does not
+   know the run's task, because a chip shows its task's icon in every state. */
 .media-row > td.row-lane::after {
     position: absolute;
     top: 50%;
@@ -52,31 +57,31 @@
 /* lane: unchanged */
 .media-row:is([data-row-status="unchanged"], [data-row-status="skipped"], [data-row-status="no-op"]) > td.row-lane::after {
     content: "\f068"; /* fa-minus */
-    background: var(--neutral-bg-emphasis);
-    color: var(--text);
+    background: var(--lane-unchanged-fill);
+    color: var(--lane-unchanged-ink);
 }
 
 /* lane: updated */
 .media-row:is([data-row-status="completed"], [data-row-status="updated"]) > td.row-lane::after {
     content: "\f058"; /* Icon::StatusSuccess */
-    background: var(--accent-highlight);
-    color: var(--accent-highlight-content);
+    background: var(--lane-updated-fill);
+    color: var(--lane-updated-ink);
 }
 
 /* lane: blocked */
 /* The task could not do its work on the file. A deferred file, which the next run reaches, takes
-   the full warning fill, and this one its tint. */
+   the solid warning fill, and this one its tint. */
 .media-row[data-row-status="blocked"] > td.row-lane::after {
     content: "\e562"; /* Icon::StatusBlocked */
-    background: var(--warning-bg);
-    color: var(--warning-text);
+    background: var(--lane-blocked-fill);
+    color: var(--lane-blocked-ink);
 }
 
 /* lane: deferred */
 .media-row[data-row-status="deferred"] > td.row-lane::after {
     content: "\f28b"; /* fa-circle-pause */
-    background: var(--warning);
-    color: var(--warning-content);
+    background: var(--lane-deferred-fill);
+    color: var(--lane-deferred-ink);
 }
 
 /* lane: missing */
@@ -96,23 +101,22 @@
 /* lane: queued */
 .media-row[data-row-status="queued"] > td.row-lane::after {
     content: "\f1ce"; /* Icon::LaneQueued */
-    background: var(--queued);
-    color: var(--white);
+    background: var(--lane-queued-fill);
+    color: var(--lane-queued-ink);
 }
 
 /* lane: running */
 .media-row[data-row-status="scanning"] > td.row-lane::after {
     content: "\f021"; /* fa-rotate */
-    background: var(--running);
-    color: var(--white);
-    animation: row-lane-spin 1s linear infinite;
+    background: var(--lane-running-fill);
+    color: var(--lane-running-ink);
 }
 
 /* lane: failed */
 .media-row[data-row-status="failed"] > td.row-lane::after {
     content: "\f057"; /* Icon::StatusFailed */
-    background: var(--danger);
-    color: var(--white);
+    background: var(--lane-failed-fill);
+    color: var(--lane-failed-ink);
 }
 
 /* The task label grows out of a task chip to the right, over the start of the filename, and
@@ -157,42 +161,41 @@
     opacity: 1;
 }
 
-/* The label takes its chip's colors. */
+/* The label takes its chip's colors. Every fill is opaque, so the label looks the same over
+   the filename as the chip does over the row. */
 .media-row[data-row-status="queued"] > td.row-lane:where([data-lane-label])::before {
-    background: var(--queued);
-    color: var(--white);
+    background: var(--lane-queued-fill);
+    color: var(--lane-queued-ink);
 }
 
 .media-row[data-row-status="scanning"] > td.row-lane:where([data-lane-label])::before {
-    background: var(--running);
-    color: var(--white);
+    background: var(--lane-running-fill);
+    color: var(--lane-running-ink);
 }
 
 .media-row:is([data-row-status="completed"], [data-row-status="updated"]) > td.row-lane:where([data-lane-label])::before {
-    background: var(--accent-highlight);
-    color: var(--accent-highlight-content);
+    background: var(--lane-updated-fill);
+    color: var(--lane-updated-ink);
 }
 
-/* The unchanged tint is translucent, and the label lies over the filename, so the tint sits on
-   the table's background. */
 .media-row:is([data-row-status="unchanged"], [data-row-status="skipped"], [data-row-status="no-op"]) > td.row-lane:where([data-lane-label])::before {
-    background: linear-gradient(var(--neutral-bg-emphasis), var(--neutral-bg-emphasis)), var(--table-bg);
-    color: var(--text);
+    background: var(--lane-unchanged-fill);
+    color: var(--lane-unchanged-ink);
 }
 
 .media-row[data-row-status="blocked"] > td.row-lane:where([data-lane-label])::before {
-    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--table-bg);
-    color: var(--warning-text);
+    background: var(--lane-blocked-fill);
+    color: var(--lane-blocked-ink);
 }
 
 .media-row[data-row-status="deferred"] > td.row-lane:where([data-lane-label])::before {
-    background: var(--warning);
-    color: var(--warning-content);
+    background: var(--lane-deferred-fill);
+    color: var(--lane-deferred-ink);
 }
 
 .media-row[data-row-status="failed"] > td.row-lane:where([data-lane-label])::before {
-    background: var(--danger);
-    color: var(--white);
+    background: var(--lane-failed-fill);
+    color: var(--lane-failed-ink);
 }
 
 /* A row shown for context, or one that stopped matching the filter, recedes so the eye lands
@@ -204,15 +207,6 @@
 
 .media-row:is([data-filter-match="0"], [data-filter-match="stopped"]) > td.row-lane ~ td :where(i, img, svg, .badge) {
     opacity: 0.55;
-}
-
-@keyframes row-lane-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
 }
 
 /* Brief flash highlight when a file.updated event triggers a row refresh. */
