@@ -9,6 +9,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 
 /**
  * Builds the query that answers a style's Only When group for one page of files. The rules
@@ -60,7 +61,7 @@ final class StyleWhenQueryBuilder
         $trackJoin = '';
         $trackColumn = 'NULL';
         if ($track !== null) {
-            $trackJoin = "JOIN {$track['table']} {$track['alias']} ON {$track['alias']}.media_file_id = mf.id";
+            $trackJoin = "JOIN {$track['table']} {$track['alias']} ON {$track['alias']}.media_file_id = mf.id" . MediaColumnReferenceCatalog::trackRowCondition((string) $cellSource, $track['alias']);
             $trackColumn = "{$track['alias']}.stream_kind_order";
         }
         $where = SqlFragment::merge(

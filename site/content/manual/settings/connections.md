@@ -122,7 +122,7 @@ A library path keeps the connection it names, so a connection you add again work
 
 ### What each permission changes
 
-The permissions of a media server, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
+The permissions of a media server, Sonarr, or Radarr, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
 
 | Permission | Connection | What it allows |
 |---|---|---|
@@ -130,6 +130,7 @@ The permissions of a media server, under a heading such as Plex Permissions in i
 | *Allow Setting Episode Orders* | Plex, Jellyfin, or Emby | {task:79e7bc1a} sets which order a series follows, which Jellyfin and Emby call its "Display order". |
 | *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
+| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. |
 
 A task refused for want of one says which permission is off in which connection.
 

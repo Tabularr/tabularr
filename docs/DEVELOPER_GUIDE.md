@@ -453,6 +453,7 @@ enforces.
   | Real-time push | `MercureTopics` and `MercureEvents` |
   | Connections | `ConnectionRegistry`, `ConnectionTypes` for what each type declares, `ConnectionRole` for the role it plays |
   | Media kinds | `MediaKind`, every spelling of one and every per-kind rule that is data ([MEDIA_KINDS.md](MEDIA_KINDS.md)) |
+  | Video resolutions | `App\MediaInfo\VideoResolution`, which turns a width and height into a resolution label in PHP and in SQL, and `MainVideoStream`, which tells the video from a cover image |
   | Version identity | `AppVersion` ([VERSIONING.md](VERSIONING.md)) |
   | Settings | `App\Config\SettingsRegistry` |
 

@@ -107,64 +107,6 @@ class MediaInfoAnalyzer
     }
 
     /**
-     * @return string|null
-     */
-    public function getVideoResolution(MediaInfoRecord $record): ?string
-    {
-        $height = 0;
-        $width = 0;
-
-        foreach ($record->videoTracks as $track) {
-            if ($track->height !== null && $track->height > $height) {
-                $height = $track->height;
-            }
-            if ($track->width !== null && $track->width > $width) {
-                $width = $track->width;
-            }
-        }
-
-        if (!$height || !$width) {
-            return null;
-        }
-
-        if ($height === 2160 || $width === 3840 || $width === 4096) {
-            return '2160p';
-        }
-        if ($height === 1080 || $width === 1920) {
-            return '1080p';
-        }
-        if ($height === 720 || $width === 1280) {
-            return '720p';
-        }
-        if ($height === 576) {
-            return '576p';
-        }
-        if ($height === 480) {
-            return '480p';
-        }
-
-        if ($height >= 2376 && $width >= 4224) {
-            return '';
-        }
-        if ($height >= 1584 && $width >= 2816) {
-            return '2160p';
-        }
-        if ($height >= 778 && $width >= 1404) {
-            return '1080p';
-        }
-        if ($height >= 634 && $width >= 792) {
-            return '720p';
-        }
-        if ($height >= 528 && $width >= 792) {
-            return '576p';
-        }
-        if ($height < 528 && $width < 792) {
-            return '480p';
-        }
-        return null;
-    }
-
-    /**
      * Extract language code from a single MediaInfo track.
      *
      */

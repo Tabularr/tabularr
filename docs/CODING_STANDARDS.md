@@ -91,6 +91,7 @@ These rules hold for every change.
 - [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
+- [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1172,6 +1173,32 @@ Both test suites read `tests/Fixtures/byte-formats.json`, so the two languages c
   `DisplaySizeOwnershipTest` and `tests/js/display-size-ownership.test.js`.
 - A memory figure (`memory_get_usage()`, a memory limit, an ini value) is not a file size and
   keeps its own MB integer.
+
+---
+
+## Video resolutions — `VideoResolution` is the single authority
+
+`App\MediaInfo\VideoResolution` turns a video's width and height into the resolution label a
+person reads, such as 480p, 540p, 1080p, or 4K, and every place that shows one asks it: the
+Resolution column with its filters and styles, track titles, the track editor, the statistics,
+and Rename from MediaInfo. Its rule is total, so every size has a label. It counts a picture's
+lines from both sides, the height or the width a 16:9 frame of that height would have, and takes
+the nearest label, so a cropped 1920x804 is 1080p and a square-pixel DVD encode of 720x540 is
+480p, or 576p when its frame rate says PAL. `label()` is the PHP form and `labelSql()` the SQL
+form, and a test proves the two equal over a grid of sizes.
+
+- The size it reads is the main video stream's, which `App\MediaInfo\MainVideoStream` picks, so
+  a cover image stored as a video track is never read as the video. A query over
+  `mediainfo_video_tracks` that shows a video's values adds
+  `MediaColumnReferenceCatalog::trackRowCondition()` or `MainVideoStream::sqlCondition()`.
+- Nothing else maps a width or a height to a label. Enforced:
+  `ResolutionLabelsComeFromTheAuthorityTest`.
+- Where Tabularr writes a name Sonarr or Radarr reads, the quality token in it follows their own
+  rule, which `App\MediaInfo\ServarrQuality` ports from their source. It translates and never
+  names a resolution Tabularr shows.
+- Reading a resolution word out of a file or release name (`TitleMetadataParser`,
+  `ReleaseFactsParser`) and the player's streaming qualities (`HlsVideoMode`) are other questions
+  and keep their own words.
 
 ---
 

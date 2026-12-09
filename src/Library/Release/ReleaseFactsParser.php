@@ -15,7 +15,14 @@ final class ReleaseFactsParser
      * reading to {@see retiredReadings()}, or Re-read Release Facts keeps the stored value, because
      * it cannot tell it from one a rename carried.
      */
-    public const int VERSION = 6;
+    public const int VERSION = 7;
+
+    /**
+     * A repack or a rerip, with or without one digit after it, such as `REPACK2`, which are the
+     * forms Sonarr's and Radarr's quality parsers read as a repack. A proper is the whole word
+     * alone, as they read it, so `PROPER2` is neither.
+     */
+    private const string REPACK_PATTERN = '/(?:^|[ ._\-\[\(])(?:REPACK|RERIP)\d?(?:$|[ ._\-\]\)])/i';
 
     /**
      * A bare `WEB` is a web-dl to Sonarr when a resolution or a streaming service sits
@@ -109,7 +116,9 @@ final class ReleaseFactsParser
 
     /**
      * `$pictureResolution` stands in for a resolution the name leaves out, and only where the
-     * name gives a source, so a bare `WEB-DL` of a 1080p picture reads `WEBDL-1080p`.
+     * name gives a source, so a bare `WEB-DL` of a 1080p picture reads `WEBDL-1080p`. It is the
+     * resolution {@see \App\MediaInfo\ServarrQuality::resolution()} reads from the picture, because
+     * a quality name is Sonarr's and Radarr's.
      *
      * A music file is named after its track, not its release, so `Merry-Go-Round.mp3` has no
      * release group and `Proper Heartbreak.mp3` is no Proper.
@@ -136,7 +145,7 @@ final class ReleaseFactsParser
             $this->releaseGroup($stem),
             $this->edition($stem),
             preg_match('/(?:^|[ ._\-\[\(])PROPER(?:$|[ ._\-\]\)])/i', $stem) === 1,
-            preg_match('/(?:^|[ ._\-\[\(])REPACK(?:$|[ ._\-\]\)])/i', $stem) === 1,
+            preg_match(self::REPACK_PATTERN, $stem) === 1,
             $this->version($stem),
         );
     }
@@ -149,7 +158,9 @@ final class ReleaseFactsParser
      * a hyphenated group. Versions 1 and 2 read `4K` and `UHD` as a group and gave them no
      * resolution, so a quality name there was the source alone. Versions 1 to 5 read the episode
      * title of Sonarr's default naming, `Show - S02E04 - Return [HDTV-1080p]`, as the group,
-     * because the quality tag after it counted as the source the spaced form needs.
+     * because the quality tag after it counted as the source the spaced form needs. Versions 1 to 6
+     * read a repack only as the bare word, and version 7 also reads a rerip and a numbered one,
+     * which adds readings and retires none.
      *
      * @return array<string, list<string>>
      */
@@ -201,27 +212,6 @@ final class ReleaseFactsParser
         }
 
         return null;
-    }
-
-    /**
-     * The resolution a quality name gives a picture of this size, or null when neither side is
-     * known. Either side reaching a step counts, so a cropped 1920x800 picture is 1080, and each
-     * step sits a little under its standard size, so a 1916x1076 picture is 1080 as well.
-     */
-    public static function pictureResolution(?int $width, ?int $height): ?int
-    {
-        $width ??= 0;
-        $height ??= 0;
-        if ($width <= 0 && $height <= 0) {
-            return null;
-        }
-        foreach ([[3200, 2100, 2160], [1800, 1000, 1080], [1200, 700, 720], [1000, 560, 576]] as [$minWidth, $minHeight, $resolution]) {
-            if ($width >= $minWidth || $height >= $minHeight) {
-                return $resolution;
-            }
-        }
-
-        return 480;
     }
 
     /**

@@ -29,6 +29,12 @@ use App\Core\Models\Result;
  * moment, as the text cutter keeps a cue across a cut in both parts, which needs the time the
  * picture's own control sequence clears it. A picture whose packs cannot be read is taken to be
  * off the screen by then.
+ *
+ * {@see retime()} moves the pictures by a {@see SubtitleSyncChange} instead, in parts, where each
+ * picture of a language is a line. A part's factor changes when each picture shows but not how
+ * long, because that length is the stop command inside the picture's own bytes, which this keeps
+ * as they are. Two pictures cannot overlap on screen, because a DVD player shows one picture of a
+ * language at a time and the next replaces it, so a join needs only its pictures kept in order.
  */
 final class VobSubCutter
 {
@@ -51,12 +57,114 @@ final class VobSubCutter
     public function cut(string $idx, string $sub, int $fromMs, ?int $untilMs): Result
     {
         $lines = preg_split('/(?<=\n)/', $idx) ?: [];
+        $entries = self::entries($lines, $sub);
+        if ($entries->isFailure()) {
+            return $entries;
+        }
+        $entries = $entries->getValue();
+
+        $kept = $this->keptEntries($lines, $entries, $sub, $fromMs, $untilMs);
+        if ($kept === []) {
+            return Result::successWithArray([], 'No picture in the stretch.', LogLevel::Debug);
+        }
+
+        return Result::successWithArray(self::written($lines, $entries, $kept, $sub), 'Cut a VobSub subtitle.', LogLevel::Debug);
+    }
+
+    /**
+     * The index and `.sub` bytes with each picture moved by the part of the change that covers it,
+     * or an empty list when the change keeps no picture. Each language numbers its pictures from 1
+     * in the order of the index, so a change in parts needs an index of one language, and a change
+     * of one part over every picture moves every language alike. A picture moved before the start
+     * shows at zero while it is still on screen then, and is left out when it is not. A change is
+     * refused when a part would show a picture before a picture of an earlier part.
+     *
+     * @return Result<list<string>> The index, then the `.sub` bytes.
+     */
+    public function retime(string $idx, string $sub, SubtitleSyncChange $change): Result
+    {
+        $lines = preg_split('/(?<=\n)/', $idx) ?: [];
+        $entries = self::entries($lines, $sub);
+        if ($entries->isFailure()) {
+            return $entries;
+        }
+        $entries = $entries->getValue();
+        $languages = count(array_unique(array_column($entries, 'language')));
+        if ($languages > 1 && !$change->coversEveryLine()) {
+            return Result::invalidArgumentFailure(sprintf('The index holds pictures in %d languages, and a change in parts numbers the pictures of one.', $languages))
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $moved = $partOf = $lineOf = [];
+        foreach ($entries as $number => $entry) {
+            $part = $change->partIndexOf($entry['picture']);
+            if ($part === null) {
+                continue;
+            }
+            $ms = $change->parts[$part]->timeOf($entry['ms']);
+            if ($ms < 0) {
+                $shownFor = self::shownForMs($sub, $entry['pos']);
+                if ($shownFor === null || $ms + $shownFor <= 0) {
+                    continue;
+                }
+                $ms = 0;
+            }
+            $moved[$number] = ['ms' => $ms, 'pos' => $entry['pos']];
+            $partOf[$number] = $part;
+            $lineOf[$number] = $entry['picture'];
+        }
+        $earliest = [];
+        foreach ($moved as $number => $entry) {
+            $part = $partOf[$number];
+            if (!isset($earliest[$part]) || $entry['ms'] < $earliest[$part][0]) {
+                $earliest[$part] = [$entry['ms'], $lineOf[$number]];
+            }
+        }
+        krsort($earliest);
+        $after = [];
+        $soonest = null;
+        foreach ($earliest as $part => $first) {
+            $after[$part] = $soonest;
+            $soonest = $soonest === null || $first[0] < $soonest[0] ? $first : $soonest;
+        }
+        foreach ($moved as $number => $entry) {
+            $limit = $after[$partOf[$number]];
+            if ($limit !== null && $entry['ms'] >= $limit[0]) {
+                return Result::invalidArgumentFailure(sprintf(
+                    'Picture %d would show before picture %d, so the parts would put the pictures out of order.',
+                    $limit[1],
+                    $lineOf[$number],
+                ))->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        if ($moved === []) {
+            return Result::successWithArray([], 'The change keeps no picture.', LogLevel::Debug);
+        }
+
+        return Result::successWithArray(self::written($lines, $entries, $moved, $sub), 'Retimed a VobSub subtitle.', LogLevel::Debug);
+    }
+
+    /**
+     * The pictures the index names, by line, each with its time with the delays of its language
+     * added in, its place in the `.sub` file, its language's place among the `id:` lines, and its
+     * number among its language's pictures, or a failure for an index that names no picture or a
+     * place past the end of the `.sub` file.
+     *
+     * @param list<string> $lines
+     * @return Result<array<int, array{ms: int, pos: int, language: int, picture: int}>>
+     */
+    private static function entries(array $lines, string $sub): Result
+    {
         $entries = [];
         $delay = 0;
+        $language = 0;
+        $picture = 0;
         foreach ($lines as $number => $line) {
             $text = rtrim($line, "\r\n");
             if (str_starts_with($text, 'id:')) {
                 $delay = 0;
+                $language++;
+                $picture = 0;
             } elseif (preg_match(self::DELAY, $text, $match) === 1) {
                 $delay += ($match[1] === '-' ? -1 : 1) * self::milliseconds($match, 2);
             } elseif (preg_match(self::TIMESTAMP, $text, $match) === 1) {
@@ -64,18 +172,28 @@ final class VobSubCutter
                 if ($position >= strlen($sub)) {
                     return self::refused('The index names a picture past the end of the .sub file.');
                 }
-                $entries[$number] = ['ms' => self::milliseconds($match, 1) + $delay, 'pos' => $position];
+                $entries[$number] = ['ms' => self::milliseconds($match, 1) + $delay, 'pos' => $position, 'language' => $language, 'picture' => ++$picture];
             }
         }
         if ($entries === []) {
             return self::refused('The index names no picture.');
         }
 
-        $kept = $this->keptEntries($lines, $entries, $sub, $fromMs, $untilMs);
-        if ($kept === []) {
-            return Result::successWithArray([], 'No picture in the stretch.', LogLevel::Debug);
-        }
+        return Result::successWithArray($entries);
+    }
 
+    /**
+     * The new index and `.sub` bytes of the kept pictures: every line of the index but the delays
+     * and the pictures left out, each kept picture at its new time and the place its packs now
+     * start, and a `.sub` file of only the kept pictures' packs.
+     *
+     * @param list<string> $lines
+     * @param array<int, array{ms: int, pos: int, language: int, picture: int}> $entries
+     * @param array<int, array{ms: int, pos: int}> $kept
+     * @return list<string>
+     */
+    private static function written(array $lines, array $entries, array $kept, string $sub): array
+    {
         // A picture whose packs cannot be read runs from its place to the next place any picture
         // starts at, which holds all of it when its file keeps each picture's packs together.
         $starts = array_values(array_unique(array_column($entries, 'pos')));
@@ -106,7 +224,7 @@ final class VobSubCutter
             $newIdx .= $line;
         }
 
-        return Result::successWithArray([$newIdx, $newSub], 'Cut a VobSub subtitle.', LogLevel::Debug);
+        return [$newIdx, $newSub];
     }
 
     /**
@@ -115,7 +233,7 @@ final class VobSubCutter
      * still on screen at it, at the part's first moment.
      *
      * @param list<string> $lines
-     * @param array<int, array{ms: int, pos: int}> $entries
+     * @param array<int, array{ms: int, pos: int, language: int, picture: int}> $entries
      * @return array<int, array{ms: int, pos: int}>
      */
     private function keptEntries(array $lines, array $entries, string $sub, int $fromMs, ?int $untilMs): array
@@ -147,7 +265,7 @@ final class VobSubCutter
      * The entry on this line at the part's first moment, when its picture is still on screen at
      * the start, or nothing.
      *
-     * @param array<int, array{ms: int, pos: int}> $entries
+     * @param array<int, array{ms: int, pos: int, language: int, picture: int}> $entries
      * @return array<int, array{ms: int, pos: int}>
      */
     private function stillShown(?int $number, array $entries, string $sub, int $fromMs): array

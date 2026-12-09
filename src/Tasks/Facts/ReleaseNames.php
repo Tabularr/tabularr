@@ -7,6 +7,7 @@ namespace App\Tasks\Facts;
 use App\Config\SettingsRegistry;
 use App\Core\ScriptTaskApi;
 use App\Library\Release\ReleaseFactsParser;
+use App\MediaInfo\ServarrQuality;
 
 /**
  * The release facts a file name carries, such as its release group and resolution.
@@ -46,7 +47,7 @@ final readonly class ReleaseNames
         $facts = $this->parser->parse(
             $fileName,
             $streamingPlatforms,
-            ReleaseFactsParser::pictureResolution($pictureWidth, $pictureHeight),
+            ServarrQuality::resolution($pictureWidth, $pictureHeight),
         );
 
         return [

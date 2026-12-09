@@ -6,6 +6,9 @@ covers:
   - task:fa5b0d84
   - src/Tasks/User/Rename/RenameFromMediaInfo.php
   - src/MediaProcessing/Metadata/Analyzers/MediaInfoAnalyzer.php
+  - src/MediaInfo/VideoResolution.php
+  - src/MediaInfo/ServarrQuality.php
+  - src/MediaManager/RenamedFileQualities.php
 help:
   - task:fa5b0d84
 ---
@@ -32,11 +35,14 @@ The task reads the file's media information and puts the right values into the t
 2. With *Update Video Codec Tag* on, the codec tag of an HEVC file changes. Only HEVC is written, so a file with another codec keeps its tag, and when its name carries the *HEVC Filename Label*, the log shows an error. What an HEVC file's tag becomes depends on *HEVC Filename Label*, which is empty until you set it:
    - With a label set, such as `x265`, a codec tag such as `[x264]` or `[h264]` becomes that label. A name with no codec tag gets one after its bit depth tag, such as `[10bit]`, and none when it has no bit depth tag either.
    - With the label empty, a tag that names another codec, such as `[x264]`, becomes `[HEVC]`, a tag that already names HEVC, such as `[x265]`, stays, and a name without a codec tag gets none.
-3. With *Update Resolution Tag* on, a `480p`, `576p`, `720p`, `1080p`, or `2160p` in the name becomes the video's resolution. The resolution comes from the frame size, so a 1920 by 800 film reads as 1080p.
+3. With *Update Resolution Tag* on, two kinds of tag change:
+   - A resolution on its own, such as `720p`, becomes the video's resolution, the same one the *Resolution* column shows. It comes from the frame size of the main video, never from a cover image, so a 1920 by 800 film reads as 1080p and a DVD encode of 720 by 540 reads as 480p, or as 576p when its frame rate is the 25 frames a second of a PAL source.
+   - A quality, such as `[HDTV-720p]`, becomes the quality Sonarr gives that source at the video's size for a series, and the one Radarr gives for a movie, because Sonarr and Radarr read the quality back from the name. Their thresholds and their quality lists differ from Tabularr's labels, so an HDTV episode of 576 lines becomes `[SDTV]`, and a WEB-DL under 720 lines becomes `[WEBDL-480p]`. A file in a library of another kind keeps its quality.
 4. With *Update Audio Tag* on, an audio tag such as `[AAC 2.0]` or `[DTS-HD MA 5.1]` becomes the codec and channels of the track *Track for Audio Tag* picks. A name with no audio tag does not get one.
 5. For a file in one of the *Language-Tag Folders* and outside every *Folders Without Language Tags* folder, the language tag, such as `[JA+EN]`, becomes the file's audio languages in track order. When the only audio is in the *Language Left Untagged* language, the tag is removed. The language tag is the last tag whose codes are all languages, of two letters or three, so a platform tag such as `[CR]`, `[NF]`, or `[DVD]` stays. A changed tag is replaced where it stands, and a missing one is added right after the audio tag.
-6. When nothing needs to change, the file is left alone with "The name already matches MediaInfo".
-7. It brings a version tag already in the name into the style the version tag settings ask for, shortens the name if *Long Name Handling* says so, and renames the file together with its sidecars, such as `.en.srt` subtitles, its `.nfo`, and its pictures. A sidecar is never a file of its own in a run of this task, so it is never read with MediaInfo, and the task monitor lists it under its video, in a row called *Sidecars* with its new name and its old name on hover. A dry run lists the same row, so it names every sidecar the real run would rename.
+6. When the new name carries a quality and the file's Sonarr or Radarr holds another quality for it, the task gives the file the new quality there after renaming it, so a rename in Sonarr or Radarr does not put the old quality back in the name. It does so only when *Allow Changing File Qualities* is on in that connection's dialog on {page:Settings.Connections}, under its permissions, such as Sonarr Permissions. A dry run lists the quality it would set for each file, and a real run lists the quality it set, or why the file keeps its quality.
+7. When nothing needs to change, the file is left alone with "The name already matches MediaInfo".
+8. It brings a version tag already in the name into the style the version tag settings ask for, shortens the name if *Long Name Handling* says so, and renames the file together with its sidecars, such as `.en.srt` subtitles, its `.nfo`, and its pictures. A sidecar is never a file of its own in a run of this task, so it is never read with MediaInfo, and the task monitor lists it under its video, in a row called *Sidecars* with its new name and its old name on hover. A dry run lists the same row, so it names every sidecar the real run would rename.
 
 ### Undo
 
@@ -46,7 +52,7 @@ The task keeps no list of its renames, so it has no *Undo Rename*. Each file's [
 
 <!-- task:needs fa5b0d84 -->
 
-It needs the media information a scan read, or reads the file itself with MediaInfo when no scan has. It needs no connection.
+It needs the media information a scan read, or reads the file itself with MediaInfo when no scan has. It needs no connection to rename a file. To give a renamed file its new quality in Sonarr or Radarr, it needs that connection with *Allow Changing File Qualities* turned on.
 
 ## Options
 
@@ -68,7 +74,7 @@ Both match whole folder names anywhere in the path, in any letter case, so `ANIM
 
 <!-- task:skips fa5b0d84 -->
 
-A file whose video format or resolution cannot be read is not skipped but fails, with "Could not read the video format" or "Could not read the video resolution".
+A file whose video format cannot be read is not skipped but fails, with "Could not read the video format". Every frame size has a resolution, so a file fails over its resolution only when MediaInfo gives its video no width or height, with "MediaInfo gives the video no width or height, so the resolution is unknown".
 
 ## What overrides it
 

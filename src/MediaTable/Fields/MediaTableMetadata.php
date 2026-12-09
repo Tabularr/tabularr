@@ -7,6 +7,7 @@ namespace App\MediaTable\Fields;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
+use App\MediaInfo\VideoResolution;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MetadataProvider\Details\LinkSite;
 use App\MetadataProvider\Models\FinaleType;
@@ -394,7 +395,7 @@ class MediaTableMetadata
         $nm = static fn(string $l, string $lk): array => ['type' => 'name_map', 'value_type' => 'name_map', 'operators' => $idMapOps, 'label' => $l, 'lookup_type' => $lk];
         // A derived column holding the resolution label from width and height. Its values
         // are static, so it needs no DB query.
-        $rs = static fn(string $l): array => ['type' => 'resolution', 'value_type' => 'static_enum', 'operators' => $enumOps, 'label' => $l, 'static_values' => MediaColumnReferenceCatalog::RESOLUTION_LABELS];
+        $rs = static fn(string $l): array => ['type' => 'resolution', 'value_type' => 'static_enum', 'operators' => $enumOps, 'label' => $l, 'static_values' => VideoResolution::LABELS];
         // A derived presence column, reading "linked" against "missing" or "analyzed"
         // against "missing". FilterConditionBuilder compiles it to an EXISTS or NOT EXISTS
         // over the satellite table, which matches the library-health tooltip's coverage

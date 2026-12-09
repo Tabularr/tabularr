@@ -29,11 +29,20 @@ use PHPUnit\Framework\TestCase;
  */
 final class TrackTitleTransformerTokensTest extends TestCase
 {
-    public function testResolutionAliasesDoNotCaptureAdjacentHeights(): void
+    /**
+     * The resolution token names the label VideoResolution gives, so a height a line or two
+     * from a tier takes that tier, and a height inside the DVD band with no frame rate is 480p.
+     */
+    public function testTheResolutionTokenIsTheAuthoritysLabel(): void
     {
-        foreach ([479, 480, 481, 575, 576, 577, 719, 720, 721, 1079, 1080, 1081, 1439, 1440, 1441] as $height) {
+        $expected = [
+            479 => '480p', 480 => '480p', 481 => '480p', 575 => '480p', 576 => '576p', 577 => '576p',
+            719 => '720p', 720 => '720p', 721 => '720p', 1079 => '1080p', 1080 => '1080p', 1081 => '1080p',
+            1439 => '1440p', 1440 => '1440p', 1441 => '1440p',
+        ];
+        foreach ($expected as $height => $label) {
             $values = (new TrackTitleTransformer())->tokenValues($this->stream(['height' => $height]), []);
-            self::assertSame($height . 'p', $values['resolution']);
+            self::assertSame($label, $values['resolution'], 'height ' . $height);
         }
     }
 
@@ -291,7 +300,7 @@ final class TrackTitleTransformerTokensTest extends TestCase
         yield '1440' => [1440, '1440p'];
         yield '2160' => [2160, '4K'];
         yield '4320' => [4320, '8K'];
-        yield 'unmapped' => [1200, '1200p'];
+        yield 'between two tiers' => [1200, '1080p'];
     }
 
     #[DataProvider('resolutionNames')]

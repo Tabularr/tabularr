@@ -132,13 +132,13 @@ final class TrackEditorPresenterFormattingTest extends TestCase
     // Video
 
     /**
-     * The resolution ladder is keyed on height exactly. A height off the ladder falls back
-     * to `WIDTHxHEIGHT`, or to `HEIGHTp` when the width is unknown. A 1084-line transfer
-     * reads "1920x1084" rather than being rounded into "1080p", which would claim a
-     * standard the file does not meet.
+     * The resolution is the label VideoResolution gives, judged by both sides, so a cropped
+     * frame takes the tier of its width, a frame a line off a tier takes that tier, and a
+     * frame with one side measured is named from that side. Only a frame with no size says
+     * nothing.
      */
     #[DataProvider('resolutions')]
-    public function testTheResolutionLadderIsKeyedOnTheExactHeight(?int $width, ?int $height, string $expected): void
+    public function testTheResolutionIsTheAuthoritysLabel(?int $width, ?int $height, string $expected): void
     {
         $tokens = $this->videoTokens(new MediaInfoVideo(
             streamOrder: 0,
@@ -162,14 +162,16 @@ final class TrackEditorPresenterFormattingTest extends TestCase
             'the 1440 rung'               => [2_560, 1_440, '1440p'],
             '2160 is named 4K'            => [3_840, 2_160, '4K'],
             '4320 is named 8K'            => [7_680, 4_320, '8K'],
-            'one line under a rung'       => [1_920, 1_079, '1920x1079'],
-            'one line over a rung'        => [1_920, 1_081, '1920x1081'],
-            'off the ladder entirely'     => [1_920, 800, '1920x800'],
-            'no width falls back to lines' => [null, 800, '800p'],
-            'a zero width falls back too' => [0, 800, '800p'],
-            'a zero height says nothing'  => [1_920, 0, ''],
-            'a negative height says nothing' => [1_920, -1_080, ''],
-            'an unknown height says nothing' => [1_920, null, ''],
+            'one line under a tier'       => [1_920, 1_079, '1080p'],
+            'one line over a tier'        => [1_920, 1_081, '1080p'],
+            'a cropped widescreen frame'  => [1_920, 800, '1080p'],
+            'no width reads the lines'    => [null, 800, '720p'],
+            'a zero width reads the lines' => [0, 800, '720p'],
+            'a zero height reads the width' => [1_920, 0, '1080p'],
+            'a negative height reads the width' => [1_920, -1_080, '1080p'],
+            'an unknown height reads the width' => [1_920, null, '1080p'],
+            'no size says nothing'        => [null, null, ''],
+            'a zero size says nothing'    => [0, 0, ''],
         ];
     }
 

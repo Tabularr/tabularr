@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
+use App\MediaInfo\StillImageFormat;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Web\Models\MediaTableRow;
 use App\Web\PresetPreview\PresetPreview;
@@ -109,7 +110,13 @@ final class TranslatedTrackValuesTest extends TestCase
             $read = $db->query('SELECT media_file_id, format, ' . ($profiled ? 'format_profile' : 'NULL') . " AS format_profile FROM {$table} ORDER BY media_file_id, COALESCE(stream_order, id), id");
             self::assertNotFalse($read);
             while (($row = $read->fetchArray(SQLITE3_ASSOC)) !== false) {
-                $this->tracks[$kind][RowCast::int($row['media_file_id'] ?? null)][] = [RowCast::string($row['format'] ?? null), RowCast::nullableString($row['format_profile'] ?? null)];
+                $format = RowCast::string($row['format'] ?? null);
+                // The Video section reads the video streams alone, so a cover image track, such as
+                // an MJPEG one, is in no cell, no style, and no filter of it.
+                if ($kind === 'video' && StillImageFormat::isImage($format)) {
+                    continue;
+                }
+                $this->tracks[$kind][RowCast::int($row['media_file_id'] ?? null)][] = [$format, RowCast::nullableString($row['format_profile'] ?? null)];
             }
         }
     }
