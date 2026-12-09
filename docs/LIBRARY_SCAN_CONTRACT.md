@@ -2199,10 +2199,15 @@ each run walked "Movies on Plex" for about 65 seconds 8 or 9 times, until its 10
 while the cursor stayed where the flood began, so every run started there again.
 
 A walk that read every page of a library with no failed page saw each item the library held
-when its first page answered. A filtered walk of Jellyfin or Emby that proved itself read every
-item the server saved since the last walk that covered the library began, and that walk read
-every item saved before it, so it answered every change of the library up to its own start as
-well (`MediaServerLibraryWalk::narrowedThroughItsStart()`). The pipeline notes the folders on this
+when its first page answered. A filtered walk of Jellyfin or Emby that read its whole listing
+read every item the server saved since the last walk that covered the library began, and that walk
+read every item saved before it, so it answered every change of the library up to its own start as
+well (`MediaServerLibraryWalk::narrowedThroughItsStart()`). That holds for a filtered walk that
+proved itself, for one that leaves items the server has not saved yet to the next run, because the
+server lists such an item as changed only once it saves it, after the walk began, and for the check
+of each show that follows a filtered walk whose count differs, because the filtered walk read every
+saved item first, and an episode the server added or removed without saving it is no change the
+server lists. The pipeline notes the folders on this
 machine of a library either walk read through `MediaServerSyncStats::noteWalkedFolders()`, and
 `RecentChangesSync::readAndAct()` keeps them for the rest of the run, each with the newest change
 stamp the read had taken before the walk began. A later part of the same run then reads again
@@ -2212,7 +2217,10 @@ only the titles it names outside those libraries:
   carries no stamp, is answered by the walk and is not read again. It counts among the titles the
   run read. A change with no stamp comes from Jellyfin or Emby, whose cursor moves no further than
   the server's clock at the read's first page, which came before the walk, so a change saved
-  after it is listed again by the next read.
+  after it is listed again by the next read. Such a change is not counted as seen, because nothing
+  tells whether the server saved it before the walk passed the item or after, and Jellyfin keys a
+  change by the item's etag, which a save changes, so the next read lists the same key. Counted as
+  seen, it was passed over by every later read until the server saved the item once more.
 - A title in a walked library with a change stamped in that moment's second or after it is left
   to the next read, because a stamp counts whole seconds, so a change in that second may have
   been saved after the walk began and after the walk passed the item. Its later changes are not taken in, and the
@@ -2224,11 +2232,10 @@ only the titles it names outside those libraries:
 
 So the cursor moves past every change the walk answered, and the next run asks only for what the
 server saved after the walk began. A walk that the run's limit or Stop ended, or that failed a
-page, notes nothing and keeps the cursor, as any part's read of titles does. A filtered walk that
-leaves items the server has not saved yet to the next run notes nothing either, and nor does the
-check of each show that follows a filtered walk whose count differs, because each reads only part
-of what the library holds. Plex's check of each show never runs in this read, because a library
-the changes name is read without its stamps, so Plex walks its sections whole. The run's closing
+page, notes nothing and keeps the cursor, as any part's read of titles does, and so does a read of
+the albums of some artists of a music library. Plex's check of each show never runs in this read,
+because a library the changes name is read without its stamps, so Plex walks its sections whole, a
+TV section included. The run's closing
 sentence counts the titles each walk answered and those left to the next run.
 
 On the lab on 2026-12-08, Jellyfin listed 60 movies of a library of 935 as saved since the cursor,
@@ -4386,7 +4393,11 @@ unplaceable on the previous run, and on the run before that.
 | `RecentChangesSyncTest::testAFloodOfChangesInOneLibraryIsWalkedOnceAndTheCursorMovesPastIt` | nine parts of 1,000 changed titles in one library walk it once, the later parts read only a title in another library, and the cursor moves past the flood |
 | `RecentChangesSyncTest::testAChangeAfterTheWalkBeganIsLeftToTheNextRunWithTheCursorAtTheWalk` | a title changed after the walk began is not read, the cursor stops at the walk's moment, and the next run reads it |
 | `RecentChangesSyncTest::testTheWalksMomentOutlivesARunThatStopsBeforeTheReadFinishes` | a run that stops after the walk keeps its moment, so the run that finishes the read stops the cursor there |
+| `RecentChangesSyncTest::testAChangeWithNoStampThatAWalkAnsweredIsReadByTheNextRun` | a Jellyfin change a walk answered in a later part is not counted as seen, so the next run that lists it again reads it |
 | `MediaServerSyncPipelineTest::testAPassNotesTheFoldersOfOnlyTheLibrariesWhoseWalkAnsweredEveryChange` | a pass notes a library as walked only after a walk that answered every change up to its start with no failed page |
+| `JellyfinFamilySyncServiceTest::testAFilteredWalkThatWaitsForUnsavedItemsNotesItsLibrary` | a filtered walk that leaves items Jellyfin has not saved yet to the next run notes its library |
+| `JellyfinFamilySyncServiceTest::testACheckOfEachShowNotesItsLibrary` | the check of each show after a filtered walk whose count differs notes its library |
+| `JellyfinFamilySyncServiceTest::testACheckOfEachShowWithAShowThatWaitsStillNotesItsLibrary` | …and so does one whose show changed too recently to be read, which keeps the stored count |
 | `ScanEnrichmentRunnerTest::testAPlainScanReadsTheFeedAndItsTitlesJoinTheServersPass` | the titles the feed names join their own connection's pass, even when the scan changed nothing |
 | `ScanEnrichmentRunnerTest::testAServerPassThatFailedAPageKeepsTheFeedsCursor` | a pass that failed a page keeps the feed's cursor |
 | `ScanEnrichmentRunnerTest::testDeepScanAndUpdateAndADryRunReadNoFeed` | Deep Scan & Update and a dry run read no feed |

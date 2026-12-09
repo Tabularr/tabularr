@@ -3161,10 +3161,12 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
-     * A filtered walk that leaves items the server has not saved yet for the next run read only
-     * part of what the library holds, so the pass does not note the library.
+     * A filtered walk that leaves items the server has not saved yet for the next run read every
+     * item the server had saved, and an item it has not saved is in no change the server lists
+     * until it saves it, which is after the walk began, so the pass notes the library as it notes
+     * a proven filtered walk, and a later part of the same run does not read it again.
      */
-    public function testAFilteredWalkThatWaitsForUnsavedItemsDoesNotNoteItsLibrary(): void
+    public function testAFilteredWalkThatWaitsForUnsavedItemsNotesItsLibrary(): void
     {
         $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 1, lastWalkedAt: $this->recentDate());
 
@@ -3175,7 +3177,8 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ]));
 
         self::assertNotContains(null, $bounds, 'The library is not walked in full.');
-        self::assertSame([], $stats->walkedFolders());
+        self::assertSame(1, $this->intScalar('SELECT walked_entry_total FROM mediaserver_libraries WHERE connection_id = 1'), 'The stored count stays for the next run.');
+        self::assertSame(['/media/Movies'], $stats->walkedFolders());
     }
 
     /**
@@ -4322,6 +4325,48 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         $next = [];
         $this->syncConnection($this->service($this->apiWithShows(probedTotal: 2, shows: ['series-a' => ['ep-a1'], 'series-b' => ['ep-b1']], calls: $next, serverTime: 1786019999)), $this->connection(), null, false, false, null, false, sweepsAfterCountCheck: true);
         self::assertNotContains('shows of the library', $next, 'The next run adds up without a check of each show.');
+    }
+
+    /**
+     * The check of each show runs after a filtered walk that read every item the server saved
+     * since the last read, whole, and reads again the shows whose count differs, so it answered
+     * every change the server lists in the library up to its start, and the pass notes the library
+     * as it notes a proven filtered walk. Get Recent Changes from Managers and Servers then reads
+     * the library once in a run however many parts name it.
+     */
+    public function testACheckOfEachShowNotesItsLibrary(): void
+    {
+        $this->seedShow(3, 'series-a', ['ep-a1'], leafCount: 1);
+        $this->seedShow(4, 'series-b', ['ep-b1', 'ep-b2'], leafCount: 2);
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 3, lastWalkedAt: $this->recentDate());
+
+        $calls = [];
+        $api = $this->apiWithShows(probedTotal: 2, shows: ['series-a' => ['ep-a1'], 'series-b' => ['ep-b1']], calls: $calls);
+        $stats = $this->syncConnection($this->service($api), $this->connection(), null, false, false, null, false, sweepsAfterCountCheck: true);
+
+        self::assertContains('shows of the library', $calls, 'probe: the library was checked show by show');
+        self::assertNotContains('full walk', $calls);
+        self::assertSame(['/media/Movies'], $stats->walkedFolders());
+    }
+
+    /**
+     * A show that changed in the last minutes waits for the next run, but the filtered walk before
+     * the check already read every item of it the server saved, and the episodes it adds or loses
+     * are no change the server lists, so the pass still notes the library, and the stored count
+     * stays, so the next run checks the show again.
+     */
+    public function testACheckOfEachShowWithAShowThatWaitsStillNotesItsLibrary(): void
+    {
+        $this->seedShow(3, 'series-a', ['ep-a1', 'ep-a2'], leafCount: 2);
+        $this->seedIncrementalBaseline(watermark: 1786000000, entryTotal: 2, lastWalkedAt: $this->recentDate());
+
+        $calls = [];
+        $api = $this->apiWithShows(probedTotal: 1, shows: ['series-a' => ['ep-a1']], calls: $calls, changedAt: ['series-a' => 1786009999 - 60]);
+        $stats = $this->syncConnection($this->service($api), $this->connection(), null, false, false, null, false, sweepsAfterCountCheck: true);
+
+        self::assertNotContains('Episode under series-a', $calls, 'probe: the show waited');
+        self::assertSame(2, $this->intScalar('SELECT walked_entry_total FROM mediaserver_libraries WHERE connection_id = 1'), 'The stored count stays.');
+        self::assertSame(['/media/Movies'], $stats->walkedFolders());
     }
 
     /**
