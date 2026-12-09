@@ -400,6 +400,26 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * A server whose only wrong files are specials says how many in its cell, and the words after
+     * the count wrap at their space, because the column is narrow and "1 special wrong" kept whole
+     * by non-breaking spaces would break inside a word. The number still never stands apart from
+     * its noun.
+     */
+    public function testAServerThatShowsOnlySpecialsWrongSaysSoInAValueThatWrapsAtItsWords(): void
+    {
+        $lines = [self::line('Aired', 'aired:', [1 => 30], new EpisodeOrderScore(30, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $row = self::row(EpisodeOrderGroup::Fits, [1 => 30], $lines, [
+            new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin', specials: 1),
+        ], usedBy: [$jellyfin]);
+
+        self::assertSame(
+            [[['values' => ["1\u{a0}special wrong"], 'connection' => '', 'type' => '', 'wrong' => false]]],
+            array_values(array_filter(array_column($row->seasonTable()['rows'], 'displayShows'), static fn(array $cells): bool => array_filter($cells) !== [])),
+        );
+    }
+
+    /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: a server whose order has no row in the table, or whose
      * column the table does not draw because its sync stored no orders, keeps its line in the note,
      * with its link to Set Episode Order, because the table has no cell for it.
