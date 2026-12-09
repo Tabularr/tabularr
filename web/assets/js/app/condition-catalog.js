@@ -471,12 +471,19 @@ function namedValues(meta, values) {
 /**
  * The years a year field's rule can count back from this one that a query finds, each with the year
  * it names now beside it, so a person picks the words a filter keeps and sees what they mean today.
- * A field that holds no year offers none.
+ * A query that is itself such words, such as "3 years ago", is offered too, so a count the list
+ * leaves out shows its year as well. A field that holds no year offers none.
  * @param {*} meta @param {string} query @returns {Array<{value:string,label:string,group:string}>}
  */
 function relativeYears(meta, query) {
-    return meta?.year !== true ? [] : RELATIVE_YEARS
-        .filter((value) => value.includes(query))
+    if (meta?.year !== true) {
+        return [];
+    }
+    const typed = query.trim().replace(/\s+/g, " ").toLowerCase();
+    const words = relativeYearOf(typed) !== null && !RELATIVE_YEARS.includes(typed) ? [typed, ...RELATIVE_YEARS] : RELATIVE_YEARS;
+
+    return words
+        .filter((value) => value.includes(typed))
         .map((value) => ({value, label: value, group: String(relativeYearOf(value))}));
 }
 

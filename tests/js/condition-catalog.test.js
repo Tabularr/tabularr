@@ -395,4 +395,13 @@ describe('createMediaSuggest for a year field', () => {
         expect((await suggest({source: 'title', field: 'release_year'}, year, 'ago')).map((item) => item.value)).toEqual(['5 years ago', '10 years ago', '20 years ago']);
         expect(await suggest({source: 'video', field: 'width'}, {type: 'integer', value_type: 'free'}, '')).toEqual([]);
     });
+
+    it('offers a year counted back that a person types in full, with the year it names now', async () => {
+        vi.mocked(requestJson).mockResolvedValue({ok: true, data: {ok: true, data: {values: [], over_limit: false}}});
+
+        expect(await suggest({source: 'title', field: 'release_year'}, year, '3 Years Ago')).toEqual([
+            {value: '3 years ago', label: '3 years ago', group: String(thisYear - 3)},
+        ]);
+        expect((await suggest({source: 'title', field: 'release_year'}, year, '10 years ago')).map((item) => item.value)).toEqual(['10 years ago']);
+    });
 });
