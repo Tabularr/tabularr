@@ -2217,7 +2217,7 @@ only the titles it names outside those libraries:
   carries no stamp, is answered by the walk and is not read again. It counts among the titles the
   run read. A change with no stamp comes from Jellyfin or Emby, whose cursor moves no further than
   the server's clock at the read's first page, which came before the walk, so a change saved
-  after it is listed again by the next read. Jellyfin and Emby key a change by the item's id and
+  after it is listed again by the next read. Jellyfin and Emby key a change by the item's ID and
   etag, which every save of the item changes, so a walk that serves the run asks for each item's
   etag and keeps that key in `MediaServerSyncStats::readKeys()`. A change with no stamp is counted
   as seen when the walk kept its key, because the walk read the item as the change names it, and is

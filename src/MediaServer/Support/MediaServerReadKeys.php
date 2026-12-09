@@ -4,32 +4,35 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Support;
 
+use App\Config\SettingsRegistry;
+
 /**
  * The change keys of the items a media server pass read, which Get Recent Changes from Managers
  * and Servers compares with the changes a later part of its run names.
  *
- * Jellyfin and Emby give a change no stamp, and key it by the item's id and etag, which every save
+ * Jellyfin and Emby give a change no stamp, and key it by the item's ID and etag, which every save
  * of the item changes. A walk that keeps the key of each item it read therefore tells a change it
  * read, whose key it holds, from a save the server made after the walk passed the item, whose key
  * it does not hold, so a later part counts the first as seen and leaves the second to the next run.
  *
- * Each key is kept as a 64-bit hash, so a walk of a large library costs about 40 bytes an item, and
- * at most {@see LIMIT} keys are kept, about 20 MB. A key past the limit is not kept, which leaves
- * its change to the next run as if no walk had read it. Two keys share a hash with a chance of
+ * Each key is kept as a 64-bit hash, so a walk of a large library costs about 40 bytes an item,
+ * and at most {@see SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT} keys are kept, about 20 MB. A
+ * key past the limit is not kept, which leaves its change to the next run as if no walk had read
+ * it. Two keys share a hash with a chance of
  * about one in 2^64 for each pair, far below anything a library reaches.
  */
 final class MediaServerReadKeys
 {
-    /** The most keys one run keeps. */
-    public const int LIMIT = 500_000;
-
     /** @var array<int, true> */
     private array $hashes = [];
 
-    /** Keeps `$key`, unless {@see LIMIT} keys are kept already or the key is empty. */
+    /**
+     * Keeps `$key`, unless {@see SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT} keys are kept
+     * already or the key is empty.
+     */
     public function note(string $key): void
     {
-        if ($key === '' || count($this->hashes) >= self::LIMIT) {
+        if ($key === '' || count($this->hashes) >= SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT) {
             return;
         }
         $this->hashes[self::hash($key)] = true;
@@ -41,11 +44,11 @@ final class MediaServerReadKeys
         return $key !== '' && isset($this->hashes[self::hash($key)]);
     }
 
-    /** Adds the keys `$other` holds, up to {@see LIMIT}. */
+    /** Adds the keys `$other` holds, up to {@see SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT}. */
     public function absorb(self $other): void
     {
         foreach ($other->hashes as $hash => $kept) {
-            if (count($this->hashes) >= self::LIMIT) {
+            if (count($this->hashes) >= SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT) {
                 return;
             }
             $this->hashes[$hash] = $kept;

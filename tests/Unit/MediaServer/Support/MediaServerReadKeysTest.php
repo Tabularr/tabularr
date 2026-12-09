@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Support;
 
+use App\Config\SettingsRegistry;
 use App\MediaServer\Support\MediaServerReadKeys;
 use App\MediaServer\Support\MediaServerSyncStats;
 use PHPUnit\Framework\TestCase;
@@ -50,12 +51,12 @@ final class MediaServerReadKeysTest extends TestCase
     public function testNoKeyIsKeptPastTheLimit(): void
     {
         $keys = new MediaServerReadKeys();
-        for ($i = 0; $i < MediaServerReadKeys::LIMIT; $i++) {
+        for ($i = 0; $i < SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT; $i++) {
             $keys->note('item-' . $i . ':etag');
         }
         $keys->note('one-more:etag');
 
-        self::assertSame(MediaServerReadKeys::LIMIT, $keys->count());
+        self::assertSame(SettingsRegistry::MEDIASERVER_READ_KEYS_LIMIT, $keys->count());
         self::assertFalse($keys->holds('one-more:etag'), 'A key past the limit is left to the next run.');
     }
 
