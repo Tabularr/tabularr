@@ -74,9 +74,11 @@ class JellyfinFamilyApiClient
      * Only fields the listing returns are requested. `ChildCount` and `RecursiveItemCount`
      * are included because both servers return them on the ordinary listing when a
      * full-access `UserId` is supplied, measured 2026-08-08. `DateLastSaved` is absent on
-     * both servers.
+     * both servers. `Etag` changes with every save of the item, and a walk that serves Get Recent
+     * Changes from Managers and Servers keeps it with the item's id, the key the change feed gives
+     * the item's change, see {@see \App\MediaServer\Support\MediaServerReadKeys}.
      */
-    private const string VIDEO_FIELDS = 'Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
+    private const string VIDEO_FIELDS = 'Etag,Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
 
     /**
      * `Fields` for a video listing that may hold a series, which adds the series' `DisplayOrder`.
@@ -95,13 +97,13 @@ class JellyfinFamilyApiClient
 
     /**
      * The music set without `ChildCount` and `RecursiveItemCount`, for a page whose counts the
-     * caller takes from elsewhere.
+     * caller takes from elsewhere. It asks for `Etag` for the reason {@see VIDEO_FIELDS} gives.
      *
      * Emby 4.9.5 counts each album's children per item when a user context asks for them.
      * Measured 2026-11-14 on a 500-album page, warm: 30.7 s with both counts and 0.58 s
      * without, against 0.97 s for Jellyfin 12.4 with them.
      */
-    private const string MUSIC_FIELDS_WITHOUT_COUNTS = 'Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey';
+    private const string MUSIC_FIELDS_WITHOUT_COUNTS = 'Etag,Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey';
 
     public function __construct(
         private readonly LoggerInterface $logger,

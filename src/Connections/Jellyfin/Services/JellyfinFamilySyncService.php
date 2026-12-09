@@ -338,7 +338,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
     public function optionsFor(MediaServerSyncRequest $request): JellyfinFamilySyncOptions
     {
-        return new JellyfinFamilySyncOptions($request->fullWalk, $request->sweepsAfterCountCheck);
+        return new JellyfinFamilySyncOptions($request->fullWalk, $request->sweepsAfterCountCheck, $request->keepsReadKeys);
     }
 
     /** Records the server id the server answers with, through {@see JellyfinFamilyIdentityRefresher}. */
@@ -348,12 +348,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     }
 
     /**
-     * Resolves the user context that makes child counts visible.
+     * Resolves the user context that makes child counts visible, and has the pass keep the change
+     * key of each item it reads when the options ask for them.
      *
      * @param JellyfinFamilySyncOptions $options
      */
     public function openWalk(MediaServerSyncRun $run, object $options): JellyfinFamilyWalkSession
     {
+        if ($options->keepsReadKeys) {
+            $run->stats->keepReadKeys();
+        }
         return new JellyfinFamilyWalkSession($options->fullWalk, $this->resolveAdministratorUserId($run), $options->sweepsAfterCountCheck);
     }
 
@@ -949,11 +953,34 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 null,
                 self::listingUser($run, $itemTypes, $ctx->userId),
             ),
-            $onItem,
+            static function (array $item) use ($onItem, $run): void {
+                self::noteReadKey($run, $item);
+                $onItem($item);
+            },
             $batchPageWrites,
             static fn(array $item): ?string => JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null),
             sprintf("%s's list of %s of the series with the ID %s", $run->serverName(), MediaServerWalkProgress::jellyfinUnit($itemTypes), $parentId),
         );
+    }
+
+    /**
+     * Keeps the change key of a movie, episode, or track the pass read, which the stats keep only
+     * when the pass serves Get Recent Changes from Managers and Servers, see
+     * {@see \App\MediaServer\Support\MediaServerReadKeys}. A series, season, or album is in no
+     * change the feed lists, and an item with no etag matches no change.
+     *
+     * @param array<array-key, mixed> $item
+     */
+    private static function noteReadKey(MediaServerSyncRun $run, array $item): void
+    {
+        if (!in_array(Cast::toString($item['Type'] ?? ''), ['Movie', 'Episode', 'Audio'], true)) {
+            return;
+        }
+        $id = Cast::toString($item['Id'] ?? '');
+        $etag = Cast::toString($item['Etag'] ?? '');
+        if ($id !== '' && $etag !== '') {
+            $run->stats->noteReadKey(JellyfinFamilyChangeFeed::changeKey($id, $etag));
+        }
     }
 
     /**
@@ -2801,8 +2828,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             // Tallied before processing, so an item the matched-only rule drops still
             // counts. The reconciliation is about what the server holds rather than what the
             // app chose to decorate.
-            static function (array $item) use ($onItem, $tally): void {
+            static function (array $item) use ($onItem, $tally, $run): void {
                 $tally?->record($item);
+                self::noteReadKey($run, $item);
                 $onItem($item);
             },
             $batchPageWrites,
