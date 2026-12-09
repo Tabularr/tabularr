@@ -9,6 +9,8 @@ use App\Core\Utils\TitleCase;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerColumnGroups;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
@@ -46,6 +48,24 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         'codec' => ['codec', 'format'],
         'bitrate' => ['bit_rate', 'bit rate'],
         'channel' => ['channel'],
+    ];
+
+    /**
+     * The media server columns a server never fills: neither Jellyfin nor Emby says whether a file can
+     * be read, and Emby leaves out whether a file exists and whether it has preview thumbnails, as
+     * MEDIA_SERVERS.md says.
+     */
+    private const array NEVER_FILLED = ['jellyfin_file.file_accessible', 'emby_file.file_accessible', 'emby_file.file_exists', 'emby_file.has_preview_thumbnails'];
+
+    /**
+     * The yes or no fields whose answer is neither good nor bad: whether TheTVDB files an episode as a
+     * movie, whether TMDB files a title as a video, whether a show is in production, whether a provider
+     * was read with the person's own key, whether a track is explicit, and whether a title has a trailer.
+     */
+    private const array NO_GOOD_ANSWER = [
+        'thetvdb_entry.is_movie', 'themoviedb_title.video', 'themoviedb_title.in_production', 'thetvdb_title.own_key',
+        'themoviedb_title.own_key', 'mediamanager_entry.explicit', 'plex_title.has_trailer', 'jellyfin_title.has_trailer',
+        'emby_title.has_trailer',
     ];
 
     /** The left and right padding of a header cell, `--space-5` on each side in table.css. */
@@ -190,6 +210,158 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     }
 
     /**
+     * A template that shows a column of one media server shows the same column of every other media
+     * server beside it, because a library served by Jellyfin or Emby has the same questions as one
+     * served by Plex. A template named for one server is about that server alone, and a column a server
+     * never fills, which {@see NEVER_FILLED} names, would stay empty, so it is left out.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('columnTemplates')]
+    public function testAMediaServerColumnStandsBesideTheSameColumnOfEveryMediaServer(string $file, array $template): void
+    {
+        $name = Cast::toString($template['name'] ?? '');
+        $keys = array_map(static fn(array $column): string => Cast::toString($column['key'] ?? ''), self::columns($template));
+        foreach (MediaServerService::cases() as $service) {
+            if (str_contains($name, $service->label())) {
+                $this->expectNotToPerformAssertions();
+
+                return;
+            }
+        }
+        foreach ($keys as $key) {
+            if (preg_match('/^([a-z]+)_([a-z]+)\.(.+)$/', $key, $match) !== 1 || !in_array($match[2], MediaServerColumnGroups::grains(), true)
+                || MediaServerService::tryFrom($match[1]) === null || !in_array($match[3], MediaServerColumnGroups::columnsFor($match[2]), true)) {
+                continue;
+            }
+            foreach (MediaServerService::cases() as $service) {
+                $sibling = MediaServerColumnGroups::groupKey($service, $match[2]) . '.' . $match[3];
+                if (!in_array($sibling, self::NEVER_FILLED, true)) {
+                    self::assertContains($sibling, $keys, $file . ': ' . $key . ' stands without ' . $sibling . ', so a library ' . $service->label() . ' serves is left out.');
+                }
+            }
+        }
+        self::assertNotSame([], $keys, $file . ': has no columns.');
+    }
+
+    /**
+     * A header writes Rotten Tomatoes in full, because a person who does not know the site cannot read
+     * RT, and CODING_STANDARDS "Prose — text the user reads" never cuts a word to make a text shorter.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('columnTemplates')]
+    public function testNoHeaderWritesRottenTomatoesAsRt(string $file, array $template): void
+    {
+        foreach (self::columns($template) as $column) {
+            self::assertDoesNotMatchRegularExpression('/\bRT\b/', Cast::toString($column['label'] ?? ''), $file . ': a header writes Rotten Tomatoes in full.');
+        }
+    }
+
+    /**
+     * A filter that compares a date with a time a number of days before now is named for that number of
+     * days, such as Added in the Last 30 Days, because a name such as This Month reads as the calendar
+     * month, which the rule does not find.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('ruleTemplates')]
+    public function testAFilterOfTheLastDaysIsNamedForItsDays(string $file, array $template): void
+    {
+        $name = Cast::toString($template['name'] ?? '');
+        self::assertDoesNotMatchRegularExpression('/\bThis (Month|Week|Year)\b/', $name, $file . ': a name says how far back the filter reaches.');
+        foreach (Cast::toList(Cast::toStringKeyedArray($template['config'] ?? [])['rules'] ?? []) as $rule) {
+            $rule = Cast::toStringKeyedArray($rule);
+            foreach (Cast::toList($rule['values'] ?? []) as $value) {
+                if (preg_match('/^(\d+) days ago$/', Cast::toString($value), $match) === 1 && in_array($rule['operator'] ?? '', ['gt', 'gte'], true)) {
+                    self::assertStringContainsString('in the Last ' . $match[1] . ' Days', $name, $file . ': the filter finds the last ' . $match[1] . ' days.');
+                }
+            }
+        }
+    }
+
+    /**
+     * A yes or no field with no good or bad answer, such as whether a title is in production or has a
+     * trailer, takes a mark of neither the good green nor the problem red, because a color says that a
+     * person has something to fix.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('ruleTemplates')]
+    public function testAYesOrNoFieldWithNoGoodAnswerTakesNoGoodOrBadColor(string $file, array $template): void
+    {
+        $this->addToAssertionCount(1);
+        foreach (Cast::toList(Cast::toStringKeyedArray($template['config'] ?? [])['styles'] ?? []) as $style) {
+            $style = Cast::toStringKeyedArray($style);
+            $decoration = Cast::toStringKeyedArray($style['decoration'] ?? []);
+            foreach (Cast::toList($style['columns'] ?? []) as $column) {
+                $column = Cast::toStringKeyedArray($column);
+                $key = Cast::toString($column['source'] ?? '') . '.' . Cast::toString($column['field'] ?? '');
+                if (!in_array($key, self::NO_GOOD_ANSWER, true)) {
+                    continue;
+                }
+                foreach (['iconColor', 'textColor', 'borderColor'] as $part) {
+                    self::assertNotContains(Cast::toString($decoration[$part] ?? ''), ['style-green', 'style-red'], $file . ': ' . Cast::toString($style['id'] ?? '') . ' colors ' . $key . ' as good or bad.');
+                }
+            }
+        }
+    }
+
+    /**
+     * The filter names that 466-TEMPLATE-AUDIT found to promise more or other than their rules find,
+     * each with what it is called now.
+     */
+    public function testTheRenamedFiltersSayWhatTheyFind(): void
+    {
+        $truncated = self::template('filter', 'truncated-files');
+        self::assertSame('Truncated Files', $truncated['name']);
+        self::assertStringNotContainsStringIgnoringCase('damage', Cast::toString($truncated['description']), 'The filter finds a truncated file, and no other damage.');
+        self::assertSame('Added in the Last 30 Days', self::template('filter', 'added-this-month')['name']);
+        self::assertSame('Changed in the Last 7 Days', self::template('filter', 'changed-this-week')['name']);
+    }
+
+    /**
+     * Older Video Codecs counts the codecs that AVC, HEVC, VP9, and AV1 replaced, and its description
+     * names each one it counts. VP9 came out with HEVC, and AV1 after it, so neither is older.
+     */
+    public function testOlderVideoCodecsLeavesOutTheCodecsOfToday(): void
+    {
+        $template = self::template('filter', 'older-video-codecs');
+        $rule = Cast::toStringKeyedArray(Cast::toList(Cast::toStringKeyedArray($template['config'])['rules'] ?? [])[0] ?? []);
+        $codecs = array_map(Cast::toString(...), Cast::toList($rule['values'] ?? []));
+        self::assertNotSame([], $codecs);
+        foreach (['AVC', 'HEVC', 'VP9', 'AV1'] as $newer) {
+            self::assertNotContains($newer, $codecs);
+        }
+        foreach ($codecs as $codec) {
+            self::assertStringContainsString($codec, Cast::toString($template['description']), 'The description names every codec the filter counts.');
+        }
+    }
+
+    /** Media Tracks heads its container column Container, so it does not read Format beside V:Format. */
+    public function testMediaTracksHeadsItsContainerColumnContainer(): void
+    {
+        $labels = array_column(self::columns(self::template('column', 'media-tracks')), 'label', 'key');
+        self::assertSame('Container', $labels['general.format'] ?? null);
+        self::assertSame('V:Format', $labels['video.format'] ?? null);
+    }
+
+    /**
+     * Released in the Last 5 Years compares a movie's year with the year five years before this one,
+     * so it finds the same span of years whenever it runs.
+     */
+    public function testReleasedInTheLastFiveYearsMovesWithTheYear(): void
+    {
+        $template = self::template('filter', 'recent-movies');
+        self::assertSame('Released in the Last 5 Years', $template['name']);
+        $rules = array_map(Cast::toStringKeyedArray(...), Cast::toList(Cast::toStringKeyedArray($template['config'])['rules'] ?? []));
+        $year = array_values(array_filter($rules, static fn(array $rule): bool => ($rule['field'] ?? '') === 'release_year'));
+        self::assertCount(1, $year);
+        self::assertSame('gte', $year[0]['operator'] ?? null);
+        self::assertSame(['5 years ago'], $year[0]['values'] ?? null);
+    }
+
+    /**
      * Every rule of a filter, and every column, condition, and Only When rule of a style, names a field
      * of the filter catalog that the builders offer, and so does the other side of a comparison.
      *
@@ -270,6 +442,12 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     private static function columns(array $template): array
     {
         return array_map(Cast::toStringKeyedArray(...), Cast::toList($template['config'] ?? []));
+    }
+
+    /** @return array<string, mixed> The shipped template of a type and an ID. */
+    private static function template(string $type, string $id): array
+    {
+        return Cast::toStringKeyedArray(json_decode((string) file_get_contents(self::DIR . $type . '/' . $id . '.json'), true, 512, JSON_THROW_ON_ERROR));
     }
 
     /** @return array<string, array{0: string, 1: array<string, mixed>}> */

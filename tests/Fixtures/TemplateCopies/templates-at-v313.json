@@ -1,0 +1,5133 @@
+{
+  "column/library-links": {
+    "name": "Library Links",
+    "description": "Shows each title's media manager status, monitoring, and quality profile beside its Plex title and file health.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.status",
+        "label": "Media Manager Status",
+        "width": "170px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.monitored",
+        "label": "Title Monitored",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.quality_profile",
+        "label": "Quality Profile",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_entry.monitored",
+        "label": "Episode Monitored",
+        "width": "150px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.quality_cutoff_not_met",
+        "label": "Below Cutoff",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.library_title",
+        "label": "Plex Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_exists",
+        "label": "Plex File Exists",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_accessible",
+        "label": "Plex Accessible",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.has_preview_thumbnails",
+        "label": "Plex Thumbnails",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Container",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/media-tracks": {
+    "name": "Media Tracks",
+    "description": "Shows each file's episode, release group, quality, size, and folder beside its video, audio, and subtitle tracks, one column for each fact a track check looks at.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.volume_plus_entry",
+        "label": "SE",
+        "width": "auto",
+        "format": "x_plain",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.release_group",
+        "label": "Group",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.quality_name",
+        "label": "Quality",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_type",
+        "label": "Type",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_mtime",
+        "label": "Modified",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.folder_name",
+        "label": "Parent",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.track_id",
+        "shows_for": "video",
+        "label": "V:ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "V:Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.codec_id",
+        "shows_for": "video",
+        "label": "Codec",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "auto",
+        "format": "dimensions",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Bitrate",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.audio_count",
+        "label": "#",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.codec_id",
+        "label": "Codec",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channels",
+        "label": "Channels",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.text_count",
+        "label": "#",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.codec_id",
+        "label": "Codec",
+        "width": "auto",
+        "format": "last_word",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/metadata-compare": {
+    "name": "Metadata Compare",
+    "description": "Shows the title, year, and original language that the media manager, TMDB, TheTVDB, and Plex each hold, side by side.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.title",
+        "label": "Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.title",
+        "label": "Media Manager Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.year",
+        "label": "Media Manager Year",
+        "width": "160px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.title",
+        "label": "TMDB Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.year",
+        "label": "TMDB Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.title",
+        "label": "TVDB Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.year",
+        "label": "TVDB Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.year",
+        "label": "Plex Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.original_language",
+        "label": "Media Manager Language",
+        "width": "190px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.original_language",
+        "label": "TMDB Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.original_language",
+        "label": "TVDB Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/people-and-ratings": {
+    "name": "People and Ratings",
+    "description": "Shows genres, people, studios, and ratings alongside title information.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.certification",
+        "label": "Certification",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.genres",
+        "label": "Genres",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.studio",
+        "label": "Studio",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_imdb",
+        "label": "IMDb",
+        "width": "100px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_tmdb",
+        "label": "TMDB",
+        "width": "100px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_critic",
+        "label": "RT Critic",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_audience",
+        "label": "RT Audience",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_metacritic",
+        "label": "Metacritic",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.director",
+        "label": "Director",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.actor",
+        "label": "Cast",
+        "width": "240px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.writer",
+        "label": "Writer",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.genre_count",
+        "label": "Genre Count",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/release-dates-compare": {
+    "name": "Release Dates Compare",
+    "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, and Plex hold them.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_date",
+        "label": "Release Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.release_date",
+        "label": "Media Manager Release",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.home_release_date",
+        "label": "Home Release",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.release_date",
+        "label": "TMDB Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.release_date",
+        "label": "TVDB Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.originally_available_at",
+        "label": "Plex Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.release_date",
+        "label": "Episode Air Date",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_entry.release_date",
+        "label": "Media Manager Air Date",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_entry.air_date",
+        "label": "TMDB Air Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_entry.air_date",
+        "label": "TVDB Air Date",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.originally_available_at",
+        "label": "Plex Air Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/video-tracks": {
+    "name": "Video Tracks",
+    "description": "Shows each file's video track, its format and codec, the container, the resolution, the bitrate, and the duration, for a screen too narrow for Media Tracks.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.track_id",
+        "shows_for": "video",
+        "label": "V:ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "V:Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.codec_id",
+        "shows_for": "video",
+        "label": "Codec",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "auto",
+        "format": "dimensions",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Bitrate",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "filter/added-this-month": {
+    "name": "Added This Month",
+    "description": "Finds files added to the library within the last 30 days.",
+    "config": {
+      "rules": [
+        {
+          "source": "file",
+          "field": "created_at",
+          "operator": "gte",
+          "values": [
+            "30 days ago"
+          ]
+        }
+      ],
+      "additional_files": ""
+    }
+  },
+  "filter/changed-this-week": {
+    "name": "Changed This Week",
+    "description": "Finds files modified within the last seven days.",
+    "config": {
+      "rules": [
+        {
+          "source": "file",
+          "field": "file_mtime",
+          "operator": "gte",
+          "values": [
+            "7 days ago"
+          ]
+        }
+      ],
+      "additional_files": ""
+    }
+  },
+  "filter/older-video-codecs": {
+    "name": "Older Video Codecs",
+    "description": "Finds MPEG-4 Visual, MPEG Video, VC-1, or VP9 video.",
+    "config": {
+      "rules": [
+        {
+          "source": "video",
+          "field": "format",
+          "operator": "eq",
+          "values": [
+            "MPEG-4 Visual",
+            "MPEG Video",
+            "VC-1",
+            "VP9"
+          ]
+        }
+      ],
+      "additional_files": ""
+    }
+  },
+  "filter/recent-movies": {
+    "name": "Recent Movies",
+    "description": "Finds movies released in 2020 or later.",
+    "config": {
+      "rules": [
+        {
+          "source": "title",
+          "field": "kind",
+          "operator": "eq",
+          "values": [
+            "movie"
+          ]
+        },
+        {
+          "source": "title",
+          "field": "release_year",
+          "operator": "gte",
+          "values": [
+            "2020"
+          ]
+        }
+      ],
+      "additional_files": ""
+    }
+  },
+  "filter/truncated-files": {
+    "name": "Truncated / Damaged Files",
+    "description": "Finds files with an IsTruncated marker in MediaInfo metadata.",
+    "config": {
+      "rules": [
+        {
+          "source": "general",
+          "field": "extra",
+          "operator": "contains",
+          "values": [
+            "\"IsTruncated\""
+          ]
+        }
+      ],
+      "additional_files": ""
+    }
+  },
+  "style/yes-and-no-dots": {
+    "name": "Yes and No Dots",
+    "description": "Replaces every yes and no value except the default and forced flags of audio and subtitle tracks with a dot. Green marks the good answer and red the problem, so Quality Cutoff Not Met shows yes in red, and an unknown value stays plain.",
+    "config": {
+      "version": 2,
+      "styles": [
+        {
+          "id": "ynd_mediamanager_title_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_title",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_title_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_title",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_volume_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_volume",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_volume_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_volume",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_entry_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_entry_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_entry_explicit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "explicit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_entry_explicit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "explicit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_general_is_streamable_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "general",
+              "field": "is_streamable"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_general_is_streamable_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "general",
+              "field": "is_streamable"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_video_default_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "default"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_video_default_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "default"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_video_forced_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "forced"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_video_forced_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "forced"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_audio_has_replay_gain_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "audio",
+              "field": "has_replay_gain"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_audio_has_replay_gain_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "audio",
+              "field": "has_replay_gain"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_music_cover_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "music",
+              "field": "cover"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_music_cover_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "music",
+              "field": "cover"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_release_proper_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "proper"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_release_proper_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "proper"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_release_repack_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "repack"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_release_repack_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "repack"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_file_quality_cutoff_not_met_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_file",
+              "field": "quality_cutoff_not_met"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_mediamanager_file_quality_cutoff_not_met_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_file",
+              "field": "quality_cutoff_not_met"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_plex_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_jellyfin_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_emby_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_episode_order_fell_back_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_episode_order_fell_back_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_episodes_fit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_episodes_fit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_newest_episode_fits_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_newest_episode_fits_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_own_key_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_own_key_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_order_randomized_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "order_randomized"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_title_order_randomized_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "order_randomized"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_entry_is_movie_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_entry",
+              "field": "is_movie"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_thetvdb_entry_is_movie_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_entry",
+              "field": "is_movie"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_episode_order_fell_back_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_episode_order_fell_back_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_episodes_fit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_episodes_fit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_newest_episode_fits_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_newest_episode_fits_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_own_key_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_own_key_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_in_production_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "in_production"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_in_production_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "in_production"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_adult_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "adult"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_adult_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "adult"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_softcore_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "softcore"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_softcore_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "softcore"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_video_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "video"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_themoviedb_title_video_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "video"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_nfo_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "nfo_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "ynd_nfo_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "nfo_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "utf:⏺",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        }
+      ]
+    }
+  },
+  "style/yes-and-no-marks": {
+    "name": "Yes and No Marks",
+    "description": "Replaces every yes and no value except the default and forced flags of audio and subtitle tracks with a checkmark for yes and an X for no. Green marks the good answer and red the problem, so Quality Cutoff Not Met shows yes in red, and an unknown value stays plain.",
+    "config": {
+      "version": 2,
+      "styles": [
+        {
+          "id": "yn_mediamanager_title_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_title",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_title_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_title",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_volume_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_volume",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_volume_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_volume",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_entry_monitored_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_entry_monitored_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "monitored"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_entry_explicit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "explicit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_entry_explicit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_entry",
+              "field": "explicit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_general_is_streamable_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "general",
+              "field": "is_streamable"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_general_is_streamable_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "general",
+              "field": "is_streamable"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_video_default_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "default"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_video_default_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "default"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_video_forced_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "forced"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_video_forced_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "video",
+              "field": "forced"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_audio_has_replay_gain_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "audio",
+              "field": "has_replay_gain"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_audio_has_replay_gain_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "audio",
+              "field": "has_replay_gain"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_music_cover_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "music",
+              "field": "cover"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_music_cover_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "music",
+              "field": "cover"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_release_proper_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "proper"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_release_proper_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "proper"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_release_repack_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "repack"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_release_repack_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "release",
+              "field": "repack"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_file_quality_cutoff_not_met_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_file",
+              "field": "quality_cutoff_not_met"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_mediamanager_file_quality_cutoff_not_met_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "mediamanager_file",
+              "field": "quality_cutoff_not_met"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_plex_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "plex_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_jellyfin_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "jellyfin_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_title_has_trailer_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_title_has_trailer_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_title",
+              "field": "has_trailer"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_entry_has_intro_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_entry_has_intro_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_intro_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_entry_has_credits_marker_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_entry_has_credits_marker_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_entry",
+              "field": "has_credits_marker"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_file_exists_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_file_exists_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_exists"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_file_accessible_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_file_accessible_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "file_accessible"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_has_preview_thumbnails_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_emby_file_has_preview_thumbnails_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "emby_file",
+              "field": "has_preview_thumbnails"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_episode_order_fell_back_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_episode_order_fell_back_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_episodes_fit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_episodes_fit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_newest_episode_fits_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_newest_episode_fits_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_own_key_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_own_key_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_order_randomized_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "order_randomized"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_title_order_randomized_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_title",
+              "field": "order_randomized"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_entry_is_movie_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_entry",
+              "field": "is_movie"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_thetvdb_entry_is_movie_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "thetvdb_entry",
+              "field": "is_movie"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_episode_order_fell_back_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_episode_order_fell_back_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episode_order_fell_back"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_episodes_fit_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_episodes_fit_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "episodes_fit"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_newest_episode_fits_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_newest_episode_fits_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "newest_episode_fits"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_own_key_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_own_key_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "own_key"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_in_production_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "in_production"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_in_production_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "in_production"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_adult_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "adult"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_adult_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "adult"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_softcore_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "softcore"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_softcore_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "softcore"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_video_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "video"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_themoviedb_title_video_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "themoviedb_title",
+              "field": "video"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_nfo_title_id_conflict_yes",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "nfo_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "1"
+          ],
+          "decoration": {
+            "icon": "fa-check",
+            "iconColor": "style-red",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        },
+        {
+          "id": "yn_nfo_title_id_conflict_no",
+          "enabled": true,
+          "columns": [
+            {
+              "source": "nfo_title",
+              "field": "id_conflict"
+            }
+          ],
+          "operator": "eq",
+          "values": [
+            "0"
+          ],
+          "decoration": {
+            "icon": "fa-xmark",
+            "iconColor": "style-green",
+            "borderColor": "",
+            "textColor": "",
+            "iconOnly": true
+          },
+          "when": []
+        }
+      ]
+    }
+  }
+}

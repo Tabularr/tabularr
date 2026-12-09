@@ -1,7 +1,7 @@
 {
   "version": 1,
   "preset_type": "filter",
-  "name": "Changed This Week",
+  "name": "Changed in the Last 7 Days",
   "category": "Files",
   "description": "Finds files modified within the last seven days.",
   "keywords": ["recent", "updated", "date"],

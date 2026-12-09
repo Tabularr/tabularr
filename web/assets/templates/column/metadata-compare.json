@@ -3,13 +3,15 @@
   "preset_type": "column",
   "name": "Metadata Compare",
   "category": "Metadata",
-  "description": "Shows the title, year, and original language that the media manager, TMDB, TheTVDB, and Plex each hold, side by side.",
+  "description": "Shows the title, year, and original language that the media manager, TMDB, and TheTVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.",
   "keywords": [
     "Sonarr",
     "Radarr",
     "TMDB",
     "TheTVDB",
     "Plex",
+    "Jellyfin",
+    "Emby",
     "mismatch",
     "compare"
   ],
@@ -107,6 +109,42 @@
     {
       "key": "plex_title.year",
       "label": "Plex Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.title",
+      "label": "Jellyfin Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.year",
+      "label": "Jellyfin Year",
+      "width": "110px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.title",
+      "label": "Emby Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.year",
+      "label": "Emby Year",
       "width": "100px",
       "format": "raw",
       "pinned": false,

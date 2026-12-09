@@ -2,7 +2,8 @@
  * Tests for condition-catalog.js rule normalization helpers.
  */
 
-import {describe, it, expect} from "vitest";
+import {describe, it, expect, vi} from "vitest";
+import {requestJson} from "app/json-request";
 import {
     applySourceChange,
     applyTrackChange,
@@ -20,6 +21,8 @@ import {
     normalizeTrack,
     trackLabel,
 } from "app/condition-catalog";
+
+vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
 
 const comparisonCatalog = [
     {group: "file", label: "File", fields: [
@@ -364,5 +367,32 @@ describe('createMediaSuggest for the Library Folder field', () => {
     it("finds a folder by its path or by its library's name", async () => {
         expect((await suggest({source: 'file', field: 'library_folder'}, meta, 'kids sh')).map((item) => item.value)).toEqual(['9']);
         expect((await suggest({source: 'file', field: 'library_folder'}, meta, '/media/mov')).map((item) => item.value)).toEqual(['4']);
+    });
+});
+
+describe('createMediaSuggest for a year field', () => {
+    const suggest = createMediaSuggest({getCatalog: () => [], getLookupData: () => ({})});
+    const year = {type: 'integer', value_type: 'free', year: true};
+    const thisYear = new Date().getFullYear();
+
+    it('offers the years counted back from this one before the years the library holds, each with the year it names now', async () => {
+        vi.mocked(requestJson).mockResolvedValue({ok: true, data: {ok: true, data: {values: [2019, 2024], over_limit: false}}});
+
+        const items = await suggest({source: 'title', field: 'release_year'}, year, '');
+
+        expect(items.slice(0, 3)).toEqual([
+            {value: 'this year', label: 'this year', group: String(thisYear)},
+            {value: 'last year', label: 'last year', group: String(thisYear - 1)},
+            {value: '5 years ago', label: '5 years ago', group: String(thisYear - 5)},
+        ]);
+        expect(items.slice(5).map((item) => item.value)).toEqual(['2019', '2024']);
+        expect(items.some((item) => item.isTemplate)).toBe(false);
+    });
+
+    it('offers only the words a query finds, and none on a field that holds no year', async () => {
+        vi.mocked(requestJson).mockResolvedValue({ok: true, data: {ok: true, data: {values: [], over_limit: false}}});
+
+        expect((await suggest({source: 'title', field: 'release_year'}, year, 'ago')).map((item) => item.value)).toEqual(['5 years ago', '10 years ago', '20 years ago']);
+        expect(await suggest({source: 'video', field: 'width'}, {type: 'integer', value_type: 'free'}, '')).toEqual([]);
     });
 });
