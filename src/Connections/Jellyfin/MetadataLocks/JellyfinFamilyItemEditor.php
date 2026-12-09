@@ -6,6 +6,7 @@ namespace App\Connections\Jellyfin\MetadataLocks;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -119,6 +120,7 @@ class JellyfinFamilyItemEditor
                 'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             return Result::runtimeFailure(
@@ -127,7 +129,13 @@ class JellyfinFamilyItemEditor
             )->withCategory(LogCategory::forClass(self::class));
         }
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . $method . ' ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            // The one line about the failed request, which redacts the address and the key, as
+            // ConnectionFailure::lineFor() does. The HTTP client logs none of its own.
+            $line = ConnectionFailure::lineFor($response, 'The media server', $method, $url, JellyfinFamilyAuth::headers($token));
+
+            return Result::runtimeFailure($line, LogLevel::Warning)
+                ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithString($response['body'], '', LogLevel::Debug);

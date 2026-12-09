@@ -85,7 +85,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $requests = [];
         foreach (['4/all?type=1&id=11%2C12', '4/all?type=2&id=13', '5/all?type=2&id=14'] as $group) {
             $requests[] = ['request', 'PUT', "https://fixture.invalid/library/sections/$group&$parameter=Sci-Fi+%26+Family&label.locked=1",
-                ['Accept: application/json', 'X-Plex-Token: ' . Fixture::SECRET], null, self::writeOptions()];
+                ['Accept: application/json', 'X-Plex-Token: ' . Fixture::SECRET], null, self::options()];
         }
 
         self::assertEquals(
@@ -117,7 +117,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         }
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), $items, RemoteTagOperation::Add);
         $firstUrl = 'https://fixture.invalid/library/sections/4/all?type=1&id=' . implode('%2C', range(1, SettingsRegistry::TITLE_TAG_PUSH_CHUNK_SIZE)) . '&label%5B0%5D.tag.tag=Label&label.locked=1';
-        $error = 'HTTP 500 from ' . $firstUrl;
+        $error = 'Plex at fixture.invalid answered with an error of its own. PUT ' . $firstUrl . ': HTTP 500 error';
 
         self::assertEquals(
             [[true, null, $error, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([SettingsRegistry::TITLE_TAG_PUSH_CHUNK_SIZE + 1], $error)], 2],
@@ -226,24 +226,41 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{HttpResponse}> */
+    /**
+     * Each write Plex did not take, with the one line its Result carries: why, then the method, the
+     * address, and the raw error.
+     *
+     * @return iterable<string, array{HttpResponse, string}>
+     */
     public static function writeFailures(): iterable
     {
+        $url = 'https://fixture.invalid/library/sections/4/all?type=1&id=11&label%5B0%5D.tag.tag=Label&label.locked=1';
+        $why = [
+            'timeout' => 'Plex did not answer at fixture.invalid; the request ran out of time.',
+            'refused connection' => 'Plex did not answer at fixture.invalid; nothing is accepting connections there.',
+            '401' => 'Plex at fixture.invalid refused the token.',
+            '403' => 'Plex at fixture.invalid refused the token.',
+            '404' => 'Plex at fixture.invalid answered with an error of its own.',
+            '500' => 'Plex at fixture.invalid answered with an error of its own.',
+        ];
+        $said = ['401' => 'Unauthorized', '403' => 'Forbidden', '404' => 'Not found', '500' => 'Internal error'];
         foreach (Fixture::failures() as $name => [$response]) {
             if ($response['ok']) {
                 continue;
             }
-            yield $name => [$response];
+            $message = $response['body'] === ''
+                ? $why[$name] . ' PUT ' . $url . ': ' . $response['error']
+                : $why[$name] . ' PUT ' . $url . ': HTTP ' . $response['status'] . ' ' . $said[$name];
+            yield 'write ' . $name => [$response, $message];
         }
     }
 
     /** @param HttpResponse $response */
     #[DataProvider('writeFailures')]
-    public function testRefusedWritesLeaveTheTitleUnaccepted(array $response): void
+    public function testRefusedWritesLeaveTheTitleUnaccepted(array $response, string $message): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), [new RemoteTagItem(1, '11', '4', 'movie')], RemoteTagOperation::Add);
-        $message = 'HTTP ' . $response['status'] . ' from https://fixture.invalid/library/sections/4/all?type=1&id=11&label%5B0%5D.tag.tag=Label&label.locked=1';
 
         self::assertEquals(
             [[true, null, $message, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([], $message)], []],
@@ -262,20 +279,14 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
     }
 
     /**
-     * The options of a read, whose failed answer is its Result's one line, so the HTTP client logs
-     * none of its own.
+     * The options of a read and of a write, whose failed answer is its Result's one line, so the
+     * HTTP client logs none of its own.
      *
      * @return array<string, mixed>
      */
     private static function options(): array
     {
-        return self::writeOptions() + ['log_failure' => false];
-    }
-
-    /** @return array<string, mixed> */
-    private static function writeOptions(): array
-    {
         return ['connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
-            'timeout' => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS, 'follow_location' => true];
+            'timeout' => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS, 'follow_location' => true, 'log_failure' => false];
     }
 }

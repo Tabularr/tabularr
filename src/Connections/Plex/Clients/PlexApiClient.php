@@ -245,12 +245,11 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'GET', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success('Plex scan requested.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -723,12 +722,11 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'PUT', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success(
@@ -914,15 +912,14 @@ class PlexApiClient
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
             if ($response['status'] === 404 && $classifyNotFound) {
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'PUT', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success('Plex took the change.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -1066,6 +1063,27 @@ class PlexApiClient
             }
         }
         return $out;
+    }
+
+    /**
+     * The failure of a request Plex did not take, worded as ConnectionFailure's one line about a
+     * failed request and carrying its kind, or null when Plex answered with success. The HTTP client
+     * logs nothing about such a request, so this line is the only one.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @return Result<never>|null
+     */
+    private static function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
+    {
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            return null;
+        }
+        // The line redacts the address and the token, as ConnectionFailure::lineFor() does.
+        $line = ConnectionFailure::lineFor($response, self::LABEL, $method, $url, ['X-Plex-Token: ' . $token], 'token');
+
+        return Result::runtimeFailure($line, LogLevel::Warning)
+            ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

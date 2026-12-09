@@ -1009,6 +1009,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
                 'connect_timeout' => \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'timeout' => \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ],
         )->willReturn(['body' => '', 'status' => 204, 'error' => '']);
         $client = new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http);
