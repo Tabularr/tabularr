@@ -134,9 +134,9 @@
         {
           "name": "Font Awesome Free", "version": "6.5.1",
           "spdx": "CC-BY-4.0 AND OFL-1.1 AND MIT",
-          "what": "Draws Tabularr's icons.",
-          "where": "web/assets/fontawesome/",
-          "license": "CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code", "url": "https://fontawesome.com",
+          "what": "Draws Tabularr's icons, and the search terms it publishes for each icon let the icon picker find an icon by what it shows.",
+          "where": "web/assets/js/app/font-awesome-solid-catalog.js for the search terms, and web/assets/fontawesome/ for the icons and fonts",
+          "license": "CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code and the search terms", "url": "https://fontawesome.com",
           "copyright": ["Copyright 2023 Fonticons, Inc."],
           "texts": [{"file": "texts/fontawesome.LICENSE"}, {"spdx": "CC-BY-4.0"}, {"spdx": "OFL-1.1"}, {"spdx": "MIT"}]
         },

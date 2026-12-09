@@ -428,6 +428,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
+  Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
+  Unicode name and more words, and Tabularr keeps one list of synonyms for the words people type,
+  so searching for block finds a cube, a square, a ban sign, and a stop sign. The closest icons come
+  first: an icon whose name holds the word, then one whose own search words hold it, then one a
+  synonym finds. Recommended and Automatic use the same synonyms. When the Icon library tab finds
+  few icons for one word, it also searches for up to four of the word's synonyms and says which
+  ones above the results.
+
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
   which Tabularr releases after it sits idle. The setting's description, the manual's General
