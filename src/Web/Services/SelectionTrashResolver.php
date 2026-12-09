@@ -31,25 +31,34 @@ final class SelectionTrashResolver
     ) {}
 
     /**
-     * A preview carries hashes and counts, and the ids stay on the server side.
-     *
-     * `paths` holds one file per directory the selection touches, which is what the trash
-     * task rescans afterwards and what the media manager option is judged against, and
-     * `shownPaths` the same for the files the table shows. `entries` is every file with its id and whether
-     * the filters hide it, and `hidden.paths` the paths of the hidden ones.
+     * The files among `$fileIds` and under `$folders` that the table's filters show, as a set of
+     * ids. The Delete dialog asks it once for every file it lists and passes the answer to each
+     * {@see self::resolve()}, because each question reads the filter again.
      *
      * @param list<int> $fileIds
      * @param list<string> $folders
-     * @return Result<Resolution>
+     * @return Result<array<int, true>>
      */
-    public function resolve(Request $request, array $fileIds, array $folders, bool $includeUntracked = true): Result
+    public function shown(Request $request, array $fileIds, array $folders): Result
     {
         $shownResult = $this->browserService->fetchSelectionIds($request, $fileIds, $folders);
         if ($shownResult->isFailure()) {
             return Result::runtimeFailure(ReaderMessage::of($shownResult))->withCause($shownResult);
         }
 
-        $matches = array_fill_keys($shownResult->getValue(), true);
+        return Result::successWithArray(array_fill_keys($shownResult->getValue(), true));
+    }
+
+    /**
+     * The live files of the selection by id, each with its path, the files named first and then
+     * the files under the folders.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folders
+     * @return Result<array<int, string>>
+     */
+    public function liveFiles(array $fileIds, array $folders): Result
+    {
         /** @var array<int, string> $pathOf */
         $pathOf = [];
         $collect = static function (int $id, string $path) use (&$pathOf): bool {
@@ -63,6 +72,42 @@ final class SelectionTrashResolver
             || !$this->scopeRepository->streamLiveFilesByFolderPaths($folders, $collect)) {
             return Result::databaseFailure(PathActionPlanBuilder::DATABASE_SILENT)->withFailureReason(MessageAudience::Reader);
         }
+
+        return Result::successWithArray($pathOf);
+    }
+
+    /**
+     * A preview carries hashes and counts, and the ids stay on the server side.
+     *
+     * `paths` holds one file per directory the selection touches, which is what the trash
+     * task rescans afterwards and what the media manager option is judged against, and
+     * `shownPaths` the same for the files the table shows. `entries` is every file with its id and whether
+     * the filters hide it, and `hidden.paths` the paths of the hidden ones. `$shown` is the answer
+     * of {@see self::shown()} for a set of files that holds this selection, and without it the
+     * filters are asked about this selection alone.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folders
+     * @param array<int, true>|null $shown
+     * @return Result<Resolution>
+     */
+    public function resolve(Request $request, array $fileIds, array $folders, bool $includeUntracked = true, ?array $shown = null): Result
+    {
+        if ($shown === null) {
+            $shownResult = $this->shown($request, $fileIds, $folders);
+            if ($shownResult->isFailure()) {
+                return $shownResult;
+            }
+            $shown = $shownResult->getValue();
+        }
+        $matches = $shown;
+
+        $liveResult = $this->liveFiles($fileIds, $folders);
+        if ($liveResult->isFailure()) {
+            return $liveResult;
+        }
+        /** @var array<int, string> $pathOf */
+        $pathOf = $liveResult->getValue();
 
         $allIds = array_keys($pathOf);
         $shownIds = [];

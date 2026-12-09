@@ -545,6 +545,12 @@ class MediaTableQueryBuilder
      * files, SQLite refused the statement for its depth. A folder still seeks
      * `idx_media_files_path_range` for its files, as its own condition did.
      *
+     * The selected files and the files of the selected folders form one list of candidates,
+     * which leads the statement, so it seeks each by id. An Also Show membership compiled inline asks which
+     * folders or titles hold a match, and it asks only about the candidates' own folders and
+     * titles, because over the whole library it read every file the filter matches each time:
+     * 1.8 to 2 seconds for one selected file on a library of 700,000 files.
+     *
      * @param int[] $fileIds
      * @param string[] $folderPaths
      */
@@ -554,13 +560,55 @@ class MediaTableQueryBuilder
         $dependencies = MediaTableJoins::resolveDependencies($state, [], true);
         $joinSql = MediaTableJoins::buildJoinSql($dependencies);
 
-        /** @var list<SqlFragment> $matchConditions */
-        $matchConditions = [];
+        $candidates = $this->selectionCandidates($fileIds, $folderPaths, $alloc);
+        if ($candidates === null) {
+            return new BuiltQuery($projection === 'COUNT(DISTINCT mf.id) AS cnt' ? 'SELECT 0 AS cnt' : 'SELECT id FROM media_files WHERE 0');
+        }
+
+        $membership = $state->filterMembership;
+        $match = $state->membershipMatchState;
+        $whereState = $state;
+        if ($membership !== null && $match !== null && $membership->groupsTable === null) {
+            $whereState = clone $state;
+            $whereState->filterMembership = null;
+            $whereState->membershipMatchState = null;
+        }
+        $conditions = [$this->whereBuilder->buildWhere($whereState, $dependencies, $alloc)];
+        if ($whereState !== $state && $membership !== null && $match !== null) {
+            $conditions[] = SqlFragment::raw(' AND ');
+            $conditions[] = $this->whereBuilder->membershipCondition($membership, $match, $alloc, scope: $candidates);
+        }
+        $where = SqlFragment::merge('', ...$conditions);
+
+        // The candidates lead and each is sought by its id, because NOT INDEXED leaves SQLite no
+        // index of media_files to walk instead, as it chose for the membership of Whole title.
+        return new BuiltQuery(
+            'SELECT ' . $projection . '
+                FROM (' . $candidates->sql . ') candidate CROSS JOIN media_files mf NOT INDEXED ON mf.id = candidate.id
+                ' . $joinSql
+            . $where->sql,
+            array_merge($candidates->bindings, $where->bindings),
+        );
+    }
+
+    /**
+     * The ids of the selected files and of every file under the selected folders, as one
+     * subquery, or null when the selection names none. A folder holds the files under its path
+     * and a file at its path, as MediaTableWhereBuilder::buildPathPrefixCondition() reads
+     * 'path_or_descendants'.
+     *
+     * @param int[] $fileIds
+     * @param string[] $folderPaths
+     */
+    private function selectionCandidates(array $fileIds, array $folderPaths, SqlPlaceholderAllocator $alloc): ?SqlFragment
+    {
+        /** @var list<SqlFragment> $parts */
+        $parts = [];
 
         $idList = self::idListJson($fileIds);
         if ($idList !== null) {
             $idsName = $alloc->next();
-            $matchConditions[] = new SqlFragment('mf.id IN (SELECT value FROM json_each(' . $idsName . '))', [$idsName => [$idList, SQLITE3_TEXT]]);
+            $parts[] = new SqlFragment('SELECT value AS id FROM json_each(' . $idsName . ')', [$idsName => [$idList, SQLITE3_TEXT]]);
         }
 
         $folders = [];
@@ -573,32 +621,16 @@ class MediaTableQueryBuilder
         }
         if ($folders !== []) {
             $foldersName = $alloc->next();
-            // A folder holds the files under its path and a file at its path, as
-            // MediaTableWhereBuilder::buildPathPrefixCondition() reads 'path_or_descendants'.
-            $matchConditions[] = new SqlFragment(
-                'mf.id IN (SELECT sel.id FROM json_each(' . $foldersName . ') folder CROSS JOIN media_files sel'
+            $parts[] = new SqlFragment(
+                'SELECT sel.id FROM json_each(' . $foldersName . ') folder CROSS JOIN media_files sel'
                 . " WHERE sel.file_path >= json_extract(folder.value, '$[0]') AND sel.file_path < json_extract(folder.value, '$[1]')"
                 . ' UNION ALL SELECT sel.id FROM json_each(' . $foldersName . ') folder CROSS JOIN media_files sel'
-                . " WHERE sel.file_path = json_extract(folder.value, '$[2]'))",
+                . " WHERE sel.file_path = json_extract(folder.value, '$[2]')",
                 [$foldersName => [Json::encodeValue($folders) ?? '[]', SQLITE3_TEXT]],
             );
         }
 
-        if ($matchConditions === []) {
-            return new BuiltQuery($projection === 'COUNT(DISTINCT mf.id) AS cnt' ? 'SELECT 0 AS cnt' : 'SELECT id FROM media_files WHERE 0');
-        }
-
-        $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc);
-        $matchMerged = SqlFragment::merge(' OR ', ...$matchConditions);
-
-        return new BuiltQuery(
-            'SELECT ' . $projection . '
-                FROM media_files mf
-                ' . $joinSql
-            . $where->sql
-            . ' AND (' . $matchMerged->sql . ')',
-            array_merge($where->bindings, $matchMerged->bindings),
-        );
+        return $parts === [] ? null : SqlFragment::merge(' UNION ALL ', ...$parts);
     }
 
     /**
