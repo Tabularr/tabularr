@@ -196,6 +196,8 @@ final readonly class BazarrApi
             // An error status other than a refused key belongs to this request, so a caller that
             // asks about many subtitles can go on with the next one.
             !ConnectionHttp::isAuthRefusal($status) && $status >= 400 => Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(SubtitleManagerRefusal::Errored)->withCategory(self::category()),
+            // A refused key refuses every request, so a caller names Bazarr once rather than for each.
+            ConnectionHttp::isAuthRefusal($status) => Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(ConnectionFailure::CredentialRefused)->withCategory(self::category()),
             default => Result::dependencyFailure($reason, LogLevel::Warning)->withCategory(self::category()),
         };
     }
