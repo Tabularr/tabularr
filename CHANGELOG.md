@@ -64,6 +64,17 @@ All notable changes to this project are documented here. The format follows
   new system task reads the videos one at a time, the one asked for last first, and stops and
   waits while a library scan runs. Nothing asks for a video's speech yet, so the task does not run
   until the sync that uses it lands.
+- **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
+  speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
+  without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines,
+  it splits the subtitle into pieces that each move alike, and it takes out the lines of a scene
+  the video lacks and lists them by number. A subtitle for part of the video, such as one disc of
+  two, is lined up when its place is clear, with a note that it covers part of the video. A
+  subtitle that is already in sync is left as it is. When no answer is clear, such as for another
+  video's subtitle, it refuses and says why. The signs,
+  karaoke, and drawings of an ASS file are left out of the search, and a change can move the lines
+  of an ASS file stored by style, whose lines of one stretch are scattered through the file.
+  Nothing runs it yet, so nothing changes until Sync to Speech lands.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
