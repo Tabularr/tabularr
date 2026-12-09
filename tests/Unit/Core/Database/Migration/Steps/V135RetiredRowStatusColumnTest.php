@@ -38,7 +38,7 @@ final class V135RetiredRowStatusColumnTest extends TestCase
     /** The key is gone from the registry, so nothing reads the row the step deletes. */
     public function testTheKeyIsNoLongerDeclared(): void
     {
-        self::assertArrayNotHasKey(V135RetiredRowStatusColumn::SETTING_KEY, SettingsRegistry::SETTING_DEFAULTS);
+        self::assertArrayNotHasKey(V135RetiredRowStatusColumn::SETTING_KEY, SettingsRegistry::definitions());
     }
 
     public function testOnlyTheRetiredSettingIsDeleted(): void

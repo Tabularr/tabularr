@@ -29,7 +29,7 @@ final class DefaultSortFieldsTest extends TestCase
         $_SESSION['_csrf_token'] = 'view-test-token';
         try {
             $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/media-table.php', [
-                'values' => [], 'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS, 'columnPresets' => [], 'filterPresets' => [],
+                'values' => [], 'defaults' => \App\Config\SettingsRegistry::definitions(), 'columnPresets' => [], 'filterPresets' => [],
                 'stylePresets' => [], 'libraries' => [], 'client_mounts' => [], 'client_filesystem' => 'windows', 'csrfToken' => 'view-test-token',
             ]);
         } finally {

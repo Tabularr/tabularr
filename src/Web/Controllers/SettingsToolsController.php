@@ -75,7 +75,7 @@ final class SettingsToolsController
         $values = $this->loadSettingsForPage(SettingsPage::Tools->keys());
         $content = $this->viewRenderer->render('pages/settings/tools.php', [
             'values' => $values,
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'external_tools' => $this->externalToolRows($values),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
         ]);

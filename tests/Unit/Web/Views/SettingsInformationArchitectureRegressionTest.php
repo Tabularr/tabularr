@@ -575,7 +575,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
     {
         return [
             'values'               => [],
-            'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'             => SettingsRegistry::definitions(),
             'showAdvancedSettings' => false,
             'restoreReportHtml'    => '',
         ];

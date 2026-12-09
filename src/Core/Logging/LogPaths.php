@@ -23,7 +23,7 @@ final class LogPaths
     /**
      * The registry key for the aggregate log's filename, which a deployment overrides through
      * config.json's `global_config`. The name itself is declared once, in
-     * {@see SettingsRegistry::SETTING_DEFAULTS}, and is not restated here or at a call site.
+     * {@see SettingsRegistry::definitions()}, and is not restated here or at a call site.
      */
     public const string MAIN_LOG_FILENAME_KEY = 'main_log_filename';
 

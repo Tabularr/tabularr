@@ -33,7 +33,7 @@ final class SettingsStoreReader
 
     /**
      * Values for a list of keys, each from its owning store, falling back to
-     * SETTING_DEFAULTS for missing/empty values. The config document is loaded at
+     * the registry defaults for missing/empty values. The config document is loaded at
      * most once per call.
      *
      * @param string[] $keys
@@ -54,9 +54,9 @@ final class SettingsStoreReader
     }
 
     /**
-     * A key is file-backed when SETTING_DEFAULTS declares it so, or when the live document
+     * A key is file-backed when the registry declares it so, or when the live document
      * carries it. The second arm covers global keys with no form field and so no
-     * SETTING_DEFAULTS entry, such as log_dir, db_dir and the mercure_* set, which the
+     * registry row, such as log_dir, db_dir and the mercure_* set, which the
      * generic developer save() route can still edit.
      */
     public function isFileBacked(string $key): bool

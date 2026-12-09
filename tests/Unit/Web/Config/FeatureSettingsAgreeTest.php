@@ -100,13 +100,13 @@ final class FeatureSettingsAgreeTest extends TestCase
     public function testEachSettingIsOneStoredSettingItsPageSaves(Feature $feature): void
     {
         foreach ($feature->settings() as $setting) {
-            $definition = SettingsRegistry::SETTING_DEFAULTS[$setting->key] ?? null;
+            $definition = SettingsRegistry::definitions()[$setting->key] ?? null;
             self::assertIsArray($definition, $setting->key);
             self::assertSame(SettingsRegistry::STORE_DB, $definition['store'], $setting->key . ' lives where the step writes it.');
             self::assertNotSame('', $setting->description);
         }
         foreach ($feature->switches() as $switch) {
-            self::assertSame('bool', SettingsRegistry::SETTING_DEFAULTS[$switch->key]['type'] ?? null, $switch->key . ' is a switch.');
+            self::assertSame('bool', SettingsRegistry::definitions()[$switch->key]['type'] ?? null, $switch->key . ' is a switch.');
         }
         if ($feature->settingsPage() === SettingsDestination::Scanning) {
             foreach ($feature->settings() as $setting) {

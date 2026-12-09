@@ -299,7 +299,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
             'desktop' => [],
             default => [
                 'values'               => [],
-                'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+                'defaults'             => SettingsRegistry::definitions(),
                 'showAdvancedSettings' => false,
                 'themes'               => ['dark' => 'Dark', 'light' => 'Light'],
                 'automaticTimezone'    => 'Europe/Berlin',

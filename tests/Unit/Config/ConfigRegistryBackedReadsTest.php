@@ -146,7 +146,7 @@ final class ConfigRegistryBackedReadsTest extends TestCase
     public function testEveryDefaultIsAcceptedFromAFile(): void
     {
         $refused = [];
-        foreach (array_keys(SettingsRegistry::SETTING_DEFAULTS) as $key) {
+        foreach (array_keys(SettingsRegistry::definitions()) as $key) {
             if (SettingsRegistry::storeFor($key) === SettingsRegistry::STORE_DB && !SettingsRegistry::acceptsStoredValue($key, SettingsRegistry::defaultFor($key))) {
                 $refused[] = $key;
             }
@@ -340,7 +340,7 @@ final class ConfigRegistryBackedReadsTest extends TestCase
     /** The first `store => db` key in the catalog, found rather than named. */
     private static function aDatabaseBackedKey(): string
     {
-        foreach (array_keys(SettingsRegistry::SETTING_DEFAULTS) as $key) {
+        foreach (array_keys(SettingsRegistry::definitions()) as $key) {
             if (SettingsRegistry::storeFor((string) $key) === SettingsRegistry::STORE_DB) {
                 return (string) $key;
             }

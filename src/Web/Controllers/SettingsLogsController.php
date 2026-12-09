@@ -89,7 +89,7 @@ class SettingsLogsController
             // A resolved Config getter would turn an implicit default into an explicit
             // stored value the next time an unrelated field on this form is saved.
             'values' => $this->settingsStoreReader->loadForPage(SettingsPage::Logs->keys()),
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
             'logDirConfigured' => $logDir !== '',
             'logDir'           => $logDir,

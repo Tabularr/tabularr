@@ -114,7 +114,7 @@ final class V85MediaManagerStoredIdentifiersTest extends TestCase
     {
         self::assertCount(2, V85MediaManagerStoredIdentifiers::SETTING_KEYS);
         foreach (V85MediaManagerStoredIdentifiers::SETTING_KEYS as $new) {
-            self::assertArrayNotHasKey($new, SettingsRegistry::SETTING_DEFAULTS);
+            self::assertArrayNotHasKey($new, SettingsRegistry::definitions());
         }
         foreach (V85MediaManagerStoredIdentifiers::EVENT_TYPES as $new) {
             self::assertNotNull(MetadataChangeKind::tryFrom($new), $new . ' is not a change kind');

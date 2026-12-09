@@ -9,6 +9,7 @@ use App\Config\Deployment\CaddyfileRenderer;
 use App\Config\Deployment\CaddyfileSettings;
 use App\Config\Deployment\FfiSupply;
 use App\Config\Deployment\MercureHubIdentity;
+use App\Config\Deployment\StartedWebServerSize;
 use App\Core\Diagnostics\FrankenPhpRuntime;
 use App\Web\Runtime\RequestTimingPolicy;
 use PHPUnit\Framework\TestCase;
@@ -389,6 +390,23 @@ final class CaddyfileRendererTest extends TestCase
         self::assertStringNotContainsString('file index.php', $rendered);
         self::assertStringContainsString('php_server {', $rendered, 'PHP must still be served without workers');
         self::assertStringContainsString('root * "/srv/app/web"', $rendered);
+    }
+
+    /**
+     * The running server hands every request the numbers it was started with, so the settings page
+     * says when a restart changes them, and a server with worker mode off names no workers.
+     */
+    public function testTheServerHandsEachRequestTheSizeItWasStartedWith(): void
+    {
+        $rendered = $this->render($this->settings(workerCount: 16, phpThreads: 6));
+
+        self::assertStringContainsString("\t\tenv " . StartedWebServerSize::THREADS_VARIABLE . " 6\n", $rendered);
+        self::assertStringContainsString("\t\t\tenv " . StartedWebServerSize::WORKERS_VARIABLE . " 16\n", $rendered);
+
+        $classic = $this->render($this->settings(workerMode: false, phpThreads: 6));
+
+        self::assertStringContainsString("\t\tenv " . StartedWebServerSize::THREADS_VARIABLE . " 6\n", $classic);
+        self::assertStringNotContainsString(StartedWebServerSize::WORKERS_VARIABLE, $classic);
     }
 
     public function testTheRegionMarkersNeverReachTheOutput(): void

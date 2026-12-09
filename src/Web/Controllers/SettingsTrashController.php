@@ -98,7 +98,7 @@ final class SettingsTrashController
         $state = $this->tableState($request);
         $content = $this->viewRenderer->render('pages/settings/trash.php', array_merge($state, [
             'values' => $this->settingsStoreReader->loadForPage(SettingsPage::Trash->keys()),
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
             'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
             // The RAW configured value: the view renders it through $showHostPath, which
             // is the single authority for how a path is shown. A controller that

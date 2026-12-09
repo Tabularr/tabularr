@@ -120,7 +120,7 @@ Every setting here is advanced, and a change takes effect when Tabularr restarts
 
 | Setting | What it does |
 |---|---|
-| {setting:server.worker_count} | How many pages and actions Tabularr handles at once, from 1 to 32. The rest wait for a free worker. More workers help when many pages load at once and the processor has cores to spare, and slow every page down when it doesn't. Each extra worker uses about 100 MB. The environment variable `TABULARR_WEB_WORKERS` overrides it. |
+| {setting:server.worker_count} | How many pages and actions Tabularr handles at once, from 1 to 32. The rest wait for a free worker. More workers help when many pages load at once and the processor has cores to spare, and slow every page down when it doesn't. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, which Tabularr releases after it sits idle. The environment variable `TABULARR_WEB_WORKERS` overrides it. |
 | {setting:server.php_threads} | The PHP threads besides the web workers, from 2 to 64. They don't serve pages unless worker mode is off in `config.json`, so adding more doesn't make anything faster. The environment variable `TABULARR_PHP_THREADS` overrides it. |
 
 A setting set by an environment variable can't be changed here, and names the variable. [More web workers](../../guides/getting-started/more-web-workers.md) says when a higher number helps, what it costs, and where to set it.

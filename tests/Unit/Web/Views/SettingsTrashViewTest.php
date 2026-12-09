@@ -612,7 +612,7 @@ final class SettingsTrashViewTest extends TestCase
             'pages/settings/trash.php',
             $this->state($rows) + [
                 'values' => [],
-                'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+                'defaults' => \App\Config\SettingsRegistry::definitions(),
                 'trashDir' => $this->trashDir,
             ],
         );

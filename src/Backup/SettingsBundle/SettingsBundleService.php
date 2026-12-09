@@ -2124,7 +2124,7 @@ class SettingsBundleService
             if ($key === '' || isset($fileBackedKeys[$key]) || self::isNonPortableSettingKey($key) || isset(self::PATH_KEYS[$key])) {
                 continue;
             }
-            if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+            if (!isset(SettingsRegistry::definitions()[$key])) {
                 continue;
             }
 
@@ -2215,7 +2215,7 @@ class SettingsBundleService
                 $stateRejected++;
                 continue;
             }
-            if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+            if (!isset(SettingsRegistry::definitions()[$key])) {
                 $unknownRejected++;
                 continue;
             }

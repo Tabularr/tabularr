@@ -377,7 +377,7 @@ final class PathNavRepositoryTest extends TestCase
     public function testAddRecentPathCapsToConfiguredMax(): void
     {
         // The cap is the registry default when the setting is absent.
-        $max = (int) SettingsRegistry::SETTING_DEFAULTS['path_nav.recent_paths_max']['default'];
+        $max = (int) SettingsRegistry::definitions()['path_nav.recent_paths_max']['default'];
         for ($i = 0; $i < $max + 5; $i++) {
             self::assertTrue($this->repository->addRecentPath('/media/dir' . $i)->isSuccess());
         }

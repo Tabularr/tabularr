@@ -81,7 +81,7 @@ final class SettingsLogsViewTest extends TestCase
                 ['name' => 'app.log.20260803-095848.gz', 'isArchive' => true, 'isCompressed' => true, 'sizeLabel' => '90 KB', 'mtime' => 1749000000, 'origin' => 'app'],
             ],
             'values'           => [],
-            'defaults'         => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'         => \App\Config\SettingsRegistry::definitions(),
         ], $overrides));
     }
 
