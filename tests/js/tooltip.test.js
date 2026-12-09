@@ -164,6 +164,34 @@ describe("the hover tooltip", () => {
         }
     });
 
+    /**
+     * 467-REVIEW: the icons in a combo box's field stand beside its open menu, not in it, so
+     * their hover text opened under the menu and showed only past its edge. While any popover
+     * is open, a tooltip opens in the top layer above it.
+     */
+    it("opens in the top layer beside an open menu that is a popover", () => {
+        const shown = [];
+        HTMLElement.prototype.showPopover = function () {
+            shown.push(this);
+        };
+        HTMLElement.prototype.hidePopover = function () {};
+        document.body.innerHTML = '<div class="combobox"><span id="mark" data-tooltip="Sonarr numbers the files of this series in TVDB Aired.">S</span>'
+            + '<div class="menu" popover="manual"><button>TVDB Aired</button></div></div>';
+        const menu = document.querySelector(".menu");
+        const realMatches = menu.matches.bind(menu);
+        menu.matches = (selector) => (selector === ":popover-open" ? true : realMatches(selector));
+        try {
+            fire(document.getElementById("mark"), "mouseover");
+            vi.advanceTimersByTime(300);
+
+            expect(tooltipIsOpen()).toBe(true);
+            expect(shown).toEqual([tooltip()]);
+        } finally {
+            delete HTMLElement.prototype.showPopover;
+            delete HTMLElement.prototype.hidePopover;
+        }
+    });
+
     it("stays out of the top layer over a control that is not in a popover", () => {
         fire(trigger(), "mouseover");
         vi.advanceTimersByTime(300);

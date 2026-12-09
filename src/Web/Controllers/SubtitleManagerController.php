@@ -113,12 +113,14 @@ final class SubtitleManagerController
         }
 
         // A dialog opened from a New Subtitles row carries the row, whose strip says why the
-        // subtitle asks for a look and offers Checked there. Review walks through the subtitles of
-        // the dialog that wait, from that row or from the first row of a selection in the tree's
-        // order, so the dialog opens on the walk's first subtitle and Checked moves on.
+        // subtitle asks for a look and offers Checked there. The dialog selects every subtitle
+        // Review named and no other, so a step acts on all of them at once, and previews the
+        // first subtitle of the walk through the subtitles that wait, from that row or from the
+        // first row of a selection in the tree's order, which Checked moves on from.
         $asked = self::newSubtitleIds($request);
         $walk = $asked === [] ? null : $this->newSubtitleStrip->walk($tree->getValue(), $asked);
-        $shown = $walk !== null && $walk->startSource() !== '' ? $tree->getValue()->withOpenedIds([$walk->startSource()]) : $tree->getValue();
+        $selected = $walk?->selectedSources($asked) ?? [];
+        $shown = $selected !== [] ? $tree->getValue()->withOpenedIds($selected) : $tree->getValue();
         $newSubtitle = $walk !== null && $walk->start() > 0 ? $walk->start() : ($asked[0] ?? 0);
         $speed = SubtitleSpeed::tryFrom($request->getStringQuery('speed'));
         // A click on an alert of New Subtitles names the step that fixes what the alert found,

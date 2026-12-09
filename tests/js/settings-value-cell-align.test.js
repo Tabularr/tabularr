@@ -44,7 +44,7 @@ describe("text in a Settings value cell", () => {
             }
         });
         expect(reset?.value).toBe("start");
-        for (const field of ["input", "textarea", "select"]) {
+        for (const field of ["input", "textarea"]) {
             expect(reset?.selector).toContain(field);
         }
 

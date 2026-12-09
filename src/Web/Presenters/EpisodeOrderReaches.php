@@ -275,8 +275,8 @@ final class EpisodeOrderReaches
 
             return self::showsWrong($server->name, 'Plex', $gone, $shows, $other, 'Choose Refresh Metadata from the series\' menu in Plex, which reads its episodes again.', $panel);
         }
-        if ($server->line === $card && $server->state === EpisodeOrderUser::WAITING) {
-            return $panel(EpisodeOrderReach::WORKING, 'Tabularr sets this order in ' . $server->typeLabel . '.');
+        if ($server->state === EpisodeOrderUser::WAITING) {
+            return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $server->typeLabel . '.' : self::beingSet($row, $server));
         }
         $failed = $server->line === $card && $server->state === EpisodeOrderUser::FAILED ? $server->why : '';
         $wish = $line->plexWish($tvdb ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb);
@@ -315,6 +315,17 @@ final class EpisodeOrderReaches
     }
 
     /**
+     * Why a media server's panel is busy on an order other than the one Tabularr sets the series to
+     * there now, because a second Set on the same server would run against the first.
+     */
+    private static function beingSet(EpisodeOrderReviewRow $row, EpisodeOrderUser $server): string
+    {
+        $setting = $server->line === null ? null : $row->lines[$server->line] ?? null;
+
+        return $server->name . ' is being set to show this series in ' . ($setting === null ? 'another order' : $setting->name()) . ', so it can be set to this order once that run ends.';
+    }
+
+    /**
      * A Jellyfin or Emby server's panel. Set in Jellyfin or Set in Emby opens Set Episode Order on
      * that server with the card's order chosen, for an order the server lists for the series, which
      * {@see EpisodeOrderUser::$wishes} names, and says what the server would show in it, counted as
@@ -345,8 +356,8 @@ final class EpisodeOrderReaches
 
             return self::showsWrong($server->name, $type, '', $shows, $other, 'Refresh the series\' metadata in ' . $type . ' and choose to replace all of it, which reads its episodes again.', $panel);
         }
-        if ($server->line === $card && $server->state === EpisodeOrderUser::WAITING) {
-            return $panel(EpisodeOrderReach::WORKING, 'Tabularr sets this order in ' . $type . '.');
+        if ($server->state === EpisodeOrderUser::WAITING) {
+            return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : self::beingSet($row, $server));
         }
         $group = (explode(':', $line->value, 2)[1] ?? '') !== '' && !$row->isTvdb($line);
         if ($server->readsFrom !== '' && $server->readsFrom !== $line->provider) {

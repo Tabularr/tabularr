@@ -179,7 +179,7 @@
     .modal-content.modal-size--elastic
 ) > .modal-header :not(
     .modal-header__main, .modal-header__actions, .modal-header__toolbar, .modal-art__id,
-    :is(button, a[href], label, summary, select, input, [role="button"]),
+    :is(button, a[href], label, summary, input, [role="button"]),
     :is(button, a[href], label, summary, [role="button"]) *
 )) {
     cursor: auto;
@@ -434,9 +434,8 @@
     overflow-anchor: none;
 }
 
-/* A text field or a select fills its column in any dialog body. A width a feature gives
-   such a field wins, because this sits in the components layer. */
-.modal-body select,
+/* A text field fills its column in any dialog body. A width a feature gives such a field
+   wins, because this sits in the components layer. */
 .modal-body input[type="text"] {
     width: 100%;
 }
@@ -818,7 +817,7 @@
 
 /* A `[data-combo]` container holds the combobox it mounts, and fills the row as the bare
    controls do. */
-.modal-form-grid--described .modal-form-control > :is(input, select, textarea, .combobox, [data-combo]) {
+.modal-form-grid--described .modal-form-control > :is(input, textarea, .combobox, [data-combo]) {
     width: 100%;
 }
 

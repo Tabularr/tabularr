@@ -144,7 +144,7 @@ It cleans each subtitle as {task:4b48ea81} does before any fix runs, and it neve
 
 ### Repair Text Errors and Restyle Punctuation and Capitals
 
-*Repair Text Errors* is on by default, and it repairs only what no correct subtitle holds, so a correct subtitle passes through it unchanged. *Restyle Punctuation and Capitals* is off by default, and it rewrites the spacing, punctuation, quotation marks, tags, and capital letters of every cue into one style. That suits a subtitle made by OCR or by a fan, and it changes a correct subtitle too, such as one that writes a dialogue dash without a space or goes on with a sentence in small letters after a dash. While both are off, the text stays as written, except for the text rewrites whose own switches are on.
+*Repair Text Errors* is on by default, and it repairs only what no correct subtitle holds, so a correct subtitle passes through it unchanged. It never leaves a bracket or a parenthesis open that the subtitle closed, so a stray bracket typed just before a closing one, as in `[tense music[]`, is removed and the closing bracket stays, giving `[tense music]`. *Restyle Punctuation and Capitals* is off by default, and it rewrites the spacing, punctuation, quotation marks, tags, and capital letters of every cue into one style. That suits a subtitle made by OCR or by a fan, and it changes a correct subtitle too, such as one that writes a dialogue dash without a space or goes on with a sentence in small letters after a dash. While both are off, the text stays as written, except for the text rewrites whose own switches are on.
 
 ### Keep Line Breaks and Wrap Long Lines
 

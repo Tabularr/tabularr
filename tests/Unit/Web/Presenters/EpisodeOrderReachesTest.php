@@ -145,6 +145,24 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * A server that Tabularr sets the series to one order on is busy on every other order's line too,
+     * so neither the card nor Compare Episodes offers a second Set there while the first runs.
+     */
+    public function testAServerBeingSetIsBusyOnEveryOtherOrder(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin is being set to show this series.', 1, EpisodeOrderUser::WAITING))
+            ->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0, 1], true, wishes: [0 => 'order:dvd', 1 => 'order:aired'], connectionKey: 'jellyfin_1');
+        $panels = self::row($lines, [self::tabularr(1), self::plex(0, [0, 1], EpisodeOrderUser::WAITING), $jellyfin])->reaches(1, new DateFormatter(), self::BEFORE_TVDB_STOP);
+
+        $plex = self::named($panels, 'Plex Main');
+        self::assertSame([EpisodeOrderReach::WORKING, 'Plex Main is being set to show this series in TMDB DVD, so it can be set to this order once that run ends.'], [$plex->state, $plex->why]);
+        $other = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1]), $jellyfin])->reaches(0, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::WORKING, 'Jellyfin is being set to show this series in TMDB Aired, so it can be set to this order once that run ends.'], [$other->state, $other->why]);
+        self::assertSame('Tabularr sets this order in Jellyfin.', self::named($panels, 'Jellyfin')->why, 'The order being set says so as before.');
+    }
+
+    /**
      * OWNER-ORDER-CARD-ONE-ORDER 4: nothing about the series stands under the panels, so what each
      * server shows of the series stands in that server's panel.
      */
