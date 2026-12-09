@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
-use Tests\Support\Connections\ConnectionReaches;
-use App\Connections\Registry\ConnectionReach;
-use App\Connections\Registry\ConnectionHealthLedger;
 use App\Config\Config;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionReach;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
@@ -17,6 +16,7 @@ use App\Tasks\System\SyncTitleTagsSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
 
 /** Expired system runs stop before another unit of work starts. */
 final class SystemTaskTimeLimitsTest extends TestCase
