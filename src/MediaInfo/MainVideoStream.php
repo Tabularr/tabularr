@@ -7,6 +7,7 @@ namespace App\MediaInfo;
 use App\Core\Utils\Cast;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaTable\Fields\MediaFieldColumns;
 
 /**
  * Tells a file's video streams from the cover images stored beside them as video tracks, which is
@@ -22,6 +23,9 @@ final class MainVideoStream
 {
     /** The MIME type a Matroska attachment read as a video track carries, among a track's extra fields. */
     private const string MIME_TYPE_FIELD = 'MIMETYPE';
+
+    /** The table whose rows {@see sqlCondition()} tests. */
+    private const string VIDEO_TABLE = 'mediainfo_video_tracks';
 
     public static function isCoverImage(MediaInfoVideo $track): bool
     {
@@ -50,11 +54,15 @@ final class MainVideoStream
      * The SQL test that a row of `mediainfo_video_tracks` under `$alias` is a video stream and no
      * cover image, the form of {@see isCoverImage()} turned around. A row with no format and no
      * extra fields is a video stream. The extra fields are matched as stored text, so a JSON
-     * document that cannot be read never fails the statement.
+     * document that cannot be read never fails the statement. Both columns are named by
+     * {@see MediaFieldColumns}, so a renamed column needs no change here.
      */
     public static function sqlCondition(string $alias): string
     {
-        return 'NOT (' . StillImageFormat::sqlCondition("COALESCE({$alias}.format, '')")
-            . " OR COALESCE({$alias}.extra_json, '') LIKE '%\"" . self::MIME_TYPE_FIELD . "\":\"image%')";
+        $format = MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'format', $alias);
+        $extra = MediaFieldColumns::valueSql(self::VIDEO_TABLE, 'extra', $alias);
+
+        return 'NOT (' . StillImageFormat::sqlCondition("COALESCE({$format}, '')")
+            . " OR COALESCE({$extra}, '') LIKE '%\"" . self::MIME_TYPE_FIELD . "\":\"image%')";
     }
 }
