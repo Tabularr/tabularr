@@ -1564,12 +1564,14 @@ final class ConnectionsControllerTest extends TestCase
         $this->controller->upsertConnection($this->mockRequest(['id' => 'plex_main', '_prev_id' => 'plex_main', 'allow_watch_history' => '0'] + $body));
         $this->controller->upsertConnection($this->mockRequest(['id' => 'plex_main', '_prev_id' => 'plex_main'] + $body));
         $this->controller->upsertConnection($this->mockRequest(['id' => 'plex_two', 'name' => 'Plex 2', 'allow_watch_history' => '1'] + $body));
-        $this->controller->upsertConnection($this->mockRequest(['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'allow_watch_history' => '1'] + $body));
+        $this->controller->upsertConnection($this->mockRequest(['id' => 'lidarr', 'name' => 'Lidarr', 'type' => 'lidarr', 'allow_watch_history' => '1'] + $body));
+        $this->controller->upsertConnection($this->mockRequest(['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'allow_watch_history' => '1', 'allow_file_qualities' => '1'] + $body));
 
         self::assertSame([], $saved[0]['plex_main']);
         self::assertSame(['watch_history'], $saved[1]['plex_main']);
         self::assertSame(['watch_history'], $saved[2]['plex_two']);
-        self::assertArrayNotHasKey('sonarr', $saved[3], 'A type that offers no change stores none.');
+        self::assertArrayNotHasKey('lidarr', $saved[3], 'A type that offers no change stores none.');
+        self::assertSame(['file_qualities'], $saved[4]['sonarr'], 'A type stores only the changes it offers.');
     }
 
     public function testServarrUpsertPreservesEveryScanChoiceAndUsesTheTypeDefault(): void
@@ -2180,6 +2182,7 @@ final class ConnectionsControllerTest extends TestCase
             'id' => 'after', 'name' => 'Saved name', 'type' => 'radarr', 'enabled' => false,
             'address' => 'new.invalid', 'port' => 1, 'ssl' => true, 'base_url' => '/radarr',
             'web_url' => 'https://browser.invalid/radarr', 'api_key' => 'new-key', 'scan_requests' => 'off',
+            'allowed_changes' => [],
         ];
         if ($editing) {
             $expected['path_mappings'] = $mappings;

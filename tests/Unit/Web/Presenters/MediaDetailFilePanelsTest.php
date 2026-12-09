@@ -95,7 +95,7 @@ final class MediaDetailFilePanelsTest extends TestCase
 
         $tracks = $this->panels($record)->videoTracks;
 
-        self::assertSame(['HEVC 1080p', 'MJPEG 720p'], array_column($tracks, 'label'));
+        self::assertSame(['HEVC 1080p', 'MJPEG 576p'], array_column($tracks, 'label'));
         self::assertStringContainsString('1920x1080', $tracks[0]['value']);
         self::assertStringContainsString('600x882', $tracks[1]['value']);
         self::assertSame([], $this->panels(null)->videoTracks);
