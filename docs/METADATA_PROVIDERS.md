@@ -1397,7 +1397,10 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   `MetadataProviderNumberingRow` names, TMDB's or TheTVDB's, and Matched reads that row's
   `episodes_fit`. A media server shows a file wrong when a server whose rows Tabularr judges, as
   `ShownEpisodeRepository::JUDGED` says, marks the file's episode with `shown_episode`, and a file
-  a person hid from Media Server Matching does not count. So a series whose order fits in Tabularr
+  a person hid from Media Server Matching does not count, and neither does a special, because no
+  episode order counts a special, so no order fixes one, and a special a server shows wrong while
+  Specials Shown as Another Episode is on is listed under Wrong Episodes with its series Matched.
+  So a series whose order fits in Tabularr
   but which a server shows in another order is in Order Found, because the order is not yet set on
   that server, and nothing compares the order Plex is set to with the order that fits.
 - A series that ended and that Tabularr numbers by TheTVDB's order, which fits its files, is Matched
