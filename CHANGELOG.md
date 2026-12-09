@@ -60,7 +60,9 @@ All notable changes to this project are documented here. The format follows
   in Media Server Matching, on the series' Order tab, and in the Media Server Shows the Wrong
   Episode event, and the series' card under Episode Matching counts them. A special counts only
   when Tabularr is sure which special the file holds and the server's episode ID, name, and date all
-  disagree with it. It is off unless you turn it on, and while it is off no special is listed.
+  disagree with it. A series whose only wrong file is a special stays under Matched, because no
+  episode order fixes a special. It is off unless you turn it on, and while it is off no special
+  is listed.
 - **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
   The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
   for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
