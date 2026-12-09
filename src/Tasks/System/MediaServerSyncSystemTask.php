@@ -183,8 +183,8 @@ final class MediaServerSyncSystemTask implements ExecutableTask
 
         $message = $titles === 0 && $files === 0
             ? match (true) {
-                $failedConnections > 0 => $label . ' sync finished with errors.',
-                $paused !== [] => $label . ' sync read nothing.',
+                $partlyRead > 0 => $label . ' sync finished with errors.',
+                $paused !== [] || $failedConnections > 0 => $label . ' sync read nothing.',
                 default => $label . ' sync finished; nothing had changed.',
             }
         : sprintf(
