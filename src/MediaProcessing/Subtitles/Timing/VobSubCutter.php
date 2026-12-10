@@ -31,10 +31,11 @@ use App\Core\Models\Result;
  * off the screen by then.
  *
  * {@see retime()} moves the pictures by a {@see SubtitleSyncChange} instead, in parts, where each
- * picture of a language is a line. A part's factor changes when each picture shows but not how
- * long, because that length is the stop command inside the picture's own bytes, which this keeps
- * as they are. Two pictures cannot overlap on screen, because a DVD player shows one picture of a
- * language at a time and the next replaces it, so a join needs only its pictures kept in order.
+ * picture of a language is a line. A part's factor changes both when each picture shows and how
+ * long, so the delay of each control sequence inside the picture's bytes, which counts from the
+ * time the picture shows, is scaled by the factor too, and every other byte is kept. Two pictures
+ * cannot overlap on screen, because a DVD player shows one picture of a language at a time and the
+ * next replaces it, so a join needs only its pictures kept in order.
  */
 final class VobSubCutter
 {
@@ -101,15 +102,16 @@ final class VobSubCutter
             if ($part === null) {
                 continue;
             }
+            $factor = $change->parts[$part]->factor;
             $ms = $change->parts[$part]->timeOf($entry['ms']);
             if ($ms < 0) {
                 $shownFor = self::shownForMs($sub, $entry['pos']);
-                if ($shownFor === null || $ms + $shownFor <= 0) {
+                if ($shownFor === null || $ms + $shownFor * $factor <= 0) {
                     continue;
                 }
                 $ms = 0;
             }
-            $moved[$number] = ['ms' => $ms, 'pos' => $entry['pos']];
+            $moved[$number] = ['ms' => $ms, 'pos' => $entry['pos'], 'factor' => $factor];
             $partOf[$number] = $part;
             $lineOf[$number] = $entry['picture'];
         }
@@ -189,7 +191,7 @@ final class VobSubCutter
      *
      * @param list<string> $lines
      * @param array<int, array{ms: int, pos: int, language: int, picture: int}> $entries
-     * @param array<int, array{ms: int, pos: int}> $kept
+     * @param array<int, array{ms: int, pos: int, factor?: float}> $kept
      * @return list<string>
      */
     private static function written(array $lines, array $entries, array $kept, string $sub): array
@@ -202,13 +204,15 @@ final class VobSubCutter
         foreach ($starts as $index => $start) {
             $ends[$start] = $starts[$index + 1] ?? strlen($sub);
         }
+        $factors = array_column($kept, 'factor', 'pos');
         $keptStarts = array_values(array_unique(array_column($kept, 'pos')));
         sort($keptStarts);
         $newSub = '';
         $moved = [];
         foreach ($keptStarts as $start) {
             $moved[$start] = strlen($newSub);
-            $newSub .= self::picture($sub, $start)['packs'] ?? substr($sub, $start, $ends[$start] - $start);
+            $picture = self::picture($sub, $start);
+            $newSub .= $picture === null ? substr($sub, $start, $ends[$start] - $start) : self::scaled($picture, $factors[$start] ?? 1.0);
         }
 
         $newIdx = '';
@@ -286,37 +290,81 @@ final class VobSubCutter
     private static function shownForMs(string $sub, int $position): ?int
     {
         $unit = self::pictureUnit($sub, $position);
-        if ($unit === null || strlen($unit) < 4) {
+        if ($unit === null) {
             return null;
         }
+        foreach (self::sequences($unit) as [$offset, $stops]) {
+            if ($stops) {
+                // The delay counts 1,024 ticks of the 90 kHz clock.
+                return intdiv(self::number($unit, $offset) * 1024, 90);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The control sequences of a picture's bytes, each as the place of its delay and whether it
+     * holds the stop command, in the order the picture runs them, up to the last one or the first
+     * that cannot be read.
+     *
+     * @return list<array{int, bool}>
+     */
+    private static function sequences(string $unit): array
+    {
+        if (strlen($unit) < 4) {
+            return [];
+        }
+        $sequences = [];
         $offset = self::number($unit, 2);
         for ($guard = 0; $guard < 64 && $offset + 4 <= strlen($unit); $guard++) {
-            $delay = self::number($unit, $offset);
             $next = self::number($unit, $offset + 2);
+            $stops = false;
             for ($command = $offset + 4; $command < strlen($unit);) {
                 $code = ord($unit[$command]);
                 if ($code === 0xFF) {
                     break;
                 }
-                if ($code === 0x02) {
-                    // The delay counts 1,024 ticks of the 90 kHz clock.
-                    return intdiv($delay * 1024, 90);
-                }
+                $stops = $stops || $code === 0x02;
                 $command += match ($code) {
-                    0x00, 0x01 => 1,
+                    0x00, 0x01, 0x02 => 1,
                     0x03, 0x04 => 3,
                     0x05 => 7,
                     0x06 => 5,
                     default => strlen($unit),
                 };
             }
+            $sequences[] = [$offset, $stops];
             if ($next === $offset) {
-                return null;
+                break;
             }
             $offset = $next;
         }
 
-        return null;
+        return $sequences;
+    }
+
+    /**
+     * The picture's packs with the delay of each of its control sequences scaled by the factor,
+     * so the picture shows for as much longer or shorter as the part's times are stretched. The
+     * delays are written where their bytes stand in the packs, which may be in a later pack than
+     * the picture's first.
+     *
+     * @param array{unit: string, packs: string, places: list<int>} $picture
+     */
+    private static function scaled(array $picture, float $factor): string
+    {
+        $packs = $picture['packs'];
+        if ($factor === 1.0) {
+            return $packs;
+        }
+        foreach (self::sequences($picture['unit']) as [$offset]) {
+            $delay = min(0xFFFF, max(0, (int) round(self::number($picture['unit'], $offset) * $factor)));
+            $packs[$picture['places'][$offset]] = chr($delay >> 8);
+            $packs[$picture['places'][$offset + 1]] = chr($delay & 0xFF);
+        }
+
+        return $packs;
     }
 
     /**
@@ -331,14 +379,16 @@ final class VobSubCutter
     /**
      * The picture whose first pack begins here: its bytes gathered from the packs of its stream,
      * and those packs as they stand in the file with the padding that follows each, skipping the
-     * packs of other streams between them. Null when they are not the packs of a whole DVD picture.
+     * packs of other streams between them, and for each byte of the picture its place in those
+     * packs. Null when they are not the packs of a whole DVD picture.
      *
-     * @return array{unit: string, packs: string}|null
+     * @return array{unit: string, packs: string, places: list<int>}|null
      */
     private static function picture(string $sub, int $position): ?array
     {
         $unit = '';
         $packs = '';
+        $places = [];
         $size = null;
         $stream = null;
         for ($pack = $position, $guard = 0; $guard < 256 && $pack + 14 <= strlen($sub); $guard++) {
@@ -363,11 +413,12 @@ final class VobSubCutter
             $id = ord($sub[$payload]);
             $stream ??= $id;
             if ($id === $stream) {
+                $places = [...$places, ...range(strlen($packs) + $payload + 1 - $pack, strlen($packs) + $end - 1 - $pack)];
                 $unit .= substr($sub, $payload + 1, $end - $payload - 1);
                 $packs .= substr($sub, $pack, min($next, strlen($sub)) - $pack);
                 $size ??= strlen($unit) >= 2 ? self::number($unit, 0) : null;
                 if ($size !== null && strlen($unit) >= $size) {
-                    return ['unit' => substr($unit, 0, $size), 'packs' => $packs];
+                    return ['unit' => substr($unit, 0, $size), 'packs' => $packs, 'places' => array_slice($places, 0, $size)];
                 }
             }
             $pack = $next;

@@ -1266,7 +1266,10 @@ final class RuntimeSchema
      * empty for a track inside the video, which the video's stamp already dates, so a reference
      * file that changed or is gone is compared again as well. `status` is
      * `found`, `unsure`, or `no_reference`, `speed` a Basic Sync speed, `method` `text` or
-     * `timing` or empty, and `compared_at` a Unix time.
+     * `timing` or empty, and `compared_at` a Unix time. `spoken_lines` is the subtitle's spoken
+     * lines, each text once, `sibling_lines` the most of another subtitle of the video in its
+     * language, each -1 when not counted, and `line_gaps` a JSON list of the stretches without
+     * lines where that other subtitle has many, each `[from_ms, to_ms, lines]`, or empty.
      *
      * @return list<string>
      */
@@ -1290,6 +1293,9 @@ final class RuntimeSchema
                 confidence      REAL    NOT NULL,
                 compared_at     INTEGER NOT NULL,
                 reference_stamp TEXT    NOT NULL DEFAULT \'\',
+                spoken_lines    INTEGER NOT NULL DEFAULT -1,
+                sibling_lines   INTEGER NOT NULL DEFAULT -1,
+                line_gaps       TEXT    NOT NULL DEFAULT \'\',
                 PRIMARY KEY (subtitle_key, video_file_id)
             ) WITHOUT ROWID',
         ];

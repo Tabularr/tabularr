@@ -37,6 +37,8 @@ final readonly class SubtitleComparison
      * @param int $comparedAt when the comparison ran, as a Unix time, or 0 when it did not
      * @param string $referenceStamp the size and modified time of the subtitle file compared with, as
      *     {@see SubtitleComparisonService::fileStamp()} reads them, or empty for a track inside the video
+     * @param SubtitleLineCounts|null $lines what the comparison counted of the subtitle's lines beside the
+     *     other subtitles of the video, or null when it has not counted them, as before it ran
      */
     public function __construct(
         public SubtitleComparisonStatus $status,
@@ -45,7 +47,14 @@ final readonly class SubtitleComparison
         public ?SubtitleTimingMatch $match = null,
         public int $comparedAt = 0,
         public string $referenceStamp = '',
+        public ?SubtitleLineCounts $lines = null,
     ) {}
+
+    /** The same answer with what the comparison counted of the subtitle's lines. */
+    public function withLines(SubtitleLineCounts $lines): self
+    {
+        return new self($this->status, $this->referenceName, $this->referenceKey, $this->match, $this->comparedAt, $this->referenceStamp, $lines);
+    }
 
     /** A subtitle Tabularr has not compared yet. */
     public static function pending(): self
@@ -117,6 +126,12 @@ final readonly class SubtitleComparison
         return $this->status === SubtitleComparisonStatus::Unsure;
     }
 
+    /** Whether the comparison did not run because one of the two subtitles has too few spoken lines. */
+    public function hadTooFewLines(): bool
+    {
+        return $this->status === SubtitleComparisonStatus::Unsure && $this->match?->method === null;
+    }
+
     /**
      * Whether a row shows the comparison at all, which it does unless the video had nothing to
      * compare the subtitle with.
@@ -137,7 +152,7 @@ final readonly class SubtitleComparison
             SubtitleComparisonStatus::Pending => 'Timing check waiting',
             SubtitleComparisonStatus::Waiting => 'Timing check running',
             SubtitleComparisonStatus::NoReference => '',
-            SubtitleComparisonStatus::Unsure => $this->match?->method === null ? 'Too few lines' : 'Timing unclear',
+            SubtitleComparisonStatus::Unsure => $this->hadTooFewLines() ? 'Too few lines' : 'Timing unclear',
             SubtitleComparisonStatus::Found => $this->foundLabel(),
         };
     }

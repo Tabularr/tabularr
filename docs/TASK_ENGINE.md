@@ -1637,7 +1637,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md) | `rename-from-mediainfo` | `fa5b0d84` | `RenameFromMediaInfo` |
 | [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | `rename-from-template` | `edf12298` | `RenameFromTemplate` |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | `rename-subtitle-files` | `007417ad` | `RenameSubtitles` |
-| [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md) | `rename-temporary-episode-names` | `b5c1ca5e` | `RenameTemporaryEpisodeNames` |
+| [Rename Temporary Episode Titles](../site/content/manual/rename-tasks/rename-temporary-episode-titles.md) | `rename-temporary-episode-titles` | `b5c1ca5e` | `RenameTemporaryEpisodeNames` |
 | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | `rename-title-folders-to-match-media-manager` | `79c42c09` | `SyncTitleFolderName` |
 | [Repair Duration Mismatch](../site/content/manual/fix-tasks/repair-duration-mismatch.md) | `repair-duration-mismatch` | `8721b91f` | `RepairDurationMismatch` |
 | [Repair Files Missing Audio or Video](../site/content/manual/fix-tasks/repair-files-missing-audio-or-video.md) | `repair-files-missing-audio-or-video` | `0714303e` | `RepairUnreadableContainers` |

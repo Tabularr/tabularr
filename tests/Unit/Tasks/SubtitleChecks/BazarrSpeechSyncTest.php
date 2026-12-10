@@ -47,6 +47,18 @@ final class BazarrSpeechSyncTest extends TestCase
         self::assertSame([SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $this->launched[0]['options']);
     }
 
+    /**
+     * Bazarr's hook said it finished writing the subtitle, and the sync follows from that hook a
+     * moment later, so the sync says so too. Without it the file use check finds a file written
+     * seconds ago and defers it, and nothing runs the sync again.
+     */
+    public function testTheSyncCarriesBazarrsWordThatItFinishedWritingTheSubtitle(): void
+    {
+        $this->sync(true)->after([$this->row(1, SpeechCheckExamples::late(2000))], $this->listings());
+
+        self::assertTrue($this->launched[0]['writer_handover'] ?? false);
+    }
+
     public function testASubtitleInSyncRefusedOrStillWaitingIsLeftAsItIs(): void
     {
         $rows = [

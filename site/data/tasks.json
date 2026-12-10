@@ -2379,7 +2379,7 @@
                     "key": "shorten_title_folder",
                     "label": "Shorten the Title Folder",
                     "type": "checkbox",
-                    "description": "The title folder of a file that still cannot fit, once its file name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its name and could match the shorter name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
+                    "description": "The title folder of a file that still cannot fit, once its file name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose folder name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its folder name and could match the shorter folder name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter folder name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long folder name back.",
                     "default": false,
                     "warning": "Sonarr or Radarr moves the whole title folder, with the files outside this run."
                 },
@@ -13836,15 +13836,114 @@
                 {
                     "key": "speech_audio_track",
                     "label": "Audio Track",
-                    "type": "number",
-                    "description": "With Against the Speech, the audio track to listen to, counted from 1 among the video's audio tracks. 0 listens to the track in the film's original language.",
-                    "default": 0,
+                    "type": "select",
+                    "description": "With Against the Speech, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
+                    "default": "0",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech"
+                        "Against the Speech",
+                        "Original Language",
+                        "Track 1"
                     ],
-                    "min": 0,
-                    "max": 99
+                    "choices": [
+                        {
+                            "value": "0",
+                            "label": "Original Language"
+                        },
+                        {
+                            "value": "1",
+                            "label": "Track 1"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Track 2"
+                        },
+                        {
+                            "value": "3",
+                            "label": "Track 3"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Track 4"
+                        },
+                        {
+                            "value": "5",
+                            "label": "Track 5"
+                        },
+                        {
+                            "value": "6",
+                            "label": "Track 6"
+                        },
+                        {
+                            "value": "7",
+                            "label": "Track 7"
+                        },
+                        {
+                            "value": "8",
+                            "label": "Track 8"
+                        },
+                        {
+                            "value": "9",
+                            "label": "Track 9"
+                        },
+                        {
+                            "value": "10",
+                            "label": "Track 10"
+                        },
+                        {
+                            "value": "11",
+                            "label": "Track 11"
+                        },
+                        {
+                            "value": "12",
+                            "label": "Track 12"
+                        },
+                        {
+                            "value": "13",
+                            "label": "Track 13"
+                        },
+                        {
+                            "value": "14",
+                            "label": "Track 14"
+                        },
+                        {
+                            "value": "15",
+                            "label": "Track 15"
+                        },
+                        {
+                            "value": "16",
+                            "label": "Track 16"
+                        }
+                    ]
+                },
+                {
+                    "key": "speech_speeds",
+                    "label": "Speeds to Try",
+                    "type": "select",
+                    "description": "With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
+                    "default": "pal",
+                    "heading": "Sync",
+                    "names": [
+                        "Changes to and from 25 fps",
+                        "Every Frame Rate Change",
+                        "Against the Speech",
+                        "23.976 to 24",
+                        "24 to 23.976"
+                    ],
+                    "choices": [
+                        {
+                            "value": "pal",
+                            "label": "Changes to and from 25 fps"
+                        },
+                        {
+                            "value": "all",
+                            "label": "Every Frame Rate Change"
+                        },
+                        {
+                            "value": "none",
+                            "label": "No Change Only"
+                        }
+                    ]
                 },
                 {
                     "key": "offset_ms",
@@ -14146,8 +14245,8 @@
             "skips": []
         },
         "b5c1ca5e": {
-            "label": "Rename Temporary Episode Names",
-            "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
+            "label": "Rename Temporary Episode Titles",
+            "description": "Episode files whose file names hold a placeholder episode title, such as TBA, are renamed to the file name Sonarr now suggests.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -14282,8 +14381,8 @@
                     "when": "Sonarr or Radarr cannot give its rename preview for the title, or a file's size differs from the one it stores, so its names may be stale. The cause follows the reason."
                 },
                 {
-                    "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "reason": "The file name has no temporary episode title",
+                    "when": "Rename Temporary Episode Titles only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
@@ -16287,8 +16386,8 @@
                     "when": "Sonarr or Radarr cannot give its rename preview for the title, or a file's size differs from the one it stores, so its names may be stale. The cause follows the reason."
                 },
                 {
-                    "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "reason": "The file name has no temporary episode title",
+                    "when": "Rename Temporary Episode Titles only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
@@ -18947,15 +19046,114 @@
                 {
                     "key": "speech_audio_track",
                     "label": "Audio Track",
-                    "type": "number",
-                    "description": "With Against the Speech, the audio track to listen to, counted from 1 among the video's audio tracks. 0 listens to the track in the film's original language.",
-                    "default": 0,
+                    "type": "select",
+                    "description": "With Against the Speech, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
+                    "default": "0",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech"
+                        "Against the Speech",
+                        "Original Language",
+                        "Track 1"
                     ],
-                    "min": 0,
-                    "max": 99
+                    "choices": [
+                        {
+                            "value": "0",
+                            "label": "Original Language"
+                        },
+                        {
+                            "value": "1",
+                            "label": "Track 1"
+                        },
+                        {
+                            "value": "2",
+                            "label": "Track 2"
+                        },
+                        {
+                            "value": "3",
+                            "label": "Track 3"
+                        },
+                        {
+                            "value": "4",
+                            "label": "Track 4"
+                        },
+                        {
+                            "value": "5",
+                            "label": "Track 5"
+                        },
+                        {
+                            "value": "6",
+                            "label": "Track 6"
+                        },
+                        {
+                            "value": "7",
+                            "label": "Track 7"
+                        },
+                        {
+                            "value": "8",
+                            "label": "Track 8"
+                        },
+                        {
+                            "value": "9",
+                            "label": "Track 9"
+                        },
+                        {
+                            "value": "10",
+                            "label": "Track 10"
+                        },
+                        {
+                            "value": "11",
+                            "label": "Track 11"
+                        },
+                        {
+                            "value": "12",
+                            "label": "Track 12"
+                        },
+                        {
+                            "value": "13",
+                            "label": "Track 13"
+                        },
+                        {
+                            "value": "14",
+                            "label": "Track 14"
+                        },
+                        {
+                            "value": "15",
+                            "label": "Track 15"
+                        },
+                        {
+                            "value": "16",
+                            "label": "Track 16"
+                        }
+                    ]
+                },
+                {
+                    "key": "speech_speeds",
+                    "label": "Speeds to Try",
+                    "type": "select",
+                    "description": "With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
+                    "default": "pal",
+                    "heading": "Sync",
+                    "names": [
+                        "Changes to and from 25 fps",
+                        "Every Frame Rate Change",
+                        "Against the Speech",
+                        "23.976 to 24",
+                        "24 to 23.976"
+                    ],
+                    "choices": [
+                        {
+                            "value": "pal",
+                            "label": "Changes to and from 25 fps"
+                        },
+                        {
+                            "value": "all",
+                            "label": "Every Frame Rate Change"
+                        },
+                        {
+                            "value": "none",
+                            "label": "No Change Only"
+                        }
+                    ]
                 },
                 {
                     "key": "offset_ms",

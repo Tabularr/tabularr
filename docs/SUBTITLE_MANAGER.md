@@ -517,8 +517,9 @@ another part's line comes after, and the offset and factor ranges above.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
-  several languages takes only one part over every picture. A factor changes when a picture shows
-  but not how long, because that length is inside the picture's own bytes.
+  several languages takes only one part over every picture. A factor changes both when a picture
+  shows and how long, so the delay of each control sequence inside the picture's bytes is scaled by
+  it too, also where those bytes run on into a later pack.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. While a value changes, the browser retimes the rows and the
@@ -543,16 +544,19 @@ with the run option `sync_method` set to `speech`, so Retime Subtitle Files and 
 Subtitles do the writing, through `SubtitleRetimer`, and nothing is written before Sync.
 
 - `SubtitleSpeechSyncStep` draws the panel from the kept check of the subtitle, which
-  `SpeechChecks` keeps in `runtime.cache_speech_checks`. A step opened for a subtitle with no kept
-  check asks for one as a person, and the panel waits on the video's `speechChecks` topic, which
+  `SpeechChecks` keeps in `runtime.cache_speech_checks`. `SpeechChecks::forPerson()` gives the
+  step the kept check when it answers the chosen audio track and speeds. A check that waits from
+  an ask the setting made becomes the person's, so a read the setting would drop is kept, and
+  any other subtitle asks for one as a person. The panel waits on the video's `speechChecks` topic, which
   `SpeechCheckFollowUp` publishes `SPEECH_CHECKED` on, so the step is drawn again when the check
   ends. `app/subtitle-diff` takes the event from the waiting state's `data-pending-event`.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
   cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
   draws the stretches louder than the median of the kept profile, where 255 is the loudest.
-- The parts table lists each part's lines, where it starts, how far it moves, its speed, and how
-  much clearer its shift is than the next. Its Check button plays the video from 5 seconds before
+- The parts table lists each part's lines, where it starts, how far it moves, its speed, and its
+  Best Place, how much better the part's lines fit the speech at its shift than at the next best
+  place. Its Check button plays the video from 5 seconds before
   the part's first line, `CHECK_LEAD_MS`, with the times after the sync.
 - The cue table shows the times the retimer writes, read back from its own output, so a line that
   ends at a join shows the shorter end, and a line at a join is marked. A line no part covers is
@@ -563,8 +567,11 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   came from Bazarr, and, when the video holds another audio track, a button named for that track,
   such as Use the Spanish Audio Track, which sets the run option `speech_audio_track` and checks
   again. A video with only a dub is refused with that button.
-- The panel's own controls choose what the video shows, Now or After the Sync, and the audio
-  track. The speeds the check tried are listed under them.
+- The panel's own controls choose what the video shows, Now or After the Sync, the audio track,
+  and Speeds to Try, the run option `speech_speeds`, which `SubtitleSyncTaskOption::speedsOf()`
+  turns into the speeds `SpeechAligner::align()` tries. The speeds the check tried are listed
+  under them. Sync stays off until the check has an answer that changes something, as
+  `SubtitleSpeechSyncStep::footer()` says.
 
 `SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
 `SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the
@@ -829,6 +836,8 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `ads` | The `clean` fact as a warning |
 | `text_errors`, `long_lines` | The `check:` fact of that check as a warning |
 | `timing` | The `compare` fact, or a `SubtitleTimingKind`, as a warning |
+| `may_be_forced` | The `may_be_forced` fact, a subtitle that may be forced |
+| `lines_missing` | The `lines_missing` fact, a stretch without lines |
 | `no_language_tag` | The `language` fact as a note |
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
@@ -1059,6 +1068,44 @@ long before the video does, so `SubtitleLineCoverage::runsTheWholeVideo()` is fa
 early end is `ends_early_by_subtitle`, which asks for no look. A subtitle file's name is not read
 for such a word, because a film may be called "Signs".
 
+A forced subtitle that neither its flag, its file name, nor its title marks is told by how few
+spoken lines it has, which `SubtitleLineCoverage::mayBeForced()` judges from the
+`SubtitleLineCounts` the timing comparison kept: when another subtitle of the video in its
+language, itself not marked as one of some lines, has at least `SIBLING_RATIO`, 3, times its
+spoken lines, and when there is no such subtitle, when it has fewer than `LINES_PER_MINUTE`, 2,
+spoken lines a minute of the video. Each text counts once, because an ASS subtitle of an anime
+release draws a sign again on every frame, and counted cue by cue a full subtitle of such a
+release held 18,949 lines beside an official one of 393. Such a subtitle gets the fact
+`may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
+Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
+lines, so it says `ends_early_by_subtitle` in place of `ends_early`. Its row shows no `compare`
+fact for a comparison that did not run because of too few lines, and no speech alert for a check
+against the speech that found no change, because May be forced already says that the subtitle has
+few lines. The thresholds were set on
+the subtitle sync corpus, whose 18,066 text tracks name
+their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its
+17,256 full tracks, whose spoken lines were at most 2.4 times fewer than another full track's in
+their language and never fewer than 3.6 a minute.
+
+A subtitle that runs the whole video and is not judged forced gets the fact `lines_missing`,
+labeled by how long the stretches last together, such as Lines missing 4 min, for each stretch
+`SubtitleLineGaps::find()` returns: a minute or more without a spoken line, from the end of one
+line to the start of the next or from the start of the video, in which the subtitle the
+comparison found it lined up with, a text subtitle in its language, has at least 20 spoken lines
+two seconds inside each end. The stretch after the last line is never one, because credits and a
+closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
+comparison's offset and speed first. On the corpus's 666 files whose truth track has another track
+in its language that is in sync with the audio, with the corrections of 2026-12-10 checked by ear,
+the rule as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
+copies with two minutes of lines taken out and 88% of those with three minutes taken out. Both
+right subtitles it flags are copies of one film whose subtitle for the hearing impaired writes 35
+cues of a lone music note where nobody talks, which `DialogueCues` counts as spoken lines. Counting
+only lines with words that are not a song would flag none, but it made some of the sync's figures on
+the corpus worse, such as the speed cases of real downloads, and found fewer copies with lines taken
+out, so the count stays as it is. A check of the speech of the video for such stretches was measured
+too and not built, because it flagged 0.6% to 1.5% of the right subtitles depending on which half of
+the corpus set its threshold, above the limit of 1 in 100.
+
 `SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
 subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.
 
@@ -1125,6 +1172,11 @@ its timing, and then a track not extracted yet, text before PGS, whose
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
 then the one with the most cues, and a commentary is never used. Only settled answers are kept,
 and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
+Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
+hand and reading no video: the row's spoken lines, the most of a sibling in its language whose lines
+are a file beside the video or a track whose analysis is kept, and the stretches without lines
+against the reference it found, when that is a text subtitle in its language. A track not extracted
+yet is not extracted for the count, so until it is read the row is judged by its lines a minute.
 
 A PGS track has no text, so `EmbeddedSubtitleAnalysisFactory` keeps when each image shows and
 hides in `EmbeddedSubtitleAnalysis::images`, from the `t<N>.timing.json` that
@@ -1213,8 +1265,9 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Ads found (`clean`) | Clean |
 | Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
 | Reads as French as a warning, or French, no tag as a note (`language`) | Label |
+| May be forced (`may_be_forced`) | Label |
 | Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
-| Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced | None |
+| Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
 An alert with a step draws as a button, `.ns-opens-step`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with

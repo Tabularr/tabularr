@@ -41,8 +41,14 @@ enum NewSubtitleAlertKind: string
     /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
     case Timing = 'timing';
 
-    /** A check against the speech of the video found that the lines need a sync. */
+    /** A check against the speech of the video found that the lines need a sync, or could not line them up. */
     case Speech = 'speech';
+
+    /** The subtitle has so few lines that it may be a forced subtitle nobody marked as one. */
+    case MayBeForced = 'may_be_forced';
+
+    /** The subtitle has no lines in a stretch where another subtitle in its language has many. */
+    case LinesMissing = 'lines_missing';
 
     /** The subtitle names no language, and its text reads as one. */
     case NoLanguageTag = 'no_language_tag';
@@ -68,6 +74,8 @@ enum NewSubtitleAlertKind: string
         self::NotRead,
         self::NoAlerts,
         self::Speech,
+        self::MayBeForced,
+        self::LinesMissing,
     ];
 
     /** The name of the kind in the Alerts menu. */
@@ -80,6 +88,8 @@ enum NewSubtitleAlertKind: string
             self::LongLines => 'Long Lines',
             self::Timing => 'Timing',
             self::Speech => 'Speech',
+            self::MayBeForced => 'May Be Forced',
+            self::LinesMissing => 'Lines Missing',
             self::NoLanguageTag => 'No Language Tag',
             self::VideoChanged => 'Video Changed',
             self::NotRead => 'Not Read',
@@ -96,7 +106,9 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
-            self::Speech => 'Subtitles whose lines a check against the speech of the video found out of sync.',
+            self::Speech => 'Subtitles that a check against the speech of the video found out of sync or could not line up.',
+            self::MayBeForced => 'Subtitles that nothing marks as forced but have so few lines that they may be forced subtitles.',
+            self::LinesMissing => 'Subtitles with no lines for a minute or more where another subtitle of the video in their language has many.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
             self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
             self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',
@@ -115,7 +127,8 @@ enum NewSubtitleAlertKind: string
      * Tabularr has not measured yet, such as a timing comparison that waits for a video's tracks,
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
      * look, which is when the row draws the green check. A check against the speech that found
-     * the lines out of sync is Speech.
+     * the lines out of sync is Speech, and so is one that could not line them up, which confirmed
+     * nothing and so takes the green check away.
      */
     public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
@@ -131,12 +144,35 @@ enum NewSubtitleAlertKind: string
             }
         }
 
-        if ($speech !== null && $speech->kind()->hasChange()) {
+        if (self::speechShows($facts, $speech)) {
             $mask |= self::Speech->bit();
             $quiet = false;
         }
 
         return $quiet ? $mask | self::NoAlerts->bit() : $mask;
+    }
+
+    /**
+     * Whether the row shows what the check against the speech found. A check that waits or found
+     * the lines in sync shows nothing, and neither does a check that found no change beside May be
+     * forced, because a subtitle that may be forced has too few lines to line up, which May be
+     * forced already says.
+     */
+    public static function speechShows(SubtitleRowFacts $facts, ?SpeechCheck $speech): bool
+    {
+        if ($speech === null || !$speech->kind()->asksForALook()) {
+            return false;
+        }
+        if ($speech->kind()->hasChange()) {
+            return true;
+        }
+        foreach ($facts->facts() as $fact) {
+            if ($fact['kind'] === SubtitleRowFacts::FORCED_KIND && $fact['warns']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -153,6 +189,8 @@ enum NewSubtitleAlertKind: string
             $kind === SubtitleRowFacts::LANGUAGE_KIND => $warns ? self::ReadsAsAnotherLanguage : ($notes ? self::NoLanguageTag : null),
             !$warns => null,
             $kind === SubtitleRowFacts::CLEAN_KIND => self::AdsFound,
+            $kind === SubtitleRowFacts::FORCED_KIND => self::MayBeForced,
+            $kind === SubtitleRowFacts::GAP_KIND => self::LinesMissing,
             $kind === SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::LongLines->value => self::LongLines,
             $kind === SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::TextErrors->value => self::TextErrors,
             $kind === SubtitleRowFacts::COMPARE_KIND, SubtitleTimingKind::tryFrom($kind) !== null => self::Timing,

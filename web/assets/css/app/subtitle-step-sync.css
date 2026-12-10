@@ -204,8 +204,10 @@
     fill: var(--danger-text);
 }
 
+/* The Audio Track and Speeds to Try menus are wide enough for their longest choice,
+   Changes to and from 25 fps, beside the menu's arrow. */
 .sm-speech-track {
-    min-width: 220px;
+    min-width: 280px;
 }
 
 /* A cue at a join between two parts is marked at its number, so the eye finds where a part ends. */

@@ -18,8 +18,10 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationWords;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -56,7 +58,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * version is recorded as Tabularr's own rewrites are, so the row follows it and waits again.
  *
  * Each request ends done or failed with a whole sentence, and every open page hears of it as soon
- * as it ends. The run counts a failed request the subtitle manager declined apart from the
+ * as it ends, and of the whole run when it ends, so the line New Subtitles showed when the
+ * requests were asked says what happened. A subtitle manager that was not reached is worded as the
+ * Test button words it, and the request the client sent stays in the client's line on the Events
+ * page. The run counts a failed request the subtitle manager declined apart from the
  * others: Bazarr answered with its own reason, such as a subtitle its history does not list, a
  * refusal in its own words ({@see SubtitleManagerRefusal}), or a sync that changed nothing, and
  * the row says why, so Ask the Subtitle Manager ends with a warning rather than a failure. A
@@ -106,25 +111,40 @@ class SubtitleManagerRequestRunner
         $failed = 0;
         $declined = 0;
         $stopped = false;
+        $sent = [];
+        $names = [];
+        $messages = [];
+        $action = SubtitleManagerRequestAction::Reject;
         foreach ($requests->getValue() as $request) {
             if (!$request->waits()) {
                 continue;
             }
+            $sent[] = $request->id;
+            $action = $request->action;
             if ($stopped) {
-                $this->end($request, SubtitleManagerRequestState::Failed, 'The task stopped before it sent this request.');
+                $messages[] = $unsent = 'The task stopped before it sent this request.';
+                $this->end($request, SubtitleManagerRequestState::Failed, $unsent);
                 $failed++;
                 continue;
             }
+            $target = $this->target($request);
+            if (is_array($target)) {
+                $names[$target['connection']->name] = true;
+            }
             [$state, $message, $offset, $speed, $stop, $byManager] = $request->action === SubtitleManagerRequestAction::Reject
-                ? $this->reject($request, $wait, $notRead)
-                : $this->resync($request, $wait, $notRead);
+                ? $this->reject($request, $target, $wait, $notRead)
+                : $this->resync($request, $target, $wait, $notRead);
             $this->end($request, $state, $message, $offset, $speed);
+            $messages[] = $message;
             match (true) {
                 $state === SubtitleManagerRequestState::Done => $done++,
                 $byManager => $declined++,
                 default => $failed++,
             };
             $stopped = $stop;
+        }
+        if ($sent !== []) {
+            $this->notifier->requestsEnded($sent, self::endedSentence($action, array_keys($names), $done, count($sent), $messages), $done === count($sent));
         }
 
         return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
@@ -134,12 +154,12 @@ class SubtitleManagerRequestRunner
      * How a Delete and Blacklist ended: its state and sentence, no offset or speed, never a stop,
      * and whether the subtitle manager declined it.
      *
+     * @param array{connection: Connection, lookup: SubtitleDownloadLookup, path: string}|string $target
      * @param callable(int): bool $wait
      * @return array{SubtitleManagerRequestState, string, null, null, false, bool}
      */
-    private function reject(SubtitleManagerRequest $request, callable $wait, ConnectionsNotRead $notRead): array
+    private function reject(SubtitleManagerRequest $request, array|string $target, callable $wait, ConnectionsNotRead $notRead): array
     {
-        $target = $this->target($request);
         if (is_string($target)) {
             return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
         }
@@ -170,7 +190,7 @@ class SubtitleManagerRequestRunner
         // than Tabularr waits, so a file that is gone or replaced means Bazarr did it.
         if ($this->isStill($path, $chosen)) {
             return [SubtitleManagerRequestState::Failed, $answer->isFailure()
-                ? $connection->name . ' did not delete and blacklist the subtitle. ' . ReaderMessage::of($answer)
+                ? $connection->name . ' did not delete and blacklist the subtitle. ' . self::why($connection, $answer)
                 : $connection->name . ' blacklisted the subtitle but did not delete its file, so the file is still beside the video.', null, null, false, $answer->isSuccess() || self::declined($answer)];
         }
         // The other subtitle now at the name is the row's next content, which the hook Bazarr
@@ -187,12 +207,12 @@ class SubtitleManagerRequestRunner
     }
 
     /**
+     * @param array{connection: Connection, lookup: SubtitleDownloadLookup, path: string}|string $target
      * @param callable(int): bool $wait
      * @return array{SubtitleManagerRequestState, string, int|null, SubtitleSpeed|null, bool, bool} the state, the sentence, the offset and speed, whether the run stops, and whether the subtitle manager declined
      */
-    private function resync(SubtitleManagerRequest $request, callable $wait, ConnectionsNotRead $notRead): array
+    private function resync(SubtitleManagerRequest $request, array|string $target, callable $wait, ConnectionsNotRead $notRead): array
     {
-        $target = $this->target($request);
         if (is_string($target)) {
             return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
         }
@@ -214,7 +234,7 @@ class SubtitleManagerRequestRunner
         $ticket = $resync->resync($connection, $lookup)->log($this->resultHandler, __METHOD__);
         if ($ticket->isFailure()) {
             self::unreached($connection, $ticket, $notRead);
-            return [SubtitleManagerRequestState::Failed, $connection->name . ' did not take the sync. ' . ReaderMessage::of($ticket), null, null, false, self::declined($ticket)];
+            return [SubtitleManagerRequestState::Failed, $connection->name . ' did not take the sync. ' . self::why($connection, $ticket), null, null, false, self::declined($ticket)];
         }
         if (!$ticket->getValue()->asked()) {
             return [SubtitleManagerRequestState::Failed, self::notListed($connection, $ticket->getValue()->outcome, 'sync'), null, null, false, true];
@@ -233,7 +253,7 @@ class SubtitleManagerRequestRunner
                 if (++$missed >= self::MISSED_ANSWERS) {
                     self::unreached($connection, $read, $notRead);
 
-                    return [SubtitleManagerRequestState::Failed, $connection->name . ' stopped answering while it synced the subtitle. ' . ReaderMessage::of($read), null, null, false, false];
+                    return [SubtitleManagerRequestState::Failed, $connection->name . ' stopped answering while it synced the subtitle. ' . self::why($connection, $read), null, null, false, false];
                 }
                 continue;
             }
@@ -321,6 +341,51 @@ class SubtitleManagerRequestRunner
         $notRead->failed($connection, $failure);
 
         return true;
+    }
+
+    /**
+     * Why a request failed, as a person reads it. A subtitle manager that was not reached, or
+     * that refused the API key, is the sentence the Test button words for the connection, because
+     * the failure's own message ends with the request the client sent, which the client already
+     * logged for the Events page. Any other failure, such as the subtitle manager declining in
+     * its own words, is its own message.
+     *
+     * @param Result<mixed> $answer
+     */
+    private static function why(Connection $connection, Result $answer): string
+    {
+        $failure = ConnectionFailure::of($answer);
+        if ($failure === null || $failure->answered() && $failure !== ConnectionFailure::CredentialRefused) {
+            return ReaderMessage::of($answer);
+        }
+
+        return $failure->sentence($connection->name, ConnectionFailure::addressOf($connection), ConnectionFailure::credentialOf($connection->type));
+    }
+
+    /**
+     * What the line New Subtitles showed when the requests were asked says once the run ended:
+     * the request's own sentence when the run sent one, and otherwise how many of them did what
+     * was asked, by the connections' names, because each row says how its own request ended.
+     *
+     * @param list<string> $names    the connections the run asked
+     * @param list<string> $messages each request's sentence, in the order they ended
+     */
+    public static function endedSentence(SubtitleManagerRequestAction $action, array $names, int $done, int $total, array $messages): string
+    {
+        if ($total === 1 && count($messages) === 1) {
+            return $messages[0];
+        }
+        $who = $names === [] ? 'The subtitle manager' : ListWords::joined($names);
+        $subtitles = CountFormatter::withNoun($total, 'subtitle', 'subtitles');
+        [$did, $didNot] = $action === SubtitleManagerRequestAction::Reject
+            ? ['deleted and blacklisted', 'did not delete and blacklist']
+            : ['synced', 'did not sync'];
+
+        return match (true) {
+            $done === $total => $who . ' ' . $did . ' ' . $subtitles . '.',
+            $done === 0 => $who . ' ' . $didNot . ' ' . $subtitles . '. The row of each subtitle says why.',
+            default => $who . ' ' . $did . ' ' . CountFormatter::format($done) . ' of ' . $subtitles . '. The row of each other subtitle says why.',
+        };
     }
 
     /**

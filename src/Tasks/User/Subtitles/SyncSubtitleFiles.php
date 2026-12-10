@@ -237,6 +237,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             $language === '' ? null : $language,
             SubtitleSyncTaskOption::audioStream($this->taskOptions),
             fn(): bool => $this->deadline->stopAsked(),
+            SubtitleSyncTaskOption::speeds($this->taskOptions),
         )->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
             return ItemResult::unchanged(TaskSkip::of(self::SPEECH_READ_STOPPED));

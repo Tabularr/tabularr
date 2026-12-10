@@ -172,6 +172,12 @@ final class UiCapitalizationTest extends TestCase
             'web/assets/js/app/context-menus.js' => [
                 'mkvmerge' => 'A tool keeps the spelling of its project.',
             ],
+            'App\\Tasks\\User\\Subtitles\\SyncSubtitleFiles' => [
+                'Changes to and from 25 fps' => 'A unit keeps its symbol, as fps does beside a frame rate.',
+            ],
+            'App\\Tasks\\User\\Subtitles\\SyncEmbeddedSubtitles' => [
+                'Changes to and from 25 fps' => 'A unit keeps its symbol, as fps does beside a frame rate.',
+            ],
         ];
     }
 

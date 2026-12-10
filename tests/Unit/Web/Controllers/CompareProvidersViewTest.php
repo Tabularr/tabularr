@@ -204,7 +204,7 @@ final class CompareProvidersViewTest extends TestCase
 
         self::assertStringContainsString('href="https://thetvdb.com/dereferrer/movie/346655" target="_blank" rel="noreferrer noopener" data-tooltip="Open on TVDB" aria-label="Open on TVDB"', $body);
         self::assertStringNotContainsString('aria-label="Edit on TVDB"', $body);
-        self::assertStringContainsString('Where Tabularr does not know the address of a record\'s edit page on TVDB yet, Open on TVDB opens the record\'s page, where TVDB has its own Edit.', $body);
+        self::assertStringContainsString('Open on TVDB opens a record&#039;s page where Tabularr does not know its edit page yet.', $body);
     }
 
     public function testDifferentSeasonsDrawsEverySeasonAndMarksTheOrderThatFitsBest(): void
@@ -236,7 +236,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('<tr data-season-row="tvdb" data-season-name="TVDB Aired">', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/64441/edit?active_nav_item=episode_groups"', $body);
         self::assertStringContainsString('href="https://thetvdb.com/dereferrer/series/312964#seasons-official"', $body);
-        self::assertStringContainsString('Tabularr reads only the aired order of TVDB', $body, 'The TMDB side says what it cannot tell.');
+        self::assertStringContainsString('Tabularr reads only TVDB&#039;s aired order', $body, 'The TMDB side says what it cannot tell.');
         self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" data-tooltip="Opens TMDB 64441 in a new tab">TMDB</a>', $body);
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
     }
@@ -253,16 +253,66 @@ final class CompareProvidersViewTest extends TestCase
         $part = $this->area($page, ['view' => 'compare-records', 'group' => 'other']);
         $tmdb = $this->area($page, ['view' => 'compare-records', 'has' => 'tmdb']);
 
-        self::assertStringContainsString('The records that name another TVDB record come first, then the records that name none, and in each of the two parts the records that the title&#039;s TVDB record names in return come first, with titles that tie listed by name.', $all);
-        self::assertStringContainsString('The records that the title&#039;s TVDB record names in return come first, with titles that tie listed by name.', $part);
+        self::assertStringContainsString('The records that name another TVDB record come first, then the records that name none, and in each of the two parts the records that the title&#039;s TVDB record names in return come first, with titles that tie listed by title.', $all);
+        self::assertStringContainsString('The records that the title&#039;s TVDB record names in return come first, with titles that tie listed by title.', $part);
         self::assertStringNotContainsString('name another TVDB record come first', $part, 'A part holds only one kind of record, so the page does not claim the first order there.');
         self::assertStringContainsString('The records that name another TMDB record come first', $tmdb);
 
         $series = new CompareSeasonsRow(5, 'Elena of Avalor', 2016, '', '64441', '', '312964', '', '', '', [], [1 => 26], 'Aired', [1 => 25], 'Aired');
         foreach (['tvdb', 'tmdb'] as $side) {
             $seasons = $this->area(['seasons' => [$series], 'total' => 1], ['view' => 'compare-seasons', 'has' => $side]);
-            self::assertStringContainsString('The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by name.', $seasons);
+            self::assertStringContainsString('The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by series title.', $seasons);
         }
+    }
+
+    /**
+     * Every note of Compare Providers says one fact, and the order the rows come in, which is how
+     * the view works and not what a person needs to read, is the note's tooltip, as the say-only-what-
+     * is-needed rule asks. The side switch's note and an empty view's line hold one sentence too.
+     */
+    public function testEveryNoteHoldsOneFactAndTheOrderOfTheRowsIsItsTooltip(): void
+    {
+        $title = new CompareTitleRow(1, MediaKind::Movie, 'Heat', 1995, '949', 'https://www.themoviedb.org/movie/949', 'A search of TVDB found nothing.', '', '');
+        $record = new CompareRecordRow(3, MediaKind::Movie, '1883: The Road West', 2022, '346655', 'https://thetvdb.com/dereferrer/movie/346655', '1180138', '1731267', 'https://www.themoviedb.org/movie/1731267', '', '');
+        $agrees = new CompareSeasonsRow(6, 'Bluey', 2018, '', '82728', '', '353546', '', '', '', [], [1 => 52], 'Aired', [1 => 26, 2 => 26], 'Aired', [['name' => 'Seasons', 'seasons' => [1 => 26, 2 => 26], 'atNumber' => 52]]);
+        $pages = [
+            'titles, TMDB' => [['titles' => [$title], 'total' => 1, 'undecided' => 3, 'ranked' => true], ['view' => 'compare-titles', 'has' => 'tmdb'], 'The best known titles come first, by the number of votes on TMDB.'],
+            'records, TVDB' => [['records' => [$record], 'total' => 1, 'names' => ['other' => 1, 'none' => 0]], ['view' => 'compare-records'], 'The records that name another TVDB record come first'],
+            'records, TMDB' => [['records' => [$record], 'total' => 1, 'names' => ['other' => 1, 'none' => 0]], ['view' => 'compare-records', 'has' => 'tmdb'], 'The records that name another TMDB record come first'],
+            'seasons, TMDB' => [['seasons' => [$agrees], 'total' => 1], ['view' => 'compare-seasons', 'has' => 'tmdb'], 'The series in which the most seasons differ come first'],
+            'empty' => [['total' => 0], ['view' => 'compare-titles'], null],
+        ];
+        foreach ($pages as $case => [$page, $params, $order]) {
+            $notes = self::notes($this->area($page, $params));
+            self::assertNotSame([], $notes, $case);
+            foreach ($notes as [$text, $tooltip]) {
+                self::assertLessThanOrEqual(1, preg_match_all('/[.?!](?=\s|$)/u', $text), $case . ': one fact in “' . $text . '”');
+                self::assertStringNotContainsString('come first', $text, $case . ': the order is a tooltip');
+            }
+            if ($order !== null) {
+                self::assertStringContainsString($order, implode("\n", array_column($notes, 1)), $case . ': the order is the tooltip of a note');
+            }
+        }
+    }
+
+    /**
+     * The text and the tooltip of each note of the page, the side switch's and the empty view's
+     * line included.
+     *
+     * @return list<array{string, string}>
+     */
+    private static function notes(string $body): array
+    {
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8"><body>' . $body . '</body>');
+        $notes = [];
+        foreach ((new \DOMXPath($document))->query('//p[contains(concat(" ", @class, " "), " pm-aside ")] | //p[contains(@class, "empty-state__hint")]') ?: [] as $node) {
+            if ($node instanceof \DOMElement) {
+                $notes[] = [trim((string) preg_replace('/\s+/u', ' ', $node->textContent)), $node->getAttribute('data-tooltip')];
+            }
+        }
+
+        return $notes;
     }
 
     public function testWhileEitherSiteIsOffCompareProvidersSaysWhy(): void

@@ -603,6 +603,7 @@ App\Web\Services\TrackEditor\TrackPresetResultService
 App\Web\Services\TrackEditor\TrackPresetSampleFiles
 App\Web\Services\WebRuntimeBootstrapper
 App\Web\Setup\AddressCheckCode
+App\Web\Setup\ConnectionStartingPermissions
 App\Web\Setup\FirstScanEstimator
 App\Web\Setup\FirstScanRuns
 App\Web\Setup\SetupChecklist

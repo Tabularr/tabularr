@@ -2680,6 +2680,23 @@ describe('the title rows of a right-click menu', () => {
     });
 
     /**
+     * A menu row is a flex row with a gap, so the gap stands between each of its children. The
+     * words around a connection's name and the name itself sit in one label, which puts the gap
+     * only between the icon and the label, rather than before and after the name.
+     */
+    it('keeps the words of Title in Sonarr Main together with the name in one label', async () => {
+        answer({rows: [episode], titles: [severance], member: 'Episode'});
+
+        showContextMenu(20, 20, [7], 'E09.mkv');
+        await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
+
+        const row = /** @type {HTMLElement} */ (document.querySelector('[data-action="edit-title"]'));
+        const children = [...row.childNodes].filter((node) => node.nodeType === Node.ELEMENT_NODE || (node.textContent || '').trim() !== '');
+        expect(children.map((node) => node.nodeType === Node.ELEMENT_NODE ? /** @type {Element} */ (node).className : 'text')).toEqual([expect.stringContaining('fa-'), 'menu-item-label']);
+        expect(children[1].textContent).toBe('Title in Sonarr Main…');
+    });
+
+    /**
      * Set Episode Order in Plex acts on the series behind the rows, so it sits with the title
      * rows under the Edit submenu's divider in the menu of a file, a folder, and a mixed
      * selection, and never on the menu's own level. Pin to TheTVDB joins it for several series.

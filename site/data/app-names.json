@@ -2003,8 +2003,8 @@
             "icon": "fa-fire"
         },
         "b5c1ca5e": {
-            "label": "Rename Temporary Episode Names",
-            "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
+            "label": "Rename Temporary Episode Titles",
+            "description": "Episode files whose file names hold a placeholder episode title, such as TBA, are renamed to the file name Sonarr now suggests.",
             "icon": "fa-heading"
         },
         "b7aeb8e3": {
@@ -3011,6 +3011,7 @@
         "open-on-site": "fa-up-right-from-square",
         "opens-menu": "fa-angle-down",
         "options": "fa-sliders",
+        "order-change": "fa-arrow-right",
         "other-library-type": "fa-shapes",
         "outside-libraries-allowed": "fa-folder-open",
         "outside-libraries-refused": "fa-circle-xmark",

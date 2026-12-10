@@ -6,6 +6,8 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -155,5 +157,112 @@ final class SubtitleRowFactsTest extends TestCase
         $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->facts();
 
         self::assertNotContains(SubtitleRowFacts::COMPARE_KIND, array_column($facts, 'kind'));
+    }
+    /**
+     * A comparison with the English track that found the subtitle in step, with what it counted
+     * of the subtitle's lines.
+     */
+    private static function counted(SubtitleLineCounts $lines): SubtitleComparison
+    {
+        return SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::None, 30, 31, 812, 0.9), 'the English subtitle inside the video', 'track:text:order:2', 5)->withLines($lines);
+    }
+
+    /**
+     * @param list<array{kind: string, label: string, sentence: string, warns: bool, pending: bool, speed: ?string, notes: bool, offset: ?int}> $facts
+     * @return array<string, array{label: string, sentence: string, warns: bool}>
+     */
+    private static function byKind(array $facts): array
+    {
+        $kinds = [];
+        foreach ($facts as $fact) {
+            $kinds[$fact['kind']] = ['label' => $fact['label'], 'sentence' => $fact['sentence'], 'warns' => $fact['warns']];
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * A subtitle nobody marked as forced whose lines stop early, with a subtitle in its language
+     * that has many times its lines, says it may be forced in place of where it stops, because a
+     * forced subtitle stops wherever its last sign is.
+     */
+    public function testAFewLinesBesideAFullSubtitleMayBeForcedInPlaceOfStopsAt(): void
+    {
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(31, 812)))->facts());
+
+        self::assertArrayNotHasKey(SubtitleTimingKind::EndsEarly->value, $facts, 'No Stops at.');
+        self::assertFalse($facts[SubtitleTimingKind::EndsEarlyBySubtitle->value]['warns']);
+        self::assertSame([
+            'label' => 'May be forced',
+            'sentence' => 'This subtitle has 31 spoken lines, and another subtitle of the video in its language has 812, so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, Label in Edit Subtitles marks it as forced.',
+            'warns' => true,
+        ], $facts[SubtitleRowFacts::FORCED_KIND]);
+    }
+
+    /**
+     * A subtitle that may be forced has too few lines for the timing comparison too, which May be
+     * forced already says, so the row shows no second note that the comparison found too few lines.
+     */
+    public function testAComparisonWithTooFewLinesAddsNoNoteBesideMayBeForced(): void
+    {
+        $comparison = SubtitleComparison::of(SubtitleTimingMatch::tooFewLines(14, 477), 'the English subtitle inside the video', 'track:text:order:2', 5)->withLines(new SubtitleLineCounts(14, 477));
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison)->facts());
+
+        self::assertArrayHasKey(SubtitleRowFacts::FORCED_KIND, $facts);
+        self::assertArrayNotHasKey(SubtitleRowFacts::COMPARE_KIND, $facts, 'No Too few lines beside May be forced.');
+    }
+
+    /** A subtitle whose few lines spread over the whole video says it too, where the length alone said nothing. */
+    public function testFewLinesOverTheWholeVideoMayBeForcedWithNoOtherSubtitle(): void
+    {
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(48, null)))->facts());
+
+        self::assertSame(SubtitleTimingKind::Fits->value, array_key_first($facts));
+        self::assertSame(
+            'This subtitle has 48 spoken lines over a video of 122 minutes, fewer than 2 a minute, so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, Label in Edit Subtitles marks it as forced.',
+            $facts[SubtitleRowFacts::FORCED_KIND]['sentence'],
+        );
+    }
+
+    /** A subtitle marked forced, or one with as many lines as a full one, is never said to be forced. */
+    public function testAMarkedOrFullSubtitleIsNotSaidToBeForced(): void
+    {
+        $marked = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(31, 812)))->facts();
+        $full = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800, 812)))->facts();
+        $notCounted = SubtitleRowFacts::describe(self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(800)))->facts();
+
+        self::assertArrayNotHasKey(SubtitleRowFacts::FORCED_KIND, self::byKind($marked));
+        self::assertArrayNotHasKey(SubtitleRowFacts::FORCED_KIND, self::byKind($full));
+        self::assertArrayHasKey(SubtitleTimingKind::EndsEarly->value, self::byKind($notCounted), 'A full subtitle that stops early still says where.');
+    }
+
+    public function testAStretchWithoutLinesSaysWhereAndHowManyTheOtherHas(): void
+    {
+        $one = new SubtitleLineCounts(700, 720, [new SubtitleLineGap(2_470_000, 2_692_000, 38)]);
+        $three = new SubtitleLineCounts(600, 720, [
+            new SubtitleLineGap(725_000, 870_000, 25),
+            new SubtitleLineGap(1_200_000, 1_270_000, 21),
+            new SubtitleLineGap(2_470_000, 2_692_000, 38),
+            new SubtitleLineGap(4_000_000, 4_090_000, 22),
+        ]);
+
+        $fact = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($one))->facts())[SubtitleRowFacts::GAP_KIND];
+        $many = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted($three))->facts())[SubtitleRowFacts::GAP_KIND];
+
+        self::assertSame(['label' => 'Lines missing 4 min', 'sentence' => 'This subtitle has no lines from 41:10 to 44:52, where the English subtitle inside the video has 38 spoken lines, so it may be missing the dialogue of that part.', 'warns' => true], $fact);
+        self::assertSame('Lines missing 9 min', $many['label']);
+        self::assertSame('This subtitle has no lines from 12:05 to 14:30, from 41:10 to 44:52, and from 1:06:40 to 1:08:10, where the English subtitle inside the video has 25, 38, and 22 spoken lines, so it may be missing the dialogue of those parts. It has 1 more such stretch.', $many['sentence']);
+    }
+
+    /** A subtitle that is forced, by its flag or by its few lines, has no lines in most of the video and is never said to lack them. */
+    public function testAForcedSubtitleIsNeverSaidToLackLines(): void
+    {
+        $gaps = [new SubtitleLineGap(2_470_000, 2_692_000, 38)];
+        $marked = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, false, self::counted(new SubtitleLineCounts(700, 720, $gaps)))->facts();
+        $few = SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: self::counted(new SubtitleLineCounts(40, 720, $gaps)))->facts();
+
+        self::assertArrayNotHasKey(SubtitleRowFacts::GAP_KIND, self::byKind($marked));
+        self::assertArrayNotHasKey(SubtitleRowFacts::GAP_KIND, self::byKind($few));
+        self::assertArrayHasKey(SubtitleRowFacts::FORCED_KIND, self::byKind($few));
     }
 }

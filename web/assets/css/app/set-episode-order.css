@@ -347,10 +347,26 @@
     border-spacing: 0;
 }
 
+/* The strip is one panel of the series' facts in the media server, so it reads as a whole and
+   apart from the list under it. */
 .so-plan {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--space-6);
+    gap: var(--space-4) var(--space-6);
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+/* The arrow from Order Now to New Order shows only where the two stand side by side. It stands at
+   the height of the values, under the labels' line. */
+.so-plan__to {
+    display: none;
+    place-items: center;
+    height: var(--ctl-height-sm);
+    margin-top: calc(var(--text-caption) * 1.5 + var(--space-2));
+    color: var(--text-muted);
 }
 
 /* A row of the strip under its cells, such as why nothing can be set on the media server chosen in
@@ -398,41 +414,26 @@
     white-space: nowrap;
 }
 
-/* Where the columns fit, the strip shares the list's columns, so Order Now stands over Plex Shows
-   Now and New Order over Plex Will Show, and every column of the list keeps its width from row
-   to row and from series to series, with each cell on one line and the whole text on hover. */
-@container (width >= 960px) {
+/* Where the columns fit, the strip holds its facts in one row of even columns, with the arrow
+   between Order Now and New Order. */
+@container (width >= 720px) {
     .so-plan {
-        grid-template-columns: 6rem repeat(3, minmax(0, 1fr)) 8.5rem 15rem;
-        gap: 0;
-        overflow: hidden;
-        scrollbar-gutter: stable;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr);
     }
 
-    .so-plan__cell {
-        padding-inline: var(--space-4);
+    .so-plan__to {
+        display: grid;
     }
 
-    .so-plan__series,
-    .so-plan__new {
-        grid-column: span 2;
-    }
-
-    .so-plan__row {
-        padding: var(--space-6) var(--space-4) 0;
-    }
-
-    /* With the Media Server menu first, the strip holds its four settings in four columns of one
-       width, which no longer stand over the list's columns. */
+    /* With the Media Server menu first, the menu takes a column of the same width before them. */
     .so-plan--server {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr)) auto minmax(0, 1fr);
     }
+}
 
-    .so-plan--server > .so-plan__series,
-    .so-plan--server > .so-plan__new {
-        grid-column: auto;
-    }
-
+/* Where the columns fit, every column of the list keeps its width from row to row and from series
+   to series, with each cell on one line and the whole text on hover. */
+@container (width >= 960px) {
     .so-episodes {
         table-layout: fixed;
     }

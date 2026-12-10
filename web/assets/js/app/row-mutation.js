@@ -446,6 +446,8 @@ export function handleRowMutation(data) {
     const oldId = data.old_media_file_id ? Number(data.old_media_file_id) : null;
 
     liveUpdateLog("row-mutation.received", {action, mediaFileId: id, ids, oldId});
+    // An open dialog that counts files, such as Delete, reads its selection again.
+    document.body.dispatchEvent(new CustomEvent("media-rows-changed", {bubbles: true}));
 
     // A row arriving under the scanning overlay would land behind it, so the table is
     // fetched whole instead, and that fetch carries the row.

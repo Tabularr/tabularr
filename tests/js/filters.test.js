@@ -11,6 +11,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {loadOnce} from "./support/load-once.js";
 
 vi.mock("app/presets", () => ({
     dispatchLibraryPanelRefresh: vi.fn(),
@@ -105,6 +106,9 @@ const FORM = `
 function setPage(pageId) {
     document.body.setAttribute("data-page", pageId);
 }
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(loadFilters);
 
 beforeEach(async () => {
     await loadFilters();

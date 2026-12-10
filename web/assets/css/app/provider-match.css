@@ -25,12 +25,6 @@
     color: var(--text-emphasis);
 }
 
-.pm-sub {
-    margin: var(--space-2) 0 0;
-    color: var(--text);
-    font-size: var(--text-sm);
-}
-
 /* The heading of the overview and of each area: the name, what it is for, and the suggestion. */
 .pm-area-head {
     display: flex;

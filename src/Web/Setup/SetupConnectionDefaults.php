@@ -27,7 +27,8 @@ use App\MediaServer\FolderWatchStatusStore;
  * A connection's own dialog sets the same values for it alone, so the connections can differ,
  * and a row then holds no shared value. A save writes through the same
  * {@see LibraryConfigSyncService::saveConnections()} the Connections page saves through, and
- * changes only the connections whose type offers the choice.
+ * changes only the connections whose type offers the choice. The permissions it saves are also
+ * the ones a connection added later starts with.
  */
 final readonly class SetupConnectionDefaults
 {
@@ -35,6 +36,7 @@ final readonly class SetupConnectionDefaults
         private ConnectionRegistry $connections,
         private LibraryConfigSyncService $configSync,
         private FolderWatchStatusStore $folderWatch,
+        private ConnectionStartingPermissions $starting,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
     ) {}
@@ -92,13 +94,19 @@ final readonly class SetupConnectionDefaults
 
     /**
      * Sets Scan Requests and each listed permission on every connection whose type offers it. A
-     * null Scan Requests, and a permission left out, keep each connection's own value.
+     * null Scan Requests, and a permission left out, keep each connection's own value. Each listed
+     * permission is also what a connection added later starts with, which
+     * {@see ConnectionStartingPermissions} keeps.
      *
      * @param array<string, bool> $changes on or off, keyed by {@see ConnectionChange} value
      * @return Result<int> how many connections changed
      */
     public function save(?ScanRequests $scan, array $changes): Result
     {
+        $kept = $changes === [] ? null : $this->starting->save($changes)->log($this->resultHandler, __METHOD__);
+        if ($kept !== null && $kept->isFailure()) {
+            return $kept;
+        }
         $arrays = [];
         $changed = 0;
         foreach ($this->connections->getConnections() as $connection) {

@@ -8,10 +8,10 @@
  * Mirrors: web/assets/js/app/trash-dialog.js
  */
 
-import {beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {installActionDelegation} from 'app/actions';
-import {applyTrashMode} from 'app/trash-dialog';
+import {applyTrashMode, ROWS_CHANGED_EVENT, TRASH_REREAD_DELAY_MS} from 'app/trash-dialog';
 
 const FIXTURE = `
 <form data-trash-dialog>
@@ -131,5 +131,113 @@ describe('Delete dialog', () => {
         setBox('[data-trash-removal]', true);
 
         expect(titlesSubmit().disabled).toBe(true);
+    });
+});
+
+/**
+ * The dialog of one folder as the server draws it, with the folder's file count and the files
+ * beside them that are not in the library.
+ *
+ * @param {number} files @param {number} untracked
+ */
+function folderDialog(files, untracked) {
+    return `<div class="modal-backdrop"><div class="modal-content" role="dialog" tabindex="-1">
+<div class="modal-header"><h2>Delete</h2></div>
+<form class="modal-form" data-trash-dialog hx-post="/partials/ctx-dialog/trash?library_ids=3&amp;q=dune">
+<div class="modal-body">
+    <input type="hidden" name="folders[]" value="/media/Dune">
+    <input type="hidden" name="operation_mode" value="files">
+    <button type="button" data-operation-mode="files" class="is-active">Files</button>
+    <button type="button" data-operation-mode="folders">Folders</button>
+    <fieldset data-trash-mode="files"><input type="hidden" name="files_hash" value="f1">
+        <p>Move 0 files to the trash?</p><input type="checkbox" name="unmonitor_in_media_manager" value="1"></fieldset>
+    <fieldset data-trash-mode="folders" hidden disabled><input type="hidden" name="folders_hash" value="h${files}">
+        <p class="ctx-dialog-question">Move ${files} files in Dune to the trash?</p>
+        <details class="ctx-dialog-affected" data-file-listing><summary>1 Folder</summary><p>/media/Dune</p></details>
+        <input type="checkbox" name="unmonitor_in_media_manager" value="1">
+        <p class="ctx-dialog-note">The folder also holds ${untracked} files that are not in the library. They stay on disk.</p>
+    </fieldset>
+</div>
+<button type="submit" data-trash-mode-for="files">Trash 0 Files</button>
+<button type="submit" data-trash-mode-for="folders" hidden disabled>Trash 1 Folder (${files} Files)</button>
+</form></div></div>`;
+}
+
+describe('Delete dialog under a live update', () => {
+    /** @type {import('vitest').Mock} */
+    let fetchMock;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        document.body.innerHTML = '<div id="ctx-dialog-anchor">' + folderDialog(3, 2) + '</div>';
+        fetchMock = vi.fn(async () => new Response(folderDialog(5, 1), {status: 200, headers: {'Content-Type': 'text/html'}}));
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    /** @returns {Promise<void>} once the re-read has settled */
+    async function liveUpdate() {
+        document.body.dispatchEvent(new CustomEvent(ROWS_CHANGED_EVENT, {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(TRASH_REREAD_DELAY_MS);
+        await vi.runAllTimersAsync();
+    }
+
+    it('reads the folder coverage again, keeping the mode, the checks, the open list and the focus', async () => {
+        applyTrashMode(form(), 'folders');
+        const unmonitor = box('fieldset[data-trash-mode="folders"] input[name="unmonitor_in_media_manager"]');
+        unmonitor.checked = true;
+        /** @type {HTMLDetailsElement} */ (form().querySelector('details')).open = true;
+        unmonitor.focus();
+
+        await liveUpdate();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('/partials/ctx-dialog/trash/open');
+        expect(JSON.parse(init.body)).toMatchObject({folders: ['/media/Dune'], mode: 'folders', library_ids: '3', q: 'dune'});
+        const folders = form().querySelector('fieldset[data-trash-mode="folders"]');
+        expect(folders?.querySelector('.ctx-dialog-question')?.textContent).toBe('Move 5 files in Dune to the trash?');
+        expect(folders?.querySelector('.ctx-dialog-note')?.textContent).toContain('1 files that are not in the library');
+        expect(box('input[name="folders_hash"]').value).toBe('h5');
+        expect(box('input[name="operation_mode"]').value).toBe('folders');
+        expect(/** @type {HTMLElement} */ (folders).hidden).toBe(false);
+        expect(form().querySelector('button[data-trash-mode-for="folders"]')?.textContent).toBe('Trash 1 Folder (5 Files)');
+        const fresh = box('fieldset[data-trash-mode="folders"] input[name="unmonitor_in_media_manager"]');
+        expect(fresh).not.toBe(unmonitor);
+        expect(fresh.checked).toBe(true);
+        expect(/** @type {HTMLDetailsElement} */ (form().querySelector('details')).open).toBe(true);
+        expect(document.activeElement).toBe(fresh);
+    });
+
+    it('reads once for a burst of updates, and leaves a dialog that reads the same as it is', async () => {
+        fetchMock.mockImplementation(async () => new Response(folderDialog(3, 2), {status: 200}));
+        const question = form().querySelector('fieldset[data-trash-mode="folders"] .ctx-dialog-question');
+
+        document.body.dispatchEvent(new CustomEvent(ROWS_CHANGED_EVENT, {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(TRASH_REREAD_DELAY_MS / 2);
+        await liveUpdate();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(form().querySelector('fieldset[data-trash-mode="folders"] .ctx-dialog-question')).toBe(question);
+    });
+
+    it('keeps what it showed when the read fails', async () => {
+        fetchMock.mockImplementation(async () => new Response('<p>error</p>', {status: 500}));
+
+        await liveUpdate();
+
+        expect(form().querySelector('fieldset[data-trash-mode="folders"] .ctx-dialog-question')?.textContent).toBe('Move 3 files in Dune to the trash?');
+    });
+
+    it('reads nothing when no Delete dialog is open', async () => {
+        document.body.innerHTML = '<div id="ctx-dialog-anchor"></div>';
+
+        await liveUpdate();
+
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

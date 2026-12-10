@@ -363,36 +363,6 @@ class MediaServerTitleRepository
     }
 
     /**
-     * Keeps the order a server shows a show in, as Set in Plex read it from the server when it was
-     * pressed, with the time it read it, so Compare Episodes names the order the server showed then
-     * rather than the one the last sync read.
-     *
-     * @param MediaServerShowOrder $episodeOrder
-     * @return Result<int> how many rows hold the show
-     */
-    public function recordShownOrder(int $connectionId, string $remoteId, array $episodeOrder, string $now): Result
-    {
-        return $this->sqliteStatementRunner->execute(
-            'UPDATE mediaserver_titles SET episode_order = :episode_order, episode_order_group = :episode_order_group,
-                    remote_episode_order = :remote_episode_order, remote_episode_order_name = :remote_episode_order_name,
-                    remote_episode_orders_json = :remote_episode_orders_json, episode_order_read_at = :now
-              WHERE connection_id = :connection_id AND remote_id = :remote_id',
-            [
-                ':episode_order'              => [$episodeOrder['episode_order'], $episodeOrder['episode_order'] === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':episode_order_group'        => [$episodeOrder['episode_order_group'], $episodeOrder['episode_order_group'] === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':remote_episode_order'       => [$episodeOrder['remote_episode_order'], $episodeOrder['remote_episode_order'] === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':remote_episode_order_name'  => [$episodeOrder['remote_episode_order_name'], $episodeOrder['remote_episode_order_name'] === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':remote_episode_orders_json' => [$episodeOrder['remote_episode_orders_json'], $episodeOrder['remote_episode_orders_json'] === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':now'                        => [$now, SQLITE3_TEXT],
-                ':connection_id'              => [$connectionId, SQLITE3_INTEGER],
-                ':remote_id'                  => [$remoteId, SQLITE3_TEXT],
-            ],
-            'recordShownOrder',
-            LogCategory::forClass(self::class),
-        );
-    }
-
-    /**
      * Stamps the time Tabularr read the order a show is in. It is written on its own, so a row
      * whose values are all unchanged stays unwritten by the upsert, and a show read again only
      * moves this time.

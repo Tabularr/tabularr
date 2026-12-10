@@ -131,6 +131,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the status GNU timeout reads after its KILL, 128 plus 9, which POSIX shells define.',
         'Core/Process/PosixTimeout.php::KILLED_AFTER_GRACE_SIGNAL'
             => "STAY: KILL's signal number, which PHP's exec() reports for a process KILL ended.",
+        'Core/Process/WindowsPriority.php::IDLE_PRIORITY_CLASS'
+            => 'STAY: the priority class number of the Windows API, which Windows defines.',
         'Notifications/Script/ScriptCommand.php::BATCH_EXTENSIONS'
             => 'STAY: the extensions Windows runs through cmd.exe, which Windows defines.',
         'Notifications/Script/ScriptTargetSender.php::SETTING_TIME_LIMIT'

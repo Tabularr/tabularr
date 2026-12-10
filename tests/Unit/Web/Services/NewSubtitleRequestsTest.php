@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Config\Model\MediaKind;
+use App\Connections\Registry\Connection;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -16,6 +18,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadLookup;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
@@ -71,6 +74,25 @@ final class NewSubtitleRequestsTest extends TestCase
         self::assertTrue($asked->isSuccess(), $asked->getMessage());
     }
 
+    /**
+     * The line the page shows once the requests are written says that Tabularr is asking, because
+     * the run that sends them has not ended yet, and names the connection the run asks, as the
+     * toast of a request that fails does, with the ids of the requests the line waits for.
+     */
+    public function testTheLineSaysTabularrIsAskingTheConnectionByItsName(): void
+    {
+        $requests = $this->createStub(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->method('add')->willReturn(Result::successWithArray([3]));
+        $tasks = $this->createStub(TaskHandler::class);
+        $tasks->method('launch')->willReturn(Result::successWithArray(['job_id' => 9]));
+
+        $asked = $this->service($requests, $tasks, FixedWritePolicy::readAndWrite(), NewSubtitleSource::Bazarr, self::record(SubtitleDownloadAction::Downloaded))->ask([7], SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($asked->isSuccess(), $asked->getMessage());
+        self::assertSame(['message' => 'Tabularr is asking Lab Bazarr to delete and blacklist 1 subtitle and to search for another.', 'requests' => [3]], $asked->getValue());
+    }
+
     public function testARowAScanListedThatNoHistoryHoldsIsNotAskedAbout(): void
     {
         $requests = $this->createMock(SubtitleManagerRequestRepository::class);
@@ -115,6 +137,11 @@ final class NewSubtitleRequestsTest extends TestCase
         $checks->method('listingsByIds')->willReturn(Result::successWithArray([$listing]));
         $reader = $this->createStub(SubtitleDownloadReader::class);
         $reader->method('hasReader')->willReturn(true);
+        $reader->method('targetOf')->willReturn(Result::successWithArray([
+            'connection' => new Connection('bazarr-1', 'Lab Bazarr', 'bazarr', true, '192.168.1.200', 6767, false, '', 'key', ''),
+            'lookup' => new SubtitleDownloadLookup('/media/a.en.srt', MediaKind::Movie, ['1']),
+            'path' => '/media/a.en.srt',
+        ]));
         $results = new ResultHandler(self::createStub(LoggerInterface::class));
         $compare = new SubtitleCompareReader(
             $this->createStub(MediaFileRepository::class),

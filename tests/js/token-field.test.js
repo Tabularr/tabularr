@@ -300,6 +300,28 @@ describe("an editable field", () => {
         expect(field.getValues()).toEqual(["a2"]);
     });
 
+    it("keeps editing on a click or a drag inside the text, so the cursor goes where the click was, and ends only on a click outside, Enter, or Escape", () => {
+        const {field, host} = mount({values: ["x264", "hevc"], editable: true, orderable: true});
+        const input = edit(host, 0);
+        const chip = /** @type {HTMLElement} */ (input.closest(".token-field-token"));
+        expect(chip.draggable, "a drag in the text selects it rather than moving the chip").toBe(false);
+
+        input.setSelectionRange(2, 2);
+        input.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, button: 0}));
+        input.dispatchEvent(new MouseEvent("mouseup", {bubbles: true, cancelable: true, button: 0}));
+        input.click();
+
+        expect(host.querySelector(".token-field-edit")).toBe(input);
+        expect(document.activeElement).toBe(input);
+        expect(input.selectionStart).toBe(2);
+
+        input.value = "x265";
+        input.blur();
+        expect(field.getValues()).toEqual(["x265", "hevc"]);
+        expect(host.querySelector(".token-field-edit")).toBeNull();
+        expect(/** @type {HTMLElement} */ (host.querySelector(".token-field-token")).draggable, "a chip moves again once its edit ends").toBe(true);
+    });
+
     it("does not edit unless asked", () => {
         const {host} = mount({values: ["a"]});
         /** @type {HTMLElement} */ (host.querySelector(".token-field-label")).click();

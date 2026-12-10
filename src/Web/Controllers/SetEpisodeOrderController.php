@@ -31,7 +31,6 @@ use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Presenters\DirectOrderSet;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -409,7 +408,7 @@ final class SetEpisodeOrderController
                 $csv->writeRow([
                     $preview->name,
                     $show->libraryName,
-                    $episode->now->code(),
+                    $episode->now->fileCode(),
                     $episode->held->name ?? '',
                     $episode->now->shownName(),
                     $episode->then?->shownName() ?? 'Not matched',
@@ -435,56 +434,6 @@ final class SetEpisodeOrderController
             'Content-Disposition' => ContentDisposition::attachment(ContentDisposition::fileName($show->label() . ' - ' . $show->orderText($plan->orderId), 'csv', 'episode-order-' . $preview->titleId)),
             'Cache-Control'       => 'no-store',
         ]);
-    }
-
-    /**
-     * POST /ui/title/{id}/set-episode-order/direct, Set in Plex in Compare Episodes. Plex reads the
-     * series in the order asked for now, never from a kept read, and Tabularr keeps the order Plex
-     * shows it in, so a change made in Plex itself counts. When Plex shows nothing Compare
-     * Episodes cannot, Set Order starts at once and the answer names its job. Otherwise the
-     * answer says why, and `review` asks the dialog to open Set Episode Order in Media Servers on that
-     * order.
-     */
-    public function direct(Request $request): Response
-    {
-        $titleId = $request->getRouteId();
-        $wish = OrderWish::of($request->getStringInput('wish'));
-        if ($titleId === null || $wish === null || $wish->kind !== OrderWishKind::Order) {
-            $this->logger->notice('Set in Plex from Compare Episodes named no order.', LogCategory::forClass(self::class));
-
-            return ApiResponder::error('Choose an order Plex offers first.', 400, 'invalid_argument');
-        }
-        // Compare Episodes counts the orders Plex offers, so its Set in Plex sets Plex alone.
-        $connection = $this->preview->plexConnections([$titleId])[0] ?? null;
-        if ($connection === null) {
-            $this->logger->notice('Set in Plex from Compare Episodes found no Plex connection for title ' . $titleId . '.', LogCategory::forClass(self::class));
-
-            return ApiResponder::error('No Plex connection holds this series.', 422, 'invalid_argument');
-        }
-        if (!$connection->allows(ConnectionChange::EpisodeOrders)) {
-            return ApiResponder::ok(['review' => ConnectionChange::EpisodeOrders->isOffIn($connection), 'connection' => $connection->id]);
-        }
-        $read = $this->preview->readNow($connection, $titleId, $wish)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return ApiResponder::error(ReaderMessage::of($read), 502, 'dependency');
-        }
-        $name = $request->getStringInput('name');
-        $decided = DirectOrderSet::of($read->getValue(), $name !== '' ? $name : 'the order');
-        if ($decided->kind === DirectOrderSet::NOTHING) {
-            return ApiResponder::ok(['nothing' => $decided->sentence, 'nothing_html' => $decided->text->namedHtml(), 'connection' => $connection->id]);
-        }
-        if ($decided->kind === DirectOrderSet::REVIEW) {
-            return ApiResponder::ok(['review' => $decided->sentence, 'review_html' => $decided->text->namedHtml(), 'connection' => $connection->id]);
-        }
-        $launched = $this->launch($connection, [$titleId . '=' . $wish->toString()], false, false, [], false);
-        if ($launched->isFailure()) {
-            $this->logger->notice('Set in Plex from Compare Episodes was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
-
-            return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
-        }
-        $payload = $launched->getValue();
-
-        return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0, 'connection' => $connection->id]);
     }
 
     /** POST /ui/set-episode-order starts Set Episode Order in Media Servers, or its dry run. */

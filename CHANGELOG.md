@@ -43,6 +43,17 @@ All notable changes to this project are documented here. The format follows
   script tasks' public set, so a script task that reads Sonarr or Radarr through
   `MediaManagerFiles` opens its message, as the built-in tasks do, with one sentence that names
   each media manager it could not read, with why.
+- **UI — New Subtitles says May be forced on a subtitle with so few lines that it may be a
+  forced subtitle nobody marked as one.** Tabularr compares its spoken lines with another subtitle
+  of the same video in its language, and when there is none, with the length of the video, and the
+  alert takes the place of Stops at, which pointed the wrong way for such a subtitle. Its tooltip
+  says what was counted, and pressing it opens Label in Edit Subtitles, where you mark the subtitle
+  as forced. The Alerts filter lists it as May Be Forced.
+- **UI — New Subtitles says Lines missing on a subtitle with no lines for a minute or more where
+  another subtitle of the same video in its language has many.** The label adds up how long those
+  parts last, and the tooltip names the longest of them with their times. The part after the last
+  line never counts. The Alerts filter lists it as Lines Missing. Read New Subtitles reads every
+  listed subtitle again after the update, so the rows it read before get both new alerts.
 - **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
   like.** A Preview row shows the group as the list of groups on the left of the page shows it,
   with its icon or color and its number of tags, beside the chip of a tag that follows the group's
@@ -108,7 +119,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
   plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
-  the sync. Nothing is written until you click Sync. When the check refuses, it says why and offers
+  the sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
+  the check has an answer that changes something. When the check refuses, it says why and offers
   Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
 - **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
   For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
@@ -118,14 +130,16 @@ All notable changes to this project are documented here. The format follows
 - **Performance — The speech of a video is read at low priority.** FFmpeg reads the speech under
   `nice` 10 on Linux and macOS, and under `ionice` best-effort level 7 on Linux when it is
   installed, and at below normal priority on Windows, so the read gives way to playback and to
-  everything else on the machine.
+  everything else on the machine. A Tabularr that already runs lower keeps FFmpeg as low as itself.
 - **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
   Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
   from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone
   looks at it.
 - **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the speech.** The
   method Against the Speech lines each subtitle up with the speech of its video. A subtitle the
-  speech does not line up clearly is left as it was, and the run lists it with the reason.
+  speech does not line up clearly is left as it was, and the run lists it with the reason. Its
+  Audio Track menu starts with the track in the film's original language and then lists the tracks
+  by their position, and Speeds to Try chooses which frame rate changes it tries.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
@@ -559,9 +573,27 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Choices for Every Connection in setup is proved to set Jellyfin and Emby.** Allow
   Writing Watch History, Allow Setting Episode Orders, and Allow Locking Metadata each set Plex,
   Jellyfin, and Emby when turned on or off, and Allow Changing Library Agents sets Plex alone.
-  Tests now cover each one, and a server added before the step is saved takes the switches. A
-  server added after the step is saved starts with its permissions off, so a switch says Differs
-  by connection until it is turned on again.
+  Tests now cover each one, and a server added before the step is saved takes the switches.
+- **Connections — Choices for Every Connection are the starting permissions of a server added
+  later.** A Jellyfin, Emby, or Plex added after the Connections step is saved, in setup or on the
+  Connections page, starts with the permissions the step's switches hold, so the switches read On
+  or Off again rather than Differs by connection. On an install whose step was saved before, a new
+  server starts with each permission every server that offers it has on.
+- **Tasks — Rename Temporary Episode Names is now Rename Temporary Episode Titles.** The task, its
+  manual page, and the links to it use the new name, and the old manual address leads to the new
+  page. A saved run, preset, schedule, or trigger of the task keeps working, and a preset or trigger
+  named after the task takes the new name.
+- **UI — Title Matching, Media Server Matching, and Compare Providers say one fact in each line.**
+  The line under a view's name, each empty view, and each note say one thing, and what a view lists
+  and how its rows are ordered is in a tooltip.
+- **UI — Recommended in the icon picker also finds icons by Font Awesome's search words.** It
+  searches the words Font Awesome publishes for each icon, as the Icon library tab does.
+- **UI — Merge into Another Tag, Link, and Set Appearance in Title Tags are 640 pixels wide.** Each
+  holds one to three fields, so it is as wide as the group dialog, and each description shares its
+  row with its field. The other large dialogs keep 900 pixels, because what they hold fills them.
+- **UI — Set Episode Order's strip over the list is one panel.** It names the server's library, gives
+  Order Now its order's whole name with *The library's default* on the line under it, and points
+  with an arrow from Order Now to New Order.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
@@ -2211,6 +2243,70 @@ All notable changes to this project are documented here. The format follows
   heading of a file whose quality stays reads "The name keeps the quality Lab Sonarr holds" rather
   than naming Sonarr or Radarr together.
 
+- **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
+  row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
+  the green check, which says nothing asks for a look, though the check confirmed nothing.
+- **Processing — A check against the speech you ask for is never dropped.** Opening Sync to Speech
+  on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the
+  first time, and an answer for another audio track asked in the same second could be kept for
+  the wrong one.
+- **Processing — A video replaced while its speech is read keeps no speech profile.** The read now
+  checks the file again when FFmpeg ends, and the next library scan reads the new file first.
+- **Performance — The speech read never runs FFmpeg above Tabularr itself.** On Linux, a Tabularr
+  that ran at a niceness above 10 or at the idle disk priority had FFmpeg raised to 10 and to
+  best-effort, and on Windows a Tabularr at idle priority started FFmpeg at below normal.
+- **Processing — A part's speed change also changes how long each VobSub picture shows.** Syncing a
+  VobSub subtitle in parts changed when each picture showed but not how long, so a picture of a
+  stretched part left the screen too early.
+- **UI — The line after Delete and Blacklist or Ask Bazarr to Sync says what happened.** It said
+  "Bazarr is asked to delete and blacklist 1 subtitle" even when the request failed or was left out
+  because the connection monitor held the connection, and it named the type rather than the
+  connection. It now names the connection while Tabularr asks, and says how the requests ended
+  once they have, also when the list was drawn again while it waited.
+- **Processing — Sync Subtitles from Bazarr to the Speech syncs the subtitle Bazarr just wrote.**
+  The sync it started deferred that file as recently modified, and nothing ran it again.
+- **UI — Spoken Lines in Sync to Speech says over the whole video when the cues run past its end.**
+  It said a share above 100% for a subtitle of a longer cut of the video.
+- **UI — A speech alert stands beside the timing alerts, and May be forced says the few lines
+  once.** The speech alert comes after the timing alerts and before Lines missing, as the Alerts
+  filter lists them, and a subtitle that may be forced shows no second alert that it has too few
+  lines, from the timing comparison or from a check against the speech.
+- **UI — The toast of a subtitle manager that did not answer says only what a person reads.** It
+  ended with the request Tabularr sent, such as "GET http://…: Failed to connect", which stays in
+  the warning on the Events page.
+
+- **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
+  The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
+  longer stands apart from the words around it with a wide gap on each side.
+- **UI — An Episode Matching card names only the media servers its season table and Compare
+  Episodes show.** A server that matched the series to another work, or holds its episodes under no
+  series row of its own, is no longer counted in the card's note as showing files as the wrong
+  episode while it has no column and no Set button.
+- **Tasks — Staged Files names a subtitle that goes to the trash once.** The sentence after a
+  split's parts no longer names a subtitle the Needs a look line already names.
+- **UI — The Filters button keeps Temporary Filters, Task Results, and Work Folder in title case.**
+  The button drawn again after a live update read them in sentence case, where the page draws
+  them in title case.
+- **UI — The Icon library keeps the icons it found when a synonym search fails.** A synonym search
+  that fails no longer empties the results, and the line above them names the typed word without
+  its collection prefix.
+- **UI — A tag dropped on the group it is already in is named as the tag.** The message reads "The
+  tag was already in" the group, or counts the tags dropped, where it counted the selected tags.
+- **UI — A chip's value edited in place keeps editing on a click in its text.** In the Filter
+  Preset Builder, the Style Preset Builder, and Temporary Filters, a click inside the value being
+  edited places the cursor and a drag selects text. Only a click outside it, Enter, or Escape ends
+  the editing.
+- **UI — A task chip's card says when what the task did could not be read.** The card stayed open
+  and empty when its request failed.
+- **UI — The Delete dialog reads its files again after a live update.** A scan or task that adds or
+  removes files under an open Delete dialog updates its counts and folder coverage a second after
+  the changes stop, and the dialog keeps its mode, checks, open lists, scroll, and focus.
+- **UI — Closing a dialog opened from a row's menu gives the focus back to the row.** A right-click
+  left the focus on the page's main area, so after Delete or another dialog closed, the arrow keys
+  no longer moved through the table.
+- **Docs — Shorten Long Paths for Windows says folder name and file name.** Its option text and
+  manual page said a bare name.
 - **Connections — Release Info shows the new file ID and quality right after a rename.** Once
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media

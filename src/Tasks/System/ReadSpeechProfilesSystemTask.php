@@ -98,10 +98,13 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
                     ->withCategory(LogCategory::forClass(self::class))->withCause($next);
             }
             $ask = $next->getValue();
-            if ($ask === null || isset($seen[$ask->mediaFileId . '|' . $ask->askedAt])) {
+            // An ask is the one taken before only with the same time and audio track, because a
+            // person can ask for another track in the second a read began.
+            $taken = $ask === null ? '' : $ask->mediaFileId . '|' . $ask->askedAt . '|' . ($ask->audioStream ?? '');
+            if ($ask === null || isset($seen[$taken])) {
                 break;
             }
-            $seen[$ask->mediaFileId . '|' . $ask->askedAt] = true;
+            $seen[$taken] = true;
 
             $outcome = $this->fileRead->read($ask, $this->stopWatch($reporter))->log($this->resultHandler, __METHOD__);
             if ($outcome->isFailure()) {
