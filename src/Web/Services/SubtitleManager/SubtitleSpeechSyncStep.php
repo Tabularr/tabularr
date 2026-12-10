@@ -56,7 +56,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: StepOptionsView, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -149,6 +149,8 @@ final readonly class SubtitleSpeechSyncStep
             'otherTrack' => null,
             'speeds' => '',
             'options' => $options,
+            'noChange' => false,
+            'idleNote' => 'Nothing changes.',
             'result' => null,
         ];
         if ($source === null || $video === null) {
@@ -205,6 +207,9 @@ final readonly class SubtitleSpeechSyncStep
         $panel['source'] = ['kind' => $panel['playerKind'], 'text' => $preview->sourceText];
         $panel['after'] = $preview->retiming === null ? null : ['kind' => $panel['playerKind'], 'text' => $preview->retiming->text];
         $panel['strip'] = $this->strip($video->videoId, $check, $panel['rows']);
+        // One subtitle with no change to write leaves Sync with nothing to do. With several, Sync
+        // still runs for the others, and the task skips each one its own check refuses.
+        $panel['noChange'] = $change === null && $panel['total'] === 1;
         if ($change !== null && $preview->retiming !== null) {
             $chips = [['text' => CountFormatter::withNoun($preview->retiming->kept(), 'cue moved', 'cues moved'), 'kind' => 'neutral']];
             $out = count($preview->retiming->takenOut) + $preview->retiming->dropped;
