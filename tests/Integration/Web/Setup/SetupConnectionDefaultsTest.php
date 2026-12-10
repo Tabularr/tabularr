@@ -590,14 +590,6 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         return $this->jsonResponse($this->service(SetupConnectionsController::class)->save($this->post('/setup/connections/save', $body)));
     }
 
-    /** @return array<string, mixed> every stored setting but the bookkeeping of the config.json sync, which each save moves */
-    private function settingsBesidesSync(): array
-    {
-        $all = Cast::toStringKeyedArray($this->service(AppSettingsRepository::class)->getAll()->getValue());
-
-        return array_filter($all, static fn(string $key): bool => !str_starts_with($key, 'config_sync.'), ARRAY_FILTER_USE_KEY);
-    }
-
     private function stored(string $key): string
     {
         $stored = $this->service(AppSettingsRepository::class)->getByKey($key);

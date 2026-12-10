@@ -2986,6 +2986,7 @@
         "open-on-site": "fa-up-right-from-square",
         "opens-menu": "fa-angle-down",
         "options": "fa-sliders",
+        "order-change": "fa-arrow-right",
         "other-library-type": "fa-shapes",
         "outside-libraries-allowed": "fa-folder-open",
         "outside-libraries-refused": "fa-circle-xmark",

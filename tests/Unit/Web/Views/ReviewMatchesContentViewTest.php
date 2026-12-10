@@ -66,7 +66,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
             // A view whose sentence leaves out what it lists carries that in the sentence's tooltip.
             self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub"(?: role="note" tabindex="0" data-tooltip="[^"]+")?>' . preg_quote($opening, '~') . '~', $html, $match, PREG_OFFSET_CAPTURE), $view . ' describes itself as "' . $opening . '".');
-            $description = $match[0][1];
+            // No match leaves the description past every line, so the check below fails.
+            $description = $match === [] ? PHP_INT_MAX : $match[0][1];
             self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
@@ -1341,9 +1342,10 @@ final class ReviewMatchesContentViewTest extends TestCase
             $lines = (new \DOMXPath($document))->query('//p[contains(@class, "pm-view-sub") or contains(@class, "empty-state__hint") or contains(@class, "pm-aside")]');
             self::assertNotFalse($lines);
             foreach ($lines as $line) {
+                self::assertInstanceOf(\DOMElement::class, $line);
                 $text = trim((string) preg_replace('/\s+/u', ' ', $line->textContent));
                 // A fact may be followed by one short instruction that leads to the setting it names.
-                $most = $line instanceof \DOMElement && $line->getElementsByTagName('a')->length > 0 ? 2 : 1;
+                $most = $line->getElementsByTagName('a')->length > 0 ? 2 : 1;
                 self::assertLessThanOrEqual($most, preg_match_all('/[.?!](?=\s|$)/u', $text), $case . ': one fact in “' . $text . '”');
                 self::assertDoesNotMatchRegularExpression('/\b(?:its|by|the) name\b/u', $text, $case . ': a title is never a bare name in “' . $text . '”');
             }

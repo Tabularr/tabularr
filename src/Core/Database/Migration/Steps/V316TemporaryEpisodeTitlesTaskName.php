@@ -118,7 +118,7 @@ final class V316TemporaryEpisodeTitlesTaskName implements MigrationStep
         }
         $read = $db->prepare('SELECT id, task_key, preset_name FROM task_presets ORDER BY id');
         if ($read === false) {
-            return self::failure('Could not prepare the read of the task presets: ' . $db->lastErrorMsg());
+            return Result::databaseFailure('Could not prepare the read of the task presets: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
         $rows = $read->execute();
         if ($rows === false) {
@@ -161,7 +161,7 @@ final class V316TemporaryEpisodeTitlesTaskName implements MigrationStep
     {
         $statement = $db->prepare($sql);
         if ($statement === false) {
-            return self::failure('Could not prepare a rename of the presets and triggers of Rename Temporary Episode Titles: ' . $db->lastErrorMsg());
+            return Result::databaseFailure('Could not prepare a rename of the presets and triggers of Rename Temporary Episode Titles: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
         foreach ($bindings as $name => $value) {
             $statement->bindValue($name, $value, is_int($value) ? SQLITE3_INTEGER : SQLITE3_TEXT);
