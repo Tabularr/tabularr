@@ -9,6 +9,7 @@ use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,7 +57,7 @@ final class R109SubtitleLineCountsTest extends TestCase
         $result = $db->query('PRAGMA runtime.table_info(cache_subtitle_timing_comparisons)');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $columns[] = $row['name'] . ' ' . $row['type'] . ' ' . $row['notnull'] . ' ' . var_export($row['dflt_value'], true);
+            $columns[] = Cast::toString($row['name']) . ' ' . Cast::toString($row['type']) . ' ' . Cast::toString($row['notnull']) . ' ' . var_export($row['dflt_value'], true);
         }
 
         return $columns;

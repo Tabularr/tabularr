@@ -15,7 +15,11 @@ use PHPUnit\Framework\TestCase;
  */
 final class SubtitleLineGapsTest extends TestCase
 {
-    /** A line every three seconds, a second and a half long, from `$fromMs` up to `$toMs`. */
+    /**
+     * A line every three seconds, a second and a half long, from `$fromMs` up to `$toMs`.
+     *
+     * @return list<array{start: int, end: int, text: string}>
+     */
     private static function dense(int $fromMs, int $toMs, string $word = 'Line'): array
     {
         $lines = [];

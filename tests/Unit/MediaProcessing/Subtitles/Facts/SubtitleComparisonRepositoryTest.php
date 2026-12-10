@@ -100,9 +100,9 @@ final class SubtitleComparisonRepositoryTest extends TestCase
         $alone = new SubtitleComparisonRequest('alone', 7, '1:1', 'en', null);
         $before = new SubtitleComparisonRequest('before', 7, '1:1', 'en', null);
         $gaps = [new SubtitleLineGap(0, 61_000, 20), new SubtitleLineGap(2_470_000, 2_692_000, 38)];
-        $this->comparisons->save($counted, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(31, 812, $gaps)));
-        $this->comparisons->save($alone, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(0)));
-        $this->comparisons->save($before, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW));
+        self::assertTrue($this->comparisons->save($counted, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(31, 812, $gaps)))->isSuccess());
+        self::assertTrue($this->comparisons->save($alone, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(0)))->isSuccess());
+        self::assertTrue($this->comparisons->save($before, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW))->isSuccess());
 
         $found = $this->comparisons->find([$counted, $alone, $before], SubtitleComparisonService::RULES_KEY)->getValue();
 
