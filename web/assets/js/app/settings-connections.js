@@ -2650,12 +2650,14 @@ function initConnectionActionMenus(root) {
  * which is what an unchanged connection posts. `api_key_cleared` says the blank is
  * deliberate, so Test reports what saving would produce.
  *
- * @returns {{type: string, address: string, port: string, ssl: boolean, base_url: string, api_key: string, api_key_cleared: string, api_key_grant: string, _prev_id: string}}
+ * @returns {{type: string, name: string, address: string, port: string, ssl: boolean, base_url: string, api_key: string, api_key_cleared: string, api_key_grant: string, _prev_id: string}}
  */
 function connectionFormData() {
     const apiKey = /** @type {HTMLInputElement} */ (document.getElementById("connection-api-key"));
     return {
         type: connectionTypeInput().value,
+        // The answer of a connection that did not answer names it, as the monitor's does.
+        name: /** @type {HTMLInputElement} */ (document.getElementById("connection-name")).value,
         address: /** @type {HTMLInputElement} */ (document.getElementById("connection-address")).value,
         port: /** @type {HTMLInputElement} */ (document.getElementById("connection-port")).value,
         ssl: /** @type {HTMLInputElement} */ (document.getElementById("connection-ssl")).checked,
