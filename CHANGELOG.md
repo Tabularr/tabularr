@@ -457,6 +457,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A connection that has never answered is held unavailable too.** After the same
+  two failed checks in a row that hold a connection that answered before, Settings → Connections
+  shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
+  timeout until it answers.
+- **Rename — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
+  File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
+  of the renamed file never changes the quality, and the dry run says the quality stays and why,
+  naming the connection where the permission can be turned on.
+- **Watch history — Save Watch History, Restore Watch History, and Put Watch Back name each media
+  server they could not read.** The run's message names the servers with why, once, and the run
+  ends Completed with errors. A server the connection monitor holds unavailable is left out and
+  sent nothing, and the message says since when.
+
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
   series held by two or more media servers, the Media Server menu is the first cell over the list,
   and it works while the series reads and after the read fails. Opened from a server's count of
@@ -2107,6 +2120,20 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Media managers — Release Info shows the new file id and quality right after a rename.** Once
+  Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
+  reads that title again, so Release Info no longer shows the old file until Get Latest from Media
+  Managers runs.
+- **Connections — A connection that does not answer is named by its own name.** Test Connection
+  and the connection monitor's reason say, for example, "Sonarr 4K did not answer at
+  192.168.1.20:8989" rather than naming only the type.
+- **Connections — One failed request to a media server writes one line in Events.** Artwork, cast
+  photos, Plex's metadata and account requests, and Plex's clock write the sentence, the request,
+  and the transfer's own words in one line, where a failure wrote two.
+- **Subtitles — Ask the Subtitle Manager says a held subtitle manager was left out for every
+  request to it.** A subtitle manager that failed and then was held is named once, and two
+  connections refused for different credentials each get their own sentence.
 
 - **UI — The Episode Matching orders table keeps every row the same height.** Each row of the
   orders table is at least 28 pixels, and the Closest tag stands on the same line as the order's
