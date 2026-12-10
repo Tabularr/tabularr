@@ -5,7 +5,9 @@
  *
  * The server draws everything the check found. This module only feeds the step video the text
  * the switch names, which is the subtitle after the sync until a person picks Now, and asks for
- * step 2 again with another audio track.
+ * step 2 again with another audio track. A refusal's Ask Bazarr to Sync shows while the strip of
+ * New Subtitles under the dialog offers it, and presses the strip's own button, so the ask has one
+ * route and the strip shows how it ended.
  */
 
 import {registerActions} from "app/actions";
@@ -38,6 +40,10 @@ export function paintSpeech(root) {
         button.classList.toggle("is-active", on);
         button.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    const ask = panel.querySelector("[data-action=\"subtitles.speech-ask-bazarr\"]");
+    if (ask instanceof HTMLElement) {
+        ask.hidden = stripAsk(root) === null;
+    }
     const text = subtitleOf(panel, shown);
     const host = panel.closest("#subtitle-manager");
     if (host instanceof HTMLElement && text) {
@@ -82,7 +88,24 @@ export function seekSeconds(element, shown) {
     return Math.max(0, Number(at || 0)) / 1000;
 }
 
+/**
+ * The Ask Bazarr to Sync button of the strip that Edit Subtitles shows when it was opened from a
+ * row of New Subtitles, while it can ask, or null.
+ *
+ * @param {ParentNode} root
+ * @returns {HTMLButtonElement | null}
+ */
+function stripAsk(root) {
+    const button = root.querySelector("#new-subtitles-strip [data-strip-ask=\"resync\"]");
+
+    return button instanceof HTMLButtonElement && !button.disabled ? button : null;
+}
+
 registerActions({
+    "subtitles.speech-ask-bazarr": (element) => {
+        const root = element.closest("#subtitle-manager");
+        stripAsk(root ?? document)?.click();
+    },
     "subtitles.speech-view": (element) => {
         view = element.dataset.view === "now" ? "now" : "after";
         const root = element.closest("#subtitle-manager");

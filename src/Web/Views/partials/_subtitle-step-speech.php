@@ -108,6 +108,7 @@ $lane = static function (array $spans, int $length, string $class): string {
                         <?= Callout::html(ViewEscape::escape('Not synced, because ' . lcfirst(rtrim($panel['refusal'], '.')) . '.'), CalloutTone::Danger, small: true, extra: 'sm-note', tag: 'p', bodyTag: '') ?>
                         <div class="sm-speech-actions">
                             <button type="button" class="btn btn--sm" data-action="subtitles.open-step" data-step="<?= ViewEscape::escape(SubtitleAction::Sync->value) ?>" data-tooltip="Move the cues by hand"><?= Icon::SubtitleBasicSync->html() ?> Basic Sync</button>
+                            <button type="button" class="btn btn--sm" data-action="subtitles.speech-ask-bazarr" hidden data-tooltip="Ask Bazarr to sync this subtitle with the sound of its video"><?= Icon::SubtitleAskSync->html() ?> Ask Bazarr to Sync</button>
                             <?php if ($panel['otherTrack'] !== null): ?>
                                 <button type="button" class="btn btn--sm" data-action="subtitles.speech-track" data-track="<?= ViewEscape::escape($panel['otherTrack']['value']) ?>"><?= Icon::SubtitleSpeech->html() ?> <?= ViewEscape::escape($panel['otherTrack']['label']) ?></button>
                             <?php endif; ?>
