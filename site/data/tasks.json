@@ -20956,7 +20956,7 @@
                     "key": "update_resolution_tag",
                     "label": "Update Resolution Tag",
                     "type": "checkbox",
-                    "description": "A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines.",
+                    "description": "A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines. Both stay as they are while Allow Changing File Qualities is off in the Sonarr or Radarr connection that holds the file.",
                     "default": true,
                     "heading": "Tags to Update"
                 },

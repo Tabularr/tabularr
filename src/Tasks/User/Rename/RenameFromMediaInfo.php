@@ -100,7 +100,7 @@ use App\Tasks\Execution\TaskRunOptions;
         ['key' => 'update_codec_tag', 'type' => 'checkbox', 'label' => 'Update Video Codec Tag',
             'description' => 'The name of an HEVC file gets the text set in HEVC Filename Label. While that option is empty, a bracketed codec that names another codec, such as [x264], becomes [HEVC], and nothing is added to a name without one.', 'heading' => 'Tags to Update'],
         ['key' => 'update_resolution_tag', 'type' => 'checkbox', 'label' => 'Update Resolution Tag',
-            'description' => 'A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines.', 'heading' => 'Tags to Update'],
+            'description' => 'A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines. Both stay as they are while Allow Changing File Qualities is off in the Sonarr or Radarr connection that holds the file.', 'heading' => 'Tags to Update'],
         ['key' => 'update_audio_tag', 'type' => 'checkbox', 'label' => 'Update Audio Tag',
             'description' => 'An audio tag in the name, such as [AAC 2.0], is replaced with the codec and channels MediaInfo reports.', 'heading' => 'Tags to Update'],
         [
