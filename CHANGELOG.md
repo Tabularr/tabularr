@@ -2205,6 +2205,8 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — Custom Color stands apart from the swatches above it in every title tag dialog.** The New
+  Group dialog put the button right under the swatches of Same in Every Theme.
 - **UI — The Icon library tab leaves no blank cells.** A cell shows once its icon has loaded, and an
   icon that cannot be fetched has no cell.
 - **UI — Set Episode Order says which episode list a Jellyfin or Emby order lacks, and where to fetch

@@ -73,6 +73,15 @@
     align-items: center;
 }
 
+/* The color grid's box: the swatch groups, then Custom Color and No Color, apart by the gap the
+   groups keep between them, whatever the dialog around it lays out. */
+.ttag-color-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    width: 100%;
+}
+
 /* The palette over the colors that stay the same in every theme. The column has no minimum, so
    the swatches wrap in a narrow dialog instead of holding it open at ten. */
 .ttag-color-groups {
