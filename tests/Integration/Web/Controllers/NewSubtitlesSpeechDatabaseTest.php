@@ -50,6 +50,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         $response = $this->controller()->checkSpeech(new Request('POST', '/ui/new-subtitles/check-speech', body: ['ids' => [(string) self::ROW]]));
 
         self::assertStringContainsString('Checking the speech', $response->getBody());
+        self::assertStringContainsString('data-speech-wait', $response->getBody(), 'The page draws the row again when its check ends.');
         self::assertStringNotContainsString('data-row-action="check-speech"', $response->getBody());
         self::assertSame(1, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 1'));
