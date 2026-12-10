@@ -291,7 +291,7 @@ final class TaskResultPresenter
         }
 
         $blocked ??= new BlockedFileCounts();
-        $aside = $this->asideClauses($failed, $skipped, $deferred, $staged, $blocked);
+        $aside = $this->asideClauses($failed, $skipped, $deferred, $staged, $blocked, $wording);
 
         // Terminal: nothing was examined at all.
         if ($processed <= 0) {
@@ -328,7 +328,7 @@ final class TaskResultPresenter
      *
      * @return list<string>
      */
-    private function asideClauses(int $failed, int $skipped, int $deferred, int $staged, BlockedFileCounts $blocked): array
+    private function asideClauses(int $failed, int $skipped, int $deferred, int $staged, BlockedFileCounts $blocked, ?TaskResultWording $wording = null): array
     {
         $skipped = max(0, $skipped);
         $deferred = min(max(0, $deferred), $skipped);
@@ -342,7 +342,8 @@ final class TaskResultPresenter
         $clauses = [];
         foreach ($counts as $word => $count) {
             if ($count > 0) {
-                $clauses[] = $this->n($count) . ' ' . $word;
+                // A task may say what happened to its blocked rows in its own words, as "not rescanned".
+                $clauses[] = $this->n($count) . ' ' . ($word === 'blocked' && $wording !== null ? $wording->blockedWords() : $word);
             }
         }
         return $clauses;

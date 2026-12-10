@@ -66,8 +66,8 @@
     font-size: var(--text-sm);
 }
 
-/* In a rule's row the dry run is part of the row, so it draws no box of its own. */
-.data-table__detail--inline .ttag-preview {
+/* A rule's Preview dialog holds the dry run alone, so the dry run draws no box inside the dialog's own. */
+.ttag-rule-preview-dialog .ttag-preview {
     padding: 0;
     border: 0;
     border-radius: 0;

@@ -114,7 +114,8 @@ final class EventBuffer implements LogSink, AfterLogCallSink
      * no explicit emission site. A person reads the row's message, so it is the log line's
      * own words without the class name the log file puts around them, and the class and
      * method stay in the row's origin, which the Events page shows in the row's details. A
-     * line that names a category and no method keeps the category as its origin.
+     * line that names a category and no method keeps the category as its origin. A line of
+     * several lines or with a cause is written as whole sentences by {@see EventSentences}.
      */
     public function write(LogRecord $record): void
     {
@@ -134,7 +135,7 @@ final class EventBuffer implements LogSink, AfterLogCallSink
             lastAt: $now,
             level: $type->level()->value,
             type: $type->value,
-            message: $record->message,
+            message: EventSentences::of($record->message),
             origin: $record->origin ?? (($record->category ?? '') !== '' ? $record->category : null),
             sourceTag: $record->sourceTag,
             pid: $record->pid,

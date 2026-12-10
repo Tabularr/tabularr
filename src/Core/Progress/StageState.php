@@ -29,4 +29,11 @@ enum StageState: string
 
     /** Reached, and had nothing to do. It is never inferred, and only a producer may say it. */
     case Skipped = 'skipped';
+
+    /**
+     * Reached, and its work was not done, such as a server that did not answer. It is a state of
+     * its own for the reason `Skipped` is, because a step that failed never reads as one that had
+     * nothing to do. Only a producer may say it.
+     */
+    case Failed = 'failed';
 }

@@ -21,7 +21,8 @@ final readonly class TitleTagStarterController
 {
     /**
      * The header naming the rule a starter added, which the page reads once the pane settles to
-     * show its preview. An event would fire on the Add button, which the closed dialog removed.
+     * open the rule's preview dialog. An event would fire on the Add button, which the closed
+     * dialog removed.
      */
     public const string ADDED_HEADER = 'X-Ttag-Starter-Rule';
 
@@ -61,7 +62,7 @@ final readonly class TitleTagStarterController
      * POST /ui/tags/rules/starters/add
      *
      * Adds the starter as a rule that is off and answers the Auto Tagging pane. The page then
-     * shows the new rule's preview under its row.
+     * opens the new rule's preview dialog.
      */
     public function add(Request $request): Response
     {
@@ -71,7 +72,7 @@ final readonly class TitleTagStarterController
         }
         $rule = $added->getValue();
 
-        return $this->pane->answer($request, sprintf('%s is added and off. Its preview is under it. Turn it on to tag the titles it matches.', $rule->name), true)
+        return $this->pane->answer($request, sprintf('%s is added and off, so it tags no title until you turn it on. Preview in its menu shows the titles it would tag.', $rule->name), true)
             ->withHeader(self::ADDED_HEADER, (string) $rule->id);
     }
 

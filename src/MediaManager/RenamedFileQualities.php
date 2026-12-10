@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaManager;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -15,6 +16,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Paths\MediaTypeClassifier;
 use App\MediaInfo\ServarrQuality;
 use App\MediaManager\Models\MediaManagerReleaseChange;
@@ -85,14 +87,17 @@ class RenamedFileQualities
     }
 
     /**
-     * The quality the Sonarr or Radarr that holds the file keeps for it while its connection does
-     * not allow changing file qualities, or null when the file's name may follow MediaInfo: no
-     * such media manager holds the file, or its connection allows the change. The new file name
-     * then keeps this quality, because the media manager reads the quality from the name when it
-     * reads the renamed file again, so a name with another quality would change it although the
-     * permission is off. `from` and `to` are both the held quality, and `refusal` is the sentence
-     * that says the quality stays in the file name and why, with `$named` as the quality when the
-     * media manager names none.
+     * The quality a file's name keeps while the connection of the Sonarr or Radarr that holds the
+     * file does not allow changing file qualities, or null when the file's name may follow
+     * MediaInfo: no such media manager holds the file, or its connection allows the change. The
+     * quality in the new file name then stays as it is, because the media manager reads the
+     * quality from the name when it reads the renamed file again, so a name with another quality
+     * would change it although the permission is off. `from` is the quality the media manager
+     * holds, `to` is the quality the file name keeps, `$named`, or the held one when the name
+     * carries no quality name, and `refusal` is the sentence that says the quality stays in the
+     * file name and why. When the media manager holds another quality than the name carries, the
+     * name does not keep the held quality, so the sentence names the quality the media manager
+     * holds and says it can change to the name's.
      */
     public function kept(?int $mediaFileId, string $named = ''): ?RenamedFileQuality
     {
@@ -109,17 +114,34 @@ class RenamedFileQualities
         }
         $held = trim((string) $record->qualityName);
         $service = ConnectionTypeCatalog::label($record->service);
-        $quality = $held !== '' ? $held : $named;
+        $quality = $named !== '' ? $named : $held;
+        $differs = $held !== '' && $named !== '' && strcasecmp($held, $named) !== 0;
         $why = sprintf(
-            '%s in the file name, as %s holds it, because %s, and %s reads the quality from the file name when it reads the renamed file again. %s',
+            '%s in the file name%s, because %s, and %s reads the quality from the file name when it reads the renamed file again.%s %s',
             $quality !== '' ? 'The quality stays ' . $quality : 'The quality stays as it is',
-            $service,
+            $differs || $held === '' ? '' : ', as ' . $connection->name . ' holds it',
             ConnectionChange::FileQualities->offIn($connection),
-            $service,
-            ConnectionChange::FileQualities->turnOnIn($connection),
+            $connection->name,
+            $differs ? sprintf(' %s holds %s, not the %s in the name, so its quality can change to %s when it reads the renamed file.', $connection->name, $held, $named, $named) : '',
+            self::turnOnIn($connection),
         );
 
-        return new RenamedFileQuality($mediaFileId, $service, $held, $held, $why, null, $connection->name);
+        return new RenamedFileQuality($mediaFileId, $service, $held, $quality, $why, null, $connection->name);
+    }
+
+    /**
+     * The sentence that says where the permission is turned on: in the dialog of the connection
+     * that holds the file, which a person finds by the name they gave it on the Connections page.
+     */
+    private static function turnOnIn(Connection $connection): string
+    {
+        return sprintf(
+            'Open %s on the %s page of Settings, and turn on %s under %s.',
+            $connection->name,
+            SettingsPath::Connections->page(),
+            ConnectionChange::FileQualities->label(),
+            ConnectionChange::heading($connection->type),
+        );
     }
 
     /**

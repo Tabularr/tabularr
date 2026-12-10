@@ -99,8 +99,10 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
         self::assertSame(['Checks against the audio no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
         self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[7], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[7][2]);
+        // A step whose work failed says failed, never that it had nothing to do.
+        self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[7], 0, 2));
+        self::assertStringEndsWith('.', $rows->rows()[7][2]);
+        self::assertStringNotContainsString('Failed: ', $rows->rows()[7][2]);
         self::assertSame(['Log files', 'skipped', ''], $rows->rows()[8], 'A step with nothing to clean up says so.');
         self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[17]);
     }
@@ -552,7 +554,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its filename layout was not refreshed. '
+                'Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. '
                 . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
                 . 'Prune History and Logs found nothing to clean up.',
             ],

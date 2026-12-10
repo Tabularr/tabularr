@@ -320,6 +320,7 @@ final class MetadataLockTasksTest extends TestCase
                 LockRefusal::LockedAlready   => 'It is locked already',
                 LockRefusal::NothingToUnlock => 'The series or movie has nothing to unlock',
                 LockRefusal::AnotherServer   => 'Its locks are on another media server',
+                LockRefusal::NotAsked        => 'Attic was not asked',
             }];
         }
     }

@@ -14,9 +14,9 @@ use App\Web\Query\TagViewPage;
 /**
  * The body of the Auto Tagging and Safety policies panes, included by `pane.php`.
  *
- * Each row is `definition-row.php`. A rule row has under it a slot that Preview fills with the
- * dry run, which starts under the rule's tags on the row's own background. The On switch
- * posts at once and answers with its row alone. The menu and the rule and policy
+ * Each row is `definition-row.php`, and a rule's Preview opens its dry run in a dialog of its
+ * own, so the table holds no row under a rule. The On switch posts at once and answers with its
+ * row alone. The menu and the rule and policy
  * dialogs belong to `settings-title-tags-definitions.js`, which reads the row's
  * `data-ttag-rule-*` or `data-ttag-policy-*` attributes.
  *
@@ -44,7 +44,6 @@ $headerCellsHtml = $isRules
         . $sortHeader('Titles', 'titles', 'desc', 'data-table__num')
     : $sortHeader('Policy', 'name', 'asc', 'data-table__fill ttag-col-name') . '<th class="data-table__fit">Effect</th><th>Protected Tags</th>';
 $headerCellsHtml .= $sortHeader('On', 'enabled', 'desc', 'data-table__fit') . '<th class="data-table__actions"></th>';
-$columnCount = $isRules ? 6 : 5;
 
 ?>
 <div class="ttag-table-wrap" data-table-scroll>
@@ -75,10 +74,6 @@ $columnCount = $isRules ? 6 : 5;
             <tbody>
             <?php foreach ($rows->rows as $row): ?>
                 <?php require __DIR__ . '/definition-row.php'; ?>
-                <?php if ($isRules): ?>
-                    <?php // Preview's dry run lands in this row's slot, under the rule's tags. The row shows only while the slot holds one.?>
-                    <tr class="data-table__detail data-table__detail--inline" hidden><td></td><td colspan="<?= (int) ($columnCount - 1) ?>" class="ttag-row-slot" id="title-tag-rule-preview-<?= (int) $row->id ?>"></td></tr>
-                <?php endif; ?>
             <?php endforeach; ?>
             </tbody>
         </table></div>

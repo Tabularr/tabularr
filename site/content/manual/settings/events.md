@@ -30,7 +30,7 @@ The newest event comes first. A row shows its time, level, area, and message, an
 
 The lists, the search box, and the column headings stay pinned under the page's title and *Save* while you scroll down the history, so you can change the filters from anywhere in the list.
 
-Every warning and error Tabularr logs becomes an event, whatever {setting:minimum_log_level} on {page:Settings.Logs} is set to. Saving a settings page records which page changed and how many values, under *Configuration*.
+Every warning and error Tabularr logs becomes an event, whatever {setting:minimum_log_level} on {page:Settings.Logs} is set to. A warning that the log file writes on several lines, or with its cause after it, reads as whole sentences here, one after the other. Saving a settings page records which page changed and how many values, under *Configuration*.
 
 A task you start shows up here at once, and its warnings appear within a second of being logged while it runs. When you stop a task, the stop is recorded along with the start, even when stopping it ended its process. A task you stop while it is still queued only records the stop, because it never started. When a task's process ends without reporting back, because it crashed, was killed, or Tabularr stopped, how it ended is recorded once Tabularr notices.
 

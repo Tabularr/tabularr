@@ -31,6 +31,7 @@ help:
   - dialog:delete-tag#merge-or-delete-a-tag
   - dialog:tag-rule#make-a-rule
   - dialog:tag-starters#the-auto-tagging-page
+  - dialog:tag-rule-preview#the-auto-tagging-page
   - dialog:tag-set-import#tag-sets
   - dialog:tag-set-export#tag-sets
   - dialog:tag-set-file#tag-sets
@@ -157,7 +158,7 @@ A rule's tags are [title tags](#tags-on-one-title), so they show in the media pa
 
 ### The Auto Tagging page
 
-*Auto Tagging* opens from the left column of {page:Settings.Tags}. It lists each rule with the tags it *Assigns*, its *Mode*, the titles its last run matched, and its *On* switch. Hovering the title count shows what the last run added and removed. A rule's menu holds *Edit Rule*, *Preview*, *Run Now*, and *Delete Rule*. *Preview* opens the titles the rule would tag inside its row, under its tags.
+*Auto Tagging* opens from the left column of {page:Settings.Tags}. It lists each rule with the tags it *Assigns*, its *Mode*, the titles its last run matched, and its *On* switch. Hovering the title count shows what the last run added and removed. A rule's menu holds *Edit Rule*, *Preview*, *Run Now*, and *Delete Rule*. *Preview* opens a dialog named after the rule with the titles it would tag: how many match, how many it would add the tag to and take it from, its conditions as one sentence, and a sample of the matching titles. Nothing in the preview is saved.
 
 A rule that has never run says *Not run yet*, with *Run Now* beside it. Hovering *Not run yet* says when it runs: at the next {task:15411cb5} run, or not until you turn it on. *Run Now* on a rule that is off asks first, then turns it on and runs it.
 
@@ -168,7 +169,7 @@ With no rule yet, the page says what a rule does and offers *Starter Rules* and 
 *Starter Rules* lists the rules Tabularr ships, such as 4K, Dolby Vision, HDR10+, Remux by File
 Name, Anime by Folder, No English Subtitles, Commentary Track, Low Bitrate 1080p, Dual Audio,
 Atmos, Missing Episodes, and Wrong Media Server Match. *Add* saves one with its tag, switched off, and
-shows the titles it would tag under its row. Turn it on to tag them. A tag here with the same
+opens its preview, the dialog *Preview* in its menu opens. Turn it on to tag them. A tag here with the same
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
 
@@ -176,9 +177,9 @@ which adds them all at once with their groups.
 
 ### Make a rule
 
-*New Rule* and *Edit Rule* open the same dialog. *Start From*, *Name*, and *Enabled* sit at the top, and under them the rule reads as one sentence: "Tag a title when *any file* among its `@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the rule gives and the connections it sends them to share the last band. Two rules can't share a name.
+*New Rule* opens the *New Auto Tagging Rule* dialog, and *Edit Rule* in a rule's menu opens the same dialog as *Edit Auto Tagging Rule*. *Start From*, *Name*, and *Enabled* sit at the top, and under them the rule reads as one sentence: "Tag a title when *any file* among its `@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the rule gives and the connections it sends them to share the last band. Two rules can't share a name.
 
-In a new rule, *Start From* fills the dialog from a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet shows under *Output Tags* as a new tag, and *Save Rule* makes it. A starter's tag that you archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back before the rule saves, so *Cancel*, *Empty Rule*, or a save that is refused or fails leaves your tags as they were.
+In a new rule, *Start From* fills the dialog from a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet shows under *Output Tags* as a new tag, and *Save Rule* makes it. *Send to Connections* lists that tag by its name too, so you can check a connection for it before it exists, and *Save Rule* makes the tag first and then sends it to each connection you checked. A starter's tag that you archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back before the rule saves, so *Cancel*, *Empty Rule*, or a save that is refused or fails leaves your tags as they were.
 
 *Edit Rule* shows a tag you archived after the rule was saved by its name, and says under *Output Tags* that the tag is archived. The rule keeps that tag through every save, *Enable All*, and its *On* switch, but gives it to no title and takes it from none while it is archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and the next {task:15411cb5} run applies the rule to every title again.
 
@@ -328,7 +329,7 @@ Open a set to see all of it. *Tags* lists each tag with its group and the rules 
 2. A group of the same name as one of yours is used rather than a second one.
 3. Every rule arrives turned off. A rule whose name you already use gets a number, and its row says the name it is saved under.
 
-*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page) with each new rule's preview under its row. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check a connection under *Send to Connections* in the rule, or link the tag.
+*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page), where *Preview* in a new rule's menu shows the titles it would tag. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check a connection under *Send to Connections* in the rule, or link the tag.
 
 *Import from File…* takes a set you downloaded or copied. Paste it or choose *Load from File…*, then *Review*. A tag set file is at most 2 MB, and a larger one is refused with its size before Tabularr reads it.
 
@@ -347,6 +348,8 @@ Nothing leaves until you press *Send* there.
 ## Safety policies
 
 A policy stops tasks from changing the files of titles that have one of its *Protected Tags*. It applies however a task starts: from a page, a schedule, a trigger, a script, the API, the command line, or a retry, and even in a run that was queued before you added the policy.
+
+*New Policy* on the *Safety policies* page opens the *New Safety Policy* dialog, where you give the policy a *Name*, choose its *Effect*, and pick its *Protected Tags*. *Edit Policy* in a policy's menu opens the same dialog as *Edit Safety Policy*.
 
 | *Effect* | What it stops a task from doing |
 |---|---|

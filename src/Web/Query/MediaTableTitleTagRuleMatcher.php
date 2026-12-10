@@ -198,6 +198,11 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             $hiddenTitleIds,
         )));
         sort($unknownTitleIds);
+        if ($unknownTitleIds === []) {
+            // A title with an unread file matches once another of its files does, so the reason
+            // belongs to no unknown title, and the preview gives none beside "0 unknown".
+            $unknownReasons = [];
+        }
         $nonMatchingTitleIds = array_values(array_diff(
             $allTitleIds->getValue(),
             $matchingTitleIds,

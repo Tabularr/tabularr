@@ -70,7 +70,7 @@ final class ConnectionsNotReadTest extends TestCase
 
         self::assertSame(
             'Lidarr, Sonarr, and Radarr could not be read, so their recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8686. '
-            . 'Sonarr and Radarr were left out because they are unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00. '
+            . 'Sonarr and Radarr were left out because they have been unavailable, Sonarr since 2026-12-09 15:14:00 and Radarr since 2026-12-09 15:20:00. '
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
             . 'Radarr did not answer at 127.0.0.1:7878; nothing is accepting connections there.',
             $notRead->sentences(self::ONE, self::MANY),
@@ -84,8 +84,34 @@ final class ConnectionsNotReadTest extends TestCase
         $notRead->leftOut(self::connection('Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', ''));
 
         self::assertSame(
-            'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its recent changes are read again on the next run.',
+            'Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00.',
             $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
+    /**
+     * The Task Dashboard shows the first two lines of a run's message, so a run that left out
+     * several connections says what it did about them before the times, which can fill both lines.
+     */
+    public function testSeveralConnectionsLeftOutSayWhatHappenedBeforeTheirTimes(): void
+    {
+        $notRead = self::notRead();
+        $notRead->leftOut(self::connection('Lab Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', ''));
+        $notRead->leftOut(self::connection('Lab Radarr', 'radarr', 7878), new ConnectionOutage('2026-12-09 15:20:00', ''));
+        $notRead->leftOut(self::connection('Lab Lidarr', 'lidarr', 8686), new ConnectionOutage('2026-12-09 15:20:00', ''));
+
+        self::assertSame(
+            'Lab Sonarr, Lab Radarr, and Lab Lidarr were left out, so their recent changes are read again on the next run, '
+            . 'because they have been unavailable, Lab Sonarr since 2026-12-09 15:14:00, Lab Radarr since 2026-12-09 15:20:00, and Lab Lidarr since 2026-12-09 15:20:00.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+
+        $same = self::notRead();
+        $same->leftOut(self::connection('Lab Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', ''));
+        $same->leftOut(self::connection('Lab Radarr', 'radarr', 7878), new ConnectionOutage('2026-12-09 15:14:00', ''));
+        self::assertSame(
+            'Lab Sonarr and Lab Radarr were left out, so their recent changes are read again on the next run, because they have been unavailable since 2026-12-09 15:14:00.',
+            $same->sentences(self::ONE, self::MANY),
         );
     }
 

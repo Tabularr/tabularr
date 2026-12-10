@@ -8,14 +8,17 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Dry-run result for one Auto Tagging rule. Swapped into the rule row's own
- * `#title-tag-rule-preview-{id}` slot, so it reads directly under the rule it
- * describes. A box with a tone is a `.callout`.
+ * The dry run of one Auto Tagging rule: the counts, the sentence its conditions read as, and a
+ * sample of the titles it matches. Preview Matches shows it under the rule dialog's conditions,
+ * with a Close of its own, and `rule-preview-dialog.php` shows a saved rule's in a dialog of its
+ * own, which closes it, so there it has no Close and its sample is open.
  *
  * @param TitleTagRulePreview $preview
+ * @param bool $ownDialog whether the dry run fills a dialog of its own
  */
 
 /** @var TitleTagRulePreview $preview */
+$ownDialog = isset($ownDialog) && $ownDialog === true;
 $matches = count($preview->matchingTitleIds);
 ?>
 <div class="ttag-preview">
@@ -28,9 +31,11 @@ $matches = count($preview->matchingTitleIds);
             <?= ViewEscape::escape(CountFormatter::format(count($preview->unknownTitleIds))) ?> unknown,
             <?= ViewEscape::escape(CountFormatter::format(count($preview->excludedTitleIds))) ?> excluded
         </span>
-        <button type="button" class="btn btn--ghost btn--sm ttag-preview-close" data-ttag-preview-close>
-            <i class="<?= Icon::Close->classes() ?>"></i>
-        </button>
+        <?php if (!$ownDialog): ?>
+            <button type="button" class="btn btn--ghost btn--sm ttag-preview-close" data-ttag-preview-close>
+                <i class="<?= Icon::Close->classes() ?>"></i>
+            </button>
+        <?php endif; ?>
     </div>
     <p class="ttag-preview-explanation"><?= ViewEscape::escape($preview->explanation) ?></p>
     <?php if ($preview->unknownReasons !== []): ?>
@@ -40,7 +45,7 @@ $matches = count($preview->matchingTitleIds);
         </p>
     <?php endif; ?>
     <?php if ($preview->matchSample !== []): ?>
-        <details class="ttag-preview-sample">
+        <details class="ttag-preview-sample"<?= $ownDialog ? ' open' : '' ?>>
             <summary>Matching Sample (<?= ViewEscape::escape(CountFormatter::format(count($preview->matchSample))) ?>)</summary>
             <ul>
                 <?php foreach ($preview->matchSample as $sample): ?>

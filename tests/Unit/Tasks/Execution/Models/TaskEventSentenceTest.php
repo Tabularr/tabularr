@@ -113,6 +113,53 @@ final class TaskEventSentenceTest extends TestCase
         );
     }
 
+    /**
+     * A task that names its rows, or what happened to the rows it left alone, says so on the Events
+     * page as its own run line does, rather than "0 files were checked; no changes were needed" for
+     * a run that left 961 series and movies as they were.
+     */
+    public function testATaskThatCountsInItsOwnWordsKeepsThemInTheEvent(): void
+    {
+        $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged']);
+        self::assertSame(
+            "'Lock Titles and Summaries in Media Servers' finished: of 961 series and movies, 961 were left unchanged.",
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 0, skipped: 961, changed: 0, blockedSkipped: 961), $lock),
+        );
+        self::assertSame(
+            "'Lock Titles and Summaries in Media Servers' finished: 1 of 961 series and movies failed and 960 were left unchanged.",
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 1, skipped: 960, changed: 0, blockedSkipped: 960), $lock),
+        );
+
+        $rescan = $this->worded('Ask Connections to Rescan', ['blocked' => 'not rescanned']);
+        self::assertSame(
+            "'Ask Connections to Rescan' finished: of 18 files, 14 were checked and 4 were not rescanned.",
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4), $rescan),
+        );
+        self::assertSame(
+            "'Ask Connections to Rescan' finished: of 18 files, 18 were not rescanned.",
+            TaskEventSentence::forSummary(new TaskRunSummary(total: 18, evaluated: 0, failed: 0, skipped: 18, changed: 0, blockedSkipped: 18), $rescan),
+        );
+    }
+
+    /** @param array<string, string> $words */
+    private function worded(string $label, array $words): TaskDefinition
+    {
+        return new TaskDefinition(
+            key: 'abcd0002',
+            className: 'Tests\\Fixture\\Worded',
+            label: $label,
+            description: 'Ask connections.',
+            canRunParallel: false,
+            allowDuplicateWhileRunning: false,
+            parallelLimit: 1,
+            scope: TaskDefinition::SCOPE_USER,
+            optionsSchema: [],
+            defaultOptions: [],
+            resultProfile: TaskResultProfile::Metadata,
+            resultWords: $words,
+        );
+    }
+
     private function definition(): TaskDefinition
     {
         return new TaskDefinition(

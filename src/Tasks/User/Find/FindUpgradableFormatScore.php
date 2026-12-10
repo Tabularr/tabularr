@@ -17,6 +17,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -94,7 +95,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
 )]
-class FindUpgradableFormatScore extends AbstractBatchProcessor
+class FindUpgradableFormatScore extends AbstractBatchProcessor implements RunCompletionProcessorInterface
 {
     public const string TARGET_CUTOFF = 'cutoff';
     public const string TARGET_FIXED = 'fixed';
@@ -110,17 +111,10 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
 
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
-    private const string SCORES_NOT_READ = 'The custom format scores of this title could not be read';
-    private const string ANSWER_WITHOUT_SCORES = 'The answer held no custom format scores.';
-    private const string NO_SCORES_FROM = '%s listed the files of this title without them.';
     private const string PROFILE_NOT_READ = 'The quality profile of this title could not be read from %s';
 
-    /**
-     * The media manager connections this run could not read a title's scores from, by name.
-     *
-     * @var array<string, true>
-     */
-    private array $failedManagers = [];
+    /** The titles this run could not read the scores of, which its end warns about. */
+    private readonly FormatScoreFailures $failures;
 
     #[SkipReason(when: 'The title is a copy in another root folder, and Sonarr or Radarr holds its series or movie at the other folder. Its answer follows the reason.', blocked: true)]
     public const string HELD_ELSEWHERE = '{manager} holds this title at another folder';
@@ -142,6 +136,7 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         private readonly TaskRunOptions $taskRunOptions,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+        $this->failures = new FormatScoreFailures();
     }
 
     #[\Override]
@@ -150,22 +145,23 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         return BatchMode::TITLE;
     }
 
-    /** Each run starts with no connection that failed a title, because a run's options are set before its discovery. */
+    /** Each run starts with no title left unread, because a run's options are set before its discovery. */
     #[\Override]
     public function prepareDiscovery(): Result
     {
-        $this->failedManagers = [];
+        $this->failures->clear();
 
         return parent::prepareDiscovery();
     }
 
-    /** A warning for the first title a media manager could not answer for in this run, and debug for the rest. */
-    private function failureLevel(string $manager): LogLevel
+    /** Writes one warning for each connection that left titles unread, with how many and why. */
+    #[\Override]
+    public function afterRun(): void
     {
-        $first = !isset($this->failedManagers[$manager]);
-        $this->failedManagers[$manager] = true;
-
-        return $first ? LogLevel::Warning : LogLevel::Debug;
+        foreach ($this->failures->warnings() as $warning) {
+            $warning->log($this->resultHandler, __METHOD__);
+        }
+        $this->failures->clear();
     }
 
     #[\Override]
@@ -208,13 +204,9 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
                 $batch->stopBatch();
                 return;
             }
-            // Only the run's first such title of a connection writes a warning, because the
-            // run's message names a connection that did not answer once.
-            // The cause names the connection: a failed answer names it with why, and an answer
-            // that came back without scores is named here.
-            $failure = Result::commandFailure(self::SCORES_NOT_READ, $this->failureLevel($manager))->withCause(
-                $known->isSuccess() ? Result::dependencyFailure(self::ANSWER_WITHOUT_SCORES . "\n" . sprintf(self::NO_SCORES_FROM, $manager)) : $known,
-            );
+            // The title's line is logged at debug, because the run's end warns once for each
+            // connection with how many titles it left unread.
+            $failure = $this->failures->add($known, $manager);
             $this->resultHandler->log($failure, __METHOD__);
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::failure($failure)));

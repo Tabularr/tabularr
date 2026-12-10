@@ -564,7 +564,7 @@ final class LoggerTest extends TestCase
         $logger->warning('first line' . "\n" . 'second line');
         $logger->error('something broke');
 
-        $this->assertSame([['first line' . "\n" . 'second line'], ['something broke']], $seen);
+        $this->assertSame([['first line.' . "\n" . 'second line.'], ['something broke']], $seen);
     }
 
     /**

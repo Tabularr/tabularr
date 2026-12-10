@@ -2323,7 +2323,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sync([1], found: [1]);
 
         self::assertSame(
-            'TMDB was left out because it has been unavailable since ' . self::NOW . ', so nothing was read from it. TMDB could not be reached.',
+            'TMDB was left out, so nothing was read from it, because it has been unavailable since ' . self::NOW . '. TMDB could not be reached.',
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

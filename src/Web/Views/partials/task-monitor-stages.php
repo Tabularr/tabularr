@@ -70,6 +70,7 @@ $stateIcon = static function (StageState $state) use ($runOver): string {
         StageState::Active  => Icon::BusySpinner->classes() . ' fa-spin',
         StageState::Done    => Icon::StatusSuccess->classes(),
         StageState::Skipped => 'fa-solid fa-circle-minus',
+        StageState::Failed  => Icon::StatusFailed->classes(),
     };
 };
 
@@ -86,6 +87,7 @@ $stateWord = static function (StageState $state) use ($runOver, $runFailed): str
             StageState::Active  => $runFailed ? 'failed' : 'stopped',
             StageState::Done    => 'done',
             StageState::Skipped => 'nothing to do',
+            StageState::Failed  => 'failed',
         };
     }
 
@@ -94,6 +96,7 @@ $stateWord = static function (StageState $state) use ($runOver, $runFailed): str
         StageState::Active  => 'running',
         StageState::Done    => 'done',
         StageState::Skipped => 'nothing to do',
+        StageState::Failed  => 'failed',
     };
 };
 ?>

@@ -27,7 +27,7 @@ final readonly class TagSetImported
         ]);
         $added = $parts === [] ? 'Nothing new was added' : 'Added ' . self::joined(array_values($parts));
         $merged = $this->mergedTags > 0 ? ', and ' . CountFormatter::withNoun($this->mergedTags, 'tag joins the tag', 'tags join the tags') . ' of the same name here' : '';
-        $next = $this->ruleIds === [] ? '' : ' Look at each rule’s preview and turn it on to tag the titles it matches.';
+        $next = $this->ruleIds === [] ? '' : ' Preview in a rule’s menu shows the titles it would tag, and turning the rule on tags them.';
 
         return $added . $merged . '.' . $next;
     }

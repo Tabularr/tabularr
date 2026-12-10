@@ -31,6 +31,14 @@ final class TaskEventSentence
         }
 
         $label = $definition->getLabel();
+        // A task that counts series and movies, or names what happened to the rows it left
+        // alone, says so here as its run line does. A summary that arrives without the words
+        // takes the task's own.
+        $worded = ($summary->words->row === '' && $summary->words->blocked === '' ? $summary->inWords($definition->getResultWording()) : $summary)->countedInWords();
+        if ($worded !== null) {
+            return sprintf("'%s' finished: %s", $label, $worded);
+        }
+
         $checked = max(0, $summary->evaluated + $summary->failed);
         if ($summary->failed > 0) {
             $failure = self::files($summary->failed, 'failed');

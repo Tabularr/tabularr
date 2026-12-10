@@ -59,7 +59,7 @@ match while a condition of the rule reads a service with no connection or cannot
 keeps an output tag that is archived through every save, which the edit dialog, Enable All, and the
 On switch all make, but a save adds no archived tag the rule did not already hold. While the tag is
 archived the rule neither adds nor removes it, and restoring the tag queues every enabled rule that
-gives it, so the next run applies the rule to every title. Edit Rule names an archived output tag
+gives it, so the next run applies the rule to every title. The Edit Auto Tagging Rule dialog names an archived output tag
 under its tag field. An exclusion keeps one rule off one
 title, so a chip a person removed does not come back on the next run. A rule whose conditions
 cannot be read fails alone. The run names it, ends with errors, and keeps its queued titles for

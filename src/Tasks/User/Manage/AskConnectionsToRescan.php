@@ -79,6 +79,7 @@ use App\Tasks\System\TitleWait;
 #[ReadsConnections(through: [ConnectionRunWatch::class], one: 'it was not asked to rescan', many: 'they were not asked to rescan')]
 #[Task(
     resultProfile: TaskResultProfile::Inspection,
+    resultWords  : ['blocked' => 'not rescanned'],
     key          : 'eb7dd9e5',
     label        : 'Ask Connections to Rescan',
     writesFiles  : false,

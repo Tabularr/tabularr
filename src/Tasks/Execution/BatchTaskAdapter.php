@@ -398,7 +398,8 @@ final class BatchTaskAdapter implements ExecutableTask
                 return $finalizeResult;
             }
 
-            $summary = $finalizeResult->getValue();
+            // The closing line counts the rows and names the blocked ones in the task's own words.
+            $summary = $finalizeResult->getValue()->inWords($definition->getResultWording());
             $sentence = $settles?->closingSentence();
             if ($sentence !== null && $summary->failed === 0 && $summary->deferred === 0 && $summary->runTimeLimitReachedSeconds === 0) {
                 $summary = $summary->withClosingSentence($sentence);
