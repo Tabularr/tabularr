@@ -78,7 +78,7 @@ use App\Web\ValueCatalogs\CatalogEntry;
                             <?php endif; ?>
                         </div>
                         <?php if ($setting->warning !== ''): ?>
-                            <?= Callout::html(ViewEscape::escape($setting->warning), CalloutTone::Warning, small: true, extra: 'setup-row__warning', tag: 'p', bodyTag: '') ?>
+                            <?= Callout::html(ViewEscape::escape($setting->warning), CalloutTone::Warning, small: true, extra: 'setup-row__setting-warning', tag: 'p', bodyTag: '') ?>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
