@@ -2126,6 +2126,10 @@ All notable changes to this project are documented here. The format follows
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media
   Managers runs.
+- **Connections — A connection a firewall drops is said to have run out of time.** Settings →
+  Connections, Events, and a task's message said the server "accepted the connection and sent
+  nothing back" when the connection was never made, which sent a person looking at a stuck service
+  rather than at the network between the two.
 - **Connections — A connection that does not answer is named by its own name.** Test Connection
   and the connection monitor's reason say, for example, "Sonarr 4K did not answer at
   192.168.1.20:8989" rather than naming only the type.
