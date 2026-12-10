@@ -72,15 +72,24 @@ class BazarrSubtitleArrivals
      */
     public function written(string $subtitlePath): bool
     {
+        return $this->waitingFile($subtitlePath) !== null;
+    }
+
+    /**
+     * Reports the subtitle at this server path as {@see written()} does, and answers its media
+     * file when it now waits on the page, which the Bazarr hook asks a check against the speech for.
+     */
+    public function waitingFile(string $subtitlePath): ?int
+    {
         $subtitlePath = PathNormalizer::collapseTraversal($subtitlePath);
         $extension = strtolower(pathinfo($subtitlePath, PATHINFO_EXTENSION));
         if (!in_array($extension, SubtitleChecks::subtitleExtensions(), true) || !$this->libraryGuard->isInsideLibrary($subtitlePath)) {
             $this->logger->notice('A Bazarr hook named a subtitle that is no subtitle file inside a library, so New Subtitles does not list it.', LogCategory::forClass(self::class));
 
-            return false;
+            return null;
         }
         if (!is_file(WindowsLongPath::forPhp($subtitlePath))) {
-            return false;
+            return null;
         }
         // A VobSub download is one subtitle, which the page lists by its index.
         $subtitlePath = VobSubPair::indexOf($subtitlePath) ?? $subtitlePath;
@@ -88,17 +97,17 @@ class BazarrSubtitleArrivals
         $row = $this->registrar->register($subtitlePath, $titlePath);
         $id = Cast::toInt($row['media_file_id'] ?? 0);
         if ($id <= 0) {
-            return false;
+            return null;
         }
         $arrival = $this->checks->subtitleArrived($id, NewSubtitleSource::Bazarr)->log($this->resultHandler, __METHOD__);
         if ($arrival->isFailure() || !$arrival->getValue()->waits()) {
-            return false;
+            return null;
         }
         $this->askForScanOfUnregisteredVideo($id, $titlePath);
         // A download Bazarr reports a second time changed nothing, and the pages and the toast
         // heard of it at the first call.
         if (!$arrival->getValue()->raisesToast()) {
-            return true;
+            return $id;
         }
         $this->notifier->changed();
         $row = $arrival->getValue()->newSubtitleId;
@@ -106,7 +115,7 @@ class BazarrSubtitleArrivals
             $this->notifier->bazarrDownloaded($row);
         }
 
-        return true;
+        return $id;
     }
 
     /**

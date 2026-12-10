@@ -321,15 +321,17 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     /**
      * Asks for a check of each listing's subtitle against the speech of its video, for Check
      * Speech, and answers how many were asked. A subtitle with no video to listen to is left out.
+     * A check that no person asked for, as the Bazarr hook's, leaves a subtitle checked or waiting
+     * already as it is.
      *
      * @param list<NewSubtitleListing> $listings
      * @return Result<int>
      */
-    public function askSpeech(array $listings): Result
+    public function askSpeech(array $listings, bool $byPerson = true): Result
     {
         $asked = 0;
         foreach (self::speechSubjects($this->comparisonRequests($listings, $this->context($listings))) as $subject) {
-            $result = $this->speech->ask($subject)->log($this->resultHandler, __METHOD__);
+            $result = ($byPerson ? $this->speech->ask($subject) : $this->speech->askUnlessKept($subject))->log($this->resultHandler, __METHOD__);
             if ($result->isFailure()) {
                 return Result::databaseFailure('Could not ask for a check against the speech')->withCause($result);
             }

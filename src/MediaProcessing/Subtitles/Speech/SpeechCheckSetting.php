@@ -39,6 +39,12 @@ enum SpeechCheckSetting: string
         };
     }
 
+    /** Check Subtitles from Bazarr Against the Speech: a subtitle Bazarr downloads is checked whatever this setting says. */
+    public const string BAZARR_CHECK = 'speech_sync.bazarr_check';
+
+    /** Sync Subtitles from Bazarr to the Speech: a subtitle from Bazarr that the check lines up clearly is synced at once. */
+    public const string BAZARR_WRITE = 'speech_sync.bazarr_write';
+
     /** The one problem the setting brings, which its row shows. */
     public const string WARNING = 'A check reads the whole video file once, which takes the computer\'s time and the drive\'s.';
 

@@ -20,7 +20,8 @@ use App\Realtime\Mercure\MercureTopics;
  * are read again, so their kinds of alert hold what the checks found and the open pages draw
  * them, each video's topic tells a Sync to Speech step that waits that the check ended, and the
  * timing comparisons that used a checked track as their reference are made again, so a track
- * whose timing is off the speech is not what a new subtitle is measured against.
+ * whose timing is off the speech is not what a new subtitle is measured against. A subtitle from
+ * Bazarr whose check found a change is synced when the setting allows, by {@see BazarrSpeechSync}.
  */
 final readonly class SpeechCheckFollowUp
 {
@@ -31,6 +32,7 @@ final readonly class SpeechCheckFollowUp
         private SubtitleComparisonRepository $comparisons,
         private MercurePublisher $publisher,
         private ResultHandler $resultHandler,
+        private BazarrSpeechSync $bazarr,
     ) {}
 
     /** @param list<SpeechCheckRow> $settled */
@@ -57,6 +59,11 @@ final readonly class SpeechCheckFollowUp
             if ($listings->isSuccess()) {
                 $pending = $this->reads->readRows($listings->getValue());
                 $this->notifier->subtitlesRead(array_values(array_diff(array_keys($rowIds), $pending)));
+                $byId = [];
+                foreach ($listings->getValue() as $listing) {
+                    $byId[$listing->id] = $listing;
+                }
+                $this->bazarr->after($settled, $byId);
             }
         }
         foreach (array_keys($videos) as $videoId) {

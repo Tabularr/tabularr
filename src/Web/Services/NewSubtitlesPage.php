@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Config;
+use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -12,8 +14,10 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitlesQuery;
 use App\Web\Presenters\NewSubtitlesSelection;
@@ -36,6 +40,7 @@ readonly class NewSubtitlesPage
         private NewSubtitlesNotifier $notifier,
         private LanguageUtils $languageUtils,
         private ResultHandler $resultHandler,
+        private Config $config,
     ) {}
 
     /**
@@ -238,6 +243,26 @@ readonly class NewSubtitlesPage
         }
 
         return $this->rows->askSpeech($listings->getValue());
+    }
+
+    /**
+     * Asks for a check against the speech of the subtitle file Bazarr just downloaded, when
+     * Check Subtitles from Bazarr Against the Speech is on, whatever Check New Subtitles Against
+     * the Speech says. A file with no row of Bazarr's is left as it is.
+     *
+     * @return Result<int> How many were asked.
+     */
+    public function askSpeechForBazarr(int $mediaFileId): Result
+    {
+        if (!$this->config->settingBool(SpeechCheckSetting::BAZARR_CHECK)) {
+            return Result::successWithInt(0, '', LogLevel::Debug);
+        }
+        $listings = array_values(array_filter(
+            $this->listingsOfFiles([$mediaFileId]),
+            static fn(NewSubtitleListing $listing): bool => $listing->source === NewSubtitleSource::Bazarr && $listing->trackNumber === null,
+        ));
+
+        return $listings === [] ? Result::successWithInt(0, '', LogLevel::Debug) : $this->rows->askSpeech($listings, false);
     }
 
     /**

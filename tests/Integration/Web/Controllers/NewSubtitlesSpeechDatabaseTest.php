@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
+use App\Web\Services\NewSubtitlesPage;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
 use Tests\Support\Web\ControllerDatabaseTest;
 
@@ -80,6 +81,26 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringContainsString('Checking the speech', $row);
+        self::assertSame(0, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
+    }
+
+    /**
+     * A subtitle Bazarr downloaded is checked while Check Subtitles from Bazarr Against the
+     * Speech is on, even when Check New Subtitles Against the Speech is Off, and is left alone
+     * while it is off. A row that some other source listed is never asked for here.
+     */
+    public function testBazarrsSubtitleIsCheckedByItsOwnSetting(): void
+    {
+        $this->answer(SubtitleComparison::noReference(time()), 'off');
+        $page = $this->service(NewSubtitlesPage::class);
+        self::assertSame(0, $page->askSpeechForBazarr(4)->getValue(), 'A row from a scan is not Bazarr\'s.');
+
+        $this->db->exec("UPDATE media_new_subtitles SET source_kind = 'bazarr' WHERE id = " . self::ROW);
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => 'off', SpeechCheckSetting::BAZARR_CHECK => '0']);
+        self::assertSame(0, $page->askSpeechForBazarr(4)->getValue(), 'The setting for Bazarr is off.');
+
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => 'off', SpeechCheckSetting::BAZARR_CHECK => '1']);
+        self::assertSame(1, $page->askSpeechForBazarr(4)->getValue());
         self::assertSame(0, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
     }
 

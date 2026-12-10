@@ -43,6 +43,9 @@ use App\Realtime\Mercure\Events\SpeechCheckedEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\SubtitleChecks\BazarrSpeechSync;
 use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
 use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use Closure;
@@ -306,6 +309,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             self::createStub(SubtitleComparisonRepository::class),
             $publisher,
             $handler,
+            new BazarrSpeechSync($config, self::createStub(TaskHandler::class), new TaskRegistry(), $handler, $logger),
         );
 
         return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler);

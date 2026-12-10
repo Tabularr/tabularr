@@ -178,6 +178,7 @@ final class TriggerRouteTest extends TestCase
             new \App\Web\Setup\AddressCheckCode(sys_get_temp_dir() . '/tabularr-check-' . bin2hex(random_bytes(6)) . '.key'),
             \Tests\Support\Web\TriggerCallerReaderFactory::create(self::createStub(Config::class)),
             self::createStub(\App\Tasks\SubtitleChecks\BazarrSubtitleArrivals::class),
+            self::createStub(\App\Web\Services\NewSubtitlesPage::class),
         ));
     }
 
