@@ -470,6 +470,23 @@ All notable changes to this project are documented here. The format follows
   server they could not read.** The run's message names the servers with why, once, and the run
   ends Completed with errors. A server the connection monitor holds unavailable is left out and
   sent nothing, and the message says since when.
+- **Processing — The subtitle sync to speech refuses fewer subtitles it can line up.** A subtitle
+  whose lines are each a little early or late, so that no stretch of a few minutes is sure of its
+  shift, is lined up when the shift of the whole file stands far above every shift far from it,
+  which another video's subtitle never does. A subtitle timed for 23.976 frames a second against a
+  video at 24, or the other way round, gets that exact speed. On the test set it refuses 197 of
+  6,650 subtitles where it refused 402, and it still refuses every subtitle of another video.
+  Nothing runs it yet, so nothing changes until Sync to Speech lands.
+- **Processing — The subtitle sync to speech no longer moves a subtitle that is already right.** A
+  song or signs listed after the last line of dialogue are no longer taken for a second disc, and
+  a fine step that would move a subtitle whose best shift is no change by more than half a second
+  is not taken. An answer within half a second of no change, rather than three tenths, leaves the
+  subtitle as it is.
+- **Processing — The subtitle sync to speech finds more of the ad breaks of a television
+  recording.** Each two minutes of a subtitle propose a shift of their own, so the stretch between
+  two ad breaks close together gets its own piece, and a piece that stands far above chance is
+  kept though a shift a few seconds away scores nearly as well. On the test set, 47.8% of the
+  subtitles with ad breaks come out right where 38.8% did.
 
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
   series held by two or more media servers, the Media Server menu is the first cell over the list,

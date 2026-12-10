@@ -46,6 +46,11 @@ final class SpeechAlignerTest extends TestCase
     /** @var list<array{int, int, string}>|null */
     private static ?array $program = null;
 
+    private static ?string $filmProfile = null;
+
+    /** @var list<array{int, int, string}>|null */
+    private static ?array $film = null;
+
     /**
      * Each kind of break, with the lowest share of lines the aligner must put right.
      *
@@ -108,6 +113,66 @@ final class SpeechAlignerTest extends TestCase
         self::assertFalse($alignment->isRefused());
         self::assertCount(1, $alignment->parts);
         self::assertTrue($alignment->parts[0]->movesNothing());
+    }
+
+    public function testLinesUpAShiftedSubtitleThoughNoWindowIsSureOfItsShift(): void
+    {
+        // Every line up to 2.5 seconds early or late around a shift of 4 seconds, so no window is
+        // sure of its shift, but the whole file's shift stands far above chance.
+        mt_srand(4);
+        $loose = [];
+        foreach (self::program() as [$start, $end, $text]) {
+            $off = mt_rand(-2_500, 2_500) + 4_000;
+            $loose[] = [$start + $off, $end + $off, $text];
+        }
+        usort($loose, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($loose));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . ', ratio ' . $alignment->ratio . '.');
+        self::assertCount(1, $alignment->parts);
+        self::assertEqualsWithDelta(-4_000, $alignment->parts[0]->offsetMs, 300);
+    }
+
+    public function testLeavesAnInSyncFilmAsItIsWhenItsOpeningSongIsListedAfterTheDialogue(): void
+    {
+        // The film's 22 lines of an opening song over its credits, where no one speaks, listed
+        // after the last line of dialogue as some subtitles list a song, so the song starts again
+        // at the start of the film as a second disc would.
+        $song = [];
+        for ($k = 0; $k < 22; $k++) {
+            $song[] = [10_000 + $k * 3_900, 13_600 + $k * 3_900, 'Line ' . ($k + 1) . ' of the opening song.'];
+        }
+
+        $alignment = (new SpeechAligner())->align(self::filmProfile(), self::cues([...self::film(), ...$song]));
+
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->movesNothing());
+        self::assertSame([], $alignment->removedLines());
+    }
+
+    public function testGivesEachPieceTheSpeedItsOwnDriftShows(): void
+    {
+        // A television recording's subtitle timed for 23.976 frames a second against the film at
+        // 24, with an ad break of 150 seconds before its 251st and its 601st line, so no speed of
+        // the whole file fits the pieces and each piece shows a drift of its own.
+        $film = self::film();
+        $breaks = [250, 600];
+        $lines = [];
+        foreach ($film as $i => [$start, $end, $text]) {
+            $piece = count(array_filter($breaks, static fn(int $break): bool => $i >= $break));
+            $base = $piece === 0 ? 0 : $film[$breaks[$piece - 1]][0];
+            $shift = $piece * 150_000 + 3_000;
+            $lines[] = [(int) round($base + ($start - $base) * 1.001) + $shift, (int) round($base + ($end - $base) * 1.001) + $shift, $text];
+        }
+
+        $alignment = (new SpeechAligner())->align(self::filmProfile(), self::cues($lines));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . '.');
+        self::assertGreaterThanOrEqual(0.95, self::share($alignment, $lines, array_column($film, 0)));
+        foreach ($alignment->parts as $part) {
+            self::assertEqualsWithDelta(1 / 1.001, $part->factor, 0.0002);
+        }
     }
 
     public function testFitsADriftAsOneSpeedRatherThanAsPieces(): void
@@ -563,6 +628,21 @@ final class SpeechAlignerTest extends TestCase
         }
 
         return new CueList($cues);
+    }
+
+    /**
+     * The lines of Night of the Living Dead, which are in sync with {@see filmProfile()}.
+     *
+     * @return list<array{int, int, string}>
+     */
+    private static function film(): array
+    {
+        return self::$film ??= self::read('Night of the Living Dead (1968).en.srt', 0);
+    }
+
+    private static function filmProfile(): string
+    {
+        return self::$filmProfile ??= (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Night of the Living Dead (1968).profile.zlib'));
     }
 
     private static function profile(): string

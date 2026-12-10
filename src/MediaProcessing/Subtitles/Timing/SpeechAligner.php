@@ -22,10 +22,13 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * piece is searched again on its own lines, set to the hundredth of a second with the fine
  * signal, and given a drift of its own when one fits. The answer is refused whenever a piece's
  * best shift does not beat the best shift at least two seconds away by a clear ratio, which is
- * higher for a piece whose shift stands apart from the shifts of its neighbors. A subtitle that
- * is already in sync is never moved: an answer of one piece within a few tenths of a second of
- * no change is no change, and a subtitle the search would refuse is left as it is when the
- * whole file's best shift is no change.
+ * higher for a piece whose shift stands apart from the shifts of its neighbors, unless the shift
+ * stands far above the scores of every shift far from it, which another video's subtitle never
+ * does. A subtitle that is already in sync is never moved: an answer of one piece within half a
+ * second of no change is no change, a fine step that leaps from a best shift of no change is
+ * not taken, a run of lines listed after the dialogue that starts again earlier, such as a song,
+ * is no second disc, and a subtitle the search would refuse is left as it is when the whole
+ * file's best shift is no change.
  *
  * The method, each threshold, and the measurements behind them are the private design of
  * Subtitle Sync to Speech. A two-hour film of 1,600 lines takes about two seconds and under
@@ -85,11 +88,24 @@ final class SpeechAligner
     /** The length of the windows a subtitle is split into to find its pieces. */
     public const int WINDOW_MS = 360_000;
 
+    /** The length of the short windows whose clear shifts the pieces are chosen among too. */
+    public const int SHORT_WINDOW_MS = 120_000;
+
     /** The fewest lines a sure window holds. */
     public const int SURE_WINDOW_LINES = 10;
 
     /** A line that starts this much before the latest line before it starts a second disc. */
     public const int DISC_BREAK_MS = 300_000;
+
+    /** How far a second disc's first line may land before the first disc's last line ends, because a second disc can repeat a little of the first. */
+    public const int DISC_OVERLAP_MS = 60_000;
+
+    /**
+     * How well, as a share of their own best score over the median, the lines of a second disc
+     * that lands inside the first must score at their listed times to be taken for lines listed
+     * out of order. A true second disc scores there no better than the median.
+     */
+    public const float IN_PLACE_SHARE = 0.25;
 
     /**
      * The most of the video the discs may span together, more than once over because a second
@@ -104,10 +120,16 @@ final class SpeechAligner
      * to be left as it is, because a subtitle that is already right is never moved and often has
      * too little speech to be sure of.
      */
-    public const int UNCHANGED_MS = 300;
+    public const int UNCHANGED_MS = 500;
 
     /** The ratio the whole file's best shift needs to leave a subtitle as it is. */
     public const float UNCHANGED_RATIO = 1.2;
+
+    /**
+     * How far the fine step may move a subtitle whose whole-file best shift is no change before
+     * the move is taken for a stray peak of the fine signal and the subtitle is left as it is.
+     */
+    public const int FINE_LEAP_MS = 500;
 
     /** How far the fine step moves a piece from its coarse shift either way. */
     public const int FINE_WINDOW_MS = 1_500;
@@ -166,6 +188,26 @@ final class SpeechAligner
     /** How far a stretch of the whole-file drift check is searched from the whole file's shift. */
     public const int DRIFT_SEARCH_MS = 20_000;
 
+    /** The shifts at least this far from the best are the ones its standout is measured against. */
+    public const int CHANCE_MS = 10_000;
+
+    /**
+     * How many spreads of the far shifts' scores the whole file's best must stand above their mean
+     * for a subtitle the ratios would refuse to be lined up all the same, as {@see SpeechSearch}
+     * measures it. Another video's subtitle reached 5.4 on the corpus, and 4.3 where a window
+     * agreed with its best.
+     */
+    public const float STANDOUT = 5.0;
+
+    /**
+     * The standout that makes a piece of several clear whatever its ratio, higher than
+     * {@see STANDOUT} because a piece of few lines stands out by chance more easily than a whole file.
+     */
+    public const float PIECE_STANDOUT = 7.0;
+
+    /** How near the whole file's best change a window's own best shift must lie to agree with a standout. */
+    public const int STANDOUT_AGREE_MS = 500;
+
     /** The largest ratio reported, which stands for a search whose every other shift scores the same. */
     public const float RATIO_CAP = 1000.0;
 
@@ -211,16 +253,32 @@ final class SpeechAligner
         $durationMs = strlen($profile) * SpeechSignals::FRAME_MS;
         $breaks = self::discBreaks($starts);
         $coverage = self::coverage($starts, $ends, $breaks, $durationMs);
-        if ($breaks !== [] && $coverage > self::MAX_DISC_COVERAGE) {
+        $kept = self::withoutShortDiscs($breaks, $spoken);
+        if ($breaks !== [] && ($coverage > self::MAX_DISC_COVERAGE || $kept !== $breaks)) {
             // Discs that together span more than the video overlap in time, so the lines are
             // out of order, as when a subtitle lists its signs after its dialogue, and are
-            // searched in the order they are spoken.
+            // searched in the order they are spoken. A disc of fewer lines than a subtitle needs is
+            // no disc either, as when a subtitle lists its opening song or a credit after the
+            // dialogue, and its lines are sorted into the disc beside it.
+            $discOf = [];
+            $disc = 0;
+            $boundaries = $coverage > self::MAX_DISC_COVERAGE ? [] : array_flip($kept);
+            foreach (array_keys($starts) as $i) {
+                $disc += isset($boundaries[$i]) ? 1 : 0;
+                $discOf[] = $disc;
+            }
             $order = array_keys($starts);
-            usort($order, static fn(int $a, int $b): int => [$starts[$a], $a] <=> [$starts[$b], $b]);
+            usort($order, static fn(int $a, int $b): int => [$discOf[$a], $starts[$a], $a] <=> [$discOf[$b], $starts[$b], $b]);
             $starts = array_map(static fn(int $i): int => $starts[$i], $order);
             $ends = array_map(static fn(int $i): int => $ends[$i], $order);
             $positions = array_map(static fn(int $i): int => $positions[$i], $order);
+            $discs = array_map(static fn(int $i): int => $discOf[$i], $order);
             $breaks = [];
+            foreach ($discs as $i => $disc) {
+                if ($i > 0 && $disc !== $discs[$i - 1]) {
+                    $breaks[] = $i;
+                }
+            }
             $coverage = self::coverage($starts, $ends, $breaks, $durationMs);
         }
         if ($coverage < self::MIN_PART_COVERAGE) {
@@ -270,6 +328,36 @@ final class SpeechAligner
                 $latest = $start;
             }
             $latest = max($latest, $start);
+        }
+
+        return $breaks;
+    }
+
+    /**
+     * The disc breaks left when each disc of fewer than {@see MIN_SPOKEN_LINES} spoken lines, fewer
+     * than a whole subtitle needs, joins the disc before it, or the disc after it when it is the
+     * first. A second disc holds about half a film's lines, so a short run of lines that starts
+     * again earlier is a song or signs listed after the dialogue, whose own search finds a chance
+     * peak where no one speaks.
+     *
+     * @param list<int> $breaks
+     * @return list<int>
+     */
+    private static function withoutShortDiscs(array $breaks, int $spoken): array
+    {
+        while ($breaks !== []) {
+            $bounds = [0, ...$breaks, $spoken];
+            $short = null;
+            for ($d = 0; $d + 1 < count($bounds); $d++) {
+                if ($bounds[$d + 1] - $bounds[$d] < self::MIN_SPOKEN_LINES) {
+                    $short = $d;
+                    break;
+                }
+            }
+            if ($short === null) {
+                return $breaks;
+            }
+            array_splice($breaks, max(0, $short - 1), 1);
         }
 
         return $breaks;
