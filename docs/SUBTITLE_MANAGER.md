@@ -1094,15 +1094,17 @@ line to the start of the next or from the start of the video, in which the subti
 comparison found it lined up with, a text subtitle in its language, has at least 20 spoken lines
 two seconds inside each end. The stretch after the last line is never one, because credits and a
 closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
-comparison's offset and speed first. On the corpus's 668 files whose truth track has another track
-in its language that is in sync with the audio, the rule flagged 4 truth tracks, 0.6%, and found 89%
-of the copies with two minutes of lines taken out and 97% of those with three minutes taken out.
-The other subtitle's lines are counted as `DialogueCues` keys them, which counts a cue of only music
-notes, or one that opens with a note and does not close it, as a spoken line, and two of the four
-are songs in a subtitle for the hearing impaired counted that way. A check of the speech of the
-video for such stretches was measured too and not built, because it flagged 0.6% to 1.5% of the
-right subtitles depending on which half of the corpus set its threshold, above the limit of 1 in
-100.
+comparison's offset and speed first. On the corpus's 666 files whose truth track has another track
+in its language that is in sync with the audio, with the owner's verdicts of 2026-12-10, the rule
+as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
+copies with two minutes of lines taken out and 88% of those with three minutes taken out. Both
+right subtitles it flags are copies of one film whose subtitle for the hearing impaired writes 35
+cues of a lone music note where nobody talks, which `DialogueCues` counts as spoken lines. Counting
+only lines with words that are not a song would flag none, but it made some of the sync's figures on
+the corpus worse, such as the speed cases of real downloads, and found fewer copies with lines taken
+out, so the count stays as it is. A check of the speech of the video for such stretches was measured
+too and not built, because it flagged 0.6% to 1.5% of the right subtitles depending on which half of
+the corpus set its threshold, above the limit of 1 in 100.
 
 `SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
 subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.
