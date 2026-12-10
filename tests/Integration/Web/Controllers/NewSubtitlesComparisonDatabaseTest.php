@@ -384,6 +384,23 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertSame('may_be_forced', $this->db->querySingle("SELECT CASE WHEN alert_kinds & 1024 THEN 'may_be_forced' END FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1"));
     }
 
+    /**
+     * A full subtitle is never compared with a subtitle of a few lines that may be forced, which
+     * would say the full one has too few lines to compare, so with no other subtitle it has no
+     * reference.
+     */
+    public function testAFullSubtitleIsNotComparedWithASubtitleThatMayBeForced(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.1.srt', self::srt(array_slice(self::lines('English'), 0, 5)));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Too few lines', $row);
+        self::assertStringNotContainsString('episode.en.1.srt', $row);
+    }
+
     /** The same five lines named forced in the file's name raise no alert. */
     public function testAFewLinesNamedForcedRaiseNoAlert(): void
     {
