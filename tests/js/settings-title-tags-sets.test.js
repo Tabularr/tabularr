@@ -4,6 +4,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {loadOnce} from "./support/load-once.js";
 import {presetBrowserHtml} from "./support/preset-browser-dom.js";
 
 /** @type {any} */ let sets;
@@ -41,6 +42,9 @@ function stubFetch(answers) {
         return Promise.resolve({ok: body.ok !== false, status: body.status ?? (body.ok === false ? 422 : 200), headers: new Headers({"Content-Type": "application/json"}), json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body))});
     });
 }
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(() => import("app/settings-title-tags-sets"));
 
 beforeEach(async () => {
     vi.resetModules();
