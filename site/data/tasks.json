@@ -21365,6 +21365,10 @@
                     "when": "Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names. The quality that stays, and where to turn the permission on, follow the reason."
                 },
                 {
+                    "reason": "The name keeps its own quality, not the one {connection} holds",
+                    "when": "Only the quality in the name would change, *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names, and that Sonarr or Radarr holds another quality than the name carries. The quality it holds, and where to turn the permission on, follow the reason."
+                },
+                {
                     "reason": "The new name is too long",
                     "when": "The new name is longer than the folder allows, and *Long Name Handling* is set to refuse it or its title cannot be cut short enough. The limit follows the reason."
                 },

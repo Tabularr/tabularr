@@ -340,6 +340,32 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertContains(self::KEPT, $this->detailTexts($outcome->report));
     }
 
+    /**
+     * When Sonarr holds another quality than the one in the name, a name whose only change would be
+     * its quality still stays, and the headline says the name keeps its own quality rather than the
+     * one Sonarr holds, by the name of the connection that holds the file.
+     */
+    public function testWithTheQualityPermissionOffANameWhoseQualitySonarrDoesNotHoldKeepsItsOwn(): void
+    {
+        $this->fileQualities = $this->keptQualities('WEBDL-1080p', named: 'WEBDL-720p', why: self::KEPT_OTHER);
+
+        $result = $this->rename(
+            "/library/Series/Foster's Home (2004) - S01E06 - [WEBDL-720p][x265] - Busted.mkv",
+            format: 'hevc',
+            resolution: null,
+            mediainfo: Result::successWithObject(SizedMediaInfoRecords::withSize(1920, 1080, 23.976)),
+        );
+
+        self::assertSame('', $this->proposedName());
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertFalse($outcome->hasEffect());
+        self::assertInstanceOf(FileReport::class, $outcome->report);
+        self::assertSame('The name keeps its own quality, not the one Lab Sonarr holds', $outcome->report->summary);
+        self::assertContains(self::KEPT_OTHER, $this->detailTexts($outcome->report));
+    }
+
     /** A bare resolution tag is a quality Sonarr reads too, so it stays with the permission off. */
     public function testWithTheQualityPermissionOffABareResolutionTagStays(): void
     {
@@ -355,14 +381,19 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertSame('Show - S01E01 [x265][720p] - Title.mkv', basename($this->proposedName()));
     }
 
-    private const string KEPT = "The quality stays WEBDL-720p in the file name, as Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Sonarr reads the quality from the file name when it reads the renamed file again. Turn it on under Sonarr Permissions in Settings → Connections.";
+    private const string KEPT = "The quality stays WEBDL-720p in the file name, as Lab Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
 
-    /** Qualities for a file the Sonarr connection holds at `$held` with its quality permission off. */
-    private function keptQualities(string $held): RenamedFileQualities
+    private const string KEPT_OTHER = "The quality stays WEBDL-720p in the file name, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Lab Sonarr holds WEBDL-1080p, not the WEBDL-720p in the name, so its quality can change to WEBDL-720p when it reads the renamed file. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
+
+    /**
+     * Qualities for a file the Sonarr connection holds at `$held` with its quality permission off,
+     * whose name keeps `$named`, or `$held` when that is ''.
+     */
+    private function keptQualities(string $held, string $named = '', string $why = self::KEPT): RenamedFileQualities
     {
         $qualities = self::createStub(RenamedFileQualities::class);
         $qualities->method('kindFor')->willReturn(\App\Config\Model\MediaKind::Series);
-        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $held, self::KEPT, null, 'Lab Sonarr'));
+        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $named !== '' ? $named : $held, $why, null, 'Lab Sonarr'));
         $qualities->method('plan')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, 'WEBDL-1080p', "Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Turn it on under Sonarr Permissions in Settings → Connections.", null));
 
         return $qualities;
