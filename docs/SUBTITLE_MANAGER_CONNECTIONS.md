@@ -217,6 +217,11 @@ request and how many did what was asked for several, and the line says that inst
   at the name as Bazarr's work too. It then never asks again, because the newest download at that
   name in Bazarr's history is the new subtitle, which a second request would delete and blacklist,
   and it leaves the row to follow the new subtitle, which the hook or the next scan records.
+  The runner reads that stamp with `FileStamp::ofOpened()`, and asks whether the file is still
+  there by opening it, because the subtitle manager deletes the file from another computer, often
+  over a network mount, whose `stat()` can answer from its attribute cache with the file it had.
+  On an NFS mount on Debian 13 a `stat()` right after Bazarr deleted the file still found it, and
+  the page said Bazarr did not delete it, while an open goes to the server.
 - A resync keeps the subtitle as it is, asks Bazarr, and reads the progress every
   `SUBTITLE_RESYNC_POLL_SECONDS` for at most `SUBTITLE_RESYNC_WAIT_SECONDS`, from the history's sync
   row and the list of jobs. Bazarr calls no trigger after a sync, so the runner compares the file

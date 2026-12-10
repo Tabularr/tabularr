@@ -337,10 +337,12 @@ A request Bazarr could not do raises a red toast on every open Tabularr page tha
 
 Both requests have Bazarr change a file in your library, so while {setting:library_read_only} on {page:Settings.General} is *Read Only*, or the subtitle's library is read only, both buttons are turned off and say why when you point at them, and Tabularr sends Bazarr nothing.
 
+The row names the Bazarr connection by the name you gave it on {page:Settings.Connections}, such as Lab Bazarr in the examples below, and its line ends when the line above the list says how the requests ended.
+
 | You press | The row while Bazarr works | The row when Bazarr is done |
 |---|---|---|
-| *Delete and Blacklist*, and confirm | "Waiting for Bazarr to delete and blacklist this subtitle and to search for another." | The row leaves the page |
-| *Ask Bazarr to Sync* | "Waiting for Bazarr to sync this subtitle with the sound of its video." | "Bazarr's sync moved it 1.3 seconds later.", with *Compare* |
+| *Delete and Blacklist*, and confirm | "Waiting for Lab Bazarr to delete and blacklist this subtitle and to search for another." | The row leaves the page |
+| *Ask Bazarr to Sync* | "Waiting for Lab Bazarr to sync this subtitle with the sound of its video." | "Bazarr's sync moved it 1.3 seconds later.", with *Compare* |
 
 ## When a checked subtitle waits again
 

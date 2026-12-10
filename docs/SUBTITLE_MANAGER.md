@@ -1170,7 +1170,12 @@ subtitle file beside the video that `CueListLoader` can read, a PGS track whose 
 its timing, and then a track not extracted yet, text before PGS, whose
 `EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Within each tier a
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
-then the one with the most cues, and a commentary is never used. Only settled answers are kept,
+then the one with the most cues, and a commentary is never used. A text reference with so few
+lines beside the row that `SubtitleLineCoverage::mayBeForced()` holds counts only when the row lines
+up with it: it answers when the comparison found the row's shift, and otherwise the next reference
+is tried without it counting toward the three tried, because a forced subtitle holds only signs and
+dialogue in another language, so too few lines in common with it says nothing about the row. Only
+settled answers are kept,
 and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
 Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
 hand and reading no video: the row's spoken lines, the most of a sibling in its language whose lines

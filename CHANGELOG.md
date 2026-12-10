@@ -2237,6 +2237,30 @@ All notable changes to this project are documented here. The format follows
 - **UI — The toast of a subtitle manager that did not answer says only what a person reads.** It
   ended with the request Tabularr sent, such as "GET http://…: Failed to connect", which stays in
   the warning on the Events page.
+- **Processing — Delete and Blacklist sees that Bazarr deleted a subtitle on a network mount.** It
+  asked the mount whether the file was still there, which can answer from its cache with the file
+  Bazarr had just deleted, so New Subtitles said Bazarr blacklisted the subtitle but did not delete
+  its file, and the row said Not blacklisted. Tabularr now opens the file to ask.
+- **UI — The line of a row that waits for Bazarr names the connection and ends with the line above
+  the list.** It said "Waiting for Bazarr to delete and blacklist this subtitle", and it kept
+  waiting after the line above the list said the request had ended.
+- **UI — A full subtitle beside one that may be forced is not compared with it.** The timing
+  comparison took a subtitle that may be forced as the reference for the full subtitle beside it,
+  so the full subtitle showed Too few lines beside the green check. Such a subtitle now counts only
+  when the full subtitle lines up with it.
+- **UI — A row that waits for its subtitle manager's history keeps its check against the audio.**
+  Its alert and the green check went missing until the history arrived.
+- **UI — Each part's Best Place in Sync to Audio says what it is compared with.** It read "3.6 times
+  as good as the next", and now reads "3.6 times as good as the next best place".
+- **UI — The Video switch and The Video Shows in Sync to Audio always show the chosen item.** After
+  a change of the audio track or the speeds, the check answered in place with neither switch
+  showing a choice until the choice faded in again.
+- **UI — Going back to Changes to and from 25 fps in Sync to Audio checks those speeds.** After a
+  check of No Change Only, the step showed that answer under the 25 fps choice.
+- **Processing — The subtitle sync to the audio keeps an episode's opening where it is.** The first
+  minute of an episode could line up by chance with a later stretch of dense dialogue where the
+  rest of the subtitle already was, so the sync moved the opening lines there and took out the
+  lines between.
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
