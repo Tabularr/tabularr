@@ -108,8 +108,13 @@
     padding: var(--space-8);
 }
 
+/* A callout in the summary takes the summary's padding and gap as its only space. */
+.sm-speech-callout {
+    margin: 0;
+}
+
 /* What the check found stands a little apart from the figures under it. */
-.sm-speech-found {
+.sm-speech-callout.sm-speech-found {
     margin-bottom: var(--space-4);
 }
 

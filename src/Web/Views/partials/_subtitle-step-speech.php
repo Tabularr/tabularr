@@ -94,7 +94,7 @@ $strip = $panel['strip'];
                 <div class="sm-speech-summary">
                 <?php if ($panel['refusal'] !== ''): ?>
                     <div class="sm-speech-refusal" role="status">
-                        <?= Callout::html(ViewEscape::escape('Not synced, because ' . lcfirst(rtrim($panel['refusal'], '.')) . '.'), CalloutTone::Danger, small: true, tag: 'p', bodyTag: '') ?>
+                        <?= Callout::html(ViewEscape::escape('Not synced, because ' . lcfirst(rtrim($panel['refusal'], '.')) . '.'), CalloutTone::Danger, small: true, extra: 'sm-speech-callout', tag: 'p', bodyTag: '') ?>
                         <div class="sm-speech-actions">
                             <button type="button" class="btn btn--sm" data-action="subtitles.open-step" data-step="<?= ViewEscape::escape(SubtitleAction::Sync->value) ?>" data-tooltip="Move the cues by hand"><?= Icon::SubtitleBasicSync->html() ?> Basic Sync</button>
                             <button type="button" class="btn btn--sm" data-action="subtitles.speech-ask-bazarr" hidden data-tooltip="Ask Bazarr to sync this subtitle with the sound of its video"><?= Icon::SubtitleAskSync->html() ?> Ask Bazarr to Sync</button>
@@ -104,10 +104,10 @@ $strip = $panel['strip'];
                         </div>
                     </div>
                 <?php elseif ($panel['found'] !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($panel['found']), $panel['kind'] === 'in_sync' ? CalloutTone::Success : CalloutTone::Info, small: true, attributes: ['role' => 'status'], extra: 'sm-speech-found', tag: 'p', bodyTag: '') ?>
+                    <?= Callout::html(ViewEscape::escape($panel['found']), $panel['kind'] === 'in_sync' ? CalloutTone::Success : CalloutTone::Info, small: true, attributes: ['role' => 'status'], extra: 'sm-speech-callout sm-speech-found', tag: 'p', bodyTag: '') ?>
                 <?php endif; ?>
                 <?php if ($panel['coversOnlyPart'] !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($panel['coversOnlyPart']), CalloutTone::Warning, small: true, tag: 'p', bodyTag: '') ?>
+                    <?= Callout::html(ViewEscape::escape($panel['coversOnlyPart']), CalloutTone::Warning, small: true, extra: 'sm-speech-callout', tag: 'p', bodyTag: '') ?>
                 <?php endif; ?>
                 <?php if ($panel['takenOut'] !== ''): ?>
                     <p class="sm-speech-taken-out" data-tooltip="The video lacks the scene of these lines, so they have no speech to line up with"><?= Icon::SubtitleCueDropped->html() ?> <span><?= ViewEscape::escape($panel['takenOut']) ?></span></p>
