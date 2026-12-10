@@ -185,13 +185,13 @@ describe("a new grid", () => {
         vi.stubGlobal("htmx", {ajax: vi.fn(() => Promise.resolve())});
         openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
         await settle();
-        expect(card().textContent).toContain("What the task did to this file could not be read.");
+        expect(card().textContent).toContain("Tabularr could not read what this run did to the file.");
 
         // A request that never reached the server.
         vi.stubGlobal("htmx", {ajax: vi.fn(() => Promise.reject(new Error("offline")))});
         openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
         await settle();
-        expect(card().textContent).toContain("What the task did to this file could not be read.");
+        expect(card().textContent).toContain("Tabularr could not read what this run did to the file.");
 
         // A card that arrived stays as it is.
         vi.stubGlobal("htmx", {ajax: vi.fn((/** @type {string} */ _method, /** @type {string} */ _url, /** @type {{target: HTMLElement}} */ options) => {

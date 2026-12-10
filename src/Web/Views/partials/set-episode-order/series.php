@@ -78,7 +78,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
             <?php endif; ?>
             <?php if ($show !== null): ?>
                 <div class="so-plan__cell so-plan__series">
-                    <span class="so-plan__label"><?= ViewEscape::escape($preview->server . (count($preview->libraries()) === 1 ? ' Library' : ' Libraries')) ?></span>
+                    <span class="so-plan__label"><?= ViewEscape::escape($preview->server . ' ' . CountFormatter::noun(count($preview->libraries()), 'Library', 'Libraries')) ?></span>
                     <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
                     <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($preview->episodeCount($show), 'episode', 'episodes')) ?></span>
                 </div>

@@ -263,7 +263,7 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
 
     /**
      * A connection added after the step is saved starts with the permissions the section saved,
-     * as the owner decided for 486-FILTERS-MENU-AND-SETUP-PERMISSIONS 2, and only those its type
+     * as 486-FILTERS-MENU-AND-SETUP-PERMISSIONS 2 settled, and only those its type
      * offers. Scan Requests is no permission and starts at the type's default.
      */
     public function testAConnectionAddedAfterSetupStartsWithTheSectionsPermissions(): void

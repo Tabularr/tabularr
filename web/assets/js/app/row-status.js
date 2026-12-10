@@ -641,7 +641,7 @@ function openRowTaskCard(row, at) {
             return;
         }
         if (element.childElementCount === 0) {
-            element.innerHTML = emptyLineHtml("What the task did to this file could not be read.", {error: true});
+            element.innerHTML = emptyLineHtml("Tabularr could not read what this run did to the file.", {error: true});
         }
         placeCard(element, at);
     });

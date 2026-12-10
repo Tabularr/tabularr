@@ -49,6 +49,8 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var array{titles: list<CompareTitleRow>, records: list<CompareRecordRow>, seasons: list<CompareSeasonsRow>, names: array{other: int, none: int}, undecided: int, total: int, whole?: int, page: int, pages: int, available: bool, error: string, hasType?: string, lacksType?: string} $review
  * @var ReviewMatchesQuery $query
+ * @var string $noteHtml each note's HTML, which the note's own code escapes as it builds it, because a
+ *      note may end in a link to another view
  */
 
 $side = $query->side;
