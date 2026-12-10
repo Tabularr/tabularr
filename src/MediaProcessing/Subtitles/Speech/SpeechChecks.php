@@ -188,6 +188,18 @@ class SpeechChecks
     }
 
     /**
+     * Drops each check asked for longer ago than Keep Speech Profiles keeps a profile, and every
+     * check of a video that is gone, for Prune History and Logs. A dropped check is asked for again
+     * when a subtitle needs it.
+     *
+     * @return Result<int> how many checks were dropped
+     */
+    public function prune(int $now): Result
+    {
+        return $this->store->prune(DbClock::fromTimestamp($now - $this->config->settingInt('speech_profiles.keep_days') * 86_400));
+    }
+
+    /**
      * What a waiting check found, or null while it still waits. A subtitle whose cues cannot be
      * read has nothing to check, so its check is taken away.
      */

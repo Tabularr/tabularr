@@ -100,6 +100,26 @@ final class SpeechChecksTest extends TestCase
         self::assertNotSame('', $this->checks->owedState()->getValue());
     }
 
+    /**
+     * Prune History and Logs drops a check asked for longer ago than Keep Speech Profiles keeps a
+     * profile, and every check of a video that is gone, so the kept checks never grow without end.
+     */
+    public function testPruneDropsOldChecksAndTheChecksOfAGoneVideo(): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertTrue($this->checks->ask($subject)->getValue());
+        $now = time();
+
+        self::assertSame(0, $this->checks->prune($now)->getValue(), 'A check asked for today is kept.');
+
+        $this->db->exec("UPDATE runtime.cache_speech_checks SET asked_at = '2020-01-01 00:00:00'");
+        self::assertSame(1, $this->checks->prune($now)->getValue());
+
+        self::assertTrue($this->checks->ask($subject)->getValue());
+        $this->db->exec("UPDATE media_files SET deleted_at = '2026-12-10 00:00:00' WHERE id = 7");
+        self::assertSame(1, $this->checks->prune($now)->getValue(), 'The check of a gone video is dropped.');
+    }
+
     public function testANewSubtitleIsAskedForOnlyWhenTheTimingCheckHadNothingToSay(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
