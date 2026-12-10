@@ -111,8 +111,8 @@ Every setting here is advanced.
 | Setting | What it does |
 |---|---|
 | {setting:general.memory_breakdown} | The memory panel in the top bar lists how much memory each part of Tabularr uses. It asks the server each time the panel opens, so it starts off. Off until you turn it on. |
-| {setting:memory.auto_release_enabled} | Tabularr clears its caches after it has been idle for the time below. The first page after that is slower while they fill again. On unless you turn it off. |
-| {setting:memory.auto_release_idle_minutes} | How long Tabularr waits with no page loads or actions before it clears its caches, from 5 to 480 minutes. |
+| {setting:memory.auto_release_enabled} | Each web worker restarts after Tabularr has been idle for the time below, which gives the memory it cached back to the system. A page that loads during the restart is answered, and nothing you set is lost. The first page after that is slower while the caches fill again. On unless you turn it off. |
+| {setting:memory.auto_release_idle_minutes} | How long Tabularr waits with no page loads or actions before the web workers restart and give their memory back, from 5 to 480 minutes. |
 
 ## Web Server
 
@@ -120,7 +120,7 @@ Every setting here is advanced, and a change takes effect when Tabularr restarts
 
 | Setting | What it does |
 |---|---|
-| {setting:server.worker_count} | How many pages and actions Tabularr handles at once, from 1 to 32. The rest wait for a free worker. More workers help when many pages load at once and the processor has cores to spare, and slow every page down when it doesn't. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that stays until Tabularr restarts. The environment variable `TABULARR_WEB_WORKERS` overrides it. |
+| {setting:server.worker_count} | How many pages and actions Tabularr handles at once, from 1 to 32. The rest wait for a free worker. More workers help when many pages load at once and the processor has cores to spare, and slow every page down when it doesn't. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that goes back to the system when {setting:memory.auto_release_enabled} restarts the worker after Tabularr sits idle. The environment variable `TABULARR_WEB_WORKERS` overrides it. |
 | {setting:server.php_threads} | The PHP threads besides the web workers, from 2 to 64. They don't serve pages unless worker mode is off in `config.json`, so adding more doesn't make anything faster. The environment variable `TABULARR_PHP_THREADS` overrides it. |
 
 A setting set by an environment variable can't be changed here, and names the variable. [More web workers](../../guides/getting-started/more-web-workers.md) says when a higher number helps, what it costs, and where to set it.

@@ -63,7 +63,7 @@ A video Sonarr or Radarr does not track, such as an old copy left beside its upg
 
 ### A failed answer fails the title
 
-When Sonarr or Radarr cannot be asked for the title's scores, every file of the title fails with "The media manager returned no custom format scores for this title", and the answer is shown under it.
+When Sonarr or Radarr cannot be asked for the title's scores, every file of the title fails with "The custom format scores of this title could not be read", and the line under it names the connection and why. When a connection did not answer, the task asks it nothing more in the run and names it once at the start of its message.
 
 A copy of a title in a second root folder is skipped instead, with "Sonarr holds this title at another folder" followed by that folder.
 

@@ -112,7 +112,11 @@ fill.
 
 An outage, a failed page, a failed library listing or state read, a pass that ended early, a
 server that has not scanned the file yet, and a source the matcher still waits on are not
-answers. A fill that meets one leaves a record
+answers. A connection that did not answer, or that the connection monitor holds unavailable, is
+asked nothing more in the same scan, and the scan's closing line leads with one sentence that names
+each such connection once and says why, from the scan's own steps and from every lane, as
+[CONNECTIONS.md](CONNECTIONS.md) says of `ConnectionRunWatch`. That changes what the scan reports and
+leaves what it fills in as this section says. A fill that meets one leaves a record
 that it is still owed, such as a row in `runtime.metadataprovider_owed_fetches` or a media
 server's owed read or an owed media manager read. The next scan that asks the source and covers
 the record's title works the record, a scan over selected paths only the records of the titles in

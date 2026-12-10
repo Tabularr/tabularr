@@ -215,7 +215,22 @@ A task that reads a connection carries `#[ReadsConnections]`, with `through:` na
 holds the run's `ConnectionsNotRead` when the task hands the reading to it. `TasksThatReadConnectionsTest`
 fails for a marked task that does not go through `ConnectionsNotRead`, for a task that does and is
 not marked, and for a task whose constructor reaches a connection's client and is neither marked nor
-listed there, waiting with the row of work that moves it, or reading no connection with why.
+listed there as reading no connection, with why.
+
+A task whose reading happens in services far below it, or in other processes, holds a
+`ConnectionRunWatch` for the run instead. The run opens it with `begin()` and closes it with
+`end()`, and while it is open every Sonarr, Radarr, and Lidarr client tells it about a request that
+did not answer or whose key was refused, through `ServarrFetchFailureTracker`, the media server and
+metadata provider passes name each connection they left out or could not read, and `mayAsk()`
+answers false for a connection that failed earlier in the run or that the monitor holds, so the
+file tasks, the rescan asks, and the scan's media manager pass ask it nothing more. Get Recent
+Changes from Managers and Servers opens the watch over its own `ConnectionsNotRead`, so its reads of
+the changed and owed titles skip a media manager the run left out or could not read. A library scan's
+lanes run in processes of their own, so each lane opens a watch of its own and writes
+`ConnectionsNotRead::toArray()` in its closing summary, and the scan's `LaneSupervisor` takes it into
+the scan's watch with `absorb()`. The run then leads its message with `sentences()`, and the marker's
+`one:` and `many:` say what the run did about the connections it names, such as "nothing was read
+from it".
 
 A failed request writes one line, which becomes one row on the Events page. The client passes
 `log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line
@@ -227,9 +242,13 @@ of a server's users, Plex's metadata service, Plex's clock, and a sign-in a dial
 `ConnectionFailure::resultFor()`: the sentence alone as the message, so no request address reaches
 the page or the task message, and the request as its cause, which the log folds into the same row.
 The artwork and cast photo reads return no Result, so they write the line themselves with
-`ConnectionFailure::logFor()`, which leaves out a 404, an image the server does not have. The Test
-button's requests and the probes that read no answer as an answer, `interactiveGet()` and the root
-folder reads, write no line of the transfer's own either, because their caller words the outcome.
+`ConnectionFailure::logFor()`, which leaves out a 404, an image the server does not have. The cover
+read writes it once when no address it tried answered, and the media manager webhook setup and the
+Plex metadata provider setup write it for each request that failed. The Test button's requests and
+the probes that read no answer as an answer, `interactiveGet()` and a dialog's root folder reads,
+write no line of the transfer's own either, because their caller words the outcome on the page. The
+scan's read of the media managers' root folders is shown on no page, so `rootsForEach()` with
+`logFailures` writes the line for each one that failed.
 
 ## What the app may change
 
