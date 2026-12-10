@@ -124,13 +124,24 @@ export function paintLayout(root) {
         layout.dataset.videoSize = empty ? "hidden" : size;
         paintShort(layout, short && !empty);
     }
-    root.querySelectorAll("[data-action=\"subtitles.video-size\"]").forEach((button) => {
+    paintSizes(root, size);
+    showVideo(root, size !== "hidden");
+    paintFold(root);
+}
+
+/**
+ * Marks the chosen size on the size switch. Step 2 calls it on a drawn step before the step
+ * enters the page as well, so its buttons arrive chosen and the choice does not fade in again.
+ *
+ * @param {ParentNode} scope
+ * @param {VideoSize} size
+ */
+export function paintSizes(scope, size) {
+    scope.querySelectorAll("[data-action=\"subtitles.video-size\"]").forEach((button) => {
         const on = button.getAttribute("data-size") === size;
         button.classList.toggle("is-active", on);
         button.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    showVideo(root, size !== "hidden");
-    paintFold(root);
 }
 
 /** @param {ParentNode} root */

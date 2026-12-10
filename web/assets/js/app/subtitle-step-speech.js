@@ -35,12 +35,7 @@ export function paintSpeech(root) {
     if (!(panel instanceof HTMLElement)) {
         return;
     }
-    const shown = panel.dataset.hasAfter === "1" ? view : "now";
-    panel.querySelectorAll("[data-action=\"subtitles.speech-view\"]").forEach((button) => {
-        const on = /** @type {HTMLElement} */ (button).dataset.view === shown;
-        button.classList.toggle("is-active", on);
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-    });
+    const shown = paintViews(root);
     const ask = panel.querySelector("[data-action=\"subtitles.speech-ask-bazarr\"]");
     if (ask instanceof HTMLElement) {
         ask.hidden = stripAsk(root) === null;
@@ -50,6 +45,26 @@ export function paintSpeech(root) {
     if (host instanceof HTMLElement && text) {
         useSubtitles(host, [text]);
     }
+}
+
+/**
+ * Marks the switch's choice, the subtitle after the sync until a person picks Now, and returns
+ * it. Step 2 calls it on a drawn step before the step enters the page as well, so the switch
+ * arrives chosen and the choice does not fade in again.
+ *
+ * @param {ParentNode} scope
+ * @returns {"now" | "after"}
+ */
+export function paintViews(scope) {
+    const panel = scope.querySelector("[data-speech-panel]");
+    const shown = panel instanceof HTMLElement && panel.dataset.hasAfter === "1" ? view : "now";
+    scope.querySelectorAll("[data-action=\"subtitles.speech-view\"]").forEach((button) => {
+        const on = /** @type {HTMLElement} */ (button).dataset.view === shown;
+        button.classList.toggle("is-active", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    return shown;
 }
 
 /**

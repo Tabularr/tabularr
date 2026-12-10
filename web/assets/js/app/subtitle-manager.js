@@ -32,7 +32,7 @@ import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
 import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
-import {paintLayout, resetLayout} from "app/subtitle-step-layout";
+import {paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
@@ -464,6 +464,9 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
+    // The switches arrive chosen, because a choice marked once they are in the page fades in.
+    paintSizes(template.content, videoSize(root));
+    speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */

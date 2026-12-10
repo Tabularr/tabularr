@@ -5,7 +5,7 @@
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
-import {paintSpeech, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
+import {paintSpeech, paintViews, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
 import {stepPlayer, useSubtitles} from 'app/subtitle-step-player';
 import {beginStep, endStep, STEP_RENDER_EVENT, stepOptions} from 'app/subtitle-step-table';
 
@@ -50,6 +50,18 @@ describe('subtitle-step-speech', () => {
     afterEach(() => {
         endStep();
         document.body.innerHTML = '';
+    });
+
+    it('marks the choice on a drawn step that is not in the page yet, the one a person picked included', () => {
+        const root = drawPanel();
+        paintSpeech(root);
+        /** @type {HTMLElement} */ (root.querySelector('[data-view="now"]')).click();
+        const template = document.createElement('template');
+        template.innerHTML = root.innerHTML.replaceAll('aria-pressed="true"', 'aria-pressed="false"');
+
+        expect(paintViews(template.content)).toBe('now');
+        expect(template.content.querySelector('[data-view="now"]')?.getAttribute('aria-pressed')).toBe('true');
+        expect(template.content.querySelector('[data-view="after"]')?.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('shows the subtitle after the sync until a person picks Now', () => {

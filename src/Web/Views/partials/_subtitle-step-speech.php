@@ -218,7 +218,7 @@ $strip = $panel['strip'];
                         <span class="sm-sync-label" id="sm-speech-view-label">The Video Shows</span>
                         <span class="segmented-control segmented-control--sm" role="group" aria-labelledby="sm-speech-view-label">
                             <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.speech-view" data-view="now">Now</button>
-                            <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.speech-view" data-view="after">After the Sync</button>
+                            <button type="button" class="segmented-control__item is-active" aria-pressed="true" data-action="subtitles.speech-view" data-view="after">After the Sync</button>
                         </span>
                     </div>
                 <?php endif; ?>
