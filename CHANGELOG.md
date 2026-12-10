@@ -69,8 +69,7 @@ All notable changes to this project are documented here. The format follows
   days, and drops the ones used longest ago first when all of them take more than 1 GB.
 - **Processing — Read Speech Profiles reads the speech a sync asks for in the background.** The
   new system task reads the videos one at a time, the one asked for last first, and stops and
-  waits while a library scan runs. Nothing asks for a video's speech yet, so the task does not run
-  until the sync that uses it lands.
+  waits while a library scan runs.
 - **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
   speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
   without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines,
@@ -81,7 +80,32 @@ All notable changes to this project are documented here. The format follows
   video's subtitle, it refuses and says why. The signs,
   karaoke, and drawings of an ASS file are left out of the search, and a change can move the lines
   of an ASS file stored by style, whose lines of one stretch are scattered through the file.
-  Nothing runs it yet, so nothing changes until Sync to Speech lands.
+- **Processing — A subtitle sync can move each stretch of a subtitle by its own offset and speed.**
+  The sync tasks and Edit Subtitles write a change in parts, so the lines after an ad break or on a
+  second disc move apart from the lines before, and a line of a scene the video lacks is taken out.
+  A line never runs past the start of the next part. Picture subtitles take part too: PGS keeps
+  each picture whole, and VobSub moves when each picture shows.
+- **Subtitles — New Subtitles checks a subtitle against the speech of its video.** When the timing
+  check finds no other subtitle to compare with, or cannot say, Tabularr listens to the video and
+  the row's Speech alert says how far the lines are off. Check Speech asks for a check of one row,
+  and Sync to Speech opens the step that writes it. A row whose timing looks wrong while the checks
+  are off links to the setting.
+- **Subtitles — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
+  of the speech and of the lines before and after the sync, each part with a Check button that
+  plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
+  the sync. Nothing is written until you click Sync. When the check refuses, it says why and offers
+  Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
+- **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
+  For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
+  file once, so Tabularr checks one video at a time and never during a library scan. The setting is
+  on the Scanning page and on the Features step of Setup.
+- **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
+  Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
+  from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone
+  looks at it.
+- **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the speech.** The
+  method Against the Speech lines each subtitle up with the speech of its video. A subtitle the
+  speech does not line up clearly is left as it was, and the run lists it with the reason.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
@@ -445,6 +469,13 @@ All notable changes to this project are documented here. The format follows
   least 85%, a lead of at least 10 points, and a name that scores at least 90%.
 
 ### Changed
+
+- **Subtitles — An embedded text track is a timing reference only once the speech agrees with it.**
+  While Check New Subtitles Against the Speech is For Every New Subtitle, New Subtitles compares a
+  new subtitle with a track inside the video only after the track was checked against the speech
+  once and found in sync, and uses the speech itself when the track is off.
+- **Settings — Keep Speech Profiles and Most Space for Speech Profiles are on the Scanning page.**
+  They show while Show Advanced is on.
 
 - **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
   Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
@@ -2080,6 +2111,9 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Subtitles — Follow Video stays off in the review of a subtitle when you move to the next
+  track of the same video.** It turned on again when the next column took the video's player.
 
 - **UI — The Filters menu's first option reads No Preset every time.** The Media Table page draws
   it as No Preset, but the menu drawn again after the page loads, and after each change of filter

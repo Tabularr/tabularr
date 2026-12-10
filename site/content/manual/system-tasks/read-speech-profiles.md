@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a subtitle sync asks for the speech of a video whose speech it does not keep yet. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again.
+You never start it yourself. Tabularr starts it whenever a check against the speech needs a video whose speech it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Speech*, *Sync to Speech* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again.
 
 ## What it does
 
