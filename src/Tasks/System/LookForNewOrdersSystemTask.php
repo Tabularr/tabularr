@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionFailure;
@@ -47,6 +48,7 @@ use Override;
  * unavailable is not asked at all, and the sentence says since when. The run then ends Completed
  * with errors, because what the others answered was still done.
  */
+#[ReadsConnections]
 final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 {
     /** The one media server connection, by row id. */

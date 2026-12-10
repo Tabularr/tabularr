@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
@@ -28,6 +29,7 @@ use Override;
  *
  * What it logs is counts and account names. Who watched what is in the save alone.
  */
+#[ReadsConnections(through: [\App\MediaServer\WatchHistory\PutBack\WatchPutBackService::class])]
 final readonly class WatchPutBackSystemTask implements ExecutableTask
 {
     public function __construct(

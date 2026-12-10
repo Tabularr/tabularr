@@ -211,6 +211,12 @@ the time limit of a connection that cannot answer on every run. Only a connectio
 before writes a Lost event, and its next answer a Restored one, because the events describe changes
 Tabularr saw, and one that never answered is held quietly from its first failed check.
 
+A task that reads a connection carries `#[ReadsConnections]`, with `through:` naming the service that
+holds the run's `ConnectionsNotRead` when the task hands the reading to it. `TasksThatReadConnectionsTest`
+fails for a marked task that does not go through `ConnectionsNotRead`, for a task that does and is
+not marked, and for a task whose constructor reaches a connection's client and is neither marked nor
+listed there, waiting with its OPEN_PICKS row or reading no connection with why.
+
 A failed request writes one line, which becomes one row on the Events page. The client passes
 `log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line
 with `ConnectionFailure::lineFor()`, or `requestLine()` when it knows the kind already: the

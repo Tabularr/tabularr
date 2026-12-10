@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
@@ -36,6 +37,7 @@ use Override;
  *
  * What it logs is counts and account names. Who watched what is in the save alone.
  */
+#[ReadsConnections]
 final readonly class WatchHistorySaveSystemTask implements ExecutableTask
 {
     /** The connections to save, by row id. Empty saves every media server. */

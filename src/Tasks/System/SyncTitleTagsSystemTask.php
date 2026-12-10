@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
@@ -57,6 +58,7 @@ use Override;
  * because the local copy of the remote tag state is a cache of the remote and not user data,
  * and it plans each connection's sync without applying it.
  */
+#[ReadsConnections]
 final class SyncTitleTagsSystemTask implements ExecutableTask
 {
     /** What the run did about one connection it could not read, and about several. */

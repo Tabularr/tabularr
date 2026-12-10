@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Auth\LoginAttemptPruner;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
@@ -93,6 +94,7 @@ use Override;
  *
  * The `maintenance` schedule triggers it.
  */
+#[ReadsConnections]
 class PruneHistoryAndLogsSystemTask implements ExecutableTask
 {
     /** What the run did about one media manager whose layout it could not read, and about several. */

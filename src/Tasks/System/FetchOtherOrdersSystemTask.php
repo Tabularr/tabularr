@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -37,6 +38,7 @@ use Override;
  * leads the message, through {@see \App\Connections\Registry\ConnectionsNotRead}, and one the
  * connection monitor holds unavailable is not asked. Either leaves the run completed with errors.
  */
+#[ReadsConnections]
 final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
 {
     /** The series one page reads, whose records and orders each go out in one call. */

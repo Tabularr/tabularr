@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypes;
@@ -46,6 +47,7 @@ use Throwable;
  * It walks every in-scope library regardless of watermark, and the gate applies to the library
  * scanner's gap-fill pass alone. See docs/MEDIA_SERVERS.md "How the app reads a server".
  */
+#[ReadsConnections]
 final class MediaServerSyncSystemTask implements ExecutableTask
 {
     public function __construct(

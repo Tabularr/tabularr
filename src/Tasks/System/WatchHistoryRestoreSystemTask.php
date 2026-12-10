@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
@@ -44,6 +45,7 @@ use Override;
  * save's folder for the dialog. What it logs is counts and account names. Who watched what is in
  * the save alone.
  */
+#[ReadsConnections]
 final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
 {
     /** The save to restore, by its folder name. */

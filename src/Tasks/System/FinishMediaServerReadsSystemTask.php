@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -22,6 +23,7 @@ use Override;
  * Delegates pending media-server reads to their scoped runner, and reads again each series whose
  * new episode order a media server did not show yet when Set Episode Order set it.
  */
+#[ReadsConnections]
 final class FinishMediaServerReadsSystemTask implements ExecutableTask
 {
     public function __construct(
