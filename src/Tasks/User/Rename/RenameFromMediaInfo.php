@@ -156,6 +156,9 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
     #[SkipReason(when: 'The name already carries the resolution, codec, and audio language tags the file\'s MediaInfo gives, as the options ask for them.')]
     private const string ALREADY_MATCHES = 'The name already matches MediaInfo';
 
+    #[SkipReason(when: 'Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file. The quality that stays, and where to turn the permission on, follow the reason.')]
+    private const string QUALITY_KEPT = 'The name keeps the quality Sonarr or Radarr holds';
+
     #[SkipReason(when: 'The new name is longer than the folder allows, and *Long Name Handling* is set to refuse it or its title cannot be cut short enough. The limit follows the reason.', blocked: true)]
     private const string TOO_LONG = 'The new name is too long';
 
@@ -358,7 +361,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         }
 
         if ($new_file === $taskRunFile->getRealPath()) {
-            return ItemResult::unchanged($qualityKept === '' ? TaskSkip::of(self::ALREADY_MATCHES) : TaskSkip::of(self::ALREADY_MATCHES)->withDetail(FileReportDetail::text($qualityKept)));
+            return ItemResult::unchanged($qualityKept === '' ? TaskSkip::of(self::ALREADY_MATCHES) : TaskSkip::of(self::QUALITY_KEPT)->withDetail(FileReportDetail::text($qualityKept)));
         }
 
         $beforeVersionTag = $new_file;

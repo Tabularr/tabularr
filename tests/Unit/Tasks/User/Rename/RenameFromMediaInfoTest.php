@@ -334,6 +334,8 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertFalse($outcome->hasEffect());
         self::assertInstanceOf(FileReport::class, $outcome->report);
+        // The name does not match MediaInfo, so the headline says what kept it.
+        self::assertSame('The name keeps the quality Sonarr or Radarr holds', $outcome->report->summary);
         self::assertContains(self::KEPT, $this->detailTexts($outcome->report));
     }
 
