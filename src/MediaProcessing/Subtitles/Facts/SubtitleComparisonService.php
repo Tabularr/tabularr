@@ -48,8 +48,9 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * Within each kind, a subtitle in the same language comes first, because lines with the same text
  * pair far more surely than lines that only start together, then one that is neither forced nor
  * for the hearing impaired, then the one with the most lines. A text subtitle with so few lines
- * beside the subtitle that it may be a forced one is passed over, because it holds only signs and
- * foreign speech, which the subtitle cannot be lined up with. A commentary, and an image subtitle
+ * beside the subtitle that it may be a forced one answers only when the subtitle lines up with it,
+ * because it holds only signs and foreign speech, and having too few lines in common with it says
+ * nothing about the subtitle's timing. A commentary, and an image subtitle
  * other than PGS, such as VobSub, whose images Tabularr cannot time, is never a reference. Up to
  * {@see MAX_REFERENCES} references that need no extraction are tried until one gives a sure
  * answer. A video with no reference at all answers that it has none.
@@ -242,14 +243,17 @@ class SubtitleComparisonService
             // The stamp is read before the file, so a file that changes while it is read is compared again.
             $stamp = $source->isExternal() ? self::fileStamp($source->path) : '';
             $reference = $source->isExternal() ? $this->fileLines($source->path) : self::referenceLines($analysisByTrack[self::trackKey($source)]);
-            if ($reference === null || self::mayBeForcedBeside($source, $reference, $lines)) {
+            if ($reference === null) {
                 continue;
             }
-            $tried++;
             $comparison = SubtitleComparison::of(SubtitleTimingComparison::compare($lines, $reference), $this->name($source, $video), $this->key($source), $now, $stamp);
             if ($comparison->status === SubtitleComparisonStatus::Found) {
                 return $comparison;
             }
+            if (self::mayBeForcedBeside($source, $reference, $lines)) {
+                continue;
+            }
+            $tried++;
             $unsure ??= $comparison;
         }
 
@@ -265,14 +269,16 @@ class SubtitleComparisonService
                 foreach (array_slice($toExtract, 0, self::MAX_REFERENCES) as $source) {
                     $analysis = $analysisByTrack[self::trackKey($source)] ?? null;
                     $reference = $analysis === null ? [] : self::referenceLines($analysis);
-                    if ($reference === [] || self::mayBeForcedBeside($source, $reference, $lines)) {
+                    if ($reference === []) {
                         continue;
                     }
                     $comparison = SubtitleComparison::of(SubtitleTimingComparison::compare($lines, $reference), $this->name($source, $video), $this->key($source), $now);
                     if ($comparison->status === SubtitleComparisonStatus::Found) {
                         return $comparison;
                     }
-                    $unsure ??= $comparison;
+                    if (!self::mayBeForcedBeside($source, $reference, $lines)) {
+                        $unsure ??= $comparison;
+                    }
                 }
             } else {
                 $this->logger->verbose('New Subtitles could not extract the subtitles of ' . LogText::path($video->path) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
@@ -359,9 +365,11 @@ class SubtitleComparisonService
     /**
      * Whether a text reference has so few spoken lines beside the subtitle that it may be a forced
      * subtitle, as {@see SubtitleLineCoverage::mayBeForced()} says of a subtitle beside its sibling.
-     * Such a reference holds only signs and foreign speech, so the comparison would say the subtitle
-     * has too few lines in common with it, and it is passed over. An image subtitle is timed by its
-     * images, which say nothing of its lines, and is never passed over for this.
+     * Such a reference holds only signs and foreign speech, so an answer other than the subtitle
+     * lining up with it is no answer about the subtitle: it is not kept, and the reference does not
+     * count toward the {@see MAX_REFERENCES} tried. A subtitle that does line up with it is in sync
+     * with it, as the corpus shows. An image subtitle is timed by its images, which say nothing of
+     * its lines, and is never treated this way.
      *
      * @param list<array{start: int, end: int, text: string}> $reference
      * @param list<array{start: int, end: int, text: string}> $lines

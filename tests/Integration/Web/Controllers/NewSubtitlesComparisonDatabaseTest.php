@@ -401,6 +401,23 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertStringNotContainsString('episode.en.1.srt', $row);
     }
 
+    /**
+     * A subtitle that does line up with a few lines that may be a forced subtitle is in sync with
+     * them, so the comparison keeps that answer.
+     */
+    public function testAFullSubtitleThatLinesUpWithASubtitleThatMayBeForcedKeepsTheAnswer(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
+        $full = self::denseLines('English');
+        file_put_contents($this->libraryPath . '/Example/episode.en.1.srt', self::srt(array_values(array_filter($full, static fn(int $i): bool => $i % 4 === 0, ARRAY_FILTER_USE_KEY))));
+        $this->listFile('episode.en.srt', array_map(static fn(array $line): array => [$line[0] + 1_400, $line[1] + 1_400, $line[2]], $full));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against', $row);
+    }
+
     /** The same five lines named forced in the file's name raise no alert. */
     public function testAFewLinesNamedForcedRaiseNoAlert(): void
     {
