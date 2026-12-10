@@ -461,12 +461,12 @@ All notable changes to this project are documented here. The format follows
   two failed checks in a row that hold a connection that answered before, Settings → Connections
   shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
   timeout until it answers.
-- **Rename — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
+- **Tasks — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
   File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
   of the renamed file never changes the quality, and the dry run says the quality stays and why,
   naming the connection where the permission can be turned on. A file whose only change would be
   its quality is left alone with "The name keeps the quality Sonarr or Radarr holds".
-- **Watch history — Save Watch History, Restore Watch History, and Put Watch Back name each media
+- **Tasks — Save Watch History, Restore Watch History, and Put Watch Back name each media
   server they could not read.** The run's message names the servers with why, once, and the run
   ends Completed with errors. A server the connection monitor holds unavailable is left out and
   sent nothing, and the message says since when.
@@ -2139,7 +2139,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media managers — Release Info shows the new file id and quality right after a rename.** Once
+- **Connections — Release Info shows the new file id and quality right after a rename.** Once
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media
   Managers runs.
@@ -2157,7 +2157,7 @@ All notable changes to this project are documented here. The format follows
 - **Connections — One failed request to a media server writes one line in Events.** Artwork, cast
   photos, Plex's metadata and account requests, and Plex's clock write the sentence, the request,
   and the transfer's own words in one line, where a failure wrote two.
-- **Subtitles — Ask the Subtitle Manager says a held subtitle manager was left out for every
+- **Tasks — Ask the Subtitle Manager says a held subtitle manager was left out for every
   request to it.** A subtitle manager that failed and then was held is named once, and two
   connections refused for different credentials each get their own sentence.
 
