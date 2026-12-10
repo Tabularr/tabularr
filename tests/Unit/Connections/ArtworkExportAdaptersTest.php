@@ -44,9 +44,9 @@ final class ArtworkExportAdaptersTest extends TestCase
     {
         $http = $this->http(200);
         if ($type === 'plex') {
-            $image = new PlexArtworkSource(new PlexArtworkClient($http))->fetchArt('http://source', 'token', '50', $kind, null, true);
+            $image = new PlexArtworkSource(new PlexArtworkClient($http, new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://source', 'token', '50', $kind, null, true);
         } elseif (in_array($type, ['jellyfin', 'emby'], true)) {
-            $image = new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http))->fetchArt('http://source', 'token', '50', $kind, null, true);
+            $image = new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http, new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://source', 'token', '50', $kind, null, true);
         } else {
             $image = new ServarrArtworkSource(new ServarrCoverClient($http))->fetchArt($type, 'http://source', 'token', 50, null, $kind, true);
         }

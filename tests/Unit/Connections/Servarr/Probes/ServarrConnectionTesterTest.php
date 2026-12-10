@@ -39,7 +39,7 @@ final class ServarrConnectionTesterTest extends TestCase
             ->test('lidarr', ['address' => 'fixture.invalid', 'api_key' => ' key '], []);
 
         self::assertSame(
-            [true, 'Connected to Lidarr 2.9.', [['get', 'http://fixture.invalid/api/v1/system/status', ['X-Api-Key: key'], []]]],
+            [true, 'Connected to Lidarr 2.9.', [['get', 'http://fixture.invalid/api/v1/system/status', ['X-Api-Key: key'], ['log_failure' => false]]]],
             [$result->isSuccess(), $result->getValue()->message, $fixture->requests],
         );
     }
@@ -113,8 +113,8 @@ final class ServarrConnectionTesterTest extends TestCase
                 . 'that still serves v3 until Tabularr supports v6.',
             'ConnectionTester',
             [
-                ['get', 'http://fixture.invalid/api/v3/system/status', ['X-Api-Key: key'], ['timeout' => 5]],
-                ['get', 'http://fixture.invalid/api', ['X-Api-Key: key'], ['timeout' => 5]],
+                ['get', 'http://fixture.invalid/api/v3/system/status', ['X-Api-Key: key'], ['timeout' => 5, 'log_failure' => false]],
+                ['get', 'http://fixture.invalid/api', ['X-Api-Key: key'], ['timeout' => 5, 'log_failure' => false]],
             ],
         ], [$result->isInvalidArgumentFailure(), $result->getMessage(), $result->getCategory(), $fixture->requests]);
     }

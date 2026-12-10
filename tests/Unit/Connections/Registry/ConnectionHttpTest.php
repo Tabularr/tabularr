@@ -144,6 +144,7 @@ final class ConnectionHttpTest extends TestCase
                 ['get', 'http://fake.invalid/a', ['X-Key: k'], [
                     'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                     'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                    'log_failure' => false,
                 ]]],
             [$found->getValue(), $refused->getMessage(), $unreadable->getMessage(),
                 [$refused->getCategory(), $refused->getLogLevel()->value], $fixture->requests[0]],
@@ -163,7 +164,7 @@ final class ConnectionHttpTest extends TestCase
         $client = $this->createMock(HttpClient::class);
         $client->expects(self::once())->method('getEach')->with(
             [['url' => 'http://a.invalid/r', 'headers' => ['X-Key: a']], ['url' => 'http://b.invalid/r', 'headers' => []], ['url' => 'http://c.invalid/r', 'headers' => []], ['url' => 'http://d.invalid/r', 'headers' => []]],
-            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS],
+            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false],
         )->willReturn([Fixture::response('["/a"]'), Fixture::response('', 0, 'Operation timed out'), Fixture::response('{}', 403), Fixture::response('{}', 404)]);
         $client->expects(self::never())->method('get');
         $reader = self::listReader();
@@ -187,7 +188,7 @@ final class ConnectionHttpTest extends TestCase
         $client = $this->createMock(HttpClient::class);
         $client->expects(self::once())->method('getEach')->with(
             [['url' => 'http://a.invalid/r', 'headers' => []], ['url' => 'http://b.invalid/r', 'headers' => []]],
-            ['connect_timeout' => 3, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS],
+            ['connect_timeout' => 3, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false],
         )->willReturn([Fixture::response('[" /tv ","/tv",""]'), Fixture::response('{}', 401)]);
         $reader = self::listReader();
 

@@ -216,7 +216,14 @@ A failed request writes one line, which becomes one row on the Events page. The 
 with `ConnectionFailure::lineFor()`, or `requestLine()` when it knows the kind already: the
 sentence above, then the method, the address, and the transfer library's words, with the address
 and every credential redacted. TMDB and TVDB write one warning for each pass of requests instead,
-which `MetadataProviderPass` words.
+which `MetadataProviderPass` words. A client whose failure a person reads, such as plex.tv's list
+of a server's users, Plex's metadata service, Plex's clock, and a sign-in a dialog waits on, returns
+`ConnectionFailure::resultFor()`: the sentence alone as the message, so no request address reaches
+the page or the task message, and the request as its cause, which the log folds into the same row.
+The artwork and cast photo reads return no Result, so they write the line themselves with
+`ConnectionFailure::logFor()`, which leaves out a 404, an image the server does not have. The Test
+button's requests and the probes that read no answer as an answer, `interactiveGet()` and the root
+folder reads, write no line of the transfer's own either, because their caller words the outcome.
 
 ## What the app may change
 

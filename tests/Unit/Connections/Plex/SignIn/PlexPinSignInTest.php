@@ -346,7 +346,7 @@ final class PlexPinSignInTest extends TestCase
         $cases = [
             'the list refused' => [[Fixture::response('{"error":"Unauthorized"}', 401)], 'plex.tv did not list the account\'s devices and answered HTTP 401.'],
             'the removal refused' => [[Fixture::response($listing), Fixture::response('', 503)], 'plex.tv did not remove the device and answered HTTP 503.'],
-            'no answer' => [[Fixture::response('', 0, 'Operation timed out')], 'plex.tv could not be reached: Operation timed out'],
+            'no answer' => [[Fixture::response('', 0, 'Operation timed out')], 'plex.tv did not answer at plex.tv; the request ran out of time.'],
             'an answer that is no list' => [[Fixture::response('<html>Bad gateway</html>')], 'plex.tv answered the list of the account\'s devices with something Tabularr cannot read.'],
         ];
         foreach ($cases as $case => [$responses, $message]) {

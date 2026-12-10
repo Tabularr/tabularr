@@ -9,7 +9,11 @@ use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 use App\MediaServer\MediaServerCastPhotoSource;
@@ -37,6 +41,7 @@ final readonly class JellyfinFamilyCastPhotoSource implements MediaServerCastPho
     public function __construct(
         private ConnectionRegistry $connections,
         private HttpClient $httpClient,
+        private LoggerInterface $logger,
     ) {}
 
     public function types(): array
@@ -93,11 +98,15 @@ final readonly class JellyfinFamilyCastPhotoSource implements MediaServerCastPho
             'timeout' => SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
             'follow_location' => false,
             'max_bytes' => SettingsRegistry::PERSON_PHOTO_MAX_BYTES,
+            'log_failure' => false,
         ]);
         if ($response['status'] === 304 && $held !== null && $held->names($url)) {
             return CoverImage::unchanged($held);
         }
         if (!$response['ok'] || $response['status'] < 200 || $response['status'] >= 300) {
+            // A 404 is a photo the server does not have, which is an answer rather than a failure.
+            ConnectionFailure::logFor($this->logger, $response, $connection->name !== '' ? $connection->name : ConnectionTypeCatalog::label($connection->type), 'GET', $url, JellyfinFamilyAuth::headers($token), LogCategory::forClass(self::class), 'API key', [404]);
+
             return null;
         }
 

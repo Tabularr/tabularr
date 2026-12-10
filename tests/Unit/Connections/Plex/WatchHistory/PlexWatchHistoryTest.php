@@ -91,7 +91,7 @@ final class PlexWatchHistoryTest extends TestCase
     {
         $this->plexTvStatus = 0;
 
-        self::assertSame(['plex.tv could not be reached.'], array_map(static fn(UnreadWatchAccount $account): string => $account->reason, $this->accounts()->unread));
+        self::assertSame(['plex.tv did not answer at plex.tv.'], array_map(static fn(UnreadWatchAccount $account): string => $account->reason, $this->accounts()->unread));
         self::assertTrue($this->accounts()->unread[0]->failed);
     }
 

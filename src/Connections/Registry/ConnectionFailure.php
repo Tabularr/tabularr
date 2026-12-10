@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Json;
@@ -189,12 +191,78 @@ enum ConnectionFailure: string
     public static function lineFor(array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers = [], string $credential = 'API key'): string
     {
         $failure = self::fromResponse($response) ?? self::Unreadable;
-        $error = $response['error'] ?? null;
-        $detail = $error !== null && $error !== ''
-            ? UrlRedactor::redactHttpMessage($error, $url, $headers)
-            : trim('HTTP ' . $response['status'] . ' ' . self::firstLineOf($response['body'] ?? '', $url, $headers));
 
-        return $failure->requestLine($label, $method, UrlRedactor::redact($url), $detail, $credential);
+        return $failure->sentence($label, self::address($url), $credential) . ' ' . self::requestOf($response, $method, $url, $headers);
+    }
+
+    /**
+     * The part of {@see lineFor()} after the sentence: the method, the redacted address, and the
+     * transfer library's or the service's own words, such as "GET http://127.0.0.1:7878/api/v3/history:
+     * Failed to connect to 127.0.0.1 port 7878".
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array<int, string> $headers
+     */
+    public static function requestOf(array $response, string $method, string $url, #[\SensitiveParameter] array $headers = []): string
+    {
+        $error = $response['error'] ?? null;
+        // A request that got no status has no answer to quote, only the transfer library's words.
+        $detail = match (true) {
+            $error !== null && $error !== '' => UrlRedactor::redactHttpMessage($error, $url, $headers),
+            $response['status'] < 100 => '',
+            default => trim('HTTP ' . $response['status'] . ' ' . self::firstLineOf($response['body'] ?? '', $url, $headers)),
+        };
+        $line = $method . ' ' . UrlRedactor::redact($url);
+
+        return trim($detail) === '' ? $line : $line . ': ' . trim($detail);
+    }
+
+    /**
+     * The failure Result of a failed response for a client whose caller logs the Result, or null
+     * for a success. Its message is the sentence a person reads, such as "plex.tv did not answer
+     * at plex.tv; the request ran out of time.", its reason the kind, and its cause the request,
+     * {@see requestOf()}, which the log folds into the same line. The request so writes one row on
+     * the Events page with every detail, when the client passes `log_failure => false` so the
+     * transfer writes none of its own, and a page or a task message that shows the Result's
+     * message shows no address of a request.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array<int, string> $headers
+     * @return Result<never>|null
+     */
+    public static function resultFor(array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers, string $category, string $credential = 'API key'): ?Result
+    {
+        $failure = self::fromResponse($response);
+        if ($failure === null) {
+            return null;
+        }
+
+        return Result::dependencyFailure($failure->sentence($label, self::address($url), $credential), LogLevel::Warning)
+            ->withFailureReason($failure)
+            ->withCause(Result::dependencyFailure(self::requestOf($response, $method, $url, $headers), LogLevel::Debug))
+            ->withCategory($category);
+    }
+
+    /**
+     * Writes the one line {@see lineFor()} words for a failed response, for a client that returns
+     * no Result to log, and gives its kind, or writes nothing and gives null for a success or for
+     * a status in `$answers`, such as a 404 for an image the server does not have, which is an
+     * answer rather than a failure. The client passes `log_failure => false`, so the transfer
+     * writes no line beside it.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @param array<int, string> $headers
+     * @param list<int> $answers
+     */
+    public static function logFor(LoggerInterface $logger, array $response, string $label, string $method, string $url, #[\SensitiveParameter] array $headers, string $category, string $credential = 'API key', array $answers = []): ?self
+    {
+        $failure = self::fromResponse($response);
+        if ($failure === null || in_array($response['status'], $answers, true)) {
+            return null;
+        }
+        $logger->notice(self::lineFor($response, $label, $method, $url, $headers, $credential), $category);
+
+        return $failure;
     }
 
     /**

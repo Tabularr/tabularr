@@ -53,7 +53,7 @@ final class ArtworkAnswerLimitsTest extends TestCase
 
     public function testEveryJellyfinArtworkRequestCapsItsAnswer(): void
     {
-        (new JellyfinFamilyArtworkClient($this->recordingHttp()))->fetchArt('http://jellyfin.test', 'token', 'abc123', 'Primary');
+        (new JellyfinFamilyArtworkClient($this->recordingHttp(), new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://jellyfin.test', 'token', 'abc123', 'Primary');
 
         self::assertCount(1, $this->requests);
         $this->assertEveryRequestCapped(SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES);
@@ -61,7 +61,7 @@ final class ArtworkAnswerLimitsTest extends TestCase
 
     public function testPlexCapsTheItemAndThePicture(): void
     {
-        (new PlexArtworkClient($this->recordingHttp()))->fetchArt('http://plex.test', 'token', 7, 'thumb');
+        (new PlexArtworkClient($this->recordingHttp(), new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://plex.test', 'token', 7, 'thumb');
 
         self::assertGreaterThanOrEqual(2, count($this->requests));
         self::assertSame(SettingsRegistry::MEDIA_ARTWORK_ITEM_MAX_BYTES, $this->requests[0]['options']['max_bytes'] ?? null, $this->requests[0]['url']);

@@ -170,7 +170,7 @@ final class PlexShowOrdersTest extends TestCase
         $read = $service->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring');
 
         self::assertTrue($read->isFailure());
-        self::assertSame('Plex\'s metadata service answered HTTP 503.', $read->getMessage());
+        self::assertSame('Plex\'s metadata service at metadata.provider.plex.tv answered with an error of its own.', $read->getMessage());
     }
 
     public function testAnOrderTheServiceDoesNotKnowIsAFailureAndNoEmptySeries(): void
@@ -185,7 +185,7 @@ final class PlexShowOrdersTest extends TestCase
 
     public function testAServiceThatDoesNotAnswerIsNamedWithoutTheToken(): void
     {
-        foreach ([[0, 'Plex\'s metadata service could not be reached.'], [503, 'Plex\'s metadata service answered HTTP 503.']] as [$status, $message]) {
+        foreach ([[0, 'Plex\'s metadata service did not answer at metadata.provider.plex.tv.'], [503, 'Plex\'s metadata service at metadata.provider.plex.tv answered with an error of its own.']] as [$status, $message]) {
             $this->metadataStatus = $status;
             $read = $this->service()->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring');
             self::assertTrue($read->isFailure());
