@@ -6,6 +6,7 @@ namespace App\Connections\Plex\EpisodeOrders;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\AppVersion;
 use App\Core\Http\HttpClient;
@@ -57,7 +58,7 @@ class PlexMetadataClient
         $children = [];
         foreach ($metadataIds as $key => $metadataId) {
             $answer = $answers[$key] ?? null;
-            $first = $answer === null ? self::failure('Plex\'s metadata service could not be reached.') : self::pageOf($answer);
+            $first = $answer === null ? self::failure('Plex\'s metadata service could not be reached.') : self::pageOf($answer, $requests[$key]['url'], $token);
             $children[$key] = $this->rest($token, $clientId, $metadataId, $orderId, $first);
         }
 
@@ -103,7 +104,7 @@ class PlexMetadataClient
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        return self::pageOf($response);
+        return self::pageOf($response, $url, $token);
     }
 
     private static function url(string $metadataId, string $orderId, int $start): string
@@ -128,26 +129,32 @@ class PlexMetadataClient
         ];
     }
 
-    /** @return array{connect_timeout: int, timeout: int} */
+    /**
+     * The request's limits. A failed answer's Result is its one line, so the HTTP client writes none.
+     *
+     * @return array{connect_timeout: int, timeout: int, log_failure: false}
+     */
     private static function options(): array
     {
         return [
             'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
             'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
+            'log_failure'     => false,
         ];
     }
 
     /**
-     * @param array{status: int, body: string} $response
+     * One page from its answer. A failed answer is the one line {@see ConnectionFailure} words,
+     * which names the service, its address, and why, for its caller to log.
+     *
+     * @param array{status: int, ok?: bool, body: string, error?: string|null, errno?: int, connected?: bool} $response
      * @return Result<array{list<array<array-key, mixed>>, int|null}>
      */
-    private static function pageOf(array $response): Result
+    private static function pageOf(array $response, string $url, #[\SensitiveParameter] string $token): Result
     {
-        if ($response['status'] === 0) {
-            return self::failure('Plex\'s metadata service could not be reached.');
-        }
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            return self::failure(sprintf('Plex\'s metadata service answered HTTP %d.', $response['status']));
+            return ConnectionFailure::resultFor($response, 'Plex\'s metadata service', 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token')
+                ?? self::failure(sprintf('Plex\'s metadata service answered HTTP %d.', $response['status']));
         }
         $container = Cast::toStringKeyedArray(ConnectionHttp::decode($response['body'])['MediaContainer'] ?? null);
         if ($container === []) {

@@ -209,8 +209,13 @@ class ServarrProcessor
     /**
      * Sends a rescan command when the connection covers the path and enables change notifications.
      * Returns false when a required identity is missing or the requested command fails.
+     *
+     * With `$reads`, a Sonarr or Radarr rescan of a path a title holds is waited for, and the title
+     * is added to `$reads` once it ends, so the caller reads it again: the rescan gives a renamed
+     * file a new ID and reads its quality from the new name. A path no title holds is rescanned
+     * without a wait, because there is no title to read.
      */
-    public function rescan(string $titlePath): bool
+    public function rescan(string $titlePath, ?ServarrRescanReads $reads = null): bool
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
@@ -231,6 +236,17 @@ class ServarrProcessor
         $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
         if ($itemId === null) {
             return false;
+        }
+
+        $readPath = $reads === null ? null : $this->titlePathOf($titlePath);
+        if ($reads !== null && $readPath !== null) {
+            $waited = $this->servarrCommandProcessor->rescanAndWait($context, $itemId)->log($this->resultHandler, __METHOD__);
+            if (!$waited->isSuccess()) {
+                return false;
+            }
+            $reads->add($context->getType(), $readPath);
+
+            return true;
         }
 
         $commandName = $context->getRescanCommand();
@@ -611,6 +627,14 @@ class ServarrProcessor
         $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, $origin);
 
         return $found->isSuccess() ? Cast::toInt($found->getValue()['id']) : null;
+    }
+
+    /** The folder of the title at or holding `$path`, or null when no title is known there. */
+    private function titlePathOf(string $path): ?string
+    {
+        $found = $this->mediaManagerSatelliteRepository->findTitlePathOf($path)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && is_string($found->getValue()) ? $found->getValue() : null;
     }
 
     private function resolveContext(string $titlePath, string $operation): ?ServarrContext

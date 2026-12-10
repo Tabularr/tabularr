@@ -155,7 +155,7 @@ final class FinishRestoresSystemTaskTest extends TestCase
             new ResultHandler($logger),
             self::createConfiguredStub(\App\MediaServer\Notify\ServerKeyReader::class, ['current' => \App\MediaServer\Notify\ServerKeys::byAddress()]),
         );
-        $broadcaster = new LibraryChangeBroadcaster(new ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)), $notifier, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+        $broadcaster = new LibraryChangeBroadcaster(new ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)), $notifier, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
         $unmonitor = $this->createMock(TrashUnmonitorCoordinator::class);
         $unmonitor->expects(self::once())->method('afterRestore')->with(5)->willReturnCallback(
             static function () use (&$sent): Result {

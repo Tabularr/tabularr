@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Connections\Plex\Cover;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\ImageCache\ArtworkFetchDiagnostics;
@@ -36,6 +39,7 @@ final readonly class PlexArtworkClient
 
     public function __construct(
         private HttpClient $httpClient,
+        private LoggerInterface $logger,
     ) {}
 
     /**
@@ -72,7 +76,7 @@ final readonly class PlexArtworkClient
             }
             $resized = $this->fetchImage($baseUrl . '/photo/:/transcode?' . http_build_query([
                 'width' => $size[0], 'height' => $size[1], 'minSize' => 1, 'upscale' => 0, 'quality' => 90, 'url' => $path,
-            ], '', '&', PHP_QUERY_RFC3986), $token, ImageValidator::of($address), null);
+            ], '', '&', PHP_QUERY_RFC3986), $token, ImageValidator::of($address), null, true);
             if ($resized !== null) {
                 return $resized;
             }
@@ -98,9 +102,11 @@ final readonly class PlexArtworkClient
             'timeout'         => SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
             'follow_location' => true,
             'max_bytes'       => SettingsRegistry::MEDIA_ARTWORK_ITEM_MAX_BYTES,
+            'log_failure'     => false,
         ]);
         if ($response['status'] < 200 || $response['status'] >= 300) {
             $diagnostics?->record($response['status'], '', '');
+            $this->logFailure($response, $baseUrl . '/library/metadata/' . $ratingKey, $token, false);
 
             return null;
         }
@@ -112,7 +118,12 @@ final readonly class PlexArtworkClient
         return preg_match('~^/library/metadata/\d+/(?:thumb|art)/\d+$~D', $path) === 1 ? $path : '';
     }
 
-    private function fetchImage(string $url, #[\SensitiveParameter] string $token, ?ImageValidator $validator, ?ArtworkFetchDiagnostics $diagnostics): ?CoverImage
+    /**
+     * @param bool $resizing whether this is the resized copy, which a server whose transcoder
+     *                       cannot read the image refuses while it still serves the image whole,
+     *                       so only no answer at all is a failure worth a line
+     */
+    private function fetchImage(string $url, #[\SensitiveParameter] string $token, ?ImageValidator $validator, ?ArtworkFetchDiagnostics $diagnostics, bool $resizing = false): ?CoverImage
     {
         $response = $this->httpClient->get($url, [
             'Accept: image/*',
@@ -122,13 +133,31 @@ final readonly class PlexArtworkClient
             'timeout'         => SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
             'follow_location' => true,
             'max_bytes'       => SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
+            'log_failure'     => false,
         ]);
 
         $diagnostics?->record($response['status'], $response['body'], $response['content_type']);
         if ($response['status'] < 200 || $response['status'] >= 300) {
+            $this->logFailure($response, $url, $token, $resizing);
+
             return null;
         }
 
         return CoverImage::fromFetchedBytes($response['body'], $validator);
+    }
+
+    /**
+     * Writes the one line of a failed request, which names Plex, its address, and why. A 404 is
+     * an image the server does not have, an answer rather than a failure, and so is any answer to
+     * the resized copy when `$answeredIsFine`.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     */
+    private function logFailure(array $response, string $url, #[\SensitiveParameter] string $token, bool $answeredIsFine): void
+    {
+        if ($answeredIsFine && $response['status'] >= 100) {
+            return;
+        }
+        ConnectionFailure::logFor($this->logger, $response, 'Plex', 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token', [404]);
     }
 }

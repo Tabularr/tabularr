@@ -43,7 +43,7 @@ final readonly class BazarrConnectionTester implements ConnectionTester
         if ($status->isFailure()) {
             return $status;
         }
-        $failure = ConnectionHttp::testFailure($status->getValue(), 'Bazarr', $baseUrl, $apiKey !== '', self::MISSING_KEY);
+        $failure = ConnectionHttp::testFailure($status->getValue(), ConnectionHttp::nameOf($connection, $type), $baseUrl, $apiKey !== '', self::MISSING_KEY);
         if ($failure !== null) {
             return $failure;
         }

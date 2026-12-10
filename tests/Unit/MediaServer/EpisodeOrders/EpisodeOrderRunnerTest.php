@@ -722,7 +722,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertTrue($ledgers[0]->contents()->owes());
         $put = $this->putBackService()->putBack($ledgers[0], 41, static fn(): bool => false, static fn(string $what): null => null, function (): void {
             $this->monotonic?->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
-        });
+        }, \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class))->notRead());
         self::assertTrue($put->isSuccess(), $put->getMessage());
 
         return [$put->getValue()->problems, $put->getValue()->again];

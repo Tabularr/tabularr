@@ -34,6 +34,21 @@ final readonly class ConnectionHttp
     ) {}
 
     /**
+     * The name a test's failure sentence gives the connection: its own name, or the type's label
+     * when it has none yet, such as a connection a person tests before naming it. The sentence is
+     * the reason the connection monitor keeps too, which a task's message quotes after naming the
+     * connection, so two connections of one type, such as Sonarr and Sonarr 4K, are told apart.
+     *
+     * @param array<string, mixed> $connection
+     */
+    public static function nameOf(array $connection, string $type): string
+    {
+        $name = trim(Cast::toString($connection['name'] ?? ''));
+
+        return $name !== '' ? $name : ConnectionTypeCatalog::label($type);
+    }
+
+    /**
      * The base URL the raw fields of a connection form describe: the type's fixed base URL, else
      * the address, or '' when the address is blank.
      *
@@ -82,9 +97,8 @@ final readonly class ConnectionHttp
     public function testGet(string $url, #[\SensitiveParameter] array $headers, array $httpOptions): Result
     {
         try {
-            $response = $httpOptions === []
-                ? $this->httpClient->get($url, $headers)
-                : $this->httpClient->get($url, $headers, $httpOptions);
+            // The test's Result is its one line, so the HTTP client writes none of its own.
+            $response = $this->httpClient->get($url, $headers, [...$httpOptions, 'log_failure' => false]);
         } catch (Throwable $e) {
             return Result::invalidArgumentFailure(
                 sprintf('Request to %s failed: %s', UrlRedactor::redact($url), $e->getMessage()),
@@ -106,9 +120,7 @@ final readonly class ConnectionHttp
     public function testPost(string $url, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] array $body, array $httpOptions): Result
     {
         try {
-            $response = $httpOptions === []
-                ? $this->httpClient->post($url, $headers, $body)
-                : $this->httpClient->post($url, $headers, $body, $httpOptions);
+            $response = $this->httpClient->post($url, $headers, $body, [...$httpOptions, 'log_failure' => false]);
         } catch (Throwable $e) {
             return Result::invalidArgumentFailure(
                 sprintf('Request to %s failed: %s', UrlRedactor::redact($url), $e->getMessage()),
@@ -195,9 +207,11 @@ final readonly class ConnectionHttp
             // Someone is waiting on a dialog for this. See
             // SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS. Giving up early
             // lands on an answer the dialog shows as a note rather than a fault.
+            // No answer is an answer here, which the caller words, so the HTTP client writes no line.
             $response = $this->httpClient->get($url, $headers, [
                 'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             $this->logger->debug(UrlRedactor::redact($url) . ' failed: ' . UrlRedactor::redactHttpMessage($exception->getMessage(), $url, $headers), $category);
@@ -227,6 +241,7 @@ final readonly class ConnectionHttp
             $response = $this->httpClient->request($method, $url, $headers, $body, [
                 'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             return Result::dependencyFailure(
@@ -236,7 +251,10 @@ final readonly class ConnectionHttp
         }
 
         if ($response['status'] < 100) {
-            return Result::dependencyFailure(sprintf('%s could not be reached: %s', LogText::name($label), $response['error'] ?? 'no answer'), LogLevel::Warning);
+            // The dialog shows the sentence, which names the service, its address, and why, and
+            // the caller logs it with the request as the request's one line.
+            return ConnectionFailure::resultFor($response, $label, $method, $url, $headers, LogChannel::CONNECTION_TESTER)
+                ?? Result::dependencyFailure(sprintf('%s could not be reached.', LogText::name($label)), LogLevel::Warning);
         }
 
         return Result::successWithArray($response, '', LogLevel::Debug);
@@ -362,9 +380,11 @@ final readonly class ConnectionHttp
             $reads,
         );
         try {
+            // A server that did not answer is shown on the page that asked, so the HTTP client writes no line.
             $responses = $this->httpClient->getEach($requests, [
                 'connect_timeout' => $connectTimeoutSeconds,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             $message = $exception->getMessage();

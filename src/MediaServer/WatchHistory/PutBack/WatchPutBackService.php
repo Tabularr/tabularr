@@ -8,7 +8,10 @@ use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -71,6 +74,7 @@ class WatchPutBackService
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
         private readonly MediaServerPause $pause,
+        private readonly ConnectionReach $reach,
     ) {}
 
     /**
@@ -291,9 +295,12 @@ class WatchPutBackService
      * @param callable(): bool $stop Whether the run was canceled or is out of time.
      * @param callable(string): void $say What the run is doing.
      * @param callable(): void $pause Waits between two looks at a server.
+     * @param ConnectionsNotRead $notRead the servers the run could not read, which a server that
+     *                                    did not answer or that the connection monitor holds
+     *                                    unavailable is added to, rather than to the problems
      * @return Result<WatchPutBackOutcome>
      */
-    public function putBack(WatchPutBackLedger $ledger, int $jobId, callable $stop, callable $say, callable $pause): Result
+    public function putBack(WatchPutBackLedger $ledger, int $jobId, callable $stop, callable $say, callable $pause, ConnectionsNotRead $notRead): Result
     {
         $contents = $ledger->contents();
         $ledger->tried($jobId);
@@ -310,7 +317,7 @@ class WatchPutBackService
             if ($stop()) {
                 break;
             }
-            $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $stop, $say, $pause);
+            $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $stop, $say, $pause, $notRead);
             $problems = [...$problems, ...$done['problems']];
             if ($done['report'] !== null) {
                 $reports[] = ['connection' => (string) $connectionKey, 'server' => $this->servers->find((string) $connectionKey)->name ?? (string) $connectionKey, 'report' => $done['report']];
@@ -339,7 +346,7 @@ class WatchPutBackService
      * @param callable(): void $pause
      * @return array{report: WatchRestoreReport|null, problems: list<string>, again: bool} Whether another try may mend a problem.
      */
-    private function putServerBack(string $connectionKey, array $parts, array $titlePaths, callable $stop, callable $say, callable $pause): array
+    private function putServerBack(string $connectionKey, array $parts, array $titlePaths, callable $stop, callable $say, callable $pause, ConnectionsNotRead $notRead): array
     {
         $connection = $this->servers->find($connectionKey);
         $history = $connection === null ? null : $this->histories->forType($connection->type);
@@ -353,10 +360,24 @@ class WatchPutBackService
         if ($paused !== '') {
             return ['report' => null, 'problems' => [$paused], 'again' => true];
         }
+        // A server the connection monitor holds unavailable is asked nothing and waited for by
+        // nobody, and what it owes is tried again, because no request can succeed now.
+        if ($this->reach->heldUnavailable($connection, $notRead)) {
+            return ['report' => null, 'problems' => [], 'again' => true];
+        }
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         $saved = array_values(array_unique(array_filter(array_map(fn(WatchPutBackPart $part): string => $this->store->find($part->save)->serverId ?? '', $parts))));
         $accounts = $this->awaitAccounts($history, $connection, $baseUrl, $saved[0] ?? '', $stop, $say, $pause)->log($this->resultHandler, __METHOD__);
         if ($accounts->isFailure()) {
+            // A server that did not answer for the whole wait is named once in the sentence that
+            // leads the task's message.
+            $failure = ConnectionFailure::of($accounts);
+            if ($failure !== null) {
+                $notRead->failed($connection, $failure);
+
+                return ['report' => null, 'problems' => [], 'again' => true];
+            }
+
             return ['report' => null, 'problems' => [ReaderMessage::of($accounts)], 'again' => true];
         }
         $report = null;
@@ -465,7 +486,8 @@ class WatchPutBackService
             }
             $failed = $accounts ?? $id;
             if ($stop() || $this->clock->now() - $began >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
-                return Result::runtimeFailure(
+                $kind = !$another && $failed !== null && $failed->isFailure() ? ConnectionFailure::of($failed) : null;
+                $ended = Result::runtimeFailure(
                     match (true) {
                         $another                                 => sprintf(self::ANOTHER_SERVER, LogText::name($connection->name)),
                         $failed !== null && $failed->isFailure() => $connection->name . ' could not be asked. ' . ReaderMessage::of($failed),
@@ -473,6 +495,12 @@ class WatchPutBackService
                     },
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
+
+                if ($kind !== null) {
+                    $ended = $ended->withFailureReason($kind);
+                }
+
+                return $ended;
             }
             $say(sprintf($another ? 'Waiting for %s to answer as the server the watch history was saved from.' : 'Waiting for %s to answer.', $connection->name));
             $pause();

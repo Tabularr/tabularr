@@ -84,7 +84,7 @@ It needs a Plex, Jellyfin, or Emby connection that is turned on. For the Home us
 
 <!-- task:skips eaed39c0 -->
 
-A server that does not answer is named, and the other servers are saved. When no server could be saved, the run fails.
+A server that does not answer is named once at the start of the message, with why, and the other servers are saved. A server the connection monitor holds unavailable is left out and asked nothing, and the message says since when. Either way the run ends *Completed with errors*. When no server could be saved for another reason, the run fails.
 
 ## What overrides it
 

@@ -23,6 +23,7 @@ use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -47,6 +48,7 @@ use Override;
  * unavailable is not asked at all, and the sentence says since when. The run then ends Completed
  * with errors, because what the others answered was still done.
  */
+#[ReadsConnections]
 final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 {
     /** The one media server connection, by row id. */

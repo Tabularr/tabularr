@@ -169,6 +169,8 @@ final class PersonPhotoControllerTest extends TestCase
             'timeout' => SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
             'follow_location' => false,
             'max_bytes' => SettingsRegistry::PERSON_PHOTO_MAX_BYTES,
+            // A failed read writes its one ConnectionFailure line, so the HTTP client writes none.
+            'log_failure' => false,
         ])->willReturn(self::upstream());
 
         foreach ([$this->controller(), $this->controller()] as $controller) {

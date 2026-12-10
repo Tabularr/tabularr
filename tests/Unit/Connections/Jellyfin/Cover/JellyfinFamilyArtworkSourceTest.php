@@ -22,7 +22,7 @@ final class JellyfinFamilyArtworkSourceTest extends TestCase
             $requested[] = $url;
             return ['ok' => true, 'status' => 200, 'body' => TinyImages::jpeg(), 'error' => null, 'errno' => 0, 'content_type' => 'image/jpeg'];
         });
-        $source = new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http));
+        $source = new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http, new \Tests\Support\Logging\SpyLogger()));
 
         self::assertSame(['jellyfin', 'emby'], $source->types());
         foreach (ArtworkKind::cases() as $kind) {
