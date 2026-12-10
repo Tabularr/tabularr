@@ -131,7 +131,7 @@ export function paintLayout(root) {
 
 /**
  * Marks the chosen size on the size switch. Step 2 calls it on a drawn step before the step
- * enters the page as well, so its buttons arrive chosen and the choice does not fade in again.
+ * enters the page as well, so its buttons arrive chosen and no frame shows the switch without one.
  *
  * @param {ParentNode} scope
  * @param {VideoSize} size

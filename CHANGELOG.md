@@ -2293,7 +2293,7 @@ All notable changes to this project are documented here. The format follows
   as good as the next", and now reads "3.6 times as good as the next best place".
 - **UI — The Video switch and The Video Shows in Sync to Audio always show the chosen item.** After
   a change of the audio track or the speeds, the check answered in place with neither switch
-  showing a choice until the choice faded in again.
+  showing a choice for a moment.
 - **UI — Going back to Changes to and from 25 fps in Sync to Audio checks those speeds.** After a
   check of No Change Only, the step showed that answer under the 25 fps choice.
 - **Processing — The subtitle sync to the audio keeps an episode's opening where it is.** The first

@@ -451,7 +451,7 @@ describe('the Edit Subtitles modal', () => {
         expect(body.options.offset_ms).toBe(2000);
     });
 
-    it('draws the chosen video size into step 2 before it enters the page, so the choice never fades in', async () => {
+    it('draws the chosen video size into step 2 before it enters the page, so the choice is never missing', async () => {
         const step = `<div data-step-part="header"><div class="sm-vl-size"><div class="segmented-control">
                 <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.video-size" data-size="hidden">Hidden</button>
                 <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.video-size" data-size="small">Small</button>

@@ -464,7 +464,8 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
-    // The switches arrive chosen, because a choice marked once they are in the page fades in.
+    // The switches arrive chosen, because a choice marked once they are in the page leaves a
+    // frame in which neither switch shows one.
     paintSizes(template.content, videoSize(root));
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);

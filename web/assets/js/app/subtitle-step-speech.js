@@ -50,7 +50,7 @@ export function paintSpeech(root) {
 /**
  * Marks the switch's choice, the subtitle after the sync until a person picks Now, and returns
  * it. Step 2 calls it on a drawn step before the step enters the page as well, so the switch
- * arrives chosen and the choice does not fade in again.
+ * arrives chosen and no frame shows the switch without one.
  *
  * @param {ParentNode} scope
  * @returns {"now" | "after"}
