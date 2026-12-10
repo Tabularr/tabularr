@@ -1078,7 +1078,10 @@ release draws a sign again on every frame, and counted cue by cue a full subtitl
 release held 18,949 lines beside an official one of 393. Such a subtitle gets the fact
 `may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
 Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
-lines, so it says `ends_early_by_subtitle` in place of `ends_early`. The thresholds were set on
+lines, so it says `ends_early_by_subtitle` in place of `ends_early`. Its row shows no `compare`
+fact for a comparison that did not run because of too few lines, and no speech alert for a check
+against the speech that found no change, because May be forced already says that the subtitle has
+few lines. The thresholds were set on
 the subtitle sync corpus, whose 18,066 text tracks name
 their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its
 17,256 full tracks, whose spoken lines were at most 2.4 times fewer than another full track's in

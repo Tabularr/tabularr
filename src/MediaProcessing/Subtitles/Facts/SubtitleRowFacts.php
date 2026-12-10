@@ -18,7 +18,8 @@ use App\Core\Utils\PlaybackClock;
  * than the wrap length.
  *
  * A subtitle that may be forced says so in place of the timing reading that its cues stop
- * early, because a forced subtitle stops wherever its last sign or foreign line is, and it
+ * early, because a forced subtitle stops wherever its last sign or foreign line is, and in place
+ * of the timing comparison's note that it has too few lines, which May be forced says already. It
  * never says that lines are missing, because a forced subtitle has none in most of the video.
  *
  * Each fact is a short label, which the row and the strip of Edit Subtitles show, and the whole
@@ -116,7 +117,10 @@ final readonly class SubtitleRowFacts
             $timing->speed?->value,
         )];
         $comparison = $this->comparison;
-        if ($comparison !== null && $comparison->shows() && $timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues) {
+        // A subtitle that may be forced shows no note that the comparison found too few lines,
+        // because May be forced says that already.
+        if ($comparison !== null && $comparison->shows() && $timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues
+            && !($this->mayBeForced && $comparison->hadTooFewLines())) {
             $sync = $comparison->basicSync();
             $facts[] = self::fact(self::COMPARE_KIND, $comparison->label(), $comparison->sentence(), $comparison->warns(), $comparison->isPending(), $sync['speed']->value ?? null, $comparison->isNote(), $sync['offset'] ?? null);
         }
