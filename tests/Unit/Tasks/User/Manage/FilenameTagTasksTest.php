@@ -998,13 +998,17 @@ final class FilenameTagTasksTest extends TestCase
         $task = $this->makeTask();
         $task->beforeRun($paths);
 
+        $levels = [];
         foreach ($paths as $path) {
             $result = $task->processItem(new TaskRunFile($path));
             self::assertTrue($result->isFailure());
             $report = \App\Tasks\Batch\Results\FileReport::failure($result);
             self::assertSame('The media manager did not answer when Tabularr asked for the tags of this title', $report->summary);
             self::assertSame('Main gave no answer.', $report->details[0]->text ?? null);
+            $levels[] = $result->getLogLevel();
         }
+        // The run's message names the media manager once, so only its first file is a warning.
+        self::assertSame([\App\Core\Models\LogLevel::Warning, \App\Core\Models\LogLevel::Debug], $levels);
     }
 
     /**

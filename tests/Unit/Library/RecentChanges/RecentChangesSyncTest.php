@@ -73,6 +73,9 @@ final class RecentChangesSyncTest extends TestCase
 
     /** @var array<string, ConnectionOutage> the connections the connection monitor holds unavailable, by id */
     private array $outages = [];
+
+    /** The scan's run watch the sync reports to, or null outside a scan. */
+    private ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null;
     private MediaManagerScanSync&MockObject $sonarr;
     private MediaManagerOwedReads&MockObject $owedReads;
     private MediaServerSync&MockObject $mediaServers;
@@ -1654,6 +1657,38 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
+     * Inside a scan, a server the connection monitor holds is asked nothing for its changes, and the
+     * scan's closing line names it with since when and why.
+     */
+    public function testAScanAsksAHeldServerNothingForItsChangesAndNamesIt(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->outages = ['jellyfin_main' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 19:58:00', 'Jellyfin did not answer at 127.0.0.1:8989; nothing is accepting connections there.')];
+        $this->runWatch = $watch = $this->scanWatch();
+
+        $this->sync()->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+
+        self::assertSame([], $this->queries);
+        self::assertStringStartsWith('Jellyfin was left out because it has been unavailable since', $watch->sentences('nothing was read from it', 'nothing was read from them'));
+    }
+
+    /** Inside a scan, a server that did not answer for its changes is named in the scan's closing line. */
+    public function testAScanNamesAServerThatDidNotAnswerForItsChanges(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->storeCursor(self::NOW - 900, [], 'jellyfin_main');
+        $this->answers[] = Result::runtimeFailure('Failed to connect')->withFailureReason(\App\Connections\Registry\ConnectionFailure::Refused);
+        $this->runWatch = $watch = $this->scanWatch();
+
+        $this->sync()->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+
+        self::assertSame(
+            'Jellyfin did not answer, so nothing was read from it. Nothing is accepting connections at 127.0.0.1:8989.',
+            $watch->sentences('nothing was read from it', 'nothing was read from them'),
+        );
+    }
+
+    /**
      * A scan over selected paths hands its pass only the titles inside them. A title the changes
      * name elsewhere joins no pass, and the cursor is not saved even once the pass read its own
      * titles, so Get Recent Changes from Managers and Servers reads those changes again.
@@ -1902,7 +1937,22 @@ final class RecentChangesSyncTest extends TestCase
             $logger,
             $this->clock,
             ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
+            $this->runWatch,
         );
+    }
+
+    /** A scan's watch over these connections, holding the outages the test set. */
+    private function scanWatch(): \App\Connections\Registry\ConnectionRunWatch
+    {
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(fn(string $key): ?Connection => array_values(array_filter($this->connections, static fn(Connection $c): bool => $c->id === $key))[0] ?? null);
+        $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
+            $registry,
+        );
+        $watch->begin();
+
+        return $watch;
     }
 
     private function pauseOf(): \App\MediaServer\MediaServerPause

@@ -74,7 +74,10 @@ final class MediaServerDefinitions
             // reach is optional for the tests that build the factory without one.
             \App\MediaServer\MetadataLocks\MetadataLockRunFactory::class => autowire()
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
-            MediaServerNotifier::class => autowire(),
+            MediaServerNotifier::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             ServerKeyReader::class => autowire(),
             MediaServerNotifyOptionsResolver::class => autowire(),
             AskConnectionsOptionsResolver::class => autowire(),

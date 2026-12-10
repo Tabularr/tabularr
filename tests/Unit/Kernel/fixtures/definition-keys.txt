@@ -39,6 +39,7 @@ App\Config\Registry\ProviderAvailability
 App\Connections\FileFlows\FileFlowsQueueProbe
 App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient
 App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor
+App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient
 App\Connections\Jellyfin\Probes\JellyfinFamilyPlaybackProbe
 App\Connections\Plex\Clients\PlexApiClient
 App\Connections\Plex\Probes\PlexPlaybackProbe
@@ -189,6 +190,7 @@ App\Library\OwedRefreshes\ConnectionVersionRepository
 App\Library\OwedRefreshes\ServiceVersionRefreshes
 App\Library\RecentChanges\ChangeScanQueue
 App\Library\RecentChanges\ConnectionChangeFeeds
+App\Library\RecentChanges\RecentChangesSync
 App\Library\Release\MediaFileReleaseRepository
 App\Library\Rename\TemplateContextLoader
 App\Library\Rename\TemplateContextSource

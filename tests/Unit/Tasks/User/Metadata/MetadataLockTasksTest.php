@@ -265,6 +265,19 @@ final class MetadataLockTasksTest extends TestCase
         self::assertSame(['The series or movie could not be finished', 'Plex did not answer.'], [$failed->getMessage(), $failed->getCause()?->getMessage()]);
     }
 
+    /** The run's message names the server once, so only the first series it could not finish is an error row. */
+    public function testOnlyTheFirstSeriesTheRunCouldNotFinishIsAnErrorRow(): void
+    {
+        $this->result = LockResult::failed(Result::dependencyFailure('Plex did not answer.'));
+        $task = $this->task();
+
+        $first = $task->processItem(new TaskRunFile('/tv/A/1.mkv'));
+        $second = $task->processItem(new TaskRunFile('/tv/B/1.mkv'));
+
+        self::assertTrue($first->isFailure() && $second->isFailure());
+        self::assertSame([\App\Core\Models\LogLevel::Error, \App\Core\Models\LogLevel::Debug], [$first->getLogLevel(), $second->getLogLevel()]);
+    }
+
     /**
      * A run that could not read a server leads its closing line with the sentence that names it and
      * says why, and so ends Completed with errors, and a run that read every server leads with nothing.
@@ -278,7 +291,7 @@ final class MetadataLockTasksTest extends TestCase
         $this->result = LockResult::failed(Result::dependencyFailure('Lab Plex did not answer.'));
 
         $task = $this->task();
-        $task->processItem(new TaskRunFile('/tv/A/1.mkv'));
+        self::assertTrue($task->processItem(new TaskRunFile('/tv/A/1.mkv'))->isFailure());
 
         self::assertSame('Lab Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 192.168.1.200:32400.', $task->connectionsNotReadLead());
     }

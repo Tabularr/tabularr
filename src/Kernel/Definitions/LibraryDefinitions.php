@@ -114,6 +114,8 @@ final class LibraryDefinitions
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Library\Scanner\Parallel\LaneSupervisorFactory::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Library\RecentChanges\RecentChangesSync::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The reach is optional for the tests that build these without one, and PHP-DI
             // skips an optional parameter, so it is named here.
             \App\Library\TitleTags\Sync\TagSyncRunner::class => autowire()

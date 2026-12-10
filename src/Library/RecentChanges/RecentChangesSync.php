@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -66,6 +67,12 @@ class RecentChangesSync
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
         private readonly ConnectionReach $reach,
+        /**
+         * The scan's run watch, so a scan's read of a server's changes asks no server the run may
+         * not ask, and the scan's closing line names one it could not read. Optional for the
+         * tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /**
@@ -198,6 +205,11 @@ class RecentChangesSync
         if ($this->pause->reasonForKey($connection->id, $connection->name) !== '') {
             return $nothing;
         }
+        // A server that did not answer earlier in the scan, or that the connection monitor holds
+        // unavailable, is asked nothing, and the scan's closing line names it.
+        if ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id)) {
+            return $nothing;
+        }
         $began = $this->clock->now();
         $read = $this->readConnection(
             $connection,
@@ -208,6 +220,9 @@ class RecentChangesSync
         if (!$read instanceof RecentChangeRead) {
             $why = is_string($read) ? $read : ($read ?? ConnectionFailure::NoAnswer)->sentence($connection->name, ConnectionFailure::addressOf($connection));
             $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $why, LogCategory::forClass(self::class));
+            if (!is_string($read)) {
+                $this->runWatch?->notRead()?->failed($connection, $read);
+            }
 
             return $nothing;
         }

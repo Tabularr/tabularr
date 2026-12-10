@@ -83,6 +83,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     private ?MetadataLockRun $run = null;
 
+    /** Whether a series or movie of this run could not be finished already. */
+    private bool $failedBefore = false;
+
     /** @var array<string, list<string>> the chosen files, by title folder */
     private array $chosen = [];
 
@@ -142,6 +145,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     {
         $this->run = null;
         $this->chosen = [];
+        $this->failedBefore = false;
         $first = [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
@@ -179,11 +183,27 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
 
         return match ($result->kind) {
-            LockResultKind::Failed  => Result::commandFailure('The series or movie could not be finished')->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))->withCategory(LogCategory::forClass(self::class)),
+            LockResultKind::Failed  => $this->failed($result),
             LockResultKind::Refused => $this->refused($result),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
             LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
         };
+    }
+
+    /**
+     * A series or movie the run could not finish. The run's message names the server and why once,
+     * so only the first such series is an error row, and the rest are in the task log.
+     *
+     * @return Result<never>
+     */
+    private function failed(LockResult $result): Result
+    {
+        $level = $this->failedBefore ? LogLevel::Debug : LogLevel::Error;
+        $this->failedBefore = true;
+
+        return Result::commandFailure('The series or movie could not be finished', $level)
+            ->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
