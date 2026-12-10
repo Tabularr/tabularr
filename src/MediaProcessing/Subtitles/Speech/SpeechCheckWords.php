@@ -9,8 +9,8 @@ use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 
 /**
- * What a check against the speech found, in the words a person reads: the alert label and its
- * tooltip on New Subtitles, the line the Sync to Speech step opens with, and the reason a task
+ * What a check against the audio found, in the words a person reads: the alert label and its
+ * tooltip on New Subtitles, the line the Sync to Audio step opens with, and the reason a task
  * leaves a file as it was. One class says it, so the page, the step, and the tasks agree.
  *
  * Each sentence holds one fact, and the figures behind it go to the step's facts list.
@@ -22,16 +22,16 @@ final class SpeechCheckWords
     {
         return match ($check->kind()) {
             SpeechCheckKind::Waiting, SpeechCheckKind::InSync => '',
-            SpeechCheckKind::Late => 'Speech ' . self::short(abs($check->offsetMs())) . ' late',
-            SpeechCheckKind::Early => 'Speech ' . self::short(abs($check->offsetMs())) . ' early',
+            SpeechCheckKind::Late => 'Audio ' . self::short(abs($check->offsetMs())) . ' late',
+            SpeechCheckKind::Early => 'Audio ' . self::short(abs($check->offsetMs())) . ' early',
             SpeechCheckKind::Speed => 'Speed ' . ($check->speed()?->label() ?? ''),
-            SpeechCheckKind::Drift => 'Speech drifts ' . self::short($check->driftMs()),
+            SpeechCheckKind::Drift => 'Audio drifts ' . self::short($check->driftMs()),
             SpeechCheckKind::Cut => 'Scene not in video',
-            SpeechCheckKind::Parts => 'Speech in ' . count($check->parts) . ' parts',
-            SpeechCheckKind::Unclear => 'Speech unclear',
+            SpeechCheckKind::Parts => 'Audio in ' . count($check->parts) . ' parts',
+            SpeechCheckKind::Unclear => 'Audio sync unclear',
             SpeechCheckKind::TooFewLines => 'Too few lines',
             SpeechCheckKind::OnlyDub => 'Only a dub',
-            SpeechCheckKind::NotRead => 'Speech not read',
+            SpeechCheckKind::NotRead => 'Audio not read',
         };
     }
 
@@ -41,7 +41,7 @@ final class SpeechCheckWords
         $audio = self::audio($check);
 
         return match ($check->kind()) {
-            SpeechCheckKind::Waiting => 'Tabularr is reading the speech of the video.',
+            SpeechCheckKind::Waiting => 'Tabularr is reading the audio of the video.',
             SpeechCheckKind::InSync => 'The lines start with the speech in ' . $audio . '.',
             SpeechCheckKind::Late => 'The lines start ' . self::long(abs($check->offsetMs())) . ' after the speech in ' . $audio . '.',
             SpeechCheckKind::Early => 'The lines start ' . self::long(abs($check->offsetMs())) . ' before the speech in ' . $audio . '.',
@@ -54,7 +54,7 @@ final class SpeechCheckWords
     }
 
     /**
-     * Why a check found no change to write, as a clause, such as "the speech does not line it up
+     * Why a check found no change to write, as a clause, such as "the audio does not line it up
      * clearly", for a refusal's callout and for the reason a task leaves a file as it was.
      */
     public static function reason(SpeechCheck $check): string
@@ -72,14 +72,14 @@ final class SpeechCheckWords
         return match ($check->refusal) {
             SpeechRefusal::TooFewLines => 'the subtitle has ' . CountFormatter::withNoun($check->spokenLines, 'spoken line', 'spoken lines') . ', and a check needs ' . SpeechAligner::MIN_SPOKEN_LINES,
             SpeechRefusal::CoversTooLittle => 'the subtitle covers only ' . self::percent($check->coverage) . ' of the video',
-            SpeechRefusal::NotClearlyBest => 'the speech does not line the subtitle up clearly',
+            SpeechRefusal::NotClearlyBest => 'the audio does not line the subtitle up clearly',
             SpeechRefusal::NoPiecesAgree => 'no one shift fits the subtitle, and too few stretches of it line up on their own',
             SpeechRefusal::DubOnly => 'the video has no audio track in the film\'s original language',
             null => $check->kind() === SpeechCheckKind::InSync ? 'the lines already start with the speech' : 'the check found nothing to change',
         };
     }
 
-    /** The line the Sync to Speech step opens with: what Sync writes. */
+    /** The line the Sync to Audio step opens with: what Sync writes. */
     public static function found(SpeechCheck $check): string
     {
         $part = $check->parts[0] ?? null;

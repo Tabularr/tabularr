@@ -84,6 +84,6 @@ When ffsubsync cannot read the video's sound, or finds that the subtitle already
 
 | You press | The row while it waits | The row when it ends |
 |---|---|---|
-| *Delete and Blacklist*, and confirm | "Waiting for Bazarr to delete and blacklist this subtitle and to search for another." | The row leaves the page, and the next subtitle Bazarr downloads arrives |
-| *Ask Bazarr to Sync* | "Waiting for Bazarr to sync this subtitle with the sound of its video." | "Bazarr's sync moved it 1.3 seconds later.", with *Compare* |
+| *Delete and Blacklist*, and confirm | "Waiting for Lab Bazarr to delete and blacklist this subtitle and to search for another." | The row leaves the page, and the next subtitle Bazarr downloads arrives |
+| *Ask Bazarr to Sync* | "Waiting for Lab Bazarr to sync this subtitle with the sound of its video." | "Bazarr's sync moved it 1.3 seconds later.", with *Compare* |
 | *Ask Bazarr to Sync* on a video whose sound ffsubsync cannot read | The same | "Bazarr's sync ended without changing the subtitle." and the reason |

@@ -76,7 +76,7 @@ All notable changes to this project are documented here. The format follows
   after it restarts." It appears as soon as the number is saved, and after a hand edit of
   `config.json` too, and it is gone once Tabularr has restarted with the new number.
 
-- **Processing — Tabularr can read the speech of a video for a subtitle sync.** One FFmpeg read
+- **Processing — Tabularr can read the audio of a video for a subtitle check.** One FFmpeg read
   keeps how loud the voices of one audio track are a hundred times a second, from the center
   channel of a surround track, where films put the dialogue, or from a mix of every channel of a
   stereo one. A sync to come compares it with the times of a subtitle's lines, so it needs no
@@ -87,14 +87,14 @@ All notable changes to this project are documented here. The format follows
   read from its Japanese track behind an English dub that plays first. When the original language
   is not known, it picks the track in the subtitle's language. It never picks a commentary or a
   track that describes the picture, and it says so when every track is a dub in another language.
-- **Processing — Each video's speech is kept, so it is read only once.** Tabularr keeps what it
+- **Processing — Each video's speech profile is kept, so its audio is read only once.** Tabularr keeps what it
   read in its runtime database, about 255 KB for each hour of audio, and gives it back only while
   the file is unchanged on its drive. Prune History and Logs drops a profile no sync used for 90
   days, and drops the ones used longest ago first when all of them take more than 1 GB.
-- **Processing — Read Speech Profiles reads the speech a sync asks for in the background.** The
+- **Processing — Read Audio for Subtitle Checks reads the audio a check asks for in the background.** The
   new system task reads the videos one at a time, the one asked for last first, and stops and
   waits while a library scan runs.
-- **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
+- **Processing — Tabularr can line a subtitle up with the audio of its video.** From a video's
   speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
   without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines,
   it splits the subtitle into pieces that each move alike, and it takes out the lines of a scene
@@ -109,33 +109,33 @@ All notable changes to this project are documented here. The format follows
   second disc move apart from the lines before, and a line of a scene the video lacks is taken out.
   A line never runs past the start of the next part. Picture subtitles take part too: PGS keeps
   each picture whole, and VobSub moves when each picture shows.
-- **UI — New Subtitles checks a subtitle against the speech of its video.** When the timing
+- **UI — New Subtitles checks a subtitle against the audio of its video.** When the timing
   check finds no other subtitle to compare with, or cannot say, Tabularr listens to the video and
-  the row's Speech alert says how far the lines are off. Check Speech asks for a check of one row,
-  and Sync to Speech opens the step that writes it. A row whose timing looks wrong while the checks
+  the row's Audio Sync alert says how far the lines are off. Check Against Audio asks for a check of one row,
+  and Sync to Audio opens the step that writes it. A row whose timing looks wrong while the checks
   are off links to the setting.
-- **UI — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
+- **UI — Edit Subtitles has a Sync to Audio step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
   plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
   the sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
   the check has an answer that changes something. When the check refuses, it says why and offers
   Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
-- **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
+- **Settings — Check New Subtitles Against the Audio.** It chooses when a new subtitle is checked:
   For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
   file once, so Tabularr checks one video at a time and never during a library scan. The setting is
   on the Scanning page and on the Features step of Setup. While List New Subtitles is off, Tabularr
   checks nothing by itself, whatever this setting and the Bazarr setting say.
-- **Performance — The speech of a video is read at low priority.** FFmpeg reads the speech under
+- **Performance — The audio of a video is read at low priority.** FFmpeg reads the audio under
   `nice` 10 on Linux and macOS, and under `ionice` best-effort level 7 on Linux when it is
   installed, and at below normal priority on Windows, so the read gives way to playback and to
   everything else on the machine. A Tabularr that already runs lower keeps FFmpeg as low as itself.
-- **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
-  Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
-  from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone
+- **Settings — Subtitles from Bazarr can be checked and synced to the audio.** Check Subtitles from
+  Bazarr Against the Audio, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
+  from Bazarr to the Audio, off by default, syncs one the check lines up clearly before anyone
   looks at it.
-- **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the speech.** The
-  method Against the Speech lines each subtitle up with the speech of its video. A subtitle the
-  speech does not line up clearly is left as it was, and the run lists it with the reason. Its
+- **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the audio.** The
+  method Against the Audio lines each subtitle up with the audio of its video. A subtitle the
+  audio does not line up clearly is left as it was, and the run lists it with the reason. Its
   Audio Track menu starts with the track in the film's original language and then lists the tracks
   by their position, and Speeds to Try chooses which frame rate changes it tries.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
@@ -528,27 +528,27 @@ All notable changes to this project are documented here. The format follows
   server they could not read.** The run's message names the servers with why, once, and the run
   ends Completed with errors. A server the connection monitor holds unavailable is left out and
   sent nothing, and the message says since when.
-- **Processing — The subtitle sync to speech refuses fewer subtitles it can line up.** A subtitle
+- **Processing — The subtitle sync to the audio refuses fewer subtitles it can line up.** A subtitle
   whose lines are each a little early or late, so that no stretch of a few minutes is sure of its
   shift, is lined up when the shift of the whole file stands far above every shift far from it,
   which another video's subtitle never does. A subtitle timed for 23.976 frames a second against a
   video at 24, or the other way round, gets that exact speed. On the test set it refuses 197 of
   6,650 subtitles where it refused 402, and it still refuses every subtitle of another video.
-  Nothing runs it yet, so nothing changes until Sync to Speech lands.
-- **Processing — The subtitle sync to speech no longer moves a subtitle that is already right.** A
+  Nothing runs it yet, so nothing changes until Sync to Audio lands.
+- **Processing — The subtitle sync to the audio no longer moves a subtitle that is already right.** A
   song or signs listed after the last line of dialogue are no longer taken for a second disc, and
   a fine step that would move a subtitle whose best shift is no change by more than half a second
   is not taken. An answer within half a second of no change, rather than three tenths, leaves the
   subtitle as it is.
-- **Processing — The subtitle sync to speech finds more of the ad breaks of a television
+- **Processing — The subtitle sync to the audio finds more of the ad breaks of a television
   recording.** Each two minutes of a subtitle propose a shift of their own, so the stretch between
   two ad breaks close together gets its own piece, and a piece that stands far above chance is
   kept though a shift a few seconds away scores nearly as well. On the test set, 47.8% of the
   subtitles with ad breaks come out right where 38.8% did.
-- **UI — An embedded text track is a timing reference only once the speech agrees with it.**
-  While Check New Subtitles Against the Speech is For Every New Subtitle, New Subtitles compares a
-  new subtitle with a track inside the video only after the track was checked against the speech
-  once and found in sync, and uses the speech itself when the track is off.
+- **UI — An embedded text track is a timing reference only once the audio agrees with it.**
+  While Check New Subtitles Against the Audio is For Every New Subtitle, New Subtitles compares a
+  new subtitle with a track inside the video only after the track was checked against the audio
+  once and found in sync, and uses the audio itself when the track is off.
 - **Settings — Keep Speech Profiles and Most Space for Speech Profiles are on the Scanning page.**
   They show while Show Advanced is on.
 
@@ -2221,6 +2221,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
+  row whose check came back Audio sync unclear, Too few lines, Only a dub, or Audio not read showed
 - **Connections — A library scan and Get Latest name each connection they could not read.** Library
   Scan, Scan & Update, and Get Latest from Media Managers, TheTVDB, TMDB, or a media server open
   their message with one sentence that names each Sonarr, Radarr, Lidarr, provider, or media
@@ -2256,13 +2258,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
   row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
   the green check, which says nothing asks for a look, though the check confirmed nothing.
-- **Processing — A check against the speech you ask for is never dropped.** Opening Sync to Speech
+- **Processing — A check against the audio you ask for is never dropped.** Opening Sync to Audio
   on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the
   first time, and an answer for another audio track asked in the same second could be kept for
   the wrong one.
-- **Processing — A video replaced while its speech is read keeps no speech profile.** The read now
+- **Processing — A video replaced while its audio is read keeps no speech profile.** The read now
   checks the file again when FFmpeg ends, and the next library scan reads the new file first.
-- **Performance — The speech read never runs FFmpeg above Tabularr itself.** On Linux, a Tabularr
+- **Performance — The read of the audio never runs FFmpeg above Tabularr itself.** On Linux, a Tabularr
   that ran at a niceness above 10 or at the idle disk priority had FFmpeg raised to 10 and to
   best-effort, and on Windows a Tabularr at idle priority started FFmpeg at below normal.
 - **Processing — A part's speed change also changes how long each VobSub picture shows.** Syncing a
@@ -2273,17 +2275,41 @@ All notable changes to this project are documented here. The format follows
   because the connection monitor held the connection, and it named the type rather than the
   connection. It now names the connection while Tabularr asks, and says how the requests ended
   once they have, also when the list was drawn again while it waited.
-- **Processing — Sync Subtitles from Bazarr to the Speech syncs the subtitle Bazarr just wrote.**
+- **Processing — Sync Subtitles from Bazarr to the Audio syncs the subtitle Bazarr just wrote.**
   The sync it started deferred that file as recently modified, and nothing ran it again.
-- **UI — Spoken Lines in Sync to Speech says over the whole video when the cues run past its end.**
+- **UI — Spoken Lines in Sync to Audio says over the whole video when the cues run past its end.**
   It said a share above 100% for a subtitle of a longer cut of the video.
-- **UI — A speech alert stands beside the timing alerts, and May be forced says the few lines
-  once.** The speech alert comes after the timing alerts and before Lines missing, as the Alerts
+- **UI — An Audio Sync alert stands beside the timing alerts, and May be forced says the few lines
+  once.** The Audio Sync alert comes after the timing alerts and before Lines missing, as the Alerts
   filter lists them, and a subtitle that may be forced shows no second alert that it has too few
-  lines, from the timing comparison or from a check against the speech.
+  lines, from the timing comparison or from a check against the audio.
 - **UI — The toast of a subtitle manager that did not answer says only what a person reads.** It
   ended with the request Tabularr sent, such as "GET http://…: Failed to connect", which stays in
   the warning on the Events page.
+- **Processing — Delete and Blacklist sees that Bazarr deleted a subtitle on a network mount.** It
+  asked the mount whether the file was still there, which can answer from its cache with the file
+  Bazarr had just deleted, so New Subtitles said Bazarr blacklisted the subtitle but did not delete
+  its file, and the row said Not blacklisted. Tabularr now opens the file to ask.
+- **UI — The line of a row that waits for Bazarr names the connection and ends with the line above
+  the list.** It said "Waiting for Bazarr to delete and blacklist this subtitle", and it kept
+  waiting after the line above the list said the request had ended.
+- **UI — A full subtitle beside one that may be forced is not compared with it.** The timing
+  comparison took a subtitle that may be forced as the reference for the full subtitle beside it,
+  so the full subtitle showed Too few lines beside the green check. Such a subtitle now counts only
+  when the full subtitle lines up with it.
+- **UI — A row that waits for its subtitle manager's history keeps its check against the audio.**
+  Its alert and the green check went missing until the history arrived.
+- **UI — Each part's Best Place in Sync to Audio says what it is compared with.** It read "3.6 times
+  as good as the next", and now reads "3.6 times as good as the next best place".
+- **UI — The Video switch and The Video Shows in Sync to Audio always show the chosen item.** After
+  a change of the audio track or the speeds, the check answered in place with neither switch
+  showing a choice for a moment.
+- **UI — Going back to Changes to and from 25 fps in Sync to Audio checks those speeds.** After a
+  check of No Change Only, the step showed that answer under the 25 fps choice.
+- **Processing — The subtitle sync to the audio keeps an episode's opening where it is.** The first
+  minute of an episode could line up by chance with a later stretch of dense dialogue where the
+  rest of the subtitle already was, so the sync moved the opening lines there and took out the
+  lines between.
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.

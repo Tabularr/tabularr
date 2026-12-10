@@ -105,20 +105,20 @@ With one subtitle file checked, *Basic Sync* compares its timing with another su
 
 A cue that the change would move to before the video starts is removed, and its row says so. A track inside a video that would lose every cue is left as it is, and the list on the left says so. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, and both keep the original as the other actions do.
 
-### Sync to Speech
+### Sync to Audio
 
-*Sync to Speech* lines a text subtitle up with the speech of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video once in the background, and the step says so until the check ends.
+*Sync to Audio* lines a text subtitle up with the audio of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video once in the background, and the step says so until the check ends.
 
 The step shows:
 
-- what *Sync* writes, such as "Moves every line 2.7 seconds later.", or why it did not sync, which is the alert's sentence on {page:NewSubtitles}, such as Speech 2.7 s late
+- what *Sync* writes, such as "Moves every line 2.7 seconds later.", or why it did not sync, which is the alert's sentence on {page:NewSubtitles}, such as Audio 2.7 s late
 - the facts of the check, among them *Best Place for the Lines*, which says how much better the lines fit the speech where the sync puts them than at the next best place, such as "3.8 times as good as the next best place, and Tabularr needs 1.4 times"
 - a strip with three lanes over the length of the video: when people speak, the lines now, and the lines after the sync
 - the parts, when a cut or an ad break moved part of the lines, each with a *Check* button that plays the video from 5 seconds before the part's first line
 - the lines it takes out because the video lacks their scene, by their numbers
 - every line with its time now and after the sync, and the lines at a join between two parts marked
 
-*The Video Shows* plays the subtitle as it is *Now* or *After the Sync*, *Audio Track* chooses which track to listen to, and *Speeds to Try* chooses which frame rate changes the check tries: *Changes to and from 25 fps*, which most subtitles timed for another copy need, *Every Frame Rate Change*, or *No Change Only*. Choosing another track or other speeds checks again. *Sync* stays off until the check has an answer that changes something, and nothing is written until you click it. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, with the method *Against the Speech*.
+*The Video Shows* plays the subtitle as it is *Now* or *After the Sync*, *Audio Track* chooses which track to listen to, and *Speeds to Try* chooses which frame rate changes the check tries: *Changes to and from 25 fps*, which most subtitles timed for another copy need, *Every Frame Rate Change*, or *No Change Only*. Choosing another track or other speeds checks again. *Sync* stays off until the check has an answer that changes something, and nothing is written until you click it. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, with the method *Against the Audio*.
 
 When the check is not sure, the step says why, such as that the subtitle has too few spoken lines or that the video has no audio track in the film's original language. It then offers *Basic Sync*, *Ask Bazarr to Sync* for a subtitle from Bazarr, and a button that checks again with another audio track of the video, named for its language, such as "Use the Spanish Audio Track".
 

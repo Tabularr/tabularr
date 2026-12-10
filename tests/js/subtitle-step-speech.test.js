@@ -1,11 +1,11 @@
 /**
- * Step 2's Sync to Speech panel: the switch feeds the step video the subtitle as it is now or as
+ * Step 2's Sync to Audio panel: the switch feeds the step video the subtitle as it is now or as
  * Sync writes it, a Check button or a cue row plays the video from its line, the audio track asks
  * for step 2 again, and a refusal's Ask Bazarr to Sync presses the strip's own button.
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
-import {paintSpeech, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
+import {paintSpeech, paintViews, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
 import {stepPlayer, useSubtitles} from 'app/subtitle-step-player';
 import {beginStep, endStep, STEP_RENDER_EVENT, stepOptions} from 'app/subtitle-step-table';
 
@@ -50,6 +50,18 @@ describe('subtitle-step-speech', () => {
     afterEach(() => {
         endStep();
         document.body.innerHTML = '';
+    });
+
+    it('marks the choice on a drawn step that is not in the page yet, the one a person picked included', () => {
+        const root = drawPanel();
+        paintSpeech(root);
+        /** @type {HTMLElement} */ (root.querySelector('[data-view="now"]')).click();
+        const template = document.createElement('template');
+        template.innerHTML = root.innerHTML.replaceAll('aria-pressed="true"', 'aria-pressed="false"');
+
+        expect(paintViews(template.content)).toBe('now');
+        expect(template.content.querySelector('[data-view="now"]')?.getAttribute('aria-pressed')).toBe('true');
+        expect(template.content.querySelector('[data-view="after"]')?.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('shows the subtitle after the sync until a person picks Now', () => {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Speech;
 
 /**
- * Why Read Speech Profiles read no profile of a video it was asked for. The ask keeps the reason
+ * Why Read Audio for Subtitle Checks read no profile of a video it was asked for. The ask keeps the reason
  * until something asks again, so the same video is not read run after run.
  */
 enum SpeechProfileRefusal: string

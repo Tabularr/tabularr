@@ -598,10 +598,10 @@ final class SettingsRegistry
         'new_subtitles.languages' => ['type' => 'string', 'category' => 'library', 'default' => 'en', 'store' => self::STORE_DB],
         'new_subtitles.list_no_language' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
-        // The Sync to Speech section of the Scanning settings page. Check New Subtitles Against
+        // The Sync to Audio section of the Scanning settings page. Check New Subtitles Against
         // the Speech is a {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting}
         // value, For Every New Subtitle by default, which checks each new subtitle whose timing
-        // check found nothing to compare with or said Timing unclear, in Read Speech Profiles and
+        // check found nothing to compare with or said Timing unclear, in Read Audio for Subtitle Checks and
         // never during a scan. A check only finds a change. The two Bazarr keys decide whether a
         // subtitle Bazarr downloads is checked, on by default, and whether its sync is written
         // with no person to look at it first, off by default. See SpeechChecks.
@@ -2448,7 +2448,7 @@ final class SettingsRegistry
     /** How often Read New Subtitles looks again at the extractions it waits for. */
     public const int NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS = 5;
 
-    /** Read Speech Profiles has no limit, because a stop leaves the rest asked for, which its next run reads. */
+    /** Read Audio for Subtitle Checks has no limit, because a stop leaves the rest asked for, which its next run reads. */
     public const int SYSTEM_READ_SPEECH_PROFILES_RUN_TIME_LIMIT_SECONDS = 0;
 
     /**

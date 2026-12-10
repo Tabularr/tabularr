@@ -339,7 +339,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Runs 1.4 s late', $row);
-        self::assertStringContainsString('Checking the speech', $row);
+        self::assertStringContainsString('Checking against the audio', $row);
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NULL AND stream_order = 2'));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NOT NULL'));
     }
@@ -364,7 +364,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Runs 1.4 s late', $row);
-        self::assertStringContainsString('Checking the speech', $row, 'The subtitle is checked against the speech instead.');
+        self::assertStringContainsString('Checking against the audio', $row, 'The subtitle is checked against the speech instead.');
     }
 
     /**
@@ -382,6 +382,40 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('This subtitle has 5 spoken lines, and another subtitle of the video in its language has 40, so it may be a forced subtitle', $row);
         self::assertStringNotContainsString('Stops at', $row);
         self::assertSame('may_be_forced', $this->db->querySingle("SELECT CASE WHEN alert_kinds & 1024 THEN 'may_be_forced' END FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1"));
+    }
+
+    /**
+     * A full subtitle is never compared with a subtitle of a few lines that may be forced, which
+     * would say the full one has too few lines to compare, so with no other subtitle it has no
+     * reference.
+     */
+    public function testAFullSubtitleIsNotComparedWithASubtitleThatMayBeForced(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.1.srt', self::srt(array_slice(self::lines('English'), 0, 5)));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Too few lines', $row);
+        self::assertStringNotContainsString('episode.en.1.srt', $row);
+    }
+
+    /**
+     * A subtitle that does line up with a few lines that may be a forced subtitle is in sync with
+     * them, so the comparison keeps that answer.
+     */
+    public function testAFullSubtitleThatLinesUpWithASubtitleThatMayBeForcedKeepsTheAnswer(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
+        $full = self::denseLines('English');
+        file_put_contents($this->libraryPath . '/Example/episode.en.1.srt', self::srt(array_values(array_filter($full, static fn(int $i): bool => $i % 4 === 0, ARRAY_FILTER_USE_KEY))));
+        $this->listFile('episode.en.srt', array_map(static fn(array $line): array => [$line[0] + 1_400, $line[1] + 1_400, $line[2]], $full));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against', $row);
     }
 
     /** The same five lines named forced in the file's name raise no alert. */
@@ -444,7 +478,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         return $lines;
     }
 
-    /** Keeps a check of track 2 of the episode against the speech, as Read Speech Profiles keeps one. */
+    /** Keeps a check of track 2 of the episode against the speech, as Read Audio for Subtitle Checks keeps one. */
     private function keepTrackCheck(SpeechCheck $check): void
     {
         $size = RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1'));

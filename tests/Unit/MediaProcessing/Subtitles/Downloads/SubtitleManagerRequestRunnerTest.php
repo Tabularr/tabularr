@@ -44,6 +44,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleSyncShift;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\Files\AttributeCachingMount;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -139,6 +140,28 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $request = $this->request();
         self::assertSame(SubtitleManagerRequestState::Done, $request->state);
         self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $request->message);
+    }
+
+    /**
+     * On a network mount that answers `stat()` from its attribute cache, a file Bazarr deleted
+     * still reads as there for up to a minute, so whether it is still there is asked by opening
+     * it, which the mount answers from the server.
+     */
+    public function testAFileTheManagerDeletedOnAMountThatCachesItsAttributesIsGone(): void
+    {
+        AttributeCachingMount::register();
+        try {
+            $this->path = AttributeCachingMount::path($this->path);
+            $this->rejectAnswers = [Result::successWithObject(SubtitleDownloadOutcome::Found)];
+
+            $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
+
+            self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
+            self::assertSame([[40, DeleteReason::MISSING]], $this->gone);
+            self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $this->request()->message);
+        } finally {
+            AttributeCachingMount::unregister();
+        }
     }
 
     /**

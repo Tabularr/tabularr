@@ -86,7 +86,7 @@ final class SubtitleActionRulesTest extends TestCase
     }
 
     /**
-     * The refusals in the order of the actions, without Sync to Speech, which reads what Basic
+     * The refusals in the order of the actions, without Sync to Audio, which reads what Basic
      * Sync reads and so refuses what Basic Sync refuses, in its own name.
      *
      * @param list<string> $refusals

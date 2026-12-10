@@ -27,10 +27,10 @@ use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
 use Override;
 
 /**
- * Read Speech Profiles: reads the speech profile of each video something asked for through
- * {@see SpeechProfiles::ask()}, one video at a time, the latest ask first, and keeps it for the
- * subtitle syncs that line a subtitle up with the speech, and runs each check of a subtitle
- * against the speech that {@see SpeechChecks} keeps waiting once its video's profile is kept.
+ * Read Audio for Subtitle Checks: reads the speech profile of each video something asked for
+ * through {@see SpeechProfiles::ask()}, one video at a time, the latest ask first, and keeps it for
+ * the subtitle syncs that line a subtitle up with the speech, and runs each check of a subtitle
+ * against the audio that {@see SpeechChecks} keeps waiting once its video's profile is kept.
  *
  * The checks whose profile is kept already run first, because each takes about a second and
  * reads no video, and the checks of each video run as soon as its profile is read, so a person
@@ -71,7 +71,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Read Speech Profiles reads nothing during a dry run.');
+            return Result::dryRunNoOp('Read Audio for Subtitle Checks reads nothing during a dry run.');
         }
         if (!$this->checks->asksByItself()) {
             // An ask a setting made before New Subtitles was turned off reads nothing.
@@ -79,7 +79,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         }
         $owed = $this->asks->owedCount()->log($this->resultHandler, __METHOD__);
         $total = $owed->isSuccess() ? $owed->getValue() : 0;
-        $reporter->emit('running', 1, sprintf('Reading the speech of %s.', CountFormatter::withNoun($total, 'video', 'videos')), null, 'info');
+        $reporter->emit('running', 1, sprintf('Reading the audio of %s.', CountFormatter::withNoun($total, 'video', 'videos')), null, 'info');
 
         $read = 0;
         $refused = 0;
@@ -94,7 +94,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             }
             $next = $this->asks->next()->log($this->resultHandler, __METHOD__);
             if ($next->isFailure()) {
-                return Result::databaseFailure('The videos whose speech is asked for could not be listed.')
+                return Result::databaseFailure('The videos whose audio is asked for could not be listed.')
                     ->withCategory(LogCategory::forClass(self::class))->withCause($next);
             }
             $ask = $next->getValue();
@@ -122,23 +122,23 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
                 $checked += $this->runChecks($reporter);
             }
             $taken = count($seen);
-            $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the speech of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
+            $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the audio of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
         }
         if ($read > 0) {
             $this->profiles->prune(time())->log($this->resultHandler, __METHOD__);
         }
 
-        $sofar = $read === 0 ? 'before reading the speech of any video' : 'after reading the speech of ' . CountFormatter::withNoun($read, 'video', 'videos');
-        $notRead = $refused === 0 ? '' : 'Tabularr could not read the speech of ' . CountFormatter::withNoun($refused, 'video', 'videos') . ', such as a video whose audio is only dubbed.';
+        $sofar = $read === 0 ? 'before reading the audio of any video' : 'after reading the audio of ' . CountFormatter::withNoun($read, 'video', 'videos');
+        $notRead = $refused === 0 ? '' : 'Tabularr could not read the audio of ' . CountFormatter::withNoun($refused, 'video', 'videos') . ', such as a video whose audio is only dubbed.';
         if ($stopped === 'canceled') {
-            return Result::noOp(trim('Read Speech Profiles was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(trim('Read Audio for Subtitle Checks was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the speech.';
+        $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the audio.';
         $message = trim(match (true) {
             $stopped === 'scan' => 'Paused for a library scan ' . $sofar . '. The next run goes on after the scan.',
-            $read > 0 => 'Read the speech of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
+            $read > 0 => 'Read the audio of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
             $refused > 0, $checked > 0 => '',
-            default => 'No video was waiting for its speech to be read.',
+            default => 'No video was waiting for its audio to be read.',
         } . ' ' . $checks . ' ' . $notRead);
         $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
 

@@ -37,12 +37,12 @@ use App\Web\Presenters\SubtitlePreviewPresenter;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
 /**
- * Step 2's Sync to Speech panel for one request: what the check of the focused subtitle against
- * the speech of its video found, and what Sync writes.
+ * Step 2's Sync to Audio panel for one request: what the check of the focused subtitle against
+ * the audio of its video found, and what Sync writes.
  *
  * The panel never reads the video. It shows the check {@see SpeechChecks} keeps for the subtitle
  * and the audio track chosen in Run Options, and when none is kept it asks for one, as a person
- * opening the step asks, and waits for Read Speech Profiles to publish its end on the video's
+ * opening the step asks, and waits for Read Audio for Subtitle Checks to publish its end on the video's
  * topic, when the panel draws itself again. A kept check shows the one line of what Sync writes,
  * the speech strip of the speech, the subtitle now, and the subtitle after the sync, each join of
  * a change in parts marked, a table of the parts with a button that plays each from 5 seconds
@@ -241,7 +241,7 @@ final readonly class SubtitleSpeechSyncStep
     public static function footer(string $state, bool $hasChange, int $total): array
     {
         return match (true) {
-            $state === 'waiting' => ['noChange' => true, 'idleNote' => 'Sync waits for the check against the speech.'],
+            $state === 'waiting' => ['noChange' => true, 'idleNote' => 'Sync waits for the check against the audio.'],
             $state === 'pending' => ['noChange' => true, 'idleNote' => 'Sync waits for the subtitle to be read.'],
             $state !== 'ready' => ['noChange' => true, 'idleNote' => 'Nothing changes.'],
             default => ['noChange' => !$hasChange && $total === 1, 'idleNote' => 'Nothing changes.'],
@@ -397,7 +397,7 @@ final readonly class SubtitleSpeechSyncStep
      *
      * @return list<SpeechPart>
      */
-    private static function parts(SpeechCheck $check): array
+    public static function parts(SpeechCheck $check): array
     {
         $parts = [];
         foreach ($check->parts as $i => $part) {
@@ -409,7 +409,7 @@ final readonly class SubtitleSpeechSyncStep
                 'at' => '',
                 'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
-                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next' : '',
+                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next best place' : '',
                 'seekMs' => 0,
             ];
         }
