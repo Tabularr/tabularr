@@ -211,7 +211,21 @@ Tabularr keeps each answer until the video changes, until the subtitle file it w
 
 ## Checking against the speech
 
-When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's *Speech* alert then says what it found, such as "Runs 3 s late against the speech". {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as *Speech 2.7 s late*. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+
+| Alert | What the check found |
+|---|---|
+| Speech 2.7 s late | The lines start 2.7 seconds after the speech. *Speech 2.7 s early* is the same the other way |
+| Speed 25 to 23.976 | The subtitle was timed for a copy of the video at another frame rate |
+| Speech drifts 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
+| Speech in 3 parts | The video was cut differently, so the lines need 3 different shifts, as after an ad break |
+| Scene not in video | The subtitle has lines of a scene the video lacks |
+| Speech unclear | The speech does not line the subtitle up clearly enough to change it, and the tooltip says why, such as that the subtitle covers too little of the video |
+| Too few lines | The subtitle has too few spoken lines to check |
+| Only a dub | The video has no audio track in the film's original language |
+| Speech not read | Tabularr has no speech to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
+
+A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself.
 
 - *Check Speech* on a row asks for a check of that subtitle, and the row says *Checking the speech* until the check ends.
 - *Sync to Speech* on a row with a *Speech* alert opens the [Sync to Speech](edit-subtitles.md#sync-to-speech) step, which shows what the check found and writes it when you click *Sync*.

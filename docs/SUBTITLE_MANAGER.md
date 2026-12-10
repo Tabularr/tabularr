@@ -517,8 +517,9 @@ another part's line comes after, and the offset and factor ranges above.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
-  several languages takes only one part over every picture. A factor changes when a picture shows
-  but not how long, because that length is inside the picture's own bytes.
+  several languages takes only one part over every picture. A factor changes both when a picture
+  shows and how long, so the delay of each control sequence inside the picture's bytes is scaled by
+  it too, also where those bytes run on into a later pack.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. While a value changes, the browser retimes the rows and the
@@ -543,16 +544,19 @@ with the run option `sync_method` set to `speech`, so Retime Subtitle Files and 
 Subtitles do the writing, through `SubtitleRetimer`, and nothing is written before Sync.
 
 - `SubtitleSpeechSyncStep` draws the panel from the kept check of the subtitle, which
-  `SpeechChecks` keeps in `runtime.cache_speech_checks`. A step opened for a subtitle with no kept
-  check asks for one as a person, and the panel waits on the video's `speechChecks` topic, which
+  `SpeechChecks` keeps in `runtime.cache_speech_checks`. `SpeechChecks::forPerson()` gives the
+  step the kept check when it answers the chosen audio track and speeds. A check that waits from
+  an ask the setting made becomes the person's, so a read the setting would drop is kept, and
+  any other subtitle asks for one as a person. The panel waits on the video's `speechChecks` topic, which
   `SpeechCheckFollowUp` publishes `SPEECH_CHECKED` on, so the step is drawn again when the check
   ends. `app/subtitle-diff` takes the event from the waiting state's `data-pending-event`.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
   cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
   draws the stretches louder than the median of the kept profile, where 255 is the loudest.
-- The parts table lists each part's lines, where it starts, how far it moves, its speed, and how
-  much clearer its shift is than the next. Its Check button plays the video from 5 seconds before
+- The parts table lists each part's lines, where it starts, how far it moves, its speed, and its
+  Best Place, how much better the part's lines fit the speech at its shift than at the next best
+  place. Its Check button plays the video from 5 seconds before
   the part's first line, `CHECK_LEAD_MS`, with the times after the sync.
 - The cue table shows the times the retimer writes, read back from its own output, so a line that
   ends at a join shows the shorter end, and a line at a join is marked. A line no part covers is
@@ -563,8 +567,11 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   came from Bazarr, and, when the video holds another audio track, a button named for that track,
   such as Use the Spanish Audio Track, which sets the run option `speech_audio_track` and checks
   again. A video with only a dub is refused with that button.
-- The panel's own controls choose what the video shows, Now or After the Sync, and the audio
-  track. The speeds the check tried are listed under them.
+- The panel's own controls choose what the video shows, Now or After the Sync, the audio track,
+  and Speeds to Try, the run option `speech_speeds`, which `SubtitleSyncTaskOption::speedsOf()`
+  turns into the speeds `SpeechAligner::align()` tries. The speeds the check tried are listed
+  under them. Sync stays off until the check has an answer that changes something, as
+  `SubtitleSpeechSyncStep::footer()` says.
 
 `SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
 `SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the

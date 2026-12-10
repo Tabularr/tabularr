@@ -25,7 +25,7 @@ The task changes each cue's start and end time, and the times a WebVTT cue shows
 - a WebVTT cue's settings
 - the file's encoding and its line endings
 
-*Sync Method* chooses how the times move. *Against the Speech* lines each file up with the speech of its video, the way [Sync to Speech](../media-table/edit-subtitles.md#sync-to-speech) does, and leaves a file the speech does not line up clearly as it was, with the reason in the run's list. *Offset and Speed*, the default, moves every cue as two options say:
+*Sync Method* chooses how the times move. *Against the Speech* lines each file up with the speech of its video, the way [Sync to Speech](../media-table/edit-subtitles.md#sync-to-speech) does, and leaves a file the speech does not line up clearly as it was, with the reason in the run's list. With it, *Audio Track* chooses the track to listen to, *Original Language* by default for the track in the film's original language, or a track by its position, such as *Track 2* for the second audio track of the video, and *Speeds to Try* chooses which frame rate changes the check tries, *Changes to and from 25 fps* by default. *Offset and Speed*, the default, moves every cue as two options say:
 
 - *Subtitle Time Offset* moves every cue by the same number of milliseconds, later for a positive offset and earlier for a negative one.
 - *Subtitle Speed Change* stretches or shrinks the whole timeline from the start of the video, for a subtitle timed to a video at another frame rate. The offset then moves the result.
