@@ -92,6 +92,7 @@ final class SettingsListRowHeightTest extends TestCase
         'pages/developer/matcher-calibration.php',
         'partials/_subtitle-step-files.php',
         'partials/_subtitle-step-name.php',
+        'partials/_subtitle-step-speech.php',
         'partials/_subtitle-step-sync.php',
         'partials/_subtitle-step-upload.php',
         'partials/episode-compare-body.php',

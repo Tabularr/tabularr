@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechTrackChoice;
 use App\MediaProcessing\Subtitles\Speech\SpeechTrackReason;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Speech\SpeechProgram;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 
@@ -43,6 +44,8 @@ use Tests\Support\Subtitles\CueListLoaderFactory;
  */
 final class SpeechChecksTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private SqliteConnection $db;
     private SpeechChecks $checks;
     private SpeechProfileStore $profileStore;
@@ -67,8 +70,7 @@ final class SpeechChecksTest extends TestCase
         $this->profileStore = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
         $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
         $profiles = new SpeechProfiles($this->profileStore, $this->asks, new LanguageUtils(), $config, $handler);
-        $this->dir = sys_get_temp_dir() . '/speech-checks-' . bin2hex(random_bytes(4));
-        mkdir($this->dir);
+        $this->dir = $this->createTemporaryDirectory('speech-checks');
         $this->checks = new SpeechChecks(
             new SpeechCheckStore($main, $logger, new SqliteRunnerFactory()),
             $profiles,
@@ -85,8 +87,6 @@ final class SpeechChecksTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
-        array_map('unlink', glob($this->dir . '/*') ?: []);
-        rmdir($this->dir);
     }
 
     public function testAnAskWaitsAndAsksForTheProfile(): void
@@ -124,7 +124,7 @@ final class SpeechChecksTest extends TestCase
     public function testARunChecksASubtitleOnceItsProfileIsKept(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
-        $this->checks->ask($subject);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
 
         self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue(), 'No profile is kept yet, so the check waits.');
         $this->keepProgram();
@@ -141,10 +141,10 @@ final class SpeechChecksTest extends TestCase
     public function testASubtitleInSyncIsInSync(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt());
-        $this->checks->ask($subject);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->keepProgram();
 
-        $this->checks->runOwed(static fn(): bool => false);
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::InSync, $this->checks->known([$subject])[$subject->key()]->check->kind());
     }
@@ -152,10 +152,10 @@ final class SpeechChecksTest extends TestCase
     public function testAVideoWithOnlyADubIsSettledWithTheReason(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
-        $this->checks->ask($subject);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::OnlyDubs->value . "', refused_at = '2026-12-09 10:00:00'");
 
-        $this->checks->runOwed(static fn(): bool => false);
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::OnlyDub, $this->checks->known([$subject])[$subject->key()]->check->kind());
     }
@@ -164,9 +164,9 @@ final class SpeechChecksTest extends TestCase
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         $this->keepProgram();
-        $this->checks->ask($subject, 3);
+        self::assertTrue($this->checks->ask($subject, 3)->isSuccess());
 
-        $this->checks->runOwed(static fn(): bool => false);
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'The kept profile is of track 1.');
     }
@@ -174,7 +174,7 @@ final class SpeechChecksTest extends TestCase
     public function testARunStopsWhenAskedTo(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
-        $this->checks->ask($subject);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->keepProgram();
 
         self::assertSame([], $this->checks->runOwed(static fn(): bool => true)->getValue());

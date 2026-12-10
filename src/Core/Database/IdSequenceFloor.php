@@ -143,6 +143,7 @@ final class IdSequenceFloor
         'metadataprovider_calibration_results.source_answer_id' => 'An ID at the metadata provider.',
         'metadataprovider_calibration_results.top_id' => 'An ID at the metadata provider.',
         'notification_deliveries.message_id'         => 'A random text ID a receiver reads.',
+        'cache_speech_checks.unique_id'              => 'The unique ID a video file gives one of its subtitle tracks.',
         'metadataprovider_match_attempts.provider_id' => 'An ID at the metadata provider.',
         'metadataprovider_match_candidates.provider_id' => 'An ID at the metadata provider.',
         'notification_deliveries.event_id'           => 'A text ID the notification carries.',

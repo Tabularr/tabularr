@@ -96,12 +96,12 @@ All notable changes to this project are documented here. The format follows
   second disc move apart from the lines before, and a line of a scene the video lacks is taken out.
   A line never runs past the start of the next part. Picture subtitles take part too: PGS keeps
   each picture whole, and VobSub moves when each picture shows.
-- **Subtitles — New Subtitles checks a subtitle against the speech of its video.** When the timing
+- **UI — New Subtitles checks a subtitle against the speech of its video.** When the timing
   check finds no other subtitle to compare with, or cannot say, Tabularr listens to the video and
   the row's Speech alert says how far the lines are off. Check Speech asks for a check of one row,
   and Sync to Speech opens the step that writes it. A row whose timing looks wrong while the checks
   are off links to the setting.
-- **Subtitles — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
+- **UI — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
   plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
   the sync. Nothing is written until you click Sync. When the check refuses, it says why and offers
@@ -481,7 +481,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Subtitles — An embedded text track is a timing reference only once the speech agrees with it.**
+- **UI — An embedded text track is a timing reference only once the speech agrees with it.**
   While Check New Subtitles Against the Speech is For Every New Subtitle, New Subtitles compares a
   new subtitle with a track inside the video only after the track was checked against the speech
   once and found in sync, and uses the speech itself when the track is off.
@@ -2139,7 +2139,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Subtitles — Follow Video stays off in the review of a subtitle when you move to the next
+- **UI — Follow Video stays off in the review of a subtitle when you move to the next
   track of the same video.** It turned on again when the next column took the video's player.
 
 - **UI — The Episode Matching orders table keeps every row the same height.** Each row of the

@@ -24,7 +24,7 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         $facts = SubtitleSpeechSyncStep::facts(self::checkOf($alignment));
 
-        self::assertSame(['Audio', 'Spoken lines', 'Clearer than the next'], array_column($facts, 'label'));
+        self::assertSame(['Audio', 'Spoken Lines', 'Clearer Than the Next'], array_column($facts, 'label'));
         self::assertSame('76 of 76, over 74% of the video', $facts[1]['value']);
         self::assertSame('3.8 times, 1.4 times needed', $facts[2]['value']);
     }
@@ -35,7 +35,7 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         $facts = SubtitleSpeechSyncStep::facts(self::checkOf($alignment));
 
-        self::assertSame(['Audio', 'Spoken lines'], array_column($facts, 'label'));
+        self::assertSame(['Audio', 'Spoken Lines'], array_column($facts, 'label'));
         self::assertSame('38 of 38', $facts[1]['value']);
     }
 

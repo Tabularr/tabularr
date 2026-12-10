@@ -40,22 +40,10 @@ $trackCombo = ViewEscape::jsonAttribute([
     'className' => 'sm-speech-track-combo',
 ]);
 $strip = $panel['strip'];
-$lane = static function (array $spans, int $length, string $class): string {
-    $html = '';
-    foreach ($spans as $span) {
-        $start = Cast::toInt(is_array($span) ? ($span[0] ?? 0) : 0);
-        $end = Cast::toInt(is_array($span) ? ($span[1] ?? 0) : 0);
-        $x = round($start / $length * 1000, 2);
-        $width = max(0.8, round(($end - $start) / $length * 1000, 2));
-        $html .= '<rect class="' . $class . '" x="' . $x . '" width="' . $width . '" height="10"></rect>';
-    }
-
-    return $html;
-};
 ?>
 <div class="sm-act-head sm-act-head--video">
     <div class="sm-act-title">
-        <h3><?= SubtitleAction::SpeechSync->iconHtml() ?> Sync to Speech</h3>
+        <h3><?= Icon::SubtitleSpeech->html() ?> Sync to Speech</h3>
         <span class="sm-act-desc">Lines the cues up with the speech of the video. The text and styling stay as they are.</span>
         <span class="sm-spacer"></span>
     </div>
@@ -140,7 +128,9 @@ $lane = static function (array $spans, int $length, string $class): string {
                             <div class="sm-speech-lane">
                                 <span class="sm-speech-lane-name"><?= ViewEscape::escape($label) ?></span>
                                 <svg class="sm-speech-lane-svg" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
-                                    <?= $lane($strip[$key], $strip['lengthMs'], $spanClass) ?>
+                                    <?php foreach ($strip[$key] as [$spanStart, $spanEnd]): ?>
+                                        <rect class="<?= ViewEscape::escape($spanClass) ?>" x="<?= round($spanStart / $strip['lengthMs'] * 1000, 2) ?>" width="<?= max(0.8, round(($spanEnd - $spanStart) / $strip['lengthMs'] * 1000, 2)) ?>" height="10"></rect>
+                                    <?php endforeach; ?>
                                     <?php if ($key === 'after'): ?>
                                         <?php foreach ($strip['joins'] as $join): ?>
                                             <rect class="sm-speech-join" x="<?= round($join / $strip['lengthMs'] * 1000, 2) ?>" width="2" height="10"></rect>

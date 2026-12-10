@@ -35,7 +35,6 @@ import {paintCover, resetCover} from "app/subtitle-step-cover";
 import {paintLayout, resetLayout} from "app/subtitle-step-layout";
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
-import {paintSpeech, resetSpeech} from "app/subtitle-step-speech";
 import {foldPreviewIn} from "app/subtitle-preview";
 import {releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
 import {
@@ -69,6 +68,14 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
+
+/**
+ * The Sync to Speech module once a step has shown its panel, or null before. The step loads it
+ * with `import()`, because the Media page does not fetch it before it runs.
+ *
+ * @type {typeof import("app/subtitle-step-speech") | null}
+ */
+let speechModule = null;
 
 /** How many refusals an action button's tooltip names before it stops listing. */
 const TOOLTIP_REFUSALS = 4;
@@ -331,7 +338,7 @@ function openStep(action, options = {}) {
     resetConvert();
     resetCover();
     resetSync();
-    resetSpeech();
+    speechModule?.resetSpeech();
     resetLayout();
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
     void renderStep();
@@ -491,7 +498,12 @@ function placeStep(root, html) {
     paintConvert(root);
     paintCover(root);
     paintSync(root);
-    paintSpeech(root);
+    if (root.querySelector("[data-speech-panel]") !== null) {
+        void import("app/subtitle-step-speech").then((module) => {
+            speechModule = module;
+            module.paintSpeech(root);
+        });
+    }
     syncFixPlayer(root);
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.

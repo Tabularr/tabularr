@@ -334,10 +334,10 @@ final readonly class SubtitleSpeechSyncStep
         if ($check->profileRefusal !== null) {
             return $facts;
         }
-        $facts[] = ['label' => 'Spoken lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
+        $facts[] = ['label' => 'Spoken Lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
             . ($check->coverage > 0.0 ? ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video' : '')];
         if ($check->ratio > 0.0) {
-            $facts[] = ['label' => 'Clearer than the next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
+            $facts[] = ['label' => 'Clearer Than the Next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
         }
 
         return $facts;
