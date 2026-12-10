@@ -5,6 +5,7 @@ import {taskLogUrl} from "app/task-log";
 import {trackFolderTaskJob} from "app/folder-task-totals";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
 import {openMenu} from "app/menu-controller";
+import {emptyLineHtml} from "app/empty-state";
 
 const log = createLogger("row-status", "Row fetch and sidebar response failures");
 
@@ -634,10 +635,15 @@ function openRowTaskCard(row, at) {
     const lane = laneStateOfStatus(rowStatusOf(row)) ?? "";
     const query = new URLSearchParams({media_file_id: row.id, lane});
     const loaded = window.htmx?.ajax("GET", `/partials/task-file-card/${encodeURIComponent(jobId)}?${query}`, {target: element, swap: "innerHTML"});
-    void Promise.resolve(loaded).then(() => {
-        if (openCard === card) {
-            placeCard(element, at);
+    // A request that fails swaps nothing in, so the card says so rather than staying empty.
+    void Promise.resolve(loaded).catch(() => undefined).then(() => {
+        if (openCard !== card) {
+            return;
         }
+        if (element.childElementCount === 0) {
+            element.innerHTML = emptyLineHtml("What the task did to this file could not be read.", {error: true});
+        }
+        placeCard(element, at);
     });
     return true;
 }

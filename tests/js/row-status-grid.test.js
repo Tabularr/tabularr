@@ -175,6 +175,34 @@ describe("a new grid", () => {
         expect(ajax).toHaveBeenLastCalledWith("GET", "/partials/task-log/12?media_file_id=5", expect.objectContaining({target: "#task-log-modal-anchor"}));
     });
 
+    it("says the card could not be read when its request fails or swaps nothing in, and keeps a card that arrived", async () => {
+        grid = fakeGrid([{id: 5}]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated", {label: "Edit Tracks"});
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+        const card = () => /** @type {HTMLElement} */ (document.querySelector("[data-task-file-card]"));
+
+        // A server error: htmx swaps nothing in and its promise still settles.
+        vi.stubGlobal("htmx", {ajax: vi.fn(() => Promise.resolve())});
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
+        await settle();
+        expect(card().textContent).toContain("What the task did to this file could not be read.");
+
+        // A request that never reached the server.
+        vi.stubGlobal("htmx", {ajax: vi.fn(() => Promise.reject(new Error("offline")))});
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
+        await settle();
+        expect(card().textContent).toContain("What the task did to this file could not be read.");
+
+        // A card that arrived stays as it is.
+        vi.stubGlobal("htmx", {ajax: vi.fn((/** @type {string} */ _method, /** @type {string} */ _url, /** @type {{target: HTMLElement}} */ options) => {
+            options.target.innerHTML = "<div class=\"task-file-card\">Renamed the file.</div>";
+            return Promise.resolve();
+        })});
+        openRowTaskCard(/** @type {any} */ (laneRowForFile(5)), new DOMRect(10, 20, 62, 36));
+        await settle();
+        expect(card().textContent).toBe("Renamed the file.");
+    });
+
     it("keeps one card open at a time", () => {
         grid = fakeGrid([{id: 5}, {id: 6}]);
         applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated");
