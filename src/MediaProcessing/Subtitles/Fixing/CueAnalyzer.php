@@ -92,6 +92,28 @@ class CueAnalyzer
     }
 
     /**
+     * True when every line of the cue is a sound in brackets or parentheses, a dash before it
+     * allowed, as "- [Clang]" over "- [Dog whimpers]", which {@see isSdh()} does not read as one
+     * aside because the cue does not start with a bracket.
+     */
+    public function isSoundOnEveryLine(string $textCleanKeepSymbols): bool
+    {
+        $lines = array_filter(array_map('trim', explode("\n", $textCleanKeepSymbols)), static fn(string $line): bool => $line !== '');
+
+        return $lines !== [] && array_all($lines, static fn(string $line): bool => preg_match('/\A-?\s*(?:\[[^\]]*\]|\([^)]*\))\z/u', $line) === 1);
+    }
+
+    /**
+     * True when the cue holds a music note, which a subtitle writes alone for music and around or
+     * before the lines of a song, also when a song line runs on into the next cue unclosed.
+     * {@see isLyric()} asks for a note on each side and so misses those.
+     */
+    public function isSongLine(string $text): bool
+    {
+        return preg_match('/[\x{2669}-\x{266C}]/u', $text) === 1;
+    }
+
+    /**
      * A dash that sits inside brackets is punctuation, not a dialog marker, so it
      * disqualifies the line even if a dialog dash was matched first.
      *

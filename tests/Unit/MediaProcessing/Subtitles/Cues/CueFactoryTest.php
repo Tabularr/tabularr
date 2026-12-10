@@ -66,7 +66,9 @@ final class CueFactoryTest extends TestCase
         yield 'parenthesized sound' => ['<i>(distant bell ringing)</i>', true, false];
         yield 'speech with a sound inside' => ['Wait [gasps] what?', false, false];
         yield 'lyrics' => ['♪ Row, row, row your boat ♪', false, true];
-        yield 'one note is not lyrics' => ['♪ humming', false, false];
+        yield 'a song line that opens with a note and runs on' => ['♪ Row, row, row your boat', false, true];
+        yield 'a lone note' => ['♪', false, true];
+        yield 'a sound of each of two speakers' => ["- [Clang]\n- [Dog whimpers]", true, false];
         yield 'speech' => ['MARGARET: Someone rang the fog bell.', false, false];
         yield 'empty' => ['', false, false];
     }
