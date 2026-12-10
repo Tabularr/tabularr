@@ -1738,10 +1738,13 @@ as in any dialog.
 - The backdrop is the title's fanart, else its banner, else its poster, under `--header-shade`,
   which stays dark in every theme. Its words take `--header-text` and the `--header-text-shade`
   shadow. Help and close stand on `--header-chip-bg`, and both glyphs take `--header-text`.
-- The poster is 56 px wide and sets the header's height, so a name of one line and one of two
-  give the same header. The name shows two lines at most.
-- A title with no artwork keeps the plain header. `app/modal-art` hides a poster that fails to
-  load.
+- The poster stands in the `media-panel-poster` frame of the [media panel](#media-panel),
+  56 px wide, which sets the header's height, so a name of one line and one of two give the
+  same header. The name shows two lines at most.
+- Every art header draws the frame, so one dialog has one header whether its pictures load or
+  not. A title with no poster draws the empty frame with its glyph, and `app/modal-art` hides a
+  poster that never loads, which leaves the glyph under it in the frame.
+- A title with no artwork keeps the plain header.
 
 ### Dialog actions
 
