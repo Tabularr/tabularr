@@ -50,12 +50,12 @@ final class ReviewMatchesContentViewTest extends TestCase
         $views = [
             ReviewMatchesQuery::NEEDS_REVIEW => ['Potential Match', 'Each title here has more than one candidate'],
             ReviewMatchesQuery::NOT_FOUND => ['Not Found', 'Each title listed here was searched for by its folder name'],
-            ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'Each title listed here has no TMDB match'],
-            ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'Each title listed here has no TVDB match'],
-            ReviewMatchesQuery::MOVED => ['Moved', 'Each pair listed here'],
-            ReviewMatchesQuery::WRONG => ['Wrong Episodes', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that does not wait'],
-            ReviewMatchesQuery::WRONG_WAITING => ['Order Pending', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that waits'],
-            ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'Each title listed here is one you hid'],
+            ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'The mark above each title says why it has no TMDB match'],
+            ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'The mark above each title says why it has no TVDB match'],
+            ReviewMatchesQuery::MOVED => ['Moved', 'Keep as One Title moves the title to the new folder'],
+            ReviewMatchesQuery::WRONG => ['Wrong Episodes', 'A file leaves the list when the media server shows the episode it holds.'],
+            ReviewMatchesQuery::WRONG_WAITING => ['Order Pending', 'A file here often shows right once its series has the order that fits it'],
+            ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'A title you unhide goes back to'],
         ];
         foreach ($views as $view => [$label, $opening]) {
             // A view of Media Server Matching counts its kinds, which its page model always holds.
@@ -64,8 +64,9 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertNotFalse($head, $view);
             $icon = $view === ReviewMatchesQuery::NEEDS_REVIEW ? '<i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> ' : '';
             self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
-            $description = strpos($html, '<p class="pm-view-sub" id="review-matches-view-sub">' . $opening);
-            self::assertNotFalse($description, $view . ' describes itself as "' . $opening . '".');
+            // A view whose sentence leaves out what it lists carries that in the sentence's tooltip.
+            self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub"(?: role="note" tabindex="0" data-tooltip="[^"]+")?>' . preg_quote($opening, '~') . '~', $html, $match, PREG_OFFSET_CAPTURE), $view . ' describes itself as "' . $opening . '".');
+            $description = $match[0][1];
             self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
@@ -662,7 +663,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('sure match', $files, 'The sentence over the table names no state.');
         self::assertStringNotContainsString('id="review-matches-kinds"', $files, 'Files have no kind of title.');
         self::assertMatchesRegularExpression('~aria-pressed="true"[^>]*>Files <span class="segmented-control__count">3</span>~', $files);
-        self::assertStringContainsString('3 files are hidden. Choose Files above to list them.', $titles);
+        self::assertStringContainsString('Choose Files above to list the 3 hidden files.', $titles);
     }
 
     /**
@@ -741,7 +742,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertMatchesRegularExpression('~aria-pressed="false"\s+hx-get="[^"]*type=movie"[^>]*>Movies <span class="segmented-control__count">2,738</span></button>~', $html);
         self::assertMatchesRegularExpression('~aria-pressed="true"\s+hx-get="[^"]*"[^>]*>Series <span class="segmented-control__count">0</span></button>~', $html);
         self::assertStringContainsString('Every series has its TVDB match.', $html);
-        self::assertStringContainsString('2,738 movies have no TVDB match. Choose Movies to list them.', $html);
+        self::assertStringContainsString('Choose Movies to list the 2,738 movies with no TVDB match.', $html);
     }
 
     /**
@@ -1304,6 +1305,49 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('You have set no episode order in Tabularr.', $html);
         self::assertStringContainsString(htmlspecialchars("Set in Tabularr on a series' card under Episode Matching sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo."), $html);
+    }
+
+    /**
+     * Every line of Title Matching and Media Server Matching that says what a view lists says one
+     * fact, as the say-only-what-is-needed rule asks: the sentence under the view's name, an empty
+     * view's line, and a note. What a view lists, which its rows show, and how it works go to the
+     * tooltip of the sentence under its name. A series or movie is never a bare name there.
+     */
+    public function testEveryLineOfAViewSaysOneFactAndNeverABareName(): void
+    {
+        $views = [
+            'needs review' => [ReviewMatchesQuery::NEEDS_REVIEW, '', []],
+            'matching off' => [ReviewMatchesQuery::NEEDS_REVIEW, '', ['matching' => false]],
+            'not found' => [ReviewMatchesQuery::NOT_FOUND, '', []],
+            'missing' => [ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb', '', []],
+            'matched' => [ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', '', []],
+            'hidden titles' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_TITLES, ['groups' => [ReviewMatchesQuery::HIDDEN_FILES => 3]]],
+            'hidden files' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_FILES, []],
+            'moved' => [ReviewMatchesQuery::MOVED, '', []],
+            'wrong' => [ReviewMatchesQuery::WRONG, '', []],
+            'wrong waiting' => [ReviewMatchesQuery::WRONG_WAITING, '', []],
+            'yours' => [ReviewMatchesQuery::YOURS, '', []],
+            'search' => [ReviewMatchesQuery::NEEDS_REVIEW, '', [], 'heat'],
+        ];
+        foreach ($views as $case => $view) {
+            [$name, $group, $extra] = $view;
+            $query = new ReviewMatchesQuery($name, providers: self::PROVIDERS, group: $group, search: $view[3] ?? '');
+            $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+                'review' => $extra + ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'yours' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'A View', 'kinds' => [], 'error' => ''],
+                'query' => $query,
+            ]);
+            $document = new \DOMDocument();
+            @$document->loadHTML('<?xml encoding="UTF-8"><body>' . $html . '</body>');
+            $lines = (new \DOMXPath($document))->query('//p[contains(@class, "pm-view-sub") or contains(@class, "empty-state__hint") or contains(@class, "pm-aside")]');
+            self::assertNotFalse($lines);
+            foreach ($lines as $line) {
+                $text = trim((string) preg_replace('/\s+/u', ' ', $line->textContent));
+                // A fact may be followed by one short instruction that leads to the setting it names.
+                $most = $line instanceof \DOMElement && $line->getElementsByTagName('a')->length > 0 ? 2 : 1;
+                self::assertLessThanOrEqual($most, preg_match_all('/[.?!](?=\s|$)/u', $text), $case . ': one fact in “' . $text . '”');
+                self::assertDoesNotMatchRegularExpression('/\b(?:its|by|the) name\b/u', $text, $case . ': a title is never a bare name in “' . $text . '”');
+            }
+        }
     }
 
     /** @param list<YourMatchRow> $rows */

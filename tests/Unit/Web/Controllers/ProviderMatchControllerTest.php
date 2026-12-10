@@ -831,7 +831,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertSame(200, $own->getStatusCode());
         self::assertSame(200, $other->getStatusCode(), 'A series that does not wait stays under Wrong Episodes.');
         self::assertSame('/metadata-matches/servers?view=wrong-waiting&group=another&title=7', $partial->getHeaders()['HX-Push-Url'] ?? '');
-        self::assertStringContainsString('in a series that waits under <a class="reference-link" href="/metadata-matches/episodes">Episode Matching</a>', $partial->getBody());
+        self::assertStringContainsString('so start with the series under <a class="reference-link" href="/metadata-matches/episodes">Episode Matching</a>', $partial->getBody());
         self::assertSame('/metadata-matches/servers?view=wrong-waiting', $whole->getHeaders()['HX-Push-Url'] ?? '', 'A view of every series is the view the address names.');
     }
 

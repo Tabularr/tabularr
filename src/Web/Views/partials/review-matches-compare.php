@@ -123,7 +123,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
             <a class="segmented-control__item<?= $choice === $side ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($query->url(['has' => $choice])) ?>"<?= $choice === $side ? ' aria-current="page"' : '' ?>><?= ViewEscape::escape($choice->label()) ?></a>
         <?php endforeach; ?>
     </nav>
-    <p class="pm-aside">This is for users who add data to TMDB or TVDB. Nothing here holds up your library.</p>
+    <p class="pm-aside">This is for people who add data to TMDB or TVDB, so nothing here holds up your library.</p>
 </div>
 <?php if (!($review['available'] ?? true)): ?>
     <?php $compareNote = MatchesNote::CompareNeedsBoth; ?>
@@ -182,13 +182,13 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
 <?php if ($review['error'] !== ''): ?>
     <?= InlineStatus::error($review['error']) ?>
 <?php elseif ($total === 0 && $searchText !== ''): ?>
-    <?= EmptyState::html('Nothing in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name, and in its IDs on TMDB and TVDB. Clear the search field to list everything in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('Nothing in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, folder name, and ID on TMDB and TVDB.', icon: Icon::Search) ?>
 <?php elseif ($total === 0): ?>
     <?= EmptyState::html(match ($view) {
         ReviewMatchesQuery::COMPARE_RECORDS => 'Every ' . $lacks . ' record names the ' . $has . ' record Tabularr matched.',
         ReviewMatchesQuery::COMPARE_SEASONS => 'Every series is split in seasons the same way on both sites.',
         default => 'No title that ' . $has . ' has is missing from ' . $lacks . '.',
-    }, 'Tabularr compares what each scan keeps of both sites, so this view follows the next scan.', icon: Icon::CompareProviders) ?>
+    }, 'The next scan brings this view up to date.', icon: Icon::CompareProviders) ?>
 <?php elseif ($view === ReviewMatchesQuery::COMPARE_TITLES): ?>
     <?php $addLabel = 'Add to ' . $lacks; ?>
     <div class="pm-list">
@@ -335,39 +335,52 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === '' && $total > 0): ?>
-    <p class="pm-aside"><?= Icon::StatusInfo->html() ?> <?php
+    <?php
+    // Each note says one fact. The order the rows come in is how the view works, so it is the
+    // tooltip of the view's first note, where a person who wonders about it finds it.
+    /** @var list<array{string, string}> $notes Each note's HTML and its tooltip. */
+    $notes = [];
     if ($view === ReviewMatchesQuery::COMPARE_TITLES) {
-        echo 'A search that found nothing is a strong hint, not proof, that ' . ViewEscape::escape($lacks) . ' lacks a title.';
+        $notes[] = [
+            ViewEscape::escape('A search that found nothing is a strong hint, not proof, that ' . $lacks . ' lacks a title.'),
+            $side === CompareSide::Tmdb && ($review['ranked'] ?? false) === true ? 'The best known titles come first, by the number of votes on TMDB.' : '',
+        ];
         if ($review['undecided'] > 0) {
-            echo ' ' . ViewEscape::escape(CountFormatter::withNoun($review['undecided'], 'more title has candidates on ' . $lacks . ', and it waits under', 'more titles have candidates on ' . $lacks . ', and they wait under'))
-                . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NEEDS_REVIEW)) . '">' . ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW)) . '</a>.';
-        }
-        if ($side === CompareSide::Tmdb && ($review['ranked'] ?? false) === true) {
-            echo ' The best known titles come first, by the number of votes on TMDB.';
+            $notes[] = [
+                ViewEscape::escape(CountFormatter::withNoun($review['undecided'], 'more title has candidates on ' . $lacks . ', and it waits under', 'more titles have candidates on ' . $lacks . ', and they wait under'))
+                    . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NEEDS_REVIEW)) . '">' . ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW)) . '</a>.',
+                '',
+            ];
         }
     } elseif ($view === ReviewMatchesQuery::COMPARE_RECORDS) {
-        echo $side === CompareSide::Tvdb
-            ? 'Only series are listed, because the TMDB record of a movie has no place for a TVDB ID.'
-            : 'The IDs a TVDB record names are read when Tabularr fetches the record, so a change on TVDB shows here after the next fetch.';
-        if (array_filter($review['records'], static fn(CompareRecordRow $record): bool => $record->editUrl === '') !== []) {
-            echo ' Where Tabularr does not know the address of a record\'s edit page on ' . ViewEscape::escape($lacks) . ' yet, Open on ' . ViewEscape::escape($lacks) . ' opens the record\'s page, where ' . ViewEscape::escape($lacks) . ' has its own Edit.';
-        }
         // A part of the view holds one kind of record, so there only the second order still sorts it.
-        echo ' ' . ViewEscape::escape($query->group === ''
-            ? 'The records that name another ' . $has . ' record come first, then the records that name none, and in each of the two parts the records that the title\'s ' . $has . ' record names in return come first, with titles that tie listed by name.'
-            : 'The records that the title\'s ' . $has . ' record names in return come first, with titles that tie listed by name.');
-    } else {
-        echo $side === CompareSide::Tvdb
-            ? 'Tabularr keeps the other TMDB orders only of a series whose files fit no order, so an order it never read may already split a series as TVDB does.'
-            : 'Tabularr reads only the aired order of TVDB, so it cannot tell whether TVDB\'s DVD, absolute, or alternate order splits these series as TMDB does.';
-        echo ' ' . ViewEscape::escape('The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by name.');
-        // The view lists a series by the TMDB order Tabularr uses, so a series whose order that
-        // fits best agrees with TheTVDB counts no season and needs a word on why it is listed.
-        if (array_filter($review['seasons'], static fn(CompareSeasonsRow $series): bool => $series->differingSeasons() === 0) !== []) {
-            echo ' ' . ViewEscape::escape('A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in Closest TMDB Order, comes last, and the badge above its table names that order.');
+        $notes[] = [
+            ViewEscape::escape($side === CompareSide::Tvdb
+                ? 'Only series are listed, because the TMDB record of a movie has no place for a TVDB ID.'
+                : 'A change on TVDB shows here once Tabularr fetches the record again.'),
+            $query->group === ''
+                ? 'The records that name another ' . $has . ' record come first, then the records that name none, and in each of the two parts the records that the title\'s ' . $has . ' record names in return come first, with titles that tie listed by title.'
+                : 'The records that the title\'s ' . $has . ' record names in return come first, with titles that tie listed by title.',
+        ];
+        if (array_filter($review['records'], static fn(CompareRecordRow $record): bool => $record->editUrl === '') !== []) {
+            $notes[] = [ViewEscape::escape('Open on ' . $lacks . ' opens a record\'s page where Tabularr does not know its edit page yet.'), 'The record\'s page on ' . $lacks . ' has its own Edit.'];
         }
+    } else {
+        // The view lists a series by the TMDB order Tabularr uses, so a series whose order that
+        // fits best agrees with TheTVDB counts no season, and the tooltip says why it is listed.
+        $lastToo = array_filter($review['seasons'], static fn(CompareSeasonsRow $series): bool => $series->differingSeasons() === 0) !== [];
+        $notes[] = [
+            ViewEscape::escape($side === CompareSide::Tvdb
+                ? 'Tabularr keeps TMDB\'s other orders only of a series whose files fit no order, so an order it never read may already split a series as TVDB does.'
+                : 'Tabularr reads only TVDB\'s aired order, so it cannot tell whether TVDB\'s DVD, absolute, or alternate order splits these series as TMDB does.'),
+            'The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by series title.'
+                . ($lastToo ? ' A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in Closest TMDB Order, comes last, and the badge above its table names that order.' : ''),
+        ];
     }
-    ?></p>
+    ?>
+    <?php foreach ($notes as [$noteHtml, $noteTip]): ?>
+        <p class="pm-aside"<?= $noteTip === '' ? '' : ' role="note" tabindex="0" data-tooltip="' . ViewEscape::escape($noteTip) . '"' ?>><?= Icon::StatusInfo->html() ?> <?= $noteHtml ?></p>
+    <?php endforeach; ?>
 <?php endif; ?>
 <?php
 $pagination = [
