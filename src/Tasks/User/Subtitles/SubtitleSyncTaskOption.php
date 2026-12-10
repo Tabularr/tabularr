@@ -49,7 +49,7 @@ final class SubtitleSyncTaskOption
     public const string DEFAULT_METHOD = self::METHOD_OFFSET;
 
     /** No audio track is chosen, so the film's original language chooses it. */
-    public const int DEFAULT_AUDIO_TRACK = 0;
+    public const string DEFAULT_AUDIO_TRACK = '0';
 
     public const string OFFSET = 'offset_ms';
 
