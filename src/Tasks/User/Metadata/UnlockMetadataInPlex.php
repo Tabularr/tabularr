@@ -12,6 +12,7 @@ use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\UnlockOptions;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
 use App\Tasks\Contracts\Schedulable;
@@ -28,6 +29,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
  *
  * Undo Lock runs it over one run's locks, whatever their field, and leaves every other lock.
  */
+#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',

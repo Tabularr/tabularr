@@ -6,10 +6,12 @@ namespace App\MediaServer\MetadataLocks;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaServer\MediaServerPause;
@@ -24,13 +26,27 @@ class LockServers
     /** @var array<string, LockServer> by connection */
     private array $open = [];
 
+    /** The servers this run could not read, made when the run first opens one. */
+    private ?ConnectionsNotRead $notRead = null;
+
     public function __construct(
         private readonly MediaServerMetadataLocksRegistry $services,
         private readonly ConnectionRegistry $connections,
         private readonly VersionedCache $cache,
         private readonly LockServerFactory $factory,
         private readonly MediaServerPause $pause,
+        private readonly ?ConnectionReach $reach = null,
     ) {}
+
+    /**
+     * The servers this run could not read: one that did not answer, which is asked nothing more in
+     * the run, and one the connection monitor holds unavailable, which is asked nothing. Null where
+     * no connection monitor is asked.
+     */
+    public function notRead(): ?ConnectionsNotRead
+    {
+        return $this->notRead ??= $this->reach?->notRead();
+    }
 
     /** @return list<string> the connection types that have field locks */
     public function types(): array
@@ -55,9 +71,22 @@ class LockServers
             /** @var Result<LockServer|null> */
             return Result::success('', LogLevel::Debug);
         }
+        // A server that did not answer earlier in the run, or that the connection monitor holds
+        // unavailable, is asked nothing, and the series says why in the words the run's message
+        // leads with.
+        $notRead = $this->notRead();
+        $name = $connection->name !== '' ? $connection->name : $connection->id;
+        if ($notRead !== null && ($notRead->has($name) || $this->reach?->heldUnavailable($connection, $notRead) === true)) {
+            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
         $id = $service->serverId($connection, $baseUrl);
         if ($id->isFailure()) {
-            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($id);
+            $failure = ConnectionFailure::of($id);
+            if ($failure !== null) {
+                $notRead?->failed($connection, $failure);
+            }
+
+            return ConnectionFailure::readFailure($connection, $id, LogCategory::forClass(self::class));
         }
         $this->open[$key] = $this->factory->create($service, $connection, $baseUrl, $connectionId, $id->getValue());
 

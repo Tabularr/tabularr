@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
@@ -258,8 +259,13 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
                 $sentences[] = CountFormatter::withNoun($count, $one, $many);
             }
         }
+        // The accounts left for one reason are named together, so each reason is said once.
+        $byReason = [];
         foreach ($report->unread() as $account) {
-            $sentences[] = sprintf('%s was not restored. %s', $account->name, $account->reason);
+            $byReason[$account->reason][] = $account->name;
+        }
+        foreach ($byReason as $reason => $names) {
+            $sentences[] = sprintf('%s %s not restored. %s', ListWords::joined($names), count($names) === 1 ? 'was' : 'were', $reason);
         }
 
         return implode(' ', $sentences);

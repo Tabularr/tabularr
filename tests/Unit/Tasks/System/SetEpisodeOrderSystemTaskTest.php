@@ -6,6 +6,8 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
@@ -22,6 +24,7 @@ use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
@@ -54,6 +57,44 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertSame(
             "The order of 1 series is set. 2 Broke Girls (2011): Plex's list of this order puts 2 files at another episode or leaves them out: S06E06 And the Rom-Commie and S06E07 And the Sophie Doll. Watch history: all as saved.",
             SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+    }
+
+    /**
+     * A server that did not answer is named first, by the connection's name, with why, and the run
+     * ends Completed with errors, as Look for New Orders does from the same dialog.
+     */
+    public function testAServerThatDidNotAnswerIsNamedWithWhy(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->orders->away = true;
+        $this->orders->awayAs = ConnectionFailure::Refused;
+
+        $result = $this->runWith(['series' => ['1=order:tvdbDvd']]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertSame('Plex did not answer, so no episode order was set there. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and the message says since when and why. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+
+        // A server that is asked would time out, which the message would say.
+        $this->orders->away = true;
+        $this->orders->awayAs = ConnectionFailure::TimedOut;
+
+        $result = $this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true]);
+
+        self::assertSame([], $this->orders->reads);
+        self::assertSame(
+            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so no episode order was checked there. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            $result->getMessage(),
         );
     }
 
@@ -227,7 +268,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
      */
     private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
     {
-        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher());
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
         return $task->execute($context, self::createStub(TaskProgressReporter::class));

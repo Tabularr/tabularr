@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\MetadataLocks;
 
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Utils\ResultHandler;
@@ -25,11 +26,12 @@ class MetadataLockRunFactory
         private readonly ResultHandler $resultHandler,
         private readonly SeriesWriters $writers,
         private readonly MediaServerPause $pause,
+        private readonly ?ConnectionReach $reach = null,
     ) {}
 
     public function create(): MetadataLockRun
     {
-        $servers = new LockServers($this->services, $this->connections, $this->cache, $this->serverFactory, $this->pause);
+        $servers = new LockServers($this->services, $this->connections, $this->cache, $this->serverFactory, $this->pause, $this->reach);
 
         return new MetadataLockRun(
             $servers,

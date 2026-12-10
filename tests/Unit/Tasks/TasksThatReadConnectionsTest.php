@@ -32,7 +32,6 @@ final class TasksThatReadConnectionsTest extends TestCase
      */
     private const array WAITING = [
         \App\Tasks\System\LibraryScanSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 1: the scan\'s closing line and its saved state',
-        \App\Tasks\System\SetEpisodeOrderSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 3: the failure kind through the episode order writers',
         \App\Tasks\System\FinishRestoresSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
         \App\Tasks\User\Manage\AskConnectionsToRescan::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
         \App\Tasks\User\Manage\CopyFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',

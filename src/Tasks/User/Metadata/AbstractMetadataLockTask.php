@@ -21,6 +21,7 @@ use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
@@ -42,7 +43,7 @@ use App\Tasks\Results\TaskResultRepository;
  * What the two lock tasks share: one row for each series or movie, which stands for its chosen files,
  * and the reasons.
  */
-abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface, LeadsWithConnectionsNotReadInterface
 {
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
@@ -118,6 +119,16 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /** The durable note a file's history keeps of it. */
     abstract protected function fact(string $fields): MetadataChangeFact;
+
+    /**
+     * The sentence that names the media servers the run could not read, a server that did not answer
+     * or one the connection monitor holds unavailable, which the run asked nothing more, or ''.
+     */
+    #[\Override]
+    public function connectionsNotReadLead(): string
+    {
+        return $this->run?->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were') ?? '';
+    }
 
     #[\Override]
     public function getDefaultBatchMode(): string

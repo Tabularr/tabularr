@@ -16,6 +16,7 @@ use App\MediaServer\MetadataLocks\LockOptions;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
 use App\Tasks\Contracts\Schedulable;
@@ -34,6 +35,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
  * run stopped by Run for Real never reached is locked as the server shows it when the real run reaches
  * it, as a run with no dry run locks it.
  */
+#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',

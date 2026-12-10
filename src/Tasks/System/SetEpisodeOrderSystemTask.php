@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
@@ -27,6 +30,7 @@ use App\MediaServer\MediaServerPause;
 use App\Realtime\Mercure\Events\ProviderMatchesChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -40,7 +44,11 @@ use Override;
  * before and put back after.
  *
  * What it logs is titles, orders, counts, and account names. Who watched what is in the save alone.
+ *
+ * A server the connection monitor holds unavailable is asked nothing, and one that does not answer
+ * is named first in the message, with why, and the run ends Completed with errors.
  */
+#[ReadsConnections]
 final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
 {
     /** The one connection, by row id. */
@@ -63,6 +71,10 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
 
     public const string OPTION_DRY_RUN = 'dry_run';
 
+    /** What a run did about a server it could not read, for a real run and for a dry run. */
+    private const string NOT_READ = 'no episode order was set there';
+    private const string NOT_READ_DRY_RUN = 'no episode order was checked there';
+
     public function __construct(
         private OrderServerFactory $servers,
         private ConnectionRegistry $connections,
@@ -73,6 +85,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         private ResultHandler $resultHandler,
         private MediaServerPause $pause,
         private MercurePublisher $publisher,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -96,6 +109,10 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             return $asked;
         }
         [$connection, $request] = $asked->getValue();
+        $notRead = $this->reach->notRead();
+        if ($this->reach->heldUnavailable($connection, $notRead)) {
+            return self::notRead($notRead, $request->dryRun);
+        }
         $withdrawn = '';
         $ran = $this->runner->run(
             $connection,
@@ -108,6 +125,13 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             },
         )->log($this->resultHandler, __METHOD__);
         if ($ran->isFailure()) {
+            $failure = ConnectionFailure::of($ran);
+            if ($failure !== null) {
+                $notRead->failed($connection, $failure);
+
+                return self::notRead($notRead, $request->dryRun);
+            }
+
             return Result::runtimeFailure(ReaderMessage::of($ran))->withCategory(LogCategory::forClass(self::class));
         }
         $report = $ran->getValue();
@@ -125,6 +149,20 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
 
         return Result::successWithObject(new SystemTaskOutcome($message, $report->set !== [] || !$request->dryRun, $withdrawn !== '' || $report->hasWarnings()), $message)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The outcome of a run whose server could not be read: the sentence that names it, says why, and
+     * says no order was set, Completed with errors.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private static function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
+    {
+        $what = $dryRun ? self::NOT_READ_DRY_RUN : self::NOT_READ;
+        $message = $notRead->sentences($what, $what);
+
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Why the run may not go on: its connection was changed or turned off, or its permission is gone. Read from the settings as they are now. */

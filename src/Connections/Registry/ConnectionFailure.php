@@ -164,6 +164,42 @@ enum ConnectionFailure: string
     }
 
     /**
+     * The sentence for a failed request to one connection without its address, for a line that
+     * stands beside the sentence that gives it, such as a row of a task's run that names the
+     * connection: "Lab Jellyfin did not answer." when nothing answered, and what the answer was
+     * when something did, such as "Lab Plex refused the token."
+     */
+    public function brief(string $label, string $credential = 'API key'): string
+    {
+        return match ($this) {
+            self::CredentialRefused => sprintf('%s refused the %s.', $label, $credential),
+            self::ServiceError => sprintf('%s answered with an error of its own.', $label),
+            self::Unreadable => sprintf('%s sent an answer Tabularr could not read.', $label),
+            self::Silent => sprintf('%s did not answer in time.', $label),
+            default => sprintf('%s did not answer.', $label),
+        };
+    }
+
+    /**
+     * The failure of a read of a connection in words a run's message and a row of the run may hold,
+     * which name the connection as the person named it and say what happened, such as "Lab Plex did
+     * not answer." The failed read is its cause, so the log folds the request's own line, with the
+     * address and the transfer's words, into the same row, and {@see of()} still finds the kind.
+     * A read whose failure carries no kind reads as one that did not answer.
+     *
+     * @template T
+     * @param Result<T> $result
+     * @return Result<never>
+     */
+    public static function readFailure(Connection $connection, Result $result, string $category): Result
+    {
+        $name = $connection->name !== '' ? $connection->name : $connection->id;
+        $message = self::of($result)?->brief($name, self::credentialOf($connection->type)) ?? $name . ' did not answer.';
+
+        return Result::dependencyFailure($message, LogLevel::Warning)->withCategory($category)->withCause($result);
+    }
+
+    /**
      * The one line a client logs for a request to a connection that failed: the sentence a
      * person reads, then the method, the address the request went to, and the transfer
      * library's or the service's own words, such as "Radarr did not answer at 127.0.0.1:7878;

@@ -14,6 +14,7 @@ use App\Core\Utils\PerfTrace;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -253,6 +254,9 @@ class BatchProcessor
             }
             if ($this->processorInterface instanceof ClosingNoteInterface) {
                 $this->processState->setClosingNote($this->processorInterface->closingNote());
+            }
+            if ($this->processorInterface instanceof LeadsWithConnectionsNotReadInterface) {
+                $this->processState->setClosingLead($this->processorInterface->connectionsNotReadLead());
             }
 
             $perfMark = PerfTrace::mark();

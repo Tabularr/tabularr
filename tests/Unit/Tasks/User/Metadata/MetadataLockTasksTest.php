@@ -46,6 +46,8 @@ final class MetadataLockTasksTest extends TestCase
 
     private string $ended = '';
 
+    private ?\App\Connections\Registry\ConnectionsNotRead $notRead = null;
+
     /** @var list<list<string>> the files of each series the run was given */
     private array $paths = [];
 
@@ -263,6 +265,24 @@ final class MetadataLockTasksTest extends TestCase
         self::assertSame(['The series or movie could not be finished', 'Plex did not answer.'], [$failed->getMessage(), $failed->getCause()?->getMessage()]);
     }
 
+    /**
+     * A run that could not read a server leads its closing line with the sentence that names it and
+     * says why, and so ends Completed with errors, and a run that read every server leads with nothing.
+     */
+    public function testTheServersTheRunCouldNotReadLeadTheClosingLine(): void
+    {
+        $task = $this->task();
+        self::assertSame('', $task->connectionsNotReadLead());
+        $this->notRead = new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter(\App\Core\Utils\DateFormatter::FORMAT_ISO, 'UTC'));
+        $this->notRead->failed(new \App\Connections\Registry\Connection('plex-1', 'Lab Plex', 'plex', true, '192.168.1.200', 32400, false, '', 'k', ''), \App\Connections\Registry\ConnectionFailure::Refused);
+        $this->result = LockResult::failed(Result::dependencyFailure('Lab Plex did not answer.'));
+
+        $task = $this->task();
+        $task->processItem(new TaskRunFile('/tv/A/1.mkv'));
+
+        self::assertSame('Lab Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 192.168.1.200:32400.', $task->connectionsNotReadLead());
+    }
+
     public function testEverySeriesAfterTheRunEndedIsLeftWithTheReason(): void
     {
         $this->ended = 'Allow Locking Metadata is off.';
@@ -343,6 +363,7 @@ final class MetadataLockTasksTest extends TestCase
         $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('#^(/tv/[^/]+)/#', $path, $found) === 1 ? $found[1] : '');
         $run = self::createStub(MetadataLockRun::class);
         $run->method('ended')->willReturnCallback(fn(): string => $this->ended);
+        $run->method('notRead')->willReturnCallback(fn(): ?\App\Connections\Registry\ConnectionsNotRead => $this->notRead);
         $run->method('lock')->willReturnCallback(function (string $titlePath, array $paths, LockOptions $asked, ?array $preview): LockResult {
             $this->paths[] = Cast::toNonEmptyStringList($paths);
             $this->asked = $asked;
