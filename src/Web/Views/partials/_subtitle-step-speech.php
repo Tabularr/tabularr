@@ -103,9 +103,10 @@ $lane = static function (array $spans, int $length, string $class): string {
             <?php elseif (!$ready): ?>
                 <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php else: ?>
+                <div class="sm-speech-summary">
                 <?php if ($panel['refusal'] !== ''): ?>
                     <div class="sm-speech-refusal" role="status">
-                        <?= Callout::html(ViewEscape::escape('Not synced, because ' . lcfirst(rtrim($panel['refusal'], '.')) . '.'), CalloutTone::Danger, small: true, extra: 'sm-note', tag: 'p', bodyTag: '') ?>
+                        <?= Callout::html(ViewEscape::escape('Not synced, because ' . lcfirst(rtrim($panel['refusal'], '.')) . '.'), CalloutTone::Danger, small: true, tag: 'p', bodyTag: '') ?>
                         <div class="sm-speech-actions">
                             <button type="button" class="btn btn--sm" data-action="subtitles.open-step" data-step="<?= ViewEscape::escape(SubtitleAction::Sync->value) ?>" data-tooltip="Move the cues by hand"><?= Icon::SubtitleBasicSync->html() ?> Basic Sync</button>
                             <button type="button" class="btn btn--sm" data-action="subtitles.speech-ask-bazarr" hidden data-tooltip="Ask Bazarr to sync this subtitle with the sound of its video"><?= Icon::SubtitleAskSync->html() ?> Ask Bazarr to Sync</button>
@@ -115,10 +116,10 @@ $lane = static function (array $spans, int $length, string $class): string {
                         </div>
                     </div>
                 <?php elseif ($panel['found'] !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($panel['found']), $panel['kind'] === 'in_sync' ? CalloutTone::Success : CalloutTone::Info, small: true, attributes: ['role' => 'status'], extra: 'sm-note', tag: 'p', bodyTag: '') ?>
+                    <?= Callout::html(ViewEscape::escape($panel['found']), $panel['kind'] === 'in_sync' ? CalloutTone::Success : CalloutTone::Info, small: true, attributes: ['role' => 'status'], extra: 'sm-speech-found', tag: 'p', bodyTag: '') ?>
                 <?php endif; ?>
                 <?php if ($panel['coversOnlyPart'] !== ''): ?>
-                    <?= Callout::html(ViewEscape::escape($panel['coversOnlyPart']), CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p', bodyTag: '') ?>
+                    <?= Callout::html(ViewEscape::escape($panel['coversOnlyPart']), CalloutTone::Warning, small: true, tag: 'p', bodyTag: '') ?>
                 <?php endif; ?>
                 <?php if ($panel['takenOut'] !== ''): ?>
                     <p class="sm-speech-taken-out"><?= Icon::SubtitleCueDropped->html() ?> <span><?= ViewEscape::escape($panel['takenOut']) ?></span></p>
@@ -179,6 +180,7 @@ $lane = static function (array $spans, int $length, string $class): string {
                         </tbody>
                     </table>
                 <?php endif; ?>
+                </div>
                 <?php if ($panel['rows'] === []): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php else: ?>

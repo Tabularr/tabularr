@@ -99,12 +99,25 @@
     color: var(--text-muted);
 }
 
-/* Sync to Speech: a refusal's sentence with what a person can do instead, beside each other. */
+/* Sync to Speech: what the check found, its figures, the strip, and the parts, above the cues,
+   inset from the panel's edges so nothing touches them. */
+.sm-speech-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-8);
+}
+
+/* What the check found stands a little apart from the figures under it. */
+.sm-speech-found {
+    margin-bottom: var(--space-4);
+}
+
+/* A refusal's sentence with what a person can do instead, beside each other. */
 .sm-speech-refusal {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-bottom: var(--space-4);
 }
 
 .sm-speech-actions {
@@ -117,7 +130,7 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    margin: 0 0 var(--space-3);
+    margin: 0;
     color: var(--danger-text);
     font-size: var(--text-xs);
 }
@@ -127,7 +140,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-6);
-    margin: 0 0 var(--space-4);
+    margin: 0;
     font-size: var(--text-xs);
 }
 
@@ -146,7 +159,7 @@
 .sm-speech-strip {
     display: grid;
     gap: var(--space-2);
-    margin: 0 0 var(--space-4);
+    margin: 0;
 }
 
 .sm-speech-lane {
@@ -184,10 +197,6 @@
 
 .sm-speech-join {
     fill: var(--danger-text);
-}
-
-.sm-speech-parts {
-    margin-bottom: var(--space-4);
 }
 
 .sm-speech-track {
