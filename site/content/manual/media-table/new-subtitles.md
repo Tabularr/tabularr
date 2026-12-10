@@ -211,11 +211,11 @@ Tabularr keeps each answer until the video changes, until the subtitle file it w
 
 ## Checking against the speech
 
-When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as *Speech 2.7 s late*. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as Speech 2.7 s late. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
 
 | Alert | What the check found |
 |---|---|
-| Speech 2.7 s late | The lines start 2.7 seconds after the speech. *Speech 2.7 s early* is the same the other way |
+| Speech 2.7 s late | The lines start 2.7 seconds after the speech. Speech 2.7 s early is the same the other way |
 | Speed 25 to 23.976 | The subtitle was timed for a copy of the video at another frame rate |
 | Speech drifts 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
 | Speech in 3 parts | The video was cut differently, so the lines need 3 different shifts, as after an ad break |

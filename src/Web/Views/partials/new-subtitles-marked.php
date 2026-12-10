@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Web\Presenters\InlineStatus;
-use App\Web\Presenters\ViewEscape;
 use App\Web\Presenters\NewSubtitlePageRow;
+use App\Web\Presenters\ViewEscape;
 
 /**
  * The answer to Mark as Checked and Still Fits the Video, and to Delete and Blacklist and Ask Bazarr to

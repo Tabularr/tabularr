@@ -111,7 +111,7 @@ A cue that the change would move to before the video starts is removed, and its 
 
 The step shows:
 
-- what *Sync* writes, such as "Moves every line 2.7 seconds later.", or why it did not sync, which is the alert's sentence on {page:NewSubtitles}, such as *Speech 2.7 s late*
+- what *Sync* writes, such as "Moves every line 2.7 seconds later.", or why it did not sync, which is the alert's sentence on {page:NewSubtitles}, such as Speech 2.7 s late
 - the facts of the check, among them *Best Place for the Lines*, which says how much better the lines fit the speech where the sync puts them than at the next best place, such as "3.8 times as good as the next best place, and Tabularr needs 1.4 times"
 - a strip with three lanes over the length of the video: when people speak, the lines now, and the lines after the sync
 - the parts, when a cut or an ad break moved part of the lines, each with a *Check* button that plays the video from 5 seconds before the part's first line
