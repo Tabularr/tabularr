@@ -1632,6 +1632,16 @@ class WebKernel
     }
 
     /**
+     * Whether the worker ends its request loop after the request it just answered, which the idle
+     * release asks so the worker's memory goes back to the operating system. FrankenPHP then starts
+     * the worker's script again.
+     */
+    public function workerRestartAsked(): bool
+    {
+        return $this->booted && $this->resolve($this->bootstrap->getContainer(), \App\Core\Diagnostics\WorkerActivity::class)->restartAsked();
+    }
+
+    /**
      * Lands the events a worker still holds when its request loop ends, waiting the whole busy
      * timeout for runtime.db, because a flush between requests leaves its events in the buffer
      * while another process holds runtime.db and nothing flushes after this one.
