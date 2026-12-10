@@ -7,6 +7,7 @@ namespace App\Connections\Plex\WatchHistory;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -67,7 +68,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     {
         $id = $this->plex->getIdentity($baseUrl, $connection->apiKey);
 
-        return $id->isFailure() ? self::translate($id) : $id;
+        return $id->isFailure() ? self::translate($connection, $id) : $id;
     }
 
     #[Override]
@@ -75,7 +76,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     {
         $time = $this->plex->getServerTime($baseUrl, $connection->apiKey);
 
-        return $time->isFailure() ? self::translate($time) : $time;
+        return $time->isFailure() ? self::translate($connection, $time) : $time;
     }
 
     #[Override]
@@ -83,7 +84,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     {
         $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
         if ($identity->isFailure()) {
-            return self::translate($identity);
+            return self::translate($connection, $identity);
         }
         $machine = $identity->getValue();
         $home = $this->accounts->homeUsers($connection->apiKey, $machine);
@@ -149,7 +150,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     {
         $sections = $this->plex->getSections($baseUrl, $account->access());
         if ($sections->isFailure()) {
-            return self::translate($sections);
+            return self::translate($connection, $sections);
         }
         $libraries = [];
         foreach ($sections->getValue() as $section) {
@@ -169,6 +170,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         $seen = [];
         foreach (self::MARKED as $field) {
             $read = self::pages(
+                $connection,
                 fn(int $start): Result => $this->plex->getMarkedItems($baseUrl, $account->access(), $library->id, $library->itemType, $field, $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE),
                 static function (WatchItem $item) use (&$seen, $each): void {
                     if (!isset($seen[$item->remoteId]) && !$item->state->isEmpty()) {
@@ -190,7 +192,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     {
         $page = $this->plex->getAllLeaves($baseUrl, $account->access(), Cast::toInt($seriesId), 0, 1, classifyNotFound: true);
 
-        return $page->isFailure() && !$page->isFileNotFoundFailure() ? self::translate($page) : Result::successWithBool($page->isSuccess(), '', LogLevel::Debug);
+        return $page->isFailure() && !$page->isFileNotFoundFailure() ? self::translate($connection, $page) : Result::successWithBool($page->isSuccess(), '', LogLevel::Debug);
     }
 
     /** Plex answers 404 for a series the account cannot see, as for one that is gone. Neither has anything to read. */
@@ -200,6 +202,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         $items = [];
         foreach ($seriesIds as $seriesId) {
             $read = self::pages(
+                $connection,
                 fn(int $start): Result => self::orNothing($this->plex->getAllLeaves($baseUrl, $account->access(), Cast::toInt($seriesId), $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE, classifyNotFound: true)),
                 static function (WatchItem $item) use (&$items): void {
                     $items[] = $item;
@@ -239,11 +242,12 @@ final class PlexWatchHistory implements MediaServerWatchHistory
             $account = $accounts[$index];
             $first = self::orNothing($firsts[$key]);
             if ($first->isFailure()) {
-                $failed[$index] = self::translate($first);
+                $failed[$index] = self::translate($connection, $first);
                 continue;
             }
             $items = [];
             $read = self::pages(
+                $connection,
                 fn(int $start): Result => $start === 0 ? $first : self::orNothing($this->plex->getAllLeaves($baseUrl, $account->access(), Cast::toInt($seriesId), $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE, classifyNotFound: true)),
                 static function (WatchItem $item) use (&$items): void {
                     $items[] = $item;
@@ -279,7 +283,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         foreach (array_chunk($keys, SettingsRegistry::PLEX_METADATA_BATCH_SIZE) as $chunk) {
             $batch = $this->plex->getMetadataBatch($baseUrl, $account->access(), $chunk);
             if ($batch->isFailure()) {
-                return self::translate($batch);
+                return self::translate($connection, $batch);
             }
             foreach ($batch->getValue() as $metadata) {
                 $item = self::item($metadata);
@@ -302,7 +306,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         $found = $this->plex->getSectionsOfGuid($baseUrl, $account->access(), $item->stateKey);
 
         return $found->isFailure()
-            ? self::translate($found)
+            ? self::translate($connection, $found)
             : Result::successWithBool($found->getValue() !== [] && array_diff($found->getValue(), $libraryIds) === [], '', LogLevel::Debug);
     }
 
@@ -331,7 +335,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         foreach ($requests as [$path, $query]) {
             $sent = $this->plex->putWatchState($baseUrl, $account->access(), $path, $now->remoteId, $query);
             if ($sent->isFailure()) {
-                return self::translate($sent);
+                return self::translate($connection, $sent);
             }
         }
 
@@ -343,27 +347,27 @@ final class PlexWatchHistory implements MediaServerWatchHistory
      * @param callable(WatchItem): void $each
      * @return Result<null>
      */
-    private static function pages(callable $page, callable $each): Result
+    private static function pages(Connection $connection, callable $page, callable $each): Result
     {
         $start = 0;
         $total = null;
         do {
             $read = $page($start);
             if ($read->isFailure()) {
-                return self::translate($read);
+                return self::translate($connection, $read);
             }
             $answer = $read->getValue();
             // A list with no total cannot be told from one cut short, and a save without its end
             // would have an exact restore clear what the save left out.
             if ($answer['total'] === null) {
-                return Result::dependencyFailure("Plex sent no item count for a list, so it is read again by the next save.", LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(sprintf('%s sent no item count for a list, so it is read again by the next save.', self::nameOf($connection)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
             // Paging is by offset, so an item that leaves or joins the list between two pages
             // moves the others, and one of them is never listed. A save without it would have
             // an exact restore clear it.
             $total ??= $answer['total'];
             if ($answer['total'] !== $total) {
-                return Result::dependencyFailure("Plex's list changed while it was read, so it is read again by the next save.", LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(sprintf('The list %s sent changed while it was read, so it is read again by the next save.', self::nameOf($connection)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
             foreach ($answer['items'] as $metadata) {
                 $item = self::item($metadata, $answer['section'] ?? '');
@@ -373,7 +377,7 @@ final class PlexWatchHistory implements MediaServerWatchHistory
             }
             $start += count($answer['items']);
             if ($answer['items'] === [] && $start < $answer['total']) {
-                return Result::dependencyFailure('Plex stopped in the middle of a list.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(sprintf('%s stopped in the middle of a list.', self::nameOf($connection)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
         } while ($start < $answer['total']);
 
@@ -419,12 +423,20 @@ final class PlexWatchHistory implements MediaServerWatchHistory
     }
 
     /**
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
+     *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
-    private static function translate(Result $result): Result
+    private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
+    }
+
+    /** The name the person gave the connection, which every sentence of the reader names it by. */
+    private static function nameOf(Connection $connection): string
+    {
+        return $connection->name !== '' ? $connection->name : $connection->id;
     }
 }

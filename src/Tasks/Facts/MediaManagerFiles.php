@@ -16,6 +16,11 @@ use App\MediaManager\MediaManagerPathRouter;
  *
  * Each read asks the media manager live. The answers are strings, lists and arrays, so no
  * connection, port or model reaches a script task.
+ *
+ * Inside a task's run, a media manager that did not answer, or that the connection monitor holds
+ * unavailable, is asked nothing more, and the run's ConnectionsNotRead names it once in the run's
+ * message, so a task that reads through this class marks itself `#[ReadsConnections]` with this
+ * class in `through` and needs nothing of its own.
  */
 #[ScriptTaskApi("What Sonarr or Radarr records about a title's files.")]
 final readonly class MediaManagerFiles

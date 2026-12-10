@@ -812,6 +812,44 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertStringContainsString('did not answer', $run->ended());
     }
 
+    /**
+     * A server that did not answer is asked once in a run, each series after that is refused
+     * without a request, and the run names the connection and why, so the task can lead its
+     * message with it.
+     */
+    public function testAServerThatDidNotAnswerIsAskedOnceAndNamedWithWhy(): void
+    {
+        $this->plex->silent = true;
+        $this->plex->silentAs = \App\Connections\Registry\ConnectionFailure::Refused;
+        $run = $this->newRun();
+
+        $first = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
+        $second = $run->lock('/tv/Some Show', $this->paths(['S01E02']), $this->options(), null);
+
+        self::assertSame(1, $this->plex->identified);
+        self::assertSame('Plex did not answer.', $first->failure?->getMessage());
+        self::assertSame('Plex did not answer.', $second->failure?->getMessage());
+        self::assertSame(
+            'Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 127.0.0.1:32400.',
+            $run->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were'),
+        );
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and each series says since when. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->outages = ['plex-1' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 09:00:00', '')];
+        $run = $this->newRun();
+
+        $locked = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
+
+        self::assertSame(0, $this->plex->identified);
+        self::assertSame(LockResultKind::Failed, $locked->kind);
+        self::assertSame('Plex has been unavailable since 2026-12-10 09:00:00.', $locked->failure?->getMessage());
+        self::assertSame(\App\Core\Models\LogLevel::Debug, $locked->failure->getLogLevel(), 'The run\'s message names the held server once, so a series writes no row of its own.');
+        self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
+    }
+
     public function testTheLocksOfATitleAreCountedForEachServer(): void
     {
         $this->lock(['S01E01', 'S02E01'], parents: true);
@@ -905,6 +943,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
             new ResultHandler($this->logger),
             $this->writers(),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
+            $this->reach(),
         )->create();
     }
 

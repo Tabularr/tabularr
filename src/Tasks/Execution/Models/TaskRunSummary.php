@@ -86,7 +86,21 @@ final readonly class TaskRunSummary implements TaskOutcome
         public int $blockedSkipped = 0,
         /** The checked files the task monitor lists under Blocked rather than Unchanged. */
         public int $blockedChecked = 0,
+        /**
+         * The sentence that names the connections the run could not read, which leads every closing
+         * line, so the part of it the Tasks row shows before it is cut names them.
+         */
+        public string $closingLead = '',
     ) {}
+
+    /**
+     * The same run, led by the sentence that names the connections it could not read, after any
+     * lead it has already.
+     */
+    public function withClosingLead(string $lead): self
+    {
+        return $lead === '' ? $this : clone($this, ['closingLead' => trim($this->closingLead . ' ' . $lead)]);
+    }
 
     /** The same counts under a sentence the task worked out for itself. */
     public function withClosingSentence(string $sentence): self
@@ -163,6 +177,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             deferredRetried: $state->deferredRetried(),
             blockedSkipped: $state->getTotalBlockedSkipped(),
             blockedChecked: $state->getTotalBlockedChecked(),
+            closingLead: $state->getClosingLead(),
         );
     }
 
@@ -243,6 +258,7 @@ final readonly class TaskRunSummary implements TaskOutcome
     public function notable(): bool
     {
         return $this->runTimeLimitReachedSeconds > 0
+            || $this->closingLead !== ''
             || $this->changed > 0
             || $this->failed > 0
             || $this->wouldChange > 0
@@ -264,14 +280,15 @@ final readonly class TaskRunSummary implements TaskOutcome
 
     /**
      * Terminal lifecycle for a run that reached normal finalization:
-     * `CompletedWithErrors` when any item failed, else `Completed`.
+     * `CompletedWithErrors` when any item failed or a connection the run reads could not be read,
+     * else `Completed`.
      */
     public function terminalLifecycle(): JobLifecycle
     {
         if ($this->runTimeLimitReachedSeconds > 0) {
             return JobLifecycle::Failed;
         }
-        return $this->failed > 0 ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
+        return $this->failed > 0 || $this->closingLead !== '' ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
     }
 
     /** The terminal lifecycle's persisted string value. */
@@ -288,6 +305,26 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     #[Override]
     public function terminalMessage(): string
+    {
+        return $this->led($this->countsMessage());
+    }
+
+    /**
+     * The sentence after {@see $closingLead}, or the whole line of a run that could read every
+     * connection. A sentence that leads with it already, as the one {@see failingUnseenFiles()}
+     * builds from this one, is given back as it is.
+     */
+    public function led(string $sentence): string
+    {
+        if ($this->closingLead === '' || str_starts_with($sentence, $this->closingLead)) {
+            return $sentence;
+        }
+
+        return $this->closingLead . ' ' . $sentence;
+    }
+
+    /** {@see terminalMessage()} without the sentence that names the connections the run could not read. */
+    public function countsMessage(): string
     {
         if ($this->runTimeLimitReachedSeconds > 0) {
             return 'Stopped after ' . \App\Core\Utils\DurationWords::format($this->runTimeLimitReachedSeconds)

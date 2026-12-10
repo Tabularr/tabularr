@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Connections\Servarr\Models\ServarrQualityProfile;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
@@ -40,11 +41,11 @@ final class FormatScoreBatchPreparationTest extends TestCase
     }
 
     /** Builds either score task over the same isolated collaborators. */
-    private function task(bool $upgrade, TitlePathResolver $paths, ServarrProcessor $servarr): FindUpgradableFormatScore|ShowCustomFormatScore
+    private function task(bool $upgrade, TitlePathResolver $paths, ServarrProcessor $servarr, ?ResultHandler $results = null): FindUpgradableFormatScore|ShowCustomFormatScore
     {
         $arguments = [
             self::createStub(Config::class), self::createStub(LoggerInterface::class),
-            self::createStub(ResultHandler::class), self::libraryLookups($paths),
+            $results ?? self::createStub(ResultHandler::class), self::libraryLookups($paths),
             new MediaManagerFiles(
                 MediaManagerPorts::router(self::createStub(LoggerInterface::class)),
                 new MediaManagerFileReaders(MediaManagerPorts::keyed(MediaManagerPorts::servarrRecords($servarr))),
@@ -120,9 +121,60 @@ final class FormatScoreBatchPreparationTest extends TestCase
         foreach ($files as $file) {
             $outcome = $batch->getOutcome($file);
             self::assertSame(ItemResolution::Failed, $outcome?->resolution);
-            self::assertSame('The media manager returned no custom format scores for this title', $outcome->report?->summary);
+            self::assertSame('The custom format scores of this title could not be read', $outcome->report?->summary);
             self::assertStringContainsString('Main did not answer series 47.', $outcome->report->details[0]->text ?? '', 'the report carries the answer that failed');
         }
+    }
+
+    /** A media manager that listed the title's files but gave no scores is named in the cause. */
+    #[DataProvider('scoreTasks')]
+    public function testAnAnswerWithoutScoresNamesTheConnection(bool $upgrade): void
+    {
+        $paths = self::createStub(TitlePathResolver::class);
+        $paths->method('getTitlePath')->willReturn('/library/Alpha');
+        $servarr = self::createStub(ServarrProcessor::class);
+        $servarr->method('getEpisodeFilesCustomFormatScores')->willReturn(null);
+        $servarr->method('getKnownFilePathsByTitlePath')->willReturn(Result::successWithArray(['a.mkv']));
+        $file = new TaskRunFile('/library/Alpha/a.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task($upgrade, $paths, $servarr)->beforeBatch($batch);
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame('The custom format scores of this title could not be read', $report?->summary);
+        self::assertSame(["The answer held no custom format scores.\nMain listed the files of this title without them."], array_map(static fn($detail): string => $detail->text, $report->details));
+    }
+
+    /**
+     * On guest 1134 on 2026-12-10, Show Custom Format Score run while the connection monitor held
+     * Lab Sonarr and Lab Radarr wrote a warning for every title, each saying "The media manager",
+     * beside the run's message that named both. A title's line names the connection, and only the
+     * run's first title of each connection writes a warning.
+     */
+    #[DataProvider('scoreTasks')]
+    public function testOnlyTheFirstTitleAConnectionFailedInARunWritesAWarning(bool $upgrade): void
+    {
+        $paths = self::createStub(TitlePathResolver::class);
+        $paths->method('getTitlePath')->willReturnCallback(static fn(string $path): string => dirname($path));
+        $servarr = self::createStub(ServarrProcessor::class);
+        $servarr->method('getEpisodeFilesCustomFormatScores')->willReturn(null);
+        $servarr->method('getKnownFilePathsByTitlePath')->willReturn(Result::dependencyFailure('Main has been unavailable since 2026-12-10 19:59:42.'));
+        $levels = [];
+        $results = self::createStub(ResultHandler::class);
+        $results->method('log')->willReturnCallback(static function (Result $result) use (&$levels): Result {
+            $levels[] = $result->getLogLevel();
+
+            return $result;
+        });
+        $task = $this->task($upgrade, $paths, $servarr, $results);
+
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Alpha/a.mkv')]));
+        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Beta/b.mkv')]));
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Gamma/c.mkv')]));
+
+        self::assertSame([LogLevel::Warning, LogLevel::Debug, LogLevel::Warning], $levels, 'a new run writes its first title again');
     }
 
     /** @return iterable<string, array{Result<list<string>>, ItemResolution, string}> */
@@ -163,7 +215,7 @@ final class FormatScoreBatchPreparationTest extends TestCase
     public static function unavailableProfiles(): array
     {
         return [
-            'missing profile' => [false, ItemResolution::Failed, 'The media manager returned no quality profile for this title'],
+            'missing profile' => [false, ItemResolution::Failed, 'The quality profile of this title could not be read from Main'],
             'upgrades disabled' => [true, ItemResolution::Skipped, "The title's quality profile does not allow upgrades"],
         ];
     }

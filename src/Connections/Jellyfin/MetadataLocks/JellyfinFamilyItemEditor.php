@@ -7,6 +7,7 @@ namespace App\Connections\Jellyfin\MetadataLocks;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionNameAt;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -35,6 +36,7 @@ class JellyfinFamilyItemEditor
 {
     public function __construct(
         private readonly HttpClient $httpClient,
+        private readonly ?ConnectionNameAt $names = null,
     ) {}
 
     /**
@@ -129,9 +131,10 @@ class JellyfinFamilyItemEditor
             )->withCategory(LogCategory::forClass(self::class));
         }
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            // The one line about the failed request, which redacts the address and the key, as
-            // ConnectionFailure::lineFor() does. The HTTP client logs none of its own.
-            $line = ConnectionFailure::lineFor($response, 'The media server', $method, $url, JellyfinFamilyAuth::headers($token));
+            // The one line about the failed request, which names the connection at the address and
+            // redacts the address and the key, as ConnectionFailure::lineFor() does. The HTTP client
+            // logs none of its own.
+            $line = ConnectionFailure::lineFor($response, $this->names?->nameAt($url, 'The media server') ?? 'The media server', $method, $url, JellyfinFamilyAuth::headers($token));
 
             return Result::runtimeFailure($line, LogLevel::Warning)
                 ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)

@@ -16,8 +16,14 @@ final class TaskEventSentence
 {
     public static function forSummary(TaskRunSummary $summary, TaskDefinition $definition): string
     {
+        // The connections the run could not read lead, as they lead the run's own line.
+        return $summary->led(self::counted($summary, $definition));
+    }
+
+    private static function counted(TaskRunSummary $summary, TaskDefinition $definition): string
+    {
         if ($summary->runTimeLimitReachedSeconds > 0) {
-            return $summary->terminalMessage();
+            return $summary->countsMessage();
         }
 
         if ($summary->closingSentence !== null && trim($summary->closingSentence) !== '') {
@@ -69,7 +75,7 @@ final class TaskEventSentence
         }
 
         if ($summary->accomplishedNothingBecauseFilesWereBusy() || $summary->scopeIncomplete) {
-            return sprintf("'%s' finished: %s", $label, lcfirst($summary->terminalMessage()));
+            return sprintf("'%s' finished: %s", $label, lcfirst($summary->countsMessage()));
         }
 
         $outcome = match ($definition->getResultProfile()) {

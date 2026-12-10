@@ -21361,8 +21361,8 @@
                     "when": "The name already carries the resolution, codec, and audio language tags the file's MediaInfo gives, as the options ask for them."
                 },
                 {
-                    "reason": "The name keeps the quality Sonarr or Radarr holds",
-                    "when": "Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file. The quality that stays, and where to turn the permission on, follow the reason."
+                    "reason": "The name keeps the quality {connection} holds",
+                    "when": "Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names. The quality that stays, and where to turn the permission on, follow the reason."
                 },
                 {
                     "reason": "The new name is too long",

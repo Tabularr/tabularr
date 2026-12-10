@@ -156,8 +156,8 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
     #[SkipReason(when: 'The name already carries the resolution, codec, and audio language tags the file\'s MediaInfo gives, as the options ask for them.')]
     private const string ALREADY_MATCHES = 'The name already matches MediaInfo';
 
-    #[SkipReason(when: 'Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file. The quality that stays, and where to turn the permission on, follow the reason.')]
-    private const string QUALITY_KEPT = 'The name keeps the quality Sonarr or Radarr holds';
+    #[SkipReason(when: 'Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names. The quality that stays, and where to turn the permission on, follow the reason.')]
+    private const string QUALITY_KEPT = 'The name keeps the quality {connection} holds';
 
     #[SkipReason(when: 'The new name is longer than the folder allows, and *Long Name Handling* is set to refuse it or its title cannot be cut short enough. The limit follows the reason.', blocked: true)]
     private const string TOO_LONG = 'The new name is too long';
@@ -265,6 +265,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         $changes = [];
         // Why the quality in the name stays as Sonarr or Radarr holds it, or '' when it follows MediaInfo.
         $qualityKept = '';
+        $keptBy = '';
 
         // Decide whether to handle audio languages, which by default no folder asks for.
         $normalized_path = PathNormalizer::toUnix($taskRunFile->getRealPath());
@@ -322,7 +323,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             if ($stream === null) {
                 return Result::runtimeFailure('MediaInfo gives the video no width or height, so the resolution is unknown');
             }
-            $retagged = $this->withResolutionTags($taskRunFile, $filename, $stream, $changes, $qualityKept);
+            $retagged = $this->withResolutionTags($taskRunFile, $filename, $stream, $changes, $qualityKept, $keptBy);
             if ($retagged !== $filename) {
                 $filename = $retagged;
                 $new_file = $taskRunFile->getDirName() . '/' . $filename . '.' . $extension;
@@ -361,7 +362,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         }
 
         if ($new_file === $taskRunFile->getRealPath()) {
-            return ItemResult::unchanged($qualityKept === '' ? TaskSkip::of(self::ALREADY_MATCHES) : TaskSkip::of(self::QUALITY_KEPT)->withDetail(FileReportDetail::text($qualityKept)));
+            return ItemResult::unchanged($qualityKept === '' ? TaskSkip::of(self::ALREADY_MATCHES) : TaskSkip::of(self::QUALITY_KEPT, connection: $keptBy)->withDetail(FileReportDetail::text($qualityKept)));
         }
 
         $beforeVersionTag = $new_file;
@@ -471,11 +472,11 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
      * While the Sonarr or Radarr that holds the file does not allow changing file qualities,
      * neither changes, because the media manager reads the quality from the file name when it
      * reads the renamed file again, from a quality name or from a bare resolution tag, so a new
-     * name would change the quality the permission keeps. `$kept` then says the quality stays and why.
+     * name would change the quality the permission keeps. `$kept` then says the quality stays and why, and `$keptBy` names the connection that keeps it.
      *
      * @param list<array{text: string, title?: string}> $changes
      */
-    private function withResolutionTags(TaskRunFile $taskRunFile, string $filename, MediaInfoVideo $stream, array &$changes, string &$kept): string
+    private function withResolutionTags(TaskRunFile $taskRunFile, string $filename, MediaInfoVideo $stream, array &$changes, string &$kept, string &$keptBy): string
     {
         $kind = $this->renamedFileQualities->kindFor($taskRunFile->getMediaFileId(), $taskRunFile->getRealPath());
         $retagged = $filename;
@@ -496,6 +497,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         $held = $this->renamedFileQualities->kept($taskRunFile->getMediaFileId(), ServarrQuality::nameIn($filename) ?? '');
         if ($held !== null) {
             $kept = (string) $held->refusal;
+            $keptBy = $held->connection !== '' ? $held->connection : $held->service;
 
             return $filename;
         }

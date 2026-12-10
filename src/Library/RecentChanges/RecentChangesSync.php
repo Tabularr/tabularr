@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -66,6 +67,12 @@ class RecentChangesSync
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
         private readonly ConnectionReach $reach,
+        /**
+         * The scan's run watch, so a scan's read of a server's changes asks no server the run may
+         * not ask, and the scan's closing line names one it could not read. Optional for the
+         * tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /**
@@ -130,7 +137,20 @@ class RecentChangesSync
     public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null): RecentChangesOutcome
     {
         $now ??= time();
-        $outcome = new RecentChangesOutcome($this->reach->notRead());
+        // The run opens the connections' run watch over its own list of the connections it could
+        // not read, so the reads of changed and owed titles below ask a media manager that did
+        // not answer, or that the connection monitor holds, nothing more.
+        $this->runWatch?->begin();
+        try {
+            return $this->runOpen($now, $mayGoOn, $progress);
+        } finally {
+            $this->runWatch?->end();
+        }
+    }
+
+    private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress): RecentChangesOutcome
+    {
+        $outcome = new RecentChangesOutcome($this->runWatch?->notRead() ?? $this->reach->notRead());
         // A connection the connection monitor holds unavailable is not asked, because the
         // request cannot succeed, and the run's message says since when and why.
         $connections = $this->reach->askable($this->feedConnections(), $outcome->notRead);
@@ -198,6 +218,11 @@ class RecentChangesSync
         if ($this->pause->reasonForKey($connection->id, $connection->name) !== '') {
             return $nothing;
         }
+        // A server that did not answer earlier in the scan, or that the connection monitor holds
+        // unavailable, is asked nothing, and the scan's closing line names it.
+        if ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id)) {
+            return $nothing;
+        }
         $began = $this->clock->now();
         $read = $this->readConnection(
             $connection,
@@ -208,6 +233,9 @@ class RecentChangesSync
         if (!$read instanceof RecentChangeRead) {
             $why = is_string($read) ? $read : ($read ?? ConnectionFailure::NoAnswer)->sentence($connection->name, ConnectionFailure::addressOf($connection));
             $this->logger->notice('A scan read no recent change of ' . LogText::name($connection->name) . ': ' . $why, LogCategory::forClass(self::class));
+            if (!is_string($read)) {
+                $this->runWatch?->notRead()?->failed($connection, $read);
+            }
 
             return $nothing;
         }

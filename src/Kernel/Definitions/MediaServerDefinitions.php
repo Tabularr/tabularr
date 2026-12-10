@@ -62,12 +62,22 @@ final class MediaServerDefinitions
     public static function definitions(): array
     {
         return [
-            LibraryChangeBroadcaster::class => autowire(),
+            // The run watch is optional for the tests, and PHP-DI skips an optional parameter.
+            LibraryChangeBroadcaster::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The reach is optional for the tests that build the pipeline without one, and
             // PHP-DI skips an optional parameter, so it is named here.
             \App\MediaServer\Sync\MediaServerSyncPipeline::class => autowire()
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class))
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            // The lock tasks leave out a server the connection monitor holds unavailable, and the
+            // reach is optional for the tests that build the factory without one.
+            \App\MediaServer\MetadataLocks\MetadataLockRunFactory::class => autowire()
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
-            MediaServerNotifier::class => autowire(),
+            MediaServerNotifier::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             ServerKeyReader::class => autowire(),
             MediaServerNotifyOptionsResolver::class => autowire(),
             AskConnectionsOptionsResolver::class => autowire(),

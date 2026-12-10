@@ -109,7 +109,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     /** The dialog's reading of series, with the TMDB orders of Metadata Matches given. */
     protected function preview(EpisodeOrderReview $review): SetEpisodeOrderPreview
     {
-        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock(), $this->logger, new \App\MediaServer\EpisodeOrders\ShowRefresh($this->orderServers(), $this->targets(), $this->planner(), $this->connectionRows(), $this->kept()));
+        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock(), $this->logger, new \App\MediaServer\EpisodeOrders\ShowRefresh($this->orderServers(), $this->targets(), $this->planner(), $this->connectionRows(), $this->kept()), reach: $this->reach());
     }
 
     protected function connectionRows(): ConnectionRepository

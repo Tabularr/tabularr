@@ -558,12 +558,12 @@
         "memory.auto_release_enabled": {
             "label": "Idle Memory Release",
             "page": "Settings.General",
-            "description": "Tabularr's web workers release their cached data after the time set in Idle Timeout. The first page view afterward is slightly slower while the cache refills."
+            "description": "Tabularr's web workers restart after the time set in Idle Timeout, which gives the memory they cached back to the system. The first page afterward is slightly slower while the caches fill again."
         },
         "memory.auto_release_idle_minutes": {
             "label": "Idle Timeout",
             "page": "Settings.General",
-            "description": "Cached memory is released after Tabularr has gone this long without a page or an action."
+            "description": "The web workers restart and give their cached memory back after Tabularr has gone this long without a page or an action."
         },
         "metadata.certification_country": {
             "label": "Certification Country",
@@ -838,7 +838,7 @@
         "server.worker_count": {
             "label": "Web Workers",
             "page": "Settings.General",
-            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that stays until Tabularr restarts. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
+            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that goes back to the system when Idle Memory Release restarts the worker after Tabularr sits idle. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
         },
         "skip_hidden": {
             "label": "Skip Hidden Paths",

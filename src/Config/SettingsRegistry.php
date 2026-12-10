@@ -4162,7 +4162,8 @@ final class SettingsRegistry
     /**
      * Connect timeout for one background reachability probe. It is longer than the two seconds
      * Windows takes to refuse a connection to a closed port, which it asks again twice before it
-     * gives up, so the probe hears the refusal and says that nothing is accepting connections
+     * gives up, and than the 2.5 s the same refusal takes with every processor busy, so the probe
+     * hears the refusal and says that nothing is accepting connections
      * there rather than that the request ran out of time. A live connection connects long
      * before it, so it costs a check of one nothing.
      */

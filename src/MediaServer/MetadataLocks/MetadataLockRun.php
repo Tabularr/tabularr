@@ -6,6 +6,7 @@ namespace App\MediaServer\MetadataLocks;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -39,6 +40,12 @@ class MetadataLockRun
         private readonly ResultHandler $resultHandler,
         private readonly SeriesWriters $writers,
     ) {}
+
+    /** The servers the run could not read, which the task's message leads with, null where no monitor is asked. */
+    public function notRead(): ?ConnectionsNotRead
+    {
+        return $this->servers->notRead();
+    }
 
     /** Why the run ended early, '' while it goes on. */
     public function ended(): string

@@ -6,6 +6,7 @@ namespace App\Connections\Servarr;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\AbstractServarrClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Services\ServarrConnectionContextFactory;
@@ -136,7 +137,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
                 ->withCategory($this->category());
         }
 
-        return $this->appFailure($connection, $context, $response, 'send its test message');
+        return $this->appFailure($connection, $context, $response, 'send its test message', 'POST', '/notification/test');
     }
 
     public function install(Connection $connection, MediaManagerWebhook $webhook): Result
@@ -197,7 +198,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
             return $this->testUnanswered($connection, $webhook->url);
         }
 
-        return $this->appFailure($connection, $context, $response, 'save the webhook');
+        return $this->appFailure($connection, $context, $response, 'save the webhook', $id > 0 ? 'PUT' : 'POST', $id > 0 ? '/notification/' . $id : '/notification');
     }
 
     /**
@@ -269,7 +270,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
             return Result::success(sprintf('Removed the webhook "%s" from %s.', LogText::name($name), LogText::name($connection->name)))->withCategory($this->category());
         }
 
-        return $this->appFailure($connection, $context, $response, 'remove the webhook "' . $name . '"');
+        return $this->appFailure($connection, $context, $response, 'remove the webhook "' . $name . '"', 'DELETE', '/notification/' . $id);
     }
 
     /**
@@ -301,7 +302,7 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
     {
         $response = $this->send($context, 'GET', '/notification');
         if (!$response['ok']) {
-            return $this->appFailure($connection, $context, $response, 'list its connections');
+            return $this->appFailure($connection, $context, $response, 'list its connections', 'GET', '/notification');
         }
         // An answer that is no list says nothing of the webhooks there, and a second one would be added.
         if (!AbstractServarrClient::isJsonList($response['body'])) {
@@ -397,16 +398,26 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
      */
     private function send(ServarrContext $context, string $method, string $path, ?array $body = null): array
     {
-        return $this->httpClient->request(
+        $read = in_array($method, ['GET', 'DELETE'], true);
+        $headers = ['X-Api-Key: ' . $context->getApiKey(), 'Accept: application/json'];
+        // The one line about a request nothing answered is written below, so the HTTP client writes none.
+        $response = $this->httpClient->request(
             $method,
             $context->getApiPrefix() . $path,
-            ['X-Api-Key: ' . $context->getApiKey(), 'Accept: application/json'],
+            $headers,
             $body,
             // A read or a removal answers at once, and the page waits for it. Only a write sends the test.
-            in_array($method, ['GET', 'DELETE'], true)
-                ? ['connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS]
-                : ['connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS],
+            $read
+                ? ['connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false]
+                : ['connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS, 'timeout' => SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS, 'log_failure' => false],
         );
+        // A write that outlasts its wait is the app waiting on the webhook's address for its test,
+        // which the caller words, so only a request the app itself did not answer is its line.
+        if ($response['status'] === 0 && ($read || $response['errno'] !== CURLE_OPERATION_TIMEDOUT)) {
+            ConnectionFailure::logFor($this->logger, $response, $context->label(), $method, $context->getApiPrefix() . $path, $headers, $this->category());
+        }
+
+        return $response;
     }
 
     /**
@@ -496,19 +507,18 @@ final readonly class ServarrWebhookSetup implements MediaManagerWebhookSetup
      * @param array{ok: bool, status: int, body: string, error: ?string, errno: int, content_type: string, headers?: array<string, string>} $response
      * @return Result<never>
      */
-    private function appFailure(Connection $connection, ServarrContext $context, array $response, string $doing): Result
+    private function appFailure(Connection $connection, ServarrContext $context, array $response, string $doing, string $method, string $path): Result
     {
         $why = match (true) {
             $response['status'] === 401 => 'it refused the API key',
             $response['status'] === 0 => 'it did not answer',
             default => 'it answered HTTP ' . $response['status'],
         };
-        $this->logger->notice(sprintf(
-            'Could not ask %s to %s: %s',
-            LogText::name($connection->name),
-            $doing,
-            UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $context->getBaseUrl(), ['X-Api-Key: ' . $context->getApiKey()]),
-        ), $this->category());
+        // A request nothing answered wrote its line when it was sent, and an answer that failed
+        // writes the one ConnectionFailure line here.
+        if ($response['status'] !== 0) {
+            ConnectionFailure::logFor($this->logger, $response, $connection->name, $method, $context->getApiPrefix() . $path, ['X-Api-Key: ' . $context->getApiKey(), 'Accept: application/json'], $this->category());
+        }
 
         return Result::dependencyFailure(sprintf('Tabularr could not ask %s to %s, because %s.', LogText::name($connection->name), $doing, $why), LogLevel::Notice)
             ->withCategory($this->category());

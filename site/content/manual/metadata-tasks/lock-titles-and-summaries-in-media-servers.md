@@ -141,7 +141,7 @@ A lock is set on the server, not on one account, so Home users, friends, and eve
 
 ### A server stops answering
 
-A series whose server does not answer fails, and after three in a row the run ends. What the server took before that is still recorded as Tabularr's, so *Undo Lock* reaches it. A request that was not answered is recorded too, because a busy server may carry it out later. *Retry Failed* takes the same files of each failed series again.
+A series whose server does not answer fails, the run asks that server nothing more, and its message names the server once, by the name you gave it, with the address and why. A server the connection monitor already found unavailable is not asked, and the message says since when. After three failed series in a row the run ends. What the server took before that is still recorded as Tabularr's, so *Undo Lock* reaches it. A request that was not answered is recorded too, because a busy server may carry it out later. *Retry Failed* takes the same files of each failed series again.
 
 ### The server refreshes the series at the same time
 

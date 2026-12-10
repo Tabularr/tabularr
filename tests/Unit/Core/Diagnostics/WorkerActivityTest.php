@@ -64,11 +64,15 @@ final class WorkerActivityTest extends TestCase
         self::assertNotSame('', $first->workerId());
     }
 
-    public function testAFreshWorkerHasNotReleased(): void
+    /**
+     * A worker that has served nothing holds only what its start built, which a release or a
+     * restart would build again, so it counts as released until it serves a page.
+     */
+    public function testAFreshWorkerHasNothingToRelease(): void
     {
         $activity = new WorkerActivity(new WorkerActivityFakeClock());
 
-        self::assertFalse($activity->hasReleasedSinceLastRequest());
+        self::assertTrue($activity->hasReleasedSinceLastRequest());
     }
 
     public function testAReleaseWithNoTrafficSinceCountsAsAlreadyReleased(): void

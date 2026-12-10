@@ -26,6 +26,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -33,6 +34,7 @@ use App\Tasks\Facts\LibraryLookups;
 use App\Tasks\Facts\MediaManagerFiles;
 use App\Tasks\Logging\BatchLogPresenter;
 
+#[ReadsConnections(through: [MediaManagerFiles::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Inspection,
     key          : '4517b819',
@@ -66,6 +68,16 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
 {
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
+    private const string SCORES_NOT_READ = 'The custom format scores of this title could not be read';
+    private const string ANSWER_WITHOUT_SCORES = 'The answer held no custom format scores.';
+    private const string NO_SCORES_FROM = '%s listed the files of this title without them.';
+
+    /**
+     * The media manager connections this run could not read a title's scores from, by name.
+     *
+     * @var array<string, true>
+     */
+    private array $failedManagers = [];
 
     #[SkipReason(when: 'The library names no media manager, so there are no scores to read.', blocked: true)]
     private const string NO_MEDIA_MANAGER = 'No media manager is set for this library';
@@ -132,7 +144,7 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
                     TaskSkip::of(self::HELD_ELSEWHERE, manager: $manager)->withDetail(FileReportDetail::output($known->getMessage())),
                 ),
                 $known->isNoOp() => ProcessOutcome::unchanged(TaskSkip::of(self::NO_SCORE, manager: $manager)),
-                default          => ProcessOutcome::failed()->withReport(FileReport::failure($this->noScores($known))),
+                default          => ProcessOutcome::failed()->withReport(FileReport::failure($this->noScores($known, $manager))),
             };
             foreach ($taskRunFiles as $taskRunFile) {
                 $batch->setOutcome($taskRunFile, $outcome);
@@ -145,19 +157,40 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
 
     /**
      * The failure each file of the title reports when the scores could not be read. The first
-     * line is fixed so the monitor groups every such title, and the answer's message follows.
+     * line is fixed so the monitor groups every such title, and the cause names the media manager
+     * connection. Only the run's first such title of a connection writes a warning, because the
+     * run's message names a connection that did not answer once, and the rest go to the task log.
      *
      * @param Result<list<string>> $known
      * @return Result<never>
      */
-    private function noScores(Result $known): Result
+    private function noScores(Result $known, string $manager): Result
     {
-        $failure = Result::commandFailure('The media manager returned no custom format scores for this title', LogLevel::Warning);
-        if (!$known->isSuccess()) {
-            $failure = $failure->withCause($known);
-        }
+        // The cause names the connection: a failed answer names it with why, and an answer
+        // that came back without scores is named here.
+        $failure = Result::commandFailure(self::SCORES_NOT_READ, $this->failureLevel($manager))->withCause(
+            $known->isSuccess() ? Result::dependencyFailure(self::ANSWER_WITHOUT_SCORES . "\n" . sprintf(self::NO_SCORES_FROM, $manager)) : $known,
+        );
 
         return $failure->log($this->resultHandler, __METHOD__);
+    }
+
+    /** Each run starts with no connection that failed a title, because a run's options are set before its discovery. */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        $this->failedManagers = [];
+
+        return parent::prepareDiscovery();
+    }
+
+    /** A warning for the first title a media manager could not answer for in this run, and debug for the rest. */
+    private function failureLevel(string $manager): LogLevel
+    {
+        $first = !isset($this->failedManagers[$manager]);
+        $this->failedManagers[$manager] = true;
+
+        return $first ? LogLevel::Warning : LogLevel::Debug;
     }
 
     #[\Override]

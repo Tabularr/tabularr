@@ -165,6 +165,10 @@ Nothing overrides it. It has no schedule and no setting of its own, so the choic
 
 Plex adds them when it refreshes a series. When Plex lists no TMDB order for a series but TMDB's own, the dialog says so, and its *Refresh in Plex* button asks Plex to refresh the series. An order Plex does not offer is never sent, because Plex would accept it and then match none of the episodes.
 
+### A server that does not answer
+
+The dialog and the run name the connection, with the address and why, such as "Lab Jellyfin did not answer, so Tabularr could not read the series there. Nothing is accepting connections at 192.168.1.20:8096." A server the connection monitor already found unavailable is not asked, and the dialog says since when.
+
 ### Accounts that cannot be put back
 
 When the order is set, the task names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.

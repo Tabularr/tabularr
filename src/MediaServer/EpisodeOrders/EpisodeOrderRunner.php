@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -80,10 +81,10 @@ final class EpisodeOrderRunner
         }
         // The changes the app keeps belong to the server, which may be another one at the address by now.
         $identified = $this->servers->identified($created)->log($this->resultHandler, __METHOD__);
-        // Every server's adapter says only that its kind did not answer, so the person reads the
-        // connection's own name once and the log keeps the adapter's failure as the cause.
+        // The person reads the connection's own name and what happened, and the kind of failure
+        // stays on the cause, so the task names the connection with why.
         if ($identified->isFailure()) {
-            return Result::dependencyFailure(LogText::name($connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($identified);
+            return ConnectionFailure::readFailure($connection, $identified, LogCategory::forClass(self::class));
         }
         $server = $identified->getValue();
         $adopted = $this->changes->adopt($rowId->getValue(), $server->id)->log($this->resultHandler, __METHOD__);

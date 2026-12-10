@@ -79,6 +79,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Tasks\Batch\Results\SkipReason::class,
         \App\Tasks\Batch\Results\TaskSkip::class,
         \App\Tasks\Batch\Results\TrackLabels::class,
+        \App\Tasks\Contracts\ReadsConnections::class,
         \App\Tasks\Contracts\Schedulable::class,
         \App\Tasks\Contracts\Task::class,
         \App\Tasks\Contracts\Triggerable::class,

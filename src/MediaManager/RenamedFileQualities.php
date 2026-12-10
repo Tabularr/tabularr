@@ -119,7 +119,7 @@ class RenamedFileQualities
             ConnectionChange::FileQualities->turnOnIn($connection),
         );
 
-        return new RenamedFileQuality($mediaFileId, $service, $held, $held, $why, null);
+        return new RenamedFileQuality($mediaFileId, $service, $held, $held, $why, null, $connection->name);
     }
 
     /**

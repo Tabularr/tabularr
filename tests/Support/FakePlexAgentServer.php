@@ -19,6 +19,9 @@ final class FakePlexAgentServer
     /** @var list<string> every request, as "METHOD path?query" */
     public array $requests = [];
 
+    /** @var list<mixed> The `log_failure` option of each request, true where the client left it out. */
+    public array $logFailureOptions = [];
+
     /**
      * A provider without a title is listed under the name its address serves now, as Plex lists one it
      * added or read again since the app's provider took that name.
@@ -85,10 +88,23 @@ final class FakePlexAgentServer
     {
         $answer = function (string $method, string $url): array {
             [$status, $body] = $this->answer($method, $url);
+            // A status of 0 is a server nothing answers for, which refuses the connection.
+            $refused = $status === 0;
 
-            return ['status' => $status, 'body' => is_string($body) ? $body : json_encode(['MediaContainer' => $body], JSON_THROW_ON_ERROR), 'headers' => [], 'error' => ''];
+            return [
+                'ok' => $status >= 200 && $status < 300,
+                'status' => $status,
+                'body' => is_string($body) ? $body : json_encode(['MediaContainer' => $body], JSON_THROW_ON_ERROR),
+                'headers' => [],
+                'error' => $refused ? 'Failed to connect to plex port 32400: Connection refused' : null,
+                'errno' => $refused ? CURLE_COULDNT_CONNECT : 0,
+            ];
         };
-        $http->method('request')->willReturnCallback(static fn(string $method, string $url): array => $answer($method, $url));
+        $http->method('request')->willReturnCallback(function (string $method, string $url, array $headers = [], mixed $body = null, array $options = []) use ($answer): array {
+            $this->logFailureOptions[] = $options['log_failure'] ?? true;
+
+            return $answer($method, $url);
+        });
         $http->method('get')->willReturnCallback(static fn(string $url): array => $answer('GET', $url));
     }
 

@@ -159,6 +159,47 @@ final class SystemMemoryApiControllerTest extends TestCase
         self::assertSame($this->activity->workerId(), $payload['worker_id']);
     }
 
+    /**
+     * Past the idle window, a worker in worker mode restarts once its answer is sent, so the memory
+     * it holds goes back to the operating system. A release a person asked for keeps the worker.
+     */
+    public function testAnIdleReleaseInWorkerModeRestartsTheWorkerAndAPersonsReleaseDoesNot(): void
+    {
+        $this->allowAuth();
+        \App\Core\Diagnostics\FrankenPhpRuntime::confirmWorkerMode();
+        try {
+            $this->activity->stampRequest();
+            $asked = $this->releaseWith([]);
+            self::assertTrue($asked['released']);
+            self::assertFalse($asked['restarts']);
+            self::assertFalse($this->activity->restartAsked());
+
+            $this->activity->stampRequest();
+            $this->clock->advance(1800.0);
+            $idle = $this->releaseWith(['only_if_idle_seconds' => 1800]);
+            self::assertTrue($idle['restarts']);
+            self::assertTrue($this->activity->restartAsked());
+        } finally {
+            \App\Core\Diagnostics\FrankenPhpRuntime::resetConfirmationForTests();
+        }
+    }
+
+    /** Without workers each request ends its process anyway, so nothing restarts. */
+    public function testAnIdleReleaseWithoutWorkersRestartsNothing(): void
+    {
+        $this->allowAuth();
+        \App\Core\Diagnostics\FrankenPhpRuntime::confirmClassicMode();
+        try {
+            $this->activity->stampRequest();
+            $this->clock->advance(1800.0);
+
+            self::assertFalse($this->releaseWith(['only_if_idle_seconds' => 1800])['restarts']);
+            self::assertFalse($this->activity->restartAsked());
+        } finally {
+            \App\Core\Diagnostics\FrankenPhpRuntime::resetConfirmationForTests();
+        }
+    }
+
     public function testTheBoundaryIsInclusive(): void
     {
         $this->allowAuth();
@@ -184,6 +225,7 @@ final class SystemMemoryApiControllerTest extends TestCase
     public function testASecondGuardedCallWithNoTrafficBetweenIsARefusal(): void
     {
         $this->allowAuth();
+        $this->activity->stampRequest();
         $this->clock->advance(1800.0);
 
         self::assertTrue($this->releaseWith(['only_if_idle_seconds' => 1800])['released']);

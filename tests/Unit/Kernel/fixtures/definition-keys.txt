@@ -37,14 +37,20 @@ App\Config\Loading\ConfigSettingsHydrator
 App\Config\Migration\LibraryProjection
 App\Config\Registry\ProviderAvailability
 App\Connections\FileFlows\FileFlowsQueueProbe
+App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient
+App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor
+App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient
 App\Connections\Jellyfin\Probes\JellyfinFamilyPlaybackProbe
+App\Connections\Plex\Clients\PlexApiClient
 App\Connections\Plex\Probes\PlexPlaybackProbe
+App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient
 App\Connections\Registry\ConnectionDataPurge
 App\Connections\Registry\ConnectionLibraryFileCountsRegistry
 App\Connections\Registry\ConnectionMonitoringDuty
 App\Connections\Registry\ConnectionProbe
 App\Connections\Registry\ConnectionRepository
 App\Connections\Registry\ConnectionRootFoldersRegistry
+App\Connections\Registry\ConnectionRunWatch
 App\Connections\Registry\ConnectionTesterRegistry
 App\Connections\Registry\ConnectionTypeChangePurge
 App\Connections\Registry\ConnectionUseChange
@@ -53,6 +59,11 @@ App\Connections\Registry\Detection\ConnectionDetectorRegistry
 App\Connections\Registry\ServiceVersionObserver
 App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry
 App\Connections\Registry\SignIn\ConnectionSignInRegistry
+App\Connections\Servarr\Clients\ServarrFetchFailureTracker
+App\Connections\Servarr\Cover\ServarrCoverClient
+App\Connections\Servarr\Services\LidarrFolderRescan
+App\Connections\Servarr\Services\ServarrSyncService
+App\Connections\Servarr\Updates\ServarrProcessor
 App\Connections\Tdarr\TdarrQueueProbe
 App\Connections\Tmdb\TmdbAddress
 App\Connections\Tmdb\TmdbClient
@@ -179,6 +190,7 @@ App\Library\OwedRefreshes\ConnectionVersionRepository
 App\Library\OwedRefreshes\ServiceVersionRefreshes
 App\Library\RecentChanges\ChangeScanQueue
 App\Library\RecentChanges\ConnectionChangeFeeds
+App\Library\RecentChanges\RecentChangesSync
 App\Library\Release\MediaFileReleaseRepository
 App\Library\Rename\TemplateContextLoader
 App\Library\Rename\TemplateContextSource
@@ -188,7 +200,9 @@ App\Library\Scanner\FileSearch
 App\Library\Scanner\FollowedLinkRecord
 App\Library\Scanner\LibraryRootWait
 App\Library\Scanner\LibraryScanner
+App\Library\Scanner\Parallel\EnrichmentLaneRunner
 App\Library\Scanner\Parallel\JobCancelRequests
+App\Library\Scanner\Parallel\LaneSupervisorFactory
 App\Library\Scanner\QueuedWatchScans
 App\Library\Scanner\RefusedShareScans
 App\Library\Scanner\RowUpdatePublisherFactory
@@ -304,6 +318,7 @@ App\MediaServer\MediaServerCastPhotoSources
 App\MediaServer\MediaServerDeepLinks
 App\MediaServer\MediaServerIdentityRefresh
 App\MediaServer\MetadataLocks\MediaServerMetadataLocksRegistry
+App\MediaServer\MetadataLocks\MetadataLockRunFactory
 App\MediaServer\NfoReads\MediaServerNfoReaders
 App\MediaServer\NfoReads\NfoReadLedgers
 App\MediaServer\Notify\AskConnectionsOptionsResolver
@@ -331,6 +346,7 @@ App\MetadataProvider\MetadataProviderArtworkRegistry
 App\MetadataProvider\MetadataProviderEpisodeIdsRegistry
 App\MetadataProvider\MetadataProviderEpisodesRegistry
 App\MetadataProvider\MetadataProviderRateLimiters
+App\MetadataProvider\MetadataProviderTitleSync
 App\MetadataProvider\MetadataProviderTitlesRegistry
 App\Nfo\OtherWriters\NfoOtherWriters
 App\Notifications\NotificationPayloads
@@ -383,6 +399,7 @@ App\Tasks\Execution\WorkerMemoryLimit
 App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
+App\Tasks\System\LibraryScanSystemTask
 App\Tasks\System\MediaServerSyncSystemTask
 App\Tasks\System\RefusedShareScanDuty
 App\Tasks\System\SyncTitleTagsSystemTask
@@ -391,6 +408,7 @@ App\Tasks\TrackEdit\TrackEditLaunchPlanner
 App\Tasks\TrackEdit\TrackSnapshotService
 App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
+App\Tasks\User\Manage\AskConnectionsToRescan
 App\Tools\Provisioning\ArchiveExtractor
 App\Tools\Provisioning\HostPackageManager
 App\Tools\Provisioning\ToolDownloader
@@ -562,6 +580,7 @@ App\Web\Services\MixedEditSelectionResolver
 App\Web\Services\NoAccountPage
 App\Web\Services\PathActionPlanBuilder
 App\Web\Services\ServerFilesystemRoots
+App\Web\Services\SetEpisodeOrderPreview
 App\Web\Services\SettingsSearchIndex
 App\Web\Services\SettingsSearchScope
 App\Web\Services\SettingsValueLabels
