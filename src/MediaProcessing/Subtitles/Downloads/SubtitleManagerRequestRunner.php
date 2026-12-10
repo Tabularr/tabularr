@@ -487,9 +487,8 @@ class SubtitleManagerRequestRunner
         if (FileStamp::ofOpened($path) !== null) {
             return true;
         }
-        $phpPath = WindowsLongPath::forPhp($path);
-        clearstatcache(true, $phpPath);
+        clearstatcache(true, WindowsLongPath::forPhp($path));
 
-        return is_file($phpPath);
+        return is_file(WindowsLongPath::forPhp($path));
     }
 }
