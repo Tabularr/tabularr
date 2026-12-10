@@ -2233,7 +2233,7 @@ All notable changes to this project are documented here. The format follows
   consequence rather than with the times.
 - **Tasks — Lock Titles and Summaries in Media Servers counts series and movies, and says what
   happened to those it left.** Its closing line reads "4 of 961 series and movies failed and 957
-  were left as they were" where it counted files that "were blocked", and a series on a server the
+  were left unchanged" where it counted files that "were blocked", and a series on a server the
   run asks nothing more, because it did not answer earlier or the connection monitor holds it
   unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
   a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to

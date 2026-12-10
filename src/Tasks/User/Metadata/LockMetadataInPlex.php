@@ -39,7 +39,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left as they were'],
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged'],
     key          : '20c92dd9',
     label        : 'Lock Titles and Summaries in Media Servers',
     writesFiles  : false,

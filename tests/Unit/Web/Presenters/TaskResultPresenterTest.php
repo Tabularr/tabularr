@@ -463,7 +463,7 @@ final class TaskResultPresenterTest extends TestCase
         $words = TaskResultWording::forProfile(TaskResultProfile::Inspection, resultWords: [TaskResultWording::WORD_BLOCKED => 'not rescanned']);
 
         self::assertSame('Nothing checked; 18 not rescanned', $this->presenter->summary(TaskResultProfile::Inspection, 'completed', 18, 0, 0, 18, 0, 0, 0, $words, 0, 0, new BlockedFileCounts(18)));
-        self::assertSame('4 failed; 957 left as they were', $this->presenter->summary(TaskResultProfile::Metadata, 'completed', 961, 0, 4, 957, 0, 0, 0, TaskResultWording::forProfile(TaskResultProfile::Metadata, 'locked', resultWords: [TaskResultWording::WORD_BLOCKED => 'left as they were']), 0, 0, new BlockedFileCounts(957)));
+        self::assertSame('4 failed; 957 left unchanged', $this->presenter->summary(TaskResultProfile::Metadata, 'completed', 961, 0, 4, 957, 0, 0, 0, TaskResultWording::forProfile(TaskResultProfile::Metadata, 'locked', resultWords: [TaskResultWording::WORD_BLOCKED => 'left unchanged']), 0, 0, new BlockedFileCounts(957)));
     }
 
     public function testBlockedAndStagedFilesHaveBadgesOfTheirOwn(): void

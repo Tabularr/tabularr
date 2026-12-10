@@ -33,7 +33,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left as they were'],
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged'],
     key          : 'f716a4f8',
     label        : 'Unlock Titles and Summaries in Media Servers',
     writesFiles  : false,

@@ -185,6 +185,24 @@ final class TaskResultWordsContractTest extends TestCase
         self::assertSame($expected, $actual);
     }
 
+    /**
+     * A task's words for what happened to the rows it left alone follow both "1 was" and "961
+     * were" in its closing line, so they hold no word that agrees with one count only, as "left as
+     * they were" does in "1 was left as they were".
+     */
+    public function testWhatHappenedToALeftRowReadsForOneRowAndForMany(): void
+    {
+        $agreeing = [];
+        foreach ($this->attributes() as $class => $attribute) {
+            $blocked = (string) ($attribute->resultWords[TaskResultWording::WORD_BLOCKED] ?? '');
+            if (preg_match('/\b(they|them|their|it|its|was|were|is|are)\b/i', $blocked) === 1) {
+                $agreeing[$class] = $blocked;
+            }
+        }
+
+        self::assertSame([], $agreeing);
+    }
+
     public function testFindUntrackedEpisodeFilesNamesItsResults(): void
     {
         $wording = (new TaskRegistry())->get(TaskKeys::of(FindUntrackedEpisodeFiles::class))?->getResultWording();

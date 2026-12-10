@@ -120,13 +120,13 @@ final class TaskEventSentenceTest extends TestCase
      */
     public function testATaskThatCountsInItsOwnWordsKeepsThemInTheEvent(): void
     {
-        $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left as they were']);
+        $lock = $this->worded('Lock Titles and Summaries in Media Servers', ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged']);
         self::assertSame(
-            "'Lock Titles and Summaries in Media Servers' finished: of 961 series and movies, 961 were left as they were.",
+            "'Lock Titles and Summaries in Media Servers' finished: of 961 series and movies, 961 were left unchanged.",
             TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 0, skipped: 961, changed: 0, blockedSkipped: 961), $lock),
         );
         self::assertSame(
-            "'Lock Titles and Summaries in Media Servers' finished: 1 of 961 series and movies failed and 960 were left as they were.",
+            "'Lock Titles and Summaries in Media Servers' finished: 1 of 961 series and movies failed and 960 were left unchanged.",
             TaskEventSentence::forSummary(new TaskRunSummary(total: 961, evaluated: 0, failed: 1, skipped: 960, changed: 0, blockedSkipped: 960), $lock),
         );
 
