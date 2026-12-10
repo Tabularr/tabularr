@@ -2162,7 +2162,7 @@ function editTitleRowsHtml(data, afterRows) {
         html += ctxItem("edit-tags", `${iconHtml("title-tags")} Title Tags\u2026`)
             + connections.map((connection) => ctxItem(
                 "edit-title",
-                `${iconHtml("edit-item")} Title in ${nameHtml(String(connection.name || ""))}\u2026`,
+                `${iconHtml("edit-item")}<span class="menu-item-label">Title in ${nameHtml(String(connection.name || ""))}\u2026</span>`,
                 "",
                 ` data-connection-id="${Number(connection.connection_id) || 0}"`,
             )).join("");
