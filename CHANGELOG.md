@@ -2181,10 +2181,10 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
-- **UI — An Episode Matching card names only the media servers its season table and Compare Episodes show.** A
-  server that matched the series to another work, or holds its episodes under no series row of its
-  own, is no longer counted in the card's note as showing files as the wrong episode while it has
-  no column and no Set button.
+- **UI — An Episode Matching card names only the media servers its season table and Compare
+  Episodes show.** A server that matched the series to another work, or holds its episodes under no
+  series row of its own, is no longer counted in the card's note as showing files as the wrong
+  episode while it has no column and no Set button.
 - **Tasks — Staged Files names a subtitle that goes to the trash once.** The sentence after a
   split's parts no longer names a subtitle the Needs a look line already names.
 - **UI — The Filters button keeps Temporary Filters, Task Results, and Work Folder in title case.**
