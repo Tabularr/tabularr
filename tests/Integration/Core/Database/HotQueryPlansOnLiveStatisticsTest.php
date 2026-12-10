@@ -12,6 +12,9 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
@@ -103,6 +106,36 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
      * servers that take the title's text, which it reads from the title's own server items
      * through the index of their title, and never from every item of a server.
      */
+    /**
+     * SUBTITLE-SYNC-NEW-SUBTITLES: a page of New Subtitles and the media panel read the checks of
+     * their subtitles against the speech by key, and the speech profile and the ask of a video by
+     * its id, so neither reads every check or profile Tabularr keeps. Whether a check or an ask
+     * waits reads the partial index of the waiting rows alone.
+     */
+    public function testTheSpeechChecksAndProfilesOfAPageSeekTheirKeys(): void
+    {
+        $checks = $this->service(SpeechCheckStore::class);
+        $asks = $this->service(SpeechProfileAsks::class);
+        $profiles = $this->service(SpeechProfileStore::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $checks->find(['file:/m/a.es.srt|1:2|3:4'])->isSuccess()
+            && $checks->owedState()->isSuccess()
+            && $asks->of(7)->isSuccess()
+            && $asks->refusalOf(7)->isSuccess()
+            && $asks->owedState()->isSuccess()
+            && $profiles->find(7)->isSuccess()
+            && $profiles->keptStream(7)->isSuccess());
+
+        $checkPlans = $this->naming($plans, 'cache_speech_checks');
+        self::assertStringContainsString('SEARCH c USING INDEX sqlite_autoindex_cache_speech_checks_1 (subject_key=?)', $checkPlans);
+        self::assertStringContainsString('USING INDEX idx_cache_speech_checks_owed', $checkPlans);
+        self::assertStringContainsString('USING INDEX idx_media_file_owed_speech_profiles_next', $this->naming($plans, 'media_file_owed_speech_profiles'));
+        self::assertStringContainsString('SEARCH p USING INTEGER PRIMARY KEY (rowid=?)', $this->naming($plans, 'cache_speech_profiles'));
+        foreach ($plans as $sql => $plan) {
+            self::assertDoesNotMatchRegularExpression('/SCAN (c|o|p|runtime\.\w+)(?! USING)( |$)/', $plan, 'A read of the speech checks or profiles reads a whole table: ' . $sql);
+        }
+    }
+
     public function testTheServerItemsOfATitleSeekTheIndexOfTheirTitle(): void
     {
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
@@ -322,7 +355,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertTrue($ran, 'The read failed: ' . $db->lastErrorMsg());
         $plans = [];
         foreach ($texts as $sql) {
-            if (preg_match('/^\s*(SELECT|WITH)\b/i', $sql) === 1) {
+            if (preg_match('/^\s*(?:\/\*.*?\*\/\s*)?(SELECT|WITH)\b/is', $sql) === 1) {
                 $plans[$sql] = $this->explain($db, $sql);
             }
         }

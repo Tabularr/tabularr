@@ -209,6 +209,18 @@ The last two are notes beside the green check rather than alerts, because they s
 
 Tabularr keeps each answer until the video changes, until the subtitle file it was compared with changes, such as when a sync moves it, or until the subtitle itself changes, even when another program rewrote it and no scan has seen it yet. In that last case, the row says *Not read yet* for a moment, and Tabularr reads the subtitle's new text before it shows the timing and the language again. The row is then compared again, and it names the other subtitle as it is now. An answer that the timing is unclear, or that the video had nothing to compare it with, is asked again an hour later, so a subtitle file that arrives beside the video in the meantime is used.
 
+## Checking against the speech
+
+When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's *Speech* alert then says what it found, such as "Runs 3 s late against the speech". {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+
+- *Check Speech* on a row asks for a check of that subtitle, and the row says *Checking the speech* until the check ends.
+- *Sync to Speech* on a row with a *Speech* alert opens the [Sync to Speech](edit-subtitles.md#sync-to-speech) step, which shows what the check found and writes it when you click *Sync*.
+- *Always Check Speech* links to the setting on a row whose timing looks wrong while the setting is *Off* or *When Asked*.
+
+A check reads the whole video file once, so Tabularr checks one video at a time, never during a library scan, and keeps what it read for {setting:speech_profiles.keep_days} days. It changes no file by itself, except a subtitle from Bazarr while {setting:speech_sync.bazarr_write} is on.
+
+While the setting is *For Every New Subtitle*, a text track inside the video is used for the timing check only after the speech found it in sync, so a track that is off itself never makes a new subtitle look wrong.
+
 ## Checking a subtitle
 
 *Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. The subtitle is the only one selected, and the video's other subtitles, such as an embedded track or an older subtitle file, are listed but not selected, so a step such as *Fix* acts on the new subtitle alone. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:

@@ -730,6 +730,7 @@ final class SubtitleManagerControllerTest extends TestCase
             $this->cleanStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
             (new \ReflectionClass(SubtitleFixStep::class))->newInstanceWithoutConstructor(),
             $this->syncStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot, comparisons: $this->comparisons),
+            (new \ReflectionClass(\App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep::class))->newInstanceWithoutConstructor(),
             $this->convertStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot . '/embedded-text'),
             (new \ReflectionClass(SubtitleCoverStep::class))->newInstanceWithoutConstructor(),
             new SubtitleFileActionStep($this->subtitleStepOptions(), new ExtractedSubtitlePathPlanner(new LanguageUtils(), policy: \Tests\Support\Config\FixedLongNameConfig::policy(), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), new LanguageUtils()),

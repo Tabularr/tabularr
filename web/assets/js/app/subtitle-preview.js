@@ -22,7 +22,9 @@ import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, revealRow, sort
  * Follow video keeps the playing cue in view. A scroll of the cue list that a person makes, with
  * the wheel, a touch, the scroll bar, or a key, turns it off and its switch shows Off, so the
  * list stays where the person put it while the video plays, and turning the switch on again
- * scrolls back to the playing cue. The scrolls Follow video makes itself leave it on.
+ * scrolls back to the playing cue. The scrolls Follow video makes itself leave it on. The next
+ * column of the same video, which takes the player, keeps Follow video as the last column left it,
+ * and a column of another video starts with it on.
  *
  * A pending embedded track waits for `embedded.text.extracted` on its video's topic and then
  * asks for the column again. Nothing polls. Mounting, collapsing and expanding dispatch
@@ -68,8 +70,11 @@ let pressHeld = false;
 /** @type {Map<HTMLElement, ColumnState>} */
 const columns = new Map();
 
-/** A player whose column was removed, kept briefly for the next column of the same video. */
-/** @type {{videoId: number, player: ReturnType<typeof mountVideoPlayer>, playing: boolean, audio: PlayerAudio | null, timer: number} | null} */
+/**
+ * A player whose column was removed, kept briefly for the next column of the same video, with
+ * whether Follow video was on, which that column takes as it was left.
+ */
+/** @type {{videoId: number, player: ReturnType<typeof mountVideoPlayer>, playing: boolean, audio: PlayerAudio | null, follow: boolean, timer: number} | null} */
 let parked = null;
 
 /** Watches the document for a mounted column leaving it, while any column is mounted. */
@@ -125,7 +130,7 @@ export function unmountColumn(column) {
     state.offs.forEach((off) => off());
     removeMercureTopics(topicKey(column));
     if (state.player) {
-        park(state.videoId, state.player, state.audio);
+        park(state.videoId, state.player, state.audio, state.follow);
     }
     if (columns.size === 0 && observer) {
         observer.disconnect();
@@ -202,6 +207,7 @@ async function attachPlayer(column, state) {
     }
     host.appendChild(reused.player.root);
     state.player = reused.player;
+    keepFollow(column, state, reused.follow);
     if (reused.audio !== null) {
         const audio = reused.audio;
         const wanted = startingAudio(state.videoId, audio.tracks, subtitleLanguage(String(column.dataset.source || "")), audio.fallback);
@@ -385,12 +391,29 @@ function onPersonInput(event) {
  * @param {number} videoId
  * @param {ReturnType<typeof mountVideoPlayer>} player
  * @param {PlayerAudio | null} audio
+ * @param {boolean} follow whether Follow video was on in the column
  */
-function park(videoId, player, audio) {
+function park(videoId, player, audio, follow) {
     destroyParked();
     const playing = player.video.dataset.spPlaying === "1";
     player.root.remove();
-    parked = {videoId, player, playing, audio, timer: window.setTimeout(destroyParked, PARK_MS)};
+    parked = {videoId, player, playing, audio, follow, timer: window.setTimeout(destroyParked, PARK_MS)};
+}
+
+/**
+ * Sets Follow video in a column that took the player of the last column of its video, and its
+ * switch with it, so the setting stays as the person left it.
+ *
+ * @param {HTMLElement} column
+ * @param {ColumnState} state
+ * @param {boolean} follow
+ */
+function keepFollow(column, state, follow) {
+    state.follow = follow;
+    const toggle = column.querySelector('[data-action-change="subtitle-preview.follow"]');
+    if (toggle instanceof HTMLInputElement) {
+        toggle.checked = follow;
+    }
 }
 
 /**

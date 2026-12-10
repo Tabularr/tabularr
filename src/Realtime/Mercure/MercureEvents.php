@@ -92,6 +92,9 @@ final class MercureEvents
     /** A video's embedded text extraction finished or failed, emitted on /subtitles/embedded/{id}. */
     public const string EMBEDDED_TEXT_EXTRACTED = 'embedded.text.extracted';
 
+    /** A check of one of a video's subtitles against its speech ended, emitted on /subtitles/speech/{id}. */
+    public const string SPEECH_CHECKED = 'subtitles.speech.checked';
+
     /** The MediaInfo of some files was stored, emitted on /mediainfo/read with their IDs. */
     public const string MEDIAINFO_READ = 'mediainfo.read';
 }

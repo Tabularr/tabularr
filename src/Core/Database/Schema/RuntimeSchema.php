@@ -555,6 +555,10 @@ final class RuntimeSchema
             /* sql-identifier: speechProfileStatements() returns only literal DDL */
             $main->exec($sql);
         }
+        foreach (self::speechCheckStatements() as $sql) {
+            /* sql-identifier: speechCheckStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
@@ -1832,6 +1836,44 @@ final class RuntimeSchema
                 refused_at        TEXT
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_media_file_owed_speech_profiles_next" ON "media_file_owed_speech_profiles" (asked_at, media_file_id) WHERE refused_kind IS NULL',
+        ];
+    }
+
+    /**
+     * `runtime.cache_speech_checks`, what a check of one subtitle against the speech of its video
+     * found, one row for each subtitle as it is now. `subject_key` names the subtitle with its
+     * video's size and modified time, and a file with its own too, so a subtitle or a video that
+     * changed is checked again under a new key. `media_file_id` is the video, `subtitle_path` the subtitle
+     * file, or null for a track with its `stream_order` and `unique_id`, and `audio_stream` the
+     * audio track a person chose, or null when the language chooses it. `new_subtitle_id` is the
+     * row of New Subtitles that asked, whose alerts are drawn again when the check ends, and
+     * `asked_by_person` whether a person asked rather than a setting. A row waits while
+     * `checked_at` is null, and `result_json` then holds the answer, which
+     * {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheck} reads. Tabularr can lose every
+     * row, because a lost check is asked for again.
+     *
+     * @return list<string>
+     */
+    public static function speechCheckStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_checks" (
+                subject_key       TEXT    NOT NULL PRIMARY KEY,
+                media_file_id     INTEGER NOT NULL,
+                video_stamp       TEXT    NOT NULL,
+                subtitle_path     TEXT,
+                stream_order      INTEGER,
+                unique_id         TEXT,
+                subtitle_language TEXT,
+                audio_stream      INTEGER,
+                new_subtitle_id   INTEGER,
+                asked_by_person   INTEGER NOT NULL DEFAULT 0,
+                asked_at          TEXT    NOT NULL,
+                checked_at        TEXT,
+                result_json       TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_checks_owed" ON "cache_speech_checks" (asked_at, media_file_id) WHERE checked_at IS NULL',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_checks_video" ON "cache_speech_checks" (media_file_id)',
         ];
     }
 

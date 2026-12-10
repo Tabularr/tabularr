@@ -255,6 +255,34 @@ final class NewSubtitlesController
     }
 
     /**
+     * POST /ui/new-subtitles/check-speech, Check Speech for the rows in `ids[]`. It asks for a
+     * check of each subtitle against the speech of its video, which Read Speech Profiles runs in
+     * the background, and draws the rows again, each in its place, saying that the check waits.
+     * The rows draw again when the check lands.
+     */
+    public function checkSpeech(Request $request): Response
+    {
+        $ids = self::ids($request, 'ids');
+        if ($ids === []) {
+            return Response::html(InlineStatus::error('Choose a subtitle to check against the speech.'), 400);
+        }
+        $asked = $this->page->askSpeech($ids);
+        if ($asked->isFailure()) {
+            return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', [
+                'rows' => [],
+                'unread' => 0,
+                'notice' => InlineStatus::error(ReaderMessage::of($asked)),
+            ]));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', [
+            'rows' => $this->page->rowsByIds($ids),
+            'unread' => 0,
+            'withNotice' => false,
+        ]));
+    }
+
+    /**
      * GET /partials/new-subtitles/requests/{id}/compare, the compare dialog of a subtitle before
      * and after the sync a request asked the subtitle manager for.
      */

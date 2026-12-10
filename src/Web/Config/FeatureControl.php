@@ -12,4 +12,7 @@ enum FeatureControl
 
     /** The token field of {@see \App\Web\Presenters\LanguageListField}, which stores two-letter codes joined by commas. */
     case Languages;
+
+    /** A menu of the setting's {@see FeatureSetting::$choices}, which stores the value of the one chosen. */
+    case Choice;
 }

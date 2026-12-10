@@ -105,6 +105,22 @@ With one subtitle file checked, *Basic Sync* compares its timing with another su
 
 A cue that the change would move to before the video starts is removed, and its row says so. A track inside a video that would lose every cue is left as it is, and the list on the left says so. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, and both keep the original as the other actions do.
 
+### Sync to Speech
+
+*Sync to Speech* lines a text subtitle up with the speech of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video once in the background, and the step says so until the check ends.
+
+The step shows:
+
+- what the check found, such as "Runs 3 s late against the speech", or why it did not sync
+- a strip with three lanes over the length of the video: when people speak, the lines now, and the lines after the sync
+- the parts, when a cut or an ad break moved part of the lines, each with a *Check* button that plays the video from 5 seconds before the part's first line
+- the lines it takes out because the video lacks their scene, by their numbers
+- every line with its time now and after the sync, and the lines at a join between two parts marked
+
+*The Video Shows* plays the subtitle as it is *Now* or *After the Sync*, and *Audio Track* chooses which track to listen to. Nothing is written until you click *Sync*. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, with the method *Against the Speech*.
+
+When the check is not sure, the step says why, such as that the subtitle has too few spoken lines or that the video has no audio track in the film's original language. It then offers *Basic Sync*, *Ask Bazarr to Sync* for a subtitle from Bazarr, and a button that checks again with another audio track of the video, named for its language, such as "Use the Spanish Audio Track".
+
 ## Pitfalls and quirks
 
 A file name can't hold every flag. Anything a change sets that the subtitle can't hold is left out, and a note beside *Apply* names it with a count.

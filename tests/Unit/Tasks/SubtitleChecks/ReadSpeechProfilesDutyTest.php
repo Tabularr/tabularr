@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\SubtitleChecks;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -27,6 +28,7 @@ final class ReadSpeechProfilesDutyTest extends TestCase
 {
     private SettableMonotonicClock $clock;
     private string $owed = '2026-12-09 10:00:00|1';
+    private string $checksOwed = '';
     private bool $scanning = false;
     private int $active = 0;
     /** @var list<array<array-key, mixed>> */
@@ -41,6 +43,17 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     {
         self::assertTrue($this->duty()->tick()->isSuccess());
         self::assertSame([['task_key' => TaskKeys::of(ReadSpeechProfilesSystemTask::class), 'trigger_source' => 'auto']], $this->launched);
+    }
+
+    /** A check whose video's profile is kept asks for no profile, and still needs a run to check it. */
+    public function testAWaitingCheckStartsTheTask(): void
+    {
+        $this->owed = '';
+        $this->checksOwed = '2026-12-09 10:00:00|1';
+
+        $this->tick($this->duty());
+
+        self::assertCount(1, $this->launched);
     }
 
     public function testNothingStartsWhileNothingIsAskedFor(): void
@@ -111,6 +124,8 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     {
         $asks = $this->createStub(SpeechProfileAsks::class);
         $asks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->owed));
+        $checks = $this->createStub(SpeechChecks::class);
+        $checks->method('owedState')->willReturnCallback(fn(): Result => Result::successWithString($this->checksOwed));
         $scans = $this->createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $jobs = $this->createStub(TaskJobRepository::class);
@@ -122,6 +137,6 @@ final class ReadSpeechProfilesDutyTest extends TestCase
             return Result::successWithArray(['job_id' => count($this->launched), 'status' => 'starting']);
         });
 
-        return new ReadSpeechProfilesDuty($asks, $scans, $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

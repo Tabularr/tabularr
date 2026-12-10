@@ -59,6 +59,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\TriggerSources;
 use App\Web\Security\OversizedBodyGuard;
 use App\Web\Security\TriggerCallerReader;
+use App\Web\Services\NewSubtitlesPage;
 use App\Web\Setup\AddressCheckCode;
 
 /**
@@ -98,6 +99,7 @@ final class TriggerHookController
         private readonly AddressCheckCode $addressCheckCode,
         private readonly TriggerCallerReader $callerReader,
         private readonly BazarrSubtitleArrivals $bazarrArrivals,
+        private readonly NewSubtitlesPage $newSubtitles,
     ) {}
 
     /**
@@ -506,7 +508,10 @@ final class TriggerHookController
                 // The subtitle is reported to New Subtitles here, and registered first when it is
                 // at a new path, because a run on the video never registers it and no run
                 // registers a file Tabularr already holds.
-                $this->bazarrArrivals->written($subtitle);
+                $waiting = $this->bazarrArrivals->waitingFile($subtitle);
+                if ($waiting !== null) {
+                    $this->newSubtitles->askSpeechForBazarr($waiting)->log($this->resultHandler, __METHOD__);
+                }
                 $result = $this->taskLifecycleService->launch([
                     'task_key' => $trigger->taskKey,
                     'preset_ids' => $trigger->presetIds,

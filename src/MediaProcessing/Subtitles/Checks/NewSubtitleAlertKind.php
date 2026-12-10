@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Checks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 
 /**
  * A kind of alert a row of New Subtitles can show, which the page's Alerts filter chooses, so a
@@ -18,6 +19,10 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
  * in SQL. No Alerts is the row that shows the green check, because nothing on it asks for a
  * look, and a note such as No Language Tag can show beside that check. Not Read is every row
  * whose subtitle Tabularr has not measured, which is also every row nobody has read yet.
+ *
+ * Each kind keeps its bit when a kind is added, because {@see BIT_ORDER} lists the kinds in the
+ * order their bits were given, so the sets already kept still mean what they meant. The menu
+ * lists the kinds in the order of the cases.
  */
 enum NewSubtitleAlertKind: string
 {
@@ -36,6 +41,9 @@ enum NewSubtitleAlertKind: string
     /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
     case Timing = 'timing';
 
+    /** A check against the speech of the video found that the lines need a sync. */
+    case Speech = 'speech';
+
     /** The subtitle names no language, and its text reads as one. */
     case NoLanguageTag = 'no_language_tag';
 
@@ -48,6 +56,20 @@ enum NewSubtitleAlertKind: string
     /** Nothing on the row asks for a look, so it shows the green check. */
     case NoAlerts = 'no_alerts';
 
+    /** The kinds in the order their bits were given, a new kind always last. */
+    private const array BIT_ORDER = [
+        self::ReadsAsAnotherLanguage,
+        self::AdsFound,
+        self::TextErrors,
+        self::LongLines,
+        self::Timing,
+        self::NoLanguageTag,
+        self::VideoChanged,
+        self::NotRead,
+        self::NoAlerts,
+        self::Speech,
+    ];
+
     /** The name of the kind in the Alerts menu. */
     public function label(): string
     {
@@ -57,6 +79,7 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Text Errors',
             self::LongLines => 'Long Lines',
             self::Timing => 'Timing',
+            self::Speech => 'Speech',
             self::NoLanguageTag => 'No Language Tag',
             self::VideoChanged => 'Video Changed',
             self::NotRead => 'Not Read',
@@ -73,6 +96,7 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
+            self::Speech => 'Subtitles whose lines a check against the speech of the video found out of sync.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
             self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
             self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',
@@ -83,16 +107,17 @@ enum NewSubtitleAlertKind: string
     /** The bit of the kind in a row's set of kinds. */
     public function bit(): int
     {
-        return 1 << array_search($this, self::cases(), true);
+        return 1 << (int) array_search($this, self::BIT_ORDER, true);
     }
 
     /**
      * The kinds a row shows, as bits: the reason it waits again, then each of its facts. A fact
      * Tabularr has not measured yet, such as a timing comparison that waits for a video's tracks,
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
-     * look, which is when the row draws the green check.
+     * look, which is when the row draws the green check. A check against the speech that found
+     * the lines out of sync is Speech.
      */
-    public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts): int
+    public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
         $mask = $reason === NewSubtitleReason::New ? 0 : self::VideoChanged->bit();
         $quiet = $reason === NewSubtitleReason::New;
@@ -104,6 +129,11 @@ enum NewSubtitleAlertKind: string
             if ($kind !== null) {
                 $mask |= $kind->bit();
             }
+        }
+
+        if ($speech !== null && $speech->kind()->hasChange()) {
+            $mask |= self::Speech->bit();
+            $quiet = false;
         }
 
         return $quiet ? $mask | self::NoAlerts->bit() : $mask;

@@ -591,12 +591,22 @@ final class SettingsRegistry
         'new_subtitles.languages' => ['type' => 'string', 'category' => 'library', 'default' => 'en', 'store' => self::STORE_DB],
         'new_subtitles.list_no_language' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
+        // The Sync to Speech section of the Scanning settings page. Check New Subtitles Against
+        // the Speech is a {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting}
+        // value, For Every New Subtitle by default, which checks each new subtitle whose timing
+        // check found nothing to compare with or said Timing unclear, in Read Speech Profiles and
+        // never during a scan. A check only finds a change. The two Bazarr keys decide whether a
+        // subtitle Bazarr downloads is checked, on by default, and whether its sync is written
+        // with no person to look at it first, off by default. See SpeechChecks.
+        'speech_sync.new_subtitles' => ['type' => 'string', 'category' => 'library', 'default' => 'every', 'store' => self::STORE_DB],
+        'speech_sync.bazarr_check' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
+        'speech_sync.bazarr_write' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
         // Keep Speech Profiles: how many days a video's speech profile is kept after a subtitle
         // sync last used it, and the most megabytes all of them may take in runtime.db, past
         // which the least recently used go first. A profile takes about 255 KB for each hour of
         // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
-        'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650],
-        'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400],
+        'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650, 'advanced' => true],
+        'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400, 'advanced' => true],
         // Whether a library scan reads the MediaInfo of the files it finds. Off, every library
         // scan, Scan & Update and the folder watcher's included, reads everything else a new
         // file needs and leaves its MediaInfo for Read Missing MediaInfo or the next scan with

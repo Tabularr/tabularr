@@ -126,7 +126,9 @@ final readonly class SubtitleStepPresenter
             ];
         }
 
-        // Basic Sync with no offset and no speed, or with values out of range, changes nothing.
+        // Basic Sync with no offset and no speed, or with values out of range, changes nothing, and
+        // so does Sync to Speech on one subtitle its check refused or found in sync. A panel names
+        // its own footer note for that in `idleNote`.
         $syncIdle = $action === SubtitleApplyAction::Sync && ($panel['noChange'] ?? false) === true;
         $applyCount = $syncIdle ? 0 : array_sum(array_map(
             static fn(SubtitleApplyRoute $route): int => $action === SubtitleApplyAction::Fix && $previewRefused !== []
@@ -146,7 +148,7 @@ final readonly class SubtitleStepPresenter
             'groups' => array_values($groups),
             'refused' => $refused,
             'footerNote' => $syncIdle && $routing->routes !== []
-                ? 'Nothing changes. Set an offset or a speed.'
+                ? (is_string($panel['idleNote'] ?? null) ? $panel['idleNote'] : 'Nothing changes. Set an offset or a speed.')
                 : self::footerNote($action, $routing->routes, $inventory, $refusedReasons, $previewRefused !== [])
                     . ($applyCount === 0 ? '' : self::originalsNote($action, $routing->routes, $panel)),
             'footerWarnings' => $namePanel['warnings'] ?? [],

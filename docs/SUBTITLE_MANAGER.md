@@ -504,7 +504,8 @@ order, a line in two parts, more than one part through the end or one through th
 another part's line comes after, and the offset and factor ranges above.
 
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
-  moves alike, through `SpeechAlignment::change()`.
+  moves alike, through `SpeechAlignment::change()`, which Sync to Speech and the method Against the
+  Speech of both sync tasks write.
 
 - A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
   `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
@@ -532,6 +533,43 @@ another part's line comes after, and the offset and factor ranges above.
   still the defaults, so it never overwrites what a person typed or a row's alert filled in. A
   waiting note carries the video's `embeddedText` topic, and the step is drawn again when the
   extraction ends. An unsure answer, too few lines, and no reference draw no note.
+
+## Sync to Speech
+
+Sync to Speech is the step of Edit Subtitles that lines a text subtitle up with the speech of its
+video, with no speech recognition. `SubtitleAction::SpeechSync` names it `speech`, and both
+`SubtitleManagerController::step()` and `SubtitleApplyController` run it as Basic Sync's tasks
+with the run option `sync_method` set to `speech`, so Retime Subtitle Files and Retime Embedded
+Subtitles do the writing, through `SubtitleRetimer`, and nothing is written before Sync.
+
+- `SubtitleSpeechSyncStep` draws the panel from the kept check of the subtitle, which
+  `SpeechChecks` keeps in `runtime.cache_speech_checks`. A step opened for a subtitle with no kept
+  check asks for one as a person, and the panel waits on the video's `speechChecks` topic, which
+  `SpeechCheckFollowUp` publishes `SPEECH_CHECKED` on, so the step is drawn again when the check
+  ends. `app/subtitle-diff` takes the event from the waiting state's `data-pending-event`.
+- The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
+  cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
+  cues after the sync, with each join of a change in parts drawn across the last. The speech lane
+  draws the stretches louder than the median of the kept profile, where 255 is the loudest.
+- The parts table lists each part's lines, where it starts, how far it moves, its speed, and how
+  much clearer its shift is than the next. Its Check button plays the video from 5 seconds before
+  the part's first line, `CHECK_LEAD_MS`, with the times after the sync.
+- The cue table shows the times the retimer writes, read back from its own output, so a line that
+  ends at a join shows the shorter end, and a line at a join is marked. A line no part covers is
+  taken out, and the panel lists the taken out lines by their numbers, which count from 1 in file
+  order as `SubtitleSyncChange` numbers lines, never by the SRT cue number.
+- A check that lines up only part of the video says so in a note, and the sync still writes.
+- A refusal says why with its facts and offers Basic Sync, Ask Bazarr to Sync when the subtitle
+  came from Bazarr, and, when the video holds another audio track, a button named for that track,
+  such as Use the Spanish Audio Track, which sets the run option `speech_audio_track` and checks
+  again. A video with only a dub is refused with that button.
+- The panel's own controls choose what the video shows, Now or After the Sync, and the audio
+  track. The speeds the check tried are listed under them.
+
+`SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
+`SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the
+aligner `SpeechProfile::forAligner()`. A test that keeps a profile stores
+`SpeechProgram::keptProfile()`, so it goes through the same turn.
 
 ## Subtitle checks
 

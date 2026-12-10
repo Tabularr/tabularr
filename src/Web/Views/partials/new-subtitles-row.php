@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\LanguageFlags;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Web\Config\Icon;
+use App\Web\Config\SettingsDestination;
+use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FlagIcon;
@@ -15,6 +18,7 @@ use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\AutomaticIcon;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * One row of New Subtitles: its box, its video, its subtitle, its flags, where it came from and
@@ -36,7 +40,12 @@ use App\Web\Services\AutomaticIcon;
  * moved, with Compare. A file whose subtitle manager's history the background has not read yet
  * says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
  * a button that opens Edit Subtitles on that step, such as Fix for Long lines, and Review marks
- * every such step in the dialog's bar. An ignored row has Review and Stop Ignoring,
+ * every such step in the dialog's bar. A check against the speech of the video shows as an alert
+ * marked with a wave, which opens Sync to Speech, with Sync to Speech beside a change to write. A
+ * waiting row whose timing is in question offers Check Speech, which asks Read Speech Profiles to
+ * check it in the background, and the row says that the check waits until the check lands, when
+ * the row draws again. While Check New Subtitles Against the Speech is not For Every New
+ * Subtitle, such a row whose timing looks off also links to that setting. An ignored row has Review and Stop Ignoring,
  * and a checked row, crossed out, has Review alone. A row just ignored, which the Waiting list
  * draws in its place after Ignore in Edit Subtitles or in another tab, is crossed out as a
  * checked row is and wears the Ignored badge where a checked row wears Checked. Review opens Edit Subtitles on the subtitle,
@@ -96,7 +105,7 @@ $whenHtml = match (true) {
 };
 ?>
 <div class="ns-row<?= $checked || $justIgnored ? ' is-checked' : '' ?>" id="new-subtitle-<?= ViewEscape::escape($row->id) ?>" data-new-subtitle-row data-id="<?= ViewEscape::escape($row->id) ?>"<?= $pageRow->justMarked ? ' data-just-marked' : '' ?>
-     data-track="<?= $row->isTrack() ? '1' : '0' ?>" data-group="<?= ViewEscape::escape($row->groupKey()) ?>" data-review-url="<?= ViewEscape::escape($reviewUrl) ?>"<?= $pageRow->readsAfterDrawing() ? ' data-unread' : '' ?><?= $pageRow->factsWaitUrl === '' ? '' : ' data-facts-wait="' . ViewEscape::escape($pageRow->factsWaitUrl) . '" data-facts-video="' . ViewEscape::escape($pageRow->factsWaitVideo ?? $row->mediaFileId) . '"' ?><?= $pageRow->labelWaitUrl === '' || $pageRow->videoId === null ? '' : ' data-label-video="' . ViewEscape::escape($pageRow->videoId) . '" data-label-wait="' . ViewEscape::escape($pageRow->labelWaitUrl) . '"' ?>
+     data-track="<?= $row->isTrack() ? '1' : '0' ?>" data-group="<?= ViewEscape::escape($row->groupKey()) ?>" data-review-url="<?= ViewEscape::escape($reviewUrl) ?>"<?= $pageRow->readsAfterDrawing() ? ' data-unread' : '' ?><?= $pageRow->speechWaits() ? ' data-speech-wait' : '' ?><?= $pageRow->factsWaitUrl === '' ? '' : ' data-facts-wait="' . ViewEscape::escape($pageRow->factsWaitUrl) . '" data-facts-video="' . ViewEscape::escape($pageRow->factsWaitVideo ?? $row->mediaFileId) . '"' ?><?= $pageRow->labelWaitUrl === '' || $pageRow->videoId === null ? '' : ' data-label-video="' . ViewEscape::escape($pageRow->videoId) . '" data-label-wait="' . ViewEscape::escape($pageRow->labelWaitUrl) . '"' ?>
      <?= ($oob ?? false) ? 'hx-swap-oob="outerHTML"' : '' ?><?= RowMenu::row('new-subtitle', $name) ?><?= $row->isTrack() ? '' : RowMenu::paths([['path' => $row->filePath, 'folder' => false]]) ?>>
     <span class="ns-cell-check">
         <?php if (!$ignored): ?>
@@ -171,9 +180,9 @@ $whenHtml = match (true) {
                 <?php if ($alert->step !== null): ?>
                     <?php $alertTooltip = $alert->sentence . ' ' . $alert->stepSentence(); ?>
                     <button type="button" class="ns-alert ns-opens-step" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step)) ?>" data-row-action="alert-step" data-step="<?= ViewEscape::escape($alert->step->value) ?>"
-                            data-tooltip="<?= ViewEscape::escape($alertTooltip) ?>" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alertTooltip) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></button>
+                            data-tooltip="<?= ViewEscape::escape($alertTooltip) ?>" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alertTooltip) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, icon: $alert->speech ? Icon::SubtitleSpeech : null, attributes: ['aria-hidden' => 'true']) ?></button>
                 <?php else: ?>
-                    <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($alert->sentence) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alert->sentence) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></span>
+                    <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($alert->sentence) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alert->sentence) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, icon: $alert->speech ? Icon::SubtitleSpeech : null, attributes: ['aria-hidden' => 'true']) ?></span>
                 <?php endif; ?>
                 <?php if ($alert->opensBasicSync() && $waiting): ?>
                     <button type="button" class="btn btn--xs" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs)) ?>"
@@ -182,6 +191,20 @@ $whenHtml = match (true) {
                     </button>
                 <?php endif; ?>
             <?php endforeach; ?>
+            <?php if ($pageRow->offersSpeechSync()): ?>
+                <button type="button" class="btn btn--xs" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl('', null, SubtitleAction::SpeechSync)) ?>" data-row-action="speech-sync"
+                        data-tooltip="Open Edit Subtitles on Sync to Speech"><?= Icon::SubtitleSpeech->html() ?> Sync to Speech</button>
+            <?php endif; ?>
+            <?php if ($pageRow->speechWaits()): ?>
+                <span class="ns-request ns-request--waiting" role="status" data-speech-waits><?= Icon::BusySpinner->html('fa-spin') ?> Checking the speech</span>
+            <?php elseif ($waiting && $pageRow->offersSpeechCheck): ?>
+                <button type="button" class="btn btn--xs" hx-post="/ui/new-subtitles/check-speech" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="check-speech"
+                        data-tooltip="Check the lines against the speech of the video in the background"><?= Icon::SubtitleSpeech->html() ?> Check Speech</button>
+                <?php if ($pageRow->speechHint): ?>
+                    <a class="ns-speech-hint" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Scanning, setting: SpeechCheckSetting::KEY)) ?>"
+                       data-tooltip="Open the setting that checks every new subtitle against the speech by itself">Always Check Speech</a>
+                <?php endif; ?>
+            <?php endif; ?>
             <?php if ($pageRow->waitsForManager()): ?>
                 <span class="ns-request ns-request--waiting" role="status"><?= Icon::BusySpinner->html('fa-spin') ?> <?= ViewEscape::escape($requestLine) ?></span>
             <?php elseif ($pageRow->requestFailed()): ?>

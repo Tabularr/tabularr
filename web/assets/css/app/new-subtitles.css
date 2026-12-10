@@ -453,6 +453,14 @@
     color: var(--text-muted);
 }
 
+/* The link to the setting that checks every new subtitle against the speech, beside Check Speech,
+   in the size of the alerts column's notes. */
+.ns-speech-hint {
+    align-self: center;
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
 /* The buttons are taller than a line, so they center on the first line rather than start on it. */
 .ns-actions {
     display: flex;
