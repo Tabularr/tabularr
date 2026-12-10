@@ -228,6 +228,7 @@ describe("title tag selection", () => {
         const rows = links.map(([link, tag]) => `
             <tr data-tag-id="${link}">
                 <td class="ttag-col-select"><input type="checkbox" data-ttag-select name="mapping_ids[]" value="${link}"><input type="checkbox" data-ttag-select name="tag_ids[]" value="${tag}" hidden></td>
+                <td class="data-table__fill"><span class="title-tag-chip" draggable="true" data-ttag-drag="${tag}">Tag ${tag}</span></td>
             </tr>`).join("");
         document.body.innerHTML = `
             <section id="ttag-pane" data-view="app:1" hx-get="/partials/tags/view">
@@ -332,5 +333,117 @@ describe("title tag selection", () => {
         start(document.querySelector('tr[data-tag-id="1"] .tag-chip'));
         expect(moved).toEqual([["text/plain", "1,2"]]);
         expect(transfer.effectAllowed).toBe("move");
+    });
+
+    /**
+     * Starts a drag on an element the way the browser does, and returns what it put on the
+     * drag: each call's type and value.
+     *
+     * @param {Element | null} element
+     * @returns {{moved: Array<[string, string]>, transfer: {effectAllowed: string}}}
+     */
+    function drag(element) {
+        /** @type {Array<[string, string]>} */
+        const moved = [];
+        const transfer = {effectAllowed: "", dropEffect: "", setData: (/** @type {string} */ type, /** @type {string} */ value) => moved.push([type, value])};
+        const event = new Event("dragstart", {bubbles: true, cancelable: true});
+        Object.defineProperty(event, "dataTransfer", {value: transfer});
+        element?.dispatchEvent(event);
+        return {moved, transfer};
+    }
+
+    /**
+     * Local only or Archived reduced to its drag markup: rows with no box, each tag's chip
+     * carrying the tag's id.
+     *
+     * @param {string} view
+     * @param {string[]} ids
+     */
+    function renderWithoutBoxes(view, ids) {
+        const rows = ids.map((id) => `
+            <tr data-tag-id="${id}" data-ttag-tag-id="${id}">
+                <td class="ttag-cell-tag"><button class="ttag-tag-open" draggable="true" data-ttag-drag="${id}"><span class="tag-chip">Tag ${id}</span></button></td>
+                <td class="data-table__num">${id}</td>
+            </tr>`).join("");
+        document.body.innerHTML = `
+            <nav id="ttag-nav"><a class="section-nav-item" data-ttag-drop-group="4">Release groups</a></nav>
+            <section id="ttag-pane" data-view="${view}" hx-get="/partials/tags/view">
+                <table data-ttag-selectable="0"><tbody>${rows}</tbody></table>
+            </section>`;
+        syncTagSelection();
+        initTitleTagSelection();
+    }
+
+    for (const view of ["local", "archived"]) {
+        it(`starts a group drag on the tag alone in ${view}, which has no boxes`, () => {
+            renderWithoutBoxes(view, ["7", "8"]);
+
+            const {moved, transfer} = drag(document.querySelector('tr[data-tag-id="8"] .tag-chip'));
+
+            expect(moved).toEqual([["text/plain", "8"]]);
+            expect(transfer.effectAllowed).toBe("move");
+        });
+    }
+
+    it("drags a connection's Imported row as its tag, and the checked rows as their tags, never as the links", () => {
+        renderLinks([["10", "1"], ["11", "2"], ["12", "3"]]);
+        initTitleTagSelection();
+
+        expect(drag(document.querySelector('tr[data-tag-id="11"] [data-ttag-drag]')).moved).toEqual([["text/plain", "2"]]);
+
+        click(/** @type {Element} */ (document.querySelector("input[name='mapping_ids[]'][value='10']")));
+        click(/** @type {Element} */ (document.querySelector("input[name='mapping_ids[]'][value='12']")));
+
+        expect(drag(document.querySelector('tr[data-tag-id="12"] [data-ttag-drag]')).moved).toEqual([["text/plain", "1,3"]]);
+        expect(drag(document.querySelector('tr[data-tag-id="11"] [data-ttag-drag]')).moved, "an unchecked row drags alone").toEqual([["text/plain", "2"]]);
+    });
+
+    it("drags the imported rows of a connection's All list, and leaves the rows with no tag here", () => {
+        document.body.innerHTML = `
+            <section id="ttag-pane" data-view="app:1" hx-get="/partials/tags/view">
+                <table data-ttag-selectable="0"><tbody>
+                    <tr data-ttag-tag-id="5" data-mapping-id="20"><td><span class="title-tag-chip" draggable="true" data-ttag-drag="5">Anime</span></td></tr>
+                    <tr class="ttag-row--dim"><td class="data-table__main">skipped-tag</td><td>Skipped in review</td></tr>
+                </tbody></table>
+            </section>`;
+        syncTagSelection();
+        initTitleTagSelection();
+
+        expect(drag(document.querySelector("[data-ttag-drag='5']")).moved).toEqual([["text/plain", "5"]]);
+        expect(drag(document.querySelector(".ttag-row--dim .data-table__main")).moved).toEqual([]);
+    });
+
+    it("assigns the dragged connection row's tag, not its link, to the group it is dropped on", () => {
+        renderLinks([["10", "1"], ["11", "2"]]);
+        document.body.insertAdjacentHTML("afterbegin", '<nav id="ttag-nav"><a class="section-nav-item" data-ttag-drop-group="4">Release groups</a></nav>');
+        initTitleTagSelection();
+        /** @type {Array<{endpoint: string, values: Record<string, unknown>}>} */
+        const posts = [];
+        const win = /** @type {any} */ (window);
+        const htmx = win.htmx;
+        win.htmx = {ajax: (/** @type {string} */ _method, /** @type {string} */ endpoint, /** @type {{values: Record<string, unknown>}} */ options) => {
+            posts.push({endpoint, values: options.values});
+            return Promise.resolve();
+        }};
+        try {
+            drag(document.querySelector('tr[data-tag-id="11"] [data-ttag-drag]'));
+            const group = /** @type {HTMLElement} */ (document.querySelector("[data-ttag-drop-group='4']"));
+            const over = new Event("dragover", {bubbles: true, cancelable: true});
+            Object.defineProperty(over, "dataTransfer", {value: {dropEffect: ""}});
+            group.dispatchEvent(over);
+            expect(over.defaultPrevented, "the group takes the drop").toBe(true);
+            expect(group.classList.contains("is-drop-target")).toBe(true);
+
+            const drop = new Event("drop", {bubbles: true, cancelable: true});
+            group.dispatchEvent(drop);
+
+            expect(posts).toHaveLength(1);
+            expect(posts[0].endpoint).toBe("/ui/tags/groups/assign");
+            expect(posts[0].values["group_id"]).toBe("4");
+            expect(posts[0].values["tag_ids[]"]).toEqual(["2"]);
+            expect(group.classList.contains("is-drop-target")).toBe(false);
+        } finally {
+            win.htmx = htmx;
+        }
     });
 });

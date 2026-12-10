@@ -122,15 +122,29 @@ final readonly class OrderPreview
 
     /**
      * The options of the New Order list, which a combobox draws: the orders to choose from, after
-     * Choose… while the series has no order Tabularr knows.
+     * Choose… while the series has no order Tabularr knows. The order that fixes the files the
+     * server shows as the wrong episode carries its tag, as Closest does on an Episode Matching card.
      *
-     * @return list<array{value: string, label: string}>
+     * The card reads the orders the server lists from its last sync, so where this answer of the
+     * server does not list that order, it is added under its name, and the dialog reads it when chosen.
+     *
+     * @param string $fixes The value of the order that fixes them, '' for none.
+     * @param string $fixesName The name of that order, which an order the answer does not list is shown by.
+     * @return list<array{value: string, label: string, badge?: string, badgeTone?: string}>
      */
-    public function comboOptions(): array
+    public function comboOptions(string $fixes = '', string $fixesName = ''): array
     {
         $options = $this->orderId === null ? [['value' => '', 'label' => 'Choose…']] : [];
+        $tagged = false;
         foreach ($this->choices() as $choice) {
-            $options[] = ['value' => $choice['value'], 'label' => $choice['label']];
+            $fixing = $fixes !== '' && $choice['value'] === $fixes;
+            $tagged = $tagged || $fixing;
+            $options[] = $fixing
+                ? ['value' => $choice['value'], 'label' => $choice['label'], 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success']
+                : ['value' => $choice['value'], 'label' => $choice['label']];
+        }
+        if ($fixes !== '' && !$tagged && $fixesName !== '') {
+            $options[] = ['value' => $fixes, 'label' => $fixesName, 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success'];
         }
 
         return $options;
@@ -218,34 +232,20 @@ final readonly class OrderPreview
         return $episode->shownNow === ShownAs::Another || $episode->shownNow === ShownAs::Unmatched;
     }
 
-    /** How many files of every library the server shows as the wrong episode or as none now. */
+    /**
+     * How many files the server shows as the wrong episode or as none now, each file once by its
+     * path, as an Episode Matching card counts them. Two libraries over one folder list the same
+     * file twice, and an episode the server names no file of counts by its own id.
+     */
     public function shownWrongCount(): int
     {
-        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), self::shownWrong(...)));
-    }
+        $files = [];
+        foreach ($this->plan === null ? [] : array_filter($this->plan->all(), self::shownWrong(...)) as $episode) {
+            $paths = $episode->now->paths;
+            $files[$paths === [] ? 'item:' . $episode->now->remoteId : 'path:' . min($paths)] = true;
+        }
 
-    /**
-     * The sentence over the list of the order the server shows the series in now, which counts the
-     * files it shows as the wrong episode or as none, in the words an Episode Matching card counts
-     * them with, such as "Plex Main shows 2 files as the wrong episode.", or says that it shows none
-     * as the wrong episode.
-     *
-     * @param string $serverName The name of the media server's connection, such as Plex Main.
-     */
-    public function shownWrongSentence(string $serverName): string
-    {
-        $all = $this->plan === null ? [] : $this->plan->all();
-        $another = count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->shownNow === ShownAs::Another));
-        $none = count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->shownNow === ShownAs::Unmatched));
-        $anotherWords = CountFormatter::withNoun($another, 'file', 'files') . ' as the wrong episode';
-        $noneWords = CountFormatter::withNoun($none, 'file', 'files') . ' as no episode';
-
-        return $serverName . ' shows ' . match (true) {
-            $another > 0 && $none > 0 => $anotherWords . ' and ' . $noneWords,
-            $another > 0              => $anotherWords,
-            $none > 0                 => $noneWords,
-            default                   => 'no file as the wrong episode',
-        } . '.';
+        return count($files);
     }
 
     /** What the Shown As column says of what the server shows of a file now. */

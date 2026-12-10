@@ -39,6 +39,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
+  like.** A Preview row shows the group as the list of groups on the left of the page shows it,
+  with its icon or color and its number of tags, beside the chip of a tag that follows the group's
+  color and icon. Both change as you type the name and pick the color and the icon, and when the
+  tag editor's New Group opened the dialog, the chip carries that tag's name. The dialog is also
+  640 pixels wide in place of 900, so its colors and icons no longer leave half of it empty.
+- **UI — A tag can be dragged onto a group from every view of the Title Tags page that lists
+  tags.** Local only, Archived, and a connection's page, in its Imported and All lists, now drag a
+  tag onto a group in the list on the left, as All tags, Ungrouped, a group, and the Media Panel
+  views already did. On a connection's page, a checked row drags the tags of every checked row with
+  it. A connection tag that is not linked to a tag here has nothing to drag.
 - **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
   of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
   by file name, or by the path from the part's folder when the subtitle is in the part's own folder
@@ -477,6 +488,22 @@ All notable changes to this project are documented here. The format follows
 - **Settings — Keep Speech Profiles and Most Space for Speech Profiles are on the Scanning page.**
   They show while Show Advanced is on.
 
+- **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
+  series held by two or more media servers, the Media Server menu is the first cell over the list,
+  and it works while the series reads and after the read fails. Opened from a server's count of
+  wrong files, the New Order menu tags the order that fixes them Fixes These Files, or ends with a
+  note that no order the server lists does. Rename Files to Episode Order and Write .plexmatch Files
+  are buttons beside Shown as Wrong, a step to take in the server is one line under that view, and
+  "No file on your disks changes." stands beside Cancel and Set Order. A file in two libraries counts
+  once, the note that Set Order changes every library shows only once New Order differs from Order
+  Now, rows Plex shows right carry no badge, and every warning looks alike.
+- **UI — The Episode Matching card and Set Episode Order say only what a person needs.** Each panel,
+  callout, and note says one fact, a warning says only the problem with its fix as a button or a
+  short instruction, and the reasons are in tooltips and the manual. Write Files on a card reads
+  Write .plexmatch Files.
+- **UI — Text calls an episode's title its episode title.** Metadata Choices, the File Naming
+  settings, task descriptions, and the manual say episode title, file name, and folder name where
+  they said a bare name.
 - **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
   Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
   Unicode name and more words, and Tabularr keeps one list of synonyms for the words people type,
@@ -2115,6 +2142,9 @@ All notable changes to this project are documented here. The format follows
 - **Subtitles — Follow Video stays off in the review of a subtitle when you move to the next
   track of the same video.** It turned on again when the next column took the video's player.
 
+- **UI — The Episode Matching orders table keeps every row the same height.** Each row of the
+  orders table is at least 28 pixels, and the Closest tag stands on the same line as the order's
+  title in every row. The head of the Set Episode Order list now covers the rows scrolled under it.
 - **UI — The Filters menu's first option reads No Preset every time.** The Media Table page draws
   it as No Preset, but the menu drawn again after the page loads, and after each change of filter
   preset, read "No preset", so the option changed case. It now keeps the page's name.

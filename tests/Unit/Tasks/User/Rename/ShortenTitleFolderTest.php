@@ -412,7 +412,7 @@ final class ShortenTitleFolderTest extends TestCase
 
         self::assertTrue($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
         self::assertStringContainsString(
-            'Shorten the Title Folder leaves the folder "' . $folder . '" as it is, because its name holds no ID, so a media server could match the shorter name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as {tvdb-{TvdbId}}, and give the folder its new name with Rename Title Folders to Match Media Manager.',
+            'Shorten the Title Folder leaves the folder "' . $folder . '" as it is, because its folder name holds no ID, so a media server could match the shorter folder name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as {tvdb-{TvdbId}}, and give the folder its new name with Rename Title Folders to Match Media Manager.',
             $this->text($batch, $one),
         );
         self::assertDirectoryExists($this->root . '/' . $folder);
@@ -433,7 +433,7 @@ final class ShortenTitleFolderTest extends TestCase
 
         self::assertTrue($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
         self::assertStringContainsString(
-            'because its name holds no ID that Den reads, so Den could match the shorter name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as [tvdbid-{TvdbId}],',
+            'because its folder name holds no ID that Den reads, so Den could match the shorter folder name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as [tvdbid-{TvdbId}],',
             $this->text($batch, $one),
         );
         self::assertSame([], $this->asked);

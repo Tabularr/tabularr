@@ -388,6 +388,18 @@ img.menu-item-icon {
     margin-top: 2px;
 }
 
+/* A note that says the rows cannot do what a person may look for in them, such as a list of
+   episode orders in which no order fixes a file. Its text takes the body text color, because the
+   muted color stands at 3.7 to 1 in the dark theme and a warning is read, and its icon takes the
+   warning color, as a warning callout's icon does. */
+.menu-note--warning {
+    color: var(--text);
+}
+
+.menu-note--warning > i {
+    color: var(--warning-icon);
+}
+
 /* A field at the top of a menu that filters its rows, and the rows it filters. The rows
    scroll on their own, so the field stays in view. */
 .menu-search {

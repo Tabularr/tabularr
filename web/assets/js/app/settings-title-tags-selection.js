@@ -9,6 +9,10 @@
  * swap of the same view, such as a search or a refresh, and drops the ones the new rows no
  * longer show, so an action never reaches a row out of sight. A pane that answers a selection
  * action carries `data-selection="clear"` and starts empty.
+ *
+ * It also drags tags onto a group in the left list, from every view that lists tags. A row's
+ * `[data-ttag-drag]` handle names its tag, a checked row drags every checked row's tag, and a
+ * drop posts the tags to `/ui/tags/groups/assign`. A row with no tag here has no handle.
  */
 
 import {countText, formatCount} from "app/count-formatter";
@@ -54,6 +58,22 @@ function selectableRows(pane) {
  */
 function boxesOf(row) {
     return /** @type {HTMLInputElement[]} */ (Array.from(row.querySelectorAll("input[data-ttag-select]")));
+}
+
+/**
+ * The id of the tag a row drags onto a group: its handle's `data-ttag-drag`, else the tag id its
+ * row menu reads, else its tag box. A connection's row keeps the link's id in `data-tag-id`, so
+ * that is never read here. A row with none of them has no tag here and drags nothing.
+ *
+ * @param {HTMLElement} row
+ * @returns {string}
+ */
+function tagIdOf(row) {
+    const handle = row.querySelector("[data-ttag-drag]");
+    const box = row.querySelector("input[data-ttag-select][name='tag_ids[]']");
+    return (handle instanceof HTMLElement ? handle.dataset.ttagDrag : "")
+        || row.dataset.ttagTagId
+        || (box instanceof HTMLInputElement ? box.value : "");
 }
 
 /** The bar's buttons that act on the checked rows, which stay disabled while none is checked. */
@@ -359,12 +379,22 @@ export function initTitleTagSelection() {
     document.addEventListener("dragstart", (event) => {
         const target = event.target instanceof Element ? event.target : null;
         const handle = target?.closest("#ttag-pane [data-ttag-drag]");
-        const row = handle?.closest("table[data-ttag-selectable='1'] tbody tr[data-tag-id]");
-        if (!(row instanceof HTMLElement) || !event.dataTransfer) {
+        const row = handle?.closest("tbody tr");
+        const pane = paneOf();
+        if (!(row instanceof HTMLElement) || !pane || !event.dataTransfer) {
             return;
         }
-        const id = row.dataset.tagId || "";
-        draggedIds = selection.ids.has(id) ? [...selection.ids] : [id];
+        const own = tagIdOf(row);
+        if (own === "") {
+            return;
+        }
+        // A checked row drags every checked row with it. The selection holds each row's
+        // `data-tag-id`, which on a connection's page is the link's id, so each is read back as
+        // the tag its row links to.
+        const checked = row.closest("table[data-ttag-selectable='1']") !== null && selection.ids.has(row.dataset.tagId || "");
+        draggedIds = checked
+            ? [...new Set(selectableRows(pane).filter((each) => selection.ids.has(each.dataset.tagId || "")).map(tagIdOf).filter((id) => id !== ""))]
+            : [own];
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", draggedIds.join(","));
     });

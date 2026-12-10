@@ -1,6 +1,7 @@
 /* The tag editor and the group dialog of the Title tags page: the open color grid, the
-   icon grid's fill, the linked app tags, the filter rows and the footer. The rows sit on
-   the described form of modals.css. */
+   icon grid's fill, the linked app tags, the group preview, the filter rows and the footer. The
+   tag editor's rows sit on the described form of modals.css, and the group dialog's, which have
+   no descriptions, on its compact form. */
 
 /* The Color and Icon rows of the tag editor and the group dialog open with tiles about as tall as a small control, so their
    labels line up with the first row of tiles rather than with an input. */
@@ -27,6 +28,49 @@
 
 .ttag-editor-tag:empty {
     display: none;
+}
+
+/* The group dialog's preview: the group's item as the list of groups draws it, and the chip of
+   a tag that follows the group, each under a muted line that says where it shows. The item sits in
+   a frame as wide as the list's items, and it is a picture, so the frame takes the pointer from it
+   and it shows no hover. An empty name shows the muted words Group Name in its place. */
+.ttag-editor-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-10);
+    padding-top: var(--space-2);
+}
+
+.ttag-editor-preview-place {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.ttag-editor-preview-where {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.ttag-editor-preview-nav {
+    display: flex;
+    flex-direction: column;
+    width: 180px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    pointer-events: none;
+}
+
+.ttag-editor-preview-unnamed {
+    color: var(--text-muted);
+}
+
+/* The two places are as tall as each other, so the chip stands on the middle of the item beside it. */
+.ttag-editor-preview-tag {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
 }
 
 /* The palette over the colors that stay the same in every theme. The column has no minimum, so

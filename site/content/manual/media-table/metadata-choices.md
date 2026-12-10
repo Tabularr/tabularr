@@ -21,7 +21,7 @@ help:
   - dialog:metadata-choices
 ---
 
-*Metadata Priority* on {page:Settings.Metadata} decides which source each detail comes from first, for the whole library. *Metadata Choices* overrides that for one title, or for the titles you select. So you can take an anime's episode names from TMDB, or show a movie in Spanish, without changing anything else.
+*Metadata Priority* on {page:Settings.Metadata} decides which source each detail comes from first, for the whole library. *Metadata Choices* overrides that for one title, or for the titles you select. So you can take an anime's episode titles from TMDB, or show a movie in Spanish, without changing anything else.
 
 <!-- fold What is a source? -->
 A source is an app or a site that knows something about a title: Sonarr, Radarr, or Lidarr, a media server such as Plex, or a metadata provider such as TMDB. Each may have a different name, a different date, or none. Tabularr shows one value for each detail, from the first source that has one.
@@ -51,7 +51,7 @@ A source is listed once its connection is on, and *NFO Files* once a [library pa
 As you change a field, the bottom of the dialog says what saving would change:
 
 - the new title
-- how many episode names would come from another source
+- how many episode titles would come from another source
 - how many of your files a chosen episode order has at the same episode number
 - how many requests the save sends to the providers
 

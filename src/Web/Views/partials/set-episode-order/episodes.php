@@ -18,8 +18,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * On the order the server shows the series in now nothing changes, so the table says what the
  * server shows of each file instead: the episode the file holds, the episode the server shows, and
- * whether that is the right one. A row the server shows as the wrong episode or as none is tinted in
- * the warning tone and carries `data-set-order-shown`, which the Wrong Episodes filter shows.
+ * whether that is the wrong one. A row the server shows as the wrong episode or as none is tinted in
+ * the warning tone, has the only badge of the column, and carries `data-set-order-shown`, which the
+ * Shown as Wrong filter shows.
  *
  * @var OrderPreview $preview
  * @var EpisodeOrderPlan|null $plan
@@ -66,7 +67,8 @@ $orderNow = $preview->showsOrderNow();
                         <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
                         <?php if ($orderNow): ?>
                             <td data-so-label="<?= ViewEscape::escape($preview->server) ?> Shows"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::name($nowTitle) ?></td>
-                            <td data-so-label="Shown As"><?= Badge::html(OrderPreview::shownText($episode->shownNow), $shownWrong ? BadgeTone::Warning : BadgeTone::Neutral, small: true) ?></td>
+                            <?php // Only a file the server shows wrong has a badge, so the tinted rows stand out among the right ones.?>
+                            <td data-so-label="Shown As"><?= $shownWrong ? Badge::html(OrderPreview::shownText($episode->shownNow), BadgeTone::Warning, small: true) : '' ?></td>
                         <?php else: ?>
                             <td data-so-label="<?= ViewEscape::escape($preview->server) ?> Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::name($nowTitle) ?></td>
                             <td data-so-label="<?= ViewEscape::escape($preview->server) ?> Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::name($thenTitle) ?></td>

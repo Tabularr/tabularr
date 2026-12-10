@@ -24,6 +24,7 @@ final class GuideTipsCarryTheHideButtonTest extends TestCase
         'settings-bundle-import-after' => 'It names what to enter after this import, from the parts checked.',
         'task-picker-pinned-order'     => 'It names the order the pinned tasks are in now.',
         'et-like-guide'                => 'It is the last line of a menu, which closes on its own.',
+        'data-set-order-in-filter'     => 'It names the step in the media server for the files Shown as Wrong lists.',
     ];
 
     public function testEveryGuideCalloutInAViewIsATipOrAListedNote(): void

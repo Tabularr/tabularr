@@ -25,7 +25,7 @@ use App\Web\Presenters\YourMatchRow;
 $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <?php if ($yours === [] && $searchText !== ''): ?>
-    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
 <?php elseif ($yours === []): ?>
     <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in Title: Potential Match or Title: No Match or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>

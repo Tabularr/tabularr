@@ -2728,6 +2728,10 @@ view writes, such as a list or a button, opens with `Callout::open()` and ends w
   by hand, is a `callout--guide`. It is not a status, so it draws no fill and a dashed edge,
   and its text and its icon, `Icon::Guide`, take the secondary color. Beside a control it is
   `callout--guide callout--sm`.
+- A callout holds one fact and shows only while that fact applies, as CODING_STANDARDS "Prose —
+  text the user reads" says. A warning holds only the problem, the fix is a button in it or one
+  short instruction, and the reason is the button's hover or a help topic. Two warnings never
+  stack in one place, and every warning callout leads with its tone's icon, so they all look alike.
 - Guide callouts explain gestures or rules a reader may miss. Field formats, defaults,
   routine descriptions, and action feedback keep their own styles. Use
   `callout--sm` beside controls. Keep one persistent guide per control group and avoid

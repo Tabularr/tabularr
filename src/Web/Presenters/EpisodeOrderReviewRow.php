@@ -112,10 +112,10 @@ final readonly class EpisodeOrderReviewRow
         ], $this->withoutEpisodeNumber);
     }
 
-    /** The sentence under each file whose name holds no episode number, which says what to do. */
+    /** The sentence under each file whose file name holds no episode number, which says what to do. */
     public static function withoutEpisodeNumberSentence(): string
     {
-        return 'Its name has no episode number, so rename it with its season and episode, such as S01E03, and Tabularr places it at the next scan.';
+        return 'Its file name has no episode number. Rename it with its season and episode, such as S01E03.';
     }
 
     /**

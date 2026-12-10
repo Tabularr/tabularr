@@ -1488,7 +1488,7 @@
         "version_tag.sample": {
             "label": "Sample",
             "page": "Settings.FileNaming",
-            "description": "This is a Sonarr episode name as these settings and the Sonarr layout write it. The Filename Layouts section below shows every sample."
+            "description": "This is an episode's file name as these settings and the Sonarr layout write it. The Filename Layouts section below shows every sample."
         }
     },
     "tasks": {
@@ -3703,8 +3703,8 @@
         "View Results",
         "View Staged Files",
         "View log",
+        "Write .plexmatch Files",
         "Write Again",
-        "Write Files",
         "action",
         "applyLabel",
         "button",
@@ -3718,7 +3718,8 @@
         "trash",
         "{} Fetch Other Orders",
         "{} More",
-        "{} Write Files",
+        "{} Rename Files to Episode Order",
+        "{} Write .plexmatch Files",
         "× No Color",
         "× No Icon"
     ],

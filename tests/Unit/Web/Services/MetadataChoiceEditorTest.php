@@ -165,8 +165,8 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
     {
         self::assertSame([
             'The title becomes Show on TMDB. Now it is Show.',
-            '2 episode names come from TMDB in place of Sonarr.',
-            "TMDB has no name for 1 episode, so Sonarr's stays.",
+            '2 episode titles come from TMDB in place of Sonarr.',
+            "TMDB has no title for 1 episode, so Sonarr's stays.",
             'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
         ], $this->said([1], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::from('themoviedb'))));
         self::assertSame(['The title stays Alone.', 'TMDB has no match for it, so nothing changes until it has one.'], $this->said([3], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::from('themoviedb'))));
@@ -188,7 +188,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $this->tmdb->failures['series:10'] = MetadataProviderFailure::Unreachable;
         self::assertSame([
             'TMDB did not answer, so the title is known after the save. Now it is Show.',
-            'The episode names and summaries are known after the save.',
+            'The episode titles and summaries are known after the save.',
             'Saving asks TMDB for the series again, 2 requests.',
             'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
         ], $this->said([1], $patch));
@@ -409,8 +409,8 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([
             'The title becomes Show on TMDB. Now it is Show.',
             "TMDB's Seasons has 2 of 3 episodes at your files' numbers.",
-            '2 episode names come from TMDB in place of Sonarr. Show Episodes',
-            "TMDB has no name for 1 episode, so Sonarr's stays.",
+            '2 episode titles come from TMDB in place of Sonarr. Show Episodes',
+            "TMDB has no title for 1 episode, so Sonarr's stays.",
             'Saving asks TMDB for the series again, 2 requests.',
             'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
         ], $this->said([1], $patch));

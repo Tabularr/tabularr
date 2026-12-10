@@ -1535,6 +1535,26 @@ manual, the guides, and the websites, and it comes before every other rule in th
 - Names stay short because they are names. Options, buttons, field labels, and titles keep
   their limits, unless the name itself is misread.
 
+Say only what the person needs where the text stands. This chooses which facts a text holds,
+and it never cuts words from the sentences that hold them.
+
+- Never restate what the screen already shows, such as a count in a column or the order a menu
+  names.
+- A callout holds one fact. Two facts that both matter are two places, such as a callout and a
+  tooltip, or a callout that shows only while its fact applies.
+- A warning holds only the problem. What to do about it is an action, such as a button, or one
+  short instruction.
+- The reason and the mechanism go to a tooltip or a help topic, where the person who asks why
+  finds them.
+- Understandable still comes first, so a fact the person needs in order to act stays where it
+  is, and this rule brings back no count of words or sentences.
+
+A file, a folder, an episode, a series, or a movie is never called by a bare "name" or "its
+name" in text a person reads. Say "file name", "folder name", "episode title", "series title",
+or "movie title", so an episode's name is its episode title everywhere. A thing that has only
+one name, such as a connection or a preset, may keep "name". A text that quotes another app's
+own field, or a rename token, keeps that app's word.
+
 Inline links to app pages use `AppLink::html()` with a `SettingsDestination` or `AppDestination` case.
 Settings references show the navigation path and share their labels and markup.
 Custom action labels use the same renderer, such as Add Trigger.
