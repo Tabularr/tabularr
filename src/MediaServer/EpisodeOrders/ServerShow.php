@@ -167,6 +167,26 @@ final readonly class ServerShow
         return $this->libraryOrderId === '' ? 'The library\'s default' : $this->nameOf($this->libraryOrderId) . ', the library\'s default';
     }
 
+    /**
+     * The order's name alone, such as "TheTVDB (Aired)", for a place that says on a line of its own
+     * that the library's default names it. Library Default where the library's order is not known,
+     * as the New Order menu names it.
+     */
+    public function orderName(string $orderId): string
+    {
+        if ($orderId !== '' || $this->unsetOrder() !== null) {
+            return $this->nameOf($orderId);
+        }
+
+        return $this->libraryOrderId === '' ? 'Library Default' : $this->nameOf($this->libraryOrderId);
+    }
+
+    /** Whether {@see self::orderName()} names the library's default order by that order's own name. */
+    public function namedByLibrary(string $orderId): bool
+    {
+        return $orderId === '' && $this->unsetOrder() === null && $this->libraryOrderId !== '';
+    }
+
     /** Whether an order's numbers come from TheTVDB. */
     public static function isTvdb(string $orderId): bool
     {

@@ -165,6 +165,21 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('Watch History</th>', $html, 'The dialog reads no account, so it has no Watch History column.');
     }
 
+    /**
+     * The strip says where the series is as the server's library, names the order it shows the
+     * series in now by its name alone, with the library's default on the line under it rather than
+     * cut from its end, and points from Order Now to New Order.
+     */
+    public function testTheStripNamesTheOrderNowAloneAndPointsToNewOrder(): void
+    {
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+
+        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__series">\s*<span class="so-plan__label">Plex Library</span>#', $html);
+        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__now">\s*<span class="so-plan__label">Order Now</span>\s*<span class="so-plan__value"[^>]*>The Movie Database \(Aired\)</span>\s*<span class="so-plan__help">The library&\#039;s default</span>#', $html);
+        self::assertStringNotContainsString(', the library&#039;s default', $html, 'The value holds the name alone.');
+        self::assertMatchesRegularExpression('#</div>\s*<span class="so-plan__to" aria-hidden="true"><i class="[^"]*fa-arrow-right[^"]*"[^>]*></i></span>\s*<div class="so-plan__cell so-plan__new">#', $html);
+    }
+
     /** A dialog for one series keeps its body still, so only the list scrolls under the strip. */
     public function testTheBodyOfOneSeriesLetsOnlyItsListScroll(): void
     {
@@ -278,7 +293,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->server->mark('1', '5102', new WatchState(true, 1));
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertStringContainsString('The library&#039;s, The Movie Database (Aired)', $html);
+        self::assertStringContainsString('>The Movie Database (Aired)</span>', $html);
+        self::assertStringContainsString('<span class="so-plan__help">The library&#039;s default</span>', $html);
         $order = ComboHosts::withId($html, 'set-episode-order-new-1');
         self::assertSame('order:tvdbDvd', $order['value'] ?? null);
         self::assertSame('TheTVDB (DVD)', ComboHosts::pickedLabel($order));

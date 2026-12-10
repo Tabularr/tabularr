@@ -1321,6 +1321,9 @@ enum Icon: string
     /** A path on the server mapped to the root a client reaches it by, and its settings. */
     case PathMapping = 'path-mapping';
 
+    /** The change from the order a media server shows a series in now to the new order, in Set Episode Order. */
+    case OrderChange = 'order-change';
+
     /** A provider's record that names a record of the other provider, which does not name it back, on Unlinked Records. */
     case RecordLinkOneWay = 'record-link-one-way';
 
@@ -1784,6 +1787,7 @@ enum Icon: string
             self::SubtitleConvert   => 'fa-right-left',
             self::TagLinkBothWays   => 'fa-right-left',
             self::PathMapping       => 'fa-right-left',
+            self::OrderChange       => 'fa-arrow-right',
             self::RecordLinkOneWay  => 'fa-arrow-right',
             self::RecordLinkBothWays => 'fa-right-left',
             self::OpenOnSite        => 'fa-up-right-from-square',
