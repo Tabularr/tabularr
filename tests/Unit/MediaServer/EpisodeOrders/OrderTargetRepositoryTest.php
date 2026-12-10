@@ -93,7 +93,7 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame(['tmdb://e2'], $guids('dvd'), 'The one DVD group of TMDB.');
 
         self::assertTrue($order('dvd', 'd2', 'e3'));
-        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $guids('dvd'), 'Two DVD groups: which one Jellyfin shows is not known.');
+        self::assertSame('TMDB has more than one DVD order for this series, so Tabularr cannot tell which of them Jellyfin shows. Choose another order.', $guids('dvd'), 'Two DVD groups: which one Jellyfin shows is not known.');
     }
 
     /**
@@ -125,13 +125,13 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         };
 
         self::assertSame(['1x1 tvdb://v1 First', '1x2 tvdb://v2 Second'], $listed($jellyfin, $show, ''), 'Jellyfin reads the series from TVDB.');
-        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in DVD for this series, because it holds no order of TMDB or TVDB that DVD names.', $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');
+        self::assertSame('Tabularr has no list of the episodes in TVDB\'s DVD order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. The Fetch Other Orders button on the series\' card, under Episode Matching on the Metadata Matches page, asks TMDB and TVDB for it.', $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');
 
         $this->exec("UPDATE mediaserver_entries SET tvdb_id = NULL, tmdb_id = 99 WHERE media_entry_id = 9001");
         self::assertSame(['1x1 tmdb://m1 First'], $listed($jellyfin, $show, ''), 'Read from TMDB, the listing is TMDB\'s.');
 
         $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'themoviedb'");
-        self::assertSame('Tabularr cannot tell which episodes Jellyfin shows in Aired for this series, because it holds no order of TMDB or TVDB that Aired names.', $listed($jellyfin, $show, ''), 'The episodes held are in another order.');
+        self::assertSame('Tabularr has no list of the episodes in TMDB\'s Aired order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. The Fetch Other Orders button on the series\' card, under Episode Matching on the Metadata Matches page, asks TMDB and TVDB for it.', $listed($jellyfin, $show, ''), 'The episodes held are in another order.');
     }
 
     /**

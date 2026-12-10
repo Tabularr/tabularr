@@ -155,7 +155,8 @@ class OrderTargetRepository
      * the group of that kind while TMDB has one, and none while it has several. Where the episodes
      * say neither provider, TMDB's order is looked for first. Aired is listed from the provider's
      * episodes Tabularr holds where no Aired order of it is stored, see {@see airedHeld()}. A failure
-     * says the order is one Tabularr cannot tell the episodes of.
+     * says which list is missing and where to fetch it, or, where TMDB has several groups of the
+     * kind, that Tabularr cannot tell which one the server shows.
      *
      * @return Result<list<ServerEpisode>>
      */
@@ -177,6 +178,7 @@ class OrderTargetRepository
         };
         // Jellyfin's DVD and Absolute show TMDB's group of that type, which is known while TMDB has one.
         $groupKind = $order->tmdb === '' ? $order->tmdbGroup : '';
+        $severalGroups = false;
         foreach ($schemes as $scheme) {
             $key = $scheme === ExternalIdScheme::Tmdb ? $order->tmdb : $order->tvdb;
             $service = $this->serviceOf($scheme);
@@ -189,6 +191,7 @@ class OrderTargetRepository
                 return $stored;
             }
             $groups = array_values(array_filter($stored->getValue(), static fn(StoredEpisodeOrder $one): bool => $one->orderId !== '' && $one->order->value === $groupKind));
+            $severalGroups = $severalGroups || ($byGroup && count($groups) > 1);
             $found = $byGroup
                 ? (count($groups) === 1 ? $groups[0] : null)
                 : array_find($stored->getValue(), static fn(StoredEpisodeOrder $one): bool => ($one->orderId !== '' ? $one->orderId : $one->order->value) === $key);
@@ -206,8 +209,22 @@ class OrderTargetRepository
             }
         }
 
+        $orderName = LogText::name($order->name);
+        if ($severalGroups) {
+            return Result::dependencyFailure(
+                'TMDB has more than one ' . $orderName . ' order for this series, so Tabularr cannot tell which of them ' . $label . ' shows. Choose another order.',
+                LogLevel::Notice,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        $provider = match ($from->getValue()) {
+            ExternalIdScheme::Tmdb => "TMDB's",
+            ExternalIdScheme::Tvdb => "TVDB's",
+            default                => "TMDB's or TVDB's",
+        };
+
         return Result::dependencyFailure(
-            'Tabularr cannot tell which episodes ' . $label . ' shows in ' . LogText::name($order->name) . ' for this series, because it holds no order of TMDB or TVDB that ' . LogText::name($order->name) . ' names.',
+            'Tabularr has no list of the episodes in ' . $provider . ' ' . $orderName . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.'
+                . " The Fetch Other Orders button on the series' card, under Episode Matching on the Metadata Matches page, asks TMDB and TVDB for it.",
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
     }
