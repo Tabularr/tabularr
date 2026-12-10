@@ -464,7 +464,8 @@ All notable changes to this project are documented here. The format follows
 - **Rename — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
   File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
   of the renamed file never changes the quality, and the dry run says the quality stays and why,
-  naming the connection where the permission can be turned on.
+  naming the connection where the permission can be turned on. A file whose only change would be
+  its quality is left alone with "The name keeps the quality Sonarr or Radarr holds".
 - **Watch history — Save Watch History, Restore Watch History, and Put Watch Back name each media
   server they could not read.** The run's message names the servers with why, once, and the run
   ends Completed with errors. A server the connection monitor holds unavailable is left out and
