@@ -1914,6 +1914,43 @@ describe('the message for a list with no options, and an option hint', () => {
         expect(shownValues()).toEqual(['vlc']);
     });
 
+    /**
+     * 487-EPISODE-ORDER-DIALOG-AND-TEXT 1 (f): a note ends the list after a line, in the tone of a
+     * menu note, such as Set Episode Order's New Order menu saying that no order fixes the files.
+     * It is no option, and a filtered list, which shows a part of the list, draws none.
+     */
+    it('ends the list with its note after a line, in the warning tone, and no filtered list draws it', () => {
+        const cb = build({
+            options: [{ value: 'a', label: 'Aired' }, { value: 'b', label: 'Absolute' }],
+            selectedValue: 'a',
+            searchable: true,
+            note: { text: 'No order <Lab Jellyfin> lists for this series has every file at its own episode number.', tone: 'warning' },
+        });
+        cb.open();
+
+        const list = container.querySelector('.combobox-menu__options');
+        const note = list?.lastElementChild;
+        expect(note?.classList.contains('menu-note')).toBe(true);
+        expect(note?.classList.contains('menu-note--warning')).toBe(true);
+        expect(note?.textContent).toBe('No order <Lab Jellyfin> lists for this series has every file at its own episode number.');
+        expect(note?.querySelector('i')?.className).toContain('fa-triangle-exclamation');
+        expect(note?.previousElementSibling?.classList.contains('menu-sep')).toBe(true);
+        expect(shownValues()).toEqual(['a', 'b']);
+
+        typeInSearch('abs');
+        expect(container.querySelector('[data-combobox-note]')).toBeNull();
+        expect(shownValues()).toEqual(['b']);
+    });
+
+    it('draws an info note with the info icon and no warning class', () => {
+        const cb = build({ options: [{ value: 'a', label: 'Aired' }], selectedValue: 'a', note: { text: 'One fact.' } });
+        cb.open();
+
+        const note = container.querySelector('[data-combobox-note]');
+        expect(note?.classList.contains('menu-note--warning')).toBe(false);
+        expect(note?.querySelector('i')?.className).toContain('fa-circle-info');
+    });
+
     it('draws a hint after the label in faded text, so a screen reader reads it second', () => {
         const cb = build({ options: [{ value: 'video', label: 'Video', hint: '@video' }], selectedValue: 'video', checkmark: true });
         cb.open();

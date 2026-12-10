@@ -72,10 +72,10 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     <?php
     $shownKind = ShownEpisodeKind::tryFrom($query->group);
     [$emptyTitle, $emptyHint] = match (true) {
-        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list every hidden file.'],
+        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list every hidden file.'],
         $hiddenFiles => ['No files are hidden.', 'Hide a file on Media Server: Wrong Episodes or Media Server: Order Pending to put it out of the way while the media server shows it wrong in the same way.'],
         $review['groups'] === [] => ['Shows Another Episode and Not Matched are turned off.', 'Turn one on in the Title Matching section of ' . SettingsPath::Metadata->value . ' to list its files here.'],
-        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list the files of every series.'],
+        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list the files of every series.'],
         $review['series'] !== '' && array_sum($review['groups']) === 0 => ['No media server shows a wrong episode of ' . $review['series'] . '.', 'Remove the filter to list the files of every series.'],
         $shownKind !== null => ['No file is listed under ' . $shownKind->label() . '.', ''],
         count($review['groups']) < count(ShownEpisodeKind::cases()) => ['No media server shows a wrong episode of the kind turned on.', 'The Title Matching section of ' . SettingsPath::Metadata->value . ' turns the other kind on.'],

@@ -154,9 +154,15 @@ function headerBoundary(wrapper) {
  *   searchAbove?: number,
  *   searchPlaceholder?: string,
  *   emptyMessageHtml?: string,
+ *   note?: ComboboxNote | null,
  *   changeEvent?: boolean,
  *   form?: string,
  * }} ComboboxConfig
+ *
+ * A note ends the list after a line, a sentence about the options rather than one of them, in the
+ * tone of a menu note: muted with the info icon, or with the warning icon where the options cannot
+ * do what a person may look for in them, such as an order list in which no order fixes a file.
+ * @typedef {{text: string, tone?: "info" | "warning"}} ComboboxNote
  *
  * @typedef {{
  *   getValue: () => string | string[],
@@ -185,6 +191,20 @@ const _registryById = new Map();
 
 /** @type {WeakMap<HTMLElement, ComboboxApi>} */
 const _registryByElement = new WeakMap();
+
+/**
+ * The note that ends a list, with the icon of its tone before its sentence. It is no option, so a
+ * screen reader reads it as text of the list and the keyboard passes it by.
+ *
+ * @param {ComboboxNote} note
+ * @returns {string}
+ */
+export function noteHtml(note) {
+    const warning = note.tone === "warning";
+    return `<div class="menu-note${warning ? " menu-note--warning" : ""}" role="note" data-combobox-note>`
+        + `<i class="${iconClasses(warning ? "status-warning" : "status-info")}" aria-hidden="true"></i>`
+        + `<span>${escapeHtml(note.text)}</span></div>`;
+}
 
 /**
  * Looks up a combobox instance by its registry id.
@@ -465,6 +485,7 @@ export function createComboBox(config) {
         searchAbove = 0,
         searchPlaceholder = "Search",
         emptyMessageHtml = "",
+        note = null,
         changeEvent = false,
         form = "",
     } = config;
@@ -975,6 +996,13 @@ export function createComboBox(config) {
         // Nothing follows a separator that ends the list, and a footer draws its own.
         if (parts.at(-1)?.startsWith('<div class="menu-sep"')) {
             parts.pop();
+        }
+        // The note ends the whole list, so a filtered list, which shows a part of it, draws none.
+        if (note && note.text && filterText === "") {
+            if (parts.length > 0) {
+                parts.push('<div class="menu-sep" role="presentation" aria-hidden="true"></div>');
+            }
+            parts.push(noteHtml(note));
         }
         if (parts.length === 0 && filterText !== "") {
             parts.push('<div class="combobox-menu__empty">No matches</div>');
@@ -2445,6 +2473,7 @@ export function initComboboxAuto() {
          *   searchable?: boolean,
          *   searchAbove?: number,
          *   searchPlaceholder?: string,
+         *   note?: ComboboxNote | null,
          *   changeEvent?: boolean,
          *   disabled?: boolean,
          *   form?: string,
@@ -2484,6 +2513,7 @@ export function initComboboxAuto() {
             searchable: cfg.searchable || false,
             searchAbove: cfg.searchAbove || 0,
             searchPlaceholder: cfg.searchPlaceholder || "Search",
+            note: cfg.note || null,
             changeEvent: cfg.changeEvent || false,
             disabled: cfg.disabled || false,
             form: cfg.form || "",

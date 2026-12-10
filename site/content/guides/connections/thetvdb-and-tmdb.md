@@ -1,6 +1,6 @@
 ---
 title: TVDB and TMDB
-description: Connect TVDB and TMDB and each title gains episode names, release dates, ratings, artwork, and cast that your own services lack, found by the IDs they already hold.
+description: Connect TVDB and TMDB and each title gains episode titles, release dates, ratings, artwork, and cast that your own services lack, found by the IDs they already hold.
 order: 5
 where:
   - Settings → Connections
@@ -31,7 +31,7 @@ A provider looks a title up by an ID another source already holds, such as Sonar
 
 | Provider | Adds |
 |---|---|
-| TVDB | Episode names, air dates, and runtimes, numbered the way Sonarr numbers your files. A title's original language, original title, country, release dates, certification, genres, and network |
+| TVDB | Episode titles, air dates, and runtimes, numbered the way Sonarr numbers your files. A title's original language, original title, country, release dates, certification, genres, and network |
 | TMDB | A title's original language, original title, countries, release dates, certification, genres, and TMDB rating |
 
 The *Countries* column, in the *Title* group of the column list, is filled by these two alone.
@@ -103,7 +103,7 @@ If you would rather not answer those questions, turn {setting:metadata.match_tit
 
 ## Language and country
 
-{setting:metadata.provider_language} is the language TVDB and TMDB answer in, such as English (United States) or French (Canada). A title's name, its episode names, the plots, and a movie's collection come back in it where the provider holds a translation. A plot it holds in another language alone is left out. {setting:metadata.certification_country} is the country whose certification they report, such as TV-14 in the United States or 12A in the United Kingdom.
+{setting:metadata.provider_language} is the language TVDB and TMDB answer in, such as English (United States) or French (Canada). A series or movie title, its episode titles, the plots, and a movie's collection come back in it where the provider holds a translation. A plot it holds in another language alone is left out. {setting:metadata.certification_country} is the country whose certification they report, such as TV-14 in the United States or 12A in the United Kingdom.
 
 Both are under *Metadata Providers* on {page:Settings.Metadata}. A library path or one title can have another language or country, and [Names and episode numbers in each app](names-and-episode-numbers-in-each-app.md) shows the settings beside Plex's and Sonarr's. After a change, the next {task:dd26fdf5} fetches every title again in the new language or country, which takes about 12 minutes for each provider on a library of 9,200 titles. To do it now, run that task yourself.
 

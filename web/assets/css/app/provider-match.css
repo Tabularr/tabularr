@@ -366,10 +366,14 @@
 /* The provider's name and the order's own name stand apart, a space's width between them, and only
    the own name ends in an ellipsis. Its isolating element takes the name's direction, so a long
    name in a right-to-left script, such as a TMDB group named in Hebrew, is cut at its own end, on
-   the left, and keeps its first words, which a cut at the right end of the whole line would take. */
+   the left, and keeps its first words, which a cut at the right end of the whole line would take.
+   Its words line up on their baseline, and the mark before them is centered on the line, so the
+   name's baseline is its text's rather than the bottom edge of the mark, and the Closest tag
+   beside it stands on the same line as the name. */
 .pm-seasons__pick-name {
     display: inline-flex;
     column-gap: 0.3em;
+    align-items: baseline;
     min-width: 0;
 }
 
@@ -387,6 +391,14 @@
     height: 1.25em;
     margin-inline-end: 0.2em;
     align-self: center;
+}
+
+/* Every row of a card's table and of a series' Order tab is at least 28px tall, room for the 16px
+   Used By icons with the cell's padding, so a row with icons, a row without, and a row whose name
+   is a button stand one height, and a row whose server cell wraps to two lines grows as it must.
+   A table row takes a cell's height as its least. */
+.pm-seasons--orders > tbody > tr > :is(th, td) {
+    height: 28px;
 }
 
 /* A card's table and a series' Order tab name orders with their tags, so the name column is as wide

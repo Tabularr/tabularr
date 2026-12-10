@@ -88,12 +88,12 @@ final class ShortenClosingNoteTest extends TestCase
     {
         $plans = [];
         foreach (range(1, 150) as $index) {
-            $plans[] = TitleFolderPlan::kept('/media/Series/Title ' . $index, 'its name holds no ID that Den reads, so Den could match the shorter name to another work');
+            $plans[] = TitleFolderPlan::kept('/media/Series/Title ' . $index, 'its folder name holds no ID that Den reads, so Den could match the shorter folder name to another work');
         }
         $plans[] = TitleFolderPlan::kept('/media/Series/Protected', 'a safety policy protects a file in it');
 
         self::assertSame(
-            '150 title folders keep their names, such as "Title 1", "Title 2", and "Title 3", each because its name holds no ID that Den reads, so Den could match the shorter name to another work. 1 more title folder keeps its name for another reason. Run Info lists each one.',
+            '150 title folders keep their names, such as "Title 1", "Title 2", and "Title 3", each because its folder name holds no ID that Den reads, so Den could match the shorter folder name to another work. 1 more title folder keeps its name for another reason. Run Info lists each one.',
             ShortenClosingNote::of(false, 0, [], $plans),
         );
     }

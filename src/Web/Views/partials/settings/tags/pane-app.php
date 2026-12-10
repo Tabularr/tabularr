@@ -30,7 +30,9 @@ use App\Web\Query\TagViewRemoteRow;
  * An Imported row shows the tag it links to here and the link's direction, and ends in the
  * tag's row menu of {@see TagRowMenu}, which also sets the link's direction and unlinks it. The
  * Imported list carries the selection bar of `_selection-bar.php`, and each row checks its link
- * and its tag at once, so the bar's tag actions and its link actions both reach the row. A
+ * and its tag at once, so the bar's tag actions and its link actions both reach the row. The chip
+ * of an imported row, in Imported and in All, drags its tag onto a group, and a checked row drags
+ * the tags of every checked row. A row with no tag here drags nothing. A
  * skipped row says why the sync leaves it out and, when a hand can bring it in, imports or
  * restores it.
  * An Off connection shows the card that turns it on above the rows, because a link made by
@@ -100,11 +102,13 @@ $chipTag = static fn(TagViewRemoteRow $row): array => array_filter([
 /**
  * The chip of the tag a row links to. It shares its row with the connection's name, the group,
  * the direction, and the title count, so in a narrow window it ends in an ellipsis, and its whole
- * name is its value title, which the browser shows on hover.
+ * name is its value title, which the browser shows on hover. It drags its tag onto a group in the
+ * left list, and its `data-ttag-drag` names the tag, because the row's `data-tag-id` is the link's.
  */
 $linkedChip = static fn(TagViewRemoteRow $row): string => TitleTagChip::render(
     $chipTag($row),
-    attributes: array_map(static fn(string|true $value): string => $value === true ? '' : $value, ValueTitle::attributes($row->tagLabel ?? '')),
+    attributes: array_map(static fn(string|true $value): string => $value === true ? '' : $value, ValueTitle::attributes($row->tagLabel ?? ''))
+        + ['draggable' => 'true', 'data-ttag-drag' => (string) (int) $row->tagId],
 );
 $action = static function (TagViewRemoteRow $row): string {
     $keys = ['connection_id' => (string) $row->connectionId, 'remote_key' => $row->remoteKey];

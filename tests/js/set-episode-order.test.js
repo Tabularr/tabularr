@@ -727,12 +727,13 @@ describe("set-episode-order", () => {
     /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the dialog on
      * the order the server shows now, with every episode listed and the first file the server shows
-     * wrong scrolled into view, a filter that narrows the list to those files and back, and a button
-     * that chooses the order that fixes them.
+     * wrong scrolled into view, and a filter that narrows the list to those files and back, which
+     * shows the step in the server under the list in the Shown as Wrong view alone
+     * (487-EPISODE-ORDER-DIALOG-AND-TEXT 1 f). The order that fixes them is chosen in the New Order
+     * menu, where it carries a tag.
      */
     describe("on the order a server shows now", () => {
         const now = (order = "order:a") => `<div class="so-stack so-one" data-set-order-read data-set-order-order="${order}" data-set-order-blocked data-set-order-now>
-            <button data-action="set-episode-order.choose-order" data-set-order-choose="order:b">Set in Plex…</button>
             ${list("set-episode-order.series-wish", "order:a", [["order:a", "A"], ["order:b", "B"]], ' class="so-new"')}
             <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All</button>
             <button data-action="set-episode-order.episodes" data-set-order-filter="shown" aria-pressed="false" class="segmented-control__item">Shown as Wrong</button>
@@ -740,7 +741,8 @@ describe("set-episode-order", () => {
             <tr data-set-order-change="0" data-set-order-shown="0"><td>S01E01</td></tr>
             <tr class="is-warning" data-set-order-change="0" data-set-order-shown="1"><td>S01E02</td></tr>
             <tr class="is-warning" data-set-order-change="0" data-set-order-shown="1"><td>S02E05</td></tr>
-            </tbody></table></div>`;
+            </tbody></table>
+            <div class="callout callout--guide" data-set-order-in-filter="shown" hidden>Choose Fix Match on the series in Plex.</div></div>`;
 
         it("opens from a card's line on the order the server shows now and scrolls the first file shown wrong into view", async () => {
             const scrolled = [];
@@ -770,27 +772,15 @@ describe("set-episode-order", () => {
             actions["set-episode-order.opened"](root);
             await settle();
             const shownHidden = () => [...document.querySelectorAll("tr[data-set-order-shown]")].map((one) => one.hidden);
+            const step = () => /** @type {HTMLElement} */ (document.querySelector("[data-set-order-in-filter]"));
+            expect(step().hidden).toBe(true);
 
             actions["set-episode-order.episodes"](document.querySelector("[data-set-order-filter='shown']"));
             expect(shownHidden()).toEqual([true, false, false]);
+            expect(step().hidden, "The step in the server shows under the files shown wrong.").toBe(false);
             actions["set-episode-order.episodes"](document.querySelector("[data-set-order-filter='']"));
             expect(shownHidden()).toEqual([false, false, false]);
-        });
-
-        it("chooses the order that fixes the files as the New Order menu would", async () => {
-            const root = one(9, {wish: "now"});
-            answers = {9: now()};
-            actions["set-episode-order.opened"](root);
-            await settle();
-            answers = {9: block("order:b")};
-
-            const newOrder = document.querySelector(".so-new");
-            actions["set-episode-order.choose-order"](document.querySelector("[data-set-order-choose]"));
-            expect(combobox.getComboboxFromElement(newOrder)?.getValue(), "The New Order list shows the order chosen.").toBe("order:b");
-            await settle();
-            expect(window.htmx.ajax.mock.calls.at(-1)[1]).toBe("/partials/title/9/set-episode-order?connection=plex-1&mode=set&wish=order%3Ab&row=0");
-            expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
-            expect(commit().disabled).toBe(false);
+            expect(step().hidden).toBe(true);
         });
     });
 

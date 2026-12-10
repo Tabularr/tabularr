@@ -36,7 +36,11 @@ for the reasoning.
   first reading. Write whole sentences with their articles and prepositions, say whether a
   thing to find is a page, a section, a tab, a menu, or a button, and never cut words to make
   a text shorter. Options are names, labels are noun phrases, and descriptions lead with the
-  effect. Read that section before rewriting UI copy.
+  effect. Say only what the person needs where the text stands: never restate what the screen
+  shows, give a callout one fact, let a warning hold only the problem with an action or a short
+  instruction for the fix, and put the reason in a tooltip or a help topic. A file, a folder,
+  an episode, a series, or a movie is called by its file name, folder name, episode title,
+  series title, or movie title, never a bare "name". Read that section before rewriting UI copy.
 - Every guide or manual page follows site/README.md "Explain for a newcomer": it works for a
   reader new to Linux, with the basics in a `<!-- fold -->` an experienced reader passes by.
 - A change to the logo, an app icon or a brand guide page runs `python brand/logo/build.py` and

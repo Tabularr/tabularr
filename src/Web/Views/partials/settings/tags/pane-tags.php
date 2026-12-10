@@ -28,7 +28,10 @@ use App\Web\Query\TagViewTagRow;
  * row carries Restore.
  *
  * Every row ends in the menu {@see TagRowMenu} builds for every view that lists tags, which
- * `settings-title-tags-tag-menu.js` runs from the row's `data-ttag-*` attributes.
+ * `settings-title-tags-tag-menu.js` runs from the row's `data-ttag-*` attributes. In every view
+ * the tag's chip drags onto a group in the left list, and `settings-title-tags-selection.js`
+ * reads the tag from its `data-ttag-drag`. A checked row drags the checked rows with it, and a
+ * row of Local only or Archived, which have no boxes, drags alone.
  *
  * @param string $view
  * @param string $q
@@ -145,7 +148,7 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
                     <td class="data-table__fit data-table__main ttag-cell-tag">
                         <?php
                         // The tag's chip and its marks are the parts of one line, set apart by the gap every line of parts uses.
-                        $open = '<button type="button" class="ttag-tag-open" aria-label="Edit ' . ViewEscape::escape($row->tag->label) . '"' . ($selectable ? ' draggable="true" data-ttag-drag' : '')
+                        $open = '<button type="button" class="ttag-tag-open" aria-label="Edit ' . ViewEscape::escape($row->tag->label) . '" draggable="true" data-ttag-drag="' . (int) $row->tag->id . '"'
                             . ' hx-get="/partials/tags/editor?id=' . (int) $row->tag->id . '" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML">' . TitleTagChip::render($row->tag) . '</button>';
                         ?>
                         <span class="parts parts--inline ttag-cell-parts"><?= LineParts::htmlOf([$open, $row->tag->showInMediaPanel ? '' : Badge::html('Hidden in panel'), $isLocal || $isArchived ? '' : Badge::parts($pills($row))]) ?></span>
