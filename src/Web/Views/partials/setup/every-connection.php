@@ -30,7 +30,7 @@ $differs = static fn(string $id, string $text): string => '<span class="setup-ro
 ?>
 <section class="setup-section">
     <h3 class="setup-section__title">Choices for Every Connection</h3>
-    <p class="setup-section__desc">Each choice in this section sets every connection under <?= OptionName::html('Your Apps') ?> at once. To set one connection differently, use the <?= OptionName::html('Edit') ?> button on its row.</p>
+    <p class="setup-section__desc">Each choice in this section sets every connection under <?= OptionName::html('Your Apps') ?> at once, and a connection you add later starts with the permissions saved here. To set one connection differently, use the <?= OptionName::html('Edit') ?> button on its row.</p>
     <form class="card setup-rows" data-setup-form data-setup-every-connection data-setup-changed-only data-save-url="/setup/connections/every-connection">
         <?php if ($everyConnection['scan'] !== null): ?>
             <?php $scan = $everyConnection['scan']; ?>

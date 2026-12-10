@@ -1253,6 +1253,25 @@ describe('what the app may change in the service', () => {
         expect(boxes()[1].checked).toBe(false);
     });
 
+    it('checks on a new media server the permissions setup saved for every connection, and checks none of them on an edit', () => {
+        const before = dialogDataNow();
+        setDialogData({...before, startingChanges: ['watch_history']});
+        try {
+            document.getElementById('add-connection-btn').click();
+            chooseType('plex');
+            expect(boxes()[1].checked).toBe(true);
+
+            const name = document.querySelector('.connection-row-name');
+            name.dataset.connType = 'plex';
+            name.dataset.connAllowedChanges = '';
+            name.click();
+            expect(boxes()[1].checked, 'an edit shows what the connection holds').toBe(false);
+            delete name.dataset.connAllowedChanges;
+        } finally {
+            setDialogData(before);
+        }
+    });
+
     it('offers a service that takes no change nothing, and posts nothing for it', () => {
         document.getElementById('add-connection-btn').click();
         chooseType('plex');

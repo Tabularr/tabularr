@@ -14,9 +14,12 @@ use App\Web\Presenters\ViewEscape;
  * Each map keyed by type is an object even when it is empty, because the script looks a type up
  * in it. Membership of `scanRequestDefaults` is also whether the dialog shows Scan Requests. The
  * folder watching warnings depend on the connected apps, so `scan-example.php` gives them
- * beside the list of connections, which every save draws again.
+ * beside the list of connections, which every save draws again. `startingChanges` names the
+ * permissions a new connection starts with on, as setup's Choices for Every Connection saved them,
+ * which the dialog checks on a new connection of a type that offers them.
  *
  * @var string|null $cspNonce
+ * @var list<string>|null $startingChanges
  */
 ?>
 <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" id="connection-dialog-data"><?= ViewEscape::jsonElement([
@@ -28,4 +31,5 @@ use App\Web\Presenters\ViewEscape;
     'keylessTypes'        => ConnectionTypeCatalog::keylessTypes(),
     'fixedUrlTypes'       => (object) ConnectionTypeCatalog::fixedBaseUrlTypes(),
     'follows'             => (object) ConnectionTypeCatalog::followsByType(),
+    'startingChanges'     => $startingChanges ?? [],
 ]) ?></script>

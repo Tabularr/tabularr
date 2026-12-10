@@ -34,6 +34,7 @@ use App\Web\Setup\SetupLine;
 use App\Web\Setup\SetupMark;
 use App\Web\Setup\SetupReturn;
 use App\Web\Setup\SetupSafetyStep;
+use App\Web\Setup\ConnectionStartingPermissions;
 use App\Web\Setup\SetupSavedSteps;
 use App\Web\Setup\SetupSchedules;
 use App\Web\Setup\SetupSecurityStep;
@@ -91,6 +92,7 @@ class SetupController
         private readonly FeatureSwitches $featureSwitches,
         private readonly SetupWebhookJobs $webhookJobs,
         private readonly SetupWebhookJobRunner $webhookJobRunner,
+        private readonly ConnectionStartingPermissions $startingPermissions,
     ) {}
 
     /** GET /setup and GET /setup/{step}. An unknown step goes to Summary. */
@@ -190,6 +192,7 @@ class SetupController
             'metadataChoices'     => $this->setupConnections->metadataChoices(),
             'connection_sign_ins' => $this->signIns->dialogChoices(),
             'connection_login_types' => $this->passwordSignIns->types(),
+            'startingChanges'     => $this->startingPermissions->onValues(),
             'connectedTypes'      => array_map(static fn(Connection $app): string => $app->type, $this->setupConnections->apps()),
         ];
     }
