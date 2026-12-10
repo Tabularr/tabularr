@@ -32,9 +32,9 @@ use App\MediaProcessing\Subtitles\Speech\SpeechTrackChoice;
 use App\MediaProcessing\Subtitles\Speech\SpeechTrackReason;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Speech\SpeechProgram;
 use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * An ask keeps the subtitle waiting and asks for its video's speech profile, and only a check
