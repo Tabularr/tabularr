@@ -2207,7 +2207,15 @@ All notable changes to this project are documented here. The format follows
   "Bazarr is asked to delete and blacklist 1 subtitle" even when the request failed or was left out
   because the connection monitor held the connection, and it named the type rather than the
   connection. It now names the connection while Tabularr asks, and says how the requests ended
-  once they have.
+  once they have, also when the list was drawn again while it waited.
+- **Processing — Sync Subtitles from Bazarr to the Speech syncs the subtitle Bazarr just wrote.**
+  The sync it started deferred that file as recently modified, and nothing ran it again.
+- **UI — Spoken Lines in Sync to Speech says over the whole video when the cues run past its end.**
+  It said a share above 100% for a subtitle of a longer cut of the video.
+- **UI — A speech alert stands beside the timing alerts, and May be forced says the few lines
+  once.** The speech alert comes after the timing alerts and before Lines missing, as the Alerts
+  filter lists them, and a subtitle that may be forced shows no second alert that it has too few
+  lines, from the timing comparison or from a check against the speech.
 - **UI — The toast of a subtitle manager that did not answer says only what a person reads.** It
   ended with the request Tabularr sent, such as "GET http://…: Failed to connect", which stays in
   the warning on the Events page.
