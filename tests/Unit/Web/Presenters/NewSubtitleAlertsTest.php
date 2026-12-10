@@ -11,8 +11,11 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
@@ -221,6 +224,8 @@ final class NewSubtitleAlertsTest extends TestCase
             'ads found' => [NewSubtitleReason::New, self::facts(2_522_000, 2), 'Ads found', SubtitleAction::Clean],
             'long lines' => [NewSubtitleReason::New, $content(SubtitleContentCheck::LongLines), 'Long lines', SubtitleAction::Fix],
             'text errors' => [NewSubtitleReason::New, $content(SubtitleContentCheck::TextErrors), 'Text errors', SubtitleAction::Fix],
+            'few lines that may be forced' => [NewSubtitleReason::New, $compared(self::comparison(0)->withLines(new SubtitleLineCounts(15, 420))), 'May be forced', SubtitleAction::Label],
+            'a stretch without lines' => [NewSubtitleReason::New, $compared(self::comparison(0)->withLines(new SubtitleLineCounts(380, 420, [new SubtitleLineGap(600_000, 720_000, 31)]))), 'Lines missing 2 min', null],
         ];
     }
 
@@ -264,6 +269,40 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
         self::assertFalse($alerts->isQuiet());
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    /**
+     * The speech alert stands with the timing alerts, before Lines missing, as the Alerts filter
+     * lists Speech after Timing and before May Be Forced and Lines Missing, so a row and the menu
+     * name the kinds in one order.
+     */
+    public function testTheSpeechAlertStandsWithTheTimingBeforeLinesMissing(): void
+    {
+        $gap = self::comparison(0)->withLines(new SubtitleLineCounts(380, 420, [new SubtitleLineGap(600_000, 720_000, 31)]));
+        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, self::EPISODE_MS + 44_000, 0, '', ''), self::EPISODE_MS, 23.976, comparison: $gap);
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, $facts, SpeechCheckExamples::late(2_300));
+
+        self::assertSame(['Ends 44 s late', 'Speech 2.3 s late', 'Lines missing 2 min'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
+        self::assertSame([NewSubtitleAlertKind::Timing, NewSubtitleAlertKind::Speech, NewSubtitleAlertKind::LinesMissing], NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    /**
+     * A subtitle that may be forced has too few lines for a check against the speech, which May
+     * be forced already says, so a check that found no change adds no second alert about its few
+     * lines and does not list the row under Speech. A check that found a change still shows.
+     */
+    public function testASpeechCheckThatFoundNoChangeAddsNothingBesideMayBeForced(): void
+    {
+        $forced = SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''), self::EPISODE_MS, 23.976, comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420)));
+
+        foreach ([SpeechRefusal::TooFewLines, SpeechRefusal::NotClearlyBest] as $refusal) {
+            $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, $forced, SpeechCheckExamples::refused($refusal));
+            self::assertSame(['May be forced'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts), $refusal->value);
+            self::assertSame([NewSubtitleAlertKind::MayBeForced], NewSubtitleAlertKind::fromMask($alerts->kinds), $refusal->value);
+            self::assertFalse($alerts->isQuiet());
+        }
+        $late = NewSubtitleAlerts::of(NewSubtitleReason::New, $forced, SpeechCheckExamples::late(2_300));
+        self::assertSame(['Speech 2.3 s late', 'May be forced'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $late->alerts));
     }
 
     public function testASubtitleInSyncWithTheSpeechSaysSoInTheCheck(): void

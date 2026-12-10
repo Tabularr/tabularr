@@ -367,6 +367,83 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertStringContainsString('Checking the speech', $row, 'The subtitle is checked against the speech instead.');
     }
 
+    /**
+     * A subtitle file of five lines beside the English track of forty says it may be forced, where
+     * it said that its lines stop at 14% of the video, and its kind is kept for the Alerts filter.
+     */
+    public function testAFewLinesBesideAFullTrackMayBeForcedInPlaceOfStopsAt(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', array_slice(self::lines('English'), 0, 5));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('May be forced', $row);
+        self::assertStringContainsString('This subtitle has 5 spoken lines, and another subtitle of the video in its language has 40, so it may be a forced subtitle', $row);
+        self::assertStringNotContainsString('Stops at', $row);
+        self::assertSame('may_be_forced', $this->db->querySingle("SELECT CASE WHEN alert_kinds & 1024 THEN 'may_be_forced' END FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1"));
+    }
+
+    /** The same five lines named forced in the file's name raise no alert. */
+    public function testAFewLinesNamedForcedRaiseNoAlert(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.forced.srt', array_slice(self::lines('English'), 0, 5));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('May be forced', $row);
+        self::assertStringNotContainsString('Stops at', $row);
+    }
+
+    /**
+     * A subtitle that lost two minutes of lines, which the English track has, says where, and one
+     * that lost none says nothing of it.
+     */
+    public function testAStretchTheTrackHasLinesInSaysTheLinesAreMissing(): void
+    {
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
+        $reference = self::denseLines('English');
+        $this->extracted = ['text:order:2' => $this->track($reference)];
+        $this->listFile('episode.en.srt', array_values(array_filter($reference, static fn(array $line): bool => $line[0] < 300_000 || $line[0] >= 420_000)));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Lines missing 2 min', $row);
+        self::assertMatchesRegularExpression('/This subtitle has no lines from 4:5\d to 7:0\d, where the English subtitle inside the video has \d+ spoken lines, so it may be missing the dialogue of that part\./', $row);
+        self::assertSame(2048, (int) $this->db->querySingle('SELECT alert_kinds & 2048 FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1'));
+    }
+
+    public function testASubtitleWithEveryLineSaysNothingIsMissing(): void
+    {
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
+        $reference = self::denseLines('English');
+        $this->extracted = ['text:order:2' => $this->track($reference)];
+        $this->listFile('episode.en.srt', $reference);
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Lines missing', $row);
+        self::assertStringContainsString('class="ns-ok"', $row);
+    }
+
+    /**
+     * Lines a second and a half long from five seconds to fourteen and a half minutes, with gaps of
+     * two to five seconds drawn from each line's number, so the comparison is sure of one offset.
+     *
+     * @return list<array{int, int, string}>
+     */
+    private static function denseLines(string $word): array
+    {
+        $lines = [];
+        for ($start = 5_000, $i = 0; $start < 870_000; $i++) {
+            $lines[] = [$start, $start + 1_500, $word . ' line number ' . $i . '.'];
+            $start += 3_500 + crc32('dense:' . $i) % 3_000;
+        }
+
+        return $lines;
+    }
+
     /** Keeps a check of track 2 of the episode against the speech, as Read Speech Profiles keeps one. */
     private function keepTrackCheck(SpeechCheck $check): void
     {
