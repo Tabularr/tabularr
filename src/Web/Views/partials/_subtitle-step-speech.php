@@ -156,7 +156,7 @@ $strip = $panel['strip'];
                                 <th scope="col">In the Video</th>
                                 <th scope="col">Moves</th>
                                 <th scope="col">Speed</th>
-                                <th scope="col"><span data-tooltip="How much better the lines of the part fit the speech where the sync puts them than at the next best place">Best Place</span></th>
+                                <th scope="col"><span data-tooltip="How much better the lines fit the speech where the sync puts them than at the next best place">Best Place</span></th>
                                 <th scope="col"><span class="sr-only">Check</span></th>
                             </tr>
                         </thead>

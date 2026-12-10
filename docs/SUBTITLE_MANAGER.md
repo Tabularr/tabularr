@@ -1095,8 +1095,8 @@ comparison found it lined up with, a text subtitle in its language, has at least
 two seconds inside each end. The stretch after the last line is never one, because credits and a
 closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
 comparison's offset and speed first. On the corpus's 666 files whose truth track has another track
-in its language that is in sync with the audio, with the owner's verdicts of 2026-12-10, the rule
-as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
+in its language that is in sync with the audio, with the corrections of 2026-12-10 checked by ear,
+the rule as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
 copies with two minutes of lines taken out and 88% of those with three minutes taken out. Both
 right subtitles it flags are copies of one film whose subtitle for the hearing impaired writes 35
 cues of a lone music note where nobody talks, which `DialogueCues` counts as spoken lines. Counting
