@@ -53,10 +53,19 @@ final class ConnectionsNotRead
         $this->failed[$name] = ['address' => $address, 'failure' => $failure, 'credential' => $credential];
     }
 
-    /** Adds a connection the connection monitor holds unavailable, which the run did not ask. */
+    /**
+     * Adds a connection the connection monitor holds unavailable, which the run did not ask. A
+     * connection the run already asked and could not read stays a failed one, because the monitor
+     * can hold a connection unavailable while a run still works, and the run's own failure is what
+     * happened to it in this run.
+     */
     public function leftOut(Connection $connection, ConnectionOutage $outage): void
     {
-        $this->leftOut[self::nameOf($connection)] = $outage;
+        $name = self::nameOf($connection);
+        if (isset($this->failed[$name]) || isset($this->leftOut[$name])) {
+            return;
+        }
+        $this->leftOut[$name] = $outage;
     }
 
     public function isEmpty(): bool
@@ -84,6 +93,12 @@ final class ConnectionsNotRead
     public function has(string $name): bool
     {
         return isset($this->failed[$name]) || isset($this->leftOut[$name]);
+    }
+
+    /** Whether the run left the connection by this name out, unasked, because the monitor holds it unavailable. */
+    public function wasLeftOut(string $name): bool
+    {
+        return isset($this->leftOut[$name]);
     }
 
     /**
@@ -125,11 +140,15 @@ final class ConnectionsNotRead
         return true;
     }
 
-    /** Why the failed requests failed: the shared reason when they failed the same way, else each one's own. */
+    /**
+     * Why the failed requests failed: the shared reason when they failed the same way, else each
+     * one's own. A refused credential is the same way only when the services send the same kind of
+     * credential, because one sentence names it for all of them.
+     */
     private function failedReasons(): string
     {
         $kinds = array_values(array_unique(array_map(
-            static fn(array $failed): string => $failed['failure']->value ?? '',
+            static fn(array $failed): string => ($failed['failure']->value ?? '') . ($failed['failure'] === ConnectionFailure::CredentialRefused ? ' ' . $failed['credential'] : ''),
             $this->failed,
         )));
         $first = reset($this->failed);

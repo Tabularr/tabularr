@@ -247,6 +247,25 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame('Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', $this->request()->message);
     }
 
+    /**
+     * The second request of a run to a held subtitle manager says it was left out, as the first
+     * does, and never that it did not answer an earlier request, because it was never asked.
+     */
+    public function testEveryRequestToAHeldSubtitleManagerSaysItWasLeftOut(): void
+    {
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
+        ]);
+        $ids = [...$this->ask(SubtitleManagerRequestAction::Reject, 1), ...$this->ask(SubtitleManagerRequestAction::Reject, 2)];
+
+        $ran = $this->runner($reach)->run($ids, self::noWait(...));
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame([], $this->asked);
+        $left = 'Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+        self::assertSame([$left, $left], array_map(static fn(SubtitleManagerRequest $request): string => $request->message, $this->requests->byIds($ids)->getValue()));
+    }
+
     public function testARequestThatDidNotEndAsAskedRaisesAToastWithWhy(): void
     {
         $this->deletes = false;
