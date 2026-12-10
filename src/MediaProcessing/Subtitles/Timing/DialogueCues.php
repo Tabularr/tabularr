@@ -20,47 +20,6 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  */
 final class DialogueCues
 {
-    /** The music notes a cue of only notes is written with. */
-    private const array NOTES = ['♩', '♪', '♫', '♬'];
-
-    /** The most notes a cue of only notes is recognized by, which covers every such cue in the corpus. */
-    private const int MOST_NOTES = 3;
-
-    /** @var array<string, true>|null the keys of every text of only music notes, made once */
-    private static ?array $noteKeys = null;
-
-    /**
-     * Whether a line's key is that of a cue of only music notes, such as `♪` or `♪ ♪`, which a
-     * subtitle for the hearing impaired shows through a song or a scene with no words. The key is
-     * a hash, so it is compared with the keys of every text of one to {@see MOST_NOTES} notes, with
-     * or without a space between them. Such a cue counts as a spoken line everywhere else, and only
-     * the stretches of missing lines leave it out of the subtitle they count against.
-     */
-    public static function isLoneNotes(string $key): bool
-    {
-        if (self::$noteKeys === null) {
-            $texts = [''];
-            $keys = [];
-            for ($count = 1; $count <= self::MOST_NOTES; $count++) {
-                $longer = [];
-                foreach ($texts as $text) {
-                    foreach (self::NOTES as $note) {
-                        foreach ($text === '' ? [''] : ['', ' '] as $gap) {
-                            $longer[] = $text . $gap . $note;
-                        }
-                    }
-                }
-                foreach ($longer as $text) {
-                    $keys[hash('sha256', $text)] = true;
-                }
-                $texts = $longer;
-            }
-            self::$noteKeys = $keys;
-        }
-
-        return isset(self::$noteKeys[$key]);
-    }
-
     /** The key of a cue's spoken text, or empty when the cue is no spoken line. */
     public static function textKey(Cue $cue): string
     {

@@ -431,23 +431,6 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertSame(2048, (int) $this->db->querySingle('SELECT alert_kinds & 2048 FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1'));
     }
 
-    /**
-     * A stretch where the other subtitle shows only a music note, as a subtitle for the hearing
-     * impaired does through a song or a scene with no words, is no dialogue the subtitle misses.
-     */
-    public function testAStretchWhereTheTrackShowsOnlyMusicNotesMissesNoLines(): void
-    {
-        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
-        $inTheStretch = static fn(array $line): bool => $line[0] >= 300_000 && $line[0] < 420_000;
-        $reference = array_map(static fn(array $line): array => $inTheStretch($line) ? [$line[0], $line[1], $line[0] % 2 === 0 ? '♪' : '♪♪'] : $line, self::denseLines('English'));
-        $this->extracted = ['text:order:2' => $this->track($reference)];
-        $this->listFile('episode.en.srt', array_values(array_filter($reference, static fn(array $line): bool => !$inTheStretch($line))));
-
-        $row = $this->readRow();
-
-        self::assertStringNotContainsString('Lines missing', $row);
-    }
-
     public function testASubtitleWithEveryLineSaysNothingIsMissing(): void
     {
         $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 900 WHERE media_file_id = 1');
