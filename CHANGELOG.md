@@ -2263,7 +2263,7 @@ All notable changes to this project are documented here. The format follows
   on two lines, or with its cause after it, no longer runs together, as in "the release group of this
   file Lab Radarr gave no answer.", and never shows "| cause:". The log files keep their lines as
   they were.
-- **Rename — Rename from MediaInfo says which quality a file name keeps and which one Sonarr or
+- **Processing — Rename from MediaInfo says which quality a file name keeps and which one Sonarr or
   Radarr holds.** While Allow Changing File Qualities is off, the line under a file whose quality
   stays names the connection by the name you gave it and says to open it on the Connections page of
   Settings. When Sonarr or Radarr holds another quality than the one in the file name, the reason
