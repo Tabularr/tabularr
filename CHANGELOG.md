@@ -2278,7 +2278,7 @@ All notable changes to this project are documented here. The format follows
   pages, the list on the right marks the section the reader has scrolled into as soon as the one
   above it has scrolled away, the last sections and those Show Advanced shows included, rather than
   keeping a section that is no longer on the screen.
-- **System — A web worker that restarts after the idle memory release writes no "Tabularr started"
+- **Diagnostics — A web worker that restarts after the idle memory release writes no "Tabularr started"
   row.** The Events page said Tabularr started after every idle period, because each restarted
   worker recorded the start again. One row is written for each start of Tabularr.
 - **Tasks — A script task whose #[ReadsConnections] mark cannot be read is refused when it loads.**
