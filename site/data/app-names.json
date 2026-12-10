@@ -858,7 +858,7 @@
         "speech_sync.bazarr_check": {
             "label": "Check Subtitles from Bazarr Against the Speech",
             "page": "Settings.Scanning",
-            "description": "Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says."
+            "description": "Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
         },
         "speech_sync.bazarr_write": {
             "label": "Sync Subtitles from Bazarr to the Speech",
