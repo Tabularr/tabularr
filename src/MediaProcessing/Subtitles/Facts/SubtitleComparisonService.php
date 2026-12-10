@@ -56,7 +56,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * answer. A video with no reference at all answers that it has none.
  *
  * A text track inside the video can be out of sync with its own audio, and a sync to it would copy
- * its error with a sure answer. So while Check New Subtitles Against the Speech is For Every New
+ * its error with a sure answer. So while Check New Subtitles Against the Audio is For Every New
  * Subtitle, a text track is a reference only once a check against the speech found it in sync, or
  * could not say, and {@see SpeechChecks} keeps that check, which reads the video's speech once for
  * all its tracks. A track not checked yet is asked for and passed over meanwhile, and one the

@@ -504,8 +504,8 @@ order, a line in two parts, more than one part through the end or one through th
 another part's line comes after, and the offset and factor ranges above.
 
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
-  moves alike, through `SpeechAlignment::change()`, which Sync to Speech and the method Against the
-  Speech of both sync tasks write.
+  moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
+  Audio of both sync tasks write.
 
 - A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
   `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
@@ -535,9 +535,9 @@ another part's line comes after, and the offset and factor ranges above.
   waiting note carries the video's `embeddedText` topic, and the step is drawn again when the
   extraction ends. An unsure answer, too few lines, and no reference draw no note.
 
-## Sync to Speech
+## Sync to Audio
 
-Sync to Speech is the step of Edit Subtitles that lines a text subtitle up with the speech of its
+Sync to Audio is the step of Edit Subtitles that lines a text subtitle up with the audio of its
 video, with no speech recognition. `SubtitleAction::SpeechSync` names it `speech`, and both
 `SubtitleManagerController::step()` and `SubtitleApplyController` run it as Basic Sync's tasks
 with the run option `sync_method` set to `speech`, so Retime Subtitle Files and Retime Embedded
@@ -573,7 +573,7 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   under them. Sync stays off until the check has an answer that changes something, as
   `SubtitleSpeechSyncStep::footer()` says.
 
-`SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
+`SpeechProfile` keeps the bytes as Read Audio for Subtitle Checks reads them, where 255 is the loudest, and
 `SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the
 aligner `SpeechProfile::forAligner()`. A test that keeps a profile stores
 `SpeechProgram::keptProfile()`, so it goes through the same turn.
@@ -1079,8 +1079,8 @@ release held 18,949 lines beside an official one of 393. Such a subtitle gets th
 `may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
 Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
 lines, so it says `ends_early_by_subtitle` in place of `ends_early`. Its row shows no `compare`
-fact for a comparison that did not run because of too few lines, and no speech alert for a check
-against the speech that found no change, because May be forced already says that the subtitle has
+fact for a comparison that did not run because of too few lines, and no Audio Sync alert for a check
+against the audio that found no change, because May be forced already says that the subtitle has
 few lines. The thresholds were set on
 the subtitle sync corpus, whose 18,066 text tracks name
 their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its

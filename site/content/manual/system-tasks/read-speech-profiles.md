@@ -1,6 +1,6 @@
 ---
-title: Read Speech Profiles
-description: Read Speech Profiles reads the speech of each video a subtitle sync asks for, in the background, and keeps it, so the sync can line a subtitle up with the people speaking in the video.
+title: Read Audio for Subtitle Checks
+description: Read Audio for Subtitle Checks reads the audio of each video that a subtitle check asks for, in the background, and keeps where people speak in it, so the check can line a subtitle up with the people speaking in the video.
 order: 62
 covers:
   - task:55d2172f
@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a check against the speech needs a video whose speech it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Speech*, *Sync to Speech* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
+You never start it yourself. Tabularr starts it whenever a check against the audio needs a video whose speech profile it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Against Audio*, *Sync to Audio* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
 
 ## What it does
 
@@ -78,13 +78,13 @@ FFmpeg has to read the whole video file to read its audio, so a film on a share 
 ## Examples
 
 ```text title="Closing line"
-Read the speech of 3 videos.
+Read the audio of 3 videos.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
-Paused for a library scan after reading the speech of 1 video. The next run goes on after the scan.
+Paused for a library scan after reading the audio of 1 video. The next run goes on after the scan.
 ```
 
 ```text title="Closing line of a run that found only a dubbed video"
-Tabularr could not read the speech of 1 video, such as a video whose audio is only dubbed.
+Tabularr could not read the audio of 1 video, such as a video whose audio is only dubbed.
 ```

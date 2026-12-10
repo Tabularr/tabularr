@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A check names what the aligner found as the kind New Subtitles shows, keeps every figure the
- * Sync to Speech step shows through its JSON, and gives the change to write only when there is one.
+ * Sync to Audio step shows through its JSON, and gives the change to write only when there is one.
  */
 final class SpeechCheckTest extends TestCase
 {

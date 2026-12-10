@@ -15,15 +15,16 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
- * The Sync to Speech panel of step 2: what the check of the subtitle against the speech of its
+ * The Sync to Audio panel of step 2: what the check of the subtitle against the audio of its
  * video found, the speech strip, the parts, every cue with the times Sync writes, the video with
  * a switch between the subtitle now and after the sync, and the audio track the check listens to.
  *
  * Included by partials/subtitle-step.php. While the check waits, the panel subscribes to the
- * video's speech topic and draws itself again when Read Speech Profiles publishes the check's end.
- * A check that found no change says why in one sentence, lists the figures behind it, and offers
- * Basic Sync and another audio track of the video. `app/subtitle-step-speech` switches the video
- * between the two texts and plays a part from its Check button. See docs/SUBTITLE_MANAGER.md.
+ * video's speech topic and draws itself again when Read Audio for Subtitle Checks publishes the
+ * check's end. A check that found no change says why in one sentence, lists the figures behind
+ * it, and offers Basic Sync and another audio track of the video. `app/subtitle-step-speech`
+ * switches the video between the two texts and plays a part from its Check button. See
+ * docs/SUBTITLE_MANAGER.md.
  *
  * @var array<string, mixed> $panel From `SubtitleSpeechSyncStep::panel()`.
  * @var string|null $cspNonce
@@ -49,8 +50,8 @@ $strip = $panel['strip'];
 ?>
 <div class="sm-act-head sm-act-head--video">
     <div class="sm-act-title">
-        <h3><?= Icon::SubtitleSpeech->html() ?> Sync to Speech</h3>
-        <span class="sm-act-desc">Lines the cues up with the speech of the video. The text and styling stay as they are.</span>
+        <h3><?= Icon::SubtitleSpeech->html() ?> Sync to Audio</h3>
+        <span class="sm-act-desc">Lines the cues up with the audio of the video. The text and styling stay as they are.</span>
         <span class="sm-spacer"></span>
     </div>
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
@@ -85,7 +86,7 @@ $strip = $panel['strip'];
             <?php if ($panel['state'] === 'waiting'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-pending-event' => 'SPEECH_CHECKED', 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
-                    <span>Tabularr is checking the subtitle against the speech of the video.</span>
+                    <span>Tabularr is checking the subtitle against the audio of the video.</span>
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($panel['state'] === 'pending'): ?>
@@ -212,7 +213,7 @@ $strip = $panel['strip'];
             </div>
         <?php endif; ?>
         <div class="sm-vl-controls">
-            <div class="sm-sync-controls" role="group" aria-label="Sync to Speech">
+            <div class="sm-sync-controls" role="group" aria-label="Sync to Audio">
                 <?php if ($ready && $panel['after'] !== null): ?>
                     <div class="sm-sync-setting">
                         <span class="sm-sync-label" id="sm-speech-view-label">The Video Shows</span>

@@ -40,8 +40,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * a row whose last read no subtitle manager answered, as a UTC datetime, or null. `speech` is what
  * the check of the subtitle against the speech of its video found, or null when none was asked
  * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
- * kept, so the row offers Check Speech, and `speechHint` says that the row also says that the
- * check can run by itself, because Check New Subtitles Against the Speech is not For Every New
+ * kept, so the row offers Check Against Audio, and `speechHint` says that the row also says that the
+ * check can run by itself, because Check New Subtitles Against the Audio is not For Every New
  * Subtitle.
  */
 final readonly class NewSubtitlePageRow
@@ -101,13 +101,13 @@ final readonly class NewSubtitlePageRow
         return clone($this, ['managerConnection' => $name]);
     }
 
-    /** Whether the row says that the check against the speech waits for Read Speech Profiles. */
+    /** Whether the row says that the check against the speech waits for Read Audio for Subtitle Checks. */
     public function speechWaits(): bool
     {
         return $this->speech?->kind() === SpeechCheckKind::Waiting;
     }
 
-    /** Whether the row offers Sync to Speech: a waiting row whose check against the speech found a change. */
+    /** Whether the row offers Sync to Audio: a waiting row whose check against the speech found a change. */
     public function offersSpeechSync(): bool
     {
         return $this->isWaiting() && $this->speech !== null && $this->speech->kind()->hasChange();

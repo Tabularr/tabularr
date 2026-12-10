@@ -134,7 +134,7 @@ final readonly class SubtitleApplyController
     private function parse(Request $request): array|Response
     {
         $actionName = $request->getStringRoute('action');
-        // Sync to Speech runs Basic Sync's tasks with the method Against the Speech.
+        // Sync to Audio runs Basic Sync's tasks with the method Against the Audio.
         $speech = $actionName === SubtitleAction::SpeechSync->value;
         $action = $speech ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($actionName);
         if ($action === null) {

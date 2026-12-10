@@ -18,7 +18,7 @@ use App\Realtime\Mercure\MercureTopics;
 /**
  * What follows the end of checks against the speech: the rows of New Subtitles they belong to
  * are read again, so their kinds of alert hold what the checks found and the open pages draw
- * them, each video's topic tells a Sync to Speech step that waits that the check ended, and the
+ * them, each video's topic tells a Sync to Audio step that waits that the check ended, and the
  * timing comparisons that used a checked track as their reference are made again, so a track
  * whose timing is off the speech is not what a new subtitle is measured against. A subtitle from
  * Bazarr whose check found a change is synced when the setting allows, by {@see BazarrSpeechSync}.

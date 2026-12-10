@@ -1,5 +1,5 @@
 /**
- * Step 2's Sync to Speech panel: the switch that shows the video with the subtitle as it is now
+ * Step 2's Sync to Audio panel: the switch that shows the video with the subtitle as it is now
  * or as Sync writes it, the Check buttons of the parts and the cue rows that play the video from
  * a line, and the audio track the check listens to.
  *

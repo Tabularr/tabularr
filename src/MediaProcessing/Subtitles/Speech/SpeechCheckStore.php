@@ -73,7 +73,7 @@ class SpeechCheckStore
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
                 ':asked' => [$asked, $asked === null ? SQLITE3_NULL : SQLITE3_TEXT],
             ],
-            'Ask for a check of a subtitle against the speech',
+            'Ask for a check of a subtitle against the audio',
             self::category(),
         );
         if ($written->isFailure()) {
@@ -97,7 +97,7 @@ class SpeechCheckStore
         $rows = $this->runner->fetchAll(
             '/* bulk-read-allow: one row for each key asked for, a page of New Subtitles at most */ ' . self::SELECT . ' WHERE c.subject_key IN (SELECT value FROM json_each(:keys))',
             [':keys' => [Json::encodeValue(array_values($keys)) ?? '[]', SQLITE3_TEXT]],
-            'Read the checks of subtitles against the speech',
+            'Read the checks of subtitles against the audio',
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -122,7 +122,7 @@ class SpeechCheckStore
         $rows = $this->runner->fetchAll(
             self::SELECT . ' WHERE c.checked_at IS NULL ORDER BY c.asked_at DESC, c.media_file_id DESC LIMIT :limit',
             [':limit' => [$limit, SQLITE3_INTEGER]],
-            'List the checks of subtitles against the speech that wait',
+            'List the checks of subtitles against the audio that wait',
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -143,7 +143,7 @@ class SpeechCheckStore
         $row = $this->runner->fetchOne(
             'SELECT MAX(asked_at) AS latest, COUNT(*) AS waiting FROM runtime.cache_speech_checks WHERE checked_at IS NULL',
             [],
-            'Read whether a check against the speech waits',
+            'Read whether a check against the audio waits',
             self::category(),
         );
         if ($row->isFailure()) {
@@ -177,7 +177,7 @@ class SpeechCheckStore
                 ':audio' => [$row->audioStream, $row->audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':asked' => [$asked, $asked === null ? SQLITE3_NULL : SQLITE3_TEXT],
             ],
-            'Keep what a check against the speech found',
+            'Keep what a check against the audio found',
             self::category(),
         );
     }
@@ -201,14 +201,14 @@ class SpeechCheckStore
                 ':audio' => [$row->audioStream, $row->audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':asked' => [$asked, $asked === null ? SQLITE3_NULL : SQLITE3_TEXT],
             ],
-            'Take away a check against the speech',
+            'Take away a check against the audio',
             self::category(),
         );
     }
 
     /**
-     * Makes a waiting check a person's, as when a person opens Sync to Speech on a subtitle whose
-     * check a setting asked for, so Read Speech Profiles keeps it while New Subtitles is off.
+     * Makes a waiting check a person's, as when a person opens Sync to Audio on a subtitle whose
+     * check a setting asked for, so Read Audio for Subtitle Checks keeps it while New Subtitles is off.
      *
      * @return Result<int>
      */
@@ -217,7 +217,7 @@ class SpeechCheckStore
         return $this->runner->execute(
             'UPDATE runtime.cache_speech_checks SET asked_by_person = 1 WHERE subject_key = :key AND checked_at IS NULL AND asked_by_person = 0',
             [':key' => [$key, SQLITE3_TEXT]],
-            'Make a waiting check against the speech a person\'s',
+            'Make a waiting check against the audio a person\'s',
             self::category(),
         );
     }
@@ -225,9 +225,9 @@ class SpeechCheckStore
     /**
      * Takes away every waiting check that a setting asked for and no person did, with the speech
      * profile asks of the videos that only such checks wait for, and answers how many checks it
-     * took away. Read Speech Profiles calls it while New Subtitles is off, so an ask made before
+     * took away. Read Audio for Subtitle Checks calls it while New Subtitles is off, so an ask made before
      * New Subtitles was turned off reads nothing. A profile ask of a video that no check waits
-     * for came from a person, such as the Sync to Speech step, and stays.
+     * for came from a person, such as the Sync to Audio step, and stays.
      *
      * @return Result<int>
      */
@@ -251,7 +251,7 @@ class SpeechCheckStore
         return $this->runner->execute(
             'DELETE FROM runtime.cache_speech_checks WHERE checked_at IS NULL AND asked_by_person = 0',
             [],
-            'Take away the checks against the speech only a setting asked for',
+            'Take away the checks against the audio only a setting asked for',
             self::category(),
         );
     }
@@ -268,7 +268,7 @@ class SpeechCheckStore
               WHERE asked_at < :before
                  OR NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.id = cache_speech_checks.media_file_id AND mf.deleted_at IS NULL)',
             [':before' => [$before, SQLITE3_TEXT]],
-            'Take away old checks against the speech',
+            'Take away old checks against the audio',
             self::category(),
         );
     }

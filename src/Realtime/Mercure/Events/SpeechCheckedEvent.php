@@ -9,7 +9,7 @@ use App\Realtime\Mercure\MercureEvents;
 
 /**
  * Published on {@see \App\Realtime\Mercure\MercureTopics::speechChecks()} when a check of one of
- * a video's subtitles against its speech ends, so a Sync to Speech step that waits on it draws
+ * a video's subtitles against its speech ends, so a Sync to Audio step that waits on it draws
  * itself again with what the check found.
  */
 final readonly class SpeechCheckedEvent implements MercureEvent

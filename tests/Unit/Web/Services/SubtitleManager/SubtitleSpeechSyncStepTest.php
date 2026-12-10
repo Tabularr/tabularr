@@ -15,7 +15,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
 use PHPUnit\Framework\TestCase;
 
-/** The figures Sync to Speech shows under what the check found. */
+/** The figures Sync to Audio shows under what the check found. */
 final class SubtitleSpeechSyncStepTest extends TestCase
 {
     public function testACheckThatLinedTheCuesUpShowsItsCoverageAndHowClearlyItWon(): void
@@ -53,7 +53,7 @@ final class SubtitleSpeechSyncStepTest extends TestCase
     public function testSyncWaitsUntilTheCheckHasAnAnswerThatChangesSomething(): void
     {
         self::assertTrue(SubtitleSpeechSyncStep::footer('waiting', false, 1)['noChange']);
-        self::assertSame('Sync waits for the check against the speech.', SubtitleSpeechSyncStep::footer('waiting', false, 1)['idleNote']);
+        self::assertSame('Sync waits for the check against the audio.', SubtitleSpeechSyncStep::footer('waiting', false, 1)['idleNote']);
         self::assertTrue(SubtitleSpeechSyncStep::footer('waiting', false, 3)['noChange'], 'Not while the subtitle shown waits, whatever the others found.');
         self::assertTrue(SubtitleSpeechSyncStep::footer('pending', true, 1)['noChange']);
         self::assertTrue(SubtitleSpeechSyncStep::footer('ready', false, 1)['noChange'], 'A check that changes nothing leaves Sync with nothing to do.');

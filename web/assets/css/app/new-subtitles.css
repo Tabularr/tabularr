@@ -453,7 +453,7 @@
     color: var(--text-muted);
 }
 
-/* The link to the setting that checks every new subtitle against the speech, beside Check Speech,
+/* The link to the setting that checks every new subtitle against the speech, beside Check Against Audio,
    in the size of the alerts column's notes. */
 .ns-speech-hint {
     align-self: center;

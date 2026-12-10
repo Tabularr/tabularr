@@ -1,5 +1,5 @@
 /**
- * Step 2's Sync to Speech panel: the switch feeds the step video the subtitle as it is now or as
+ * Step 2's Sync to Audio panel: the switch feeds the step video the subtitle as it is now or as
  * Sync writes it, a Check button or a cue row plays the video from its line, the audio track asks
  * for step 2 again, and a refusal's Ask Bazarr to Sync presses the strip's own button.
  */

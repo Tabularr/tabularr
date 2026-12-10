@@ -70,7 +70,7 @@ import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
 
 /**
- * The Sync to Speech module once a step has shown its panel, or null before. The step loads it
+ * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
  * with `import()`, because the Media page does not fetch it before it runs.
  *
  * @type {typeof import("app/subtitle-step-speech") | null}

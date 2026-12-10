@@ -42,8 +42,8 @@ final readonly class SubtitleApplyRequest
     ) {}
 
     /**
-     * The same request with these run options over its own, as Sync to Speech sends Basic Sync's
-     * task with the method Against the Speech.
+     * The same request with these run options over its own, as Sync to Audio sends Basic Sync's
+     * task with the method Against the Audio.
      *
      * @param array<string, mixed> $options
      */

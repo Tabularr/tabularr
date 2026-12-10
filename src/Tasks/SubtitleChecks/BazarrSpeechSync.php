@@ -21,7 +21,7 @@ use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 
 /**
  * Syncs a subtitle from Bazarr to the speech once its check found how to line it up, while Sync
- * Subtitles from Bazarr to the Speech is on, which it is not unless a person turns it on.
+ * Subtitles from Bazarr to the Audio is on, which it is not unless a person turns it on.
  *
  * Only a check no person asked for is followed, because a person who asked looks at the result
  * and syncs from Edit Subtitles. The sync is Retime Subtitle Files with the method Against the
@@ -77,7 +77,7 @@ final readonly class BazarrSpeechSync
         if ($launched->isFailure()) {
             return [];
         }
-        $this->logger->verbose('Syncing ' . count($paths) . ' subtitle(s) from Bazarr to the speech, the first ' . LogText::path($paths[0]) . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Syncing ' . count($paths) . ' subtitle(s) from Bazarr to the audio, the first ' . LogText::path($paths[0]) . '.', LogCategory::forClass(self::class));
 
         return $paths;
     }

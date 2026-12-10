@@ -181,7 +181,7 @@ final class SpeechChecksTest extends TestCase
     }
 
     /**
-     * A person who opens Sync to Speech on a subtitle whose check a setting asked for makes that
+     * A person who opens Sync to Audio on a subtitle whose check a setting asked for makes that
      * check theirs, so New Subtitles being turned off never drops the read a person waits for.
      */
     public function testAPersonWhoOpensAWaitingSettingCheckMakesItTheirs(): void
@@ -295,7 +295,7 @@ final class SpeechChecksTest extends TestCase
         self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue());
 
         self::assertSame(SpeechCheckKind::NotRead, $this->checks->known([$subject])[$subject->key()]->check->kind());
-        self::assertSame('', $this->checks->owedState()->getValue(), 'Nothing waits, so Read Speech Profiles is not started again and again.');
+        self::assertSame('', $this->checks->owedState()->getValue(), 'Nothing waits, so Read Audio for Subtitle Checks is not started again and again.');
     }
 
     /** A check whose video's profile is neither kept nor asked for asks for it again, so it never waits for nothing. */

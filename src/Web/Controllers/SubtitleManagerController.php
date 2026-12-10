@@ -201,7 +201,7 @@ final class SubtitleManagerController
             return $this->uploadStep($request);
         }
         $stepAction = SubtitleAction::tryFrom($name);
-        // Sync to Speech runs Basic Sync's tasks with the method Against the Speech.
+        // Sync to Audio runs Basic Sync's tasks with the method Against the Audio.
         $action = $stepAction === SubtitleAction::SpeechSync ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($name);
         if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
             $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . LogText::name($name), LogChannel::SUBTITLE_MANAGER);

@@ -491,7 +491,7 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nAlpha\n\n2\n00:00:05,000 --> 00:00:06,000\nGamma\n", str_replace("\r", '', (string) file_get_contents($path)));
-        self::assertStringStartsWith('Synced to the speech: ', (string) $result->getValue()->report?->summary);
+        self::assertStringStartsWith('Synced to the audio: ', (string) $result->getValue()->report?->summary);
         self::assertContains('Taken out, because the video lacks their scene', array_column($result->getValue()->report->details ?? [], 'label'));
     }
 
@@ -506,7 +506,7 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertStringStartsWith('Not synced to the speech, because ', (string) $result->getValue()->report?->summary);
+        self::assertStringStartsWith('Not synced to the audio, because ', (string) $result->getValue()->report?->summary);
         self::assertSame(self::SRT, file_get_contents($path));
     }
 
@@ -520,7 +520,7 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertSame('Already in sync with the speech', $result->getValue()->report?->summary);
+        self::assertSame('Already in sync with the audio', $result->getValue()->report?->summary);
         self::assertSame(self::SRT, file_get_contents($path));
     }
 
@@ -555,7 +555,7 @@ final class SyncSubtitlesTest extends TestCase
                 $left = $fix(new SubtitleTrack(), self::SRT);
                 self::assertInstanceOf(Result::class, $left);
                 self::assertTrue($left->isNoOp());
-                self::assertStringStartsWith('Not synced to the speech, because ', $left->getMessage());
+                self::assertStringStartsWith('Not synced to the audio, because ', $left->getMessage());
 
                 return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'srt')], [['track' => new SubtitleTrackSummary(3, 'spa', 'srt'), 'reason' => $left->getMessage()]], 'output.mkv'));
             },
@@ -564,23 +564,23 @@ final class SyncSubtitlesTest extends TestCase
         $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech)->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('Synced to the speech: Earlier by 1 s', $result->getValue()->report?->summary);
+        self::assertSame('Synced to the audio: Earlier by 1 s', $result->getValue()->report?->summary);
     }
 
-    /** With no change asked for, the method Against the Speech still reads the tracks. */
+    /** With no change asked for, the method Against the Audio still reads the tracks. */
     public function testAgainstTheSpeechAnEmbeddedRunNeedsNoOffset(): void
     {
         $path = $this->createTemporaryFile('sync-embedded-speech-left', 'Movie.mkv');
         $workflow = $this->createMock(SubtitlesWorkflow::class);
         $workflow->expects(self::once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([
-            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Not synced to the speech, because it has too few lines'],
+            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Not synced to the audio, because it has too few lines'],
         ])));
 
         $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, self::createStub(SpeechSync::class))->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertSame('No track synced to the speech', $result->getValue()->report?->summary);
+        self::assertSame('No track synced to the audio', $result->getValue()->report?->summary);
     }
 
     private static function check(SpeechAlignment $alignment): SpeechCheck

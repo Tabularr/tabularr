@@ -40,12 +40,12 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * moved, with Compare. A file whose subtitle manager's history the background has not read yet
  * says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
  * a button that opens Edit Subtitles on that step, such as Fix for Long lines, and Review marks
- * every such step in the dialog's bar. A check against the speech of the video shows as an alert
- * marked with a wave, which opens Sync to Speech, with Sync to Speech beside a change to write. A
- * waiting row whose timing is in question offers Check Speech, which asks Read Speech Profiles to
- * check it in the background, and the row says that the check waits until the check lands, when
- * the row draws again. While Check New Subtitles Against the Speech is not For Every New
- * Subtitle, such a row whose timing looks off also links to that setting. An ignored row has Review and Stop Ignoring,
+ * every such step in the dialog's bar. A check against the audio of the video shows as an alert
+ * marked with a wave, which opens Sync to Audio, with Sync to Audio beside a change to write. A
+ * waiting row whose timing is in question offers Check Against Audio, which asks Read Audio for
+ * Subtitle Checks to check it in the background, and the row says that the check waits until the
+ * check lands, when the row draws again. While Check New Subtitles Against the Audio is not For
+ * Every New Subtitle, such a row whose timing looks off also links to that setting. An ignored row has Review and Stop Ignoring,
  * and a checked row, crossed out, has Review alone. A row just ignored, which the Waiting list
  * draws in its place after Ignore in Edit Subtitles or in another tab, is crossed out as a
  * checked row is and wears the Ignored badge where a checked row wears Checked. Review opens Edit Subtitles on the subtitle,
@@ -193,16 +193,16 @@ $whenHtml = match (true) {
             <?php endforeach; ?>
             <?php if ($pageRow->offersSpeechSync()): ?>
                 <button type="button" class="btn btn--xs" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl('', null, SubtitleAction::SpeechSync)) ?>" data-row-action="speech-sync"
-                        data-tooltip="Open Edit Subtitles on Sync to Speech"><?= Icon::SubtitleSpeech->html() ?> Sync to Speech</button>
+                        data-tooltip="Open Edit Subtitles on Sync to Audio"><?= Icon::SubtitleSpeech->html() ?> Sync to Audio</button>
             <?php endif; ?>
             <?php if ($pageRow->speechWaits()): ?>
-                <span class="ns-request ns-request--waiting" role="status" data-speech-waits><?= Icon::BusySpinner->html('fa-spin') ?> Checking the speech</span>
+                <span class="ns-request ns-request--waiting" role="status" data-speech-waits><?= Icon::BusySpinner->html('fa-spin') ?> Checking against the audio</span>
             <?php elseif ($waiting && $pageRow->offersSpeechCheck): ?>
                 <button type="button" class="btn btn--xs" hx-post="/ui/new-subtitles/check-speech" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="check-speech"
-                        data-tooltip="Check the lines against the speech of the video in the background"><?= Icon::SubtitleSpeech->html() ?> Check Speech</button>
+                        data-tooltip="Check the lines against the audio of the video in the background"><?= Icon::SubtitleSpeech->html() ?> Check Against Audio</button>
                 <?php if ($pageRow->speechHint): ?>
                     <a class="ns-speech-hint" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Scanning, setting: SpeechCheckSetting::KEY)) ?>"
-                       data-tooltip="Open the setting that checks every new subtitle against the speech by itself">Always Check Speech</a>
+                       data-tooltip="Open the setting that checks every new subtitle against the audio by itself">Always Check Against Audio</a>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($pageRow->waitsForManager()): ?>

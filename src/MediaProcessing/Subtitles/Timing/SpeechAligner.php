@@ -31,7 +31,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * file's best shift is no change.
  *
  * The method, each threshold, and the measurements behind them are the private design of
- * Subtitle Sync to Speech. A two-hour film of 1,600 lines takes about two seconds and under
+ * Subtitle Sync to Audio. A two-hour film of 1,600 lines takes about two seconds and under
  * 40 MB.
  */
 final class SpeechAligner
