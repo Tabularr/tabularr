@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypes;
@@ -23,6 +22,7 @@ use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;

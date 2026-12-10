@@ -10,8 +10,8 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
-use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -496,7 +496,11 @@ class WatchPutBackService
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
 
-                return $kind === null ? $ended : $ended->withFailureReason($kind);
+                if ($kind !== null) {
+                    $ended = $ended->withFailureReason($kind);
+                }
+
+                return $ended;
             }
             $say(sprintf($another ? 'Waiting for %s to answer as the server the watch history was saved from.' : 'Waiting for %s to answer.', $connection->name));
             $pause();

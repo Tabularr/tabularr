@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\ReadsConnections;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
@@ -14,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;

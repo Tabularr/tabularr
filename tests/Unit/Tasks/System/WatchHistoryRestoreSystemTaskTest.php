@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
-use App\Tasks\Execution\Models\SystemTaskOutcome;
-use App\Connections\Registry\ConnectionOutage;
 use App\Config\AppDataRoot;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionOutage;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -22,6 +21,7 @@ use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;

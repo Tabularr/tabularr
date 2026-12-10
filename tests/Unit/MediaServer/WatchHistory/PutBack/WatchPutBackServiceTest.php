@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\WatchHistory\PutBack;
 
-use App\Connections\Registry\ConnectionsNotRead;
-use App\Connections\Registry\ConnectionOutage;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\Notify\MediaServerNotifier;

@@ -137,6 +137,8 @@ final class TasksThatReadConnectionsTest extends TestCase
     /**
      * Whether the class holds a run's {@see \App\Connections\Registry\ConnectionsNotRead}, which it
      * names, or makes through {@see \App\Connections\Registry\ConnectionReach::notRead()}.
+     *
+     * @param class-string $class
      */
     private static function goesThroughConnectionsNotRead(string $class): bool
     {
@@ -243,6 +245,9 @@ final class TasksThatReadConnectionsTest extends TestCase
             $this->implementations = [];
             $root = dirname(__DIR__, 3) . '/src';
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                if (!$file instanceof \SplFileInfo) {
+                    continue;
+                }
                 $path = str_replace('\\', '/', $file->getPathname());
                 if ($file->getExtension() !== 'php' || str_contains($path, '/Views/')) {
                     continue;

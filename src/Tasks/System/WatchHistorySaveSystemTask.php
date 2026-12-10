@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
@@ -22,6 +21,7 @@ use App\MediaServer\WatchHistory\WatchHistorySave;
 use App\MediaServer\WatchHistory\WatchHistorySaver;
 use App\MediaServer\WatchHistory\WatchHistoryServers;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;

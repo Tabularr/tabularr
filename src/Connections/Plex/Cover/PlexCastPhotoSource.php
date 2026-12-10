@@ -6,8 +6,8 @@ namespace App\Connections\Plex\Cover;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;

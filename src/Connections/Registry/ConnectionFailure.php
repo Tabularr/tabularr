@@ -108,13 +108,14 @@ enum ConnectionFailure: string
 
     /**
      * The address a person knows a URL by: its host, and its port when the URL names one, such
-     * as `127.0.0.1:8989`. A URL with no host gives itself back.
+     * as `127.0.0.1:8989`. A URL with no host gives itself back, redacted.
      */
     public static function address(string $url): string
     {
         $host = parse_url($url, PHP_URL_HOST);
         if (!is_string($host) || $host === '') {
-            return $url;
+            // A sentence and a log line carry it whole, so its query is taken out first.
+            return UrlRedactor::redact($url);
         }
         $port = parse_url($url, PHP_URL_PORT);
 
@@ -237,9 +238,14 @@ enum ConnectionFailure: string
             return null;
         }
 
-        return Result::dependencyFailure($failure->sentence($label, self::address($url), $credential), LogLevel::Warning)
+        // Both lines are made before they reach a Result, and requestOf() redacts the address,
+        // which it takes whole so that it can take it out of the transfer library's words too.
+        $sentence = $failure->sentence($label, self::address(UrlRedactor::redact($url)), $credential);
+        $request = self::requestOf($response, $method, $url, $headers);
+
+        return Result::dependencyFailure($sentence, LogLevel::Warning)
             ->withFailureReason($failure)
-            ->withCause(Result::dependencyFailure(self::requestOf($response, $method, $url, $headers), LogLevel::Debug))
+            ->withCause(Result::dependencyFailure($request, LogLevel::Debug))
             ->withCategory($category);
     }
 
@@ -260,7 +266,9 @@ enum ConnectionFailure: string
         if ($failure === null || in_array($response['status'], $answers, true)) {
             return null;
         }
-        $logger->notice(self::lineFor($response, $label, $method, $url, $headers, $credential), $category);
+        // lineFor() redacts the address and the words, as the class says.
+        $line = self::lineFor($response, $label, $method, $url, $headers, $credential);
+        $logger->notice($line, $category);
 
         return $failure;
     }

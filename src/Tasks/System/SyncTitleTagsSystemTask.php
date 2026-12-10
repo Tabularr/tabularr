@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\ReadsConnections;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
@@ -24,6 +23,7 @@ use App\Library\TitleTags\TitleTagRuleService;
 use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;

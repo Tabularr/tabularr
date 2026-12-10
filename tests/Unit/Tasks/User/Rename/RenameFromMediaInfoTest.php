@@ -329,6 +329,7 @@ final class RenameFromMediaInfoTest extends TestCase
         );
 
         self::assertSame('', $this->proposedName());
+        self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertFalse($outcome->hasEffect());

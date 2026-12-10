@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\ReadsConnections;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionsNotRead;
-use App\Connections\Registry\ConnectionChange;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -29,6 +28,7 @@ use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchRestoreRequest;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
