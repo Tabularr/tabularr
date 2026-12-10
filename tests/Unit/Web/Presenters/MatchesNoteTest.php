@@ -31,4 +31,17 @@ final class MatchesNoteTest extends TestCase
             MatchesNote::EpisodesWithoutServer->matchesNoteHtml(),
         );
     }
+
+    /**
+     * A link that turns a provider on names the provider after "Turn on", so its "on" does not stand
+     * beside the "on" of "on the Connections page".
+     */
+    public function testNoLinkSaysOnTwiceInARow(): void
+    {
+        foreach (MatchesNote::cases() as $note) {
+            self::assertStringNotContainsString(' on on ', $note->linkText(), $note->name);
+        }
+        self::assertSame('Turn on TMDB on the Connections page of Settings', MatchesNote::TmdbOff->linkText());
+        self::assertSame('Turn on TMDB and TVDB on the Connections page of Settings', MatchesNote::CompareNeedsBoth->linkText());
+    }
 }

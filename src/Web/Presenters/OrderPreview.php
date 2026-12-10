@@ -239,13 +239,7 @@ final readonly class OrderPreview
      */
     public function shownWrongCount(): int
     {
-        $files = [];
-        foreach ($this->plan === null ? [] : array_filter($this->plan->all(), self::shownWrong(...)) as $episode) {
-            $paths = $episode->now->paths;
-            $files[$paths === [] ? 'item:' . $episode->now->remoteId : 'path:' . min($paths)] = true;
-        }
-
-        return count($files);
+        return $this->plan?->files(self::shownWrong(...)) ?? 0;
     }
 
     /** What the Shown As column says of what the server shows of a file now. */
@@ -265,22 +259,19 @@ final readonly class OrderPreview
      */
     public function mixes(): int
     {
-        return $this->plan === null ? 0 : count(array_filter(
-            $this->plan->all(),
-            fn(PlannedEpisode $episode): bool => $episode->mixes() && !$this->movesUntilRefresh($episode),
-        ));
+        return $this->plan?->files(fn(PlannedEpisode $episode): bool => $episode->mixes() && !$this->movesUntilRefresh($episode)) ?? 0;
     }
 
     /** How many files of other libraries would have a mark that moves until Plex refreshes the series there, if an account had watched them. */
     public function moves(): int
     {
-        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->movesUntilRefresh(...)));
+        return $this->plan?->files($this->movesUntilRefresh(...)) ?? 0;
     }
 
     /** How many files would mix or move their watch marks if an account had watched them, which the Watch History Mixes filter shows. */
     public function marksCanMove(): int
     {
-        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->marksCanMoveOn(...)));
+        return $this->plan?->files($this->marksCanMoveOn(...)) ?? 0;
     }
 
     /**
@@ -322,13 +313,13 @@ final readonly class OrderPreview
         if ($this->plan->isSame()) {
             return ['text' => 'No Change', 'tone' => BadgeTone::Neutral];
         }
-        $total = count($this->plan->all());
+        $total = $this->plan->files();
         $of = ' of ' . CountFormatter::format($total);
         $notRight = $this->plan->notRight();
         if ($notRight > 0) {
             return ['text' => CountFormatter::format($notRight) . $of . ' not right', 'tone' => BadgeTone::Danger];
         }
-        $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
+        $unknown = $this->plan->files(static fn(PlannedEpisode $episode): bool => $episode->result === OrderResult::Unknown);
         if ($unknown > 0) {
             return ['text' => CountFormatter::format($unknown) . $of . ' not known', 'tone' => BadgeTone::Neutral];
         }
@@ -345,20 +336,22 @@ final readonly class OrderPreview
         if ($this->plan->isSame()) {
             return [['text' => 'No Change', 'tone' => BadgeTone::Neutral]];
         }
-        $counts = $this->plan->counts();
         $badges = [];
-        foreach ([
-            [OrderResult::StaysRight, 'stays right', 'stay right', BadgeTone::Neutral],
-            [OrderResult::BecomesRight, 'becomes right', 'become right', BadgeTone::Success],
-            [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong', BadgeTone::Danger],
-            [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched', BadgeTone::Danger],
-            [OrderResult::StaysWrong, 'stays wrong', 'stay wrong', BadgeTone::Warning],
-            [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched', BadgeTone::Warning],
-            [OrderResult::Unknown, 'is not known', 'are not known', BadgeTone::Neutral],
-        ] as [$result, $one, $many, $tone]) {
-            $count = $counts[$result->value] ?? 0;
-            if ($count > 0) {
-                $badges[] = ['text' => CountFormatter::withNoun($count, $one, $many), 'tone' => $tone];
+        foreach ($this->plan->countsByLibrary() as $library => $counts) {
+            $in = $library === '' ? '' : ' in ' . $library;
+            foreach ([
+                [OrderResult::StaysRight, 'stays right', 'stay right', BadgeTone::Neutral],
+                [OrderResult::BecomesRight, 'becomes right', 'become right', BadgeTone::Success],
+                [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong', BadgeTone::Danger],
+                [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched', BadgeTone::Danger],
+                [OrderResult::StaysWrong, 'stays wrong', 'stay wrong', BadgeTone::Warning],
+                [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched', BadgeTone::Warning],
+                [OrderResult::Unknown, 'is not known', 'are not known', BadgeTone::Neutral],
+            ] as [$result, $one, $many, $tone]) {
+                $count = $counts[$result->value] ?? 0;
+                if ($count > 0) {
+                    $badges[] = ['text' => CountFormatter::withNoun($count, $one, $many) . $in, 'tone' => $tone];
+                }
             }
         }
 

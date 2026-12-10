@@ -99,6 +99,8 @@ Putting marks back needs *Allow Writing Watch History* on the Plex connection. W
 
 Plex keeps a single order for a series across the whole server. Setting it in one library sets it in the other too, and the dialog names both, each on a line of its own in the *Libraries* column, where a long name is shortened and its whole name shows when you point at it. The two libraries share watched marks, and the marks in the second one sit on the wrong episodes until Plex has refreshed the series there, so the task asks for that refresh, and the reads after 1, 5, and 15 minutes see it end. A file Plex matched to nothing has separate marks in each library. Once the order matches it, both libraries show the same mark.
 
+The counts above the list count each file once when both libraries hold it, as two libraries over one folder do, so they match the filters, which count the library chosen under *Library*. Libraries that hold files of their own are counted apart, and each count names its library, such as "4 stay right in Series KIDS".
+
 ### Undo
 
 *Episode: Set in Media Servers*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with the server it was set on in the *Server* column and what happened to its watched marks. *Undo…* sets the previous order back on that server, saving the marks first and restoring them afterwards. A series whose order someone changed on that server since then shows "Changed in" and the server's name, such as "Changed in Living Room since", and cannot be undone, and *Undo All…* leaves it alone.

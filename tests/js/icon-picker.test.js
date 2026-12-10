@@ -813,6 +813,53 @@ describe("icon search by what an icon shows", () => {
         expect(panel.querySelector(".icon-search-results").textContent).toContain("cube");
     });
 
+    /**
+     * A cell draws its icon as a CSS mask, which says nothing when its image fails, so the grid
+     * left a blank cell for every icon that had not arrived or never would. Each cell now waits,
+     * hidden, until its icon has loaded, and an icon that fails takes its cell away.
+     */
+    it("shows a library cell once its icon loads and drops the cell of an icon that fails", async () => {
+        vi.useFakeTimers();
+        /** @type {Array<{src: string, onload: Function|null, onerror: Function|null}>} */
+        const images = [];
+        vi.stubGlobal("Image", class {
+            constructor() {
+                this.onload = null;
+                this.onerror = null;
+                images.push(this);
+            }
+        });
+        vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+            const address = String(url);
+            if (!address.startsWith("/ui/icons/search")) {
+                return {ok: true, headers: {get: () => null}, text: async () => "<svg></svg>"};
+            }
+            return {ok: true, headers: {get: (name) => (name === "X-Icon-Catalog" ? "reachable" : null)}, json: async () => ({icons: ["mdi:cinema", "mdi:film", "tabler:movie"]})};
+        });
+
+        destroy = initIconPicker({trigger, valueInput: input, profile: "style"});
+        trigger.click();
+        const panel = document.querySelector(".icon-picker-panel");
+        panel.querySelector('[data-icon-picker-tab="iconify"]').click();
+        const search = panel.querySelector(".icon-search-input-row .search-field-input");
+        search.value = "cinema";
+        search.dispatchEvent(new Event("input", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(300);
+        for (let turn = 0; turn < 20; turn++) {
+            await Promise.resolve();
+        }
+        const cell = (spec) => panel.querySelector(`.icon-picker-grid [data-spec="${spec}"]`);
+        expect([cell("mdi-cinema").hidden, cell("mdi-film").hidden, cell("tabler-movie").hidden]).toEqual([true, true, true]);
+
+        images.find((image) => image.src.endsWith("/mdi/cinema")).onload();
+        images.find((image) => image.src.endsWith("/mdi/film")).onerror();
+
+        expect(cell("mdi-cinema").hidden).toBe(false);
+        expect(cell("mdi-film")).toBeNull();
+        expect(cell("tabler-movie").hidden).toBe(true);
+        vi.unstubAllGlobals();
+    });
+
     it("names only the typed word in the synonym row, without the collection prefix", async () => {
         vi.useFakeTimers();
         vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {

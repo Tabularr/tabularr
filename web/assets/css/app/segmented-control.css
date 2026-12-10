@@ -84,7 +84,6 @@
     font-size: var(--text-caption);
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 /* An item may be a link, when each choice is a page of its own, such as the two sides of Compare
@@ -116,9 +115,12 @@ a.segmented-control__item {
     pointer-events: none;
 }
 
+/* Only the hover fades in. A choice changes at once, because a fade between white on the accent
+   and dark on white passes through frames where the text is as light as the background. */
 .segmented-control__item:hover:not(:disabled, :disabled + *, .is-active, [aria-pressed="true"], [aria-selected="true"], :checked + *) {
     background: var(--ctl-bg-hover);
     color: var(--ctl-text-hover);
+    transition: background 0.15s, color 0.15s;
 }
 
 .segmented-control__item.is-active,

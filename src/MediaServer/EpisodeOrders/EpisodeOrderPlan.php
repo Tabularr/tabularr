@@ -47,13 +47,55 @@ final readonly class EpisodeOrderPlan
     }
 
     /**
-     * How many episodes of every library have each result, by the result's value.
+     * How many files have each result, by the result's value, each file once. Two libraries over one
+     * folder, such as Series KIDS and TV Shows over the same series, list the same files, and when
+     * every library holds the same files with the same results the counts are keyed '' and count
+     * each file once. Otherwise each library is counted apart, keyed by its name, so a count says
+     * which library it covers.
      *
-     * @return array<string, int>
+     * @return array<string, array<string, int>>
      */
-    public function counts(): array
+    public function countsByLibrary(): array
     {
-        return array_count_values(array_map(static fn(PlannedEpisode $episode): string => $episode->result->value, $this->all()));
+        $byShow = array_map(fn(ServerShow $show): array => [$show->libraryName, $this->episodes[$show->remoteId] ?? []], $this->shows);
+        $first = self::resultsOf($byShow[0][1]);
+        $same = array_all($byShow, static fn(array $show): bool => self::resultsOf($show[1]) === $first);
+        $counts = [];
+        foreach ($same ? [['', $byShow[0][1]]] : $byShow as [$library, $episodes]) {
+            if ($episodes !== []) {
+                $counts[$library] = self::byResult($episodes);
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * How many files of every library there are, or pass the test, each file once.
+     *
+     * @param (callable(PlannedEpisode): bool)|null $test
+     */
+    public function files(?callable $test = null): int
+    {
+        $files = [];
+        foreach ($this->all() as $episode) {
+            if ($test === null || $test($episode)) {
+                $files[self::fileKey($episode)] = true;
+            }
+        }
+
+        return count($files);
+    }
+
+    /**
+     * The key a file is counted once by: its path, which two libraries over one folder share, else
+     * the server's item, for an episode the server names no file of.
+     */
+    public static function fileKey(PlannedEpisode $episode): string
+    {
+        $paths = $episode->now->paths;
+
+        return $paths === [] ? 'item:' . $episode->now->remoteId : 'path:' . min($paths);
     }
 
     /**
@@ -81,9 +123,43 @@ final readonly class EpisodeOrderPlan
         return false;
     }
 
-    /** How many files are shown wrong, or as no episode, afterward. */
+    /** How many files are shown wrong, or as no episode, afterward, in any library, each file once. */
     public function notRight(): int
     {
-        return count(array_filter($this->all(), static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
+        return $this->files(static fn(PlannedEpisode $episode): bool => $episode->result->notRight());
+    }
+
+    /**
+     * Each file of one library with its result, sorted, so two libraries that hold the same files
+     * with the same results give the same list.
+     *
+     * @param list<PlannedEpisode> $episodes
+     * @return list<string>
+     */
+    private static function resultsOf(array $episodes): array
+    {
+        $keys = array_map(static fn(PlannedEpisode $episode): string => self::fileKey($episode) . "\n" . $episode->result->value, $episodes);
+        sort($keys);
+
+        return $keys;
+    }
+
+    /**
+     * How many of the episodes have each result, by the result's value, in the order of the results.
+     *
+     * @param list<PlannedEpisode> $episodes
+     * @return array<string, int>
+     */
+    private static function byResult(array $episodes): array
+    {
+        $counts = [];
+        foreach (OrderResult::cases() as $result) {
+            $count = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result === $result));
+            if ($count > 0) {
+                $counts[$result->value] = $count;
+            }
+        }
+
+        return $counts;
     }
 }

@@ -2240,6 +2240,22 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — Set Episode Order counts a file two Plex libraries hold once.** Its summary said 8 stay right
+  and 20 become right for a series of 14 files in two libraries over one folder, and libraries that
+  hold files of their own now say which library each count covers.
+- **UI — A segmented control changes its chosen item at once.** The fade between the two colors
+  showed Set Episode Order's Shown as Wrong for a moment as dark text on teal.
+- **UI — Custom Color stands apart from the swatches above it in every title tag dialog.** The New
+  Group dialog put the button right under the swatches of Same in Every Theme.
+- **UI — The Icon library tab leaves no blank cells.** A cell shows once its icon has loaded, and an
+  icon that cannot be fetched has no cell.
+- **UI — Set Episode Order says which episode list a Jellyfin or Emby order lacks, and what to do.**
+  It names the order of TMDB or TVDB that Tabularr has no list of and asks to turn that provider on
+  when it is off, or to choose another order, or says that TMDB has more than one order of that kind.
+- **UI — Metadata Matches names the provider to turn on.** The links under Compare Providers and Title
+  Matching read "Turn on TMDB and TVDB" and "Turn on TMDB" on the Connections page of Settings.
+- **UI — The Filter Preset Builder's column box ends a shortened source in an ellipsis in Firefox.**
+  Firefox no longer clips a source such as File to a few letters that run into the column's name.
 - **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
   longer stands apart from the words around it with a wide gap on each side.
 - **UI — An Episode Matching card names only the media servers its season table and Compare

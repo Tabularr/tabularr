@@ -488,7 +488,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([], $this->fetched, 'Opening the dialog fetches nothing.');
         self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet.', $html);
-        self::assertStringNotContainsString('Tabularr cannot tell which episodes', $html, 'The sentence stands in place of the problem, which says the same.');
+        self::assertStringNotContainsString('Tabularr has no list of the episodes', $html, 'The sentence stands in place of the problem, which says the same.');
         self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
 
         $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb');
