@@ -9,9 +9,10 @@ All notable changes to this project are documented here. The format follows
 ## [0.2.0-beta] - 2026-12-08
 
 The second beta. 0.2.0-beta finishes work that didn't make it into 0.1.0 and fixes what came up
-since. It is a minor version because it changes the database, and from 0.2.0 on, an older version
-that finds a database a newer version changed offers to restore the backup the update made before it
-changed anything.
+since. It also syncs a subtitle to the speech of its video, so a subtitle whose lines come early or
+late, or drift apart after an ad break, lines up with the dialogue. It is a minor version because it
+changes the database, and from 0.2.0 on, an older version that finds a database a newer version
+changed offers to restore the backup the update made before it changed anything.
 
 ### Before You Update
 
