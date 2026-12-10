@@ -17,7 +17,7 @@ use App\Core\Models\Result;
  * Episode Titles in V316TemporaryEpisodeTitlesTaskName, so the Events page's source filter finds the
  * events from before the rename beside the new ones. An event's message stays as it was written.
  */
-final class R109TemporaryEpisodeTitlesHandle implements RuntimeMigrationStep
+final class R110TemporaryEpisodeTitlesHandle implements RuntimeMigrationStep
 {
     /** @var array<string, string> */
     public const array HANDLES = [
@@ -26,7 +26,7 @@ final class R109TemporaryEpisodeTitlesHandle implements RuntimeMigrationStep
 
     public function targetVersion(): int
     {
-        return 109;
+        return 110;
     }
 
     public function describe(): string

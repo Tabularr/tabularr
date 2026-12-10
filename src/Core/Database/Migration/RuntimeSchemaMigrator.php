@@ -13,7 +13,7 @@ use App\Core\Database\Migration\RuntimeSteps\R105RenamedTaskHandles;
 use App\Core\Database\Migration\RuntimeSteps\R106OrderFollowUps;
 use App\Core\Database\Migration\RuntimeSteps\R107SpeechProfiles;
 use App\Core\Database\Migration\RuntimeSteps\R108SpeechChecks;
-use App\Core\Database\Migration\RuntimeSteps\R109TemporaryEpisodeTitlesHandle;
+use App\Core\Database\Migration\RuntimeSteps\R110TemporaryEpisodeTitlesHandle;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
@@ -130,7 +130,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 109;
+    public const int SCHEMA_VERSION = 110;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -245,7 +245,7 @@ final class RuntimeSchemaMigrator
             new R106OrderFollowUps(),
             new R107SpeechProfiles(),
             new R108SpeechChecks(),
-            new R109TemporaryEpisodeTitlesHandle(),
+            new R110TemporaryEpisodeTitlesHandle(),
         ];
     }
 
