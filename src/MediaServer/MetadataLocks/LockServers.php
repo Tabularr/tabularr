@@ -73,11 +73,12 @@ class LockServers
         }
         // A server that did not answer earlier in the run, or that the connection monitor holds
         // unavailable, is asked nothing, and the series says why in the words the run's message
-        // leads with.
+        // leads with. The message names the server once, so each series writes its reason only
+        // in the task log.
         $notRead = $this->notRead();
         $name = $connection->name !== '' ? $connection->name : $connection->id;
         if ($notRead !== null && ($notRead->has($name) || $this->reach?->heldUnavailable($connection, $notRead) === true)) {
-            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $id = $service->serverId($connection, $baseUrl);
         if ($id->isFailure()) {
