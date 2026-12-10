@@ -171,7 +171,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Text Errors* | *Text errors* |
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
-| *Audio Sync* | *Audio 2.7 s late*, *Audio in 3 parts*, *Audio sync unclear*, or another alert of the [check against the audio](#checking-against-the-audio) |
+| *Audio Sync* | Audio 2.7 s late, Audio in 3 parts, *Audio sync unclear*, or another alert of the [check against the audio](#checking-against-the-audio) |
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
