@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\EpisodeOrders;
 
 use App\Config\Model\MediaKind;
+use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Database\MainDatabase;
@@ -41,6 +42,7 @@ class OrderTargetRepository
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly EpisodeOrderRepository $orders,
         private readonly MetadataProviderTitlesRegistry $titles,
+        private readonly ProviderAvailability $availability,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -155,8 +157,8 @@ class OrderTargetRepository
      * the group of that kind while TMDB has one, and none while it has several. Where the episodes
      * say neither provider, TMDB's order is looked for first. Aired is listed from the provider's
      * episodes Tabularr holds where no Aired order of it is stored, see {@see airedHeld()}. A failure
-     * says which list is missing and where to fetch it, or, where TMDB has several groups of the
-     * kind, that Tabularr cannot tell which one the server shows.
+     * says which list is missing and, while the provider is off, to turn it on, or, where TMDB has
+     * several groups of the kind, that Tabularr cannot tell which one the server shows.
      *
      * @return Result<list<ServerEpisode>>
      */
@@ -220,10 +222,15 @@ class OrderTargetRepository
             ExternalIdScheme::Tvdb => "TVDB's",
             default                => "TMDB's or TVDB's",
         };
+        // A provider that is on had its orders fetched, because the dialog offers the fetch in place
+        // of this sentence while one is owed, so only turning a provider on can bring the list.
+        $off = array_values(array_filter($schemes, fn(ExternalIdScheme $scheme): bool => $this->serviceOf($scheme) === '' || $this->availability->usableConnections($this->serviceOf($scheme)) === []));
+        $action = count($off) === count($schemes)
+            ? ' Turn on ' . implode(' or ', array_map(static fn(ExternalIdScheme $scheme): string => $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB', $off)) . ' on the Connections page of Settings, so Tabularr can fetch the list.'
+            : ' Choose another order.';
 
         return Result::dependencyFailure(
-            'Tabularr has no list of the episodes in ' . $provider . ' ' . LogText::name($order->name) . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.'
-                . " The Fetch Other Orders button on the series' card, under Episode Matching on the Metadata Matches page, asks TMDB and TVDB for it.",
+            'Tabularr has no list of the episodes in ' . $provider . ' ' . LogText::name($order->name) . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.' . $action,
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
     }

@@ -2249,9 +2249,9 @@ All notable changes to this project are documented here. The format follows
   Group dialog put the button right under the swatches of Same in Every Theme.
 - **UI — The Icon library tab leaves no blank cells.** A cell shows once its icon has loaded, and an
   icon that cannot be fetched has no cell.
-- **UI — Set Episode Order says which episode list a Jellyfin or Emby order lacks, and where to fetch
-  it.** It names the order of TMDB or TVDB that Tabularr has no list of and points to the Fetch Other
-  Orders button on the series' card, or says that TMDB has more than one order of that kind.
+- **UI — Set Episode Order says which episode list a Jellyfin or Emby order lacks, and what to do.**
+  It names the order of TMDB or TVDB that Tabularr has no list of and asks to turn that provider on
+  when it is off, or to choose another order, or says that TMDB has more than one order of that kind.
 - **UI — Metadata Matches names the provider to turn on.** The links under Compare Providers and Title
   Matching read "Turn on TMDB and TVDB" and "Turn on TMDB" on the Connections page of Settings.
 - **UI — The Filter Preset Builder's column box ends a shortened source in an ellipsis in Firefox.**

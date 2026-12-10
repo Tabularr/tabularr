@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Config\AppDataRoot;
+use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
@@ -87,7 +88,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
 
     protected function targets(): OrderTargetRepository
     {
-        return new OrderTargetRepository($this->main, $this->logger, $this->factory, new EpisodeOrderRepository($this->main, $this->logger, $this->factory), $this->providerTitles());
+        return new OrderTargetRepository($this->main, $this->logger, $this->factory, new EpisodeOrderRepository($this->main, $this->logger, $this->factory), $this->providerTitles(), $this->providerAvailability());
     }
 
     protected function changes(): OrderChangeRepository
@@ -188,5 +189,11 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     protected function providerTitles(): MetadataProviderTitlesRegistry
     {
         return new MetadataProviderTitlesRegistry([]);
+    }
+
+    /** Which provider connections can be used: none, unless a test says otherwise. */
+    protected function providerAvailability(): ProviderAvailability
+    {
+        return StubConnectionRegistry::empty()->providers();
     }
 }
