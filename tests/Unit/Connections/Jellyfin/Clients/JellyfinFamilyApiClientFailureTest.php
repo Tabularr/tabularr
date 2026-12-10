@@ -82,6 +82,8 @@ final class JellyfinFamilyApiClientFailureTest extends TestCase
         $jellyfin = (new JellyfinFamilyApiClient(new SpyLogger(), $http, $names))->getLibraries('http://192.168.1.200:8096', 'jellyfin-secret');
         $plex = (new PlexApiClient(new SpyLogger(), $http, $names))->getSections('http://192.168.1.200:32400', 'plex-secret');
 
+        self::assertTrue($jellyfin->isFailure());
+        self::assertTrue($plex->isFailure());
         self::assertStringStartsWith('Lab Jellyfin did not answer at 192.168.1.200:8096; nothing is accepting connections there.', $jellyfin->getMessage());
         self::assertStringStartsWith('Lab Plex did not answer at 192.168.1.200:32400; nothing is accepting connections there.', $plex->getMessage());
     }

@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
@@ -254,6 +255,22 @@ final class ConnectionHealthLedgerTest extends TestCase
             hash('sha256', "radarr\0host\0" . "123\0" . "1\0base\0key"),
             ConnectionHealthLedger::fingerprint($connection),
         );
+    }
+
+    /**
+     * A task's run asks the ledger which of its connections the monitor holds, and services a page
+     * builds carry the run watch that asks it, so both reads look a connection up by its config
+     * key, the table's primary key, rather than reading every row.
+     */
+    public function testEachReadLooksAConnectionUpByItsKey(): void
+    {
+        $one = $this->db->querySingle("EXPLAIN QUERY PLAN SELECT fingerprint, status, consecutive_failures, state_changed_at FROM \"runtime\".\"connection_health_states\" WHERE connection_config_key = 'lab-sonarr'", true);
+        $held = $this->db->querySingle("EXPLAIN QUERY PLAN SELECT connection_config_key, fingerprint, state_changed_at, failure_message FROM \"runtime\".\"connection_health_states\" WHERE status IN ('unavailable') AND connection_config_key IN ('lab-sonarr', 'lab-radarr')", true);
+
+        self::assertIsArray($one);
+        self::assertIsArray($held);
+        self::assertStringContainsString('sqlite_autoindex_connection_health_states_1 (connection_config_key=?)', RowCast::string($one['detail']));
+        self::assertStringContainsString('sqlite_autoindex_connection_health_states_1 (connection_config_key=?)', RowCast::string($held['detail']));
     }
 
     private static function connection(string $id, string $type, string $key): Connection

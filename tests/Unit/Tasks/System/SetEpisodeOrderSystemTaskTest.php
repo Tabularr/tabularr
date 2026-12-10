@@ -92,6 +92,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $result = $this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true]);
 
         self::assertSame([], $this->orders->reads);
+        self::assertTrue($result->isSuccess(), "the run ends, and its message names the held server");
         self::assertSame(
             'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so no episode order was checked there. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
             $result->getMessage(),

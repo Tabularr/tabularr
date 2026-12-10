@@ -662,11 +662,12 @@ class ServarrProcessor
      * it, such as "Lab Sonarr did not answer.", logged at debug, because the closing line names
      * the connection and why once.
      *
-     * @return Result<mixed>
+     * @return Result<array<string, mixed>>
      */
     private function resolveIn(ServarrContext $context, string $titlePath, string $origin, bool $sendOwedFolder = true): Result
     {
         if (!$this->mayAsk($context)) {
+            /** @var Result<array<string, mixed>> */
             return Result::commandFailure($this->notAskedSentence($context), LogLevel::Debug);
         }
 

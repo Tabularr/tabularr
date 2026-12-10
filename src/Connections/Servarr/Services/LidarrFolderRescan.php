@@ -51,7 +51,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
         if ($this->runWatch?->mayAsk($context->getConnectionKey()) === false) {
             $sentence = $this->runWatch->briefly($context->getConnectionKey());
 
-            return Result::commandFailure($sentence !== '' ? $sentence : $context->label() . ' could not be asked.', LogLevel::Debug);
+            return Result::commandFailure($sentence !== '' ? $sentence : LogText::name($context->label()) . ' could not be asked.', LogLevel::Debug);
         }
 
         return Result::successWithObject(new ServarrFolderRef($context, $titlePath));

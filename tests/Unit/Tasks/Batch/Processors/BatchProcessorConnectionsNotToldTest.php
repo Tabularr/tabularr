@@ -65,7 +65,7 @@ final class BatchProcessorConnectionsNotToldTest extends TestCase
 
             public function processItem(\App\MediaProcessing\Pipeline\Models\TaskRunFile $taskRunFile): \App\Core\Models\Result
             {
-                return \App\Core\Models\Result::success();
+                return \App\Core\Models\Result::successWithObject(\App\Tasks\Batch\Results\ProcessOutcome::evaluated());
             }
 
             public function processItemCleanup(\App\MediaProcessing\Pipeline\Models\TaskRunFile $taskRunFile): void {}
