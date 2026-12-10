@@ -554,7 +554,10 @@ final class LibraryScanSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $summary = $result->getValue();
         self::assertInstanceOf(TaskRunSummary::class, $summary);
-        self::assertStringStartsWith('Lab Sonarr did not answer, so nothing was read from it. Nothing is accepting connections at 192.168.1.201:8989. ', $summary->terminalMessage());
+        // A connection that stops answering in one lane may have answered another lane and the
+        // scan's earlier steps, so the line says what happens to what it did not give rather than
+        // that nothing was read from it.
+        self::assertStringStartsWith('Lab Sonarr did not answer, so a later scan of the same folders reads what this scan could not read from it. Nothing is accepting connections at 192.168.1.201:8989. ', $summary->terminalMessage());
         self::assertSame($summary->terminalMessage(), $result->getMessage());
         self::assertSame(\App\Tasks\Execution\Models\JobLifecycle::CompletedWithErrors, $summary->terminalLifecycle());
         self::assertNull($watch->notRead(), 'The run ends with the scan.');

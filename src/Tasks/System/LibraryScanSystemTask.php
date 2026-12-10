@@ -50,9 +50,20 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Triggers\Trigger;
 use Override;
 
-#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'nothing was read from it', many: 'nothing was read from them')]
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: self::NOT_READ_ONE, many: self::NOT_READ_MANY)]
 class LibraryScanSystemTask implements ExecutableTask
 {
+    /**
+     * What a scan does about a connection it could not read. A connection can stop answering in one
+     * lane after it answered another lane and the scan's earlier steps, so the words say what happens
+     * to what it did not give, which the scan leaves owed for the next scan of those titles, as
+     * docs/LIBRARY_SCAN_CONTRACT.md says, rather than that nothing was read from it.
+     */
+    private const string NOT_READ_ONE = 'a later scan of the same folders reads what this scan could not read from it';
+
+    /** {@see NOT_READ_ONE} for several connections. */
+    private const string NOT_READ_MANY = 'a later scan of the same folders reads what this scan could not read from them';
+
     public function __construct(
         private readonly LibraryRepository               $libraryRepository,
         private readonly LibraryScanner                  $libraryScanner,
@@ -111,7 +122,7 @@ class LibraryScanSystemTask implements ExecutableTask
         $this->runWatch?->begin();
         try {
             $result = $this->scanAndSettle($context, $reporter);
-            $lead = $this->runWatch?->sentences('nothing was read from it', 'nothing was read from them') ?? '';
+            $lead = $this->runWatch?->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) ?? '';
         } finally {
             $this->runWatch?->end();
         }
