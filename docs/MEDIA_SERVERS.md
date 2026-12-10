@@ -171,8 +171,7 @@ the rule that no session outlives the dialog.
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
   `episode_order_read_at` says when Tabularr last read these columns from the server, which a sync
-  stamps apart from the row's values and Set in Plex stamps through
-  `MediaServerTitleRepository::recordShownOrder()` when it reads the show on being pressed.
+  stamps apart from the row's values.
 - `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
   set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`, and an empty string
   for a library that has no such setting. Plex's list of sections carries no `showOrdering`, so each

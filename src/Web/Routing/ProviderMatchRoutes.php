@@ -64,7 +64,6 @@ final class ProviderMatchRoutes
         $router->get('/ui/title/{id}/set-episode-order.csv', fn(Request $request): Response => $set->export($request));
         $router->post('/ui/title/{id}/set-episode-order/refresh', fn(Request $request): Response => $set->refresh($request));
         $router->post('/ui/title/{id}/set-episode-order/fetch-orders', fn(Request $request): Response => $set->fetchOrders($request));
-        $router->post('/ui/title/{id}/set-episode-order/direct', fn(Request $request): Response => $set->direct($request));
         $router->post('/ui/set-episode-order', fn(Request $request): Response => $set->start($request));
         $router->get('/ui/metadata-matches/wrong-episodes.csv', fn(Request $request): Response => $orders->exportWrong($request));
     }
