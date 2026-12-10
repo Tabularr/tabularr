@@ -320,6 +320,7 @@ final class MediaManagerWebActionsExtensibilityTest extends TestCase
             self::createStub(\App\Web\Services\ProviderDetailsChange::class),
             new \App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry([]),
             self::createStub(\App\Library\Statistics\LibraryStatisticsCache::class),
+            self::createStub(\App\Web\Setup\ConnectionStartingPermissions::class),
         );
     }
 

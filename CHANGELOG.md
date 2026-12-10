@@ -496,6 +496,17 @@ changed anything.
   library search, the per-file check, and the No duration to check tags all follow the choice.
   Audio and Subtitles is the default, so a schedule, a trigger, or a preset that does not set
   the option lists the same files as before.
+- **UI — New Subtitles says May be forced on a subtitle with so few lines that it may be a
+  forced subtitle nobody marked as one.** Tabularr compares its spoken lines with another subtitle
+  of the same video in its language, and when there is none, with the length of the video, and the
+  alert takes the place of Stops at, which pointed the wrong way for such a subtitle. Its tooltip
+  says what was counted, and pressing it opens Label in Edit Subtitles, where you mark the subtitle
+  as forced. The Alerts filter lists it as May Be Forced.
+- **UI — New Subtitles says Lines missing on a subtitle with no lines for a minute or more where
+  another subtitle of the same video in its language has many.** The label adds up how long those
+  parts last, and the tooltip names the longest of them with their times. The part after the last
+  line never counts. The Alerts filter lists it as Lines Missing. Read New Subtitles reads every
+  listed subtitle again after the update, so the rows it read before get both new alerts.
 
 ### Changed
 
@@ -1531,9 +1542,7 @@ changed anything.
 - **Connections — Choices for Every Connection in setup is proved to set Jellyfin and Emby.** Allow
   Writing Watch History, Allow Setting Episode Orders, and Allow Locking Metadata each set Plex,
   Jellyfin, and Emby when turned on or off, and Allow Changing Library Agents sets Plex alone.
-  Tests now cover each one, and a server added before the step is saved takes the switches. A
-  server added after the step is saved starts with its permissions off, so a switch says Differs
-  by connection until it is turned on again.
+  Tests now cover each one, and a server added before the step is saved takes the switches.
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
   which Tabularr releases after it sits idle. The setting's description, the manual's General
@@ -1804,6 +1813,26 @@ changed anything.
   request and shows the page "This preview leaves the shared database copy alone" from the next
   request on, as a `php -S` preview does, and compares the schema steps again only when those
   versions or the step files' modification times change.
+- **Connections — Choices for Every Connection are the starting permissions of a server added
+  later.** A Jellyfin, Emby, or Plex added after the Connections step is saved, in setup or on the
+  Connections page, starts with the permissions the step's switches hold, so the switches read On
+  or Off again rather than Differs by connection. On an install whose step was saved before, a new
+  server starts with each permission every server that offers it has on.
+- **Tasks — Rename Temporary Episode Names is now Rename Temporary Episode Titles.** The task, its
+  manual page, and the links to it use the new name, and the old manual address leads to the new
+  page. A saved run, preset, schedule, or trigger of the task keeps working, and a preset or trigger
+  named after the task takes the new name.
+- **UI — Title Matching, Media Server Matching, and Compare Providers say one fact in each line.**
+  The line under a view's name, each empty view, and each note say one thing, and what a view lists
+  and how its rows are ordered is in a tooltip.
+- **UI — Recommended in the icon picker also finds icons by Font Awesome's search words.** It
+  searches the words Font Awesome publishes for each icon, as the Icon library tab does.
+- **UI — Merge into Another Tag, Link, and Set Appearance in Title Tags are 640 pixels wide.** Each
+  holds one to three fields, so it is as wide as the group dialog, and each description shares its
+  row with its field. The other large dialogs keep 900 pixels, because what they hold fills them.
+- **UI — Set Episode Order's strip over the list is one panel.** It names the server's library, gives
+  Order Now its order's whole name with *The library's default* on the line under it, and points
+  with an arrow from Order Now to New Order.
 
 ### Fixed
 
@@ -2277,7 +2306,7 @@ changed anything.
   MediaInfo beside the connections sizes what is left by its own pace, so the bar no longer reads
   89% or 96% with much of the scan still to go.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
-  When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
+  When Rename Files in Media Manager or Rename Temporary Episode Titles ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
   or a subtitle could land on a name that the library still listed for a file that was no longer
   there. The library now sets that record aside as missing, as a library scan does, and the
@@ -3247,6 +3276,38 @@ changed anything.
   page.**
 - **Connections — Get Recent Changes reads each Plex section once when it finishes a read in
   parts.** A part no longer asks again the sections before the one the last part stopped in.
+- **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
+  The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
+  longer stands apart from the words around it with a wide gap on each side.
+- **UI — An Episode Matching card names only the media servers its season table and Compare
+  Episodes show.** A server that matched the series to another work, or holds its episodes under no
+  series row of its own, is no longer counted in the card's note as showing files as the wrong
+  episode while it has no column and no Set button.
+- **Tasks — Staged Files names a subtitle that goes to the trash once.** The sentence after a
+  split's parts no longer names a subtitle the Needs a look line already names.
+- **UI — The Filters button keeps Temporary Filters, Task Results, and Work Folder in title case.**
+  The button drawn again after a live update read them in sentence case, where the page draws
+  them in title case.
+- **UI — The Icon library keeps the icons it found when a synonym search fails.** A synonym search
+  that fails no longer empties the results, and the line above them names the typed word without
+  its collection prefix.
+- **UI — A tag dropped on the group it is already in is named as the tag.** The message reads "The
+  tag was already in" the group, or counts the tags dropped, where it counted the selected tags.
+- **UI — A chip's value edited in place keeps editing on a click in its text.** In the Filter
+  Preset Builder, the Style Preset Builder, and Temporary Filters, a click inside the value being
+  edited places the cursor and a drag selects text. Only a click outside it, Enter, or Escape ends
+  the editing.
+- **UI — A task chip's card says when what the task did could not be read.** The card stayed open
+  and empty when its request failed.
+- **UI — The Delete dialog reads its files again after a live update.** A scan or task that adds or
+  removes files under an open Delete dialog updates its counts and folder coverage a second after
+  the changes stop, and the dialog keeps its mode, checks, open lists, scroll, and focus.
+- **UI — Closing a dialog opened from a row's menu gives the focus back to the row.** A right-click
+  left the focus on the page's main area, so after Delete or another dialog closed, the arrow keys
+  no longer moved through the table.
+- **Docs — Shorten Long Paths for Windows says folder name and file name.** Its option text and
+  manual page said a bare name.
 
 ### Security
 

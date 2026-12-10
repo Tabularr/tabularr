@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {loadOnce} from './support/load-once.js';
 import { appState } from 'app/state';
 import {iconGlyph} from 'app/icons';
 
@@ -53,6 +54,12 @@ async function clickPurge() {
         await Promise.resolve();
     }
 }
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(async () => {
+    await import('app/confirm');
+    await import('app/settings-database');
+});
 
 beforeEach(async () => {
     vi.clearAllMocks();

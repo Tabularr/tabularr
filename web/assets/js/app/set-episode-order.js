@@ -970,25 +970,6 @@ function backToCompare(button) {
 }
 
 /**
- * Follows a run another dialog started, such as Set in Plex in Compare Episodes: the buttons of its
- * series show it, and when it ends the toast says where they are listed now and `then` hears how it
- * ended.
- *
- * @param {string} jobId @param {string} title @param {string} wish
- * @param {(status: string, message: string) => void} then
- * @param {string} [connection] the key of the media server's connection the run sets
- */
-export function followRun(jobId, title, wish, then, connection = "") {
-    const titles = new Set([title]);
-    runs.set(jobId, {titles, wish, connection});
-    markRunning();
-    followJob(jobId, ({status, message}) => {
-        void ended(jobId, titles, status, message, "Set Episode Order in Media Servers");
-        then(status, message);
-    });
-}
-
-/**
  * Shows the episodes of one filter, and what belongs to that filter alone, such as the step in the
  * server under the list in the Shown as Wrong view.
  *

@@ -640,7 +640,25 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertSame('0,0', $this->scalar('SELECT group_concat(COALESCE(group_id, 0)) FROM tags ORDER BY id'));
 
         $already = $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1], ['group_id' => '']));
-        self::assertStringContainsString('The selected tags were already in no group.', $already->getBody());
+        self::assertStringContainsString('The tag was already in no group.', $already->getBody());
+    }
+
+    /**
+     * A tag dragged onto the group it is in already was never selected, so the answer speaks of the
+     * tag or the tags that were moved, counted, and a group's name of any characters reads as written.
+     */
+    public function testATagDroppedOnItsOwnGroupIsNamedAsOneTagAndTheGroupNameIsEscaped(): void
+    {
+        $this->write("UPDATE tag_groups SET name = '<b>Groups & \"More\"</b>' WHERE id = 1");
+        $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1, 2], ['group_id' => '1']));
+
+        $one = $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1], ['group_id' => '1']))->getBody();
+        self::assertStringContainsString('The tag was already in &lt;b&gt;Groups &amp; &quot;More&quot;&lt;/b&gt;.', $one);
+        self::assertStringNotContainsString('<b>Groups', $one);
+        self::assertStringNotContainsString('selected', $one);
+
+        $two = $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1, 2], ['group_id' => '1']))->getBody();
+        self::assertStringContainsString('The 2&nbsp;tags were already in &lt;b&gt;Groups &amp; &quot;More&quot;&lt;/b&gt;.', $two);
     }
 
     public function testSetAppearanceMovesTagsBetweenPanelViewsAndKeepsPostedChoicesOnError(): void

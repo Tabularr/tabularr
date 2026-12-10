@@ -359,6 +359,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->check();
         $now = self::NOW;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'tv', 'j1', '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
             (101, 5, 'jellyfin', 'tv', 'j101', NULL, '{$now}', '{$now}'),
             (102, 5, 'jellyfin', 'tv', 'j102', 'another', '{$now}', '{$now}'),
@@ -379,6 +380,26 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             ['files' => 0, 'another' => 0, 'unmatched' => 0],
         ), 'A hidden file is still shown by the server, but not counted wrong.');
         self::assertSame([], $repository->seriesOnServers([], ShownEpisodeKind::cases())->getValue());
+    }
+
+    /**
+     * COMPARE-EPISODES-EVERY-SERVER-AND-ROWS 3: a server is counted for a series only where it holds
+     * that series, in a series row of its own that matched no other work, because the season table's
+     * column and Compare Episodes' panel of a server read that row, and the card must not name a
+     * server neither of them has. A server that matched the series to another work, or that holds
+     * episodes of it under no series row, is not counted, however it shows those files.
+     */
+    public function testOnlyAServerThatHoldsTheSeriesItselfIsCounted(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, matched_another_work, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'tv', 'j1', 1, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
+            (101, 5, 'jellyfin', 'tv', 'j101', 'another', '{$now}', '{$now}'),
+            (102, 6, 'emby', 'tv', 'e102', 'another', '{$now}', '{$now}')");
+
+        self::assertSame(['Plex'], array_column($this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1] ?? [], 'name'));
     }
 
     /**
@@ -407,6 +428,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->check();
         $now = self::NOW;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'tv', 'j1', '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}'), (106, 10, 1, 2, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
@@ -430,6 +452,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->check();
         $now = self::NOW;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'tv', 'j1', '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 5, 'jellyfin', 'tv', 'j105', '{$now}', '{$now}')");

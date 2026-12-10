@@ -261,17 +261,21 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         self::assertSame(['metadata_locks'], $registry->getConnection('jellyfin')?->toArray()['allowed_changes'] ?? null, 'Jellyfin offers Allow Locking Metadata too, and its Allow Writing Watch History, which was off, was not touched.');
     }
 
-    public function testAConnectionAddedAfterSetupTakesNothingFromTheSection(): void
+    /**
+     * A connection added after the step is saved starts with the permissions the section saved,
+     * as 486-FILTERS-MENU-AND-SETUP-PERMISSIONS 2 settled, and only those its type
+     * offers. Scan Requests is no permission and starts at the type's default.
+     */
+    public function testAConnectionAddedAfterSetupStartsWithTheSectionsPermissions(): void
     {
         $this->connect([self::row('plex', 'plex', [])]);
-        $before = $this->settingsBesidesSync();
 
-        $this->saveEvery(['scan_requests' => 'all', 'allow' => ['watch_history' => '1']]);
-        $this->connect([self::row('plex', 'plex', ['scan_requests' => 'all', 'allowed_changes' => ['watch_history']]), self::row('jellyfin', 'jellyfin', [])]);
+        $this->saveEvery(['scan_requests' => 'all', 'allow' => ['watch_history' => '1', 'library_agents' => '1', 'metadata_locks' => '0']]);
+        $this->add('jellyfin', 'Jellyfin', 'jellyfin');
 
-        self::assertSame($before, $this->settingsBesidesSync(), 'The section stores no default for later connections.');
         $jellyfin = $this->service(ConnectionRegistry::class)->getConnection('jellyfin');
-        self::assertSame([ScanRequests::Off, []], [$jellyfin?->scanRequests, $jellyfin?->toArray()['allowed_changes'] ?? null]);
+        self::assertSame([ScanRequests::Off, ['watch_history']], [$jellyfin?->scanRequests, $jellyfin?->toArray()['allowed_changes'] ?? null], 'Jellyfin offers no Allow Changing Library Agents, and Allow Locking Metadata was saved off.');
+        self::assertSame(['watch_history' => true, 'library_agents' => true, 'metadata_locks' => false], $this->service(AppSettingsRepository::class)->getByKey('connections.starting_permissions')->getValue()['value'] ?? null);
     }
 
     /** @return iterable<string, array{ConnectionChange, bool, ConnectionChange, ConnectionChange}> each permission, on or off, with the other two the servers share */
@@ -403,39 +407,56 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
     }
 
     /**
-     * A person who saves the step with a switch on and adds Jellyfin and Emby afterwards: the new
-     * servers start with every permission off, as a connection's own dialog adds them, and the
-     * section stores no default for later connections. The switch then says Differs by
-     * connection and is drawn off, rather than showing On while two of the servers are off, and
-     * turning it on again sets them.
+     * A person who saves the step with every switch on and adds Jellyfin and Emby afterwards: the
+     * new servers start with the switches' values, so each switch reads On again rather than
+     * Differs by connection, and the Connections page's dialog checks them on a new connection.
      */
-    public function testServersAddedAfterTheStepIsSavedShowTheDifference(): void
+    public function testServersAddedAfterTheStepIsSavedTakeItsSwitches(): void
     {
         $this->connect([self::row('plex', 'plex', [])]);
         $this->saveEvery(['allow' => ['watch_history' => '1', 'episode_orders' => '1', 'library_agents' => '1', 'metadata_locks' => '1']]);
-        $plex = $this->service(ConnectionRegistry::class)->getConnection('plex')?->toArray()['allowed_changes'] ?? [];
-        self::assertSame(['watch_history', 'episode_orders', 'library_agents', 'metadata_locks'], $plex);
 
-        $this->connect(self::servers(Cast::toStringList($plex), [], []));
-
-        $rows = $this->service(SetupConnectionDefaults::class)->rows();
-        foreach (self::SERVER_CHANGES as $change) {
-            $row = self::changeRow($rows, $change);
-            self::assertSame([null, ['Plex']], [$row['shared'], $row['on']], $change->label());
-        }
-        self::assertTrue(self::changeRow($rows, ConnectionChange::LibraryAgents)['shared'], 'Plex alone offers Allow Changing Library Agents, so it still holds one value.');
-        $html = $this->apps();
-        self::assertSame(3, substr_count((string) preg_replace('/\s+/', ' ', strip_tags($html)), 'Differs by connection. It is on for Plex, and off for Jellyfin and Emby.'));
-        foreach (self::SERVER_CHANGES as $change) {
-            self::assertFalse(self::switchOn($html, $change->value), 'No switch shows On while Jellyfin and Emby are off: ' . $change->label());
-        }
-
-        $this->saveEvery(['allow' => ['watch_history' => '1', 'episode_orders' => '1', 'metadata_locks' => '1']]);
+        $this->add('jellyfin', 'Jellyfin', 'jellyfin');
+        $this->add('emby', 'Emby', 'emby');
 
         $registry = $this->service(ConnectionRegistry::class);
         foreach (['jellyfin', 'emby'] as $id) {
             self::assertSame(['watch_history', 'episode_orders', 'metadata_locks'], $registry->getConnection($id)?->toArray()['allowed_changes'] ?? null, $id);
         }
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+        foreach ([...self::SERVER_CHANGES, ConnectionChange::LibraryAgents] as $change) {
+            self::assertTrue(self::changeRow($rows, $change)['shared'], $change->label());
+        }
+        $html = $this->apps();
+        self::assertStringNotContainsString('Differs by connection', (string) preg_replace('/\s+/', ' ', strip_tags($html)));
+        foreach (self::SERVER_CHANGES as $change) {
+            self::assertTrue(self::switchOn($html, $change->value), $change->label());
+        }
+
+        $this->service(\App\Web\Controllers\ConnectionsController::class)->connections(new Request('GET', '/settings/connections'));
+        $data = $this->realRenderer->render('partials/settings/connections/dialog-data.php', Cast::toStringKeyedArray($this->rendered['pages/settings/connections.php']));
+        self::assertStringContainsString('"startingChanges":["watch_history","episode_orders","library_agents","metadata_locks"]', $data, 'The dialog checks these on a new connection.');
+    }
+
+    /**
+     * An install whose step was saved before the section kept its choices: a server added now starts
+     * with each permission every server that offers it holds, which the switch shows, so the switch
+     * still reads On, and a permission the servers differ on starts off.
+     */
+    public function testAServerAddedBeforeTheChoicesWereKeptStartsWithWhatTheSwitchesShow(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['allowed_changes' => ['watch_history', 'library_agents', 'episode_orders']]),
+            self::row('jellyfin', 'jellyfin', ['allowed_changes' => ['watch_history']]),
+        ]);
+
+        $this->add('emby', 'Emby', 'emby');
+
+        self::assertSame(['watch_history'], $this->service(ConnectionRegistry::class)->getConnection('emby')?->toArray()['allowed_changes'] ?? null);
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+        self::assertTrue(self::changeRow($rows, ConnectionChange::WatchHistory)['shared']);
+        self::assertTrue(self::changeRow($rows, ConnectionChange::LibraryAgents)['shared'], 'Only Plex offers it.');
+        self::assertNull(self::changeRow($rows, ConnectionChange::EpisodeOrders)['shared'], 'The servers differed before Emby came.');
     }
 
     public function testTheScanChoiceWarnsWhenAServerWouldMissChanges(): void
@@ -503,6 +524,15 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         return str_contains($match[0] ?? '', ' checked');
     }
 
+    /** Adds a connection through the Connections page's dialog, which posts no permission of its own here. */
+    private function add(string $id, string $name, string $type): void
+    {
+        $response = $this->service(\App\Web\Controllers\ConnectionsController::class)->upsertConnection(new Request('POST', '/settings/connections/upsert', [], [], [
+            'id' => $id, 'name' => $name, 'type' => $type, 'address' => '10.0.0.9', 'port' => (string) (8000 + strlen($id)), 'api_key' => 'own-key', 'enabled' => '1',
+        ]));
+        self::assertSame(200, $response->getStatusCode(), $response->getBody());
+    }
+
     /** @param list<array<string, mixed>> $rows */
     private function connect(array $rows): void
     {
@@ -558,14 +588,6 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
     private function saveMetadata(array $body): array
     {
         return $this->jsonResponse($this->service(SetupConnectionsController::class)->save($this->post('/setup/connections/save', $body)));
-    }
-
-    /** @return array<string, mixed> every stored setting but the bookkeeping of the config.json sync, which each save moves */
-    private function settingsBesidesSync(): array
-    {
-        $all = Cast::toStringKeyedArray($this->service(AppSettingsRepository::class)->getAll()->getValue());
-
-        return array_filter($all, static fn(string $key): bool => !str_starts_with($key, 'config_sync.'), ARRAY_FILTER_USE_KEY);
     }
 
     private function stored(string $key): string

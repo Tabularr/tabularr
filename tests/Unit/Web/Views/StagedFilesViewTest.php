@@ -183,7 +183,7 @@ final class StagedFilesViewTest extends TestCase
      *
      * @param list<StagedFile> $subtitles
      */
-    private function split(string $season, int $id, array $subtitles): StagedOutput
+    private function split(string $season, int $id, array $subtitles, ?string $reviewReason = null): StagedOutput
     {
         return new StagedOutput(
             id: $id,
@@ -201,7 +201,39 @@ final class StagedFilesViewTest extends TestCase
             ],
             bytes: 1990,
             stagedAt: '2026-09-24 10:00:00',
+            reviewReason: $reviewReason,
         );
+    }
+
+    /**
+     * The Needs a look line at the top of Outputs already names a subtitle that cannot be cut, so
+     * the sentence after the parts leaves that file out. A file the line does not name, such as
+     * one whose file name only ends the same way as a named one, or a line about something else,
+     * keeps its sentence.
+     */
+    public function testTheTrashSentenceLeavesOutASubtitleTheNeedsALookLineNames(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-uncut') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        foreach (['p1.mkv', 'p2.mkv'] as $temp) {
+            file_put_contents($season . '/.tmp/' . $temp, $temp);
+        }
+        $trashed = [
+            new StagedFile($season . '/Show S01E01-E02.de.sub', '/trash/Show S01E01-E02.de.sub', StagedFileRole::Archive, OutputKind::TrashConsumed),
+            new StagedFile($season . '/Show S01E01-E02.fr.sub', '/trash/Show S01E01-E02.fr.sub', StagedFileRole::Archive, OutputKind::TrashConsumed),
+        ];
+        $sentence = static fn(string $name): string => '~' . preg_quote($name, '~') . '(?:</bdi>)? cannot be cut at the parts, so it goes to the trash with the original\.~';
+
+        $named = $this->panel($this->render([$this->split($season, 9, $trashed, 'The subtitle files Show S01E01-E02.de.sub and Show S01E01-E02.fr.sub cannot be cut at the parts, because they are not in a format whose times Tabularr can move, so they go to the trash with the original and no part gets them.')]), 'outputs');
+        self::assertStringContainsString('class="sf-warnline"', $named);
+        self::assertSame(0, substr_count($named, 'so it goes to the trash with the original.'), 'the Needs a look line names both files, so no sentence says it again');
+
+        $one = $this->panel($this->render([$this->split($season, 10, $trashed, 'The subtitle file Extra Show S01E01-E02.de.sub cannot be cut at the parts, because it holds no times Tabularr can read, so it goes to the trash with the original and no part gets it.')]), 'outputs');
+        self::assertMatchesRegularExpression($sentence('Show S01E01-E02.de.sub'), $one, 'a file name that only ends like the named one is not named');
+        self::assertMatchesRegularExpression($sentence('Show S01E01-E02.fr.sub'), $one);
+
+        $other = $this->panel($this->render([$this->split($season, 11, $trashed, 'No black screen or chapter mark near 22:31, so the file is not split')]), 'outputs');
+        self::assertSame(2, substr_count($other, 'so it goes to the trash with the original.'), 'a line about something else leaves both sentences');
     }
 
     /** The markup of a row's panel, from its opening to the next panel or row. */

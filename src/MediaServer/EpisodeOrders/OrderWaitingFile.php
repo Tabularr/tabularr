@@ -35,7 +35,7 @@ final readonly class OrderWaitingFile
     {
         $name = $planned->held !== null && $planned->held->name !== '' ? $planned->held->name : $planned->now->title;
 
-        return trim($planned->now->code() . ' ' . $name);
+        return trim($planned->now->fileCode() . ' ' . $name);
     }
 
     /** Whether the server shows the file as its list gives it in what it answered. */

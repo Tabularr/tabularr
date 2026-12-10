@@ -11,6 +11,8 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -221,6 +223,8 @@ final class NewSubtitleAlertsTest extends TestCase
             'ads found' => [NewSubtitleReason::New, self::facts(2_522_000, 2), 'Ads found', SubtitleAction::Clean],
             'long lines' => [NewSubtitleReason::New, $content(SubtitleContentCheck::LongLines), 'Long lines', SubtitleAction::Fix],
             'text errors' => [NewSubtitleReason::New, $content(SubtitleContentCheck::TextErrors), 'Text errors', SubtitleAction::Fix],
+            'few lines that may be forced' => [NewSubtitleReason::New, $compared(self::comparison(0)->withLines(new SubtitleLineCounts(15, 420))), 'May be forced', SubtitleAction::Label],
+            'a stretch without lines' => [NewSubtitleReason::New, $compared(self::comparison(0)->withLines(new SubtitleLineCounts(380, 420, [new SubtitleLineGap(600_000, 720_000, 31)]))), 'Lines missing 2 min', null],
         ];
     }
 

@@ -12,6 +12,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {loadOnce} from './support/load-once.js';
 
 vi.mock('app/filters', async (importOriginal) => ({
     .../** @type {object} */ (await importOriginal()),
@@ -179,7 +180,8 @@ function input(id) {
     return /** @type {HTMLInputElement} */ (document.getElementById(id));
 }
 
-beforeEach(async () => {
+/** Loads the modules under test afresh, with the globals they read as they load. */
+async function loadNavModules() {
     vi.resetModules();
     vi.clearAllMocks();
     document.body.innerHTML = '';
@@ -203,14 +205,25 @@ beforeEach(async () => {
     filters = /** @type {*} */ (await import('app/filters'));
     const tempFilter = await import('app/temp-filter');
     tempFilter.initTempFilter();
-});
+}
 
-afterEach(() => {
+/** Takes off what loading the modules and a test left behind. */
+function unloadNavModules() {
     releaseGlobalListeners();
     vi.unstubAllGlobals();
     window.mediaUiBootstrap.controlRegistry = [];
     delete window.htmx;
-});
+}
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+// It loads them as each test does, because a mocked module, which vi.resetModules() keeps,
+// is built on the globals of the first load.
+await loadOnce(loadNavModules);
+unloadNavModules();
+
+beforeEach(loadNavModules);
+
+afterEach(unloadNavModules);
 
 // Opening the panel
 

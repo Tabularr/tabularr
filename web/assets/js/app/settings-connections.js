@@ -766,7 +766,7 @@ function openConnectionModal(cardEl) {
     applyScanRequestsVisibility(type);
     applyDetailsKept(type, ds.connDetailsKept || "");
     storedDetailsKept = ds.connDetailsKept || "";
-    applyChanges(type, ds.connAllowedChanges || "");
+    applyChanges(type, isEdit ? ds.connAllowedChanges || "" : (dialogData().startingChanges || []).join(" "));
     applyFollows(type, parseFollows(ds.connFollows));
     applyAddressVisibility(type);
     // After the fields it reads are all in place, because it compares the form's address
@@ -893,7 +893,8 @@ function openFormForService(choice) {
     applyScanRequestsVisibility(type, true);
     applyDetailsKept(type);
     storedDetailsKept = "";
-    applyChanges(type, "");
+    // A new connection starts with the permissions setup's Choices for Every Connection saved on.
+    applyChanges(type, (dialogData().startingChanges || []).join(" "));
     applyFollows(type, {});
     applyAddressVisibility(type);
     showConnectionHeader("Add " + choice.label, choice.kindLabel, choice.tile);

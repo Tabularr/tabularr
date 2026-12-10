@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {loadOnce} from './support/load-once.js';
 
 // Persistent mocks (hoisted, registered before any import)
 
@@ -127,8 +128,23 @@ let container;
 
 // Setup / teardown
 
-beforeEach(async () => {
+/**
+ * The repeating timers the modules under test start, such as a launched scan's fallback poll. Each
+ * test imports the modules again, so a timer an earlier test started would tick into a later test,
+ * which a loaded machine runs slowly enough for a 5 second poll to reach.
+ * @type {number[]}
+ */
+const startedIntervals = [];
+
+/** Builds the Libraries page and loads its modules afresh, with the globals they read as they load. */
+async function loadLibrariesPage() {
     vi.clearAllMocks();
+    const setIntervalOf = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation((...args) => {
+        const id = setIntervalOf(...args);
+        startedIntervals.push(id);
+        return id;
+    });
     mockComboInstances.clear();
     window.mediaUiBootstrap.connectionsSettingsUrl = '/settings/connections';
 
@@ -249,9 +265,11 @@ beforeEach(async () => {
     let depthValue = '1';
     depth.getValue.mockImplementation(() => depthValue);
     depth.setValue.mockImplementation((value) => { depthValue = String(value); });
-});
+}
 
-afterEach(() => {
+/** Takes the page and what its modules and a test left behind away again. */
+function unloadLibrariesPage() {
+    startedIntervals.splice(0).forEach((id) => window.clearInterval(id));
     document.body.removeChild(container);
     container = null;
     delete window.htmx;
@@ -259,7 +277,17 @@ afterEach(() => {
     delete window.mediaUiBootstrap.connectionsSettingsUrl;
     vi.restoreAllMocks();
     vi.resetModules();
-});
+}
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+// It loads them as each test does, because a mocked module, which vi.resetModules() keeps,
+// is built on the globals of the first load.
+await loadOnce(loadLibrariesPage);
+unloadLibrariesPage();
+
+beforeEach(loadLibrariesPage);
+
+afterEach(unloadLibrariesPage);
 
 // Helpers
 

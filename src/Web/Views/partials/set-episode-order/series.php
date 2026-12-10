@@ -17,6 +17,7 @@ use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
@@ -26,8 +27,9 @@ use App\Web\Presenters\ViewEscape;
  * One series of the Set Episode Order in Media Servers dialog: its order, the orders Plex offers, and each episode
  * before and after. Choosing an order draws it again.
  *
- * The strip over the list holds, in one row, the Media Server menu where two or more media servers
- * hold the series, the libraries that hold it, Order Now, and New Order, and under them, in the
+ * The strip over the list is one panel that holds, in one row, the Media Server menu where two or
+ * more media servers hold the series, the libraries that hold it, Order Now, an arrow, and New
+ * Order, each value on one line with any qualifier on the line under it, and under them, in the
  * strip's row, why nothing can be set where the connection does not allow it. A callout shows only
  * while it applies to what a person can do now, one fact each.
  *
@@ -69,22 +71,24 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
 ?>
 <div class="so-stack so-one" data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $preview->canBeSet() ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?><?= $orderNow ? ' data-set-order-now' : '' ?>>
     <?php if ($show !== null || count($serverChoices) > 1 || $refused !== null): ?>
-        <?php // The strip shares the list's columns where it has no Media Server menu, so each setting stands over the column it changes: Order Now over what the server shows now, and New Order over what it will show.?>
+        <?php // The strip is one panel of the facts of the series in the server, its libraries, Order Now, and an arrow to New Order, each value on one line and any qualifier on the line under it.?>
         <div class="so-plan<?= count($serverChoices) > 1 ? ' so-plan--server' : '' ?>">
             <?php if (count($serverChoices) > 1): ?>
                 <?php $serverChosen = $connection; $serverInStrip = true; require __DIR__ . '/server.php'; ?>
             <?php endif; ?>
             <?php if ($show !== null): ?>
                 <div class="so-plan__cell so-plan__series">
-                    <span class="so-plan__label">In <?= ViewEscape::escape($preview->server) ?></span>
+                    <span class="so-plan__label"><?= ViewEscape::escape($preview->server . ' ' . CountFormatter::noun(count($preview->libraries()), 'Library', 'Libraries')) ?></span>
                     <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
                     <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($preview->episodeCount($show), 'episode', 'episodes')) ?></span>
                 </div>
                 <div class="so-plan__cell so-plan__now">
                     <span class="so-plan__label">Order Now</span>
-                    <span class="so-plan__value"<?= ValueTitle::attribute($show->orderText($show->orderId)) ?>><?= ViewEscape::escape($show->orderNameFirst($show->orderId)) ?></span>
-                    <?php if ($show->stoppedOffering()): ?><span class="so-plan__help"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?>
+                    <span class="so-plan__value"<?= ValueTitle::attribute($show->orderName($show->orderId)) ?>><?= ViewEscape::escape($show->orderName($show->orderId)) ?></span>
+                    <?php $nowHelp = array_values(array_filter([$show->namedByLibrary($show->orderId) ? 'The library\'s default' : '', $show->stoppedOffering() ? OrderPreview::STOPPED : ''])); ?>
+                    <?php if ($nowHelp !== []): ?><span class="so-plan__help parts"><?= LineParts::html($nowHelp) ?></span><?php endif; ?>
                 </div>
+                <span class="so-plan__to" aria-hidden="true"><?= Icon::OrderChange->html() ?></span>
                 <div class="so-plan__cell so-plan__new">
                     <?php if ($mode === SetEpisodeOrderController::SET): ?>
                         <label class="so-plan__label" for="set-episode-order-new-<?= (int) $preview->titleId ?>-input">New Order</label>

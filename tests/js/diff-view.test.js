@@ -37,6 +37,9 @@ const shown = (scope) => Array.from(document.querySelectorAll(`[data-diff-scope=
     .filter((node) => !(/** @type {HTMLElement} */ (node)).hidden)
     .map((node) => Number(/** @type {HTMLElement} */ (node).dataset.pos));
 
+/** The time limit of a paint of thousands of rows, which only ends a paint that never finishes. */
+const PAINT_LIMIT_MS = 60_000;
+
 describe('the shared diff view', () => {
     beforeAll(() => installActionDelegation());
 
@@ -134,8 +137,9 @@ describe('the shared diff view', () => {
 
     // Every second row changed gives a fold per two rows. A paint that reads every row for each
     // fold reads them millions of times. The reads are counted, because the time one pass takes
-    // here grows from 2.7 s to 4.6 s on a busy machine.
-    it('paints a diff of thousands of rows in one pass over them', () => {
+    // here grows from 2.7 s to 4.6 s on a busy machine, and past 5 s while two whole suites run at
+    // once. What it checks is the count, so its time limit only ends a paint that never finishes.
+    it('paints a diff of thousands of rows in one pass over them', {timeout: PAINT_LIMIT_MS}, () => {
         let rows = '';
         for (let pos = 0; pos < 4000; pos += 2) {
             rows += row(pos, 'text') + row(pos + 1, 'same', pos / 2 + 1) + fold(pos / 2 + 1);

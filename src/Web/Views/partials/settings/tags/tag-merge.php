@@ -40,7 +40,7 @@ $combo = [
 $chipHtml = TitleTagChip::render($tag);
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-merge-title">
+    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="ttag-merge-title">
         <div class="modal-header">
             <?= ModalChrome::titleHtml('<span class="ttag-editor-tag">' . $chipHtml . '</span>Merge into another tag', id: 'ttag-merge-title') ?>
             <?= ModalChrome::help(HelpDialog::MergeTag, $helpTopics ?? null) ?>
@@ -48,7 +48,7 @@ $chipHtml = TitleTagChip::render($tag);
         </div>
         <form class="modal-form" hx-post="/ui/tags/editor/<?= (int) $tag->id ?>/merge" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML" method="post">
             <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">
-            <div class="modal-body modal-form-grid modal-form-grid--described">
+            <div class="modal-body modal-form-grid modal-form-grid--described modal-form-grid--balanced">
                 <p class="ttag-dialog-lead">
                     The <?= ViewEscape::escape(CountFormatter::withNoun($editor->titleCount, 'title', 'titles')) ?> and <?= ViewEscape::escape(CountFormatter::withNoun($links, 'connection link', 'connection links')) ?> of <?= ViewEscape::name($tag->label) ?> move to the tag you choose, and <?= ViewEscape::name($tag->label) ?> is deleted. Rules, safety policies, saved filters, and styles that use it use that tag instead, and each Both Ways link then adds its connection tag to its connection’s titles that have the merged tag. This cannot be undone.
                 </p>
