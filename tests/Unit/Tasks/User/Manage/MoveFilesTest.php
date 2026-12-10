@@ -1515,6 +1515,7 @@ final class MoveFilesTest extends TestCase
                     $servarrProcessor,
                     self::createStub(LoggerInterface::class),
                     self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class),
+                    self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class),
                 ),
                 self::createStub(MediaServerNotifier::class),
                 self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),

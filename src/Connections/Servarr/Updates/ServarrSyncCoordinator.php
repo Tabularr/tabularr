@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
+use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -23,6 +24,11 @@ use App\MediaManager\TitleMoveWatch;
  * Before a title folder move, {@see ServarrRefreshPassGuard} waits out a scheduled refresh
  * pass, and after it rescans each moved title once a pass that began meanwhile has ended.
  *
+ * A Sonarr or Radarr rescan after a file was renamed, moved, or changed in place is waited for,
+ * and each title it read is then read again in one pass of {@see ServarrSyncService}, because the
+ * rescan gives a renamed file a new id and reads its quality from the new name. Release Info then
+ * shows them at once rather than after the next Get Latest from Media Managers.
+ *
  * Every call is wrapped so a Servarr hiccup such as a hub that is down or a bad API key
  * never fails the file operation that triggered it. The after hooks run once the disk and
  * database mutation is complete.
@@ -33,6 +39,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         private readonly ServarrProcessor        $servarrProcessor,
         private readonly LoggerInterface         $logger,
         private readonly ServarrRefreshPassGuard $refreshPassGuard,
+        private readonly ServarrSyncService      $titleReads,
     ) {}
 
     /** @param list<string> $titlePaths */
@@ -61,6 +68,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         $rescannedDirs = [];
         /** @var list<string> $syncedTitles */
         $syncedTitles = [];
+        $reads = new ServarrRescanReads();
 
         foreach ($pathChanges as $change) {
             try {
@@ -87,11 +95,13 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
                     continue;
                 }
                 $rescannedDirs[$scope] = true;
-                $this->servarrProcessor->rescan($change['newPath']);
+                $this->servarrProcessor->rescan($change['newPath'], $reads);
             } catch (\Throwable $e) {
                 $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
+
+        $this->readAgain($reads);
 
         if ($watch === null || !$updateMediaManager || $syncedTitles === []) {
             return;
@@ -120,7 +130,9 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
     /** @param list<string> $paths */
     public function afterInPlaceChange(array $paths): void
     {
-        $this->rescanPaths($paths, 'afterInPlaceChange');
+        $reads = new ServarrRescanReads();
+        $this->rescanPaths($paths, 'afterInPlaceChange', $reads);
+        $this->readAgain($reads);
     }
 
     /** @param list<string> $paths */
@@ -130,7 +142,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
     }
 
     /** @param list<string> $paths */
-    private function rescanPaths(array $paths, string $operation): void
+    private function rescanPaths(array $paths, string $operation, ?ServarrRescanReads $reads = null): void
     {
         /** @var array<string, true> $seen */
         $seen = [];
@@ -140,9 +152,21 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             }
             $seen[$path] = true;
             try {
-                $this->servarrProcessor->rescan($path);
+                $this->servarrProcessor->rescan($path, $reads);
             } catch (\Throwable $e) {
                 $this->logger->error($operation . ' failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
+    }
+
+    /** Reads again, in one pass per type, each title whose rescan ended. */
+    private function readAgain(ServarrRescanReads $reads): void
+    {
+        foreach ($reads->byType() as $type => $titlePaths) {
+            try {
+                $this->titleReads->syncChangedTitles($type, $titlePaths);
+            } catch (\Throwable $e) {
+                $this->logger->error('The read after the rescan of ' . LogText::path($titlePaths[0]) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
     }

@@ -699,6 +699,9 @@ final class TriggerHookControllerTest extends TestCase
         $lookup->method('resolve')->willReturn(Result::successWithArray(['id' => 7]));
         $commands = $this->createMock(\App\Connections\Servarr\Updates\ServarrCommandProcessor::class);
         $commands->expects(self::once())->method('sendRescanCommand')->with($context, 7, 'RescanSeries')->willReturn(true);
+        // No title holds the file here, so the rescan is sent without a wait.
+        $satellites = self::createStub(\App\MediaManager\Repositories\MediaManagerSatelliteRepository::class);
+        $satellites->method('findTitlePathOf')->willReturn(Result::success());
         $logger = self::createStub(LoggerInterface::class);
         $processor = new \App\Connections\Servarr\Updates\ServarrProcessor(
             $logger,
@@ -710,7 +713,7 @@ final class TriggerHookControllerTest extends TestCase
             self::createStub(\App\Connections\Servarr\Services\ServarrCustomFormatProcessor::class),
             self::createStub(\App\Connections\Servarr\Clients\ServarrFilesClient::class),
             self::createStub(\App\Connections\Servarr\Updates\ServarrFileEditorProcessor::class),
-            self::createStub(\App\MediaManager\Repositories\MediaManagerSatelliteRepository::class),
+            $satellites,
             self::createStub(\App\Connections\Servarr\Updates\LidarrUpdateProcessor::class),
             new ResultHandler($logger),
             self::createStub(\App\Connections\Servarr\Resolution\ServarrTitleHolder::class),
@@ -718,7 +721,7 @@ final class TriggerHookControllerTest extends TestCase
             self::createStub(\App\Connections\Servarr\Clients\ServarrLanguageClient::class),
         );
         $broadcaster = new \App\MediaServer\Notify\LibraryChangeBroadcaster(
-            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             self::createStub(\App\MediaServer\Notify\MediaServerNotifier::class),
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );
