@@ -360,7 +360,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         return $counts;
     }
 
-    /** Speech profiles Keep Speech Profiles no longer keeps are dropped, which the closing sentence names. */
+    /** Speech profiles that Audio Reading Retention no longer keeps are dropped, which the closing sentence names. */
     public function testOldSpeechProfilesReachTheClosingSentence(): void
     {
         $captured = [];

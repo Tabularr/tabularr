@@ -106,7 +106,7 @@ final class SpeechChecksTest extends TestCase
     }
 
     /**
-     * Prune History and Logs drops a check asked for longer ago than Keep Speech Profiles keeps a
+     * Prune History and Logs drops a check asked for longer ago than Audio Reading Retention keeps a
      * profile, and every check of a video that is gone, so the kept checks never grow without end.
      */
     public function testPruneDropsOldChecksAndTheChecksOfAGoneVideo(): void

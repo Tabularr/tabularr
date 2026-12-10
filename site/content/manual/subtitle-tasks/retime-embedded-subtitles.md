@@ -38,6 +38,8 @@ With the *Sync Method* *Against the Audio*, each track is lined up with the audi
 
 The task monitor's line says "Synced" and the change, with a row that counts the cues it moved. A track left as it was is listed under its reason, such as *Would lose every cue* or *No cue timing*.
 
+A synced track that {page:NewSubtitles} lists waits there until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A track you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
+
 ### Undo
 
 With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.

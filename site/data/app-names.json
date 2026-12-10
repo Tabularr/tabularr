@@ -846,9 +846,9 @@
             "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that a task wrote as hidden files are left out too."
         },
         "speech_profiles.keep_days": {
-            "label": "Keep Speech Profiles",
+            "label": "Audio Reading Retention",
             "page": "Settings.Scanning",
-            "description": "Keeps the speech profile that Tabularr read from the audio of a video for this many days after a check last used it, so the next check of that video reads nothing."
+            "description": "The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film."
         },
         "speech_profiles.max_mb": {
             "label": "Most Space for Speech Profiles",

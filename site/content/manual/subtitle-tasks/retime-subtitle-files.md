@@ -48,6 +48,8 @@ A cue that the change would end before the video starts is removed, and an SRT f
 
 An ASS or SSA file stores times in hundredths of a second, so its cues move by the offset rounded to 10 milliseconds. The task monitor's line says "Synced" and the change, such as "Synced: Later by 1.5 s", with a row that counts the cues it moved and one for the cues it removed.
 
+A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A subtitle you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
+
 ### Undo
 
 With *Auto-accept Output* off, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed.

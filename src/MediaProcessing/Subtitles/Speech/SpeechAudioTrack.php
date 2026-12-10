@@ -30,6 +30,7 @@ final readonly class SpeechAudioTrack
     /**
      * @param int $index Its place among the file's audio tracks, from 0.
      * @param string|null $language Its language as an upper-case two-letter code, or null when the track names none.
+     * @param float|null $durationSeconds How long the track plays, or null when the container does not say.
      */
     public function __construct(
         public int $index,
@@ -42,6 +43,7 @@ final readonly class SpeechAudioTrack
         public bool $isOriginal = false,
         public bool $isCommentary = false,
         public bool $isDescription = false,
+        public ?float $durationSeconds = null,
     ) {}
 
     /**
@@ -79,7 +81,34 @@ final readonly class SpeechAudioTrack
             $flag('original'),
             $flag('comment'),
             $flag('visual_impaired') || $flag('descriptions'),
+            self::durationOf($stream, $tags),
         );
+    }
+
+    /**
+     * How long a stream plays, from its own duration, which an MP4 gives, or else from the
+     * DURATION tag, such as "01:23:45.678000000", which MKVToolNix writes in a Matroska file.
+     * Null when neither says, or says nothing above zero.
+     *
+     * @param array<string, mixed> $stream
+     * @param array<array-key, mixed> $tags
+     */
+    private static function durationOf(array $stream, array $tags): ?float
+    {
+        $seconds = is_numeric($stream['duration'] ?? null) ? (float) $stream['duration'] : 0.0;
+        if ($seconds > 0) {
+            return $seconds;
+        }
+        foreach ($tags as $key => $value) {
+            if (str_starts_with(strtolower((string) $key), 'duration')
+                && preg_match('/^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/', trim(Cast::toString($value)), $parts) === 1) {
+                $seconds = (int) $parts[1] * 3600 + (int) $parts[2] * 60 + (float) $parts[3];
+
+                return $seconds > 0 ? $seconds : null;
+            }
+        }
+
+        return null;
     }
 
     /**

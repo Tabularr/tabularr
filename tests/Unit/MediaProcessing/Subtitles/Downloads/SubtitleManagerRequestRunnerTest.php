@@ -258,7 +258,11 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(2, $ran->getValue()['failed']);
     }
 
-    /** A subtitle manager the connection monitor holds unavailable is not asked, and the row says why. */
+    /**
+     * A subtitle manager the connection monitor holds unavailable is not asked, and the row and
+     * the toast say that the request was not sent, since when the subtitle manager has been
+     * unavailable, and what the person can do, in words that name no part of Tabularr's inside.
+     */
     public function testASubtitleManagerTheMonitorHoldsUnavailableIsNotAsked(): void
     {
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
@@ -270,14 +274,17 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
-        self::assertSame('Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', $this->request()->message);
+        $unsent = 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.';
+        self::assertSame($unsent, $this->request()->message);
+        self::assertSame([$unsent], $this->toasts);
     }
 
     /**
-     * The second request of a run to a held subtitle manager says it was left out, as the first
-     * does, and never that it did not answer an earlier request, because it was never asked.
+     * The second request of a run to a held subtitle manager says it was not sent, as the first
+     * does, and never that the subtitle manager did not answer an earlier request, because it was
+     * never asked.
      */
-    public function testEveryRequestToAHeldSubtitleManagerSaysItWasLeftOut(): void
+    public function testEveryRequestToAHeldSubtitleManagerSaysItWasNotSent(): void
     {
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
             'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
@@ -288,7 +295,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
-        $left = 'Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+        $left = 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.';
         self::assertSame([$left, $left], array_map(static fn(SubtitleManagerRequest $request): string => $request->message, $this->requests->byIds($ids)->getValue()));
     }
 
@@ -340,7 +347,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertSame([
             [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
-            [$held, 'Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', false],
+            [$held, 'The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.', false],
             [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
         ], $this->ended);
     }

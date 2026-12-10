@@ -17,6 +17,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Speech\SpeechCertainty;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
@@ -53,8 +54,8 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
  * @phpstan-type SpeechRow array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
- * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}
- * @phpstan-type SpeechFact array{label: string, value: string}
+ * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
+ * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
  * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
  */
@@ -373,27 +374,15 @@ final readonly class SubtitleSpeechSyncStep
         $facts[] = ['label' => 'Spoken Lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
             . self::spread($check->coverage)];
         if ($check->ratio > 0.0) {
-            $facts[] = ['label' => 'Best Place for the Lines', 'value' => self::asGood($check->ratio) . ' as the next best place, and Tabularr needs ' . self::times($check->requiredRatio)];
+            $facts[] = ['label' => 'How Sure', 'value' => SpeechCertainty::of($check)->label(), 'tooltip' => SpeechCheckWords::certaintyReason($check)];
         }
 
         return $facts;
     }
 
-    /** A ratio as "4.6 times". */
-    private static function times(float $ratio): string
-    {
-        return rtrim(rtrim(number_format($ratio, 1, '.', ''), '0'), '.') . ' times';
-    }
-
-    /** A ratio as "4.6 times as good", how much better the best place fits than the next best. */
-    private static function asGood(float $ratio): string
-    {
-        return self::times($ratio) . ' as good';
-    }
-
     /**
      * Each part of a change in parts: its lines, where it sits in the video, how far it moves, its
-     * speed, how clearly its shift beats the next, and where its Check button starts the video.
+     * speed, how sure the check is of its place and why, and where its Check button starts the video.
      *
      * @return list<SpeechPart>
      */
@@ -409,7 +398,8 @@ final readonly class SubtitleSpeechSyncStep
                 'at' => '',
                 'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
-                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next best place' : '',
+                'sure' => isset($check->partRatios[$i]) ? SpeechCertainty::ofRatio($check->partRatios[$i])->label() : '',
+                'sureReason' => isset($check->partRatios[$i]) ? SpeechCheckWords::partCertaintyReason($check->partRatios[$i]) : '',
                 'seekMs' => 0,
             ];
         }

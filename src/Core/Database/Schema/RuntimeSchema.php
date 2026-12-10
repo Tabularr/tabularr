@@ -1802,7 +1802,7 @@ final class RuntimeSchema
      * `original_language` and `has_original_track` what was known of the film's original language
      * then. `channel` is `center` or `downmix`, `top_db` the loudest level, and `profile` one byte
      * for each hundredth of a second compressed with `gzcompress()`. `read_ms` is how long the read
-     * took, and `used_at` when a sync last used it, which the prune of Keep Speech Profiles reads.
+     * took, and `used_at` when a sync last used it, which the prune of Audio Reading Retention reads.
      *
      * An ask that cannot be read, such as a file with only dubs, keeps its row with `refused_kind`
      * and `refused_at`, so it is not read again until something asks again. Tabularr can lose every
