@@ -17,6 +17,7 @@ use App\Web\Presenters\ComboField;
 use App\Web\Presenters\EpisodeOrderFix;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
@@ -85,7 +86,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
                     <span class="so-plan__label">Order Now</span>
                     <span class="so-plan__value"<?= ValueTitle::attribute($show->orderName($show->orderId)) ?>><?= ViewEscape::escape($show->orderName($show->orderId)) ?></span>
                     <?php $nowHelp = array_values(array_filter([$show->namedByLibrary($show->orderId) ? 'The library\'s default' : '', $show->stoppedOffering() ? OrderPreview::STOPPED : ''])); ?>
-                    <?php if ($nowHelp !== []): ?><span class="so-plan__help"><?= ViewEscape::escape(implode(' · ', $nowHelp)) ?></span><?php endif; ?>
+                    <?php if ($nowHelp !== []): ?><span class="so-plan__help parts"><?= LineParts::html($nowHelp) ?></span><?php endif; ?>
                 </div>
                 <span class="so-plan__to" aria-hidden="true"><?= Icon::OrderChange->html() ?></span>
                 <div class="so-plan__cell so-plan__new">

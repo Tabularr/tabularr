@@ -175,7 +175,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__series">\s*<span class="so-plan__label">Plex Library</span>#', $html);
-        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__now">\s*<span class="so-plan__label">Order Now</span>\s*<span class="so-plan__value"[^>]*>The Movie Database \(Aired\)</span>\s*<span class="so-plan__help">The library&\#039;s default</span>#', $html);
+        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__now">\s*<span class="so-plan__label">Order Now</span>\s*<span class="so-plan__value"[^>]*>The Movie Database \(Aired\)</span>\s*<span class="so-plan__help parts"><span>The library&\#039;s default</span></span>#', $html);
         self::assertStringNotContainsString(', the library&#039;s default', $html, 'The value holds the name alone.');
         self::assertMatchesRegularExpression('#</div>\s*<span class="so-plan__to" aria-hidden="true"><i class="[^"]*fa-arrow-right[^"]*"[^>]*></i></span>\s*<div class="so-plan__cell so-plan__new">#', $html);
     }
@@ -294,7 +294,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('>The Movie Database (Aired)</span>', $html);
-        self::assertStringContainsString('<span class="so-plan__help">The library&#039;s default</span>', $html);
+        self::assertMatchesRegularExpression('#<span class="so-plan__help parts"><span>The library&\#039;s default</span></span>#', $html);
         $order = ComboHosts::withId($html, 'set-episode-order-new-1');
         self::assertSame('order:tvdbDvd', $order['value'] ?? null);
         self::assertSame('TheTVDB (DVD)', ComboHosts::pickedLabel($order));
