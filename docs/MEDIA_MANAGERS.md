@@ -494,6 +494,13 @@ when the move failed or did not finish in `SERVARR_COMMAND_WAIT_SECONDS`. Sonarr
 finish a move that could not touch the files and put the old path back, so the folder has to be at
 its new path on this host too, as `RemoteRenameWait` sees it.
 
+After a run renamed, moved, or changed files inside a Sonarr or Radarr title, `ServarrSyncCoordinator`
+waits for that title's rescan and then reads the title again, in one `ServarrSyncService` pass per
+type through `ServarrRescanReads`. The rescan gives a renamed file a new file ID and reads its
+quality from the new name, so Release Info shows both at once rather than after the next Get Latest
+from Media Managers. A path no title holds, a title folder move, a copy, and a delete are rescanned
+without a wait.
+
 A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
 `tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager
 reported missing while it is on disk. A run with it on rescans no title whose files or folders on

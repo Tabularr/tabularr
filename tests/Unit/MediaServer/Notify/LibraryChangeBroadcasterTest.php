@@ -93,7 +93,7 @@ final class LibraryChangeBroadcasterTest extends TestCase
         $mediaServers = $this->createMock(MediaServerNotifier::class);
         $mediaServers->expects(self::exactly(2))->method('afterInPlaceChange');
         $broadcaster = new LibraryChangeBroadcaster(
-            new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             $mediaServers,
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );
@@ -120,7 +120,7 @@ final class LibraryChangeBroadcasterTest extends TestCase
         $mediaServers->expects(self::once())->method('afterCopy');
         $mediaServers->expects(self::never())->method('afterDelete');
         $broadcaster = new LibraryChangeBroadcaster(
-            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             $mediaServers,
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );
@@ -152,7 +152,7 @@ final class LibraryChangeBroadcasterTest extends TestCase
         });
         $mediaServers->expects(self::exactly(2))->method('endRun');
         $broadcaster = new LibraryChangeBroadcaster(
-            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             $mediaServers,
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );
@@ -176,7 +176,7 @@ final class LibraryChangeBroadcasterTest extends TestCase
         $mediaServers = $this->createMock(MediaServerNotifier::class);
         $mediaServers->expects(self::once())->method('afterInPlaceChange')->willThrowException($failure);
         $broadcaster = new LibraryChangeBroadcaster(
-            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             $mediaServers,
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );

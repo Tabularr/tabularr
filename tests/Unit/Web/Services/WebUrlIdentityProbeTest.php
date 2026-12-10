@@ -156,6 +156,8 @@ final class WebUrlIdentityProbeTest extends TestCase
         return ['get', 'https://fixture.invalid/base' . $path, $headers, [
             'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
             'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+            // The dialog shows the answer, so the HTTP client writes no line of its own.
+            'log_failure' => false,
         ]];
     }
 }

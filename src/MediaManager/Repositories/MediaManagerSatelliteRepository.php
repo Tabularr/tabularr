@@ -279,6 +279,40 @@ class MediaManagerSatelliteRepository
     }
 
     /**
+     * The folder of the title that holds the live file at `$path`, or the path itself when it is a
+     * title folder, and null when it is neither.
+     *
+     * @return Result<string|null>
+     */
+    public function findTitlePathOf(string $path): Result
+    {
+        $normalized = PathNormalizer::normalize($path);
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT mt.title_path FROM media_titles mt WHERE mt.title_path = :path
+             UNION ALL
+             SELECT mt.title_path
+               FROM media_files mf
+               JOIN media_items mi ON mi.id = mf.media_item_id
+               JOIN media_titles mt ON mt.id = mi.media_title_id
+              WHERE mf.file_path = :path AND mf.deleted_at IS NULL',
+            [':path' => [$normalized, SQLITE3_TEXT]],
+            'findTitlePathOf',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+        if ($row === null) {
+            /** @var Result<string|null> */
+            return Result::success('No title holds ' . $normalized . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithString(RowCast::string($row['title_path']), 'Title folder found.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * What a media manager last held about each title, from its winning `mediamanager_titles`
      * row, for adding a title back. A title no media manager held has no entry. A connection that is
      * off or deleted counts, because it is the one that last held the title, and adding to it is

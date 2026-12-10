@@ -88,14 +88,20 @@ class PlexApiClient
         }
         $url = rtrim($baseUrl, '/') . '/identity';
         try {
+            // A failed answer's Result is its one line, so the HTTP client writes none of its own.
             $response = $this->httpClient->get($url, ['Accept: application/json', 'X-Plex-Token: ' . $token], [
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
             $time = HttpDate::toUnixTime($response['headers']['date'] ?? null);
+            if ($response['status'] < 200 || $response['status'] >= 300) {
+                return ConnectionFailure::resultFor($response, self::LABEL, 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token')
+                    ?? Result::runtimeFailure('Plex did not say its time. HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            }
 
-            return $response['status'] >= 200 && $response['status'] < 300 && $time !== null
+            return $time !== null
                 ? Result::successWithInt($time, '', LogLevel::Debug)
                 : Result::runtimeFailure('Plex did not say its time. HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {

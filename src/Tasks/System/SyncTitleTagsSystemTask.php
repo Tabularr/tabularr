@@ -23,6 +23,7 @@ use App\Library\TitleTags\TitleTagRuleService;
 use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -57,6 +58,7 @@ use Override;
  * because the local copy of the remote tag state is a cache of the remote and not user data,
  * and it plans each connection's sync without applying it.
  */
+#[ReadsConnections]
 final class SyncTitleTagsSystemTask implements ExecutableTask
 {
     /** What the run did about one connection it could not read, and about several. */

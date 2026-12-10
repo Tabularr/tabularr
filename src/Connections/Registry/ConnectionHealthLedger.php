@@ -19,17 +19,21 @@ use App\Core\Utils\RowCast;
 /**
  * SQL owner and state machine for `runtime.connection_health_states`.
  *
- * An unknown connection must first succeed before it can be lost. This keeps startup
- * against an already-offline service silent; events describe transitions the app
- * observed, not the initial condition. Once available, two consecutive failed probes
- * move it to unavailable, and one success restores it. Each row keeps the latest failed
- * probe's message, so Settings can say why a connection is unavailable.
+ * Once a connection is available, two failed probes in a row move it to unavailable, which
+ * writes a Lost event, and one success restores it with a Restored event. A connection that
+ * has never answered is held unavailable after the same failed probes in a row, as
+ * `never_answered`, so tasks stop asking it and waiting for its time limit, but it writes no
+ * event, because events describe changes Tabularr saw and it never had the connection. Its
+ * outage counts from its first failed probe, and its first answer makes it available, again
+ * with no event. Each row keeps the latest failed probe's message, so Settings can say why a
+ * connection is unavailable.
  */
 class ConnectionHealthLedger
 {
     private const string STATUS_UNKNOWN = 'unknown';
     private const string STATUS_AVAILABLE = 'available';
     private const string STATUS_UNAVAILABLE = 'unavailable';
+    private const string STATUS_NEVER_ANSWERED = 'never_answered';
 
     private readonly SqliteStatementRunner $runner;
 
@@ -144,7 +148,7 @@ class ConnectionHealthLedger
      */
     public function outages(array $connections): Result
     {
-        $held = $this->heldAs(self::STATUS_UNAVAILABLE, $connections);
+        $held = $this->heldAs([self::STATUS_UNAVAILABLE, self::STATUS_NEVER_ANSWERED], $connections);
         if ($held->isFailure()) {
             return $held;
         }
@@ -173,7 +177,7 @@ class ConnectionHealthLedger
      */
     public function answering(array $connections): Result
     {
-        $held = $this->heldAs(self::STATUS_AVAILABLE, $connections);
+        $held = $this->heldAs([self::STATUS_AVAILABLE], $connections);
         if ($held->isFailure()) {
             return $held;
         }
@@ -186,13 +190,14 @@ class ConnectionHealthLedger
     }
 
     /**
-     * The row of each given connection held as `$status`, without the rows that
+     * The row of each given connection held as one of `$statuses`, without the rows that
      * describe settings the connection no longer has.
      *
+     * @param non-empty-list<string> $statuses
      * @param list<Connection> $connections
      * @return Result<list<array<string, mixed>>>
      */
-    private function heldAs(string $status, array $connections): Result
+    private function heldAs(array $statuses, array $connections): Result
     {
         $byId = [];
         foreach ($connections as $connection) {
@@ -202,13 +207,15 @@ class ConnectionHealthLedger
             return Result::successWithArray([], 'No connection to read.', LogLevel::Debug);
         }
 
-        $in = SqlFragment::inList('connection_config_key', array_keys($byId), new SqlPlaceholderAllocator());
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::inList('connection_config_key', array_keys($byId), $allocator);
+        $held = SqlFragment::inList('status', $statuses, $allocator);
         $read = $this->runner->fetchAll(
             'SELECT connection_config_key, fingerprint, state_changed_at, failure_message
                FROM "runtime"."connection_health_states"
-              WHERE status = :status
+              WHERE ' . $held->sql . '
                 AND ' . $in->sql,
-            [':status' => [$status, SQLITE3_TEXT], ...$in->bindings],
+            [...$held->bindings, ...$in->bindings],
             'connection health state read',
             LogCategory::forClass(self::class),
         );
@@ -291,15 +298,17 @@ class ConnectionHealthLedger
             if ($status === self::STATUS_UNAVAILABLE) {
                 return [self::STATUS_AVAILABLE, 0, $checkedAt, ConnectionHealthTransition::Restored];
             }
-            if ($status === self::STATUS_UNKNOWN) {
+            if ($status === self::STATUS_UNKNOWN || $status === self::STATUS_NEVER_ANSWERED) {
                 return [self::STATUS_AVAILABLE, 0, $checkedAt, ConnectionHealthTransition::None];
             }
 
             return [self::STATUS_AVAILABLE, 0, $stateChangedAt, ConnectionHealthTransition::None];
         }
 
-        if ($status === self::STATUS_UNKNOWN) {
-            return [self::STATUS_UNKNOWN, $failures + 1, $stateChangedAt, ConnectionHealthTransition::None];
+        if ($status === self::STATUS_UNKNOWN || $status === self::STATUS_NEVER_ANSWERED) {
+            $failures = min($failureThreshold, $failures + 1);
+
+            return [$failures >= $failureThreshold ? self::STATUS_NEVER_ANSWERED : self::STATUS_UNKNOWN, $failures, $stateChangedAt, ConnectionHealthTransition::None];
         }
         if ($status === self::STATUS_UNAVAILABLE) {
             return [self::STATUS_UNAVAILABLE, $failureThreshold, $stateChangedAt, ConnectionHealthTransition::None];

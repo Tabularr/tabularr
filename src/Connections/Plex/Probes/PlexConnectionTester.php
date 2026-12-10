@@ -92,7 +92,7 @@ final readonly class PlexConnectionTester implements ConnectionTester
 
         $failure = ConnectionHttp::testFailure(
             $response->getValue(),
-            'Plex',
+            ConnectionHttp::nameOf($connection, $type),
             $baseUrl,
             $token !== '',
             '%s requires authentication but no token was provided (HTTP %d).',

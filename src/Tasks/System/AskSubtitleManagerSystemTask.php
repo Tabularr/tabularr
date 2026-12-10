@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -44,6 +45,7 @@ use Override;
  * message with why, and the requests after it are not sent to it. One the connection monitor holds
  * unavailable is not asked, and the message says since when.
  */
+#[ReadsConnections(through: [\App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner::class])]
 final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
 {
     /** The ids of the requests to send, separated by commas. */

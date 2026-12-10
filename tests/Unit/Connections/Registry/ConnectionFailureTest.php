@@ -126,6 +126,18 @@ final class ConnectionFailureTest extends TestCase
         );
     }
 
+    /**
+     * A URL with no host is given back as the address, and the sentence and the log line carry
+     * it, so a key in its query is taken out first.
+     */
+    public function testAnAddressWithNoHostCarriesNoKey(): void
+    {
+        $line = ConnectionFailure::lineFor(['status' => 0, 'error' => 'Could not resolve host'], 'Sonarr', 'GET', '/api/v3/system/status?apikey=secret490', []);
+
+        self::assertStringNotContainsString('secret490', ConnectionFailure::address('/api/v3/system/status?apikey=secret490'));
+        self::assertStringNotContainsString('secret490', $line);
+    }
+
     public function testSeveralConnectionsThatFailedOneWayShareOneReason(): void
     {
         self::assertSame(

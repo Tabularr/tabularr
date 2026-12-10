@@ -135,7 +135,7 @@ abstract class ArtworkTest extends TestCase
             $registry,
             new ConnectionRepository($this->main, $factory, $this->logger, new MediaServerSweepRepository($this->main, $factory, $this->logger), new \App\Connections\Registry\ConnectionDataClearRepository($this->main, $this->logger, $factory)),
             new MediaManagerArtworkSources(array_fill_keys(['sonarr', 'radarr', 'lidarr'], new ServarrArtworkSource(new ServarrCoverClient($http)))),
-            new MediaServerArtworkSources(['plex' => new PlexArtworkSource(new PlexArtworkClient($http)), ...array_fill_keys(['jellyfin', 'emby'], new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http)))]),
+            new MediaServerArtworkSources(['plex' => new PlexArtworkSource(new PlexArtworkClient($http, new \Tests\Support\Logging\SpyLogger())), ...array_fill_keys(['jellyfin', 'emby'], new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($http, new \Tests\Support\Logging\SpyLogger())))]),
             new MetadataProviderArtworkRegistry([TmdbModule::TYPE => new TmdbArtwork($http), TvdbModule::TYPE => new TvdbArtwork($http)]),
             $this->sources,
             new ProviderArtworkSources($this->sources, $registry, $order = new TitleSourceOrder($precedence, new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $factory), self::createStub(Config::class), new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([]))), $this->results)),
