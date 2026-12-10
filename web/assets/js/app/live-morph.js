@@ -6,10 +6,19 @@
  * redraws nothing it leaves the same. The region's own `hx-select` picks from the response as
  * HTMX would. A pick whose one element carries the region's own id is the region again, an
  * `outerHTML` answer, and patches the region itself, and any other pick patches its children.
- * Each `hx-select-oob` part patches the element of its id.
+ * Each `hx-select-oob` part patches the element of its id, and so does each `hx-swap-oob` part
+ * the answer carries, such as the top bar's health badge or a page's header line: one marked
+ * `true` or `outerHTML` patches the element itself, and one marked `innerHTML` patches its
+ * children. A part whose element has another tag replaces it, as HTMX would. An answer for any
+ * other target that carries a live region out of band, as a dialog that opens over a page can,
+ * has that part patched into the region the same way, and HTMX swaps the rest.
  *
- * An error, a refused swap, a response with `hx-swap-oob` parts, and an out-of-band part with no
- * element to patch or a swap style of its own are left to HTMX, which then swaps as before.
+ * An error, a refused swap, and an out-of-band part with no element to patch or a swap style
+ * this does not patch, such as `beforeend`, are left to HTMX, which then swaps as before.
+ *
+ * A patch that takes the control holding the focus, such as the row a Delete removed, moves the
+ * focus to that control's nearest neighbor in its list, as `app/focus-place` finds it, rather
+ * than letting it fall to the page.
  *
  * A combobox is built by script, so its rendered markup holds only its configuration. It keeps
  * its built inside while its configuration is unchanged, and is replaced whole when it changed.
@@ -22,6 +31,7 @@
  */
 
 import {morphChildren, morphElement} from "app/dom-morph";
+import {firstControl, markPlace, neighborOf} from "app/focus-place";
 
 /** The attribute a live region carries to be patched rather than replaced. */
 export const LIVE_MORPH_ATTRIBUTE = "data-live-morph";
@@ -61,7 +71,7 @@ function outOfBandPairs(fragment, selectOob) {
             continue;
         }
         const live = part.id !== "" ? document.getElementById(part.id) : null;
-        if (live === null || live.tagName !== part.tagName) {
+        if (live === null) {
             return null;
         }
         pairs.push([live, part]);
@@ -70,20 +80,76 @@ function outOfBandPairs(fragment, selectOob) {
 }
 
 /**
+ * The `hx-swap-oob` parts of a response paired with the live elements they patch and how, or
+ * null when one cannot be patched. A part that is the region itself, marked because the same view
+ * draws it out of band into other answers, is the region's own content and stays in place.
+ *
+ * @param {DocumentFragment} fragment
+ * @param {Element} target the live region
+ * @returns {Array<{live: Element, part: Element, inner: boolean}>|null}
+ */
+function swapOutOfBandParts(fragment, target) {
+    /** @type {Array<{live: Element, part: Element, inner: boolean}>} */
+    const parts = [];
+    for (const part of Array.from(fragment.querySelectorAll("[hx-swap-oob]"))) {
+        const style = (part.getAttribute("hx-swap-oob") || "").trim();
+        if (!["true", "outerHTML", "innerHTML"].includes(style) || part.id === "") {
+            return null;
+        }
+        const live = document.getElementById(part.id);
+        if (live === null) {
+            return null;
+        }
+        if (live === target) {
+            part.removeAttribute("hx-swap-oob");
+            continue;
+        }
+        parts.push({live, part, inner: style === "innerHTML"});
+    }
+    return parts;
+}
+
+/**
+ * Patches one `hx-swap-oob` part into its live element.
+ *
+ * @param {{live: Element, part: Element, inner: boolean}} pair
+ * @param {object} [options] the morph's options, the region's own when the part rides with its refresh
+ */
+function patchSwapOutOfBand({live, part, inner}, options = MORPH_OPTIONS) {
+    part.removeAttribute("hx-swap-oob");
+    if (inner) {
+        morphChildren(live, part, options);
+        processInside(live);
+        return;
+    }
+    if (live.tagName !== part.tagName) {
+        live.replaceWith(part);
+        window.htmx?.process(part);
+        return;
+    }
+    morphElement(live, part, options);
+    window.htmx?.process(live);
+}
+
+/**
  * Patches `target` to match `html`, the markup a swap into it brought.
  *
  * @param {Element} target the live region
  * @param {string} html the response markup
  * @param {string} [select] the selector that picks the region's content from the response, as `hx-select` does
+ * @param {{keep?: string}} [extra] what the patch also leaves as it is, as `app/dom-morph`'s `keep` says
  * @returns {boolean} whether the region was patched, false when the response is left to HTMX
  */
-export function patchLiveRegion(target, html, select = "") {
+export function patchLiveRegion(target, html, select = "", extra = {}) {
+    const options = {...MORPH_OPTIONS, ...extra};
     const template = document.createElement("template");
     template.innerHTML = html;
     const fragment = template.content;
-    if (fragment.querySelector("[hx-swap-oob]")) {
+    const swapped = swapOutOfBandParts(fragment, target);
+    if (swapped === null) {
         return false;
     }
+    swapped.forEach(({part}) => part.remove());
     const outOfBand = outOfBandPairs(fragment, target.getAttribute("hx-select-oob") || "");
     if (outOfBand === null) {
         return false;
@@ -102,21 +168,99 @@ export function patchLiveRegion(target, html, select = "") {
         return false;
     }
 
-    outOfBand.forEach(([live, part]) => {
-        morphElement(live, part, MORPH_OPTIONS);
-        window.htmx?.process(live);
-    });
+    const held = heldFocus([target, ...swapped.map(({live}) => live), ...outOfBand.map(([live]) => live)]);
+    swapped.forEach((pair) => patchSwapOutOfBand(pair, options));
+    outOfBand.forEach(([live, part]) => patchSwapOutOfBand({live, part, inner: false}, options));
     if (self === null) {
-        morphChildren(target, content, MORPH_OPTIONS);
+        morphChildren(target, content, options);
         processInside(target);
-        return true;
+    } else {
+        // A patch writes every attribute of the response, so the opt-in rides along with it, and
+        // HTMX reads the region again only when the answer changed its attributes.
+        self.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
+        morphElement(target, self, options);
+        window.htmx?.process(target);
     }
-    // A patch writes every attribute of the response, so the opt-in rides along with it, and
-    // HTMX reads the region again only when the answer changed its attributes.
-    self.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
-    morphElement(target, self, MORPH_OPTIONS);
-    window.htmx?.process(target);
+    keepFocusNear(held);
     return true;
+}
+
+/**
+ * Patches each `hx-swap-oob` part of an answer for another target into the live region its id
+ * names, and returns the answer without those parts, for HTMX to swap the rest. An answer that
+ * opens a dialog can carry a page's live region out of band, as turning on a Title Tags sync
+ * carries the app cards, and the region is patched in place as a refresh into it would be.
+ * The answer is returned unchanged when no part aims at a live region.
+ *
+ * @param {string} html the response markup
+ * @returns {string}
+ */
+export function patchOutOfBandLiveRegions(html) {
+    if (!html.includes("hx-swap-oob")) {
+        return html;
+    }
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    /** @type {Array<{live: Element, part: Element, inner: boolean}>} */
+    const parts = [];
+    for (const part of Array.from(template.content.querySelectorAll("[hx-swap-oob]"))) {
+        const style = (part.getAttribute("hx-swap-oob") || "").trim();
+        const live = part.id !== "" ? document.getElementById(part.id) : null;
+        if (live === null || !live.hasAttribute(LIVE_MORPH_ATTRIBUTE) || !["true", "outerHTML", "innerHTML"].includes(style)) {
+            continue;
+        }
+        parts.push({live, part, inner: style === "innerHTML"});
+    }
+    if (parts.length === 0) {
+        return html;
+    }
+    const held = heldFocus(parts.map(({live}) => live));
+    for (const pair of parts) {
+        pair.part.remove();
+        if (!pair.inner) {
+            pair.part.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
+        }
+        patchSwapOutOfBand(pair);
+    }
+    keepFocusNear(held);
+    return template.innerHTML;
+}
+
+/**
+ * The control that holds the focus before a patch, with its place in its list and the region
+ * of `regions` it sits in.
+ *
+ * @typedef {{element: HTMLElement, place: import("app/focus-place").FocusPlace|null, region: Element|null}} HeldFocus
+ * @param {Element[]} regions the elements the patch writes
+ * @returns {HeldFocus|null}
+ */
+function heldFocus(regions) {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active === document.body) {
+        return null;
+    }
+    return {element: active, place: markPlace(active), region: regions.find((region) => region.contains(active)) ?? null};
+}
+
+/**
+ * Gives the focus to the nearest neighbor of the control that held it when the patch took that
+ * control and the focus fell to the page, else to the first control of the region it sat in,
+ * for a control that sat in no list, such as Edit Group in a Title Tags pane that now shows
+ * another view.
+ *
+ * @param {HeldFocus|null} held
+ */
+function keepFocusNear(held) {
+    if (held === null || held.element.isConnected) {
+        return;
+    }
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.isConnected) {
+        return;
+    }
+    const region = held.region;
+    const next = neighborOf(held.place) ?? (region instanceof HTMLElement && region.isConnected ? firstControl(region) : null);
+    next?.focus({preventScroll: true});
 }
 
 /**
@@ -136,17 +280,22 @@ export function processInside(region) {
 
 /**
  * The `htmx:beforeSwap` listener. A swap into an opted-in region is patched, and HTMX is told
- * to swap nothing.
+ * to swap nothing. A swap into any other target has its out-of-band parts that aim at a live
+ * region patched, and HTMX swaps the rest.
  *
  * @param {Event} event
  */
 export function onLiveMorphBeforeSwap(event) {
     const detail = /** @type {SwapDetail} */ (/** @type {CustomEvent} */ (event).detail || {});
     const target = detail.target;
-    if (!(target instanceof Element) || !target.hasAttribute(LIVE_MORPH_ATTRIBUTE)) {
+    if (!(target instanceof Element)) {
         return;
     }
     if (detail.shouldSwap === false || detail.isError === true || typeof detail.serverResponse !== "string") {
+        return;
+    }
+    if (!target.hasAttribute(LIVE_MORPH_ATTRIBUTE)) {
+        detail.serverResponse = patchOutOfBandLiveRegions(detail.serverResponse);
         return;
     }
     const select = detail.selectOverride || target.getAttribute("hx-select") || "";

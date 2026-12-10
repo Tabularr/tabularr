@@ -6,6 +6,7 @@ namespace Tests\Integration\Connections\Servarr;
 
 use App\Config\Config;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Servarr\Clients\ServarrHistoryClient;
@@ -85,16 +86,20 @@ final class ServarrHistoryFeedTimeLimitTest extends TestCase
         self::assertCount(1, $page->getValue()->changes);
     }
 
-    /** An error answer, and a manager nothing listens for, are not reads that ran out of time. */
+    /**
+     * An error answer, and a manager nothing listens for, are not reads that ran out of time. Each
+     * carries the kind of connection failure it was, which the task's message words.
+     */
     public function testAManagerThatFailsAnotherWayHasNoTimeLimitReason(): void
     {
         $error = $this->feed('http://127.0.0.1:' . $this->port . '/error', 1)->changesSince(self::connection(), new ConnectionChangeQuery(1795245000));
         $nobody = $this->feed('http://127.0.0.1:' . $this->freePort(), 1)->changesSince(self::connection(), new ConnectionChangeQuery(1795245000));
 
         self::assertTrue($error->isFailure());
-        self::assertNull($error->getFailureReason());
+        self::assertSame(ConnectionFailure::ServiceError, $error->getFailureReason());
         self::assertTrue($nobody->isFailure());
-        self::assertNull($nobody->getFailureReason());
+        self::assertInstanceOf(ConnectionFailure::class, $nobody->getFailureReason());
+        self::assertNotSame(TransferFailure::TimeLimit, $nobody->getFailureReason());
     }
 
     private function feed(string $baseUrl, int $limitSeconds): ServarrHistoryFeed

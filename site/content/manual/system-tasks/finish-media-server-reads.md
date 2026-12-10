@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Tabularr starts it by itself. A scan that runs seconds after a file arrives usually asks the media server before the server has noticed the file, so this task asks again later.
+Tabularr starts it by itself. A scan that runs seconds after a file arrives usually asks the media server before the server has noticed the file, so this task asks again later. It also reads a series again after [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) changed its order, because the server can take a while to show the files in the new order.
 
 ## What it does
 
@@ -26,7 +26,8 @@ A new or renamed file matches nothing on a server that has not rescanned yet, an
 2. It reads those titles from each connection they are due on, without going through the folders on disk.
 3. When that read goes through a whole Jellyfin or Emby library, as it does for a music title, it first counts the library's items. When the count no longer matches the count Tabularr stored, because the server removed items or saved old ones again, it reads the whole library once. When that read saw every item the server counts, it removes what Tabularr kept about the items the server no longer lists in that library and stores the new count, as {task:bb3ab062} does.
 4. A server that holds a title and lists none of its waiting files is asked once to scan the title folder. A server that does not hold the title at all is asked once from the second read on, when the connection's *Scan Requests* would have let a scan ask about that change, because a scan that was stopped before it ended never asked the server about the folders it found. When more than 25 titles wait on one server that way, none of them is asked about, as a scan leaves that many to the server's own scanner.
-5. A file the third read did not list waits on the server's next scans of its library. {task:8f33f57a}, which runs every 15 minutes, reads the file once the server lists it, and so does {task:bb3ab062}.
+5. A series whose order {task:79e7bc1a} set, and whose files the server did not show in the new order yet, is read 1, 5, and 15 minutes after the change. Each read updates what the series' entry under *Episode: Set in Media Servers* says, and ends the wait once the server shows every file as its list of the order gives it. A file the server still shows otherwise after the third read is reported there as a warning.
+6. A file the third read did not list waits on the server's next scans of its library. {task:8f33f57a}, which runs every 15 minutes, reads the file once the server lists it, and so does {task:bb3ab062}.
 
 ### Undo
 
@@ -68,4 +69,10 @@ When no read is waiting, the task ends with this line.
 
 ```text title="Closing line"
 No media server has a title left to read.
+```
+
+When a server did not answer, the closing line names it first, with why, and its titles wait for the next run. A server the connection monitor already found unavailable is not asked.
+
+```text title="Closing line"
+Jellyfin did not answer, so its titles are read on the next run. Nothing is accepting connections at 127.0.0.1:8096. No other media server had a title left to read.
 ```

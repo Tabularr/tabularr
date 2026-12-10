@@ -72,7 +72,7 @@ final class MediaManagerDefinitionsTest extends TestCase
     {
         $processor = $this->createMock(ServarrProcessor::class);
         $processor->expects(self::once())->method('rescan')->with('/movies/copy');
-        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class));
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
 
         $sink = $this->container([ServarrSyncCoordinator::class => $coordinator])->get(MediaManagerChangeSink::class);
 
@@ -135,7 +135,7 @@ final class MediaManagerDefinitionsTest extends TestCase
         $defaults = [
             ServarrSyncService::class => (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor(),
             ServarrPathContexts::class => new ServarrPathContexts(self::createStub(ServarrContextProcessor::class)),
-            ServarrSyncCoordinator::class => new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            ServarrSyncCoordinator::class => new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
         ];
         foreach ([ServarrTitleCommands::class, LidarrFolderRescan::class, ServarrTitleRecords::class, ServarrTitleRemovalProcessor::class, ServarrTitleAdder::class, ServarrTrashUnmonitorProcessor::class, FilenameLayoutPuller::class, ServarrTitleListing::class] as $class) {
             $defaults[$class] = (new \ReflectionClass($class))->newInstanceWithoutConstructor();

@@ -326,6 +326,19 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertSame([], $this->repository->liveFilesOfTitles([0])->getValue());
     }
 
+    /** A title folder answers itself, a live file answers its title's folder, and anything else answers null. */
+    public function testTheTitlePathOfAPathIsItsOwnOrItsFilesTitle(): void
+    {
+        $this->db->exec("UPDATE media_files SET deleted_at = '2026-10-05 11:00:00' WHERE id = 3");
+
+        self::assertSame('/library/Changed', $this->repository->findTitlePathOf('/library/Changed')->getValue());
+        self::assertSame('/library/Changed', $this->repository->findTitlePathOf('/library/Changed/one.mkv')->getValue());
+        self::assertSame('/library/Changed Extra', $this->repository->findTitlePathOf('/library/Changed Extra/two.flac')->getValue());
+        self::assertNull($this->repository->findTitlePathOf('/library/Changed/three.mkv')->getValue());
+        self::assertNull($this->repository->findTitlePathOf('/library/Changed/Season 01')->getValue());
+        self::assertTrue($this->repository->findTitlePathOf('/library/Changed/one.mkv')->isSuccess());
+    }
+
     /** A title stands at a path only when one is stored there byte for byte. */
     public function testATitleStandsOnlyAtItsOwnStoredPath(): void
     {

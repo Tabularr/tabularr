@@ -4,7 +4,7 @@ import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTop
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
 import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
-import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, sortCueRows} from "app/subtitle-cue-table";
+import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, revealRow, sortCueRows} from "app/subtitle-cue-table";
 
 /**
  * The preview column of Edit Subtitles: the player for the focused source, its cue table and
@@ -19,6 +19,13 @@ import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, sortCueRows} fr
  * column of a subtitle in another language switches to its language's audio unless a track was
  * picked for the video.
  *
+ * Follow video keeps the playing cue in view. A scroll of the cue list that a person makes, with
+ * the wheel, a touch, the scroll bar, or a key, turns it off and its switch shows Off, so the
+ * list stays where the person put it while the video plays, and turning the switch on again
+ * scrolls back to the playing cue. The scrolls Follow video makes itself leave it on. The next
+ * column of the same video, which takes the player, keeps Follow video as the last column left it,
+ * and a column of another video starts with it on.
+ *
  * A pending embedded track waits for `embedded.text.extracted` on its video's topic and then
  * asks for the column again. Nothing polls. Mounting, collapsing and expanding dispatch
  * `subtitle-preview:toggle` with `{collapsed}`, for the modal that sizes the column.
@@ -28,12 +35,25 @@ import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, sortCueRows} fr
 const PARK_MS = 1500;
 
 /**
+ * How long after a person's wheel, touch, key, or press in a cue list a scroll of the list counts
+ * as theirs, long enough for the glide a touchpad or a touch screen adds after the input ends.
+ */
+const PERSON_SCROLL_MS = 1500;
+
+/** When a person last used the wheel, a touch, a key, or a press that can scroll a cue list. */
+let personInputAt = -Infinity;
+
+/** Whether a press that began in a cue list, such as a drag of its scroll bar, is still held. */
+let pressHeld = false;
+
+/**
  * @typedef {Object} ColumnState
  * @property {number} videoId
  * @property {AbortController} abort
  * @property {ReturnType<typeof mountVideoPlayer> | null} player
  * @property {boolean} started whether the player was asked for, which a collapsed column defers
  * @property {boolean} follow
+ * @property {number} autoTop where Follow video last left the cue list's scroll position
  * @property {import("app/subtitle-cue-table").CueEntry[]} entries
  * @property {HTMLTableRowElement | null} playing
  * @property {Array<() => void>} offs
@@ -50,8 +70,11 @@ const PARK_MS = 1500;
 /** @type {Map<HTMLElement, ColumnState>} */
 const columns = new Map();
 
-/** A player whose column was removed, kept briefly for the next column of the same video. */
-/** @type {{videoId: number, player: ReturnType<typeof mountVideoPlayer>, playing: boolean, audio: PlayerAudio | null, timer: number} | null} */
+/**
+ * A player whose column was removed, kept briefly for the next column of the same video, with
+ * whether Follow video was on, which that column takes as it was left.
+ */
+/** @type {{videoId: number, player: ReturnType<typeof mountVideoPlayer>, playing: boolean, audio: PlayerAudio | null, follow: boolean, timer: number} | null} */
 let parked = null;
 
 /** Watches the document for a mounted column leaving it, while any column is mounted. */
@@ -69,12 +92,17 @@ export function mountColumn(column) {
     }
     const videoId = Number(column.dataset.videoId || 0);
     /** @type {ColumnState} */
-    const state = {videoId, abort: new AbortController(), player: null, started: false, follow: true, entries: [], playing: null, offs: [], audio: null};
+    const state = {videoId, abort: new AbortController(), player: null, started: false, follow: true, autoTop: 0, entries: [], playing: null, offs: [], audio: null};
     columns.set(column, state);
     watchRemovals();
 
     const table = /** @type {HTMLTableElement | null} */ (column.querySelector(".sp-cues"));
     state.entries = table ? cueEntries(table) : [];
+    const scroller = column.querySelector(".sp-cues-scroll");
+    if (scroller instanceof HTMLElement) {
+        state.autoTop = scroller.scrollTop;
+        scroller.addEventListener("scroll", () => onCueListScroll(column, state, scroller), {passive: true, signal: state.abort.signal});
+    }
     if (column.dataset.mercureUrl) {
         waitForExtraction(column, state);
     }
@@ -102,7 +130,7 @@ export function unmountColumn(column) {
     state.offs.forEach((off) => off());
     removeMercureTopics(topicKey(column));
     if (state.player) {
-        park(state.videoId, state.player, state.audio);
+        park(state.videoId, state.player, state.audio, state.follow);
     }
     if (columns.size === 0 && observer) {
         observer.disconnect();
@@ -179,6 +207,7 @@ async function attachPlayer(column, state) {
     }
     host.appendChild(reused.player.root);
     state.player = reused.player;
+    keepFollow(column, state, reused.follow);
     if (reused.audio !== null) {
         const audio = reused.audio;
         const wanted = startingAudio(state.videoId, audio.tracks, subtitleLanguage(String(column.dataset.source || "")), audio.fallback);
@@ -298,6 +327,9 @@ function trackPlayback(column, state) {
             const next = activeCueRow(state.entries, timeMs);
             markPlayingRow(scroller, state.playing, next, state.follow);
             state.playing = next;
+            if (state.follow) {
+                state.autoTop = scroller.scrollTop;
+            }
         }
         if (head && axisMs > 0) {
             head.hidden = false;
@@ -307,17 +339,81 @@ function trackPlayback(column, state) {
 }
 
 /**
+ * Turns Follow video off when a person scrolled the cue list. A scroll counts as theirs when it
+ * comes soon after their input and moved the list away from where Follow video left it, so the
+ * scrolls Follow video makes itself, and a list that moves while nobody touched it, as one the
+ * search shortens does, leave Follow video on.
+ *
+ * @param {HTMLElement} column
+ * @param {ColumnState} state
+ * @param {HTMLElement} scroller
+ */
+function onCueListScroll(column, state, scroller) {
+    if (!state.follow || Math.abs(scroller.scrollTop - state.autoTop) <= 1) {
+        return;
+    }
+    if (!pressHeld && Date.now() - personInputAt > PERSON_SCROLL_MS) {
+        return;
+    }
+    state.follow = false;
+    const toggle = column.querySelector('[data-action-change="subtitle-preview.follow"]');
+    if (toggle instanceof HTMLInputElement) {
+        toggle.checked = false;
+    }
+}
+
+/**
+ * Notes a person's input that can scroll a cue list: the wheel, a touch, or a press inside one,
+ * and a key anywhere but in a field that takes text, because a key scrolls the list a person
+ * last clicked in while the focus stays on the page.
+ *
+ * @param {Event} event
+ */
+function onPersonInput(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.type === "keydown") {
+        if (target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) {
+            return;
+        }
+    } else if (event.type === "pointerup" || event.type === "pointercancel") {
+        pressHeld = false;
+    } else if (!target?.closest(".sp-cues-scroll")) {
+        return;
+    } else if (event.type === "pointerdown") {
+        pressHeld = true;
+    }
+    personInputAt = Date.now();
+}
+
+/**
  * Keeps a removed column's player for {@link PARK_MS}, destroying any player parked before.
  *
  * @param {number} videoId
  * @param {ReturnType<typeof mountVideoPlayer>} player
  * @param {PlayerAudio | null} audio
+ * @param {boolean} follow whether Follow video was on in the column
  */
-function park(videoId, player, audio) {
+function park(videoId, player, audio, follow) {
     destroyParked();
     const playing = player.video.dataset.spPlaying === "1";
     player.root.remove();
-    parked = {videoId, player, playing, audio, timer: window.setTimeout(destroyParked, PARK_MS)};
+    parked = {videoId, player, playing, audio, follow, timer: window.setTimeout(destroyParked, PARK_MS)};
+}
+
+/**
+ * Sets Follow video in a column that took the player of the last column of its video, and its
+ * switch with it, so the setting stays as the person left it.
+ *
+ * @param {HTMLElement} column
+ * @param {ColumnState} state
+ * @param {boolean} follow
+ */
+function keepFollow(column, state, follow) {
+    state.follow = follow;
+    const toggle = column.querySelector('[data-action-change="subtitle-preview.follow"]');
+    if (toggle instanceof HTMLInputElement) {
+        toggle.checked = follow;
+    }
 }
 
 /**
@@ -448,6 +544,9 @@ function onMediaState(event) {
 }
 
 document.addEventListener("dblclick", onCueDoubleClick);
+["wheel", "touchstart", "touchmove", "touchend", "pointerdown", "pointerup", "pointercancel", "keydown"].forEach((name) => {
+    document.addEventListener(name, onPersonInput, {capture: true, passive: true});
+});
 document.addEventListener("playing", onMediaState, true);
 document.addEventListener("pause", onMediaState, true);
 
@@ -481,9 +580,16 @@ registerActions({
         }
     },
     "subtitle-preview.follow": (element) => {
-        const state = columnOf(element)?.state;
-        if (state && element instanceof HTMLInputElement) {
-            state.follow = element.checked;
+        const found = columnOf(element);
+        const state = found?.state;
+        if (!found || !state || !(element instanceof HTMLInputElement)) {
+            return;
+        }
+        state.follow = element.checked;
+        const scroller = found.column.querySelector(".sp-cues-scroll");
+        if (state.follow && state.playing && scroller instanceof HTMLElement) {
+            revealRow(scroller, state.playing);
+            state.autoTop = scroller.scrollTop;
         }
     },
     "subtitle-preview.timing": (element) => {
@@ -516,4 +622,6 @@ registerActions({
 export function resetSubtitlePreviewForTests() {
     [...columns.keys()].forEach(unmountColumn);
     destroyParked();
+    personInputAt = -Infinity;
+    pressHeld = false;
 }

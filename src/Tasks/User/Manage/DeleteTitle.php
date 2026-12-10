@@ -67,7 +67,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable  : Schedulable::RemovesPickedFiles,
     description  : 'Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.',
     changeVerb   : 'deleted',
-    icon         : 'fa-trash-can',
+    icon         : 'fa-folder-minus',
     category     : 'manage',
     defaults     : [
         'remove_from_media_manager' => self::DEFAULT_REMOVE_FROM_MEDIA_MANAGER,

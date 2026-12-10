@@ -13,7 +13,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use Throwable;
 
@@ -33,6 +32,21 @@ final readonly class ConnectionHttp
         private HttpClient $httpClient,
         private LoggerInterface $logger,
     ) {}
+
+    /**
+     * The name a test's failure sentence gives the connection: its own name, or the type's label
+     * when it has none yet, such as a connection a person tests before naming it. The sentence is
+     * the reason the connection monitor keeps too, which a task's message quotes after naming the
+     * connection, so two connections of one type, such as Sonarr and Sonarr 4K, are told apart.
+     *
+     * @param array<string, mixed> $connection
+     */
+    public static function nameOf(array $connection, string $type): string
+    {
+        $name = trim(Cast::toString($connection['name'] ?? ''));
+
+        return $name !== '' ? $name : ConnectionTypeCatalog::label($type);
+    }
 
     /**
      * The base URL the raw fields of a connection form describe: the type's fixed base URL, else
@@ -83,9 +97,8 @@ final readonly class ConnectionHttp
     public function testGet(string $url, #[\SensitiveParameter] array $headers, array $httpOptions): Result
     {
         try {
-            $response = $httpOptions === []
-                ? $this->httpClient->get($url, $headers)
-                : $this->httpClient->get($url, $headers, $httpOptions);
+            // The test's Result is its one line, so the HTTP client writes none of its own.
+            $response = $this->httpClient->get($url, $headers, [...$httpOptions, 'log_failure' => false]);
         } catch (Throwable $e) {
             return Result::invalidArgumentFailure(
                 sprintf('Request to %s failed: %s', UrlRedactor::redact($url), $e->getMessage()),
@@ -107,9 +120,7 @@ final readonly class ConnectionHttp
     public function testPost(string $url, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] array $body, array $httpOptions): Result
     {
         try {
-            $response = $httpOptions === []
-                ? $this->httpClient->post($url, $headers, $body)
-                : $this->httpClient->post($url, $headers, $body, $httpOptions);
+            $response = $this->httpClient->post($url, $headers, $body, [...$httpOptions, 'log_failure' => false]);
         } catch (Throwable $e) {
             return Result::invalidArgumentFailure(
                 sprintf('Request to %s failed: %s', UrlRedactor::redact($url), $e->getMessage()),
@@ -123,15 +134,19 @@ final readonly class ConnectionHttp
     /**
      * The failure a test response means, or null when the service answered with a success.
      *
-     * A 401 or 403 is about the credential: `$missing` when none was sent and `$rejected` when
-     * one was, each a format taking the label and the status. A 429 says the service throttles
-     * the app, which answered and so is reachable. A 3xx is a redirect, which no API answers a
-     * test with. Another status is an answer too, and no status at all is unreachable.
+     * A 401 or 403 is about the credential: `$missing`, a format taking the label and the status,
+     * when none was sent, and {@see ConnectionFailure::CredentialRefused} when one was. A 429 says
+     * the service throttles the app, which answered and so is reachable. A 3xx is a redirect,
+     * which no API answers a test with. Every other failure is the sentence
+     * {@see ConnectionFailure} words for it at the address of `$url`, which the Settings line of a
+     * connection the monitor holds unavailable shows too, so the Test button, that line, and a
+     * task's message say the same thing. A 4xx other than those adds where to look, because it
+     * usually means the address reaches another program.
      *
      * @param HttpResponse $response
      * @return Result<never>|null
      */
-    public static function testFailure(array $response, string $label, bool $sentCredential, string $missing, string $rejected): ?Result
+    public static function testFailure(array $response, string $label, string $url, bool $sentCredential, string $missing, string $credential = 'API key'): ?Result
     {
         if ($response['status'] >= 300 && $response['status'] < 400 && $response['error'] === null) {
             return Result::invalidArgumentFailure(
@@ -140,13 +155,14 @@ final readonly class ConnectionHttp
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
 
-        if ($response['ok'] && $response['error'] === null) {
+        $kind = ConnectionFailure::fromResponse($response);
+        if ($kind === null) {
             return null;
         }
 
-        if (self::isAuthRefusal($response['status'])) {
+        if (self::isAuthRefusal($response['status']) && !$sentCredential) {
             return Result::invalidArgumentFailure(
-                sprintf($sentCredential ? $rejected : $missing, LogText::name($label), $response['status']),
+                sprintf($missing, LogText::name($label), $response['status']),
                 LogLevel::Warning,
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
@@ -158,39 +174,14 @@ final readonly class ConnectionHttp
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
 
-        if ($response['status'] >= 400) {
-            return Result::invalidArgumentFailure(
-                self::answeredWith($label, $response['status']),
-                LogLevel::Warning,
-            )->withCategory(LogChannel::CONNECTION_TESTER);
+        $sentence = $kind->sentence($label, ConnectionFailure::address($url), $credential);
+        if ($kind === ConnectionFailure::ServiceError && $response['status'] < 500) {
+            $sentence .= ' Check the address, the port, and the URL base.';
         }
 
-        return Result::invalidArgumentFailure(
-            self::timedOut($response, $label) ?? sprintf('%s unreachable: %s', LogText::name($label), $response['error'] ?? 'Unknown error'),
-            LogLevel::Warning,
-        )->withCategory(LogChannel::CONNECTION_TESTER);
-    }
-
-    /**
-     * The sentence for a test that ran out of time, or null for any other failure. Whether the
-     * service accepted the connection tells a person where to look: a service that accepted it
-     * and sent nothing is the wrong program or a stuck one, and one that did not accept it is the
-     * wrong address or a stopped program.
-     *
-     * @param HttpResponse $response
-     */
-    private static function timedOut(array $response, string $label): ?string
-    {
-        // A transfer that never ran, as a stand-in's, has no time to name.
-        if (($response['duration_ms'] ?? 0) < 1000 || $response['errno'] !== CURLE_OPERATION_TIMEDOUT) {
-            return null;
-        }
-        $seconds = intdiv(($response['duration_ms'] ?? 0) + 500, 1000);
-        $waited = CountFormatter::withNoun($seconds, 'second', 'seconds');
-
-        return ($response['connected'] ?? false)
-            ? sprintf('%1$s accepted the connection but sent no answer within %2$s, so Tabularr stopped waiting. Check that the address and the port belong to %1$s, and that %1$s is not stuck on other work.', $label, $waited)
-            : sprintf('%1$s did not accept a connection within %2$s. Check the address and the port, and that %1$s is running.', $label, $waited);
+        return Result::invalidArgumentFailure($sentence, LogLevel::Warning)
+            ->withFailureReason($kind)
+            ->withCategory(LogChannel::CONNECTION_TESTER);
     }
 
     /** A server answered with an error status. A 5xx is the server's own fault, and a 4xx is usually the address. */
@@ -216,9 +207,11 @@ final readonly class ConnectionHttp
             // Someone is waiting on a dialog for this. See
             // SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS. Giving up early
             // lands on an answer the dialog shows as a note rather than a fault.
+            // No answer is an answer here, which the caller words, so the HTTP client writes no line.
             $response = $this->httpClient->get($url, $headers, [
                 'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             $this->logger->debug(UrlRedactor::redact($url) . ' failed: ' . UrlRedactor::redactHttpMessage($exception->getMessage(), $url, $headers), $category);
@@ -248,6 +241,7 @@ final readonly class ConnectionHttp
             $response = $this->httpClient->request($method, $url, $headers, $body, [
                 'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             return Result::dependencyFailure(
@@ -257,7 +251,10 @@ final readonly class ConnectionHttp
         }
 
         if ($response['status'] < 100) {
-            return Result::dependencyFailure(sprintf('%s could not be reached: %s', LogText::name($label), $response['error'] ?? 'no answer'), LogLevel::Warning);
+            // The dialog shows the sentence, which names the service, its address, and why, and
+            // the caller logs it with the request as the request's one line.
+            return ConnectionFailure::resultFor($response, $label, $method, $url, $headers, LogChannel::CONNECTION_TESTER)
+                ?? Result::dependencyFailure(sprintf('%s could not be reached.', LogText::name($label)), LogLevel::Warning);
         }
 
         return Result::successWithArray($response, '', LogLevel::Debug);
@@ -383,9 +380,11 @@ final readonly class ConnectionHttp
             $reads,
         );
         try {
+            // A server that did not answer is shown on the page that asked, so the HTTP client writes no line.
             $responses = $this->httpClient->getEach($requests, [
                 'connect_timeout' => $connectTimeoutSeconds,
                 'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $exception) {
             $message = $exception->getMessage();

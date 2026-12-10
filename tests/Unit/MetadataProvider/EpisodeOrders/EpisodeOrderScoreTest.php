@@ -37,6 +37,23 @@ final class EpisodeOrderScoreTest extends TestCase
         self::assertFalse($score->newestFits, 'S02E03 is the newest file.');
     }
 
+    /**
+     * A file at another number whose episode the order lists only among its specials, as Baywatch's
+     * "Panic at Malibu Pier" is TheTVDB's S00E03, counts at another number and among the specials. An
+     * episode the order lists in a season too is not one of them.
+     */
+    public function testAFileOnASpecialCountsAtAnotherNumberAndAmongTheSpecials(): void
+    {
+        $order = EpisodeOrderMembers::of(EpisodeOrder::Aired, [self::listed(0, 3, 'p'), self::listed(1, 1, 'a'), self::listed(1, 2, 'b'), self::listed(0, 1, 'b')]);
+        $score = EpisodeOrderScore::of(
+            [self::file(1, 1), self::file(1, 2), self::file(1, 3)],
+            [101 => self::match(EpisodeMatchState::Sure, 'p'), 102 => self::match(EpisodeMatchState::Sure, 'a'), 103 => self::match(EpisodeMatchState::Sure, 'b')],
+            $order,
+        );
+
+        self::assertSame([0, 3, 1], [$score->same, $score->other, $score->specials]);
+    }
+
     public function testASpecialAndAnEntryWithNoFileAreNotCounted(): void
     {
         $order = EpisodeOrderMembers::of(EpisodeOrder::Aired, [self::listed(1, 1, 'a')]);

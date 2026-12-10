@@ -5,18 +5,21 @@
  * Episode gives a file that holds more than one episode. A request that fails says why in the
  * dialog and leaves its list as it was.
  *
- * Set in Plex in the footer asks Plex what setting the order does. When Plex shows nothing the list
- * cannot, the order is set at once: the button shows its work while the run goes on, and then the
- * footer says the order is set, with Undo in the button's place. Otherwise Set Episode Order in
- * Plex opens on the order with the files that change shown and a sentence saying why, and its Back
- * comes back here on the same order.
+ * Set in Plex, Set in Jellyfin, and Set in Emby in the footer open Set Episode Order in Media
+ * Servers on their server with the order chosen, as the series' Episode Matching card does, in the
+ * layer the list is in, and its Back comes back here on the same order. The footer and the marks in
+ * the order's box are drawn again in place when a run of the series ends, as the series' card is,
+ * and when any task ends while something in them waits, because a run this tab did not start raises
+ * only the live update's end, so a busy Set shows how it ended wherever it was started. They are
+ * drawn again too when Set in Tabularr or its Undo moved the series to another order, and what Set
+ * in Tabularr did stays beside its Undo.
  */
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, orderNameHtml} from "app/core";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
+import {extractErrorMessage} from "app/core";
 import {setInlineStatus} from "app/inline-status";
-import {requestJson} from "app/json-request";
-import {followRun, openEpisodeOrder} from "app/set-episode-order";
-import {spinnerHtml} from "app/spinner";
+import {CARDS_EVENT} from "app/review-matches-refill";
+import {openEpisodeOrder} from "app/set-episode-order";
 import {toast} from "app/toast";
 
 /**
@@ -39,25 +42,46 @@ export function filterRows(button) {
 
 /**
  * Adds the order's episodes to a file's list once, those it holds already and those the file's
- * other lists have chosen left out. The ones another file holds stay in their group.
+ * other lists have chosen left out. The ones another file holds stay under their heading.
  *
- * @param {HTMLSelectElement} select
+ * @param {HTMLElement} list a file's list, the container of its combo box
  */
-export function fillChoices(select) {
+export function fillChoices(list) {
+    const combo = getComboboxFromElement(list);
     const free = document.getElementById("eo-free");
-    if (select.dataset.filled === "1" || !(free instanceof HTMLTemplateElement)) {
+    if (!combo || list.dataset.filled === "1" || !free) {
         return;
     }
-    select.dataset.filled = "1";
-    const beside = [...(select.closest(".eo-answer")?.querySelectorAll("select") ?? [])].filter((other) => other !== select);
-    const held = new Set([...[...select.options].map((option) => option.value), ...beside.map((other) => other.value)]);
-    const episodes = /** @type {DocumentFragment} */ (free.content.cloneNode(true));
-    for (const option of episodes.querySelectorAll("option")) {
-        if (held.has(option.value)) {
-            option.remove();
-        }
+    list.dataset.filled = "1";
+    const beside = [...(list.closest(".eo-answer")?.querySelectorAll(".eo-choice") ?? [])]
+        .filter((other) => other !== list)
+        .map((other) => getComboboxFromElement(/** @type {HTMLElement} */ (other))?.getValue());
+    const options = combo.getOptions();
+    const held = new Set([...options.map((option) => option.value), ...beside]);
+    /** @type {Array<{value: string, label: string, group?: string}>} */
+    let episodes = [];
+    try {
+        episodes = JSON.parse(free.dataset.episodes ?? "[]");
+    } catch {
+        return;
     }
-    select.append(...[...episodes.children].filter((child) => child.tagName === "OPTION" || child.childElementCount > 0));
+    combo.setOptions([...options, ...episodes.filter((episode) => !held.has(episode.value))]);
+}
+
+/**
+ * Builds the combo box of a list a template put on the page, lets htmx send its choice, fills it
+ * with the order's episodes, and puts the focus on it.
+ *
+ * @param {HTMLElement} list
+ * @param {Element} processed the part of the page htmx reads again
+ */
+function startList(list, processed) {
+    initComboboxAuto();
+    if (window.htmx) {
+        window.htmx.process(processed);
+    }
+    fillChoices(list);
+    /** @type {HTMLElement | null} */ (list.querySelector(".combobox-input"))?.focus();
 }
 
 /**
@@ -73,13 +97,9 @@ export function showChoices(button) {
     }
     cell.replaceChildren(...template.content.cloneNode(true).childNodes);
     cell.classList.add("eo-episode--choice");
-    if (window.htmx) {
-        window.htmx.process(cell);
-    }
-    const select = cell.querySelector("select");
-    if (select) {
-        fillChoices(select);
-        select.focus();
+    const list = cell.querySelector(".eo-choice");
+    if (list instanceof HTMLElement) {
+        startList(list, cell);
     }
 }
 
@@ -94,17 +114,14 @@ export function addEpisode(button) {
     if (!(template instanceof HTMLTemplateElement)) {
         return;
     }
-    const select = /** @type {DocumentFragment} */ (template.content.cloneNode(true)).querySelector("select");
-    if (!select) {
+    // An element of a template's content belongs to the template's own document until it is placed.
+    const list = /** @type {HTMLElement | null} */ (/** @type {DocumentFragment} */ (template.content.cloneNode(true)).querySelector(".eo-choice"));
+    if (!list) {
         return;
     }
-    button.replaceWith(select);
+    button.replaceWith(list);
     template.remove();
-    if (window.htmx) {
-        window.htmx.process(select);
-    }
-    fillChoices(select);
-    select.focus();
+    startList(list, list);
 }
 
 /**
@@ -147,13 +164,10 @@ export function showFailure(event) {
         toast.error(message);
         return;
     }
-    if (elt instanceof HTMLSelectElement) {
-        for (const option of elt.options) {
-            option.selected = option.defaultSelected;
-        }
-        if (elt.selectedIndex < 0) {
-            elt.selectedIndex = 0;
-        }
+    // The order's combo box goes back to the order the dialog shows.
+    const combo = elt.matches("[data-combo]") ? getComboboxFromElement(elt) : null;
+    if (combo) {
+        combo.setValue(String(comboConfig(elt).value ?? ""), true);
     }
     setInlineStatus(dialog.querySelector("#episode-compare-status"), message, {tone: "error"});
 }
@@ -219,49 +233,15 @@ export async function exportList(link, event) {
 }
 
 /**
- * Set in Plex from the footer: sets the order at once, or opens Set Episode Order in Media Servers on it
- * with the reason, or says why nothing is set.
+ * A media server's Set from the footer: opens Set Episode Order in Media Servers on that server with
+ * the order chosen, the same dialog the series' card opens, with a way back to this list.
  *
  * @param {HTMLElement} button
+ * @returns {Promise<void>}
  */
-export async function setInPlex(button) {
-    const footer = button.closest("#episode-compare-footer");
-    const status = footer?.querySelector("[data-compare-footer-status]") ?? null;
-    const {compareTitle: title = "", compareWish: wish = "", compareName: name = "", compareBack: back = ""} = button.dataset;
-    const label = button.textContent ?? "";
-    working(button, true, label);
-    setInlineStatus(status, "Reading the series from Plex…", {busy: true});
-    const answer = await requestJson("/ui/title/" + encodeURIComponent(title) + "/set-episode-order/direct", {json: {wish, name}});
-    if (!answer.ok) {
-        working(button, false, label);
-        setInlineStatus(status, answer.message, {tone: "error"});
-        return;
-    }
-    const data = answer.data?.data ?? {};
-    if (typeof data.review === "string") {
-        working(button, false, label);
-        setInlineStatus(status, "");
-        void openEpisodeOrder({titles: [title], wish, connection: String(data.connection ?? ""), filter: "change", note: String(data.review_html ?? escapeHtml(data.review)), back, into: layerOf(button)});
-        return;
-    }
-    if (typeof data.nothing === "string") {
-        working(button, false, label);
-        setInlineStatus(status, String(data.nothing_html ?? escapeHtml(data.nothing)), {markup: true});
-        return;
-    }
-    setInlineStatus(status, "Setting " + orderNameHtml(name) + " in Plex…", {busy: true, markup: true});
-    followRun(String(data.job_id ?? ""), title, wish, (ended, message) => {
-        if (!button.isConnected) {
-            return;
-        }
-        if (ended !== "completed") {
-            working(button, false, label);
-            setInlineStatus(status, message || "Set Episode Order in Media Servers failed.", {tone: "error"});
-            return;
-        }
-        setInlineStatus(status, orderNameHtml(name) + " is set in Plex.", {tone: "success", markup: true});
-        button.replaceWith(undoButton(title));
-    });
+export function setInServer(button) {
+    const {setOrderTitles: title = "", setOrderWish: wish = "", setOrderConnection: connection = "", compareBack: back = ""} = button.dataset;
+    return openEpisodeOrder({mode: "set", titles: [title], wish, connection, back, into: layerOf(button)});
 }
 
 /**
@@ -276,39 +256,179 @@ function layerOf(button) {
 }
 
 /**
- * Shows the button pressed and busy while Plex is read and the order is set, as every button
- * that opens Set Episode Order in Media Servers shows a run of its series.
+ * Draws the footer and the marks in the order's box of an open Compare Episodes again when a run of
+ * its series ended, as the series' card is drawn again, so a Set that was busy there shows how it
+ * ended. The list stays as it is, and focus in the footer stays on the button of the same name. A
+ * footer that cannot be read again stays as it was, and opening Compare Episodes again shows the
+ * run's end.
  *
- * @param {HTMLElement} button @param {boolean} busy @param {string} label
+ * @param {Array<string|number>} titleIds the series the run changed
+ * @returns {Promise<void>}
  */
-function working(button, busy, label) {
-    /** @type {HTMLButtonElement} */ (button).disabled = busy;
-    if (busy) {
-        button.setAttribute("aria-busy", "true");
-        button.setAttribute("aria-pressed", "true");
-        button.innerHTML = spinnerHtml();
-        button.append(label);
-    } else {
-        button.removeAttribute("aria-busy");
-        button.removeAttribute("aria-pressed");
-        button.textContent = label;
+export async function redrawFooter(titleIds) {
+    const pick = document.querySelector("#episode-compare-modal #eo-order-pick");
+    const source = pick?.getAttribute("hx-get") ?? "";
+    const title = /\/partials\/title\/(\d+)\//.exec(source)?.[1] ?? "";
+    const chosen = pick?.querySelector("input[name='pick']");
+    if (!(pick instanceof HTMLElement) || !(chosen instanceof HTMLInputElement) || title === "" || !titleIds.map(String).includes(title)) {
+        return;
+    }
+    let body = "";
+    try {
+        const response = await fetch(source + "&pick=" + encodeURIComponent(chosen.value));
+        if (!response.ok) {
+            return;
+        }
+        body = await response.text();
+    } catch {
+        return;
+    }
+    const answer = new DOMParser().parseFromString(body, "text/html");
+    redrawMarks(pick, answer);
+    const drawn = answer.getElementById("episode-compare-footer");
+    const current = document.getElementById("episode-compare-footer");
+    if (!drawn || !current) {
+        return;
+    }
+    drawn.removeAttribute("hx-swap-oob");
+    keepUndo(current, drawn);
+    const focused = current.contains(document.activeElement) ? document.activeElement?.textContent?.trim() ?? "" : "";
+    current.replaceWith(drawn);
+    if (window.htmx) {
+        window.htmx.process(drawn);
+    }
+    if (focused !== "") {
+        [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === focused)?.focus();
     }
 }
 
-/** @param {string} title @returns {HTMLButtonElement} the Undo that stands where Set in Plex did */
-function undoButton(title) {
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.className = "btn btn--primary";
-    undo.dataset.action = "set-episode-order.open-dialog";
-    undo.dataset.setOrderMode = "undo";
-    undo.dataset.setOrderTitles = title;
-    undo.dataset.tooltip = "Opens Undo Episode Order, which sets the order Plex had before";
-    undo.textContent = "Undo…";
-    return undo;
+/**
+ * Moves the Undo of a Set in Tabularr, and what that Set said, into a footer drawn again, because
+ * the server draws a footer without them, so the Undo would go away unasked. The Undo takes the
+ * place of the drawn Set in Tabularr, which Tabularr's use of the order disables, and the sentence
+ * stays unless the drawn footer has one of its own, such as why a Set in a server failed.
+ *
+ * @param {HTMLElement} current the footer on the page
+ * @param {HTMLElement} drawn the footer drawn again
+ */
+function keepUndo(current, drawn) {
+    const undo = current.querySelector("[data-row-action='undo-use']");
+    if (!undo) {
+        return;
+    }
+    const setInTabularr = [...drawn.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Set in Tabularr");
+    if (setInTabularr) {
+        setInTabularr.replaceWith(undo);
+    }
+    const said = current.querySelector("[data-compare-footer-status]");
+    const drawnSaid = drawn.querySelector("[data-compare-footer-status]");
+    if (said && drawnSaid && (drawnSaid.textContent ?? "").trim() === "") {
+        drawnSaid.replaceWith(said);
+    }
 }
 
+/**
+ * Whether an open Compare Episodes waits on a run: a Set in its footer is busy, or an app in its
+ * order's box is being moved to an order, which the app's spinner marks with `data-order-waiting`.
+ *
+ * @returns {string} the series it shows, or "" when it waits on nothing
+ */
+function waitingTitle() {
+    const pick = document.querySelector("#episode-compare-modal #eo-order-pick");
+    if (!(pick instanceof HTMLElement)) {
+        return "";
+    }
+    const busy = document.querySelector("#episode-compare-footer [aria-busy='true']") !== null;
+    const moving = (getComboboxFromElement(pick)?.getOptions() ?? []).some((option) => (option.marksHtml ?? "").includes("data-order-waiting"));
+    return busy || moving ? /\/partials\/title\/(\d+)\//.exec(pick.getAttribute("hx-get") ?? "")?.[1] ?? "" : "";
+}
+
+/**
+ * Gives the orders in the order's combo box the marks of the apps that use them, which the body
+ * drawn again holds, and leaves the box itself and its choice as they are, so it keeps its focus.
+ *
+ * @param {HTMLElement} pick the order's combo box
+ * @param {Document} answer the body drawn again
+ */
+function redrawMarks(pick, answer) {
+    const drawn = answer.getElementById("eo-order-pick");
+    const combo = getComboboxFromElement(pick);
+    if (!drawn || !combo) {
+        return;
+    }
+    const options = comboConfig(drawn).options;
+    if (Array.isArray(options)) {
+        combo.setOptions(options);
+    }
+}
+
+/**
+ * The configuration a combo box was drawn with.
+ *
+ * @param {Element} element its container
+ * @returns {{value?: string, options?: Array<{value: string, label: string, marksHtml?: string}>}}
+ */
+function comboConfig(element) {
+    try {
+        return JSON.parse(element.getAttribute("data-combo") ?? "{}") ?? {};
+    } catch {
+        return {};
+    }
+}
+
+document.addEventListener(CARDS_EVENT, (event) => {
+    const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    void redrawFooter(titleIds);
+});
+
+// A run this tab did not start raises only the live update's end, which names no series.
+document.addEventListener("task-run-ended", () => {
+    const title = waitingTitle();
+    if (title !== "") {
+        void redrawFooter([title]);
+    }
+});
+
+// Set in Tabularr and its Undo answer with the footer alone, so the marks follow the order's move.
+document.addEventListener("metadataChoicesSaved", (event) => {
+    const titleIds = event instanceof CustomEvent && Array.isArray(event.detail?.titleIds) ? event.detail.titleIds : [];
+    void redrawFooter(titleIds);
+});
+
 ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach((name) => document.addEventListener(name, showFailure));
+
+// Choosing an order or a file's episode draws the body again, so the focus goes back to the new
+// order box, or to the first list of the same file.
+document.addEventListener("htmx:afterSettle", (event) => {
+    const asked = /** @type {CustomEvent} */ (event).detail?.requestConfig?.elt;
+    if (!(asked instanceof HTMLElement)) {
+        return;
+    }
+    if (asked.id === "eo-order-pick") {
+        document.getElementById("eo-order-pick-input")?.focus();
+        return;
+    }
+    if (asked.matches(".eo-choice")) {
+        const entry = entryOf(asked);
+        const list = [...document.querySelectorAll("#episode-compare-body .eo-choice")].find((other) => entry !== null && entryOf(other) === entry);
+        /** @type {HTMLElement | null | undefined} */ (list?.querySelector(".combobox-input"))?.focus();
+    }
+});
+
+/**
+ * The file a list answers, from the values it posts.
+ *
+ * @param {Element} list
+ * @returns {number | null}
+ */
+function entryOf(list) {
+    try {
+        const entry = JSON.parse(list.getAttribute("hx-vals") ?? "{}")?.entry_id;
+        return typeof entry === "number" ? entry : null;
+    } catch {
+        return null;
+    }
+}
 
 document.addEventListener("htmx:beforeRequest", (event) => {
     const elt = /** @type {CustomEvent} */ (event).detail?.elt;
@@ -317,17 +437,21 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     }
 });
 
-// Focus comes before the list opens, with a pointer and with the keyboard.
-document.addEventListener("focusin", (event) => {
-    if (event.target instanceof HTMLSelectElement && event.target.matches(".eo-choice")) {
-        fillChoices(event.target);
-    }
-});
+// A file's list fills before it opens: a press comes before the click that opens it, and the
+// keyboard reaches its field before a key opens it.
+for (const name of ["mousedown", "focusin"]) {
+    document.addEventListener(name, (event) => {
+        const list = event.target instanceof Element ? event.target.closest(".eo-choice") : null;
+        if (list instanceof HTMLElement) {
+            fillChoices(list);
+        }
+    }, true);
+}
 
 registerActions({
     "episode-compare.filter": (button) => filterRows(button),
     "episode-compare.change": (button) => showChoices(button),
     "episode-compare.add": (button) => addEpisode(button),
     "episode-compare.export": (link, event) => void exportList(link, event),
-    "episode-compare.set-in-plex": (button) => void setInPlex(button),
+    "episode-compare.set-in-server": (button) => void setInServer(button),
 });

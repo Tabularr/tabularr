@@ -22,15 +22,14 @@ declare(strict_types=1);
  * @param array<int, array{name?: string, path?: string}> $children Initial level's rows.
  * @param array<int, array{label?: string, path?: string, isCurrent?: bool}> $crumbs Initial breadcrumb.
  * @param string $parentPath Initial level's absolute path; '' is the roots list.
- * @param string $errorMessage Non-empty when no roots were resolvable.
+ * @param string $errorMessage Non-empty when no roots were resolvable, which the level shows under
+ *        its crumbs in place of the rows.
  * @param bool $libraryLevel Offer the Libraries level above Library Paths, as Run Task does.
  * @param list<array{id: int, name: string, paths: list<string>}> $libraries Each library and
  *        its paths, which folder-picker.js reads to say which libraries are checked.
  */
 
 use App\Core\Utils\Cast;
-use App\Web\Config\Icon;
-use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\ViewEscape;
 
 $multi = (bool) ($multi ?? false);
@@ -55,21 +54,14 @@ $libraries = (array) ($libraries ?? []);
      data-scope="<?= ViewEscape::escape($scope) ?>"
      data-select-current="<?= $selectCurrent ? '1' : '0' ?>"<?php if ($libraryLevel): ?>
      data-library-level="1" data-libraries="<?= ViewEscape::jsonAttribute(array_values($libraries)) ?>"<?php endif; ?>>
-    <?php if ($errorMessage !== ''): ?>
-        <?= EmptyState::line($errorMessage, Icon::ErrorAlert, error: true) ?>
-    <?php else: ?>
-        <div class="folder-picker__level" data-fp-level>
-            <?php include __DIR__ . '/folder-picker-rows.php'; ?>
-        </div>
-    <?php endif; ?>
+    <div class="folder-picker__level" data-fp-level>
+        <?php include __DIR__ . '/folder-picker-rows.php'; ?>
+    </div>
     <div class="folder-picker__footer" data-fp-footer>
         <span class="folder-picker__selection-summary">
             <span class="folder-picker__selected-count" data-fp-count></span>
             <button type="button" class="folder-picker__clear" data-fp-clear hidden>Clear</button>
         </span>
-        <button type="button" class="btn btn--sm btn--ghost folder-picker__select-all" data-fp-select-all hidden>
-            Select All
-        </button>
         <?php if (!$multi): ?>
             <button type="button" class="btn btn--sm btn--primary folder-picker__select-current"
                     data-fp-select-current<?= $selectCurrent ? '' : ' hidden' ?>>

@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Utils\Cast;
 use App\Library\Identity\MediaItemKind;
+use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\PageResolvedFields;
@@ -258,6 +259,8 @@ final class TitleColumnValues
         $column = self::column($columnKey) ?? [];
         $table = MediaColumnReferenceCatalog::fieldTable($group, $field === 'resolution' ? 'width' : $field);
         [$value, $first] = self::trackValue($group, $field, $column);
+        $scope = MediaColumnReferenceCatalog::trackRowCondition($group, 'k');
+        $where = $scope === '' ? $where : ($where === '' ? ' WHERE ' . substr($scope, strlen(' AND ')) : $where . $scope);
         $tracks = "SELECT k.media_file_id AS f, GROUP_CONCAT({$value}, ' | ' ORDER BY COALESCE(k.stream_order, k.id), k.id) AS v, {$first} AS o FROM {$table} k{$where} GROUP BY k.media_file_id";
         // Joined numbers sort by the first, because text sorts "10" before "6".
         $sorted = match (true) {
@@ -344,7 +347,7 @@ final class TitleColumnValues
         $text = static fn(string $sql): string => "NULLIF(TRIM(CAST({$sql} AS TEXT)), '')";
         if ($group === 'video' && $field === 'resolution') {
             // Two sizes of one label, such as 1920 by 1080 and 1920 by 804, show the same.
-            $label = MediaColumnReferenceCatalog::resolutionLabelSql($read('width'), $read('height'));
+            $label = VideoResolution::labelSql($read('width'), $read('height'), $read('frame_rate'));
 
             return [$label, 'MAX(COALESCE(' . $read('width') . ', 0) * 100000 + COALESCE(' . $read('height') . ', 0))'];
         }

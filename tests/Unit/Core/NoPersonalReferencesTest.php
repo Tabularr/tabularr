@@ -137,10 +137,14 @@ final class NoPersonalReferencesTest extends TestCase
     /**
      * This file has to spell every banned pattern out in order to ban it. The list of common
      * passwords is a third party's data, shipped unchanged, and a first name in it is a password.
+     * Font Awesome's search terms are a third party's data too, which the solid catalog carries
+     * as published, and a word in them such as christian is a search term.
      */
     private const array EXEMPT_FILES = [
         'tests/Unit/Core/NoPersonalReferencesTest.php',
         'src/Web/Security/CommonPasswords/Top304Thousand-probable-v2.txt',
+        'tools/font-awesome-free-6.5.1-search-terms.json',
+        'web/assets/js/app/font-awesome-solid-catalog.js',
     ];
 
     /** Build output. */

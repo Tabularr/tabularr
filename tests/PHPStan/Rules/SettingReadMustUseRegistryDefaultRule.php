@@ -118,7 +118,7 @@ final class SettingReadMustUseRegistryDefaultRule implements Rule
         }
 
         $key = $left->dim->value;
-        if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+        if (!isset(SettingsRegistry::definitions()[$key])) {
             return [];
         }
         if (!$this->isRestatedDefault($node->right)) {
@@ -195,7 +195,7 @@ final class SettingReadMustUseRegistryDefaultRule implements Rule
             return [];
         }
         $key = $keyNode->value;
-        if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+        if (!isset(SettingsRegistry::definitions()[$key])) {
             return [];
         }
 
@@ -243,7 +243,7 @@ final class SettingReadMustUseRegistryDefaultRule implements Rule
         $errors = [];
         foreach ($scope->getType($args[0]->value)->getConstantStrings() as $keyType) {
             $key = $keyType->getValue();
-            if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+            if (!isset(SettingsRegistry::definitions()[$key])) {
                 continue;
             }
             if (SettingsRegistry::typeFor($key) === 'json') {

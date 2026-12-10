@@ -51,6 +51,23 @@ final class EpisodeMatchRun
     /** The least written words of a name that is sure on its own. */
     private const int TELLING_WORDS = 3;
 
+    /**
+     * The least similarity of a file's own title to an episode's name for the title to name that
+     * episode where the words are not the same, as two spellings of one name are. A title that holds
+     * a short name and one more word, as "Pilot Program" holds "Pilot" and "Hollywood Week
+     * Showstopper" holds "Hollywood Week", stays below it.
+     */
+    private const float TITLE_ALIKE = 0.85;
+
+    /** The most files that may hold one episode between them, as the halves of a double episode do. */
+    private const int SHARED_MOST = 4;
+
+    /**
+     * The most files with no episode that a title several episodes have looks past on each side for
+     * a neighbor whose title took one, see {@see titledNeighbor()}.
+     */
+    private const int BESIDE_SKIPPED = 2;
+
     /** The least files a name matched that show both sides name the series' episodes alike. */
     private const int NAMED_LEAST = 3;
 
@@ -116,6 +133,9 @@ final class EpisodeMatchRun
     /** @var array<string, list<int>>|null */
     private ?array $byKey = null;
 
+    /** @var array<string, list<int>>|null The entries by the key of their file's own title. */
+    private ?array $titleKeys = null;
+
     private ?EpisodePhrases $phrases = null;
 
     private ?EpisodeRuntimes $runtimes = null;
@@ -134,6 +154,25 @@ final class EpisodeMatchRun
 
     /** @var array<int, true> Entries whose file's own name names another episode than Sonarr's, see {@see overrule()}. */
     private readonly array $overruled;
+
+    /** @var list<EpisodeName> Each file's own title, the words its file name gives after its number. */
+    private readonly array $titles;
+
+    /** @var array<int, int|null> Entry index to the one target its own title names, see {@see titleTarget()}. */
+    private array $titled = [];
+
+    /**
+     * @var array<int, true> Overruled entries whose Sonarr episode another file's title names, so the
+     *   two files pass their episodes along, as files named in another order do and a title that names
+     *   an episode by chance does not.
+     */
+    private array $traded = [];
+
+    /** @var array<int, true> Entries that gave their episode up to a file whose title names it, see {@see byTitleElsewhere()}. */
+    private array $released = [];
+
+    /** @var array{array<int, list<int>>, array<int, int>}|null See {@see fileOrder()}. */
+    private ?array $fileOrder = null;
 
     /**
      * @param list<FileEpisode> $files
@@ -171,9 +210,6 @@ final class EpisodeMatchRun
             }
         }
         $this->onDay = $onDay;
-        [$this->files, $this->overruled] = $this->overrule(array_values($files), $seriesNames);
-        $this->fileNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $this->files), $seriesNames);
-        $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date), $this->files);
         $atPlace = [];
         $byNumber = [];
         foreach ($targets as $t => $target) {
@@ -195,6 +231,11 @@ final class EpisodeMatchRun
         $this->atPlace = $atPlace;
         $this->places = array_flip($atPlace);
         $this->byNumber = $byNumber;
+        $files = array_values($files);
+        $this->titles = self::names(array_map(static fn(FileEpisode $file): string => self::titleText($file->fileName), $files), $seriesNames);
+        [$this->files, $this->overruled] = $this->overrule($files, $seriesNames);
+        $this->fileNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $this->files), $seriesNames);
+        $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date), $this->files);
     }
 
     /** @return array<int, EpisodeMatch> Keyed by entry id. */
@@ -224,6 +265,8 @@ final class EpisodeMatchRun
             $this->byPlace();
         }
         $this->doubtShiftedDates();
+        $this->byTitleElsewhere();
+        $this->byTitleBeside();
         $this->byOwnNumber();
         $this->byServerId(false);
 
@@ -428,11 +471,16 @@ final class EpisodeMatchRun
         foreach ($found as $t => $es) {
             if (count($es) === 1 && !isset($this->holders[$t])) {
                 $this->choose($es[0], [$t], EpisodeProof::Name->value);
+                $this->nameByTitle($es[0], $t);
             }
         }
     }
 
-    /** The one target whose name the words of the file name hold, the longest when one holds another. */
+    /**
+     * The one target whose name the words of the file name hold, the longest when one holds another,
+     * or else the one whose name is the file's own title, which a name too short to look for in a
+     * file name, as "The End", is.
+     */
     private function nameInFile(int $e): ?int
     {
         $file = $this->files[$e];
@@ -443,7 +491,354 @@ final class EpisodeMatchRun
             return $this->inFile[$e];
         }
 
-        return $this->inFile[$e] = $this->phraseIn($file->fileName);
+        return $this->inFile[$e] = $this->phraseIn($file->fileName) ?? $this->titleTarget($e, $file);
+    }
+
+    /**
+     * The one target that a file's own title names exactly, or alike as two spellings of one name
+     * are, or null. A title that says nothing, as "Episode 5" does, names none. A name several
+     * episodes have names the one of the file's own season where only one there has it, and else
+     * none. A number that ends the title is the part it names where the provider names the part so,
+     * as "Bad Bird Uncaged 1" names "Bad Bird Uncaged (1)".
+     */
+    private function titleTarget(int $e, FileEpisode $file): ?int
+    {
+        if (array_key_exists($e, $this->titled)) {
+            return $this->titled[$e];
+        }
+        $title = $this->titles[$e];
+        if ($title->generic || $file->fileName === '') {
+            return $this->titled[$e] = null;
+        }
+        $this->byKey ??= $this->groupByKey($this->names);
+        // A name of a form several share, as "Engineering Disasters 2", names an episode only letter for letter.
+        $exact = $this->byKey[$title->key] ?? [];
+        if ($exact === [] && $title->part === null && preg_match('/^(.+\D)(\d)$/', $title->key, $part) === 1) {
+            $exact = $this->byKey[$part[1] . '#' . $part[2]] ?? [];
+        }
+        if (count($exact) > 1) {
+            $exact = array_values(array_filter($exact, fn(int $t): bool => $this->targets[$t]->seasonNumber === $file->seasonNumber));
+            $t = count($exact) === 1 ? $exact[0] : null;
+        } elseif ($exact !== []) {
+            $t = $exact[0];
+        } elseif ($title->tells()) {
+            $t = $this->phraseIn($file->fileName);
+            $t = $t !== null && $this->names[$t]->tells() && $title->similarity($this->names[$t]) >= self::TITLE_ALIKE && !$this->sequelOf($title, $this->names[$t]) ? $t : null;
+        } else {
+            $t = null;
+        }
+
+        return $this->titled[$e] = $t !== null && $this->reachable($file, $t) ? $t : null;
+    }
+
+    /**
+     * Whether a title may name the target from where the file stands. Any special may be named, and
+     * any episode of the file's own season. An episode of another numbered season may be named only
+     * where the order lists no episode at the file's own number, as for the files of a season the
+     * provider has none of, because the name of an episode a provider gives each season, as
+     * "Reunion", names another season's by chance where the file's own number holds one already.
+     */
+    private function reachable(FileEpisode $file, int $t): bool
+    {
+        $season = $this->targets[$t]->seasonNumber;
+
+        return $this->absolute || $season < 1 || ($file->seasonNumber ?? 0) < 1 || $season === $file->seasonNumber || $this->atNumberOf($file) === null;
+    }
+
+    /**
+     * The one target that a file's own title names a part of, as "Invited to an Assassination Part 1"
+     * names one half of the special "Invited to an Assassination", where no episode of the provider
+     * is named as that part.
+     */
+    private function halfTarget(int $e): ?int
+    {
+        $title = $this->titles[$e];
+        if ($title->part === null || !$title->tells() || $title->baseKey === '') {
+            return null;
+        }
+        $this->byKey ??= $this->groupByKey($this->names);
+        $whole = $this->byKey[$title->baseKey] ?? [];
+
+        return count($whole) === 1 && !isset($this->byKey[$title->key]) && $this->reachable($this->files[$e], $whole[0]) ? $whole[0] : null;
+    }
+
+    /**
+     * Marks the entry as sure of the target its own title names, where the title is the target's name
+     * letter for letter and either has enough words to be sure alone or passes its Sonarr episode to
+     * another file whose title names that one.
+     */
+    private function nameByTitle(int $e, int $t): void
+    {
+        if (($this->chosen[$e] ?? []) === [$t] && $this->titles[$e]->key === $this->names[$t]->key
+            && ($this->titleWords($e) >= self::TELLING_WORDS || isset($this->traded[$e]))) {
+            $this->named[$e] = true;
+        }
+    }
+
+    /**
+     * Whether a title is the target's name with a Roman numeral after it while another file's title
+     * names the target whole, as Atomic Puppet's "AP vs. Disastro II" is beside the file "AP vs.
+     * Disastro", so the title names the second of that name. Without such a file the numeral may
+     * number a half, as "Peter Pan Returns I" and "II" are the halves of one special.
+     */
+    private function sequelOf(EpisodeName $title, EpisodeName $name): bool
+    {
+        $this->titleKeys ??= $this->groupByKey($this->titles);
+        $words = $title->words;
+
+        return isset($this->titleKeys[$name->key]) && count($words) === count($name->words) + 1
+            && array_slice($words, 0, -1) === $name->words && preg_match('/^(?:ii|iii|iv|vi|vii|viii|ix)$/', $words[count($words) - 1]) === 1;
+    }
+
+    /** The words of the file's own title as written. */
+    private function titleWords(int $e): int
+    {
+        return (int) preg_match_all('/[\p{L}\p{N}][^\s]*/u', self::titleText($this->files[$e]->fileName));
+    }
+
+    /**
+     * A file that no pass gave an episode, by the episode its own title names wherever it stands: in
+     * another season, among the specials, or in a season the provider numbers by year. Another entry
+     * may hold that episode already, as Sonarr's entry of it with no file does, or the file of the
+     * same episode in another season, and the two files of a double episode hold it together, so the
+     * file shares it. Up to {@see SHARED_MOST} files in a row may name one episode, or its parts.
+     *
+     * A file whose own title names another episode, and holds this one by Sonarr's name, a server,
+     * or a date, all of which follow its number, gives the episode up to the file that names it, and
+     * an episode a person gave an entry is never shared. A file that gives its episode up may hold a
+     * title that names another, so the pass runs again while it frees files, as Modern Marvels'
+     * "Empire State Building" frees its Sonarr episode "Grand Coulee Dam" to the file titled so and
+     * then takes the episode its own title names. Each pass frees only files it did not free before,
+     * so the passes end.
+     */
+    private function byTitleElsewhere(): void
+    {
+        do {
+            $freed = count($this->released);
+            $this->titleElsewherePass();
+        } while (count($this->released) > $freed);
+    }
+
+    /** One pass of {@see byTitleElsewhere()}. */
+    private function titleElsewherePass(): void
+    {
+        $found = [];
+        foreach ($this->files as $e => $file) {
+            if (isset($this->chosen[$e]) || $file->fileName === '') {
+                continue;
+            }
+            $t = $this->titleTarget($e, $file) ?? $this->halfTarget($e);
+            if ($t !== null) {
+                $found[$t][] = $e;
+            }
+        }
+        $this->takeByTitle($found);
+    }
+
+    /**
+     * A file that no pass gave an episode and whose own title names several episodes of the
+     * provider, by the one of them that stands beside the episodes its neighbors' titles took, as
+     * Jersey Shore: Family Vacation's S09E05 "Back to School" is S08E23 after S09E04's title took
+     * S08E22, while S08E01 has that name too. The pass runs again while it gives files an episode,
+     * because a file it gives one is the neighbor of the next. A title whose neighbors point to none
+     * of its episodes says nothing about which it is, so its file waits for a person.
+     */
+    private function byTitleBeside(): void
+    {
+        do {
+            $found = [];
+            foreach ($this->files as $e => $file) {
+                if (!isset($this->chosen[$e]) && $file->fileName !== '' && $this->titleTarget($e, $file) === null) {
+                    $t = $this->besideTarget($e, $file);
+                    if ($t !== null) {
+                        $found[$t][] = $e;
+                    }
+                }
+            }
+            $before = count($this->chosen);
+            $this->takeByTitle($found, false);
+        } while (count($this->chosen) > $before);
+    }
+
+    /**
+     * The one of the episodes the file's own title names that stands as far from the episode its
+     * nearest titled neighbor on either side holds as the two files stand apart, where only one does.
+     * A titled neighbor is a file of the same season whose own title is that episode's name letter
+     * for letter, in enough words to be sure alone, see {@see nameByTitle()}.
+     */
+    private function besideTarget(int $e, FileEpisode $file): ?int
+    {
+        $candidates = $this->titleCandidates($e, $file);
+        if (count($candidates) < 2) {
+            return null;
+        }
+        $pointed = [];
+        foreach ([-1, 1] as $side) {
+            $neighbor = $this->titledNeighbor($e, $file, $side);
+            if ($neighbor === null) {
+                continue;
+            }
+            [$step, $place] = $neighbor;
+            foreach ($candidates as $t) {
+                if (($this->places[$t] ?? null) === $place - $step) {
+                    $pointed[$t] = true;
+                }
+            }
+        }
+
+        return count($pointed) === 1 ? array_key_first($pointed) : null;
+    }
+
+    /**
+     * The nearest file on one side of the entry in its own season, by its number, that holds an
+     * episode, as how many numbers it stands from the entry, negative before it, and that episode's
+     * place among the numbered seasons, where the file's own title is surely that one episode. Up to
+     * {@see BESIDE_SKIPPED} files with no episode between them are passed over, as Jersey Shore's
+     * S09E02 "TBD" is.
+     *
+     * @param -1|1 $side
+     * @return array{int, int}|null
+     */
+    private function titledNeighbor(int $e, FileEpisode $file, int $side): ?array
+    {
+        $this->fileOrder ??= $this->fileOrder();
+        [$season, $at] = $this->fileOrder;
+        $row = $season[$file->seasonNumber ?? 0] ?? [];
+        $index = $at[$e] ?? null;
+        for ($step = 1; $index !== null && $step <= self::BESIDE_SKIPPED + 1; $step++) {
+            $this->comparisons++;
+            $n = $row[$index + $step * $side] ?? null;
+            if ($n === null) {
+                return null;
+            }
+            $held = $this->chosen[$n] ?? [];
+            if ($held === []) {
+                continue;
+            }
+
+            return count($held) === 1 && isset($this->named[$n]) && !isset($this->unsure[$n]) && $this->titleTarget($n, $this->files[$n]) === $held[0] && isset($this->places[$held[0]])
+                ? [$this->files[$n]->number - $file->number, $this->places[$held[0]]]
+                : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * The entries with a file of each season in the order of their numbers, and each entry's
+     * position there.
+     *
+     * @return array{array<int, list<int>>, array<int, int>}
+     */
+    private function fileOrder(): array
+    {
+        $season = [];
+        foreach ($this->files as $e => $file) {
+            if ($file->fileName !== '' && $file->seasonNumber !== null) {
+                $season[$file->seasonNumber][] = $e;
+            }
+        }
+        $at = [];
+        foreach ($season as $number => $es) {
+            usort($es, fn(int $a, int $b): int => $this->files[$a]->number <=> $this->files[$b]->number);
+            $season[$number] = $es;
+            foreach ($es as $position => $e) {
+                $at[$e] = $position;
+            }
+        }
+
+        return [$season, $at];
+    }
+
+    /**
+     * The episodes the file's own title is the name of, letter for letter, which the file may name
+     * from where it stands: those of its own season where any there has the name, and else all.
+     *
+     * @return list<int>
+     */
+    private function titleCandidates(int $e, FileEpisode $file): array
+    {
+        $title = $this->titles[$e];
+        if ($title->generic) {
+            return [];
+        }
+        $this->byKey ??= $this->groupByKey($this->names);
+        $exact = $this->byKey[$title->key] ?? [];
+        $own = array_values(array_filter($exact, fn(int $t): bool => $this->targets[$t]->seasonNumber === $file->seasonNumber));
+
+        return array_values(array_filter($own !== [] ? $own : $exact, fn(int $t): bool => $this->reachable($file, $t)));
+    }
+
+    /**
+     * Gives each file the episode its own title names, by target, sharing it with the files that hold
+     * it, after taking it back from a holder whose own title names another. Where the title alone does
+     * not decide the episode, as in {@see byTitleBeside()}, no holder gives it up, and an episode such
+     * a holder keeps is not given.
+     *
+     * @param array<int, list<int>> $found
+     */
+    private function takeByTitle(array $found, bool $takesFromOthers = true): void
+    {
+        foreach ($found as $t => $es) {
+            $halves = array_any($es, fn(int $e): bool => $this->titles[$e]->part !== null);
+            // Copies of one episode may stand anywhere, and the parts of one stand in a row.
+            if ((count($es) > 1 && (count($es) > self::SHARED_MOST || ($halves && !$this->consecutiveFiles($es))))
+                || array_any($this->holders[$t] ?? [], fn(int $held): bool => isset($this->answers[$this->files[$held]->entryId]))) {
+                continue;
+            }
+            if (!$takesFromOthers && array_any($this->holders[$t] ?? [], fn(int $held): bool => $this->namesAnother($held, $t))) {
+                continue;
+            }
+            foreach ($this->holders[$t] ?? [] as $held) {
+                if (!isset($this->released[$held]) && $this->namesAnother($held, $t)) {
+                    $this->release($held);
+                    $this->released[$held] = true;
+                }
+            }
+            foreach ($es as $e) {
+                $this->choose($e, [$t], EpisodeProof::Name->value, !$halves || $this->oneItem($es) || $this->runsAsLongAs($t, $es), true);
+                $this->nameByTitle($e, $t);
+            }
+        }
+    }
+
+    /**
+     * Whether the entry's file has a title of its own that names neither the target nor a part of it,
+     * nor anything like its name, and whose file name does not hold the target's name either.
+     */
+    private function namesAnother(int $e, int $t): bool
+    {
+        $file = $this->files[$e];
+        $title = $this->titles[$e];
+
+        return $file->fileName !== '' && $title->tells() && $this->names[$t]->tells() && $this->titleTarget($e, $file) !== $t && $this->halfTarget($e) !== $t
+            && $this->phraseIn($file->fileName) !== $t && $title->similarity($this->names[$t]) < self::TITLE_ALIKE;
+    }
+
+    /**
+     * Whether the entry's own title speaks against the target: the title names another episode, or
+     * the entry gave its episode up to a file whose title names it and its own title names none.
+     * A title that names nothing on the provider says nothing against an episode, because a file
+     * may be titled in another translation than the provider's names, as "Dark's Revival" is of
+     * "Dark Reborn".
+     */
+    private function titleRefutes(int $e, int $t): bool
+    {
+        $named = $this->titleTarget($e, $this->files[$e]) ?? $this->halfTarget($e);
+
+        return $named !== null ? $named !== $t : isset($this->released[$e]);
+    }
+
+    /** Takes the entry's candidate back, so its episodes are free for another entry. */
+    private function release(int $e): void
+    {
+        foreach ($this->chosen[$e] ?? [] as $t) {
+            $this->holders[$t] = array_values(array_diff($this->holders[$t] ?? [], [$e]));
+            if ($this->holders[$t] === []) {
+                unset($this->holders[$t]);
+            }
+        }
+        unset($this->chosen[$e], $this->bits[$e], $this->named[$e], $this->unsure[$e]);
     }
 
     /** The one target whose name the words of a file name after its number hold, the longest when one holds another. */
@@ -476,6 +871,14 @@ final class EpisodeMatchRun
      * file's name are as much like the name of Sonarr's episode as two spellings of one name are,
      * because the name then names Sonarr's episode in other words.
      *
+     * A media server that shows Sonarr's episode read the file's number as Sonarr did, so it says
+     * nothing of the file's content that Sonarr has not said. Where the file's own title names another
+     * episode whole, exactly or as alike as two spellings of one name, as "The Quicksand Girlfriend"
+     * on a file Sonarr and Plex both take for "Like Father, Like Gun" does, the title decides, and the
+     * server's ids of Sonarr's episode are set aside with Sonarr's name and date, because they came
+     * from the number too. A title that only holds another episode's name, as "Pilot Program" holds
+     * "Pilot", is not enough against them.
+     *
      * @param list<FileEpisode> $files
      * @param list<string> $seriesNames
      * @return array{0: list<FileEpisode>, 1: array<int, true>}
@@ -495,32 +898,74 @@ final class EpisodeMatchRun
         $managerNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $files), $seriesNames);
         /** @var array<int, int> $differing Entry index to the target its file's name names, where Sonarr names another. */
         $differing = [];
+        /** @var array<int, int> $sonarrs Entry index to Sonarr's target, where the file's name names another. */
+        $sonarrs = [];
+        /** @var array<int, true> $numbered The entries whose server shows Sonarr's target too. */
+        $numbered = [];
         /** @var array<int, true> $agreed The targets a file's own name and Sonarr both name. */
         $agreed = [];
+        /** @var array<int, array{0: int|null, 1: int|null}> $own Entry index to the targets its file's name holds and its title names. */
+        $own = [];
+        /** @var array<int, list<int>> $claimed Target to the entries whose file's name holds it or whose title names it. */
+        $claimed = [];
         foreach ($files as $e => $file) {
-            if ($file->name === '' || $file->fileName === '') {
-                continue;
+            if ($file->name !== '' && $file->fileName !== '') {
+                $own[$e] = [$this->phraseIn($file->fileName), $this->titleTarget($e, $file)];
+                foreach (array_unique(array_filter($own[$e], is_int(...))) as $t) {
+                    $claimed[$t][] = $e;
+                }
             }
-            $named = $this->phraseIn($file->fileName);
-            if ($named === null) {
+        }
+        foreach ($own as $e => [$named, $titled]) {
+            $file = $files[$e];
+            if ($named === null && $titled === null) {
                 continue;
             }
             $manager = $managerNames[$e]->generic ? [] : $byName[$managerNames[$e]->key] ?? [];
+            // A name several episodes have is Sonarr's one of its date, or of the file's season.
+            if (count($manager) > 1) {
+                $day = self::day($file->date);
+                $dated = array_values(array_filter($manager, fn(int $t): bool => $day !== null && $this->days[$t] === $day));
+                $manager = count($dated) === 1 ? $dated : array_values(array_filter($manager, fn(int $t): bool => $this->targets[$t]->seasonNumber === $file->seasonNumber));
+            }
             if ($manager === []) {
                 $day = self::day($file->date);
                 $manager = $day === null ? [] : $this->onDay[$day] ?? [];
                 $this->comparisons += count($manager);
             }
-            if ($manager === [$named]) {
-                $agreed[$named] = true;
+            $served = array_values(array_unique(array_filter(array_map(static fn(string $id): ?int => $byId[$id] ?? null, $file->serverIds), is_int(...))));
+            // A file titled as Sonarr names its episode, where Sonarr's episode is the provider's at
+            // the file's own number and no other file's name names it, holds that episode, and a title
+            // only alike to an episode elsewhere is the provider naming another episode in like words,
+            // as TMDB's special "Totsuki Elite Ten" is beside Food Wars' "The New Totsuki Elite Ten",
+            // which TMDB names '"The Totsuki Ten" Reborn'. Where Sonarr dates the file as the provider
+            // dates another episode, its date is the one that is off, as it is a day off on Mojo
+            // Swoptops, and where another file's name names the episode at this file's number, the
+            // provider holds the two in the other order, as TMDB holds two of Scare Tactics.
+            $asSonarr = $manager !== [] && $manager === [$this->atNumberOf($file)] && ($claimed[$manager[0]] ?? [$e]) === [$e]
+                && !$managerNames[$e]->generic && self::ownName($file->fileName)->similarity($managerNames[$e]) >= self::TITLE_ALIKE;
+            if ($manager !== [] && ($asSonarr || $manager === [$named] || $manager === [$titled])) {
+                $agreed[$manager[0]] = true;
                 continue;
             }
-            $served = array_values(array_unique(array_filter(array_map(static fn(string $id): ?int => $byId[$id] ?? null, $file->serverIds), is_int(...))));
-            if (count($manager) !== 1 || ($served !== [] && $served !== [$named])) {
+            // The servers that show Sonarr's episode are set aside, and the rest must show none or the named one.
+            $beyond = count($manager) === 1 ? array_values(array_diff($served, $manager)) : $served;
+            $follows = $beyond !== $served;
+            if ($follows && ($named === null || $beyond !== [$named])) {
+                $named = $titled;
+            }
+            if ($named === null) {
+                continue;
+            }
+            if (count($manager) !== 1 || ($beyond !== [] && $beyond !== [$named])) {
                 continue;
             }
             if (self::ownName($file->fileName)->similarity($this->names[$manager[0]]) < self::SIMILAR_LEAST) {
                 $differing[$e] = $named;
+                $sonarrs[$e] = $manager[0];
+                if ($follows) {
+                    $numbered[$e] = true;
+                }
             }
         }
         $overruled = [];
@@ -528,18 +973,57 @@ final class EpisodeMatchRun
             if (!isset($agreed[$named])) {
                 $overruled[$e] = true;
                 $files[$e] = $files[$e]->withoutManager();
+                if (isset($numbered[$e])) {
+                    $files[$e] = self::withoutIdsOf($files[$e], $this->targets[$sonarrs[$e]]->providerId);
+                }
+            }
+        }
+        if ($overruled !== []) {
+            $titledBy = [];
+            foreach ($files as $e => $file) {
+                $t = $file->fileName === '' ? null : $this->titleTarget($e, $file);
+                if ($t !== null) {
+                    $titledBy[$t][] = $e;
+                }
+            }
+            foreach (array_keys($overruled) as $e) {
+                if (array_diff($titledBy[$sonarrs[$e]] ?? [], [$e]) !== []) {
+                    $this->traded[$e] = true;
+                }
             }
         }
 
         return [array_values($files), $overruled];
     }
 
+    /** The file without the ids a server and another provider gave it of one episode. */
+    private static function withoutIdsOf(FileEpisode $file, string $providerId): FileEpisode
+    {
+        return $file->withIds(
+            array_values(array_filter($file->serverIds, static fn(string $id): bool => $id !== $providerId)),
+            $file->convertedId === $providerId ? '' : $file->convertedId,
+        );
+    }
+
     /** The name a file's own name gives its episode: the words after its number, without the release and the extension. */
     private static function ownName(string $fileName): EpisodeName
     {
-        $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
+        return EpisodeName::read(self::titleText($fileName));
+    }
 
-        return EpisodeName::read(preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail);
+    /**
+     * The words a file name gives after its number, without the release's tags, its group, and the
+     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. An
+     * absolute number or a year that stands before the title on its own, as `S18E44 - 987 - A Dream
+     * Encounter!` and `S01E004 - 1982 - The Chopper` have, is no part of it.
+     */
+    public static function titleText(string $fileName): string
+    {
+        $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
+        $tail = preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail;
+        $tail = preg_replace('/\s-[\p{L}\p{N}]+$/u', '', rtrim($tail)) ?? $tail;
+
+        return trim(preg_replace('/^[\s._-]*(?:\d{1,4}\s+-\s+(?:[\s._-]*-\s+)?)?/', '', $tail) ?? $tail);
     }
 
     /** The text of a file name after its number, without the tags and the group of a release. */
@@ -767,6 +1251,9 @@ final class EpisodeMatchRun
                 continue;
             }
             $day = $this->fileDays[$e];
+            if (!$supported && $this->titleRefutes($e, $t)) {
+                continue;
+            }
             if (!$supported || $this->ownNumber($e) === $t || ($day !== null && $this->days[$t] === $day) || (!$this->namesDiffer && $this->alike($e, $t)) || $this->stands($e, $t)) {
                 $this->choose($e, [$t], EpisodeProof::ServerId->value);
             }
@@ -920,7 +1407,7 @@ final class EpisodeMatchRun
                 continue;
             }
             $t = $this->atPlace[$place] ?? null;
-            if ($t !== null && !isset($this->holders[$t])) {
+            if ($t !== null && !isset($this->holders[$t]) && !$this->titleRefutes($e, $t)) {
                 $this->choose($e, [$t], EpisodeProof::Place->value);
             }
         }
@@ -1084,7 +1571,7 @@ final class EpisodeMatchRun
         }
         foreach ($this->files as $e => $file) {
             $t = isset($this->chosen[$e]) ? null : $this->ownNumber($e);
-            if ($t === null || isset($this->holders[$t])) {
+            if ($t === null || isset($this->holders[$t]) || $this->titleRefutes($e, $t)) {
                 continue;
             }
             $this->choose($e, [$t], 0);
@@ -1422,7 +1909,12 @@ final class EpisodeMatchRun
 
     private function ownNumber(int $e): ?int
     {
-        $file = $this->files[$e];
+        return $this->atNumberOf($this->files[$e]);
+    }
+
+    /** The target the file's own number names in this order, or null where the order lists none there. */
+    private function atNumberOf(FileEpisode $file): ?int
+    {
         $number = $this->absolute ? $file->absoluteNumber : ($file->seasonNumber === null ? null : $file->seasonNumber . ':' . $file->number);
 
         return $number === null ? null : $this->byNumber[$number] ?? null;

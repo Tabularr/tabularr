@@ -132,8 +132,8 @@ final class MediaArtworkControllerTest extends TestCase
                     new ServarrArtworkSource(new ServarrCoverClient($this->httpClient)),
                 )),
                 new MediaServerArtworkSources([
-                    'plex' => new PlexArtworkSource(new PlexArtworkClient($this->httpClient)),
-                    ...array_fill_keys(['jellyfin', 'emby'], new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($this->httpClient))),
+                    'plex' => new PlexArtworkSource(new PlexArtworkClient($this->httpClient, new \Tests\Support\Logging\SpyLogger())),
+                    ...array_fill_keys(['jellyfin', 'emby'], new JellyfinFamilyArtworkSource(new JellyfinFamilyArtworkClient($this->httpClient, new \Tests\Support\Logging\SpyLogger()))),
                 ]),
                 new MetadataProviderArtworkRegistry([]),
                 new ArtworkSourceRepository($mainDatabase, $factory, $logger),

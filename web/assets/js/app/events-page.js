@@ -1,5 +1,8 @@
 /**
  * The Events settings page: its live Mercure refresh and its expandable detail rows.
+ *
+ * `#events-table` carries `data-live-morph`, so a refresh patches only the rows that changed,
+ * and the focus, the scroll, and the open details stay as the person left them.
  */
 
 import {registerPageInit} from "app/page-init";
@@ -41,40 +44,70 @@ function isPageOne() {
     return pager.dataset.page === "1";
 }
 
+/**
+ * Shows or hides one event's detail row and keeps both of its toggles in step.
+ *
+ * @param {HTMLElement} root the table
+ * @param {string} id the detail row's id
+ * @param {boolean} open
+ */
+function setDetailOpen(root, id, open) {
+    const detail = document.getElementById(id);
+    if (!(detail instanceof HTMLElement)) {
+        return;
+    }
+    detail.hidden = !open;
+    root.querySelectorAll("[data-event-toggle]").forEach((control) => {
+        if (control.getAttribute("aria-controls") !== id) {
+            return;
+        }
+        control.setAttribute("aria-expanded", open ? "true" : "false");
+        if (control instanceof HTMLElement && control.dataset.eventToggle === "chevron") {
+            control.setAttribute("aria-label", open ? "Hide event details" : "Show event details");
+        }
+    });
+}
+
+/**
+ * Answers every detail toggle in the table with one listener, and keeps the open details open
+ * across a refresh.
+ *
+ * The table is patched in place by `data-live-morph`, which draws each row as the server
+ * renders it, closed. The details the person opened are held here by id and opened again after
+ * each swap, so a live refresh leaves them as they were. A detail whose event left the page
+ * leaves the set.
+ *
+ * @param {HTMLElement} root the table
+ */
 function bindDetailToggles(root) {
-    root.querySelectorAll("[data-event-toggle]").forEach((button) => {
-        if (!(button instanceof HTMLButtonElement)) {
+    /** @type {Set<string>} */
+    const open = new Set();
+    root.addEventListener("click", (event) => {
+        const button = event.target instanceof Element ? event.target.closest("[data-event-toggle]") : null;
+        const id = button?.getAttribute("aria-controls") || "";
+        if (id === "") {
             return;
         }
-        if (button.dataset.eventToggleBound === "1") {
+        const detail = document.getElementById(id);
+        if (!(detail instanceof HTMLElement)) {
             return;
         }
-        button.dataset.eventToggleBound = "1";
-        button.addEventListener("click", () => {
-            const id = button.getAttribute("aria-controls");
-            if (!id) {
-                return;
+        const opening = detail.hidden;
+        if (opening) {
+            open.add(id);
+        } else {
+            open.delete(id);
+        }
+        setDetailOpen(root, id, opening);
+    });
+    root.addEventListener("htmx:afterSwap", () => {
+        for (const id of Array.from(open)) {
+            if (document.getElementById(id) === null) {
+                open.delete(id);
+                continue;
             }
-            const detail = document.getElementById(id);
-            if (!(detail instanceof HTMLElement)) {
-                return;
-            }
-            const open = detail.hasAttribute("hidden");
-            if (open) {
-                detail.removeAttribute("hidden");
-            } else {
-                detail.setAttribute("hidden", "");
-            }
-            root.querySelectorAll("[data-event-toggle]").forEach((control) => {
-                if (control.getAttribute("aria-controls") !== id) {
-                    return;
-                }
-                control.setAttribute("aria-expanded", open ? "true" : "false");
-                if (control instanceof HTMLElement && control.dataset.eventToggle === "chevron") {
-                    control.setAttribute("aria-label", open ? "Hide event details" : "Show event details");
-                }
-            });
-        });
+            setDetailOpen(root, id, true);
+        }
     });
 }
 
@@ -111,7 +144,6 @@ function initEventsPage() {
         return;
     }
     bindDetailToggles(table);
-    table.addEventListener("htmx:afterSwap", () => bindDetailToggles(table));
 
     window.addEventListener("events-flushed-event", onEventsFlushed);
 }

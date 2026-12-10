@@ -62,7 +62,7 @@ A value that is one of a fixed set, such as a *Status*, is listed by the name it
 
 A video, audio, or subtitle *Format* has two names when Tabularr shows a common one, such as *MP3* for *MPEG Audio* or *SRT* for *UTF-8*. A style matches a track by either name, whichever {setting:ui.mediainfo_friendly_labels} shows, so a style on *MPEG Audio* marks the tracks that read *MP3*, and a filter with the same rule finds the same files.
 
-A size, a bitrate, a duration, or a date takes the same units as a filter value, so `40GB`, `2Mbps`, `1h30m`, and `7 days ago` all work, and a relative date is counted from each page load. A date with no time means [the whole day, month, or year](filters.md#dates), as in a filter. A style on *File Path*, *Folder Path*, or *Root Folder* reads the path as the server stores it, as a filter does, so it marks the same files even when {setting:ui.path_display} shows paths as your computer names them. A style can't be saved without a value, or with a value one of its columns can't read, such as `garbage` for a size, and the message names the style. If an earlier version saved such a style, it marks nothing in that column.
+A size, a bitrate, a duration, or a date takes the same units as a filter value, so `40GB`, `2Mbps`, `1h30m`, and `7 days ago` all work, a year field takes `5 years ago` as [a filter does](filters.md#dates), and a relative date is counted from each page load. A date with no time means [the whole day, month, or year](filters.md#dates), as in a filter. A style on *File Path*, *Folder Path*, or *Root Folder* reads the path as the server stores it, as a filter does, so it marks the same files even when {setting:ui.path_display} shows paths as your computer names them. A style can't be saved without a value, or with a value one of its columns can't read, such as `garbage` for a size, and the message names the style. If an earlier version saved such a style, it marks nothing in that column.
 
 ### Choose columns
 
@@ -86,7 +86,7 @@ The controls under *Style* each change one part, and the sample in the row shows
 
 | Control | Changes |
 |---|---|
-| *Choose icon* | The icon drawn before the value. Search the icon collections, or type an icon's name |
+| *Choose icon* | The icon drawn before the value. Search for what the icon shows, such as *block* or *film*, or type an icon's name. The icons whose names hold the word come first, then the icons it describes, then the icons a word with the same meaning finds |
 | The icon's color | The color of that icon. The button is disabled until you choose an icon, because the color has nothing to color without one |
 | The pill's colors | A *Fill* behind the value, *Soft* or *Solid*, and a *Border* around it, each chosen separately |
 | The text color | The color of the value itself |

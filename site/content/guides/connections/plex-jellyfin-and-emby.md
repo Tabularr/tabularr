@@ -206,7 +206,7 @@ The same mappings carry every scan request, so a server told about a change hear
 
 ## When the server has not caught up yet
 
-A server scans after Tabularr does, so right after a change its view of the title is still the old one. {task:aaae34bd} reads each changed title again, up to six times over about two hours, until the server lists its new files. A file still missing after that, or on a server that neither watches its folders nor gets *Scan Requests*, waits for the server's own next scan of that library. The next *Library Scan* after it reads the title. Two such scans that still do not list the file count as the server's answer, and a *Scan & Update* reads it after that.
+A server scans after Tabularr does, so right after a change its view of the title is still the old one. {task:aaae34bd} reads each changed title again 1, 5, and 15 minutes after the scan, until the server lists its new files. After that, {task:8f33f57a} finds a file in the server's list of recent changes once the server holds it. A file still missing after that, or on a server that neither watches its folders nor gets *Scan Requests*, waits for the server's own next scan of that library. The next *Library Scan* after it reads the title. Two such scans that still do not list the file count as the server's answer, and a *Scan & Update* reads it after that.
 
 ## Read a server again
 

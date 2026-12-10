@@ -24,13 +24,13 @@ help:
 
 ## Opened from New Subtitles
 
-*Review* on {page:NewSubtitles} opens the dialog on the subtitle with a strip at the bottom, in place of the *Close* button. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes one of the subtitle's alerts is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
+*Review* on {page:NewSubtitles} opens the dialog with a strip at the bottom, in place of the *Close* button. The subtitles *Review* named are selected, and no other subtitle of their videos, so a step acts on all of them, and the preview opens on the first of them. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes an alert of a selected subtitle is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
 
 ## Choose subtitles
 
 The list groups the subtitles under each video, with their *Name*, *Language*, *Flags*, *Format*, *Cues*, and *Status*. *Flags* shows whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in that order, as {page:NewSubtitles} does. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray. *Columns* picks what the list shows.
 
-Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. In a narrow window it becomes a strip that opens over the list.
+Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. *Follow video* keeps the cue that is playing in view, and scrolling the cue list yourself turns it off, so the list stays where you put it. Turning it on again jumps back to the cue that is playing. In a narrow window the panel becomes a strip that opens over the list.
 
 Dropping subtitle files on the dialog, or choosing *browse*, matches them to the video and runs {task:8dd9d4f9}.
 
@@ -104,6 +104,22 @@ With one subtitle file checked, *Basic Sync* compares its timing with another su
 4. Apply. The same offset and speed apply to every subtitle checked on the left, files and tracks alike.
 
 A cue that the change would move to before the video starts is removed, and its row says so. A track inside a video that would lose every cue is left as it is, and the list on the left says so. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, and both keep the original as the other actions do.
+
+### Sync to Speech
+
+*Sync to Speech* lines a text subtitle up with the speech of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video once in the background, and the step says so until the check ends.
+
+The step shows:
+
+- what the check found, such as "Runs 3 s late against the speech", or why it did not sync
+- a strip with three lanes over the length of the video: when people speak, the lines now, and the lines after the sync
+- the parts, when a cut or an ad break moved part of the lines, each with a *Check* button that plays the video from 5 seconds before the part's first line
+- the lines it takes out because the video lacks their scene, by their numbers
+- every line with its time now and after the sync, and the lines at a join between two parts marked
+
+*The Video Shows* plays the subtitle as it is *Now* or *After the Sync*, and *Audio Track* chooses which track to listen to. Nothing is written until you click *Sync*. A file is synced by {task:e4fe9391} and an SRT track inside a video by {task:b3fc5052}, with the method *Against the Speech*.
+
+When the check is not sure, the step says why, such as that the subtitle has too few spoken lines or that the video has no audio track in the film's original language. It then offers *Basic Sync*, *Ask Bazarr to Sync* for a subtitle from Bazarr, and a button that checks again with another audio track of the video, named for its language, such as "Use the Spanish Audio Track".
 
 ## Pitfalls and quirks
 

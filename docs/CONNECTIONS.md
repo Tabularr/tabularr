@@ -85,6 +85,7 @@ in it, so static code, views, and SQL helpers may read it.
 | `detailsSource` | No | Where a media manager's own details come from, as the key a title's stored metadata sources name it by. The detail band's Metadata line names it beside the manager, as [METADATA_SOURCES.md](METADATA_SOURCES.md#the-sources-a-titles-details-came-from) describes. Defaults to `null`. Sonarr declares `thetvdb`, Radarr `themoviedb`, and Lidarr `musicbrainz`. |
 | `followsKinds` | No | The `MediaKind` cases of the media managers a subtitle manager follows, one connection of each, which the dialog offers a choice for and config.json keeps in the connection's `follows`. Defaults to `[]`. Bazarr declares `Series` and `Movie`. [SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#the-sonarr-and-the-radarr-a-connection-follows) has the rules. |
 | `tagNoun` | No | The singular word the connection's app uses for a tag. Defaults to `tag`. |
+| `rematchControl` | No | The name of a media server's own control that matches a series or a movie to its record again, which the Episode Matching area of Metadata Matches names where no episode order fixes a file. Defaults to `Identify`, as Jellyfin and Emby name it. Plex declares `Fix Match`. |
 | `scanUnit` | No | The plural noun the scan counts this type's phase in. Defaults to `titles`. |
 | `scanWeights` | No | A `ConnectionScanWeights` with the phase's share of the progress bar per scan shape and its measured costs, which size the bar of a scan that walks the files in time. Each weight defaults to `SettingsRegistry::SCAN_PHASE_DEFAULT_WEIGHT`. `heldAlbumMicroseconds` is a media manager's or media server's cost per held album, `owedReadMicroseconds` a media manager's cost per title its owed read pass reads in wave 2, which defaults to `SettingsRegistry::SCAN_OWED_READ_DEFAULT_COST_MICROSECONDS`, `titleMicroseconds` a metadata provider's cost per title it owes and fetches that is not a series, which defaults to `SettingsRegistry::SCAN_PROVIDER_TITLE_DEFAULT_COST_MICROSECONDS`, `seriesTitleMicroseconds` its cost per series, which defaults to `SettingsRegistry::SCAN_PROVIDER_SERIES_TITLE_DEFAULT_COST_MICROSECONDS`, and `forcedTitleMicroseconds` a media manager's cost per title of its kind in Scan & Update's forced pass, which defaults to `SettingsRegistry::SCAN_FORCED_TITLE_DEFAULT_COST_MICROSECONDS`. `recheckRequestsPerTitle` and `recheckRequestsPerSeries` are the requests a metadata provider sends for each title that is not a series and for each series when Deep Scan & Update asks it about every title, which the rate limiter's requests a second turn into time. A title the provider holds and does not owe costs `SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS`. A Lidarr connection that measured its own pace on an earlier pass prices its new albums and its owed reads at that pace rather than at these costs, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says. |
 | `tableAlias` | No | A media server's SQL alias stem in the media table. Defaults to the type. |
@@ -99,7 +100,7 @@ in it, so static code, views, and SQL helpers may read it.
 | `syncOptions` | No | A `list<MediaServerSyncOption>` of the options a media server's Get Latest from All Libraries task offers before its time limit, each the `MediaServerSyncRequest` field its adapter reads. Defaults to `[]`. Plex declares its file checks and episode details. |
 | `versionRefreshes` | No | A `list<ServiceVersionRefresh>` of the refreshes a connection owes once its service reaches a version whose data the app reads. Defaults to `[]`. Sonarr declares Sonarr 5. [HEALTH.md "Owed refreshes"](HEALTH.md#owed-refreshes) has the rules. |
 | `fixedBaseUrl` | No | The https base URL of a service on the internet, without a query or a trailing slash. It takes the place of the address, port, and path mapping: config.json keeps no address for the connection, the dialog hides those fields, and the connection is usable with its key alone. A metadata provider must declare one. Its host must be in `TlsVerificationPolicy::ALWAYS_VERIFIED_DOMAINS`, so Certificate Validation never turns its check off. Defaults to `null`. |
-| `attributionLogo` | No | The file under `web/assets/img` of the mark a metadata provider's terms require beside its images, which `ProviderCredit` draws. Defaults to `null`, which credits the provider by name. TMDB declares `tmdb-attribution.svg`. |
+| `attributionLogo` | No | The key of the logo in `web/assets/img/logos` that a metadata provider's terms require in its credit, which `ProviderCredit` draws as the square mark every other place shows. Defaults to `null`, which credits the provider by name. TMDB declares `tmdb`. |
 | `titlePages` | No | A metadata provider's page for a title on its site, per title kind, as a URL with `{id}` where the provider ID goes. The detail panel links each provider source to it. Defaults to `[]`, which links nowhere. TMDB declares its movie and tv pages, and TheTVDB its `/dereferrer/movie/{id}` and `/dereferrer/series/{id}` addresses, which redirect to the title page by ID. |
 | `editPages` | No | A metadata provider's pages for editing a title, per title kind and then per section, with `{id}` or `{slug}`. The sections are the `ProviderEditPage` values: `main`, `names`, `facts`, `episode_groups`, `ids`, `ratings`, and `seasons`, and a section a provider leaves out falls back to `main`. Metadata Matches' Fix opens `main`, the table after Confirm opens the section of each row, and Compare Providers opens `ids`. No link is drawn when a token the page names is empty. Defaults to `[]`. TMDB declares `/movie/{id}/edit` and `/tv/{id}/edit` with an `active_nav_item` per section, and TheTVDB `/movies/{slug}/edit` with `/movies/{slug}/translations` for names, and `/series/{id}/edit` with `/series/{id}/translate` for names and `/dereferrer/series/{id}#seasons-official` for seasons. |
 | `searchPages` | No | A metadata provider's search page, per title kind, as a URL with `{query}` where the title's name goes, encoded. Compare: Only on TVDB and Compare: Only on TMDB open it from Search TMDB or Search TheTVDB. Defaults to `[]`, which draws no button. TMDB declares `/search/movie` and `/search/tv`, and TheTVDB `/search` with the record type. |
@@ -117,6 +118,8 @@ keys"](PACKAGING.md#the-provider-keys) covers the stamping.
 | `scopeCosts` | No | A `ConnectionScopeCosts` with a media server's measured cost of fetching one item by ID and of walking one file, which a scoped pass weighs before fetching, and the walk cost a plain scan's bar spends on a library an earlier scan left unsettled. Defaults to the slowest measured fetch, the cheapest measured walk, and the slowest measured scan walk. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-scoped-pass-fetches-known-titles-by-id-unless-a-walk-costs-less) has the measurements. |
 | `updateTaskKey` | No | The task key of a media server's Get Latest task, minted once like any task key. Defaults to `null`. Each shipped media server declares one. |
 | `syncTaskKey` | No | The task key of a media server's Get Latest from All Libraries task, minted once like any task key. Defaults to `null`. Each shipped media server declares one. |
+| `updateTaskIcon` | No | The Font Awesome glyph of a media server's or a metadata provider's Get Latest task. Defaults to `null`, which draws `fa-photo-film` for a media server and `fa-database` for a provider. A shipped type names a glyph no other task uses, as STYLE_GUIDELINES.md "Task icons" asks, and `TaskIconRuleTest` fails on one that another task has. |
+| `syncTaskIcon` | No | The Font Awesome glyph of a media server's Get Latest from All Libraries task. Defaults to `null`, which draws `fa-photo-film`. A shipped type names a glyph no other task uses, as STYLE_GUIDELINES.md "Task icons" asks, and `TaskIconRuleTest` fails on one that another task has. |
 | `autoTagRulesOnWrite` | No | Whether the app's own tag editor applies its auto tagging rules before it answers. Defaults to `true`. Lidarr declares `false`, so the tag editor warns that its rules apply at the next artist refresh. |
 | `changes` | No | A `list<ConnectionChange>`, the connection's permissions: what Tabularr can change in the service when one is on, such as Allow Writing Watch History. The dialog draws a switch for each under a heading such as Plex Permissions, off at first. Defaults to `[]`. Plex, Jellyfin, and Emby declare Allow Writing Watch History, and Plex Allow Setting Episode Orders, Allow Changing Library Agents, and Allow Locking Metadata. A task that makes a change only one type offers declares it in `connectionChange`, and only a connection of that type serves the task. |
 | `textNeedsOwnKey` | No | Whether a metadata provider's text is handed to another program, as the Tabularr Metadata Provider hands Plex what the app shows of shows and movies, only when the connection's own key fetched it. Where such a provider wins a field without that key, the field goes only as the identical value of a source that may be handed on, and otherwise it is left out. Defaults to `false`. TheTVDB declares `true`. [METADATA_PROVIDERS.md "What it answers"](METADATA_PROVIDERS.md#what-it-answers) has the rule. |
@@ -154,10 +157,12 @@ title the server holds while listing none of its changed files, and the one a la
 for a title the server does not hold at all where a scan would have asked about it, which
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) describes.
 
-Every media server connection gets follow-up reads, which read a changed title again up to six
-times over about two hours, then after each of the library's next two scans. Neither the dialog
-nor config.json has a control for them, and a media server's Scan Requests help says what they
-do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
+Every media server connection gets follow-up reads. Finish Media Server Reads reads a changed
+title again three times, 1, 5, and 15 minutes after the scan, as
+`SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS` sets, and after that Get Recent Changes
+from Managers and Servers reads the file once the server's change feed names it, and so does each
+of the library's next two scans. Neither the dialog nor config.json has a control for them, and a
+media server's Scan Requests help says what they do. A server neither asked to scan nor watching its folders skips the timed reads, and its row
 waits on the library's next scan from the start. Unknown folder monitoring permits a timed row.
 
 Media manager connections use the same choices and default to All Changes. This app's
@@ -191,6 +196,40 @@ runs out of time says whether the service accepted the connection, which every `
 response reports as `connected`: a service that accepted it and never answered is another program
 at that port or a stuck one, and one that never accepted it is a wrong address or a stopped
 program. The read of a Bazarr's own settings after a passing test keeps the default limit.
+
+`ConnectionFailure` is the one place that says why a connection did not answer. It reads the kind
+from the response, the cURL error number before an answer and the HTTP status after one, and words
+it as a sentence that names the connection and its address. The Test button, the connection
+monitor's outage reason on the Connections settings page, and the tasks all use it, and a client
+that knows the kind carries it on its failure `Result` with `withFailureReason()`.
+`ConnectionsNotRead` collects the connections a run could not read and words the one sentence that
+leads the run's message, and `ConnectionReach` asks the connection monitor which connections it
+holds unavailable, so a run sends those no request and says since when and why. The monitor holds
+a connection unavailable after two failed checks in a row, whether it answered before or has never
+answered since it was added or its address or key changed, because a task would otherwise wait for
+the time limit of a connection that cannot answer on every run. Only a connection that answered
+before writes a Lost event, and its next answer a Restored one, because the events describe changes
+Tabularr saw, and one that never answered is held quietly from its first failed check.
+
+A task that reads a connection carries `#[ReadsConnections]`, with `through:` naming the service that
+holds the run's `ConnectionsNotRead` when the task hands the reading to it. `TasksThatReadConnectionsTest`
+fails for a marked task that does not go through `ConnectionsNotRead`, for a task that does and is
+not marked, and for a task whose constructor reaches a connection's client and is neither marked nor
+listed there, waiting with the row of work that moves it, or reading no connection with why.
+
+A failed request writes one line, which becomes one row on the Events page. The client passes
+`log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line
+with `ConnectionFailure::lineFor()`, or `requestLine()` when it knows the kind already: the
+sentence above, then the method, the address, and the transfer library's words, with the address
+and every credential redacted. TMDB and TVDB write one warning for each pass of requests instead,
+which `MetadataProviderPass` words. A client whose failure a person reads, such as plex.tv's list
+of a server's users, Plex's metadata service, Plex's clock, and a sign-in a dialog waits on, returns
+`ConnectionFailure::resultFor()`: the sentence alone as the message, so no request address reaches
+the page or the task message, and the request as its cause, which the log folds into the same row.
+The artwork and cast photo reads return no Result, so they write the line themselves with
+`ConnectionFailure::logFor()`, which leaves out a 404, an image the server does not have. The Test
+button's requests and the probes that read no answer as an answer, `interactiveGet()` and the root
+folder reads, write no line of the transfer's own either, because their caller words the outcome.
 
 ## What the app may change
 
@@ -334,6 +373,18 @@ for that connection's type. A port that resolves something first returns a handl
 adapter implements with its own value. The caller routes the handle back by its `type()`, so
 only the adapter that made it reads it. A capability a type lacks is the absence of a service
 in that port's registry, and the caller skips the title.
+
+A `ConnectionChangeFeed` gives each change the service's own time for it in
+`ConnectionChange::$stamp`, or null when the service gives none, as Jellyfin and Emby do. Get
+Recent Changes from Managers and Servers reads a media server's library at most once a run, and
+the stamp is what tells a change that read answered from one the service made after the read
+began. A change with no stamp in a library the run read already is counted as seen only when the
+read kept the change's own key for the item, which Jellyfin and Emby build from the item's etag, so
+it names the version of the item the read saw. Any other such change is not counted as seen, so
+the next run reads it again when the service lists it again, which it does for every change it
+made after this run began reading its changes. LIBRARY_SCAN_CONTRACT.md
+[A run walks a library at most once](LIBRARY_SCAN_CONTRACT.md#a-run-walks-a-library-at-most-once)
+holds the rule.
 
 `ConnectionsDefinitions::servicesImplementing()` resolves every installed module's service that
 implements a port, in module order, and `keyedByType()` keys them. A type two services serve
@@ -764,6 +815,39 @@ history when its import is recent, or costs a share of one catalog download per 
 and is found by its stored ID from then on, and the only remedy would be renaming the library. The no-match warning above is the one this case needs, because
 a pass that matches nothing points at a path mapping the user can fix.
 
+## How long Sonarr, Radarr, and Lidarr may take to answer
+
+Every request to a media manager may take `SettingsRegistry::HTTP_CONNECT_TIMEOUT_SECONDS`, 10
+seconds, to connect. How long the whole request may then take depends on the work the manager
+does before it answers, because a manager that accepts the connection and never answers holds a
+task for that long on each title it asks about.
+
+| Request | Limit | Why |
+|---|---|---|
+| A read of one title or one setting: a series, movie, artist or album, its episodes, files or tracks, the tags and their detail, the auto tagging rules, release profiles, custom formats, quality profiles, naming, languages, the command queue, and `/system/status` | `SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS`, 30 seconds | The manager reads its own database and answers. The slowest such read in the lab was 3.4 seconds, as the table below shows, so a manager that is slow but working answers well within the limit, and a manager that never answers costs a task 30 seconds for each title and not two minutes. |
+| A lookup by a TheTVDB, TMDB, or IMDb ID, `GET /series/lookup` and its siblings, from `ServarrLookupClient` and `ServarrTitleAddClient` | `SettingsRegistry::HTTP_TIMEOUT_SECONDS`, 120 seconds | The manager asks its metadata service before it answers, so the answer waits on a service on the internet as well. |
+| A rename preview, `GET /rename`, from `ServarrRenamePreviewClient` | 120 seconds | The manager works out the new name of every file of the title before it answers, which took 21.4 seconds in the lab. |
+| A command, `POST /command`, and every other `POST`, `PUT` and `DELETE` | 120 seconds | A command is queued and answered at once, but a write such as a bulk edit changes many records before it answers. `ServarrCommandWaiter` then reads the command's state, which is a read of one setting, until `SettingsRegistry::SERVARR_COMMAND_WAIT_SECONDS`. |
+| A whole catalog, from `ServarrBulkClient`, and a page of history, from `ServarrHistoryClient` | 120 seconds, or the limit the caller names | The answer covers the whole library, which took 49 to 129 seconds for the largest catalogs measured, as [How Sonarr and Radarr find a title](#how-sonarr-and-radarr-find-a-title) says. |
+
+The read limit comes from answer times measured on 2026-12-08 on the lab's Sonarr 4.0.20, the
+largest series it holds, 7th Heaven with 243 episode files. Each figure is the slowest of its
+runs. The quarter core columns held Sonarr to a quarter of one processor core through Docker, to
+stand in for a small machine, and the rescanning columns asked while Sonarr rescanned every
+series, the last of them with eight of the same request at once.
+
+| Request | Whole core, first after a restart | Quarter core, first after a restart | Quarter core, alone, while rescanning | Quarter core, eight at once, while rescanning |
+|---|---|---|---|---|
+| `GET /series/4` | 0.17 s | 1.40 s | 0.09 s | 0.19 s |
+| `GET /episode?seriesId=4` | 0.02 s | 0.10 s | 0.09 s | 0.19 s |
+| `GET /episodefile?seriesId=4` | 0.24 s | 1.10 s | 0.60 s | 3.39 s |
+| `GET /tag/detail` | 0.01 s | 0.08 s | | |
+| `GET /rename?seriesId=4` | 0.21 s | 0.99 s | 2.19 s | 21.40 s |
+
+The files of a series grow with its episodes, so a series of several thousand episodes read alone
+on a quarter of a core takes several seconds and stays well within 30. Sonarr 5, Radarr 6 and
+Radarr 7 answered the same reads in under 0.2 seconds on a whole core.
+
 ## The layers
 
 | Layer | Rows | Rule |
@@ -823,6 +907,9 @@ changes, each with the reason it stays.
    described in "The ports".
 2. Write `<Name>Module` implementing `ConnectionModule`. Its `descriptors()` returns one
    descriptor per type, and its `services()` lists the classes that implement the role's ports.
+   A media server or a metadata provider names the icons of its Get Latest tasks in
+   `updateTaskIcon` and, for a media server, `syncTaskIcon`, each a glyph no other task uses,
+   because `TaskIconRuleTest` fails when two tasks share one.
 3. Implement the ports of the role from "The ports". Every type implements `ConnectionTester`,
    which `ConnectionsDefinitionsTest` checks.
 4. Add `<Name>Module::class` to `ConnectionsDefinitions::MODULES` among its role: media managers

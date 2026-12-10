@@ -89,8 +89,11 @@
     border-block: 1px solid var(--border-muted);
 }
 
+/* A search lists its results in one column, and the picker shrinks to them rather than keep
+   the height of the two lists, so a picker opened over its field ends against the field. */
 .columns-picker-body--search {
     grid-template-columns: minmax(0, 1fr);
+    flex-basis: auto;
 }
 
 .columns-picker-body--search .columns-picker-sources {

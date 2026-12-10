@@ -119,7 +119,7 @@ final class ConnectionHealthLedgerTest extends TestCase
     {
         $expected = [
             [false, 'unknown', 1, '00', ConnectionHealthTransition::None],
-            [false, 'unknown', 2, '00', ConnectionHealthTransition::None],
+            [false, 'never_answered', 2, '00', ConnectionHealthTransition::None],
             [true, 'available', 0, '02', ConnectionHealthTransition::None],
             [false, 'available', 1, '02', ConnectionHealthTransition::None],
             [false, 'unavailable', 2, '04', ConnectionHealthTransition::Lost],
@@ -177,6 +177,35 @@ final class ConnectionHealthLedgerTest extends TestCase
             $read->getValue(),
         );
         self::assertSame([], $this->ledger->outages([])->getValue());
+    }
+
+    /**
+     * A connection that has never answered is held unavailable after as many failed checks in a
+     * row as hold one that answered before, so tasks stop asking it and waiting for its time
+     * limit. No Lost event is written, because Tabularr never had the connection, and it is held
+     * since its first failed check. Its first answer makes it available, again with no event.
+     */
+    public function testAConnectionThatNeverAnsweredIsHeldAfterTheSameFailedChecks(): void
+    {
+        $lidarr = self::connection('lidarr_main', 'lidarr', 'key-d');
+        $fingerprint = ConnectionHealthLedger::fingerprint($lidarr);
+
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '00', $lidarr->id));
+        self::assertSame([], $this->ledger->outages([$lidarr])->getValue());
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '10', $lidarr->id));
+        self::assertEquals(
+            ['lidarr_main' => new ConnectionOutage('2026-08-31 00:00:00.000', 'Radarr unreachable: HTTP 500.')],
+            $this->ledger->outages([$lidarr])->getValue(),
+        );
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '20', $lidarr->id));
+        self::assertSame('2026-08-31 00:00:00.000', $this->ledger->outages([$lidarr])->getValue()['lidarr_main']->since);
+        self::assertSame([], $this->ledger->answering([$lidarr])->getValue());
+
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, $fingerprint, '30', $lidarr->id));
+        self::assertSame([], $this->ledger->outages([$lidarr])->getValue());
+        self::assertSame(['lidarr_main'], $this->ledger->answering([$lidarr])->getValue());
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '40', $lidarr->id));
+        self::assertSame(ConnectionHealthTransition::Lost, $this->observe(false, $fingerprint, '50', $lidarr->id));
     }
 
     /** A connection the monitor has not asked, has only failed to reach, or asked under other settings is left out. */

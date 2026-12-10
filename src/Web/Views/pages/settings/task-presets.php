@@ -43,10 +43,11 @@ $taskKinds = is_array($taskKinds ?? null) ? $taskKinds : [];
     </header>
 
     <div class="settings-page-main">
-        <?php // app/settings-task-presets fires task-presets-refresh after a row action.?>
-        <div id="task-presets-list"
+        <?php // app/settings-task-presets fires task-presets-refresh after a row action, and data-live-morph
+        // patches each answer in place, so only the rows that changed are drawn again.?>
+        <div id="task-presets-list" data-live-morph
              hx-get="/settings/task-presets/list"
-             hx-trigger="task-presets-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="task-presets-refresh"
              hx-swap="innerHTML">
             <?php include __DIR__ . '/../../partials/settings/task-presets/preset-list.php'; ?>
         </div>

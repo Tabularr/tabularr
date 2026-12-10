@@ -234,7 +234,7 @@ $removalLabels = [
                     $restoreRefusalText = $restoreVerdict->isRefused() ? $restoreVerdict->message : '';
                 }
                 ?>
-                <tr data-trash-row="<?= ViewEscape::escape($rowKey) ?>"<?= $copyOnDisk ? '' : ' class="trash-row--gone"' ?><?= RowMenu::row('trashed-file', $displayName) ?><?= RowMenu::paths([['path' => $entry->filePath, 'folder' => false]]) ?>>
+                <tr id="trash-row-<?= ViewEscape::escape($rowKey) ?>" data-trash-row="<?= ViewEscape::escape($rowKey) ?>"<?= $copyOnDisk ? '' : ' class="trash-row--gone"' ?><?= RowMenu::row('trashed-file', $displayName) ?><?= RowMenu::paths([['path' => $entry->filePath, 'folder' => false]]) ?>>
                     <?php // A file that left the trash keeps a disabled box, so the column
                           // reads as one column. The reason sits on the cell, because Chrome
                           // drops the hover of a disabled control.?>

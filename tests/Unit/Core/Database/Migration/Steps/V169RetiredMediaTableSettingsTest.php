@@ -40,7 +40,7 @@ final class V169RetiredMediaTableSettingsTest extends TestCase
     public function testNoKeyIsDeclaredAnyMore(): void
     {
         foreach (V169RetiredMediaTableSettings::SETTING_KEYS as $key) {
-            self::assertArrayNotHasKey($key, SettingsRegistry::SETTING_DEFAULTS, $key);
+            self::assertArrayNotHasKey($key, SettingsRegistry::definitions(), $key);
         }
     }
 

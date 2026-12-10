@@ -357,7 +357,7 @@ final class ServarrRemoteTagGatewayHttpTest extends TestCase
         self::assertNull($result->getValue()->rules);
         self::assertSame([3 => ['7']], $result->getValue()->membership);
         self::assertCount(1, $fixture->diagnostics());
-        self::assertStringStartsWith('Could not read the auto tagging rules of Test: ', $fixture->diagnostics()[0]);
+        self::assertStringContainsString(' GET http://servarr.test/api/v3/autotagging: ', $fixture->diagnostics()[0]);
     }
 
     /** @return array<string, array{string, string}> */

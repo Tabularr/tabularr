@@ -93,9 +93,6 @@ final class DialogActionRowsTest extends TestCase
         'src/Web/Views/partials/settings/triggers/wizard-modal.php' => [
             'two solid buttons: "Next", "Save Trigger", "Done"' => 'The wizard shows Next on the first step, Save Trigger on the second and Done on the last, so they replace each other.',
         ],
-        'src/Web/Views/partials/ctx-dialog-trash.php' => [
-            '"Trash Selected" comes after "Move to Trash"' => 'Move to Trash shows when the filters hide none of the files, and Trash Selected only when they hide some, so the two never show together.',
-        ],
         'src/Web/Views/partials/set-episode-order/dialog.php' => [
             'two solid buttons: "Review", "set-episode-order.start"' => 'The dialog for several shows Review while a person chooses the orders and Set Order on the step that confirms them, so they replace each other, and the one-series dialog shows only Set Order.',
         ],

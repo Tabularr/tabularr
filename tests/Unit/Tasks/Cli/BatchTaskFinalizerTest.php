@@ -29,6 +29,7 @@ final class BatchTaskFinalizerTest extends TestCase
             self::createStub(LoggerInterface::class),
             new \App\Core\Logging\TaskLogCapture(),
             self::createStub(TaskLogRepository::class),
+            new \App\Tasks\Execution\RunWait(),
         );
 
         $result = $finalizer->finalize(42, TaskKeys::of(RemoveNonEnglishSubtitles::class));
@@ -59,7 +60,23 @@ final class BatchTaskFinalizerTest extends TestCase
             ->method('writeJobLog')
             ->with(42, "[INFO] started\n[INFO] finished");
 
-        $finalizer = new BatchTaskFinalizer(new ProcessState(), self::createStub(LoggerInterface::class), $capture, $repo);
+        $finalizer = new BatchTaskFinalizer(new ProcessState(), self::createStub(LoggerInterface::class), $capture, $repo, new \App\Tasks\Execution\RunWait());
+
+        $this->assertTrue($finalizer->finalize(42, TaskKeys::of(RemoveNonEnglishSubtitles::class))->isSuccess());
+    }
+
+    /** A run that waited and looks again adds this look's log after the earlier ones. */
+    public function testARunThatLooksAgainAddsToItsLog(): void
+    {
+        $capture = new \App\Core\Logging\TaskLogCapture();
+        $capture->appendJobLogLine('[INFO] looked again');
+        $repo = $this->createMock(TaskLogRepository::class);
+        $repo->expects($this->never())->method('writeJobLog');
+        $repo->expects($this->once())->method('appendJobLog')->with(42, '[INFO] looked again');
+        $runWait = new \App\Tasks\Execution\RunWait();
+        $runWait->beginRun(resumed: true);
+
+        $finalizer = new BatchTaskFinalizer(new ProcessState(), self::createStub(LoggerInterface::class), $capture, $repo, $runWait);
 
         $this->assertTrue($finalizer->finalize(42, TaskKeys::of(RemoveNonEnglishSubtitles::class))->isSuccess());
     }
@@ -79,6 +96,7 @@ final class BatchTaskFinalizerTest extends TestCase
             self::createStub(LoggerInterface::class),
             new \App\Core\Logging\TaskLogCapture(),
             $repo,
+            new \App\Tasks\Execution\RunWait(),
         );
 
         $this->assertTrue($finalizer->finalize(42, TaskKeys::of(RemoveNonEnglishSubtitles::class))->isSuccess());
@@ -90,7 +108,7 @@ final class BatchTaskFinalizerTest extends TestCase
         $state->setTotalItems(1);
         $state->incrementTotalSkipped();
         $state->incrementTotalDeferred();
-        $finalizer = new BatchTaskFinalizer($state, self::createStub(LoggerInterface::class), new \App\Core\Logging\TaskLogCapture(), self::createStub(TaskLogRepository::class));
+        $finalizer = new BatchTaskFinalizer($state, self::createStub(LoggerInterface::class), new \App\Core\Logging\TaskLogCapture(), self::createStub(TaskLogRepository::class), new \App\Tasks\Execution\RunWait());
         foreach ([false, true] as $repeats) {
             $summary = $finalizer->finalize(42, TaskKeys::of(RemoveNonEnglishSubtitles::class), $repeats)->getValue();
             self::assertInstanceOf(TaskRunSummary::class, $summary);

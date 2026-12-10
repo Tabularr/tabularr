@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrValidationError;
 use App\Core\Logging\LogCategory;
@@ -80,7 +81,8 @@ class ServarrTitleAddClient extends AbstractServarrClient
     public function lookup(ServarrContext $context, string $term): Result
     {
         $url = $context->getApiPrefix() . '/' . $context->getEndpoint() . '/lookup?term=' . rawurlencode($term);
-        $rows = $this->getJsonList($context, $url, 'Error looking up ' . $term);
+        // The manager asks its metadata service before it answers, so the read keeps the limit of any request.
+        $rows = $this->getJsonList($context, $url, 'Error looking up ' . $term, timeoutSeconds: SettingsRegistry::HTTP_TIMEOUT_SECONDS);
         if ($rows === null) {
             return Result::dependencyFailure(LogText::name($context->getConnectionName()) . ' did not answer the lookup of ' . $term . '.')
                 ->withCategory(LogCategory::forClass(self::class));
@@ -111,14 +113,18 @@ class ServarrTitleAddClient extends AbstractServarrClient
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
         $this->logger->debug('create: POST ' . UrlRedactor::redact($url), LogCategory::forClass(self::class));
 
-        $response = $this->httpClient->post($url, $headers, $record);
+        // The Result below is the one line about a failed add, so the HTTP client logs none.
+        $response = $this->httpClient->post($url, $headers, $record, ['log_failure' => false]);
+        if ($response['status'] === 0) {
+            [$failure, $line] = $this->failedRequest($context, 'POST', $url, $response);
+
+            return Result::commandFailure($line)->withFailureReason($failure)->withCategory(LogCategory::forClass(self::class));
+        }
         if (!$response['ok']) {
             $refusals = array_map(static fn(ServarrValidationError $error): string => $error->message, ServarrValidationError::listFromBody($response['body']));
             $detail = $refusals !== []
                 ? implode(' ', array_map(static fn(string $message): string => rtrim($message, '.') . '.', $refusals))
-                : ($response['status'] === 0 && $response['error'] !== null
-                    ? UrlRedactor::redactHttpMessage($response['error'], $url, $headers)
-                    : self::firstLine($response['body'], $url, $headers));
+                : self::firstLine($response['body'], $url, $headers);
 
             return Result::commandFailure(sprintf('%s refused the add (HTTP %d): %s', LogText::name($context->getConnectionName()), $response['status'], $detail))
                 ->withCategory(LogCategory::forClass(self::class));

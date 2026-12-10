@@ -9,11 +9,11 @@ namespace App\MediaProcessing\Splitting;
  * cuts that nothing confirms.
  *
  * A cut is unsure when no black screen was found near it, so it sits at a chapter mark, or
- * when the nearest black screen is far from where the cut was expected. A plan with doubts
- * is staged for a look even when auto-accept is on. A cut that neither a black screen nor a
- * chapter mark confirms sits at an even share of the runtime and is unconfirmed rather than
- * unsure, because Allow Unconfirmed Cuts decides it: off, the file is not split, and on, the
- * cut is made there and the parts follow Auto-accept Output.
+ * when the nearest black screen is far from where the cut was expected. The parts of such a
+ * split follow Auto-accept Output like any other, and the sentences say on the file's row why
+ * each cut is where it is. A cut that neither a black screen nor a chapter mark confirms sits
+ * at an even share of the runtime and is unconfirmed rather than unsure, because Allow
+ * Unconfirmed Cuts decides it: off, the file is not split, and on, the cut is made there.
  */
 final readonly class SplitCutPlan
 {
@@ -51,17 +51,12 @@ final readonly class SplitCutPlan
         return null;
     }
 
-    /** The reason the Staged Files page shows for a plan with doubts, or null for a sure one. */
-    public function reviewReason(): ?string
+    /**
+     * What the task monitor and the Staged Files page say of a plan with doubts, which is why
+     * each unsure cut is where it is, or null for a sure plan.
+     */
+    public function cutNote(): ?string
     {
-        if ($this->doubts === []) {
-            return null;
-        }
-
-        $check = count($this->doubts) === 1
-            ? sprintf('Play from the cut to check where episode %d starts.', array_key_first($this->doubts) + 2)
-            : 'Play from each cut to check where the episodes start.';
-
-        return implode(' ', $this->doubts) . ' ' . $check;
+        return $this->doubts === [] ? null : implode(' ', $this->doubts);
     }
 }

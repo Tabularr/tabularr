@@ -50,7 +50,7 @@ use DI\NotFoundException;
     lossy        : true,
     stagesOutput : true,
     description  : '6-channel AAC tracks are re-encoded as standard 5.1 when an encoder such as HandBrake or Tdarr wrote them in the hexagonal layout, which plays the dialogue from the wrong speakers.',
-    icon         : 'fa-volume-xmark',
+    icon         : 'fa-wave-square',
     category     : 'audio',
     defaults     : [
         // A run on a folder never hands it the music beside the videos.

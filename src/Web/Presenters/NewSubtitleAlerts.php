@@ -9,6 +9,9 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
@@ -27,6 +30,11 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * Each alert names the step of Edit Subtitles that fixes what it found, through {@see stepOf()}:
  * Basic Sync for the timing, Label for the language, Clean for ads, and Fix for long lines and text
  * errors. An alert that no step fixes, such as Not read yet or File replaced, names none.
+ *
+ * What a check against the speech of the video found is one more alert, marked with a wave, which
+ * opens Sync to Speech: a change to write in the warning color, and a check that could not line
+ * the lines up as a note in the neutral color. A subtitle the speech found in sync says so in the
+ * check's tooltip, and a check that waits shows no alert, because the row says that it waits.
  */
 final readonly class NewSubtitleAlerts
 {
@@ -45,7 +53,7 @@ final readonly class NewSubtitleAlerts
         public int $kinds = 0,
     ) {}
 
-    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts): self
+    public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): self
     {
         $alerts = [];
         $reasonSentence = NewSubtitleRowText::reasonSentence($reason);
@@ -72,8 +80,15 @@ final readonly class NewSubtitleAlerts
                 $linedUp = $fact['sentence'];
             }
         }
+        $kind = $speech?->kind();
+        if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
+            $sentences[] = SpeechCheckWords::sentence($speech);
+            if ($kind->asksForALook()) {
+                $alerts[] = new NewSubtitleAlert(SpeechCheckWords::label($speech), SpeechCheckWords::sentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true);
+            }
+        }
 
-        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts));
+        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech));
     }
 
     /**
@@ -144,7 +159,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech);
                 break;
             }
         }

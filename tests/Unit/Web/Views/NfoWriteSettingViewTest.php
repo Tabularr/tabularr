@@ -19,7 +19,7 @@ final class NfoWriteSettingViewTest extends TestCase
     public function testTheScanningPageOffersTheSwitchInTheSectionTheRefusalsName(): void
     {
         $page = fn(string $value): string => new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')->render('pages/settings/scanning.php', [
-            'values' => [NfoWriteGate::SETTING => $value], 'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'values' => [NfoWriteGate::SETTING => $value], 'defaults' => SettingsRegistry::definitions(),
         ]);
 
         self::assertContains(NfoWriteGate::SETTING, SettingsPage::Scanning->keys());

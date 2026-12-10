@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Clients;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
@@ -148,11 +149,13 @@ class ServarrTagClient extends AbstractServarrClient
     public function getTagDetail(ServarrContext $context): Result
     {
         $url = $context->getApiPrefix() . '/tag/detail';
-        $rows = $this->getJsonList($context, $url, 'Error fetching tag detail');
-        if ($rows === null) {
+        $rows = $this->fetchJsonList($context, $url, 'Error fetching tag detail');
+        // The request's failure is logged once where it happened, so this is a debug line.
+        if ($rows instanceof ConnectionFailure) {
             return Result::commandFailure(
                 'Could not read the tag catalog from ' . LogText::name($context->getConnectionName()) . '.',
-            )->withCategory(LogCategory::forClass(self::class));
+                LogLevel::Debug,
+            )->withFailureReason($rows)->withCategory(LogCategory::forClass(self::class));
         }
 
         $out = [];
@@ -182,24 +185,21 @@ class ServarrTagClient extends AbstractServarrClient
     {
         $url = $context->getApiPrefix() . '/autotagging';
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
-        $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, $headers, self::readOptions());
         if ($response['status'] === 404) {
             return Result::successWithArray([], LogText::name($context->getConnectionName()) . ' has no auto tagging rules.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         if (!$response['ok']) {
-            return $this->autoTaggingFailure(
-                $context,
-                UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers),
-            );
+            return $this->autoTaggingFailure($context, $this->requestFailed($context, LogLevel::Warning, 'GET', $url, $response));
         }
         $rows = Json::decodeValue($response['body'], $error);
         if (!is_array($rows)) {
-            return $this->autoTaggingFailure($context, $error ?? 'the response was not a JSON array');
+            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, $error ?? 'the answer was not a JSON array', level: LogLevel::Warning));
         }
         if (!self::isJsonList($response['body'])) {
-            return $this->autoTaggingFailure($context, 'the response was not a JSON list');
+            return $this->autoTaggingFailure($context, $this->unreadable($context, $url, 'the answer was not a JSON list', level: LogLevel::Warning));
         }
 
         $out = [];
@@ -240,22 +240,20 @@ class ServarrTagClient extends AbstractServarrClient
 
         $url = $context->getApiPrefix() . '/' . $endpoint;
         $headers = ['X-Api-Key: ' . $context->getApiKey()];
-        $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+        $response = $this->httpClient->get($url, $headers, self::readOptions());
         if ($response['status'] === 404 && $context->isRadarr() && $role === RemoteTagRole::ReleaseProfile) {
             $url = $context->getApiPrefix() . '/restriction';
-            $response = $this->httpClient->get($url, $headers, ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]);
+            $response = $this->httpClient->get($url, $headers, self::readOptions());
         }
-        $rows = $response['ok'] ? Json::decodeValue($response['body'], $error) : null;
+        if (!$response['ok']) {
+            $this->requestFailed($context, LogLevel::Warning, 'GET', $url, $response);
+
+            return [];
+        }
+        $rows = Json::decodeValue($response['body'], $error);
         if (!is_array($rows) || !array_is_list($rows)) {
-            $reason = !$response['ok']
-                ? UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, $headers)
-                : ($error ?? 'the response was not a JSON list');
-            $this->logger->warning(sprintf(
-                'Could not read the %s names of %s: %s',
-                str_replace('_', ' ', $role->value),
-                LogText::name($context->getConnectionName()),
-                $reason,
-            ), LogCategory::forClass(self::class));
+            $this->unreadable($context, $url, $error ?? 'the answer was not a JSON list', level: LogLevel::Warning);
+
             return [];
         }
 
@@ -274,16 +272,16 @@ class ServarrTagClient extends AbstractServarrClient
     }
 
     /**
-     * Logs a failed rules read as a warning, because the tag refresh goes on without the rules.
+     * The failure of a rules read whose request was logged already, as a debug line, because the
+     * tag refresh goes on without the rules.
      *
      * @return Result<never>
      */
-    private function autoTaggingFailure(ServarrContext $context, string $reason): Result
+    private function autoTaggingFailure(ServarrContext $context, ConnectionFailure $failure): Result
     {
-        $message = sprintf('Could not read the auto tagging rules of %s: %s', $context->getConnectionName(), $reason);
-        $this->logger->warning($message, LogCategory::forClass(self::class));
-
-        return Result::commandFailure($message)->withCategory(LogCategory::forClass(self::class));
+        return Result::commandFailure(sprintf('Could not read the auto tagging rules of %s.', LogText::name($context->getConnectionName())), LogLevel::Debug)
+            ->withFailureReason($failure)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -60,13 +60,15 @@
 
 /* The preset, its menu, and its name stay on one line. The name is narrower than the preset's
    list, and the two give way alike when the header is short of room, so the list still reads a
-   preset's name where the header also holds the description and Also Show. */
+   preset's name where the header also holds the description and Also Show. The line is never
+   narrower than its boxes at their smallest, so in a narrow window Also Show wraps to the next
+   line rather than draw its label over the description. */
 .shared-builder-header-main {
     display: flex;
     flex: 1 1 500px;
     align-items: center;
     gap: var(--space-4);
-    min-width: 0;
+    min-width: min-content;
 }
 
 .shared-builder-header-main > [data-combo] {
@@ -213,17 +215,13 @@
     background: var(--accent-bg-muted);
 }
 
-/* Consistent input/select sizing across all builders */
+/* Consistent input sizing across all builders */
 /* `.combobox-input` is excluded: the combobox owns its own field chrome and,
    crucially, its own right-hand padding that reserves room for the chevron
-   toggle (.combobox .combobox-input { padding-right: 34px }). This generic rule
+   toggle (the padding-right of `.combobox .combobox-input`). This generic rule
    is more specific, so without the exclusion it clobbers that padding and the
    selected-value text runs under / into the chevron. `.condition-percent-input` is
-   excluded because condition-rows.css states its whole look. A `.control` select is excluded
-   too, because forms.css draws its chevron in the background and its cell in the padding, which
-   the shorthands here would replace, and the select would show no arrow at all. It still fills
-   its cell, as the rule below says. */
-.shared-builder-row select:where(:not(.control)),
+   excluded because condition-rows.css states its whole look. */
 .shared-builder-row input:where([type="text"], :not([type])):not(.token-field-text, .token-field-edit, .combobox-input, .condition-percent-input) {
     height: var(--ctl-height-sm);
     width: 100%;
@@ -237,12 +235,6 @@
     outline: none;
 }
 
-/* Every select of a row fills its cell, a `.control` select with the rest. */
-.shared-builder-row select {
-    width: 100%;
-}
-
-.shared-builder-row select:focus,
 .shared-builder-row input:where([type="text"], :not([type])):not(.token-field-text, .token-field-edit, .combobox-input, .condition-percent-input):focus {
     border-color: var(--ctl-focus-border);
     box-shadow: 0 0 0 2px var(--ctl-focus-ring);
@@ -328,7 +320,6 @@
 
 /* Accent focus ring on all form controls inside builder modals */
 .shared-builder-modal-dialog input:focus,
-.shared-builder-modal-dialog select:focus,
 .shared-builder-modal-dialog textarea:focus {
     outline: none;
     border-color: var(--ctl-focus-border);
@@ -341,16 +332,17 @@
 
 /* Combo box: this dense dialog keeps its fields shorter than the standard
    --ctl-height. Colors, radius and the focus ring come from the base
-   .combobox-input rule. The chevron is positioned 2px in so it doesn't
-   overlap the focus ring. */
+   .combobox-input rule. The chevron sits 2px in so it doesn't overlap the
+   focus ring, and the text's gutter in combobox.css follows the inset. */
+.shared-builder-modal-dialog .combobox {
+    --combobox-toggle-inset: 2px;
+}
+
 .shared-builder-modal-dialog .combobox-input {
     height: var(--ctl-height-sm);
 }
 
 .shared-builder-modal-dialog .combobox-toggle {
-    top: 2px;
-    right: 2px;
-    bottom: 2px;
     height: auto;
 }
 

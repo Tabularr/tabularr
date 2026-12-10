@@ -34,12 +34,6 @@ final readonly class ProductView
         'tvdb'     => 'TheTVDB',
     ];
 
-    /**
-     * The logos drawn from one file in both themes. TMDB's terms allow only its approved logos,
-     * unmodified, and its gradient mark holds on either ground, so it has no dark variant.
-     */
-    public const array ONE_FILE_LOGOS = ['tmdb'];
-
     private SnippetRenderer $snippets;
 
     /**
@@ -63,18 +57,15 @@ final readonly class ProductView
      */
     public static function logoFiles(string $logo): array
     {
-        return in_array($logo, self::ONE_FILE_LOGOS, true) ? [$logo . '.svg'] : [$logo . '.svg', $logo . '-on-dark.svg'];
+        return [$logo . '.svg', $logo . '-on-dark.svg'];
     }
 
     /**
-     * A logo of the row in the dark theme's file. `site.js` swaps a themed logo's file for the
-     * reader's theme and leaves a one-file logo alone.
+     * A logo of the row in the dark theme's file, which `site.js` swaps for the reader's theme.
      */
     public static function logoHtml(string $logo, string $name): string
     {
-        $files = self::logoFiles($logo);
-
-        return '<img' . (count($files) > 1 ? ' data-logo' : '') . ' src="/assets/logos/' . Html::e($files[count($files) - 1]) . '" alt="' . Html::e($name) . '">';
+        return '<img data-logo src="/assets/logos/' . Html::e($logo) . '-on-dark.svg" alt="' . Html::e($name) . '">';
     }
 
     /**

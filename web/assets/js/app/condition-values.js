@@ -9,6 +9,7 @@
 
 import {toast} from "app/toast";
 import {escapeHtml} from "app/core";
+import {dateFieldHtml, dateFieldValue, setDateFieldValue, settleDateInput} from "app/date-field";
 import {createTokenField, unmatchedNameMessage} from "app/token-field";
 import {prefetchValueCatalogs, valueNamed} from "app/value-catalogs";
 import {EPISODE_ORDINAL_FIELD} from "app/episode-ordinal";
@@ -20,6 +21,26 @@ const suggestionCache = new Map();
 
 /** @type {Map<string, Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>>} */
 const suggestionInflight = new Map();
+
+/**
+ * The years a rule on a year field can count back from this one, in the words a filter stores and
+ * the server reads, so a filter of recent years moves with the date.
+ */
+export const RELATIVE_YEARS = ["this year", "last year", "5 years ago", "10 years ago", "20 years ago"];
+
+/**
+ * The year a year counted back from this one names on `today`, read as the server's
+ * `FilterValueParser::relativeYear()` reads it, or null for any other text.
+ * @param {string} value @param {Date} [today] @returns {number|null}
+ */
+export function relativeYearOf(value, today = new Date()) {
+    const words = String(value).trim().replace(/\s+/g, " ").toLowerCase();
+    const counted = /^([1-9][0-9]{0,3}) years ago$/.exec(words);
+    const back = words === "this year" ? 0
+        : words === "last year" || words === "1 year ago" ? 1
+            : counted && counted[1] !== "1" ? Number(counted[1]) : null;
+    return back === null ? null : today.getFullYear() - back;
+}
 
 /** @param {*} meta @returns {string} */
 export function valueHint(meta) {
@@ -46,6 +67,9 @@ export function valueHint(meta) {
     if (type === "unix_timestamp") {
         return "A time, a whole day, month, or year, or a time before now: 2025-01-10 14:30, 2025-01-10, 2025-01, 2025, 7 days ago";
     }
+    if (meta.year === true) {
+        return "A year, or a year counted back from this one in words. Examples: 2020, this year, last year, 5 years ago";
+    }
     if (key.endsWith(".release_date")) {
         return "The date is compared as text. Examples: = 2025-01-10, starts with 2025-01";
     }
@@ -67,6 +91,9 @@ export function hintValues(meta) {
     const type = String(meta.type || "");
     if (meta.field === EPISODE_ORDINAL_FIELD) {
         return [];
+    }
+    if (meta.year === true) {
+        return RELATIVE_YEARS;
     }
     const byType = {
         resolution: ["480p", "576p", "720p", "1080p", "1440p", "4K", "8K"],
@@ -143,7 +170,7 @@ export function dateTimePickerHtml(rule, meta) {
     }
     const id = escapeHtml(rule.id);
     return `<div class="condition-datetime-tools" data-rule-id="${id}">
-        <input class="condition-datetime-input" type="datetime-local" step="1" data-role="datetime-input" data-rule-id="${id}">
+        ${dateFieldHtml({kind: "datetime", small: true, className: "condition-datetime-field", ariaLabel: "Date and Time", attributes: {"data-role": "datetime-input", "data-rule-id": String(rule.id)}})}
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-now" data-rule-id="${id}">Now</button>
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-today" data-rule-id="${id}">Today</button>
         <button class="condition-datetime-btn" type="button" data-action="apply-datetime-picked" data-rule-id="${id}">Add</button>
@@ -153,18 +180,18 @@ export function dateTimePickerHtml(rule, meta) {
 /** @param {Date} date @returns {string} */
 export function formatDateTimeLocal(date) {
     const pad = (number) => String(number).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** @param {Date} date @returns {string} */
 export function formatDateTimeDisplay(date) {
     const pad = (number) => String(number).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** @param {HTMLInputElement} input @returns {string|null} */
 export function dateTimeInputToDisplay(input) {
-    const raw = String(input?.value || "").trim();
+    const raw = input ? dateFieldValue(input).trim() : "";
     if (!raw) {
         return null;
     }
@@ -403,12 +430,13 @@ export function createConditionValues(host) {
         if (!(input instanceof HTMLInputElement)) {
             return;
         }
+        settleDateInput(input);
         if (source === "now") {
-            input.value = formatDateTimeLocal(new Date());
+            setDateFieldValue(input, formatDateTimeLocal(new Date()));
         } else if (source === "today") {
             const date = new Date();
             date.setHours(0, 0, 0, 0);
-            input.value = formatDateTimeLocal(date);
+            setDateFieldValue(input, formatDateTimeLocal(date));
         }
         const display = dateTimeInputToDisplay(input);
         if (!display) {

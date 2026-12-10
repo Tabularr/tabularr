@@ -74,6 +74,7 @@ final class ServarrSyncServiceTest extends TestCase
             'ServarrSyncService',
         );
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::never())->method('markTitleSyncIncomplete');
         $transaction = $this->createMock(MediaWriteTransaction::class);
         $transaction->expects(self::once())->method('run')->willReturn(null);
@@ -530,6 +531,8 @@ final class ServarrSyncServiceTest extends TestCase
         $mediaRepository->method('findAllTitles')->willReturn([$titleRow]);
 
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('written', LogLevel::Debug)->withCategory('test'));
         // The whole point: the stamp is withdrawn for exactly this title + connection.
@@ -623,6 +626,8 @@ final class ServarrSyncServiceTest extends TestCase
         $mediaRepository->method('findAllTitles')->willReturn([$titleRow]);
 
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('written', LogLevel::Debug)->withCategory('test'));
         $titleRepository->expects(self::never())->method('markTitleSyncIncomplete');
@@ -832,6 +837,8 @@ final class ServarrSyncServiceTest extends TestCase
         $mediaRepository->method('findAllTitles')->willReturn([$titleRow]);
 
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())
             ->method('upsertTitle')
@@ -1290,6 +1297,7 @@ final class ServarrSyncServiceTest extends TestCase
     public function testALidarrAlbumItsStoredRowAlreadyHoldsIsCountedUnchangedAndNotWritten(): void
     {
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())->method('holdsTitle')->with(100, 1, self::anything())
             ->willReturn(Result::successWithBool(true));
         $titleRepository->expects(self::never())->method('upsertTitle');
@@ -1305,6 +1313,7 @@ final class ServarrSyncServiceTest extends TestCase
     public function testALidarrAlbumThatDiffersFromItsStoredRowIsWrittenAndCountedUpdated(): void
     {
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())->method('upsertTitle')
             ->willReturn(Result::success('written', LogLevel::Debug)->withCategory('test'));
@@ -1468,6 +1477,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         // The matched album decorates mediamanager_titles with the music columns.
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())->method('upsertTitle')->with(
             100,
@@ -1713,6 +1723,7 @@ final class ServarrSyncServiceTest extends TestCase
         /** @var list<array{0: int, 1: int}> $withdrawn */
         $withdrawn = [];
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('ok', LogLevel::Debug)->withCategory('test'));
         $titleRepository->method('markTitleSyncIncomplete')->willReturnCallback(
@@ -1995,6 +2006,7 @@ final class ServarrSyncServiceTest extends TestCase
         /** @var array<int, int> $titles */
         $titles = [];
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('findHolderAmong')->willReturn(Result::successWithInt($holder));
         $titleRepository->method('upsertTitle')->willReturnCallback(
@@ -2149,6 +2161,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         // Exactly one satellite write: the title the caller actually asked for.
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())->method('upsertTitle')
             ->with(100, 1, self::anything(), self::anything())
@@ -2287,6 +2300,8 @@ final class ServarrSyncServiceTest extends TestCase
         $transaction->method('run')->willReturnCallback(static fn(callable $op): mixed => $op());
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('ok', LogLevel::Debug)->withCategory('test'));
 
@@ -2418,6 +2433,8 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient->method('getAllTags')->willReturn([]);
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('ok', LogLevel::Debug)->withCategory('test'));
 
@@ -2508,6 +2525,8 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient->method('getAllTags')->willReturn([]);
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')
             ->willReturn(Result::databaseFailure('write failed')->withCategory('test'));
@@ -2598,6 +2617,8 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient->method('getAllTags')->willReturn([]);
 
         $titleRepository = $this->createMock(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->expects(self::once())->method('upsertTitle')
             ->willReturn(Result::success('ok', LogLevel::Debug)->withCategory('test'));
@@ -3021,6 +3042,7 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient = self::createStub(ServarrTagClient::class);
         $tagClient->method('getAllTags')->willReturn([]);
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success());
         $titleRepository->method('markTitleSyncIncomplete')->willReturn(Result::success());
@@ -3274,6 +3296,7 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient = self::createStub(ServarrTagClient::class);
         $tagClient->method('getAllTags')->willReturn([]);
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success());
         $titleRepository->method('markTitleSyncIncomplete')->willReturn(Result::success());
@@ -3839,6 +3862,8 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient->method('getAllTags')->willReturn([]);
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('written', LogLevel::Debug)->withCategory('test'));
         $titleRepository->method('markTitleSyncIncomplete')->willReturn(Result::success());
@@ -3954,6 +3979,8 @@ final class ServarrSyncServiceTest extends TestCase
         $tagClient->method('getAllTags')->willReturn($tags);
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
+
+        $titleRepository->method('release')->willReturn(Result::successWithBool(false));
         $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
         $titleRepository->method('upsertTitle')->willReturn(Result::success('written', LogLevel::Debug)->withCategory('test'));
         $titleRepository->method('markTitleSyncIncomplete')->willReturn(Result::success());

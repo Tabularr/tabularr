@@ -290,6 +290,16 @@
     overflow: hidden;
 }
 
+/* A sentence of the task's report under the name, such as why a split's cut is where it is,
+   which the task monitor shows below the same file. It wraps, because it is read whole. */
+.sf-noteline {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
 /* Size: the original, an arrow and the output over the meter, with the ratio and the
    difference beside them. The meter's track is the original and its fill is the output,
    at the height of the dashboard's result bar. */
@@ -520,6 +530,26 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-3);
+}
+
+/* A part's own subtitle pieces sit under it, indented and with no rule between them and the
+   part, so each part reads as one group. */
+.sf-out-row--subtitle {
+    padding-top: 0;
+    border-top: 0;
+    color: var(--text-muted);
+}
+
+.sf-out-subtitle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-left: var(--space-6);
+}
+
+.sf-out-note {
+    margin: var(--space-4) 0 0;
 }
 
 /* Changes: the rows are the shared change list, and an in-place subtitle shows its diff

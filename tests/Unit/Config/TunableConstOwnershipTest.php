@@ -111,8 +111,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the bytes at each end of a file that a library scan hashes into media_files.edge_hash, so another value would make every stored hash differ, not a value anyone tunes.',
         'Tasks/Execution/TaskLifecycleService.php::READ_DETAILED_AND_RETRY'
             => 'STAY: the origin that a run of Read Detailed MediaInfo and Run Again stores in jobs.origin, a name, not a value anyone tunes.',
-        'Web/Services/SelectionTrashDialog.php::TITLE_PREVIEW_LIMIT'
-            => 'STAY: how many titles the Delete dialog lists before it counts the rest, a bound on its height that no one tunes.',
+        'Web/Services/SelectionFileListing.php::LIMIT'
+            => 'STAY: how many file names the fold of the Delete, Move, and Copy dialogs lists before it counts the rest, a bound on its size that no one tunes.',
         'Web/Api/BazarrWebhookCall.php::LANGUAGE_NAME_LIMIT'
             => 'STAY: the longest language name kept from a Bazarr call, longer than any language\'s name, which no one tunes.',
         'Web/Services/SystemSummaryReader.php::EVENT_WINDOW'
@@ -325,6 +325,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'The setting key the workers are stored under, not a number of them.',
         'Config/Deployment/WebServerSize.php::WORKERS_VARIABLE'
             => 'The environment variable that names the workers, a deployment contract.',
+        'Config/Deployment/StartedWebServerSize.php::WORKERS_VARIABLE'
+            => 'The name of the variable the Caddyfile hands each request with the number of workers the server started with, not a number of them.',
         'Config/Cli/RunOptions.php::MASTER_DEFAULT_SETTINGS'
             => 'STAY: tier-2 overlay wiring (app_settings key => OptionSpec overrideKey), coupled to applyMasterDefaults() — not a tunable value.',
         'Web/Controllers/TaskPartialsController.php::PAGE_SIZE_SETTING_KEY'

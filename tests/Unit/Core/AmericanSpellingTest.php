@@ -71,7 +71,8 @@ final class AmericanSpellingTest extends TestCase
 
     /**
      * - The license texts and the third-party notices are not ours to word, and neither is the
-     *   common password list or Font Awesome's alias list.
+     *   common password list or Font Awesome's alias list and search terms, which the solid
+     *   catalog carries as Font Awesome publishes them.
      * - The `jassub*` scripts are vendored JASSUB, which `tools/build-jassub.mjs` writes.
      * - This file has to spell every banned word out in order to ban it.
      */
@@ -81,6 +82,8 @@ final class AmericanSpellingTest extends TestCase
         'THIRD-PARTY-NOTICES.txt',
         'src/Web/Security/CommonPasswords/Top304Thousand-probable-v2.txt',
         'tools/font-awesome-free-6.5.1-aliases.json',
+        'tools/font-awesome-free-6.5.1-search-terms.json',
+        'web/assets/js/app/font-awesome-solid-catalog.js',
         // The symbols PHP's own builds declare, and a third-party block list, both copied as published.
         'tests/Fixtures/ExtensionSymbols/linux-upstream.json',
         'tests/Fixtures/adblock-request-rules.txt',

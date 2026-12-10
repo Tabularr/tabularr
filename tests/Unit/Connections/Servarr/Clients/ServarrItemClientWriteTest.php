@@ -36,14 +36,18 @@ final class ServarrItemClientWriteTest extends TestCase
 
     public function testFetchItemFailsWhenTheAppDoesNotAnswerARecord(): void
     {
-        foreach ([Fixture::response('', 0, 'Connection refused'), Fixture::response('[]')] as $response) {
+        $answers = [
+            'Sonarr Main did not answer at fixture.invalid; nothing is accepting connections there.' => Fixture::response('', 0, 'Connection refused'),
+            'Sonarr Main did not answer series 5' => Fixture::response('[]'),
+        ];
+        foreach ($answers as $said => $response) {
             $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
             $client = new ServarrItemClient($fixture->logger, $fixture->http, new ServarrFetchFailureTracker());
 
             $fetched = $client->fetchItem(self::context(), 5);
 
             self::assertTrue($fetched->isFailure());
-            self::assertStringContainsString('Sonarr Main did not answer series 5', $fetched->getMessage());
+            self::assertStringContainsString($said, $fetched->getMessage());
         }
     }
 
@@ -62,7 +66,7 @@ final class ServarrItemClientWriteTest extends TestCase
         self::assertTrue($put->isSuccess());
         self::assertTrue($put->getValue()->isAccepted());
         self::assertSame(['id' => 5, 'seasonFolder' => false], $put->getValue()->record);
-        self::assertSame(['put', 'https://fixture.invalid/api/v3/series/5?moveFiles=false', ['X-Api-Key: ' . Fixture::SECRET], ['id' => 5, 'seasonFolder' => false]], $fixture->requests[1]);
+        self::assertSame(['put', 'https://fixture.invalid/api/v3/series/5?moveFiles=false', ['X-Api-Key: ' . Fixture::SECRET], ['id' => 5, 'seasonFolder' => false], ['log_failure' => false]], $fixture->requests[1]);
         $client->getItem(self::context(), 5);
         self::assertCount(3, $fixture->requests);
     }
@@ -125,7 +129,7 @@ final class ServarrItemClientWriteTest extends TestCase
             $put = $client->putItem(self::context(), 5, ['id' => 5]);
 
             self::assertTrue($put->isCommandFailure());
-            self::assertStringContainsString('Sonarr Main did not accept the series 5 update', $put->getMessage());
+            self::assertStringContainsString('PUT https://fixture.invalid/api/v3/series/5?moveFiles=false', $put->getMessage());
             self::assertStringNotContainsString(Fixture::SECRET, $put->getMessage());
             self::assertSame(1, $tracker->count());
         }

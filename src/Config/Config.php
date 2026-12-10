@@ -905,7 +905,7 @@ class Config
     // They read a registered setting key without ever naming its default. The fallback
     // comes from {@see SettingsRegistry}, the one declared home for it, so the reader
     // cannot drift from the catalog. Prefer these over get*Setting($key, <literal>) for any
-    // key with a SETTING_DEFAULTS row, and a custom PHPStan rule enforces it. The
+    // key with a registry row, and a custom PHPStan rule enforces it. The
     // get*Setting getters stay for unregistered operational keys alone, covering
     // media_table.last_*, config_sync.* and the migration markers. Passing an
     // unregistered key here is a programmer error, and the registry helper throws

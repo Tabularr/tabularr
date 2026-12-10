@@ -249,7 +249,7 @@ final class ServarrCommandProcessorTest extends TestCase
         $rec = $this->recordingClient(['ok' => false, 'status' => 500, 'error' => 'boom']);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('error')
-            ->with($this->stringContains('Error sending rescan command: boom'));
+            ->with($this->stringContains('Sonarr at host answered with an error of its own. POST http://host/api/v3/command: boom'));
 
         $sut = $this->processor($logger, $rec['client']);
 

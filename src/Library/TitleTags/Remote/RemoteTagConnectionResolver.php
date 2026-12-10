@@ -49,25 +49,31 @@ final class RemoteTagConnectionResolver
         return $connectionId > 0 ? $this->one($connectionId) : null;
     }
 
-    private function one(int $connectionId): ?RemoteTagConnection
+    /**
+     * The usable connection of the registry a connection id names, or null when it is gone,
+     * disabled or has no credential, so a sync can ask the connection monitor about it.
+     */
+    public function registryConnection(int $connectionId): ?Connection
     {
-        $configKey = $this->configKeyFor($connectionId);
+        $configKey = $connectionId > 0 ? $this->configKeyFor($connectionId) : null;
         if ($configKey === null) {
             return null;
         }
 
-        $connection = null;
         foreach ($this->connectionRegistry->getConnections() as $candidate) {
             if ($candidate->id === $configKey) {
-                $connection = $candidate;
-                break;
+                return $candidate->isUsable() ? $candidate : null;
             }
         }
-        if ($connection === null || !$connection->isUsable()) {
-            return null;
-        }
 
-        return $this->build(strtolower($connection->type), $connectionId, $connection);
+        return null;
+    }
+
+    private function one(int $connectionId): ?RemoteTagConnection
+    {
+        $connection = $this->registryConnection($connectionId);
+
+        return $connection === null ? null : $this->build(strtolower($connection->type), $connectionId, $connection);
     }
 
     private function configKeyFor(int $connectionId): ?string

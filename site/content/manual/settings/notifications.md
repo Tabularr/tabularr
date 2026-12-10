@@ -17,7 +17,7 @@ Come here to be told when a task fails, a scan adds a title, a health problem ap
 
 ## Targets
 
-A target receives the events it subscribes to, narrowed by its conditions, as each one happens. *Refresh* reloads the list.
+A target receives the events it subscribes to, narrowed by its conditions, as each one happens. *Refresh* reads the list again, and only what changed is redrawn, so a menu you opened stays open.
 
 | Column | Shows |
 |---|---|

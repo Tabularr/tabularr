@@ -62,7 +62,7 @@ final class SettingsStatusViewTest extends TestCase
         self::assertSame('storage-measured from:body', $this->text($xpath, '//section[@id="storage"]/@hx-trigger'));
         self::assertSame('#storage', $this->text($xpath, '//section[@id="storage"]/@hx-select'));
         self::assertSame('#health,#topbar-health', $this->text($xpath, '//section[@id="storage"]/@hx-select-oob'));
-        self::assertSame('hx-select hx-select-oob', $this->text($xpath, '//section[@id="storage"]/@hx-disinherit'));
+        self::assertSame('hx-select hx-select-oob hx-target', $this->text($xpath, '//section[@id="storage"]/@hx-disinherit'));
     }
 
     public function testTheSectionsReadInTheDiagnosticOrderAndTheFactSectionsSitSideBySide(): void

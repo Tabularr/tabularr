@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Plex\Probes;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\ConnectionTester;
 use App\Connections\Registry\ConnectionTestPass;
@@ -91,10 +92,11 @@ final readonly class PlexConnectionTester implements ConnectionTester
 
         $failure = ConnectionHttp::testFailure(
             $response->getValue(),
-            'Plex',
+            ConnectionHttp::nameOf($connection, $type),
+            $baseUrl,
             $token !== '',
             '%s requires authentication but no token was provided (HTTP %d).',
-            '%s rejected the token (HTTP %d).',
+            ConnectionFailure::credentialOf('plex'),
         );
         if ($failure !== null) {
             return $failure;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Plans\Fixtures;
 
-use App\Core\Models\Result;
 use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Tasks\Plans\PlanEntry;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\PlanValidation;
@@ -18,9 +18,7 @@ use App\Tasks\Plans\PlanValidation;
 final class StubPlan implements PlanInterface
 {
     /** @param list<PlanEntry> $entries */
-    private function __construct(private readonly array $entries)
-    {
-    }
+    private function __construct(private readonly array $entries) {}
 
     #[\Override]
     public static function fromArray(array $raw): Result

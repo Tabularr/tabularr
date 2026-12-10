@@ -50,7 +50,7 @@
     },
     {
       "key": "mediamanager_title.tags",
-      "label": "Media manager tags",
+      "label": "Media Manager Tags",
       "width": "180px",
       "format": "auto",
       "pinned": false,

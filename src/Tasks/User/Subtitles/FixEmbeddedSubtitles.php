@@ -75,7 +75,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     description  : 'The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.',
-    icon         : 'fa-wand-magic-sparkles',
+    icon         : 'fa-wand-magic',
     category     : 'subtitles',
     defaults     : [
         ...TrackTaskOption::DEFAULTS,

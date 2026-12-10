@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Remote;
 
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
@@ -87,6 +88,12 @@ final class TitleTagRemoteRefresher
         }
 
         return Result::successWithArray($ids, sprintf('%s linked connection(s).', CountFormatter::format(count($ids))), LogLevel::Debug);
+    }
+
+    /** The connection of the registry a connection id names, as {@see RemoteTagConnectionResolver::registryConnection()} finds it. */
+    public function registryConnection(int $connectionId): ?Connection
+    {
+        return $this->connections->registryConnection($connectionId);
     }
 
     /**

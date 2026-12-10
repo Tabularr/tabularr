@@ -19,6 +19,7 @@ use App\MediaManager\MediaManagerTitleTaggers;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -81,9 +82,19 @@ final class FilenameTagTasksTest extends TestCase
      */
     private array $sonarrGroups = [];
 
+    /**
+     * Sonarr's answer for the paths of a title's files: a title it holds no item for, unless a
+     * test makes it a request that got no answer.
+     *
+     * @var Result<list<string>>
+     */
+    private Result $knownFiles;
+
     protected function setUp(): void
     {
         $this->servarr = $this->createMock(ServarrProcessor::class);
+        $this->knownFiles = Result::noOp('Main has not matched the title yet.');
+        $this->servarr->method('getKnownFilePathsByTitlePath')->willReturnCallback(fn(): Result => $this->knownFiles);
         $this->config = self::createStub(Config::class);
         $this->runOptions = self::createStub(RunOptions::class);
         $this->config->method('runOptions')->willReturn($this->runOptions);
@@ -892,6 +903,143 @@ final class FilenameTagTasksTest extends TestCase
     {
         yield 'no stored record yet' => [false];
         yield 'a stored record with no group' => [null];
+    }
+
+    /**
+     * A run asks Sonarr once for the files of a title, however many of its files Tabularr holds
+     * no group for, so a Sonarr that does not answer costs one wait a title rather than one a file,
+     * and the next run asks again.
+     */
+    #[DataProvider('sonarrAnswers')]
+    public function testARunAsksSonarrOnceATitleForTheGroupsItHoldsNone(bool $answers): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [];
+        foreach (['S01E01', 'S01E02', 'S01E03'] as $episode) {
+            $paths[] = $path = $folder . '/Show (2020) - ' . $episode . ' - [WEBDL-1080p] -GROUP.mkv';
+            $this->sonarrGroups[$path] = false;
+        }
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->method('addTag')->willReturn(Result::successWithBool(true));
+        $this->servarr->expects(self::exactly(2))->method('getFilesByTitlePath')->willReturn($answers ? array_map(
+            static fn(string $path): ServarrApiFile => ServarrApiFile::fromApiData(['seriesId' => 1, 'relativePath' => 'Season 01/' . basename($path), 'releaseGroup' => 'GROUP'], 'seriesId'),
+            $paths,
+        ) : null);
+        $task = $this->makeTask();
+
+        foreach ([1, 2] as $run) {
+            self::assertInstanceOf(RunStartProcessorInterface::class, $task);
+            $task->beforeRun($paths);
+            foreach ($paths as $path) {
+                self::assertSame($answers, $task->processItem(new TaskRunFile($path))->getValue()->changed, 'run ' . $run);
+            }
+        }
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function sonarrAnswers(): iterable
+    {
+        yield 'Sonarr answers' => [true];
+        yield 'Sonarr does not answer' => [false];
+    }
+
+    /**
+     * Sonarr answers no file list both for a title it does not hold and when it did not answer, so
+     * the run asks it once a title for the title's files to tell the two apart. A file whose
+     * group Sonarr did not answer for fails and names Sonarr, rather than reading as a file Sonarr
+     * records no group for, as every file of run #40 on 2026-12-08 did while Sonarr was stopped.
+     */
+    #[DataProvider('titlesSonarrGivesNoFilesFor')]
+    public function testAFileWhoseGroupSonarrDidNotAnswerForFailsAndSaysSo(bool $answered): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [];
+        foreach (['S01E01', 'S01E02'] as $episode) {
+            $paths[] = $path = $folder . '/Show (2020) - ' . $episode . ' - [WEBDL-1080p] -GROUP.mkv';
+            $this->sonarrGroups[$path] = false;
+        }
+        if (!$answered) {
+            $this->knownFiles = Result::dependencyFailure('Connection refused');
+        }
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::once())->method('getFilesByTitlePath')->willReturn(null);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask();
+        $task->beforeRun($paths);
+
+        foreach ($paths as $path) {
+            $result = $task->processItem(new TaskRunFile($path));
+            if ($answered) {
+                self::assertSame('Main records no release group for this file', $result->getValue()->report?->summary);
+                continue;
+            }
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame('The media manager did not answer when Tabularr asked for the release group of this file', $report->summary);
+            self::assertSame('Main gave no answer.', $report->details[0]->text ?? null);
+        }
+    }
+
+    /**
+     * A title whose tags Sonarr did not answer for fails each of its files and says so, rather than
+     * reading as a title with no tags, which would pass over its Opt-Out Tag. The run asks once a
+     * title, so a Sonarr that does not answer costs one wait a title, where run #33 on 2026-12-08
+     * waited ten seconds for each file.
+     */
+    public function testATitleWhoseTagsSonarrDidNotAnswerForFailsEachFileAfterOneRequest(): void
+    {
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [$folder . '/Show.S01E01.NF-GROUP.mkv', $folder . '/Show.S01E02.NF-GROUP.mkv'];
+        $this->taskRunOptions->initialize(['release_groups' => ['-group']]);
+        $this->servarr->expects(self::once())->method('getTags')->willReturn(null);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask();
+        $task->beforeRun($paths);
+
+        foreach ($paths as $path) {
+            $result = $task->processItem(new TaskRunFile($path));
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame('The media manager did not answer when Tabularr asked for the tags of this title', $report->summary);
+            self::assertSame('Main gave no answer.', $report->details[0]->text ?? null);
+        }
+    }
+
+    /**
+     * A dry run counts a title's new tag once, as a real run adds it once, so the title's later
+     * files read as already tagged rather than each saying it would add the same tag.
+     */
+    public function testADryRunCountsATitlesNewTagOnce(): void
+    {
+        $dry = self::createStub(RunOptions::class);
+        $dry->method('isDryRun')->willReturn(true);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($dry);
+        $this->config = $config;
+        $folder = '/library/Show (2020)/Season 01';
+        $paths = [$folder . '/Show.S01E01.NF-GROUP.mkv', $folder . '/Show.S01E02.NF-GROUP.mkv'];
+        $this->taskRunOptions->initialize(['streaming_services' => ['nf']]);
+        $this->servarr->method('getTags')->willReturn([]);
+        $this->servarr->expects(self::never())->method('addTag');
+        $task = $this->makeTask(services: true);
+        $task->beforeRun($paths);
+
+        $seen = [];
+        foreach ($paths as $path) {
+            $outcome = $task->processItem(new TaskRunFile($path))->getValue();
+            $seen[] = [$outcome->wouldChange, $outcome->report?->summary];
+        }
+
+        self::assertSame([[true, 'Would add 1 tag in Main'], [false, 'The title already has its tag']], $seen);
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function titlesSonarrGivesNoFilesFor(): iterable
+    {
+        yield 'a title Sonarr does not hold' => [true];
+        yield 'a Sonarr that did not answer' => [false];
     }
 
     /** Only when Sonarr itself records no group for the file does the run skip with that reason. */

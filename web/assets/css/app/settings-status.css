@@ -274,12 +274,8 @@
     color: var(--accent-text);
 }
 
-/* TMDB's logo on Settings, About, smaller than the app's own marks as its terms require. */
-.status-credit-logo {
-    display: block;
-}
-
-/* TheTVDB's mark on Settings, About, which fills the middle half of its square. */
+/* TMDB's and TheTVDB's square marks on Settings, About, at one size, large enough that TheTVDB's,
+   which fills the middle half of its square, can be recognized. */
 .status-credit-mark {
     width: 28px;
     height: 28px;

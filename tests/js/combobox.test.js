@@ -1631,6 +1631,53 @@ describe('initComboboxAuto()', () => {
     });
 });
 
+describe('a combobox standing in for a select (changeEvent)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    const config = (extra) => JSON.stringify({options: [{value: 'a', label: 'A'}, {value: 'b', label: 'B'}], value: 'a', ...extra});
+
+    /** A select's change reached a `data-action-change` on it, and an unnamed combobox has no hidden input to carry one. */
+    it('fires change on its container when a pick changes the value of a combobox with no name', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({changeEvent: true})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        const heard = [];
+        const listen = (event) => heard.push(event.target);
+        document.addEventListener('change', listen);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        document.removeEventListener('change', listen);
+        expect(heard).toEqual([host]);
+    });
+
+    it('fires no change of its own without changeEvent', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({})}'></div>`;
+        initComboboxAuto();
+        const host = document.getElementById('pick');
+        let heard = 0;
+        host.addEventListener('change', () => heard++);
+
+        getComboboxFromElement(host).open();
+        host.querySelector('.combobox-option[data-value="b"]').click();
+
+        expect(heard).toBe(0);
+    });
+
+    it('builds a combobox the markup asks for disabled', () => {
+        document.body.innerHTML = `<div id="pick" data-combo='${config({disabled: true})}'></div>`;
+        initComboboxAuto();
+
+        expect(document.querySelector('#pick .combobox-input').disabled).toBe(true);
+        expect(document.querySelector('#pick .combobox').classList.contains('combobox--disabled')).toBe(true);
+    });
+});
+
 describe('the mark and the search threshold', () => {
     let container;
 
@@ -1867,6 +1914,43 @@ describe('the message for a list with no options, and an option hint', () => {
         expect(shownValues()).toEqual(['vlc']);
     });
 
+    /**
+     * 487-EPISODE-ORDER-DIALOG-AND-TEXT 1 (f): a note ends the list after a line, in the tone of a
+     * menu note, such as Set Episode Order's New Order menu saying that no order fixes the files.
+     * It is no option, and a filtered list, which shows a part of the list, draws none.
+     */
+    it('ends the list with its note after a line, in the warning tone, and no filtered list draws it', () => {
+        const cb = build({
+            options: [{ value: 'a', label: 'Aired' }, { value: 'b', label: 'Absolute' }],
+            selectedValue: 'a',
+            searchable: true,
+            note: { text: 'No order <Lab Jellyfin> lists for this series has every file at its own episode number.', tone: 'warning' },
+        });
+        cb.open();
+
+        const list = container.querySelector('.combobox-menu__options');
+        const note = list?.lastElementChild;
+        expect(note?.classList.contains('menu-note')).toBe(true);
+        expect(note?.classList.contains('menu-note--warning')).toBe(true);
+        expect(note?.textContent).toBe('No order <Lab Jellyfin> lists for this series has every file at its own episode number.');
+        expect(note?.querySelector('i')?.className).toContain('fa-triangle-exclamation');
+        expect(note?.previousElementSibling?.classList.contains('menu-sep')).toBe(true);
+        expect(shownValues()).toEqual(['a', 'b']);
+
+        typeInSearch('abs');
+        expect(container.querySelector('[data-combobox-note]')).toBeNull();
+        expect(shownValues()).toEqual(['b']);
+    });
+
+    it('draws an info note with the info icon and no warning class', () => {
+        const cb = build({ options: [{ value: 'a', label: 'Aired' }], selectedValue: 'a', note: { text: 'One fact.' } });
+        cb.open();
+
+        const note = container.querySelector('[data-combobox-note]');
+        expect(note?.classList.contains('menu-note--warning')).toBe(false);
+        expect(note?.querySelector('i')?.className).toContain('fa-circle-info');
+    });
+
     it('draws a hint after the label in faded text, so a screen reader reads it second', () => {
         const cb = build({ options: [{ value: 'video', label: 'Video', hint: '@video' }], selectedValue: 'video', checkmark: true });
         cb.open();
@@ -1904,5 +1988,109 @@ describe('the message for a list with no options, and an option hint', () => {
         typeInSearch('@zzz');
         expect(shownValues()).toEqual([]);
         expect(container.querySelector('.combobox-menu__empty')?.textContent).toBe('No matches');
+    });
+});
+
+/**
+ * An option's marks are markup its caller built, such as the icons of the apps that use an
+ * episode order: the open list draws them at the end of the option's row, and the field draws
+ * the chosen option's before its chevron, with the text stopping short of them.
+ */
+describe("an option's marks", () => {
+    let container;
+
+    const marks = (name) => `<span class="mark-test" data-tooltip="${name} uses it">${name}</span>`;
+
+    /** @param {object} [config] */
+    function build(config = {}) {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        return createComboBox({
+            container,
+            options: [
+                { value: 'aired', label: 'Aired', marksHtml: marks('Plex') + marks('Sonarr') },
+                { value: 'dvd', label: 'DVD' },
+            ],
+            selectedValue: 'aired',
+            ...config,
+        });
+    }
+
+    afterEach(() => container.remove());
+
+    it('draws them at the end of the row in the open list', () => {
+        const cb = build();
+        cb.open();
+
+        const [aired, dvd] = container.querySelectorAll('.combobox-option');
+        const drawn = aired.querySelector('.combobox-option__marks');
+        expect([...drawn.querySelectorAll('.mark-test')].map((mark) => mark.textContent)).toEqual(['Plex', 'Sonarr']);
+        expect(aired.lastElementChild).toBe(drawn);
+        expect(drawn.querySelector('.mark-test').dataset.tooltip).toBe('Plex uses it');
+        expect(dvd.querySelector('.combobox-option__marks')).toBeNull();
+    });
+
+    it('draws the chosen option\'s in the field, and none for an option without marks', () => {
+        const cb = build();
+        const field = container.querySelector('.combobox-marks');
+        expect(field?.hidden).toBe(false);
+        expect(field?.textContent).toBe('PlexSonarr');
+        expect(container.querySelector('.combobox').classList.contains('has-marks')).toBe(true);
+
+        cb.setValue('dvd');
+
+        expect(field?.hidden).toBe(true);
+        expect(field?.innerHTML).toBe('');
+        expect(container.querySelector('.combobox').classList.contains('has-marks')).toBe(false);
+    });
+
+    it('draws the field\'s marks again when the options are replaced', () => {
+        const cb = build();
+        cb.setOptions([{ value: 'aired', label: 'Aired', marksHtml: marks('Jellyfin') }]);
+
+        expect(container.querySelector('.combobox-marks')?.textContent).toBe('Jellyfin');
+    });
+
+    it('opens the list when the marks in the field are pressed', () => {
+        build();
+        const field = container.querySelector('.combobox-marks');
+
+        field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+        expect(container.querySelector('.combobox').classList.contains('is-open')).toBe(true);
+        expect(document.activeElement).toBe(container.querySelector('.combobox-input'));
+    });
+});
+
+/**
+ * A field that only shows its choice keeps the start of a long choice in view when it takes the
+ * focus, so the text never scrolls sideways and stays scrolled after the focus leaves.
+ */
+describe('a field that shows a long choice', () => {
+    it('keeps its caret at the start when it takes the focus', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.setSelectionRange(input.value.length, input.value.length);
+
+        input.focus();
+
+        expect([input.selectionStart, input.selectionEnd, input.scrollLeft]).toEqual([0, 0, 0]);
+        container.remove();
+    });
+
+    it('shows the start of its choice again when the focus leaves', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({ container, options: [{ value: 'a', label: 'Automatic: S34E01 “48 Hours Suspicion”: The Tiger King Mystery' }], selectedValue: 'a' });
+        const input = /** @type {HTMLInputElement} */ (container.querySelector('.combobox-input'));
+        input.focus();
+        input.scrollLeft = 24;
+
+        input.blur();
+
+        expect(input.scrollLeft).toBe(0);
+        container.remove();
     });
 });

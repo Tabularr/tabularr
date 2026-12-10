@@ -61,7 +61,7 @@ final class BazarrAdapterTest extends TestCase
         $result = (new BazarrConnectionTester(new ConnectionHttp($fixture->http, $fixture->logger)))
             ->test('bazarr', ['type' => 'bazarr', 'address' => 'fixture.invalid', 'api_key' => 'wrong'], []);
 
-        self::assertSame([false, 'Bazarr rejected the API key (HTTP 401).'], [$result->isSuccess(), $result->getMessage()]);
+        self::assertSame([false, 'Bazarr at fixture.invalid refused the API key.'], [$result->isSuccess(), $result->getMessage()]);
     }
 
     public function testTheFinderAsksPort6767AndKnowsBazarrByItsPageTitle(): void

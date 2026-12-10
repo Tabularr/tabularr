@@ -24,10 +24,15 @@ const detailsCombo = {
 };
 const createComboBox = vi.fn(() => combo);
 
-vi.mock('app/combobox', () => ({
-    createComboBox,
-    getCombobox: vi.fn(id => ({'connection-scan-requests': scanCombo, 'connection-details-kept': detailsCombo})[id] || combo),
-}));
+// A mapping row's local half is the real combobox, so its list and its posted value are tested.
+vi.mock('app/combobox', async () => {
+    const actual = await vi.importActual('app/combobox');
+    return {
+        createComboBox: (config) => (config?.name === 'local[]' ? actual.createComboBox(config) : createComboBox(config)),
+        getCombobox: vi.fn(id => ({'connection-scan-requests': scanCombo, 'connection-details-kept': detailsCombo})[id] || combo),
+        getComboboxFromElement: actual.getComboboxFromElement,
+    };
+});
 
 // Mimics confirm.js's real task handling just enough for the delete flow: run
 // submit(requestId, state) and resolve `confirmed` from its result, instead of
@@ -326,7 +331,6 @@ beforeEach(async () => {
                 <div id="path-mapping-discovery-note" hidden></div>
                 <div id="path-mapping-suggestion" hidden><span id="path-mapping-suggestion-text"></span></div>
                 <span data-path-mapping-remote-heading>Path the other service reports</span>
-                <datalist id="path-mapping-local-options"></datalist>
                 <div id="connection-path-mapping-rows"></div>
                 <button id="add-connection-path-mapping" type="button"></button>
                 <button id="detect-connection-path-mappings" type="button"></button>
@@ -943,6 +947,24 @@ describe('Test-connection button', () => {
         const payload = JSON.parse(init.body);
         expect(payload.type).toBe('sonarr');
         expect(payload._csrf).toBeUndefined();
+    });
+
+    /**
+     * A connection that does not answer is named in the sentence the test returns, as the
+     * connection monitor names it, so the dialog sends the name it holds. Without it the
+     * server could name only the type, "Sonarr did not answer at ...".
+     */
+    it('sends the display name, so the answer names the connection', async () => {
+        document.getElementById('add-connection-btn').click();
+        chooseType('sonarr');
+        document.getElementById('connection-name').value = 'Sonarr 4K';
+        fetch.mockClear();
+
+        document.getElementById('test-connection-btn').click();
+        await Promise.resolve();
+
+        const call = fetch.mock.calls.find(([url]) => url === '/settings/connections/test');
+        expect(JSON.parse(call[1].body).name).toBe('Sonarr 4K');
     });
 });
 
@@ -1787,11 +1809,54 @@ describe('path mappings are detected on request', () => {
  * by index. So the only thing that could break this is the DOM order, which is exactly
  * what the swap changed and exactly what nothing else asserts.
  */
+/**
+ * The local half lists the library folders in Tabularr's own menu, where a datalist drew the
+ * browser's, and still takes a path typed by hand.
+ */
+describe('the local half of a mapping row', () => {
+    it('lists the folders the server names and posts a typed path, tidied', async () => {
+        foldersFixture = {ok: true, remote_folders: [], local_paths: ['Z:', 'Z:/Videos']};
+        document.querySelector('[data-manage-path-mappings]').click();
+        document.getElementById('detect-connection-path-mappings').click();
+        const row = document.querySelector('.path-mapping-row');
+        const field = row.querySelector('.path-mapping-local .combobox-input');
+        expect(document.querySelector('datalist')).toBeNull();
+        expect(field.hasAttribute('list')).toBe(false);
+
+        await vi.waitFor(() => {
+            field.focus();
+            field.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+            expect([...row.querySelectorAll('.combobox-option')].map((option) => option.textContent.trim())).toEqual(['Z:', 'Z:/Videos']);
+        });
+
+        field.value = ['Y:', 'Shows', ''].join(String.fromCharCode(92));
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+        field.dispatchEvent(new FocusEvent('blur'));
+        field.dispatchEvent(new FocusEvent('focusout', {bubbles: true}));
+        expect(row.querySelector('input[name="local[]"]').value).toBe('Y:/Shows');
+        expect(row.querySelector('.path-mapping-remove').disabled).toBe(false);
+    });
+});
+
+describe('the local half of a mapping row with nothing to suggest', () => {
+    it('says so in its open list, rather than open an empty strip', () => {
+        document.querySelector('[data-manage-path-mappings]').click();
+        const row = document.querySelector('.path-mapping-row');
+        const field = row.querySelector('.path-mapping-local .combobox-input');
+
+        field.focus();
+        field.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+
+        expect(row.querySelector('.combobox-option')).toBeNull();
+        expect(row.querySelector('.combobox-menu__empty')?.textContent).toBe('Tabularr has no folder to suggest yet, so type the folder it uses.');
+    });
+});
+
 describe('mapping rows put the local path first', () => {
     it('renders local, then the reported path, then remove', () => {
         document.querySelector('[data-manage-path-mappings]').click();
 
-        const inputs = [...document.querySelectorAll('.path-mapping-row input')];
+        const inputs = [...document.querySelectorAll('.path-mapping-row input[name]')];
         expect(inputs.map((input) => input.name)).toEqual(['local[]', 'remote[]']);
     });
 

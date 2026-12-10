@@ -56,9 +56,9 @@ Below the cards, the left column narrows the list. It holds:
 - one entry for each connection
 - one entry for each group
 
-The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column, from every list of tags, *Local only* and *Archived* included. Dragging a checked tag moves every checked tag with it.
 
-A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link.
+A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link. In *Imported* and *All*, dragging the chip of the tag here onto a group in the left column moves that tag, and the tags of the other checked rows when its row is checked. A connection tag that is not linked to a tag here has no chip to drag.
 
 In a window narrower than 960 pixels, a button showing the open view replaces the left column and lists every view with its count. Use *Set Group* to move a tag to a group there. Where there is no room for a group's name, its first letters show beside its color, and hovering, focusing, or tapping them shows the name. A tag with five or more links shows three, and clicking the number of the rest opens them.
 
@@ -70,7 +70,7 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 *Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
 
-A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, which has none. The dialog never changes a connection's rules.
+A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, Jellyfin, and Emby, which have none. The dialog never changes a connection's rules.
 
 A copy of a series in a second root folder shows the series' tags, but Sonarr only knows one of the two folders. A tag sent from the copy would change the series there, along with every release profile or indexer tied to that tag, so the copy sends no tags. *Save Tags* names the folder Sonarr knows, and a link's change on the copy waits under its section with the same note. Change the tags from the title in that folder. Radarr works the same way.
 
@@ -101,7 +101,7 @@ A link at the bottom opens the tag's titles in the {page:MediaTable}. *Archive* 
 
 ## Groups
 
-A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *Color*, and *Icon*.
+A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *Color*, and *Icon*. *Preview* shows the group as the left column will show it, with its number of tags, and the chip of a tag that follows the group's color and icon. It changes as you type the name and pick the color and the icon. When *New Group…* in a tag's *Group* list opened the dialog, the chip carries that tag's name.
 
 *New tags join automatically* has the filters that decide which tags join. They are checked once, when a sync creates a tag, so a tag you move out by hand stays out. The first group in order with a matching filter gets the tag, and a group with no filter gets none.
 
@@ -141,7 +141,7 @@ A warning mark sits beside the connection tag on the tag's row, and {page:Settin
 | *Keep New Name* | Keeps the link under the linked connection's new name. Use it when you renamed the tag there. It isn't offered when the linked connection has no tag with that number. |
 | *Link Another Tag* | Links another connection tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
 
-*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and Plex links follow the label's name. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
+*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and the links of Plex, Jellyfin, and Emby follow the tag's name there. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
 
 ## Merge or delete a tag
 
@@ -167,7 +167,7 @@ With no rule yet, the page says what a rule does and offers *Starter Rules* and 
 
 *Starter Rules* lists the rules Tabularr ships, such as 4K, Dolby Vision, HDR10+, Remux by File
 Name, Anime by Folder, No English Subtitles, Commentary Track, Low Bitrate 1080p, Dual Audio,
-Atmos, Missing Episodes, and Wrong Plex Match. *Add* saves one with its tag, switched off, and
+Atmos, Missing Episodes, and Wrong Media Server Match. *Add* saves one with its tag, switched off, and
 shows the titles it would tag under its row. Turn it on to tag them. A tag here with the same
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
@@ -262,17 +262,21 @@ Tags a title with a video file or a disc image that has no English subtitle trac
 
 In the sentence: *any file* and `@video, @disc`. The two rules on *No Track* look for a file without the track, rather than for a file with another track: a file matches when none of its subtitle tracks is English and not forced. *Language Normalized* reads *English* for every English tag, such as `en`, `eng`, `en-US`, and `en-GB`, where *Language* holds the tag as the file has it, so `en` there misses `en-US`. *Forced* `≠` *Yes* counts a track whose file doesn't say whether it is forced, such as a TV recording's closed captions, as English subtitles. `@video, @disc` keeps a music album out, because it has no video and so needs no subtitles, and it leaves out a subtitle file and a cover image beside a video, which MediaInfo doesn't read. `@disc` takes in a disc image, such as an ISO file, whose subtitle tracks MediaInfo reads as it reads a video's. *Video Count* leaves out a file with a video extension that holds no picture. A video MediaInfo has read and that has no subtitle track has no English subtitles, so it is tagged. A video MediaInfo hasn't read yet leaves its title undecided until it has. A series is tagged when one of its episodes has no English subtitles, so the tag says which series to look at. These are the rules of the No English Subtitles [filter template](../media-table/filters.md), so the tag and the filter find the same titles.
 
-Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Plex Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
+Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Media Server Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
 
-#### A wrong Plex episode match
+#### A media server shows another episode
 
-Tags a series where Plex shows a file as another episode than the one its name says.
+Tags a series where a media server shows a file as another episode than the one its name says.
 
-| Column | Operator | Value |
-|---|---|---|
-| Plex Episode / Track › *Episode Match* | `=` | *Shows Another Episode* |
+| Column | Operator | Value | And/Or |
+|---|---|---|---|
+| Plex Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | Or |
+| Jellyfin Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | Or |
+| Emby Episode / Track › *Episode Match* | `=` | *Shows Another Episode* | |
 
-In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. *Not Matched* finds the files Plex hasn't matched at all.
+In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. A server you haven't connected has no *Episode Match* to read, so the rule looks at the ones you have. *Not Matched* finds the files a server hasn't matched at all.
+
+A rule you added as Wrong Plex Match, which looked at Plex alone, looks at every media server after the update, as long as you haven't changed it. It keeps its name and its tag. A rule you changed stays as you left it.
 
 #### A season with missing episodes
 
@@ -424,7 +428,7 @@ Switching a connection on from *Off* opens this preview first, because the first
 
 ## Pitfalls and quirks
 
-A tag waiting for a Plex connection that is paused because it answers as another server, as [Connections](connections.md#a-media-server-that-answers-as-another-server) says, is not sent until you clear or keep that data, and the wait spends none of its tries.
+A tag waiting for a Plex, Jellyfin, or Emby connection that is paused because it answers as another server, as [Connections](connections.md#a-media-server-that-answers-as-another-server) says, is not sent until you clear or keep that data, and the wait spends none of its tries.
 
 Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog but doesn't undo them.
 

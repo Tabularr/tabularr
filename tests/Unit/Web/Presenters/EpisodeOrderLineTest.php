@@ -30,7 +30,7 @@ final class EpisodeOrderLineTest extends TestCase
         $line = self::line(new EpisodeOrderScore(12, 0, 0, 0, true, 2));
 
         self::assertSame('All 12 at the same episode number, 2 to review', $line->sentence());
-        self::assertSame('143 of 144 at the same episode number, 1 to review', self::line(new EpisodeOrderScore(143, 1, 0, 0, true, 1))->sentence());
+        self::assertSame('143 of 144 at the same episode number, 1 at another number, 1 to review', self::line(new EpisodeOrderScore(143, 1, 0, 0, true, 1))->sentence());
         self::assertSame(
             [[EpisodeOrderFit::Same, 10, '10 same'], [EpisodeOrderFit::Review, 2, '2 to review']],
             array_map(static fn(array $part): array => [$part['fit'], $part['files'], $part['text']], $line->parts()),
@@ -41,8 +41,21 @@ final class EpisodeOrderLineTest extends TestCase
     {
         $line = self::line(new EpisodeOrderScore(8, 2, 1, 1, false, 1));
 
-        self::assertSame('8 of 12 at the same episode number, 1 to review', $line->sentence());
+        self::assertSame('8 of 12 at the same episode number, 2 at another number, 1 to review', $line->sentence());
         self::assertSame([7, 2, 2, 1], array_column($line->parts(), 'files'));
+    }
+
+    /** The files at another number that the order lists among its specials are said apart, and form a part of their own. */
+    public function testTheFilesAtAnotherNumberSayHowManyAreSpecials(): void
+    {
+        $line = self::line(new EpisodeOrderScore(18, 4, 0, 0, false, specials: 1));
+
+        self::assertSame('18 of 22 at the same episode number, 4 at another number, 1 of them a special', $line->sentence());
+        self::assertSame(['18 same', '3 different', '1 special'], array_column($line->parts(), 'text'));
+        self::assertSame('20 of 22 at the same episode number, 2 at another number, both of them specials', self::line(new EpisodeOrderScore(20, 2, 0, 0, false, specials: 2))->sentence());
+        self::assertSame('21 of 22 at the same episode number, 1 at another number, which is a special', self::line(new EpisodeOrderScore(21, 1, 0, 0, false, specials: 1))->sentence());
+        self::assertSame('19 of 22 at the same episode number, 3 at another number, all of them specials', self::line(new EpisodeOrderScore(19, 3, 0, 0, false, specials: 3))->sentence());
+        self::assertSame('17 of 22 at the same episode number, 5 at another number, 2 of them specials', self::line(new EpisodeOrderScore(17, 5, 0, 0, false, specials: 2))->sentence());
     }
 
     private static function line(EpisodeOrderScore $score): EpisodeOrderLine

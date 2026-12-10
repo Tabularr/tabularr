@@ -182,7 +182,7 @@ final class PlexApiClientTest extends TestCase
             'https://plex.invalid/library/sections/1/refresh?path=%2Fmedia',
             ['Accept: application/json', 'X-Plex-Token: tok'],
             ['connect_timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
-                'timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS, 'follow_location' => true],
+                'timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS, 'follow_location' => true, 'log_failure' => false],
         )->willReturn(['ok' => true, 'status' => 200, 'body' => '', 'error' => null]);
         self::assertTrue($this->make($http)->refreshSectionPath('https://plex.invalid', 'tok', '1', '/media')->isSuccess());
     }
@@ -598,7 +598,11 @@ final class PlexApiClientTest extends TestCase
         $sut = $this->make($this->client(['body' => '']));
 
         self::assertTrue($sut->getSections('http://plex:32400', 'tok')->isRuntimeFailure());
-        self::assertNull($sut->getMetadataBatch('http://plex:32400', 'tok', [1])->getFailureReason(), 'an empty answer is not a time limit');
+        self::assertNotContains(
+            $sut->getMetadataBatch('http://plex:32400', 'tok', [1])->getFailureReason(),
+            [\App\Connections\Registry\ConnectionFailure::TimedOut, \App\Connections\Registry\ConnectionFailure::Silent],
+            'an empty answer is not a time limit',
+        );
     }
 
     /** A batch Plex did not answer in time says so, so the caller can ask for it in smaller batches. */
@@ -609,7 +613,7 @@ final class PlexApiClientTest extends TestCase
         $batch = $sut->getMetadataBatch('http://plex:32400', 'tok', [1, 2], true, true);
 
         self::assertTrue($batch->isRuntimeFailure());
-        self::assertSame(\App\Connections\Plex\Clients\PlexRequestFailure::TimedOut, $batch->getFailureReason());
+        self::assertSame(\App\Connections\Registry\ConnectionFailure::TimedOut, $batch->getFailureReason());
     }
 
     public function testNon2xxStatusIsRuntimeFailure(): void
@@ -871,6 +875,7 @@ final class PlexApiClientTest extends TestCase
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout' => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ],
         )->willReturn(['status' => $status, 'body' => '', 'error' => null]);
 

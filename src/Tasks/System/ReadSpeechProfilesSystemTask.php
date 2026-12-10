@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Config\Cli\RunOptions;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileFileRead;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRead;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
+use Override;
+
+/**
+ * Read Speech Profiles: reads the speech profile of each video something asked for through
+ * {@see SpeechProfiles::ask()}, one video at a time, the latest ask first, and keeps it for the
+ * subtitle syncs that line a subtitle up with the speech, and runs each check of a subtitle
+ * against the speech that {@see SpeechChecks} keeps waiting once its video's profile is kept.
+ *
+ * The checks whose profile is kept already run first, because each takes about a second and
+ * reads no video, and the checks of each video run as soon as its profile is read, so a person
+ * who asked sees the answer without waiting for the other videos. {@see SpeechCheckFollowUp}
+ * then draws the rows and the steps that wait on them again.
+ *
+ * {@see \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty} starts it while an ask waits. Each read decodes one audio track of
+ * the whole video through FFmpeg, which reads the whole file from its drive, so it reads nothing
+ * while a library scan runs or waits: a scan that starts ends the read under way, whose ask
+ * waits for the next run, and the next run goes on after the scan. A cancel ends the read under
+ * way the same way. After a run that read a profile, the profiles past Keep Speech Profiles'
+ * size go, the least recently used first. While New Subtitles is off a run first takes away the
+ * asks that only a setting made, so it reads only what a person asked for.
+ */
+final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
+{
+    public function __construct(
+        private SpeechProfileAsks $asks,
+        private SpeechProfileFileRead $fileRead,
+        private SpeechProfiles $profiles,
+        private SpeechChecks $checks,
+        private SpeechCheckFollowUp $followUp,
+        private ActiveLibraryScans $scans,
+        private MonotonicClock $clock,
+        private RunOptions $runOptions,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        if ($this->runOptions->isDryRun()) {
+            return Result::dryRunNoOp('Read Speech Profiles reads nothing during a dry run.');
+        }
+        if (!$this->checks->asksByItself()) {
+            // An ask a setting made before New Subtitles was turned off reads nothing.
+            $this->checks->dropSettingAsks()->log($this->resultHandler, __METHOD__);
+        }
+        $owed = $this->asks->owedCount()->log($this->resultHandler, __METHOD__);
+        $total = $owed->isSuccess() ? $owed->getValue() : 0;
+        $reporter->emit('running', 1, sprintf('Reading the speech of %s.', CountFormatter::withNoun($total, 'video', 'videos')), null, 'info');
+
+        $read = 0;
+        $refused = 0;
+        $checked = $this->runChecks($reporter);
+        $stopped = '';
+        /** @var array<string, true> $seen the asks this run took, so one it could not settle is not taken again */
+        $seen = [];
+        while ($stopped === '') {
+            $stopped = $this->stopReason($reporter);
+            if ($stopped !== '') {
+                break;
+            }
+            $next = $this->asks->next()->log($this->resultHandler, __METHOD__);
+            if ($next->isFailure()) {
+                return Result::databaseFailure('The videos whose speech is asked for could not be listed.')
+                    ->withCategory(LogCategory::forClass(self::class))->withCause($next);
+            }
+            $ask = $next->getValue();
+            if ($ask === null || isset($seen[$ask->mediaFileId . '|' . $ask->askedAt])) {
+                break;
+            }
+            $seen[$ask->mediaFileId . '|' . $ask->askedAt] = true;
+
+            $outcome = $this->fileRead->read($ask, $this->stopWatch($reporter))->log($this->resultHandler, __METHOD__);
+            if ($outcome->isFailure()) {
+                return Result::databaseFailure('A speech profile could not be kept.')->withCategory(LogCategory::forClass(self::class))->withCause($outcome);
+            }
+            $done = $outcome->getValue()->outcome;
+            if ($done === SpeechProfileRead::STOPPED) {
+                // FFmpeg was ended for a cancel or a scan, so the ask waits for the next run.
+                $stopped = $this->stopReason($reporter);
+                $stopped = $stopped === '' ? 'canceled' : $stopped;
+            }
+            $read += $done === SpeechProfileRead::READ ? 1 : 0;
+            $refused += $done === SpeechProfileRead::REFUSED ? 1 : 0;
+            if ($done === SpeechProfileRead::READ || $done === SpeechProfileRead::REFUSED) {
+                $checked += $this->runChecks($reporter);
+            }
+            $taken = count($seen);
+            $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the speech of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
+        }
+        if ($read > 0) {
+            $this->profiles->prune(time())->log($this->resultHandler, __METHOD__);
+        }
+
+        $sofar = $read === 0 ? 'before reading the speech of any video' : 'after reading the speech of ' . CountFormatter::withNoun($read, 'video', 'videos');
+        $notRead = $refused === 0 ? '' : 'Tabularr could not read the speech of ' . CountFormatter::withNoun($refused, 'video', 'videos') . ', such as a video whose audio is only dubbed.';
+        if ($stopped === 'canceled') {
+            return Result::noOp(trim('Read Speech Profiles was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        }
+        $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the speech.';
+        $message = trim(match (true) {
+            $stopped === 'scan' => 'Paused for a library scan ' . $sofar . '. The next run goes on after the scan.',
+            $read > 0 => 'Read the speech of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
+            $refused > 0, $checked > 0 => '',
+            default => 'No video was waiting for its speech to be read.',
+        } . ' ' . $checks . ' ' . $notRead);
+        $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
+
+        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs the checks against the speech whose profile is kept now, and draws again what waits
+     * on them. It answers how many it ran.
+     */
+    private function runChecks(TaskProgressReporter $reporter): int
+    {
+        $settled = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
+        if ($settled->isFailure()) {
+            return 0;
+        }
+        $this->followUp->after($settled->getValue());
+
+        return count($settled->getValue());
+    }
+
+    /**
+     * What a read asks while FFmpeg runs: whether the run is canceled or a library scan started,
+     * which it looks up at most every {@see SettingsRegistry::SPEECH_PROFILE_READ_STOP_LOOK_SECONDS}.
+     *
+     * @return \Closure(): bool
+     */
+    private function stopWatch(TaskProgressReporter $reporter): \Closure
+    {
+        $lastLook = $this->clock->now();
+
+        return function () use ($reporter, &$lastLook): bool {
+            if ($this->clock->now() - $lastLook < SettingsRegistry::SPEECH_PROFILE_READ_STOP_LOOK_SECONDS) {
+                return false;
+            }
+            $lastLook = $this->clock->now();
+
+            return $this->stopReason($reporter) !== '';
+        };
+    }
+
+    /** Why the run stops now: `canceled`, `scan` while a library scan runs or waits, or empty. */
+    private function stopReason(TaskProgressReporter $reporter): string
+    {
+        if ($reporter->isCancelRequested()) {
+            return 'canceled';
+        }
+        $active = $this->scans->any()->log($this->resultHandler, __METHOD__);
+
+        return $active->isSuccess() && $active->getValue() === true ? 'scan' : '';
+    }
+}

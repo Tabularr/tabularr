@@ -87,10 +87,10 @@ final readonly class JellyfinFamilyConnectionTester implements ConnectionTester
 
         $failure = ConnectionHttp::testFailure(
             $response->getValue(),
-            $label,
+            ConnectionHttp::nameOf($connection, $type),
+            $baseUrl,
             $token !== '',
             '%s requires an API key but none was provided (HTTP %d).',
-            '%s rejected the API key (HTTP %d).',
         );
         if ($failure !== null) {
             return $failure;

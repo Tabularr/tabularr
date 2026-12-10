@@ -134,11 +134,41 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         self::assertSame('@video, @audio, @disc', $this->rule($atmosId)->fileExtensions);
     }
 
-    /** A starter on file names or Plex's match keeps looking at the video files alone, so it has no form of version 2. */
+    /**
+     * A starter on file names or a server's match keeps looking at the video files alone, so it has
+     * no form of version 2. Wrong Media Server Match took the place of Wrong Plex Match at version 4,
+     * so both forms of Wrong Plex Match are its earlier forms.
+     */
     public function testTheStartersThatKeepTheVideoFilesHaveNoSecondForm(): void
     {
         self::assertCount(1, RetiredStarterRuleForms::forms()['remux-by-file-name']);
-        self::assertCount(1, RetiredStarterRuleForms::forms()['wrong-plex-match']);
+        self::assertSame([2, 4], array_column(RetiredStarterRuleForms::forms()['wrong-media-server-match'], 'retired_in'));
+        self::assertSame(['Wrong Plex Match', 'Wrong Plex Match'], array_column(RetiredStarterRuleForms::forms()['wrong-media-server-match'], 'name'));
+    }
+
+    /**
+     * An unchanged copy of Wrong Plex Match, which looked only at Plex, looks at every media server
+     * after the update, and keeps its name, its switch, and its tag. A copy a person changed stays.
+     */
+    public function testAnUnchangedWrongPlexMatchLooksAtEveryMediaServer(): void
+    {
+        $this->assertSucceeded($this->settings->compareAndSetString(StarterRuleCopyUpgrade::SETTING_KEY, '', '3'));
+        $plexOnly = RetiredStarterRuleForms::forms()['wrong-media-server-match'][1];
+        $copy = $this->save('Wrong Plex Match', $plexOnly, true, $plexOnly['description']);
+        $changed = $plexOnly;
+        $changed['conditions'][0]['values'] = ['another', 'unmatched'];
+        $edited = $this->save('Wrong Plex Match 2', $changed, false, $plexOnly['description']);
+        $before = $this->rule($edited);
+
+        self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
+
+        $rule = $this->rule($copy);
+        $present = $this->present('Wrong Media Server Match');
+        self::assertSame(['Wrong Plex Match', true, [7]], [$rule->name, $rule->enabled, $rule->tagIds]);
+        self::assertSame(['plex_entry', 'jellyfin_entry', 'emby_entry'], array_column($rule->conditions, 'source'));
+        self::assertSame(TitleTagRuleService::normalizeConditions($present['conditions']), $rule->conditions);
+        self::assertSame($present['description'], $rule->description);
+        self::assertEquals($before, $this->rule($edited));
     }
 
     /** An install that took an earlier version upgrades the copies of the next ones once more. */
@@ -150,7 +180,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
 
         self::assertSame(1, $this->assertSucceeded($this->upgrade->upgradeIfPending()));
         self::assertSame('@video, @disc', $this->rule($id)->fileExtensions);
-        self::assertSame(3, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? null));
+        self::assertSame(StarterRuleCopyUpgrade::VERSION, Cast::toInt($this->assertSucceeded($this->settings->getByKey(StarterRuleCopyUpgrade::SETTING_KEY))['value'] ?? null));
     }
 
     /** The ids the rule dialog gives each condition do not make a copy a changed one. */
@@ -297,8 +327,15 @@ final class StarterRuleCopyUpgradeTest extends TestCase
             }
         }
         $before = array_map(fn(int $id): TitleTagRule => $this->rule($id), $changed);
-        // Anime by Folder and Missing Episodes never changed, and the newest version shipped every starter as it is now.
-        self::assertSame($installed === StarterRuleCopyUpgrade::VERSION ? 12 : ($installed === 2 ? 4 : 2), count($same));
+        // Anime by Folder and Missing Episodes never changed, Remux by File Name has looked at the video
+        // files alone since version 2, version 3 shipped every starter as it is now but Wrong Plex
+        // Match, and the newest version shipped every starter as it is now.
+        self::assertSame(match ($installed) {
+            StarterRuleCopyUpgrade::VERSION => 12,
+            3 => 11,
+            2 => 3,
+            default => 2,
+        }, count($same));
 
         self::assertSame(count($unchanged), $this->assertSucceeded($this->upgrade->upgradeIfPending()));
 
@@ -327,12 +364,12 @@ final class StarterRuleCopyUpgradeTest extends TestCase
         foreach (range(0, StarterRuleCopyUpgrade::VERSION - 1) as $version) {
             foreach ($shipped[$version] as $index => $form) {
                 $next = $shipped[$version + 1][$index];
-                self::assertSame($form['name'], $next['name']);
+                self::assertSame(self::starterIdOf($form['name']), self::starterIdOf($next['name']));
                 if (self::shape($form) === self::shape($next)) {
                     continue;
                 }
                 $listed = array_values(array_filter(
-                    $retired[StarterRuleRepository::id($form['name'])] ?? [],
+                    $retired[self::starterIdOf($form['name'])] ?? [],
                     static fn(array $old): bool => self::shape($old) === self::shape($form),
                 ));
                 self::assertCount(1, $listed, $form['name'] . ' as version ' . $version . ' shipped it is a retired form');
@@ -346,6 +383,22 @@ final class StarterRuleCopyUpgradeTest extends TestCase
             sort($sorted);
             self::assertSame($sorted, $versions, $id . ' lists its forms oldest first');
         }
+    }
+
+    /**
+     * The id of the starter a rule of that name is a copy of now: the starter whose earlier forms
+     * carry the name, as Wrong Plex Match's are Wrong Media Server Match's, or else the starter of
+     * that name.
+     */
+    private static function starterIdOf(string $name): string
+    {
+        foreach (RetiredStarterRuleForms::forms() as $id => $forms) {
+            if ($id !== StarterRuleRepository::id($name) && in_array($name, array_column($forms, 'name'), true)) {
+                return $id;
+            }
+        }
+
+        return StarterRuleRepository::id($name);
     }
 
     /**
@@ -374,7 +427,7 @@ final class StarterRuleCopyUpgradeTest extends TestCase
      */
     private function present(string $name): array
     {
-        $starter = $this->assertSucceeded($this->starters->find(StarterRuleRepository::id($name)));
+        $starter = $this->assertSucceeded($this->starters->find(self::starterIdOf($name)));
         self::assertNotNull($starter, $name . ' is a starter');
 
         return $starter;

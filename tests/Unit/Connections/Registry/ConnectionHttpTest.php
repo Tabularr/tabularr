@@ -50,27 +50,27 @@ final class ConnectionHttpTest extends TestCase
         yield 'a redirect' => [302, null, true, 'Fake answered HTTP 302, a redirect, so this address does not reach its API. Check the address, the port, and the URL base.'];
         yield 'the last redirect status' => [399, null, true, 'Fake answered HTTP 399, a redirect, so this address does not reach its API. Check the address, the port, and the URL base.'];
         yield 'no key' => [401, 'Unauthorized', false, 'Fake needs a key (HTTP 401).'];
-        yield 'refused key' => [403, 'Forbidden', true, 'Fake refused the key (HTTP 403).'];
+        yield 'refused key' => [403, 'Forbidden', true, 'Fake at fake.invalid:8989 refused the API key.'];
         yield 'throttled' => [429, 'HTTP 429', true, 'Fake is throttling requests and answered HTTP 429 Too Many Requests. Test again in a few minutes.'];
-        yield 'server error' => [500, null, true, 'Fake answered HTTP 500. The error is on its side or in a proxy in front of it.'];
-        yield 'proxy error' => [502, null, true, 'Fake answered HTTP 502. The error is on its side or in a proxy in front of it.'];
-        yield 'wrong address' => [404, null, true, 'Fake answered HTTP 404. Check the address, the port, and the URL base.'];
-        yield 'no detail' => [0, null, true, 'Fake unreachable: Unknown error'];
+        yield 'server error' => [500, null, true, 'Fake at fake.invalid:8989 answered with an error of its own.'];
+        yield 'proxy error' => [502, null, true, 'Fake at fake.invalid:8989 answered with an error of its own.'];
+        yield 'wrong address' => [404, null, true, 'Fake at fake.invalid:8989 answered with an error of its own. Check the address, the port, and the URL base.'];
+        yield 'refused connection' => [0, 'Failed to connect to fake.invalid port 8989 after 0 ms: Could not connect to server', true, 'Fake did not answer at fake.invalid:8989; nothing is accepting connections there.'];
     }
 
     #[DataProvider('responses')]
     public function testATestFailureNamesTheCredentialOrTheReach(int $status, ?string $error, bool $sentKey, ?string $message): void
     {
         $response = Fixture::response('{}', $status, $error);
-        $failure = ConnectionHttp::testFailure($response, 'Fake', $sentKey, '%s needs a key (HTTP %d).', '%s refused the key (HTTP %d).');
+        $failure = ConnectionHttp::testFailure($response, 'Fake', 'http://fake.invalid:8989/api/v3/system/status', $sentKey, '%s needs a key (HTTP %d).');
 
         self::assertSame($message, $failure?->getMessage());
         self::assertSame($message === null ? null : 'ConnectionTester', $failure?->getCategory());
     }
 
     /**
-     * A Test that runs out of time says in a sentence whether the service accepted the connection
-     * and how long Tabularr waited, rather than repeating the transfer library's own words.
+     * A Test that runs out of time says whether the service accepted the connection, rather than
+     * repeating the transfer library's own words.
      */
     public function testATimedOutTestSaysWhetherTheServiceAcceptedTheConnection(): void
     {
@@ -81,12 +81,12 @@ final class ConnectionHttpTest extends TestCase
 
         self::assertSame(
             [
-                'Fake accepted the connection but sent no answer within 20 seconds, so Tabularr stopped waiting. Check that the address and the port belong to Fake, and that Fake is not stuck on other work.',
-                'Fake did not accept a connection within 10 seconds. Check the address and the port, and that Fake is running.',
+                'Fake did not answer at fake.invalid in time; it accepted the connection and sent nothing back.',
+                'Fake did not answer at fake.invalid; the request ran out of time.',
             ],
             [
-                ConnectionHttp::testFailure($silent, 'Fake', true, '%s needs a key (HTTP %d).', '%s refused the key (HTTP %d).')?->getMessage(),
-                ConnectionHttp::testFailure($closed, 'Fake', true, '%s needs a key (HTTP %d).', '%s refused the key (HTTP %d).')?->getMessage(),
+                ConnectionHttp::testFailure($silent, 'Fake', 'https://fake.invalid/status', true, '%s needs a key (HTTP %d).')?->getMessage(),
+                ConnectionHttp::testFailure($closed, 'Fake', 'https://fake.invalid/status', true, '%s needs a key (HTTP %d).')?->getMessage(),
             ],
         );
     }
@@ -144,6 +144,7 @@ final class ConnectionHttpTest extends TestCase
                 ['get', 'http://fake.invalid/a', ['X-Key: k'], [
                     'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
                     'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+                    'log_failure' => false,
                 ]]],
             [$found->getValue(), $refused->getMessage(), $unreadable->getMessage(),
                 [$refused->getCategory(), $refused->getLogLevel()->value], $fixture->requests[0]],
@@ -163,7 +164,7 @@ final class ConnectionHttpTest extends TestCase
         $client = $this->createMock(HttpClient::class);
         $client->expects(self::once())->method('getEach')->with(
             [['url' => 'http://a.invalid/r', 'headers' => ['X-Key: a']], ['url' => 'http://b.invalid/r', 'headers' => []], ['url' => 'http://c.invalid/r', 'headers' => []], ['url' => 'http://d.invalid/r', 'headers' => []]],
-            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS],
+            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false],
         )->willReturn([Fixture::response('["/a"]'), Fixture::response('', 0, 'Operation timed out'), Fixture::response('{}', 403), Fixture::response('{}', 404)]);
         $client->expects(self::never())->method('get');
         $reader = self::listReader();
@@ -187,7 +188,7 @@ final class ConnectionHttpTest extends TestCase
         $client = $this->createMock(HttpClient::class);
         $client->expects(self::once())->method('getEach')->with(
             [['url' => 'http://a.invalid/r', 'headers' => []], ['url' => 'http://b.invalid/r', 'headers' => []]],
-            ['connect_timeout' => 3, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS],
+            ['connect_timeout' => 3, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false],
         )->willReturn([Fixture::response('[" /tv ","/tv",""]'), Fixture::response('{}', 401)]);
         $reader = self::listReader();
 

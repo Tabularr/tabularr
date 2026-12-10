@@ -3,26 +3,16 @@
   "preset_type": "filter",
   "name": "DTS-HD Audio",
   "category": "Audio",
-  "description": "Finds DTS audio with the XLL lossless extension.",
-  "keywords": ["DTS-HD MA", "master audio", "lossless"],
+  "description": "Finds DTS-HD Master Audio and DTS-HD High Resolution Audio tracks, DTS:X included, by the commercial name MediaInfo gives them.",
+  "keywords": ["DTS-HD MA", "DTS-HD HRA", "master audio", "high resolution audio", "lossless"],
   "config": {
     "rules": [
       {
         "source": "audio",
-        "track": "same",
-        "field": "format",
-        "operator": "eq",
-        "values": [
-          "DTS"
-        ]
-      },
-      {
-        "source": "audio",
-        "track": "same",
-        "field": "format_additional_features",
+        "field": "format_commercial_if_any",
         "operator": "contains",
         "values": [
-          "XLL"
+          "DTS-HD"
         ]
       }
     ],

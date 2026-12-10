@@ -49,13 +49,16 @@ use Tests\Support\ToolPaths;
  * Allow Unconfirmed Cuts is on in most cases, so the cut falls on the exact half when the
  * scripted blackdetect finds nothing, and the parts follow Auto-accept Output. With it off, a
  * file whose cut nothing confirms is not split. A cut at a chapter mark, or at a black screen
- * far from where it was expected, waits for a look even with auto-accept on.
+ * far from where it was expected, follows auto-accept like any other cut, and its report says why.
  */
 final class SplitMultiEpisodeFileStagingTest extends TestCase
 {
     use BuildsASplitEpisodeResolver;
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+
+    /** What the report says of the black screen at 19:21, which is 3:39 from the cut expected at 23:00. */
+    private const string FAR_CUT_NOTE = 'The black screen for the cut at 19:21 is 3:39 from where the cut was expected, at 23:00.';
 
     private string $season;
     private string $source;
@@ -411,54 +414,84 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /**
      * The window runs 270 seconds either side of 23:00, where the cut is expected once the
      * next episode's credits are allowed for. A black screen at 19:21 is inside it but more
-     * than half of it away, so the split is used and staged for a look.
+     * than half of it away, so the cut is made there and the parts follow Auto-accept Output:
+     * on, they are installed with no look, and the report says why the cut is where it is.
      */
-    public function testABlackScreenFarFromTheExpectedCutWaitsForALook(): void
+    public function testABlackScreenFarFromTheExpectedCutIsInstalledWithAutoAcceptOn(): void
     {
         $installer = $this->createMock(StagedOutputInstaller::class);
-        $installer->expects($this->never())->method('install');
+        $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(ProcessOutcome::changed()));
 
         $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
 
+        self::assertFalse($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+        self::assertSame(self::FAR_CUT_NOTE, $outcome->report?->details[1]->text, 'the task monitor says why the cut is where it is');
+    }
+
+    /** With Auto-accept Output off, a far cut waits in Staged Files like any split, with no look asked for and the same note. */
+    public function testABlackScreenFarFromTheExpectedCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
+
         self::assertTrue($outcome->isStaged());
-        self::assertSame(
-            'The black screen for the cut at 19:21 is 3:39 from where the cut was expected, at 23:00. Play from the cut to check where episode 2 starts.',
-            $outcome->reviewReason,
-        );
+        self::assertNull($outcome->reviewReason);
+        self::assertSame(self::FAR_CUT_NOTE, $outcome->report?->details[1]->text);
     }
 
     /**
      * With no black screen, the chapter mark nearest the expected cut at 23:00 inside its
-     * window takes the cut. The marks at 15:00 and 33:20 are outside the window. The cut
-     * waits for a look, and the task monitor's report says it came from a chapter.
+     * window takes the cut. The marks at 15:00 and 33:20 are outside the window. The parts
+     * follow Auto-accept Output, so on they are installed, and the task monitor's report says
+     * the cut came from a chapter.
      */
-    public function testACutWithNoBlackScreenTakesTheNearestChapterMarkAndWaits(): void
+    public function testACutWithNoBlackScreenTakesTheNearestChapterMarkAndIsInstalledWithAutoAcceptOn(): void
     {
         $installer = $this->createMock(StagedOutputInstaller::class);
-        $installer->expects($this->never())->method('install');
+        $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(ProcessOutcome::changed()));
 
         $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false, chapters: [0.0, 900.0, 1365.5, 1530.0, 2000.0]);
 
-        $reason = 'No black screen near 22:30, so the cut is at the chapter mark at 22:45. Play from the cut to check where episode 2 starts.';
-        self::assertTrue($outcome->isStaged());
-        self::assertSame($reason, $outcome->reviewReason);
-        self::assertSame(1365.0, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked to cut at the chapter mark, rounded down to a second');
-        self::assertSame($reason, $outcome->report?->details[1]->text, 'the task monitor says why the parts wait');
+        self::assertFalse($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
     }
 
-    /** Force still takes a chapter mark over the exact half, and still holds the parts for a look. */
-    public function testAForcedRunTakesTheChapterMarkAndWaits(): void
+    /** With Auto-accept Output off, a chapter cut waits in Staged Files with no look asked for and the same note. */
+    public function testAChapterCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
     {
-        $installer = $this->createMock(StagedOutputInstaller::class);
-        $installer->expects($this->never())->method('install');
-
-        $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: true, chapters: [1340.0]);
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, chapters: [0.0, 900.0, 1365.5, 1530.0, 2000.0]);
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame(
-            'No black screen near 22:30, so the cut is at the chapter mark at 22:20. Play from the cut to check where episode 2 starts.',
-            $outcome->reviewReason,
-        );
+        self::assertNull($outcome->reviewReason);
+        self::assertSame(1365.0, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked to cut at the chapter mark, rounded down to a second');
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
+    }
+
+    /** Allow Unconfirmed Cuts still takes a chapter mark over the exact half. */
+    public function testAllowUnconfirmedCutsStillTakesTheChapterMark(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true, chapters: [1340.0]);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+        self::assertSame(1340.0, $outcome->stagedFiles[1]->startSeconds);
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:20.', $outcome->report?->details[1]->text);
+    }
+
+    /**
+     * Allow Unconfirmed Cuts decides only a cut nothing confirms, so turning it on leaves where a
+     * black screen is sought, and which one is found, as it is with the option off.
+     */
+    public function testAllowUnconfirmedCutsDoesNotMoveWhereABlackScreenIsSought(): void
+    {
+        $black = 'black_start:268 black_end:270 black_duration:2';
+        $off = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: $black);
+        $this->setUp();
+        $on = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true, black: $black);
+
+        self::assertNotNull($off->stagedFiles[1]->startSeconds);
+        self::assertSame($off->stagedFiles[1]->startSeconds, $on->stagedFiles[1]->startSeconds);
     }
 
     /** A chapter mark outside the window confirms no cut, so with the option off the file is not split. */
@@ -495,7 +528,23 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertSame(0, $this->segmentRuns, 'the file is never cut');
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Two cuts fall less than a minute apart, at 11:40 and 11:40, so the file is not split', $outcome->report?->summary);
+        self::assertSame('Two cuts fall 0 seconds apart, at 11:40.0 and 11:40.0, so a part would be shorter than a minute and the file is not split', $outcome->report?->summary);
+    }
+
+    /**
+     * Chapter marks at 11:40 and 12:39.96 are the nearest marks for the first two cuts. They
+     * are 59.96 s apart, so the reason gives the gap in seconds and both times to the tenth,
+     * and never reads as if the cuts were a whole minute apart.
+     */
+    public function testCutsJustUnderAMinuteApartGiveTheGapInSeconds(): void
+    {
+        $this->source = $this->season . '/Show S01E01-E06 Six Titles.mkv';
+        file_put_contents($this->source, 'original');
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, chapters: [700.0, 759.96]);
+
+        self::assertSame(0, $this->segmentRuns, 'the file is never cut');
+        self::assertSame('Two cuts fall 59.96 seconds apart, at 11:40.0 and 12:39.9, so a part would be shorter than a minute and the file is not split', $outcome->report?->summary);
     }
 
     public function testABlackScreenNearTheExpectedCutInstallsWithAutoAcceptOn(): void

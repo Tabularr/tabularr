@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Core\Models\Result;
+use App\Library\EpisodeGuard\EpisodeGuard;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -32,6 +34,7 @@ class RebuildTitleMetadataTaskLauncher
         private readonly TaskHandler  $taskHandler,
         private readonly TaskRegistry $taskRegistry,
         private readonly MediaTitleOwedMergeRepository $owed,
+        private readonly ShownEpisodeRepository $shown,
     ) {}
 
     /**
@@ -56,6 +59,42 @@ class RebuildTitleMetadataTaskLauncher
      * @return Result<mixed> the launch's own result, or a no-op, which the caller logs
      */
     public function launchForTitlesWaiting(): Result
+    {
+        return $this->launchOwed();
+    }
+
+    /**
+     * Queues a merge of each series that holds a special a media server shows, because a change of
+     * {@see EpisodeGuard::SPECIALS_SETTING} judges their specials again, and the guard judges a
+     * series inside its merge. The series owe a merge as titles that only gained values, so the run
+     * rebuilds their episode map and judges them, and a library where no server shows a special
+     * queues nothing.
+     *
+     * @return Result<mixed> the launch's own result, or a no-op, which the caller logs
+     */
+    public function launchForSpecialsJudgedAgain(): Result
+    {
+        $series = $this->shown->seriesWithSpecialsShown();
+        if ($series->isFailure()) {
+            return $series;
+        }
+        if ($series->getValue() === []) {
+            return Result::noOp('No media server shows a special.');
+        }
+        $owed = $this->owed->owe($series->getValue(), false);
+        if ($owed->isFailure()) {
+            return $owed;
+        }
+
+        return $this->launchOwed();
+    }
+
+    /**
+     * Queues a run of the titles owed a merge, when any is.
+     *
+     * @return Result<mixed>
+     */
+    private function launchOwed(): Result
     {
         $any = $this->owed->anyOwed();
         if ($any->isFailure()) {

@@ -66,10 +66,10 @@ $dashboardUrlEsc = ViewEscape::escape($dashboardUrl);
             </button>
         </div>
     </div>
-    <div id="task-activity-content"
+    <div id="task-activity-content" data-live-morph
          <?= $dashboardNamesRuns ? '' : 'data-task-dashboard-remembered' ?>
           hx-get="<?= $dashboardUrlEsc ?>"
-          hx-trigger="load, refresh"
+          hx-target="this" hx-disinherit="hx-target" hx-trigger="load, refresh"
           hx-swap="outerHTML">
         <div class="td-loading">Loading tasks…</div>
     </div>

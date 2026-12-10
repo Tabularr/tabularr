@@ -144,4 +144,14 @@ final class LibraryPresetSelectTest extends TestCase
         $this->assertSame('fa-solid fa-sliders', $result['config']['footerButton']['icon']);
         $this->assertSame('/settings/libraries', $result['config']['footerButton']['href']);
     }
+
+    /**
+     * The box's text field is named Libraries, as the Filters box is named Filters, because the field
+     * shows only the chosen preset's name and no label points at it, so a screen reader would read
+     * the name alone.
+     */
+    public function testTheBoxIsNamedForWhatItChooses(): void
+    {
+        $this->assertSame('Libraries', $this->renderPartial()['config']['ariaLabel'] ?? null);
+    }
 }

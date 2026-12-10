@@ -163,15 +163,16 @@ final class SubtitleManagerControllerTest extends TestCase
         $strip->method('fields')->willReturnCallback(static function (int $id, string $done = '', bool $readMissing = false, array $walk = []) use (&$fields): array {
             $fields = [$id, $walk];
 
-            return ['newSubtitleId' => $id, 'alerts' => [], 'reason' => '', 'state' => '', 'waiting' => true, 'stillInSync' => false, 'done' => '', 'syncSpeed' => '', 'syncOffset' => null, 'manager' => '', 'offersReject' => false, 'offersResync' => false, 'request' => '', 'refusal' => '', 'walk' => $walk, 'left' => 2, 'total' => 2];
+            return ['newSubtitleId' => $id, 'alerts' => [], 'reason' => '', 'state' => '', 'waiting' => true, 'stillInSync' => false, 'done' => '', 'syncSpeed' => '', 'syncOffset' => null, 'manager' => '', 'offersReject' => false, 'offersResync' => false, 'request' => '', 'refusal' => '', 'walk' => $walk, 'walkAlerts' => [['id' => 7, 'steps' => ['fix' => ['Text errors']]]], 'left' => 2, 'total' => 2];
         });
 
         $html = $this->controller(strip: $strip)->dialog(new Request('GET', '/partials/subtitles', ['folder_path' => $this->season, 'new_subtitles' => ['7', '8']]))->getBody();
 
         self::assertSame([7, 8], $asked, 'The selection is the walk\'s rows to start from.');
         self::assertSame([8, [8, 7]], $fields, 'The strip is the first subtitle of the walk, carrying the walk.');
-        self::assertStringContainsString('data-opened="row-eight"', $html, 'The tree opens on the first subtitle of the walk.');
+        self::assertStringContainsString('data-opened="row-eight row-seven"', $html, 'The tree selects every subtitle Review named, the first subtitle of the walk first, which the preview opens on.');
         self::assertStringContainsString('2 of 2 still wait', $html);
+        self::assertStringContainsString('data-walk-alerts="' . htmlspecialchars('[{"id":7,"steps":{"fix":["Text errors"]}}]', ENT_QUOTES) . '"', $html, 'The strip names the steps of every subtitle of the walk, which the bar marks for each selected one.');
         $footer = self::footer($html);
         self::assertStringContainsString('data-new-subtitle-walk="' . htmlspecialchars('{"steps":[8,7],"sources":{"7":"row-seven","8":"row-eight","9":"row-nine"},"checked":["row-nine"]}', ENT_QUOTES) . '"', $footer);
         self::assertSame(1, preg_match('/<template data-checked-label><span class="badge[^"]*badge--success[^"]*"[^>]*>Checked<\/span><\/template>/', $footer), 'The footer holds the Checked label the page\'s own checked rows show.');
@@ -729,6 +730,7 @@ final class SubtitleManagerControllerTest extends TestCase
             $this->cleanStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
             (new \ReflectionClass(SubtitleFixStep::class))->newInstanceWithoutConstructor(),
             $this->syncStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot, comparisons: $this->comparisons),
+            (new \ReflectionClass(\App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep::class))->newInstanceWithoutConstructor(),
             $this->convertStep($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot . '/embedded-text'),
             (new \ReflectionClass(SubtitleCoverStep::class))->newInstanceWithoutConstructor(),
             new SubtitleFileActionStep($this->subtitleStepOptions(), new ExtractedSubtitlePathPlanner(new LanguageUtils(), policy: \Tests\Support\Config\FixedLongNameConfig::policy(), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), new LanguageUtils()),

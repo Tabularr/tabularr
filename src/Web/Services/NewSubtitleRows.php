@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Core\Files\WritePolicy;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRow;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
@@ -37,6 +40,10 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckRow;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Web\Presenters\NewSubtitleAlerts;
@@ -77,6 +84,13 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  * so until {@see self::readMissing()} compares it, and one whose comparison waits for a track to
  * be extracted names the extraction's topic, as a track's cues do.
  *
+ * Each row also shows what a check of its subtitle against the speech of the video found, which
+ * {@see SpeechChecks} keeps. {@see self::readMissing()} asks for that check when the setting
+ * Check New Subtitles Against the Speech is For Every New Subtitle and the timing comparison had
+ * no other subtitle to compare with or was not sure, and {@see self::askSpeech()} asks for it
+ * when a person clicks Check Speech. Read Speech Profiles runs the check in the background, never
+ * inside a page request.
+ *
  * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
  */
 readonly class NewSubtitleRows implements NewSubtitleReads
@@ -100,6 +114,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         private LanguageTagChecker $languageTags,
         private NewSubtitleAlertRepository $alertKinds,
         private EmbeddedTextCache $extractions,
+        private SpeechChecks $speech,
     ) {}
 
     /**
@@ -121,6 +136,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $known = $this->facts->known(array_values(array_unique(array_filter(array_column($context['rows'], 'contentKey'), static fn(string $key): bool => $key !== ''))));
         $requests = $this->comparisonRequests($listings, $context);
         $comparisons = $compared + $this->comparisons->known(array_values($requests), time());
+        $subjects = self::speechSubjects($requests);
+        $speechChecks = $this->speech->known(array_values($subjects));
+        $speechSetting = $this->speech->setting();
         $downloads = $this->downloadsOf($listings, $context);
         $asks = $this->downloadReader->hasReader();
         $reads = $downloads['owed'] !== [] && $asks;
@@ -138,7 +156,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             $hash = $context['rows'][$listing->id]['hash'] ?? '';
             $download = $downloads['known'][$hash] ?? null;
             $offers = $asks && SubtitleManagerOffer::offers($listing, $download);
-            $row = $this->row($listing, $context, $known, $ignoredAt[$listing->id] ?? null, $trackReads, $comparison, $request?->videoId, $download, $managerRequests[$listing->id] ?? null, $offers, $offers ? SubtitleManagerRequestAccess::refusal($this->writePolicy, $listing->filePath) : '');
+            $speechCheck = isset($subjects[$listing->id]) ? ($speechChecks[$subjects[$listing->id]->key()] ?? null) : null;
+            $row = $this->row($listing, $context, $known, $ignoredAt[$listing->id] ?? null, $trackReads, $comparison, $request?->videoId, $download, $managerRequests[$listing->id] ?? null, $offers, $offers ? SubtitleManagerRequestAccess::refusal($this->writePolicy, $listing->filePath) : '', $speechCheck, $speechSetting);
             $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? self::owingDownload($row, $downloads['againAt'][$listing->id] ?? null) : $row;
         }
 
@@ -264,6 +283,14 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 $compared[$request->key()] = $comparison;
             }
         }
+        // A check against the speech is only asked for here. Read Speech Profiles reads the
+        // video's speech later, one file at a time and never while a library scan runs.
+        foreach ($requests as $listingId => $request) {
+            $timing = ($compared[$request->key()] ?? $kept[$request->key()] ?? null)?->status;
+            if ($timing !== null) {
+                $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId), $timing)->log($this->resultHandler, __METHOD__);
+            }
+        }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
         $this->keepAlertKinds($rows, $context);
 
@@ -289,6 +316,46 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         }
 
         return $waiting;
+    }
+
+    /**
+     * Asks for a check of each listing's subtitle against the speech of its video, for Check
+     * Speech, and answers how many were asked. A subtitle with no video to listen to is left out.
+     * A check that no person asked for, as the Bazarr hook's, leaves a subtitle checked or waiting
+     * already as it is.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @return Result<int>
+     */
+    public function askSpeech(array $listings, bool $byPerson = true): Result
+    {
+        $asked = 0;
+        foreach (self::speechSubjects($this->comparisonRequests($listings, $this->context($listings))) as $subject) {
+            $result = ($byPerson ? $this->speech->ask($subject) : $this->speech->askUnlessKept($subject))->log($this->resultHandler, __METHOD__);
+            if ($result->isFailure()) {
+                return Result::databaseFailure('Could not ask for a check against the speech')->withCause($result);
+            }
+            $asked++;
+        }
+
+        return Result::successWithInt($asked, '', LogLevel::Debug);
+    }
+
+    /**
+     * The subject of a check against the speech of each listing that asks for a comparison, by
+     * listing id.
+     *
+     * @param array<int, SubtitleComparisonRequest> $requests
+     * @return array<int, SpeechCheckSubject>
+     */
+    private static function speechSubjects(array $requests): array
+    {
+        $subjects = [];
+        foreach ($requests as $listingId => $request) {
+            $subjects[$listingId] = SpeechCheckSubject::ofComparison($request, $listingId);
+        }
+
+        return $subjects;
     }
 
     /**
@@ -450,7 +517,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * @param SubtitleComparison|null $comparison how the subtitle's timing compares, or null when it asks for no comparison
      * @param int|null $comparedVideo the video the comparison belongs to
      */
-    private function row(NewSubtitleListing $listing, array $context, array $known, ?string $ignoredAt, array $trackReads, ?SubtitleComparison $comparison, ?int $comparedVideo, ?SubtitleDownloadRecord $download = null, ?SubtitleManagerRequest $managerRequest = null, bool $asksManager = false, string $refusal = ''): NewSubtitlePageRow
+    private function row(NewSubtitleListing $listing, array $context, array $known, ?string $ignoredAt, array $trackReads, ?SubtitleComparison $comparison, ?int $comparedVideo, ?SubtitleDownloadRecord $download = null, ?SubtitleManagerRequest $managerRequest = null, bool $asksManager = false, string $refusal = '', ?SpeechCheckRow $speech = null, SpeechCheckSetting $speechSetting = SpeechCheckSetting::EveryNewSubtitle): NewSubtitlePageRow
     {
         $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
         $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
@@ -483,6 +550,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
             && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
+        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check);
+        // Whether the timing of the subtitle is in question: a comparison found it off, or could
+        // not say, or had nothing to compare with. Such a row offers Check Speech until a check is kept.
+        $timingInQuestion = $comparedVideo !== null && $speech === null
+            && (($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0
+                || in_array($comparison?->status, [SubtitleComparisonStatus::Unsure, SubtitleComparisonStatus::NoReference], true));
 
         return new NewSubtitlePageRow(
             listing: $listing,
@@ -495,7 +568,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             hearingImpaired: $hearingImpaired,
             trackTitle: $trackTitle,
             trackKey: $trackKey,
-            alerts: NewSubtitleAlerts::of($listing->reason, $facts),
+            alerts: $alerts,
             ignoredAt: $ignoredAt,
             videoId: $detail['videoId'],
             commentary: $commentary,
@@ -510,6 +583,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             videoRelease: NewSubtitleRowText::release($video['quality'] ?? null, $video['resolution'] ?? null, $video['group'] ?? null, $video['codec'] ?? null, $namedByFile ? $video['fileName'] : ''),
             videoNamedByFile: $namedByFile,
             labelWaitUrl: $namedByFile ? $this->mercure->subscribeUrl([MercureTopics::mediaInfoRead()]) : '',
+            speech: $speech?->check,
+            offersSpeechCheck: $timingInQuestion,
+            speechHint: $timingInQuestion && $speechSetting !== SpeechCheckSetting::EveryNewSubtitle
+                && ($comparison?->status !== SubtitleComparisonStatus::NoReference || ($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0),
         );
     }
 

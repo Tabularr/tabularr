@@ -304,7 +304,7 @@ final class SettingsTextSweepTextsTest extends TestCase
         ];
         yield 'A fragment became a sentence' => [
             'partials/settings/file-naming/section-version-tag.php',
-            'This is a Sonarr episode name as these settings and the Sonarr layout write it.',
+            'This is an episode\'s file name as these settings and the Sonarr layout write it.',
             'A Sonarr episode name stamped with these settings and the Sonarr layout.',
         ];
         yield 'Token and tag named one thing two ways' => [

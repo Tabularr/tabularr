@@ -20,6 +20,7 @@ enum ConnectionChange: string
     case EpisodeOrders = 'episode_orders';
     case LibraryAgents = 'library_agents';
     case MetadataLocks = 'metadata_locks';
+    case FileQualities = 'file_qualities';
 
     /** The permission's name, which starts with Allow so that it reads as a permission and not as an action. */
     public function label(): string
@@ -29,6 +30,7 @@ enum ConnectionChange: string
             self::EpisodeOrders => 'Allow Setting Episode Orders',
             self::LibraryAgents => 'Allow Changing Library Agents',
             self::MetadataLocks => 'Allow Locking Metadata',
+            self::FileQualities => 'Allow Changing File Qualities',
         };
     }
 
@@ -41,13 +43,19 @@ enum ConnectionChange: string
     /** Why a change through the connection is refused while this permission is off, and where it is turned on. */
     public function isOffIn(Connection $connection): string
     {
-        return sprintf(
-            "%s is off in %s's %s connection. Turn it on under %s in " . SettingsPath::Connections->value . ".",
-            $this->label(),
-            AppVersion::NAME,
-            $connection->name,
-            self::heading($connection->type),
-        );
+        return $this->offIn($connection) . '. ' . $this->turnOnIn($connection);
+    }
+
+    /** The clause that says this permission is off in the connection, such as "Allow Changing File Qualities is off in Tabularr's Sonarr connection". */
+    public function offIn(Connection $connection): string
+    {
+        return sprintf("%s is off in %s's %s connection", $this->label(), AppVersion::NAME, $connection->name);
+    }
+
+    /** The sentence that says where this permission is turned on. */
+    public function turnOnIn(Connection $connection): string
+    {
+        return sprintf('Turn it on under %s in ' . SettingsPath::Connections->value . '.', self::heading($connection->type));
     }
 
     /** The name of the dialog's switch. */

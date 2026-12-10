@@ -63,7 +63,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
 
     public function testFetchArtBuildsItemsImageUrlAndSendsBothAuthHeaders(): void
     {
-        $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => 'image/png', 'body' => TinyImages::png()]));
+        $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => 'image/png', 'body' => TinyImages::png()]), new \Tests\Support\Logging\SpyLogger());
 
         $cover = $sut->fetchArt('http://jf:8096/', 'secret', 'abcd1234', 'Primary');
 
@@ -82,7 +82,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
 
     public function testFetchArtRejectsUnknownArtTypeWithoutHttp(): void
     {
-        $sut = new JellyfinFamilyArtworkClient($this->neverClient());
+        $sut = new JellyfinFamilyArtworkClient($this->neverClient(), new \Tests\Support\Logging\SpyLogger());
 
         // Valid Plex name, not a Jellyfin-family route, and the list is case-sensitive
         // here (the routes are `Primary`, not `primary`).
@@ -92,7 +92,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
 
     public function testFetchArtRejectsBlankBaseUrlTokenOrItemIdWithoutHttp(): void
     {
-        $sut = new JellyfinFamilyArtworkClient($this->neverClient());
+        $sut = new JellyfinFamilyArtworkClient($this->neverClient(), new \Tests\Support\Logging\SpyLogger());
 
         self::assertNull($sut->fetchArt('  ', 'secret', 'abcd1234', 'Primary'));
         self::assertNull($sut->fetchArt('http://jf:8096', '', 'abcd1234', 'Primary'));
@@ -103,7 +103,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
     {
         // A 404 means "server holds no image of this type". A clean null, not a
         // placeholder.
-        $sut = new JellyfinFamilyArtworkClient($this->client(['status' => 404]));
+        $sut = new JellyfinFamilyArtworkClient($this->client(['status' => 404]), new \Tests\Support\Logging\SpyLogger());
 
         self::assertNull($sut->fetchArt('http://jf:8096', 'secret', 'abcd1234', 'Backdrop'));
     }
@@ -111,7 +111,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
     public function testFetchArtRejectsAPageWhateverItsType(): void
     {
         foreach (['text/html', 'image/png', ''] as $type) {
-            $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => $type, 'body' => '{"error":"unauthorized"}']));
+            $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => $type, 'body' => '{"error":"unauthorized"}']), new \Tests\Support\Logging\SpyLogger());
 
             self::assertNull($sut->fetchArt('http://jf:8096', 'secret', 'abcd1234', 'Primary'), $type);
         }
@@ -119,7 +119,7 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
 
     public function testAnUntypedImageIsKeptAndTypedByItsBytes(): void
     {
-        $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => '', 'body' => TinyImages::png()]));
+        $sut = new JellyfinFamilyArtworkClient($this->client(['content_type' => '', 'body' => TinyImages::png()]), new \Tests\Support\Logging\SpyLogger());
 
         $cover = $sut->fetchArt('http://jf:8096', 'secret', 'abcd1234', 'Thumb');
 
@@ -132,9 +132,9 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
     public function testArtworkResponseBoundariesAndContentTypeNormalization(): void
     {
         foreach ([['body' => '', 'status' => 200], ['status' => 300], ['status' => 199]] as $response) {
-            self::assertNull((new JellyfinFamilyArtworkClient($this->client($response)))->fetchArt('http://host', 'token', '42', 'Primary'));
+            self::assertNull((new JellyfinFamilyArtworkClient($this->client($response), new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://host', 'token', '42', 'Primary'));
         }
-        $cover = (new JellyfinFamilyArtworkClient($this->client(['content_type' => ' IMAGE/JPEG '])))->fetchArt('http://host', 'token', '42', 'Primary');
+        $cover = (new JellyfinFamilyArtworkClient($this->client(['content_type' => ' IMAGE/JPEG ']), new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://host', 'token', '42', 'Primary');
         self::assertNotNull($cover);
         self::assertSame(TinyImages::jpeg(), $cover->body);
     }
@@ -151,8 +151,9 @@ final class JellyfinFamilyArtworkClientTest extends TestCase
                 'timeout' => \App\Config\SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
                 'max_bytes' => \App\Config\SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
+                'log_failure' => false,
             ],
         )->willReturn(['body' => TinyImages::jpeg(), 'status' => 200, 'content_type' => 'image/jpeg']);
-        self::assertNotNull((new JellyfinFamilyArtworkClient($http))->fetchArt('http://host', 'token', '42', 'Primary'));
+        self::assertNotNull((new JellyfinFamilyArtworkClient($http, new \Tests\Support\Logging\SpyLogger()))->fetchArt('http://host', 'token', '42', 'Primary'));
     }
 }

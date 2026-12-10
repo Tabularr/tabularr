@@ -38,7 +38,7 @@ $alongside = $menu !== null && !$menu->overview ? '#matches-tabs,#review-matches
 <div id="matches-menu" class="pm-nav"<?php if ($menu !== null): ?>
      hx-get="<?= ViewEscape::escape($menu->refreshUrl()) ?>"
      hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
-     hx-select="#matches-menu" hx-select-oob="<?= ViewEscape::escape($alongside) ?>" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*"<?php endif; ?>>
+     hx-select="#matches-menu" hx-select-oob="<?= ViewEscape::escape($alongside) ?>" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph<?php endif; ?>>
     <div class="sidebar-settings-header">
         <i class="<?= ViewEscape::escape(Icon::ReviewMatches->classes()) ?>" aria-hidden="true"></i>
         <span><?= ViewEscape::escape(AppDestination::ReviewMatches->label()) ?></span>

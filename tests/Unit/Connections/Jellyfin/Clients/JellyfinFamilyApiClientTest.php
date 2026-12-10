@@ -398,6 +398,29 @@ final class JellyfinFamilyApiClientTest extends TestCase
         }
     }
 
+    /**
+     * A page asks for each item's `Etag` only when the walk keeps the read keys, so every other
+     * walk sends the request the contract recordings hold.
+     */
+    public function testAPageAsksForTheEtagOnlyWhenTheWalkKeepsTheReadKeys(): void
+    {
+        $urls = [];
+        $client = $this->recordingClient('{"Items": [], "TotalRecordCount": 0}', $urls);
+
+        foreach ([[['Movie'], false], [['Audio'], true]] as [$types, $music]) {
+            self::assertTrue($client->getItems('http://host:8096', 'token', 'parent', $types, 0, 500, $music)->isSuccess());
+            self::assertTrue($client->getItems('http://host:8096', 'token', 'parent', $types, 0, 500, $music, etag: true)->isSuccess());
+        }
+
+        $fields = array_map(static function (string $url): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            return explode(',', Cast::toString($query['Fields'] ?? ''));
+        }, $urls);
+        self::assertSame([false, true, false, true], array_map(static fn(array $list): bool => in_array('Etag', $list, true), $fields));
+        self::assertSame(array_values(array_diff($fields[1], ['Etag'])), $fields[0]);
+        self::assertSame(array_values(array_diff($fields[3], ['Etag'])), $fields[2]);
+    }
+
     /** An empty item-type list is rejected before any HTTP happens (measured: 1 s vs >40 s). */
     public function testAnEmptyItemTypeListIsRejectedWithoutARequest(): void
     {
@@ -974,6 +997,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
                 'connect_timeout' => \App\Config\SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout' => \App\Config\SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ],
         )->willReturn(['body' => '[]', 'status' => 200, 'error' => '']);
         $http->expects(self::once())->method('request')->with(
@@ -985,6 +1009,7 @@ final class JellyfinFamilyApiClientTest extends TestCase
                 'connect_timeout' => \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'timeout' => \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ],
         )->willReturn(['body' => '', 'status' => 204, 'error' => '']);
         $client = new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http);

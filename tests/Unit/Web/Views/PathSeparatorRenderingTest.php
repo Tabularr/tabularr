@@ -98,13 +98,13 @@ final class PathSeparatorRenderingTest extends TestCase
 
         $html = $this->renderer->render('pages/settings/backups.php', [
             'values'   => ['db_backup_dir' => 'C:\\ProgramData\\Tabularr/backups'],
-            'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => \App\Config\SettingsRegistry::definitions(),
             'restoreReportHtml' => '',
         ]);
 
         self::assertStringContainsString('name="db_backup_dir"', $html);
         self::assertStringNotContainsString('name="db_backup_dir"', $this->renderer->render('pages/settings/database.php', [
-            'values' => [], 'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'values' => [], 'defaults' => \App\Config\SettingsRegistry::definitions(),
         ]));
     }
 
@@ -177,7 +177,7 @@ final class PathSeparatorRenderingTest extends TestCase
             'filtered'      => false,
             'retentionDays' => 0,
             'values'        => [],
-            'defaults'      => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'      => \App\Config\SettingsRegistry::definitions(),
             'trashDir'      => 'C:\\ProgramData\\Tabularr/trash',
             'pathDisplay'   => $this->pathDisplay('server'),
         ]);

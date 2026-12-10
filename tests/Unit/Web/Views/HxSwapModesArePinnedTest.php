@@ -48,7 +48,7 @@ use Tests\Support\Web\HxSwapInventory;
  * every one of them failed this test. An Infection run's three surviving mode mutants are among
  * them.
  *
- * All 334 attributes are literal today, so all 334 are pinned. The open-log buttons carry
+ * All 336 attributes are literal today, so all 336 are pinned. The open-log buttons carry
  * theirs through `TaskLogLink`, which `TaskLogLinkTest` pins. A mode assembled at render
  * time would come back as `(php)` and would need the island's own rendered-HTML test; there
  * are none, and {@see self::testEveryModeIsALiteralTheTemplateCanBePinnedOn} fails the
@@ -182,7 +182,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/episode-compare-body.php' => [
             // The order, each of a file's lists, and Clear My Choices draw the list again under the dialog's head.
-            ['hx-target=#episode-compare-body', 'innerHTML'],
+            ['id=eo-order-pick', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
             ['hx-target=#episode-compare-body', 'innerHTML'],
@@ -275,6 +275,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/new-subtitles-row.php' => [
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
+            ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
@@ -335,6 +336,12 @@ final class HxSwapModesArePinnedTest extends TestCase
             // Write .plexmatch Files and Rename Files say beside their buttons that the task is queued.
             ['hx-target=next .pm-reach__status', 'innerHTML'],
             ['hx-target=next .pm-reach__status', 'innerHTML'],
+            // Tabularr's panel offers Fetch Other Orders for an order not counted yet, which draws the card again.
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+            // Plex's panel offers Refresh in Plex, whose answer stands beside its button.
+            ['hx-target=next .pm-reach__status', 'innerHTML'],
+            // The Set panel's sentence is replaced by what the server's own list of the order gives.
+            ['hx-get=(php)', 'outerHTML'],
         ],
         'partials/review-matches-order-chosen.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -360,6 +367,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/set-episode-order/series.php' => [
             ['hx-target=closest [data-set-order-refresh]', 'innerHTML'],
+            ['hx-target=closest [data-set-order-task]', 'innerHTML'],
+            ['hx-target=closest [data-set-order-task]', 'innerHTML'],
         ],
         'partials/settings-bundle-modals.php' => [
             ['id=settings-bundle-import-form', 'outerHTML'],
@@ -423,7 +432,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=library-form', 'innerHTML'],
         ],
         'partials/settings/libraries/master-detail.php' => [
-            ['hx-target=this', 'innerHTML'],
+            ['id=library-reachability', 'innerHTML'],
             ['id=scan-libraries-btn-wrap', 'innerHTML'],
             ['hx-target=this', 'none'],
         ],
@@ -567,7 +576,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=ttag-nav', 'outerHTML'],
             // New Group, beside the Groups heading, opens the group dialog.
             ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
-            ['hx-target=#ttag-pane', 'outerHTML'],
+            ['id=(php)', 'outerHTML'],
         ],
         'partials/settings/tags/pane-app.php' => [
             // Import and Restore answer with the pane, and the Off card's two modes answer
@@ -683,11 +692,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/automation-adds.php' => [
             // What Setup adds in one app, drawn again when a job ends while it names no trigger yet.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=(php)', 'outerHTML'],
         ],
         'partials/setup/automation-webhooks.php' => [
             // Each app's webhook result, drawn again when a job ends.
-            ['hx-get=/setup/automation/webhooks', 'outerHTML'],
+            ['id=setup-webhook-results', 'outerHTML'],
         ],
         'partials/setup/automation.php' => [
             // The address check, from the shared address and from each app's own.
@@ -699,7 +708,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/first-scan-actions.php' => [
             // The step's buttons draw themselves again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-first-scan-actions', 'outerHTML'],
         ],
         'partials/setup/first-scan.php' => [
             ['hx-get=/setup/first-scan/estimate', 'outerHTML'],
@@ -716,11 +725,11 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/setup/rail.php' => [
             // The rail draws itself again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-rail', 'outerHTML'],
         ],
         'partials/setup/summary.php' => [
             // The Summary draws itself again when a scan starts or ends.
-            ['hx-get=(php)', 'outerHTML'],
+            ['id=setup-summary', 'outerHTML'],
         ],
         'partials/sidebar-scan-activity.php' => [
             ['id=sidebar-scan-activity', 'outerHTML'],
@@ -822,8 +831,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=topbar-task-count', 'outerHTML'],
         ],
         'partials/track-preset-builder/_result-file.php' => [
-            ['id=tpb-sample-file', 'none'],
             ['id=tpb-sample-search', 'innerHTML'],
+            ['id=tpb-sample-file', 'none'],
         ],
         'partials/track-preset-builder/_sample-hits.php' => [
             ['hx-post=/partials/ctx-dialog/edit-tracks/preset-builder/form', 'none'],

@@ -396,6 +396,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::orderFollowUpStatements() as $sql) {
+            /* sql-identifier: orderFollowUpStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::plexProviderRequestStatements() as $sql) {
             /* sql-identifier: plexProviderRequestStatements() returns only literal DDL */
             $main->exec($sql);
@@ -543,6 +548,15 @@ final class RuntimeSchema
 
         foreach (self::newSubtitleAlertStatements() as $sql) {
             /* sql-identifier: newSubtitleAlertStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
+        foreach (self::speechProfileStatements() as $sql) {
+            /* sql-identifier: speechProfileStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+        foreach (self::speechCheckStatements() as $sql) {
+            /* sql-identifier: speechCheckStatements() returns only literal DDL */
             $main->exec($sql);
         }
 
@@ -1477,6 +1491,36 @@ final class RuntimeSchema
     }
 
     /**
+     * `runtime.mediaserver_order_follow_ups` holds one row for each series whose order Set Episode
+     * Order set while the server still showed some of its files as before: the server's own id, the
+     * show's GUID, the files that wait, each with the episode the server's list of the order gives it,
+     * as JSON, and the rest of the series' outcome, which Finish Media Server Reads keeps when it
+     * reads the series again at the times of {@see \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}.
+     * Losing a row loses only that last check, because the series' other reads still follow it.
+     *
+     * @return list<string>
+     */
+    public static function orderFollowUpStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_order_follow_ups" (
+                connection_id  INTEGER NOT NULL,
+                media_title_id INTEGER NOT NULL,
+                server_id      TEXT    NOT NULL,
+                guid           TEXT    NOT NULL,
+                set_at         TEXT    NOT NULL,
+                reads          INTEGER NOT NULL DEFAULT 0,
+                next_read_at   TEXT    NOT NULL,
+                waiting_json   TEXT    NOT NULL,
+                outcome_rest   TEXT    NOT NULL DEFAULT \'\',
+                outcome_kind   TEXT    NOT NULL DEFAULT \'\',
+                PRIMARY KEY (connection_id, media_title_id)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_order_follow_ups_next ON mediaserver_order_follow_ups(next_read_at)',
+        ];
+    }
+
+    /**
      * `runtime.task_track_edit_left_states`, one row for each way a run of Edit Tracks from a schedule or a
      * trigger left a file's tracks while its presets would change them again at every run. A row
      * holds the key of the presets, which their recipes make, and the key of the tracks, which
@@ -1737,6 +1781,99 @@ final class RuntimeSchema
                 rules_key       TEXT    NOT NULL,
                 alert_kinds     INTEGER NOT NULL
             )',
+        ];
+    }
+
+    /**
+     * `runtime.cache_speech_profiles`, the speech profile of each video read for a subtitle sync,
+     * and `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for
+     * and Read Speech Profiles has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
+     * and {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
+     *
+     * A profile holds while the file's row keeps `file_size` and `file_mtime`, so a replaced or
+     * edited file reads again. `audio_stream` is the track's place among the file's audio tracks,
+     * with its language, layout, codec, and name, `track_reason` why it was chosen, and
+     * `original_language` and `has_original_track` what was known of the film's original language
+     * then. `channel` is `center` or `downmix`, `top_db` the loudest level, and `profile` one byte
+     * for each hundredth of a second compressed with `gzcompress()`. `read_ms` is how long the read
+     * took, and `used_at` when a sync last used it, which the prune of Keep Speech Profiles reads.
+     *
+     * An ask that cannot be read, such as a file with only dubs, keeps its row with `refused_kind`
+     * and `refused_at`, so it is not read again until something asks again. Tabularr can lose every
+     * row of both, because a lost profile is read again when it is asked for.
+     *
+     * @return list<string>
+     */
+    public static function speechProfileStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_profiles" (
+                media_file_id      INTEGER NOT NULL PRIMARY KEY,
+                file_size          INTEGER NOT NULL,
+                file_mtime         INTEGER NOT NULL,
+                audio_stream       INTEGER NOT NULL,
+                audio_language     TEXT,
+                audio_layout       TEXT    NOT NULL,
+                audio_codec        TEXT    NOT NULL,
+                audio_title        TEXT    NOT NULL,
+                track_reason       TEXT    NOT NULL,
+                original_language  TEXT,
+                has_original_track INTEGER,
+                channel            TEXT    NOT NULL CHECK (channel IN (\'center\', \'downmix\')),
+                top_db             REAL    NOT NULL,
+                profile            BLOB    NOT NULL,
+                read_at            TEXT    NOT NULL,
+                read_ms            INTEGER NOT NULL,
+                used_at            TEXT    NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_profiles_used_at" ON "cache_speech_profiles" (used_at)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."media_file_owed_speech_profiles" (
+                media_file_id     INTEGER NOT NULL PRIMARY KEY,
+                subtitle_language TEXT,
+                audio_stream      INTEGER,
+                asked_at          TEXT    NOT NULL,
+                refused_kind      TEXT,
+                refused_at        TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_media_file_owed_speech_profiles_next" ON "media_file_owed_speech_profiles" (asked_at, media_file_id) WHERE refused_kind IS NULL',
+        ];
+    }
+
+    /**
+     * `runtime.cache_speech_checks`, what a check of one subtitle against the speech of its video
+     * found, one row for each subtitle as it is now. `subject_key` names the subtitle with its
+     * video's size and modified time, and a file with its own too, so a subtitle or a video that
+     * changed is checked again under a new key. `media_file_id` is the video, `subtitle_path` the subtitle
+     * file, or null for a track with its `stream_order` and `unique_id`, and `audio_stream` the
+     * audio track a person chose, or null when the language chooses it. `new_subtitle_id` is the
+     * row of New Subtitles that asked, whose alerts are drawn again when the check ends, and
+     * `asked_by_person` whether a person asked rather than a setting. A row waits while
+     * `checked_at` is null, and `result_json` then holds the answer, which
+     * {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheck} reads. Tabularr can lose every
+     * row, because a lost check is asked for again.
+     *
+     * @return list<string>
+     */
+    public static function speechCheckStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_checks" (
+                subject_key       TEXT    NOT NULL PRIMARY KEY,
+                media_file_id     INTEGER NOT NULL,
+                video_stamp       TEXT    NOT NULL,
+                subtitle_path     TEXT,
+                stream_order      INTEGER,
+                unique_id         TEXT,
+                subtitle_language TEXT,
+                audio_stream      INTEGER,
+                new_subtitle_id   INTEGER,
+                asked_by_person   INTEGER NOT NULL DEFAULT 0,
+                asked_at          TEXT    NOT NULL,
+                checked_at        TEXT,
+                result_json       TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_checks_owed" ON "cache_speech_checks" (asked_at, media_file_id) WHERE checked_at IS NULL',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_checks_video" ON "cache_speech_checks" (media_file_id)',
         ];
     }
 

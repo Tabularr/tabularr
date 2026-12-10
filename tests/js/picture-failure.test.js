@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('a picture whose load failed', () => {
     it('is hidden, whatever its address, so neither the broken picture icon nor its alt text shows', () => {
-        for (const source of ['/assets/img/tmdb-attribution.svg', '/ui/provider-match/poster?service=tmdb&path=%2Fa.jpg', 'http://127.0.0.1:1/none.png']) {
+        for (const source of ['/assets/img/logos/tmdb.svg', '/ui/provider-match/poster?service=tmdb&path=%2Fa.jpg', 'http://127.0.0.1:1/none.png']) {
             const image = mount(`<span class="frame"><img src="${source}" alt="TMDB"></span>`);
 
             image.dispatchEvent(new Event('error'));
@@ -50,7 +50,7 @@ describe('a picture whose load failed', () => {
     });
 
     it('keeps its alt text on the element, so a screen reader still hears the name', () => {
-        const image = mount('<img src="/assets/img/tmdb-attribution.svg" alt="TMDB">');
+        const image = mount('<img src="/assets/img/logos/tmdb.svg" alt="TMDB">');
 
         image.dispatchEvent(new Event('error'));
 

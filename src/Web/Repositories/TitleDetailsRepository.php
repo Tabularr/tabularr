@@ -245,15 +245,16 @@ class TitleDetailsRepository
 
         return [
             'videoFormats' => [
-                "SELECT v.format, v.width, v.height, COUNT(DISTINCT mf.id) AS files
+                "SELECT v.format, v.width, v.height, v.frame_rate, COUNT(DISTINCT mf.id) AS files
                  {$files}
                    INNER JOIN mediainfo_video_tracks v ON v.media_file_id = mf.id
                   WHERE mi.media_title_id = :title_id
-                  GROUP BY v.format, v.width, v.height",
+                  GROUP BY v.format, v.width, v.height, v.frame_rate",
                 static fn(array $row): string => MediaTrackLabels::video(
                     RowCast::nullableString($row['format'] ?? null),
                     RowCast::nullableInt($row['width'] ?? null),
                     RowCast::nullableInt($row['height'] ?? null),
+                    RowCast::nullableFloat($row['frame_rate'] ?? null),
                 ),
             ],
             'audioFormats' => [

@@ -16,11 +16,15 @@ use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\OrderFollowUpRepository;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
-use App\MediaServer\EpisodeOrders\OrderSettler;
 use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Plexmatch\PlexmatchDisk;
+use App\MediaServer\Plexmatch\PlexmatchOrderChange;
+use App\MediaServer\Plexmatch\PlexmatchReaders;
+use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
@@ -91,6 +95,11 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
         return new OrderChangeRepository($this->main, $this->logger, $this->factory);
     }
 
+    protected function followUps(): OrderFollowUpRepository
+    {
+        return new OrderFollowUpRepository($this->main, $this->logger, $this->factory);
+    }
+
     protected function kept(): KeptOrderRepository
     {
         return new KeptOrderRepository($this->main, $this->logger, $this->factory);
@@ -121,7 +130,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->planner(),
             $this->targets(),
             $this->changes(),
-            new OrderSettler(new ResultHandler($this->logger), static function (int $milliseconds): void {}),
+            $this->followUps(),
             $this->saver(),
             $this->restorer(),
             $this->connectionRows(),
@@ -130,7 +139,21 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->writers(),
             $this->kept(),
             new ResultHandler($this->logger),
+            new PlexmatchOrderChange(
+                new PlexmatchReaders($this->plexmatch === null ? [] : ['plex' => $this->plexmatch]),
+                $this->plexmatchRecords(),
+                new PlexmatchDisk(FileTransferFactory::sameDevice()),
+                new ResultHandler($this->logger),
+            ),
         );
+    }
+
+    /** The Plex that reads the series' `.plexmatch`, or null for a test that writes none. */
+    protected ?FakePlexmatchReader $plexmatch = null;
+
+    protected function plexmatchRecords(): PlexmatchRepository
+    {
+        return new PlexmatchRepository($this->main, $this->logger, $this->factory);
     }
 
     protected function writers(): SeriesWriters
@@ -158,6 +181,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->logger,
             new ResultHandler($this->logger),
             new \Tests\Support\StubMediaServerPause(),
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class)),
         );
     }
 

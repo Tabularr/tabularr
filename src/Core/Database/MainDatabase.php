@@ -180,6 +180,15 @@ class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMem
             return $overridePath;
         }
 
+        return self::configuredPathFor($config);
+    }
+
+    /**
+     * {@see fileName()} in the configured database directory, the data root's own database,
+     * which {@see PATH_ENVIRONMENT_VARIABLE} does not change.
+     */
+    public static function configuredPathFor(Config $config): string
+    {
         return rtrim($config->getDbDir(), '/\\') . '/' . self::fileName($config->runOptions());
     }
 

@@ -807,6 +807,11 @@ server_caddyfile() {
 # backup or carried over from an older layout repairs itself on restart. Both write into the
 # data root and never into the program directory, which is read-only at run time.
 #
+# They run before every launch, as deploy/run-app.ps1 does on Windows, so a restart from the
+# app's power menu starts the server on what config.json says now. The web server's settings,
+# such as Web Workers and PHP Threads, are lines of the Caddyfile, and a server started again on
+# the previous file kept the previous numbers although the page says a restart applies them.
+#
 # They run here, in the main process, rather than as the unit's ExecStartPre. A refusal exits
 # 78, which the unit names in RestartPreventExitStatus=. systemd applies that only to the main
 # process, so as an ExecStartPre the refusal is retried, and because `systemctl status` prints
@@ -818,11 +823,10 @@ server_caddyfile() {
 # start, because a retry may fix it.
 #
 # Skipped when no frankenphp was given, which is the built-in-server dev path passing
-# `php -S`, and when the container's entrypoint has just done both, as
-# APP_LIFECYCLE_PROVISIONED says.
+# `php -S`. The launch loop skips it before a container's first launch, see
+# PROVISIONED_BY_ENTRYPOINT.
 self_heal() {
     local frankenphp="$1" caddyfile="$2" status render_output served
-    [ -z "${APP_LIFECYCLE_PROVISIONED:-}" ] || return 0
     case "$frankenphp" in
         */frankenphp) ;;
         *) return 0 ;;
@@ -901,9 +905,16 @@ PORT_FOLLOWS_CONFIG=""
 # that ends during a nap is noticed when the nap ends, so a nap is short.
 PORT_SETTING_NAP_SECONDS=0.5
 
-# Set when a wait ended because server.port changed, so the loop renders the Caddyfile again and
-# provisioning moves the addresses that named the old port, before the server starts on the new one.
+# Set when a wait ended because server.port changed, so the loop starts over, renders the new port,
+# and provisioning moves the addresses that named the old port, before the server starts on it.
 RENDER_AGAIN=""
+
+# Whether the container's entrypoint has just provisioned and rendered, which it says with
+# APP_LIFECYCLE_PROVISIONED, so the first launch does not do both again. Every later launch does,
+# because a restart in a container applies config.json as it does anywhere else. The variable is
+# taken out of the environment, so a server or a supervisor started from here does not inherit it.
+PROVISIONED_BY_ENTRYPOINT="${APP_LIFECYCLE_PROVISIONED:-}"
+unset APP_LIFECYCLE_PROVISIONED
 
 write_startup_issue() {
     write_public_issue "$1"
@@ -1284,14 +1295,14 @@ fi
 CADDYFILE="$(server_caddyfile "$@")"
 clear_startup_issue
 notify_status "Starting"
-until self_heal "${SERVER_COMMAND[0]}" "$CADDYFILE"; do
-    failed_start "Tabularr could not be set up"
-done
 
 while true; do
-    # A wait that ended because server.port changed renders the new port before this launch.
-    if [ -n "$RENDER_AGAIN" ]; then
-        RENDER_AGAIN=""
+    # Every launch starts on what config.json says now: the first, a restart from the power menu,
+    # a start after one that failed, and one after a wait that ended because server.port changed.
+    RENDER_AGAIN=""
+    if [ -n "$PROVISIONED_BY_ENTRYPOINT" ]; then
+        PROVISIONED_BY_ENTRYPOINT=""
+    else
         until self_heal "${SERVER_COMMAND[0]}" "$CADDYFILE"; do
             failed_start "Tabularr could not be set up"
         done

@@ -90,8 +90,8 @@ $sections = array_filter($sections, static fn(array $items): bool => $items !== 
 ?>
 <nav id="ttag-nav" class="ttag-nav" aria-label="Tag views"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>
      hx-get="/partials/tags/nav"
-     hx-trigger="ttag-sync-changed from:body, ttag-tags-changed from:body, titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
-     hx-swap="outerHTML">
+     hx-target="this" hx-disinherit="hx-target" hx-trigger="ttag-sync-changed from:body, ttag-tags-changed from:body, titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
+     hx-swap="outerHTML" data-live-morph>
     <?php foreach ($sections as $heading => $items): ?>
         <?php if ($heading === 'Groups'): ?>
             <div class="ttag-nav-heading ttag-nav-heading--action"><?= ViewEscape::escape($heading) ?>
@@ -107,8 +107,11 @@ $sections = array_filter($sections, static fn(array $items): bool => $items !== 
             $active = $view === $activeView;
             // A settings search lands on the views it finds, and marks the item.
             $settingKey = TitleTagViews::SEARCHED[$view]['key'] ?? '';
+            // The id keys the item by its view, so a refresh that adds or removes a group patches
+            // each item into its own node and moves no focus or state to another group.
+            $itemId = 'ttag-nav-' . (string) preg_replace('/[^A-Za-z0-9_-]/', '-', $view);
             ?>
-            <a class="section-nav-item ttag-nav-item<?= ViewEscape::escape($extraClass) ?><?= $active ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($url) ?>" data-view="<?= ViewEscape::escape($view) ?>"<?= $settingKey === '' ? '' : ' data-setting-key="' . ViewEscape::escape($settingKey) . '"' ?><?= str_starts_with($view, 'group:') || $view === 'ungrouped' ? ' data-ttag-drop-group="' . ($view === 'ungrouped' ? '0' : (int) substr($view, 6)) . '"' : '' ?><?= $active ? ' aria-current="page"' : '' ?>
+            <a id="<?= ViewEscape::escape($itemId) ?>" class="section-nav-item ttag-nav-item<?= ViewEscape::escape($extraClass) ?><?= $active ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($url) ?>" data-view="<?= ViewEscape::escape($view) ?>"<?= $settingKey === '' ? '' : ' data-setting-key="' . ViewEscape::escape($settingKey) . '"' ?><?= str_starts_with($view, 'group:') || $view === 'ungrouped' ? ' data-ttag-drop-group="' . ($view === 'ungrouped' ? '0' : (int) substr($view, 6)) . '"' : '' ?><?= $active ? ' aria-current="page"' : '' ?>
                hx-get="/partials/tags/view?view=<?= ViewEscape::escape(rawurlencode($view)) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"
                hx-replace-url="<?= ViewEscape::escape($url) ?>"><?= $iconHtml ?><span class="ttag-nav-label"><?= isset($named[$view]) ? ViewEscape::name($label) : ViewEscape::escape($label) ?></span><?= $countHtml ?></a>
         <?php endforeach; ?>

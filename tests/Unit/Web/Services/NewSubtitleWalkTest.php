@@ -72,6 +72,36 @@ final class NewSubtitleWalkTest extends TestCase
     }
 
     /**
+     * A Review of a selection selects every subtitle it named that the tree holds, the walk's start
+     * first, and none of the videos' other subtitles, such as an older subtitle file, an embedded
+     * track, or a new subtitle the selection left out, so a step acts on exactly the named ones.
+     */
+    public function testAReviewOfASelectionSelectsEverySubtitleItNamedAndNoOther(): void
+    {
+        $tree = self::tree(
+            self::video(10, [self::external('older', 100), self::track('embedded', 10, 2), self::external('b', 102), self::external('c', 103)]),
+            self::video(20, [self::external('d', 201)]),
+        );
+        $walk = NewSubtitleWalk::of($tree, [self::listing(1, 100, checkedAt: '2026-11-01 10:00:00'), self::listing(2, 102), self::listing(3, 103), self::listing(4, 201)], [4, 9, 2]);
+
+        self::assertSame(2, $walk->start());
+        self::assertSame(['b', 'd'], $walk->selectedSources([4, 9, 2]));
+    }
+
+    /**
+     * A Review of one row selects that row's subtitle alone, though its video holds an embedded
+     * track, an older subtitle file, and another new subtitle that the walk goes on to.
+     */
+    public function testAReviewOfOneRowSelectsItsSubtitleAlone(): void
+    {
+        $tree = self::tree(self::video(10, [self::track('embedded', 10, 2), self::external('older', 100), self::external('b', 102), self::external('c', 103)]));
+        $walk = NewSubtitleWalk::of($tree, [self::listing(1, 100, checkedAt: '2026-11-01 10:00:00'), self::listing(2, 102), self::listing(3, 103)], [2]);
+
+        self::assertSame([2, 3], $walk->ids);
+        self::assertSame(['b'], $walk->selectedSources([2]));
+    }
+
+    /**
      * A row the tree does not hold, such as one whose file is gone, still opens the strip, and
      * the walk goes on to the tree's subtitles after it.
      */

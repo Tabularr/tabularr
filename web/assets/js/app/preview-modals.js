@@ -867,18 +867,12 @@ function openCliViewerModal(mediaFileId, tool, filename) {
 
     const jsonPrettyChecked = savedPretty ? " checked" : "";
 
-    const formatOptionsHtml = availableFormats.map(([val, label]) =>
-        `<option value="${escapeHtml(val)}" ${val === savedFormat ? "selected" : ""}>${escapeHtml(label)}</option>`,
-    ).join("");
-
     overlay.innerHTML = `
         <div class="modal-content modal-content--viewer cli-viewer-dialog">
             <div class="modal-header modal-header--sm">
                 ${modalTitleHtml(`${toolName}: ${isolate(filename)}`, {extra: "modal-title--sm cli-viewer-title"})}
                 <div class="cli-viewer-header-right">
-                    <select class="control control--sm cli-viewer-format-select" id="cli-viewer-format">
-                        ${formatOptionsHtml}
-                    </select>
+                    <div class="cli-viewer-format-select" id="cli-viewer-format"></div>
                     <label class="cli-viewer-pretty-label" id="cli-viewer-pretty-wrap" style="${savedFormat === "json" ? "" : "display:none"}">
                         <input type="checkbox" id="cli-viewer-pretty"${jsonPrettyChecked}> Pretty
                     </label>
@@ -937,12 +931,19 @@ function openCliViewerModal(mediaFileId, tool, filename) {
     });
 
     // Save prefs on format/pretty change and reload body via HTMX
-    const formatSelect = /** @type {HTMLSelectElement} */ (overlay.querySelector(".cli-viewer-format-select"));
+    const formatSelect = createComboBox({
+        container: /** @type {HTMLElement} */ (overlay.querySelector(".cli-viewer-format-select")),
+        options: availableFormats.map(([value, label]) => ({value, label})),
+        selectedValue: savedFormat,
+        className: "combobox--sm combobox--fit",
+        ariaLabel: "Format",
+        registryId: "cli-viewer-format",
+    });
     const prettyCheck = /** @type {HTMLInputElement | null} */ (overlay.querySelector("#cli-viewer-pretty"));
     const prettyWrap = /** @type {HTMLElement} */ (overlay.querySelector("#cli-viewer-pretty-wrap"));
 
     const reloadBody = () => {
-        const fmt = formatSelect.value;
+        const fmt = String(formatSelect.getValue());
         const prt = prettyCheck ? prettyCheck.checked : true;
         const url = "/partials/cli-viewer/" + mediaFileId
             + "?tool=" + encodeURIComponent(tool)
@@ -954,7 +955,7 @@ function openCliViewerModal(mediaFileId, tool, filename) {
     };
 
     const onFormatChange = () => {
-        const fmt = formatSelect.value;
+        const fmt = String(formatSelect.getValue());
         prettyWrap.style.display = fmt === "json" ? "" : "none";
         /** @type {Record<string, *>} */ const p = {};
         p[tool + "_format"] = fmt;
@@ -965,11 +966,11 @@ function openCliViewerModal(mediaFileId, tool, filename) {
         reloadBody();
     };
 
-    formatSelect.addEventListener("change", onFormatChange);
+    formatSelect.subscribe(onFormatChange);
     if (prettyCheck) {
         prettyCheck.addEventListener("change", () => {
             /** @type {Record<string, *>} */ const p = {};
-            p[tool + "_format"] = formatSelect.value;
+            p[tool + "_format"] = String(formatSelect.getValue());
             p[tool + "_pretty"] = prettyCheck.checked;
             saveCliViewerPrefs(Object.assign(getCliViewerPrefs(), p));
             reloadBody();

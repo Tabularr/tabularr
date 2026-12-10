@@ -74,7 +74,7 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
     {
         return $this->renderer->render('pages/settings/tasks.php', [
             'values'               => [],
-            'defaults'             => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults'             => SettingsRegistry::definitions(),
             'automatic'            => [],
             'versionTag'           => [
                 'previewHtml'          => '',
@@ -91,7 +91,7 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
     {
         return $this->renderer->render('pages/settings/file-naming.php', [
             'values' => [],
-            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'defaults' => SettingsRegistry::definitions(),
         ]);
     }
 

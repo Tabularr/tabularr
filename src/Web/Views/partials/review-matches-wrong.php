@@ -72,10 +72,10 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     <?php
     $shownKind = ShownEpisodeKind::tryFrom($query->group);
     [$emptyTitle, $emptyHint] = match (true) {
-        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list every hidden file.'],
+        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list every hidden file.'],
         $hiddenFiles => ['No files are hidden.', 'Hide a file on Media Server: Wrong Episodes or Media Server: Order Pending to put it out of the way while the media server shows it wrong in the same way.'],
         $review['groups'] === [] => ['Shows Another Episode and Not Matched are turned off.', 'Turn one on in the Title Matching section of ' . SettingsPath::Metadata->value . ' to list its files here.'],
-        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list the files of every series.'],
+        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list the files of every series.'],
         $review['series'] !== '' && array_sum($review['groups']) === 0 => ['No media server shows a wrong episode of ' . $review['series'] . '.', 'Remove the filter to list the files of every series.'],
         $shownKind !== null => ['No file is listed under ' . $shownKind->label() . '.', ''],
         count($review['groups']) < count(ShownEpisodeKind::cases()) => ['No media server shows a wrong episode of the kind turned on.', 'The Title Matching section of ' . SettingsPath::Metadata->value . ' turns the other kind on.'],
@@ -84,7 +84,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     ?>
     <?= EmptyState::html($emptyTitle, $emptyHint, icon: Icon::ReviewMatches) ?>
 <?php else: ?>
-    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode at the file's season and episode number, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
+    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
     <div class="card card--flush pm-table-card">
         <table class="data-table data-table--inset data-table--fixed pm-wrong-table">
             <colgroup><col class="pm-wrong-col--episode"><col><col class="pm-wrong-col--shows"><col class="pm-wrong-col--act"></colgroup>
@@ -94,7 +94,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                 $head = $run[0]['row'];
                 $seriesName = TitleYear::name($head->title, $head->year);
                 ?>
-                <tbody class="pm-wrong-series">
+                <tbody class="pm-wrong-series" data-morph-key="series-<?= (int) $head->titleId ?>">
                 <tr class="pm-wrong-head">
                     <th colspan="4" scope="rowgroup">
                         <div class="pm-wrong-head__in">
@@ -118,7 +118,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
                         default => $row->connectionName . ' matches the file to no episode. Found ' . $found . '.',
                     };
                     ?>
-                    <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?>>
+                    <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?> data-morph-key="file-<?= (int) $row->rowId ?>">
                         <td><code class="code-token code-token--clip"><span class="pm-wrong-code"><?= ViewEscape::escape($row->numberLabel()) ?></span></code></td>
                         <td>
                             <div class="pm-wrong-disk">

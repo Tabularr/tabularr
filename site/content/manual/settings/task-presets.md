@@ -17,7 +17,7 @@ Come here to see every preset in one place, to find out what uses a preset befor
 
 ## Presets
 
-The list groups the presets by task, and a task with a page in the manual shows *Learn More* beside its name. *Refresh* reloads the list.
+The list groups the presets by task, and a task with a page in the manual shows *Learn More* beside its name. *Refresh* reads the list again, and only what changed is redrawn, so a menu you opened stays open.
 
 | Column | Shows |
 |---|---|

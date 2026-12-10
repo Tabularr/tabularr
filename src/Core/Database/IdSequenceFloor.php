@@ -51,9 +51,12 @@ final class IdSequenceFloor
         ],
         'media_files' => [
             'cache_embedded_subtitle_analyses' => ['media_file_id'],
+            'cache_speech_checks'              => ['media_file_id'],
+            'cache_speech_profiles'            => ['media_file_id'],
             'cache_subtitle_timing_comparisons' => ['video_file_id'],
             'job_files'                        => ['media_file_id', 'new_media_file_id'],
             'job_listed_files'                 => ['media_file_id'],
+            'media_file_owed_speech_profiles'  => ['media_file_id'],
             'media_file_owed_track_listings'   => ['media_file_id'],
             'mediaserver_file_absences'        => ['media_file_id'],
             'mediaserver_owed_reads'           => ['media_file_id'],
@@ -64,6 +67,7 @@ final class IdSequenceFloor
         ],
         'media_new_subtitles' => [
             'cache_new_subtitle_alerts'    => ['new_subtitle_id'],
+            'cache_speech_checks'          => ['new_subtitle_id'],
             'media_subtitle_requests'      => ['new_subtitle_id'],
             'media_subtitle_download_asks' => ['new_subtitle_id'],
         ],
@@ -75,6 +79,7 @@ final class IdSequenceFloor
             'metadataprovider_owed_fetches'        => ['media_title_id'],
             'mediaserver_provider_requests'               => ['title_id'],
             'mediaserver_order_reads'                         => ['media_title_id'],
+            'mediaserver_order_follow_ups'                    => ['media_title_id'],
             'cache_title_set_positions'                       => ['title_id'],
         ],
         'libraries' => [
@@ -99,6 +104,7 @@ final class IdSequenceFloor
             'metadataprovider_passes'              => ['connection_id'],
             'mediaserver_order_reads'                  => ['connection_id'],
             'mediaserver_order_listings'               => ['connection_id'],
+            'mediaserver_order_follow_ups'             => ['connection_id'],
         ],
         'triggers' => [
             'trigger_receipts' => ['trigger_id'],
@@ -137,6 +143,7 @@ final class IdSequenceFloor
         'metadataprovider_calibration_results.source_answer_id' => 'An ID at the metadata provider.',
         'metadataprovider_calibration_results.top_id' => 'An ID at the metadata provider.',
         'notification_deliveries.message_id'         => 'A random text ID a receiver reads.',
+        'cache_speech_checks.unique_id'              => 'The unique ID a video file gives one of its subtitle tracks.',
         'metadataprovider_match_attempts.provider_id' => 'An ID at the metadata provider.',
         'metadataprovider_match_candidates.provider_id' => 'An ID at the metadata provider.',
         'notification_deliveries.event_id'           => 'A text ID the notification carries.',
@@ -144,6 +151,7 @@ final class IdSequenceFloor
         'mediaserver_order_reads.remote_ids'             => 'The IDs of the show at the media server, kept as text.',
         'mediaserver_order_listings.metadata_id'         => 'An ID at the metadata service of Plex.',
         'mediaserver_order_listings.order_id'            => 'The name of an order Plex offers, such as tvdbAiring.',
+        'mediaserver_order_follow_ups.server_id'         => 'The ID a media server gave itself.',
         'cache_folder_view_dirs.view_id'                   => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',

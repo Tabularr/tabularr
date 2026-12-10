@@ -25,7 +25,7 @@ use App\Web\Presenters\YourMatchRow;
 $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <?php if ($yours === [] && $searchText !== ''): ?>
-    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
 <?php elseif ($yours === []): ?>
     <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in Title: Potential Match or Title: No Match or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
@@ -36,7 +36,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
             $vals = Json::encodeValue(['service' => $decision->service, 'from' => 'review', 'refill' => '1']) ?? '{}';
             $record = $row->record();
             ?>
-            <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $decision->titleId ?>">
+            <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $decision->titleId ?>" data-morph-key="title-<?= (int) $decision->titleId ?>">
                 <p class="pm-row-bar"><?= $decision->notOn ? Icon::MatchNotOnProvider->html('pm-row-bar__icon') : Icon::MatchesMatched->html('pm-row-bar__icon') ?> <?= ViewEscape::escape($row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', $row->name()) ?><?= RowMenu::paths([['path' => $decision->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">

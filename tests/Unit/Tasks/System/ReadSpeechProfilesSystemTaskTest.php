@@ -1,0 +1,363 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
+use App\MediaProcessing\Subtitles\Speech\SpeechOriginalLanguage;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileFileRead;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileReader;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
+use App\Realtime\Mercure\Events\SpeechCheckedEvent;
+use App\Realtime\Mercure\MercureEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\SubtitleChecks\BazarrSpeechSync;
+use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
+use App\Tasks\System\ReadSpeechProfilesSystemTask;
+use Closure;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Read Speech Profiles reads the asked videos one at a time, the latest ask first, keeps each
+ * profile with its read time, and reads nothing while a library scan runs: a scan that starts
+ * between two videos ends the run there, and one that starts during a read ends FFmpeg, and the
+ * asks it did not read wait for the next run. FFmpeg is a stand-in here, and the files are real
+ * files of a temp folder, so the check that each is the file the scan recorded runs as it does.
+ */
+final class ReadSpeechProfilesSystemTaskTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private SqliteConnection $db;
+    private string $folder;
+    private SettableMonotonicClock $clock;
+    private SpeechProfileAsks $asks;
+    private ?SpeechChecks $checks = null;
+    /** @var list<array{string, MercureEvent}> */
+    private array $published = [];
+    private bool $scanning = false;
+    /** @var list<string> the files the stand-in read, in order */
+    private array $read = [];
+    /** @var (Closure(string): void)|null what the stand-in does in the middle of a read */
+    private ?Closure $duringRead = null;
+    /** @var array<int, list<array<string, mixed>>> each file's ffprobe streams, by media file id */
+    private array $streams = [];
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        (new RuntimeSchema())->ensure($this->db);
+        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT NOT NULL, file_size INTEGER NOT NULL, file_mtime INTEGER NOT NULL, deleted_at TEXT)');
+        $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL)');
+        $this->db->exec('CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, original_language TEXT, original_language_code TEXT)');
+        $this->db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, original_language TEXT)');
+        $this->folder = $this->createTemporaryDirectory('speech-profiles');
+        $this->clock = new SettableMonotonicClock();
+        foreach ([1, 2, 3] as $id) {
+            $this->video($id, [['codec_name' => 'eac3', 'channels' => 6, 'channel_layout' => '5.1(side)', 'tags' => ['language' => 'eng']]]);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    /** The subtitle a person looked at last is read first, so it never waits behind a backlog. */
+    public function testTheLatestAskIsReadFirstAndEachProfileIsKept(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->askAt(3, '2026-12-09 10:05:00');
+        $this->askAt(2, '2026-12-09 10:02:00');
+
+        $message = $this->runTask();
+
+        self::assertSame('Read the speech of 3 videos.', $message);
+        self::assertSame(['3.mkv', '2.mkv', '1.mkv'], $this->read);
+        self::assertSame(3, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame(1_500, (int) $this->db->querySingle('SELECT read_ms FROM runtime.cache_speech_profiles WHERE media_file_id = 3'), 'The read time is kept.');
+        self::assertSame('center', $this->db->querySingle('SELECT channel FROM runtime.cache_speech_profiles WHERE media_file_id = 3'));
+    }
+
+    /** A check that waits for its video's profile runs as soon as the profile is read, and its step hears that it ended. */
+    public function testAWaitingCheckRunsOnceItsProfileIsRead(): void
+    {
+        $subtitle = $this->folder . '/1.en.srt';
+        file_put_contents($subtitle, "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
+        clearstatcache();
+        $subject = new SpeechCheckSubject(1, '100:1', 'en', $subtitle, filesize($subtitle) . ':' . filemtime($subtitle));
+        $task = $this->task(self::createStub(RunOptions::class), null);
+        self::assertNotNull($this->checks);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+
+        $result = $task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Read the speech of 1 video. Checked 1 subtitle against the speech.', $outcome->message);
+        self::assertSame(SpeechCheckKind::TooFewLines, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'One line is too few to line up.');
+        self::assertSame([['/subtitles/speech/1', SpeechCheckedEvent::class]], array_map(static fn(array $sent): array => [$sent[0], $sent[1]::class], $this->published));
+    }
+
+    public function testALibraryScanThatStartsBetweenTwoVideosEndsTheRun(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->askAt(2, '2026-12-09 10:02:00');
+        $this->duringRead = function (): void {
+            $this->scanning = true;
+        };
+
+        $message = $this->runTask();
+
+        self::assertSame('Paused for a library scan after reading the speech of 1 video. The next run goes on after the scan.', $message);
+        self::assertSame(['2.mkv'], $this->read);
+        self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The other ask waits for the next run.');
+    }
+
+    /** A read takes minutes on a film, so a scan that starts during one ends FFmpeg rather than wait for it. */
+    public function testALibraryScanThatStartsDuringAReadEndsItAndTheAskWaits(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->duringRead = function (): void {
+            $this->scanning = true;
+        };
+        $stopsAsked = 0;
+
+        $message = $this->runTask(function (Closure $shouldStop) use (&$stopsAsked): bool {
+            for ($i = 0; $i < 10; $i++) {
+                $this->clock->advance(1);
+                $stopsAsked++;
+                if ($shouldStop()) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        self::assertSame('Paused for a library scan before reading the speech of any video. The next run goes on after the scan.', $message);
+        self::assertLessThanOrEqual(3, $stopsAsked, 'The scan is noticed within two seconds of the read.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
+        self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The ask waits for the next run.');
+    }
+
+    public function testNothingIsReadWhileAScanRuns(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->scanning = true;
+
+        self::assertSame('Paused for a library scan before reading the speech of any video. The next run goes on after the scan.', $this->runTask());
+        self::assertSame([], $this->read);
+    }
+
+    /** A Japanese film with only its English dub is refused once, with the reason kept, and not read again. */
+    public function testAVideoWithOnlyDubsIsRefusedAndNotReadAgain(): void
+    {
+        $this->video(1, [['codec_name' => 'aac', 'channels' => 2, 'channel_layout' => 'stereo', 'tags' => ['language' => 'eng']]]);
+        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (1, 1)");
+        $this->db->exec("UPDATE media_files SET media_item_id = 1 WHERE id = 1");
+        $this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, original_language, original_language_code) VALUES (1, 'Japanese', 'ja')");
+        $this->askAt(1, '2026-12-09 10:00:00');
+
+        self::assertSame('Tabularr could not read the speech of 1 video, such as a video whose audio is only dubbed.', $this->runTask());
+        self::assertSame([], $this->read);
+        self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+        self::assertSame('No video was waiting for its speech to be read.', $this->runTask());
+    }
+
+    /** A file that changed on its drive since the last scan is left for the scan, so no profile is kept for the wrong file. */
+    public function testAFileThatChangedSinceTheScanIsNotRead(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        file_put_contents($this->folder . '/1.mkv', 'a longer video than the scan saw');
+
+        $this->runTask();
+
+        self::assertSame([], $this->read);
+        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+    }
+
+    public function testADryRunReadsNothing(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $options = self::createStub(RunOptions::class);
+        $options->method('isDryRun')->willReturn(true);
+
+        $result = $this->task($options, null)->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isNoOp());
+        self::assertSame([], $this->read);
+    }
+
+    /**
+     * Runs the task and answers its closing line.
+     *
+     * @param (Closure(Closure(): bool): bool)|null $whileReading What the stand-in FFmpeg does with the stop question; true ends the read.
+     */
+    private function runTask(?Closure $whileReading = null): string
+    {
+        $result = $this->task(self::createStub(RunOptions::class), $whileReading)->execute($this->context(), $this->reporter());
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+
+        return $outcome->message;
+    }
+
+    /** @param (Closure(Closure(): bool): bool)|null $whileReading */
+    private function task(RunOptions $options, ?Closure $whileReading): ReadSpeechProfilesSystemTask
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $logger = self::createStub(LoggerInterface::class);
+        $handler = new ResultHandler($logger);
+        $config = self::createStub(Config::class);
+        $config->method('settingInt')->willReturnMap([['speech_profiles.keep_days', 90], ['speech_profiles.max_mb', 1024]]);
+        $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
+        $store = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
+        $languages = new LanguageUtils();
+
+        $reader = $this->createStub(SpeechProfileReader::class);
+        $reader->method('tracks')->willReturnCallback(function (string $path) use ($languages): Result {
+            $streams = $this->streams[(int) basename($path, '.mkv')];
+            $tracks = [];
+            foreach ($streams as $index => $stream) {
+                $tracks[] = SpeechAudioTrack::fromFfprobeStream($stream, $index, $languages);
+            }
+
+            return Result::successWithArray($tracks);
+        });
+        $reader->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop) use ($whileReading): Result {
+            if ($this->duringRead !== null) {
+                ($this->duringRead)($path);
+            }
+            if ($whileReading !== null && $whileReading($shouldStop)) {
+                return Result::noOp('Stopped.', LogLevel::Info);
+            }
+            $this->read[] = basename($path);
+            $this->clock->advance(1.5);
+
+            return Result::successWithObject(new SpeechProfile(str_repeat("\x80", 6_000), -10.0, $track, $track->channel()));
+        });
+        $fileRead = new SpeechProfileFileRead($reader, new SpeechOriginalLanguage($main, $logger, new SqliteRunnerFactory(), $languages), $store, $this->asks, $this->clock, $logger, $handler);
+        $scans = self::createStub(ActiveLibraryScans::class);
+        $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
+
+        $profiles = new SpeechProfiles($store, $this->asks, $languages, $config, $handler);
+        $this->checks = new SpeechChecks(
+            new SpeechCheckStore($main, $logger, new SqliteRunnerFactory()),
+            $profiles,
+            CueListLoaderFactory::real(),
+            new EmbeddedTextCache(new EmbeddedTextStore($this->folder), self::createStub(EmbeddedTextExtractionLauncher::class), $handler, $logger),
+            new SpeechAligner(),
+            $languages,
+            $config,
+            $handler,
+            $logger,
+        );
+        $publisher = $this->createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(function (string $topic, MercureEvent $event): Result {
+            $this->published[] = [$topic, $event];
+
+            return Result::success();
+        });
+        $followUp = new SpeechCheckFollowUp(
+            self::createStub(SubtitleChecks::class),
+            self::createStub(NewSubtitleReads::class),
+            self::createStub(NewSubtitlesNotifier::class),
+            self::createStub(SubtitleComparisonRepository::class),
+            $publisher,
+            $handler,
+            new BazarrSpeechSync($config, self::createStub(TaskHandler::class), new TaskRegistry(), $handler, $logger),
+        );
+
+        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler);
+    }
+
+    /** @param list<array<string, mixed>> $streams */
+    private function video(int $id, array $streams): void
+    {
+        $path = $this->folder . '/' . $id . '.mkv';
+        if (!is_file($path)) {
+            file_put_contents($path, str_repeat('v', 100 * $id));
+        }
+        clearstatcache();
+        $this->db->exec(sprintf(
+            "INSERT OR REPLACE INTO media_files (id, file_path, file_size, file_mtime) VALUES (%d, '%s', %d, %d)",
+            $id,
+            str_replace("'", "''", $path),
+            filesize($path),
+            filemtime($path),
+        ));
+        $this->streams[$id] = $streams;
+    }
+
+    private function askAt(int $id, string $at): void
+    {
+        $asked = (new SpeechProfileAsks($this->mainOf(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()))->ask($id, 'en', null);
+        self::assertTrue($asked->isSuccess());
+        $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '" . $at . "' WHERE media_file_id = " . $id);
+    }
+
+    private function mainOf(): MainDatabase
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+
+        return $main;
+    }
+
+    private function context(): TaskExecutionContext
+    {
+        return new TaskExecutionContext(1, TaskKeys::of(ReadSpeechProfilesSystemTask::class), [], [], null);
+    }
+
+    private function reporter(): TaskProgressReporter
+    {
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('isCancelRequested')->willReturn(false);
+
+        return $reporter;
+    }
+}

@@ -79,7 +79,7 @@ $rowActions = [
                     $target = $row['target'];
                     $latest = $row['latest'];
                     ?>
-                    <tr class="notifications-row<?= $target->isEnabled ? '' : ' is-disabled' ?>"
+                    <tr id="notification-target-<?= (int) $target->id ?>" class="notifications-row<?= $target->isEnabled ? '' : ' is-disabled' ?>"
                         data-notification-target="<?= ViewEscape::jsonAttribute($row['dialog']) ?>"<?= RowMenu::row('actions', $target->name) ?>>
                         <td class="data-table__fill notifications-target">
                             <span class="notifications-identity">
@@ -114,7 +114,7 @@ $rowActions = [
                                 'aria-label'         => 'Enable ' . $target->name,
                             ], small: true) ?>
                         </td>
-                        <td class="data-table__actions"><div id="notification-actions-<?= ViewEscape::escape($target->id) ?>" class="notifications-actions-combo" data-notification-combo="<?= ViewEscape::jsonAttribute($rowActions) ?>"></div></td>
+                        <td class="data-table__actions"><div id="notification-actions-<?= ViewEscape::escape($target->id) ?>" class="notifications-actions-combo" data-script-filled data-menu-name="<?= ViewEscape::escape($target->name) ?>" data-notification-combo="<?= ViewEscape::jsonAttribute($rowActions) ?>"></div></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

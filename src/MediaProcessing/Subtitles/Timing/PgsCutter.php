@@ -24,6 +24,14 @@ use App\Core\Models\Result;
  * the sets of that epoch before the start, so those are kept too and shown at the part's first
  * moment, as the text cutter keeps a cue across a cut in both parts. Every byte but the times is
  * kept.
+ *
+ * {@see retime()} moves the display sets by a {@see SubtitleSyncChange} instead, in parts. Each set
+ * that shows a picture starts a line, which holds it and the sets after it until the next picture,
+ * so a picture's clear moves with it, and the sets before the first picture belong to the first
+ * line. A line no part covers is taken out with its sets, which a later set of the same epoch may
+ * lean on for its palette and pictures, and then the change is refused, because the picture could
+ * not be drawn. A new composition replaces what is on screen, so a set of one part that would come
+ * after the next part's first picture comes at that moment instead.
  */
 final class PgsCutter
 {
@@ -88,6 +96,81 @@ final class PgsCutter
     }
 
     /**
+     * The bytes of the subtitle with each display set moved by the part of the change that covers
+     * its line, or a failure for bytes that are not a PGS subtitle, for a change that takes out a
+     * picture a kept set leans on, and for one that would show a picture before a picture of an
+     * earlier part. A time moved before the start is zero.
+     *
+     * @return Result<string>
+     */
+    public function retime(string $bytes, SubtitleSyncChange $change): Result
+    {
+        $sets = self::displaySets($bytes);
+        if ($sets === null) {
+            return Result::parsingFailure('The file is not a PGS subtitle.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $kept = [];
+        $line = 0;
+        $takenOutOfEpoch = null;
+        foreach ($sets as $set) {
+            $line += $set['objects'] > 0 ? 1 : 0;
+            $number = max(1, $line);
+            if ($set['refresh']) {
+                $takenOutOfEpoch = null;
+            }
+            $part = $change->partIndexOf($number);
+            if ($part === null) {
+                $takenOutOfEpoch = $number;
+                continue;
+            }
+            if (!$set['refresh'] && $takenOutOfEpoch !== null) {
+                return self::refusedChange(sprintf('Picture %d leans on the palette and pictures of picture %d, which the change takes out.', $number, $takenOutOfEpoch));
+            }
+            $opens = $kept === [] || $kept[array_key_last($kept)]['line'] !== $number;
+            $kept[] = ['set' => $set, 'line' => $number, 'part' => $part, 'opens' => $opens, 'pts' => self::movedTicks($set['pts'], $change->parts[$part])];
+        }
+
+        $earliest = [];
+        foreach ($kept as $set) {
+            if (!isset($earliest[$set['part']]) || $set['pts'] < $earliest[$set['part']][0]) {
+                $earliest[$set['part']] = [$set['pts'], $set['line']];
+            }
+        }
+        krsort($earliest);
+        $after = [];
+        $soonest = null;
+        foreach ($earliest as $part => $first) {
+            $after[$part] = $soonest;
+            $soonest = $soonest === null || $first[0] < $soonest[0] ? $first : $soonest;
+        }
+
+        $out = '';
+        foreach ($kept as $set) {
+            $limit = $after[$set['part']];
+            if ($limit !== null && $set['opens'] && $set['pts'] >= $limit[0]) {
+                return self::refusedChange(sprintf('Picture %d would show before picture %d, so the parts would put the pictures out of order.', $limit[1], $set['line']));
+            }
+            $part = $change->parts[$set['part']];
+            $latest = $limit === null ? PHP_INT_MAX : $limit[0];
+            $out .= self::withTimes($set['set']['bytes'], static fn(int $ticks): int => min($latest, self::movedTicks($ticks, $part)));
+        }
+
+        return Result::successWithString($out, 'Retimed a PGS subtitle.', LogLevel::Debug);
+    }
+
+    /** A time in 90 kHz ticks moved by a part, and never before the start. */
+    private static function movedTicks(int $ticks, SubtitleSyncPart $part): int
+    {
+        return max(0, (int) round($ticks * $part->factor) + $part->offsetMs * self::TICKS_PER_MS);
+    }
+
+    /** @return Result<never> */
+    private static function refusedChange(string $reason): Result
+    {
+        return Result::invalidArgumentFailure($reason)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The display sets of the file in order, each with its time, whether it carries every
      * palette and picture it shows, how many pictures it shows, and its bytes, or null for bytes
      * that are not a PGS subtitle.
@@ -144,15 +227,25 @@ final class PgsCutter
     /** The set's bytes with each segment's times moved back by `$from`, or to zero when `$atStart`. */
     private static function moved(string $set, int $from, bool $atStart): string
     {
+        return self::withTimes($set, static fn(int $ticks): int => $atStart ? 0 : max(0, $ticks - $from));
+    }
+
+    /**
+     * The set's bytes with each segment's presentation and decoding time given by `$time`, and
+     * no decoding time after its presentation time.
+     *
+     * @param \Closure(int): int $time A time in 90 kHz ticks, to the new time.
+     */
+    private static function withTimes(string $set, \Closure $time): string
+    {
         $length = strlen($set);
         for ($offset = 0; $offset + self::HEADER <= $length; $offset += self::HEADER + self::number($set, $offset + 11, 2)) {
-            foreach ([2, 6] as $field) {
-                $time = self::number($set, $offset + $field, 4);
-                // A decoding time of zero is how most files say they give none, and it stays zero.
-                if ($field === 6 && $time === 0) {
-                    continue;
-                }
-                $set = substr_replace($set, pack('N', $atStart ? 0 : max(0, $time - $from)), $offset + $field, 4);
+            $presentation = $time(self::number($set, $offset + 2, 4));
+            $set = substr_replace($set, pack('N', $presentation), $offset + 2, 4);
+            $decoding = self::number($set, $offset + 6, 4);
+            // A decoding time of zero is how most files say they give none, and it stays zero.
+            if ($decoding !== 0) {
+                $set = substr_replace($set, pack('N', min($presentation, $time($decoding))), $offset + 6, 4);
             }
         }
 

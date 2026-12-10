@@ -165,6 +165,13 @@ describe('_videoErrorMessage()', () => {
 // the press that cancels the confirm leaves the modal underneath open.
 import { buildPreviewShell, closePreviewModal, openCliViewerModal, closeCliViewerModal, openAudioPreviewModal } from 'app/preview-modals';
 import { confirmAsk } from 'app/confirm';
+import { getCombobox } from 'app/combobox';
+
+/** Picks an output format in the viewer's list, as a click on its option does. @param {string} value */
+function pickFormat(value) {
+    getCombobox('cli-viewer-format').open();
+    /** @type {HTMLElement} */ (document.querySelector(`#cli-viewer-format .combobox-option[data-value="${value}"]`)).click();
+}
 import { hasOpenLayer } from 'app/escape-layers';
 
 /** Opens a real confirm dialog over whatever is open, as a delete from the preview would. */
@@ -219,7 +226,7 @@ describe('CLI viewer Escape behavior', () => {
         expect(overlay).not.toBeNull();
         expect(overlay.classList).toContain('modal-backdrop--viewer');
         expect(overlay.querySelector('.cli-viewer-dialog').classList).toContain('modal-content--viewer');
-        expect(overlay.querySelector('.cli-viewer-format-select').classList).toContain('control--sm');
+        expect(overlay.querySelector('.cli-viewer-format-select .combobox').classList).toContain('combobox--sm');
 
         const answer = openConfirm();
         pressEscape();
@@ -818,15 +825,12 @@ describe('the CLI viewer', () => {
     it('reveals the Pretty control only while JSON is selected', () => {
         openCliViewerModal(42, 'mediainfo', 'movie.mkv');
         const wrap = /** @type {HTMLElement} */ (document.getElementById('cli-viewer-pretty-wrap'));
-        const select = /** @type {HTMLSelectElement} */ (document.getElementById('cli-viewer-format'));
         expect(wrap.style.display).toBe('none');
 
-        select.value = 'json';
-        select.dispatchEvent(new Event('change'));
+        pickFormat('json');
         expect(wrap.style.display).toBe('');
 
-        select.value = 'text';
-        select.dispatchEvent(new Event('change'));
+        pickFormat('text');
         expect(wrap.style.display).toBe('none');
     });
 
@@ -836,27 +840,23 @@ describe('the CLI viewer', () => {
      */
     it('remembers the chosen format per tool', () => {
         openCliViewerModal(42, 'mediainfo', 'movie.mkv');
-        const select = /** @type {HTMLSelectElement} */ (document.getElementById('cli-viewer-format'));
-        select.value = 'json';
-        select.dispatchEvent(new Event('change'));
+        pickFormat('json');
         closeCliViewerModal();
 
         expect(getCliViewerPrefs()).toMatchObject({ mediainfo_format: 'json' });
 
         openCliViewerModal(42, 'mediainfo', 'movie.mkv');
-        expect(/** @type {HTMLSelectElement} */ (document.getElementById('cli-viewer-format')).value).toBe('json');
+        expect(getCombobox('cli-viewer-format').getValue()).toBe('json');
         closeCliViewerModal();
 
         openCliViewerModal(42, 'ffprobe', 'movie.mkv');
-        expect(/** @type {HTMLSelectElement} */ (document.getElementById('cli-viewer-format')).value).toBe('text');
+        expect(getCombobox('cli-viewer-format').getValue()).toBe('text');
     });
 
     it('reloads the output when the format changes', () => {
         openCliViewerModal(42, 'mediainfo', 'movie.mkv');
         /** @type {*} */ (window.htmx.ajax).mockClear();
-        const select = /** @type {HTMLSelectElement} */ (document.getElementById('cli-viewer-format'));
-        select.value = 'json';
-        select.dispatchEvent(new Event('change'));
+        pickFormat('json');
 
         expect(window.htmx.ajax).toHaveBeenCalledWith(
             'GET',
@@ -1334,8 +1334,10 @@ describe('markup built by the preview modals', () => {
     it('still offers both output formats after the options moved out of the template', () => {
         openCliViewerModal(1, 'mediainfo', 'file.mkv');
 
-        const options = Array.from(document.querySelectorAll('#cli-viewer-format option'));
-        expect(options.map((option) => option.value)).toEqual(['text', 'json']);
-        expect(options.map((option) => option.textContent)).toEqual(['Plain Text', 'JSON']);
+        getCombobox('cli-viewer-format').open();
+        const options = Array.from(document.querySelectorAll('#cli-viewer-format .combobox-option'));
+        expect(options.map((option) => option.dataset.value)).toEqual(['text', 'json']);
+        expect(options.map((option) => option.textContent.trim())).toEqual(['Plain Text', 'JSON']);
+        expect(document.querySelector('#cli-viewer-format select, #cli-viewer-format option')).toBeNull();
     });
 });

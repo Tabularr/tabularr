@@ -23,6 +23,7 @@ use App\Web\Presenters\NewSubtitleRowText;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Speech\SpeechCheckExamples;
 
 /**
  * The Alerts column of a New Subtitles row draws the row facts' own labels and sentences: what
@@ -238,6 +239,44 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame([SubtitleAction::Clean, SubtitleAction::Fix, SubtitleAction::Sync], $alerts->steps());
         self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, self::EPISODE_MS, 23.976))->steps());
         self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0))->steps());
+    }
+
+    /** A check that found the lines late is a warning marked as speech, which opens Sync to Speech. */
+    public function testASpeechCheckThatFoundAChangeIsAWarningThatOpensSyncToSpeech(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::late(2_300));
+
+        self::assertSame([['Speech 2.3 s late', 'The lines start 2.3 seconds after the speech in the English audio.', BadgeTone::Warning, null]], self::shown($alerts));
+        self::assertTrue($alerts->alerts[0]->speech);
+        self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
+        self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    /** A check the aligner refused is a note, so the row keeps its green check and opens Sync to Speech, which says why. */
+    public function testARefusedSpeechCheckIsANoteThatKeepsTheGreenCheck(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
+
+        self::assertSame([['Speech unclear', 'The speech does not line the subtitle up clearly.', BadgeTone::Neutral, null]], self::shown($alerts));
+        self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
+        self::assertTrue($alerts->isQuiet());
+        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
+    public function testASubtitleInSyncWithTheSpeechSaysSoInTheCheck(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::late(40));
+
+        self::assertSame([], $alerts->alerts);
+        self::assertStringContainsString('The lines start with the speech in the English audio.', $alerts->measured);
+    }
+
+    public function testAWaitingSpeechCheckShowsNoAlert(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::waiting());
+
+        self::assertSame([], $alerts->alerts);
+        self::assertStringNotContainsString('speech', $alerts->measured);
     }
 
     private static function comparison(int $offsetMs): SubtitleComparison

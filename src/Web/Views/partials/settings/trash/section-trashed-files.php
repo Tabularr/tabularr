@@ -62,7 +62,9 @@ $emptyTrashHtml = '<button data-setting-key="trash.find_unrecorded" data-setting
             <?= SearchField::close() ?>
         </div>
         <p id="trash-selection-count" class="data-table-caption" aria-live="polite" hidden></p>
-        <div id="trash-table"
+        <?php // data-live-morph patches each answer in place, so an action draws again only the rows that
+        // changed, and app/settings-trash puts the columns and the selection back after each swap.?>
+        <div id="trash-table" data-live-morph
              hx-get="/settings/trash/table"
              hx-target="this"
              hx-trigger="refresh"

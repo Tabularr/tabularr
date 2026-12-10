@@ -721,6 +721,38 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertSame([['Plain', '1']], $this->rows("SELECT name, color IS NULL FROM tag_groups WHERE name = 'Plain'"));
     }
 
+    /**
+     * The group dialog shows the group as the list of groups shows it, with its mark and its tag
+     * count, and the chip of a tag that follows it. The tag is the tag editor's own when its New
+     * Group opened the dialog. The dialog is medium, because its rows have no descriptions and its
+     * widest content, the color grid, fills most of a medium dialog's control column.
+     */
+    public function testTheGroupDialogPreviewsTheGroupInTheListAndOnATag(): void
+    {
+        $edit = $this->controller->groupEditor(new Request('GET', '/partials/tags/group-editor', ['id' => '1']))->getBody();
+
+        self::assertStringContainsString('class="modal-content modal-size--md ttag-group-editor"', $edit);
+        self::assertStringContainsString('<form id="ttag-group-form" class="modal-form-grid"', $edit);
+        self::assertStringContainsString('<span class="ttag-group-dot" style="--ttag-group-color:var(--style-slate)" aria-hidden="true" data-ttag-editor-preview-mark></span>', $edit);
+        self::assertMatchesRegularExpression('/data-ttag-editor-preview-name><bdi>Release groups<\/bdi><\/span><span class="ttag-nav-count">1<\/span>/', $edit);
+        self::assertStringContainsString('data-ttag-editor-preview-chip data-label="Example Tag"><span class="title-tag-chip" style="--title-tag-color:var(--style-slate)', $edit);
+
+        $fromTag = $this->controller->groupEditor(new Request('GET', '/partials/tags/group-editor', [
+            'return' => ['label' => 'Kids', 'group_id' => '0'],
+        ]))->getBody();
+
+        self::assertStringContainsString('<span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true" data-ttag-editor-preview-mark></span>', $fromTag);
+        self::assertStringContainsString('<span class="ttag-nav-label ttag-editor-preview-unnamed" data-ttag-editor-preview-name>Group Name</span><span class="ttag-nav-count">0</span>', $fromTag);
+        self::assertStringContainsString('data-label="Kids"><span class="title-tag-chip"><span class="title-tag-chip-label"><bdi>Kids</bdi></span></span>', $fromTag);
+
+        $posted = $this->controller->saveGroup(new Request('POST', '/ui/tags/groups/save', [], [], [
+            'id' => '', 'name' => '', 'color' => 'style-red', 'icon' => 'fa-bolt', 'tag_ids' => ['1', '2'],
+        ]))->getBody();
+
+        self::assertStringContainsString('<i class="fa-solid fa-bolt section-nav-item__icon" style="color:var(--style-red)" aria-hidden="true" data-ttag-editor-preview-mark></i>', $posted);
+        self::assertStringContainsString('<span class="ttag-nav-count">2</span>', $posted, 'a new group counts the tags it is made for');
+    }
+
     public function testNewGroupAssignsTheSelectedTags(): void
     {
         $dialog = $this->controller->groupEditor(new Request('GET', '/partials/tags/group-editor', ['tag_ids' => ['1', '2']]))->getBody();
@@ -783,11 +815,18 @@ final class TitleTagEditorControllerTest extends TestCase
         }
     }
 
-    public function testDeletingAGroupUngroupsItsTagsAndReloadsThePage(): void
+    /**
+     * The page stays: the dialog closes, and the refresh it triggers draws the nav and the pane
+     * again in place, where a pane that showed the group shows Ungrouped.
+     */
+    public function testDeletingAGroupUngroupsItsTagsAndClosesTheDialogInPlace(): void
     {
         $response = $this->controller->deleteGroup(new Request('POST', '/ui/tags/groups/delete', [], [], ['id' => '1']));
 
-        self::assertSame('/settings/tags', $response->getHeaders()['HX-Redirect'] ?? null);
+        self::assertArrayNotHasKey('HX-Redirect', $response->getHeaders());
+        self::assertArrayNotHasKey('HX-Refresh', $response->getHeaders());
+        self::assertSame('', $response->getBody());
+        self::assertStringContainsString('title-tags-refresh', $response->getHeaders()['HX-Trigger'] ?? '');
         self::assertSame([], $this->rows('SELECT id FROM tag_groups'));
         self::assertSame(['title.tags.changed'], array_column($this->published, 'event_type'));
         self::assertSame([['']], $this->rows("SELECT COALESCE(group_id, '') FROM tags WHERE id = 1"));

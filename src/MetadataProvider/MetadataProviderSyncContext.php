@@ -75,6 +75,13 @@ final class MetadataProviderSyncContext
     public array $fetchedTitles = [];
 
     /**
+     * @var array<int, true> The titles the provider's change feed lists as changed, whose every
+     *      order the pass fetches again, while a title fetched for any other reason is asked only
+     *      for the orders Tabularr does not hold.
+     */
+    public array $feedChanged = [];
+
+    /**
      * Whether the pass takes only a share of the owed list, as a scan's pass that does not fetch
      * every title does, so a provider turned on for a large library does not hold the scan for hours.
      * Get Latest's pass, which fetches every title, and the refresh take the whole list.

@@ -85,6 +85,8 @@ final class SettingsSearchIndex
     private const int SCORE_PLACE = 25;
     private const int SCORE_DESCRIPTION = 10;
     private const int SCORE_INSIDE_A_WORD = 5;
+    /** Added when a label holds the whole query as one phrase, so "check again" finds Check Again before Check Subtitles Against. */
+    private const int SCORE_LABEL_PHRASE = 30;
 
     /**
      * A row's description span up to its own closing tag. The capture recurses into inner
@@ -236,6 +238,9 @@ final class SettingsSearchIndex
                 return 0;
             }
             $total += $score;
+        }
+        if (count($terms) > 1 && self::startsAWord($label, implode(' ', $terms))) {
+            $total += self::SCORE_LABEL_PHRASE;
         }
 
         return $total;
@@ -705,7 +710,7 @@ final class SettingsSearchIndex
     {
         $kept = [];
         foreach ($keys as $key) {
-            if (isset(SettingsRegistry::SETTING_DEFAULTS[$key]) && !in_array($key, $kept, true)) {
+            if (isset(SettingsRegistry::definitions()[$key]) && !in_array($key, $kept, true)) {
                 $kept[] = $key;
             }
         }

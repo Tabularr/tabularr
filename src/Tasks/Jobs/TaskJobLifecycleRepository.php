@@ -22,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Process\ProcessProbeTime;
+use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
@@ -661,17 +662,90 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      * run at `starting`, so a run that ended before its worker got here stays ended, and a run
      * that the sweep of orphaned runs queued again because its launcher stopped first is left
      * to the next claim. In both cases the worker must not run it, and when two workers were
-     * started for one claim, only the first to arrive runs it.
+     * started for one claim, only the first to arrive runs it. A run that went back to the queue
+     * to wait keeps the time it first started, so its row counts the whole wait.
      *
      * @return Result<int> The rows changed, 0 for a run that is not waiting for its worker.
      */
     public function markClaimedRunning(int $jobId): Result
     {
-        return $this->sqliteStatementRunner->execute("UPDATE \"jobs\" SET status = 'running', started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,
+        return $this->sqliteStatementRunner->execute("UPDATE \"jobs\" SET status = 'running', started_at = COALESCE(started_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP,
                 deadline_clock = NULL, launcher_pid = 0, launcher_start_mark = ''
             WHERE id = :id AND status = 'starting'", [
             ':id' => [$jobId, SQLITE3_INTEGER],
         ], 'markClaimedRunning', LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Puts a running run back in the queue as the same run, to look again at `$notBefore`, a
+     * naive-UTC time, with `$line` as the sentence its row shows meanwhile. It changes the row only
+     * while the run is running and no stop was asked of it, so a stop that came first ends the
+     * run as it would any other. The run keeps its `started_at`, so its row says how long it has
+     * waited, and its path locks are released, because a run in the queue works on nothing. Its
+     * stage checklist shows every stage it has not finished as waiting, as
+     * {@see StageSnapshot::waiting()} says, so the Stages list agrees with the Queued its row
+     * shows.
+     *
+     * @return Result<bool> Whether the run went back to the queue.
+     */
+    public function returnToQueue(int $jobId, string $notBefore, string $line): Result
+    {
+        $stagesJson = $this->waitingStagesJson($jobId);
+        $result = $this->sqliteStatementRunner->execute("UPDATE \"jobs\"
+            SET status = 'queued',
+                not_before = :not_before,
+                latest_log_line = :line,
+                progress_stages_json = CASE WHEN :has_stages = 1 THEN :stages ELSE progress_stages_json END,
+                percent = 0,
+                worker_pid = NULL,
+                worker_start_mark = '',
+                launcher_pid = 0,
+                launcher_start_mark = '',
+                deadline_clock = NULL,
+                deadline_reason = NULL,
+                current_media_file_id = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :id AND status = 'running' AND cancel_requested_at IS NULL", [
+            ':not_before' => [$notBefore, SQLITE3_TEXT],
+            ':line'       => [DisplayUtils::stripColor($line), SQLITE3_TEXT],
+            ':has_stages' => [$stagesJson === null ? 0 : 1, SQLITE3_INTEGER],
+            ':stages'     => [$stagesJson, $stagesJson === null ? SQLITE3_NULL : SQLITE3_TEXT],
+            ':id'         => [$jobId, SQLITE3_INTEGER],
+        ], 'returnToQueue', LogCategory::forClass(self::class));
+        if ($result->isFailure()) {
+            return $result;
+        }
+        $returned = $result->getValue() > 0;
+        if ($returned) {
+            $this->taskQueueRepository->releasePathLocks($jobId);
+        }
+
+        return Result::successWithBool($returned, $returned ? 'The run went back to the queue.' : 'The run was no longer running, so it stayed as it was.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The stored checklist of a run as it reads while the run waits in the queue, or null when
+     * the run has none or it cannot be read, which leaves the stored column as it is.
+     */
+    private function waitingStagesJson(int $jobId): ?string
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT progress_stages_json FROM "jobs" WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'waitingStagesJson',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return null;
+        }
+        $value = $row->getValue();
+        $snapshot = StageSnapshot::fromJson(is_array($value) ? Cast::toStringOrNull($value['progress_stages_json'] ?? null) : null, $problem);
+        if ($problem !== null || $snapshot->isEmpty()) {
+            return null;
+        }
+
+        return Json::encodeDisplayValue($snapshot->waiting()->toArray());
     }
 
     /**

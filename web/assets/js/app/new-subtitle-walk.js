@@ -10,13 +10,17 @@
  * the tree and the preview, or closes. Each tree row whose subtitle is checked carries the Checked
  * label the strip's template holds, which is drawn again whenever the tree draws a row again.
  *
+ * The walk moves the preview and never what is selected, because the dialog opens with every
+ * subtitle Review named selected and the selection is the person's from then on.
+ *
  * The strip also names, in `data-alert-steps`, every step of the dialog that fixes one of its
- * subtitle's alerts, and each drawing of the strip marks those steps in the dialog's bar, so the
- * next subtitle of the walk marks its own.
+ * subtitle's alerts, and in `data-walk-alerts` the steps of every subtitle of the walk that waits.
+ * The dialog's bar marks the steps that fix an alert of any subtitle it has selected, because a
+ * step acts on all of them, each time the strip is drawn and each time the selection changes.
  */
 
 import {countNoun} from "app/count-formatter";
-import {managerRoot, showSource} from "app/subtitle-tree";
+import {managerRoot, selectedRows, showSource} from "app/subtitle-tree";
 
 /** The event the strip's Checked and Ignore raise once they marked their row. */
 export const WALK_EVENT = "new-subtitles-walk";
@@ -154,32 +158,92 @@ function joined(labels) {
 }
 
 /**
- * Marks every step of the dialog's bar that the strip names in `data-alert-steps`, and the bar's
- * More button when a step it holds is marked, and takes the mark off every other step. A marked
- * step's tooltip starts with the alerts it answers, which the strip's alerts name, and the step
- * of an alert the strip does not show, such as Video changed, says that it answers an alert of
- * the subtitle. A dialog without a strip marks nothing.
+ * A step to mark: the labels of the alerts it answers, how many subtitles have an alert it
+ * answers, and whether those are the selected subtitles rather than the one the strip shows.
+ *
+ * @typedef {{labels: string[], count: number, selected: boolean}} AlertMark
+ */
+
+/**
+ * The steps that fix an alert of each subtitle the dialog has selected, from the strip's
+ * `data-walk-alerts`, or of the strip's own subtitle when the strip names no walk.
+ *
+ * @param {ParentNode} root
+ * @param {HTMLElement} strip
+ * @param {HTMLElement[] | undefined} rows the selected rows, or undefined to read them from the tree
+ * @returns {Map<string, AlertMark>}
+ */
+function alertMarks(root, strip, rows) {
+    /** @type {Map<string, AlertMark>} */
+    const marks = new Map();
+    const walk = walkOf(root);
+    let entries = null;
+    try {
+        entries = strip.dataset.walkAlerts === undefined ? null : JSON.parse(strip.dataset.walkAlerts);
+    } catch {
+        entries = null;
+    }
+    if (walk && Array.isArray(entries)) {
+        const selected = new Set((rows ?? selectedRows()).map((row) => String(row.dataset.source || "")));
+        entries.filter((entry) => selected.has(String(walk.sources[String(entry?.id)] ?? ""))).forEach((entry) => {
+            Object.entries(entry.steps && typeof entry.steps === "object" ? entry.steps : {}).forEach(([step, labels]) => {
+                const mark = marks.get(step) ?? {labels: [], count: 0, selected: true};
+                (Array.isArray(labels) ? labels : []).map(String).filter((label) => !mark.labels.includes(label)).forEach((label) => mark.labels.push(label));
+                mark.count++;
+                marks.set(step, mark);
+            });
+        });
+        return marks;
+    }
+    String(strip.dataset.alertSteps || "").split(" ").filter((step) => step !== "").forEach((step) => {
+        const labels = Array.from(strip.querySelectorAll("[data-step]")).filter((alert) => alert instanceof HTMLElement && alert.dataset.step === step).map((alert) => String(alert.textContent).trim());
+        marks.set(step, {labels, count: 1, selected: false});
+    });
+    return marks;
+}
+
+/**
+ * The first line of a marked step's tooltip, which names the alerts it answers and, when more
+ * than one selected subtitle has them, in how many.
+ *
+ * @param {AlertMark} mark
+ * @returns {string}
+ */
+function alertNote(mark) {
+    if (mark.labels.length === 0) {
+        return mark.count > 1
+            ? `This step answers an alert in ${mark.count} of the selected subtitles.`
+            : `This step answers an alert of ${mark.selected ? "the selected" : "this"} subtitle.`;
+    }
+    const where = mark.count > 1 ? ` in ${mark.count} of the selected subtitles` : "";
+
+    return `This step answers the ${countNoun(mark.labels.length, "alert", "alerts")} ${joined(mark.labels)}${where}.`;
+}
+
+/**
+ * Marks every step of the dialog's bar that fixes an alert of a selected subtitle, as the strip's
+ * `data-walk-alerts` names them, or of the strip's own subtitle, as its `data-alert-steps` names
+ * them, when the strip names no walk, and the bar's More button when a step it holds is marked,
+ * and takes the mark off every other step. A marked step's tooltip starts with the alerts it
+ * answers, and the step of an alert the strip does not show, such as Video changed, says that it
+ * answers an alert of the subtitle. A dialog without a strip marks nothing.
  *
  * @param {ParentNode | null} [root]
+ * @param {HTMLElement[]} [rows] the selected rows, when the selection just changed
  */
-export function markAlertSteps(root = managerRoot()) {
+export function markAlertSteps(root = managerRoot(), rows = undefined) {
     if (!root) {
         return;
     }
     const strip = root.querySelector("#new-subtitles-strip");
-    const steps = strip instanceof HTMLElement ? String(strip.dataset.alertSteps || "").split(" ").filter((step) => step !== "") : [];
+    const marks = strip instanceof HTMLElement ? alertMarks(root, strip, rows) : new Map();
     root.querySelectorAll("[data-subtitle-action]").forEach((button) => {
         if (!(button instanceof HTMLElement)) {
             return;
         }
-        const action = String(button.dataset.subtitleAction || "");
-        const marked = steps.includes(action);
-        const labels = marked && strip
-            ? Array.from(strip.querySelectorAll("[data-step]")).filter((alert) => alert instanceof HTMLElement && alert.dataset.step === action).map((alert) => String(alert.textContent).trim())
-            : [];
-        const note = !marked ? "" : labels.length === 0
-            ? "This step answers an alert of this subtitle."
-            : `This step answers the ${countNoun(labels.length, "alert", "alerts")} ${joined(labels)}.`;
+        const mark = marks.get(String(button.dataset.subtitleAction || ""));
+        const marked = mark !== undefined;
+        const note = mark === undefined ? "" : alertNote(mark);
         const before = String(button.dataset.alertNote || "");
         button.classList.toggle(ALERT_STEP_CLASS, marked);
         if (note === "") {
@@ -265,6 +329,14 @@ document.addEventListener("new-subtitles-changed", (event) => followElsewhere(/*
 document.addEventListener("live-updates-opened", (event) => followElsewhere(/** @type {CustomEvent} */ (event)));
 document.addEventListener("htmx:beforeRequest", followOwnMark);
 document.addEventListener("htmx:afterRequest", followOwnMark);
+// The tree announces a change of the selection on the dialog alone, which a listener on the
+// document hears while the event passes down to it.
+document.addEventListener("subtitles:selection", (event) => {
+    const root = managerRoot();
+    if (root && event.target === root) {
+        markAlertSteps(root, /** @type {CustomEvent<{rows: HTMLElement[]}>} */ (event).detail?.rows);
+    }
+}, true);
 document.addEventListener("htmx:afterSettle", (event) => {
     const root = managerRoot();
     if (root && event.target instanceof Node && root.contains(event.target)) {

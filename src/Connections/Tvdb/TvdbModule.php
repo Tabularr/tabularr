@@ -49,6 +49,7 @@ final class TvdbModule implements ConnectionModule
                 metadataDescription: 'Episode names, summaries, air dates, and runtimes in the order Sonarr numbers the files come from TVDB, with original language, original title, country, release dates, certification, genres, and network, found by the IDs the other sources hold or by a search.',
                 updateDescription: 'TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.',
                 updateTaskKey: '92a9f0b3',
+                updateTaskIcon: 'fa-tv',
                 fixedBaseUrl: self::BASE_URL,
                 titlePages: ['movie' => self::SITE_URL . '/dereferrer/movie/{id}', 'series' => self::SITE_URL . '/dereferrer/series/{id}'],
                 // The links TheTVDB's own title pages show: a series' edit and translation pages

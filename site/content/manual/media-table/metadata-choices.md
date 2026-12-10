@@ -21,7 +21,7 @@ help:
   - dialog:metadata-choices
 ---
 
-*Metadata Priority* on {page:Settings.Metadata} decides which source each detail comes from first, for the whole library. *Metadata Choices* overrides that for one title, or for the titles you select. So you can take an anime's episode names from TMDB, or show a movie in Spanish, without changing anything else.
+*Metadata Priority* on {page:Settings.Metadata} decides which source each detail comes from first, for the whole library. *Metadata Choices* overrides that for one title, or for the titles you select. So you can take an anime's episode titles from TMDB, or show a movie in Spanish, without changing anything else.
 
 <!-- fold What is a source? -->
 A source is an app or a site that knows something about a title: Sonarr, Radarr, or Lidarr, a media server such as Plex, or a metadata provider such as TMDB. Each may have a different name, a different date, or none. Tabularr shows one value for each detail, from the first source that has one.
@@ -51,7 +51,7 @@ A source is listed once its connection is on, and *NFO Files* once a [library pa
 As you change a field, the bottom of the dialog says what saving would change:
 
 - the new title
-- how many episode names would come from another source
+- how many episode titles would come from another source
 - how many of your files a chosen episode order has at the same episode number
 - how many requests the save sends to the providers
 
@@ -72,7 +72,7 @@ When you choose an order for a selection, a series whose providers don't have th
 Titles change at once where the sources already have the values. A provider that has to be asked again in another language, country, or episode order is asked in the background by {task:2522e26c} or {task:92a9f0b3}, and the titles update again when it answers.
 
 > [!NOTE]
-> {task:ee3206ea}, {task:79c42c09}, and templates use the new title from their next run, so a title in another language, or with its original title, also renames its folder the next time one of them runs.
+> {task:ee3206ea}, {task:edf12298}, and every other task that names files from a template use the new title from their next run, so a template that holds the title renames the file to the title in another language, or to its original title, the next time one of them runs. {task:79c42c09} names the folder as Sonarr or Radarr does, so a choice here does not change it.
 
 The panel's *Sources* tab marks the first source and says which details it left empty. The *Overview* only mentions it when the first source has nothing at all for the title, and lists what was chosen among the title's details. *First Source* and *Metadata Choices* are also table columns and filters.
 

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\RecentChanges;
 
+use App\Config\Config;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -44,6 +48,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
 
 /**
  * Get Recent Changes from Managers and Servers reads each connection from its cursor, reads the titles the library holds
@@ -65,6 +70,9 @@ final class RecentChangesSyncTest extends TestCase
 
     /** @var array<string, string> why each connection, by config key, is paused */
     private array $paused = [];
+
+    /** @var array<string, ConnectionOutage> the connections the connection monitor holds unavailable, by id */
+    private array $outages = [];
     private MediaManagerScanSync&MockObject $sonarr;
     private MediaManagerOwedReads&MockObject $owedReads;
     private MediaServerSync&MockObject $mediaServers;
@@ -403,9 +411,55 @@ final class RecentChangesSyncTest extends TestCase
 
         $outcome = $this->sync()->run(self::NOW);
 
-        self::assertSame(['Sonarr'], array_keys($outcome->failed));
+        self::assertSame(['Sonarr'], $outcome->notRead->names());
         self::assertSame([['sonarr_main', self::NOW - 900, '[]']], $this->cursorRows());
-        self::assertSame('No connection was read. The request for the recent changes of Sonarr failed, so the next run asks again from the same place.', $outcome->sentence());
+        self::assertSame(
+            'Sonarr could not be read, so its recent changes are read again on the next run. The request to Sonarr at 127.0.0.1:8989 failed. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
+    }
+
+    /**
+     * Two connections that do not answer are named together first, with why, and once, rather
+     * than one paragraph each that the Tasks row cuts before it names the second.
+     */
+    public function testConnectionsThatDoNotAnswerAreNamedTogetherFirst(): void
+    {
+        $this->connections = [
+            new Connection('sonarr_main', 'Sonarr', 'sonarr', true, '127.0.0.1', 8989, false, '', 'key-for-a-test', ''),
+            new Connection('jellyfin_main', 'Jellyfin', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key-for-a-test', ''),
+        ];
+        $this->storeCursor(self::NOW - 900, []);
+        $this->storeCursor(self::NOW - 900, [], 'jellyfin_main');
+        $this->answers[] = Result::commandFailure('Could not read the history of Sonarr.')->withFailureReason(ConnectionFailure::Refused);
+        $this->answers[] = Result::runtimeFailure('Empty response from http://127.0.0.1:8096/Items.')->withFailureReason(ConnectionFailure::Refused);
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertSame(
+            'Sonarr and Jellyfin did not answer, so their recent changes are read again on the next run. '
+            . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:8096. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
+    }
+
+    /** A connection the connection monitor holds unavailable is not asked, and the sentence says since when and why. */
+    public function testAConnectionTheMonitorHoldsUnavailableIsNotAsked(): void
+    {
+        $this->storeCursor(self::NOW - 900, []);
+        $this->outages = ['sonarr_main' => new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.')];
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertCount(0, $this->queries, 'no request is sent to a connection held unavailable');
+        self::assertSame(
+            'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its recent changes are read again on the next run. '
+            . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. No connection was read.',
+            $outcome->sentence(),
+        );
+        self::assertTrue($outcome->hasErrors());
     }
 
     /**
@@ -1219,6 +1273,114 @@ final class RecentChangesSyncTest extends TestCase
     }
 
     /**
+     * Jellyfin and Emby give a change no stamp, so a later part cannot tell a movie the walk read
+     * from one the server saved again after the walk passed it, and Jellyfin's key of a change
+     * holds the item's etag, which a save changes. The walk answers the movie for this run, and the
+     * change is not counted as seen, so the next read, which asks from the server's clock at this
+     * read's first page, lists it again and reads it. Counted as seen, it was passed over by every
+     * later read until the server saved the movie once more.
+     */
+    public function testAChangeWithNoStampThatAWalkAnsweredIsReadByTheNextRun(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->libraryPaths = ['/lib'];
+        $this->storeCursor(self::NOW - 4_000, [], 'jellyfin_main');
+        $this->holdMovies(2_000);
+        $firstPage = self::NOW - 200;
+        $parts = [];
+        for ($part = 0; $part < 2; $part++) {
+            $changes = [];
+            for ($i = $part * 1000; $i < ($part + 1) * 1000; $i++) {
+                $changes[] = new ConnectionChange($i . ':etag-' . $i, null, [sprintf('/lib/Movie %d/Movie %d.mkv', $i, $i)], titleItemId: (string) $i);
+            }
+            $parts[] = Result::successWithObject($part === 0
+                ? new ConnectionChangePage($changes, null, ['resume_start' => '1000'], false)
+                : new ConnectionChangePage($changes, $firstPage, ['order' => 'series']));
+        }
+        $this->answers = $parts;
+        $passes = $this->walkingServer('jellyfin_main');
+
+        $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'The library is walked once, by the first part.');
+        self::assertCount(1, $passes, 'probe: the second part read nothing');
+
+        // The server saved Movie 1500 after the walk passed it, so the next read lists it again.
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('1500:etag-1500', null, ['/lib/Movie 1500/Movie 1500.mkv'], titleItemId: '1500'),
+        ], self::NOW + 700, ['order' => 'series']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame($firstPage - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS, $this->queries[2]->since, 'probe: the next read asks from the first page of this one');
+        self::assertSame(['/lib/Movie 1500'], $passes[1] ?? null, 'The next run reads the movie.');
+    }
+
+    /**
+     * A walk that kept the key of each item it read tells a change it read from a save the server
+     * made after it passed the item, because Jellyfin and Emby key a change by the item's etag,
+     * which every save changes. A later part's change whose key the walk read counts as seen, so
+     * the next run, whose read lists it again, does not read it, and a change the server saved
+     * after the walk passed the item carries an etag the walk did not read, so the next run reads it.
+     */
+    public function testAChangeWithNoStampIsSeenWhenTheWalkReadItsEtag(): void
+    {
+        $this->connections = [self::connection('jellyfin_main', 'jellyfin')];
+        $this->libraryPaths = ['/lib'];
+        $this->storeCursor(self::NOW - 4_000, [], 'jellyfin_main');
+        $this->holdMovies(2_000);
+        $firstPage = self::NOW - 200;
+        $parts = [];
+        for ($part = 0; $part < 2; $part++) {
+            $changes = [];
+            for ($i = $part * 1000; $i < ($part + 1) * 1000; $i++) {
+                $changes[] = new ConnectionChange($i . ':etag-' . $i, null, [sprintf('/lib/Movie %d/Movie %d.mkv', $i, $i)], titleItemId: (string) $i);
+            }
+            $parts[] = Result::successWithObject($part === 0
+                ? new ConnectionChangePage($changes, null, ['resume_start' => '1000'], false)
+                : new ConnectionChangePage($changes, $firstPage, ['order' => 'series']));
+        }
+        $this->answers = $parts;
+        /** @var \ArrayObject<int, list<string>> $passes */
+        $passes = new \ArrayObject();
+        /** @var \ArrayObject<int, bool> $kept */
+        $kept = new \ArrayObject();
+        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes, $kept): array {
+            $titles = $request->pendingTitlePaths['jellyfin_main'] ?? [];
+            $passes[] = $titles;
+            $kept[] = $request->keepsReadKeys;
+            $stats = new MediaServerSyncStats();
+            if ($request->keepsReadKeys) {
+                $stats->keepReadKeys();
+            }
+            if (count($titles) > 100) {
+                $stats->noteWalkedFolders(['/lib']);
+                // The walk read every movie as the feed lists it, but Movie 1500 before the
+                // server saved it once more.
+                for ($i = 0; $i < 2_000; $i++) {
+                    $stats->noteReadKey($i === 1500 ? '1500:etag-before' : $i . ':etag-' . $i);
+                }
+            }
+
+            return ['jellyfin_main' => $stats];
+        });
+
+        $this->sync()->run(self::NOW, static fn(): bool => true);
+
+        self::assertSame(1, self::walksOf($passes, '/lib'), 'probe: the first part walked the library');
+        self::assertSame([true], $kept->getArrayCopy(), 'The read asks the walk to keep the keys it read.');
+
+        // The next read lists Movie 1200 again as the walk read it, and Movie 1500, which the
+        // server saved after the walk passed it.
+        $this->answers = [Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('1200:etag-1200', null, ['/lib/Movie 1200/Movie 1200.mkv'], titleItemId: '1200'),
+            new ConnectionChange('1500:etag-1500', null, ['/lib/Movie 1500/Movie 1500.mkv'], titleItemId: '1500'),
+        ], self::NOW + 700, ['order' => 'series']))];
+        $this->sync()->run(self::NOW + 900, static fn(): bool => true);
+
+        self::assertSame(['/lib/Movie 1500'], $passes[1] ?? null, 'The next run reads only the movie the server saved after the walk.');
+    }
+
+    /**
      * Holds `$count` movies, `/lib/Movie 0` on, each with one live file.
      */
     private function holdMovies(int $count): void
@@ -1268,19 +1430,19 @@ final class RecentChangesSyncTest extends TestCase
      *
      * @return \ArrayObject<int, list<string>>
      */
-    private function walkingServer(): \ArrayObject
+    private function walkingServer(string $connection = 'plex_main'): \ArrayObject
     {
         /** @var \ArrayObject<int, list<string>> $passes */
         $passes = new \ArrayObject();
-        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes): array {
-            $titles = $request->pendingTitlePaths['plex_main'] ?? [];
+        $this->mediaServers->method('syncScopedForPaths')->willReturnCallback(static function (MediaServerService $service, array $paths, MediaServerSyncRequest $request) use ($passes, $connection): array {
+            $titles = $request->pendingTitlePaths[$connection] ?? [];
             $passes[] = $titles;
             $stats = new MediaServerSyncStats();
             if (count(array_filter($titles, static fn(string $title): bool => str_starts_with($title, '/lib/'))) > 100) {
                 $stats->noteWalkedFolders(['/lib']);
             }
 
-            return ['plex_main' => $stats];
+            return [$connection => $stats];
         });
 
         return $passes;
@@ -1739,6 +1901,7 @@ final class RecentChangesSyncTest extends TestCase
             new ResultHandler($logger),
             $logger,
             $this->clock,
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
         );
     }
 

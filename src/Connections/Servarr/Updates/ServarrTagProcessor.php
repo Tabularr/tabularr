@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -11,6 +12,7 @@ use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -94,15 +96,15 @@ class ServarrTagProcessor
             $url,
             ['X-Api-Key: ' . $context->getApiKey(), 'Content-Type: application/json'],
             $item,
+            ['log_failure' => false],
         );
 
         if (!$response['ok']) {
-            $this->logger->error(
-                'Failed to update ' . $context->getEndpoint()
-                . ' with tag "' . $sanitizedTag . '": '
-                . ($response['body'] !== '' ? $response['body'] : ('HTTP ' . $response['status'])),
-            );
-            return Result::commandFailure("Could not add the locking tag\n" . ($response['body'] !== '' ? $response['body'] : ('HTTP ' . $response['status'])));
+            $line = self::failedLine($context, 'PUT', $url, $response);
+            $this->logger->error($line, LogCategory::forClass(self::class));
+
+            // The request's failure is the line above, so this Result is a debug line.
+            return Result::commandFailure('Could not add the locking tag.', LogLevel::Debug)->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable);
         }
 
         $this->logger->debug(sprintf('PUT succeeded (HTTP %d).', $response['status'] ?? 0), LogCategory::forClass(self::class));
@@ -187,15 +189,15 @@ class ServarrTagProcessor
             $url,
             ['X-Api-Key: ' . $context->getApiKey(), 'Content-Type: application/json'],
             $item,
+            ['log_failure' => false],
         );
 
         if (!$response['ok']) {
-            $this->logger->error(
-                'Failed to remove tag "' . $sanitizedTag . '" from ' . $context->getEndpoint()
-                . ' ID ' . $itemId . ': '
-                . ($response['body'] !== '' ? $response['body'] : ('HTTP ' . $response['status'])),
-            );
-            return Result::commandFailure("Could not remove the locking tag\n" . ($response['body'] !== '' ? $response['body'] : ('HTTP ' . $response['status'])));
+            $line = self::failedLine($context, 'PUT', $url, $response);
+            $this->logger->error($line, LogCategory::forClass(self::class));
+
+            // The request's failure is the line above, so this Result is a debug line.
+            return Result::commandFailure('Could not remove the locking tag.', LogLevel::Debug)->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable);
         }
 
         $this->logger->debug(sprintf('PUT succeeded (HTTP %d).', $response['status'] ?? 0), LogCategory::forClass(self::class));
@@ -209,9 +211,12 @@ class ServarrTagProcessor
     }
 
     /**
-     * @return array<array{id: int, label: string, tag: array<string, mixed>}>
+     * The item's tags, or null when the app did not answer the read of the item, so a caller can
+     * tell a title with no tags from one whose tags it could not read.
+     *
+     * @return array<array{id: int, label: string, tag: array<string, mixed>}>|null
      */
-    public function getTags(ServarrContext $context, int $itemId): array
+    public function getTags(ServarrContext $context, int $itemId): ?array
     {
         $entityType = $context->getEntityLabel();
         $this->logger->debug(sprintf('getTags: %s ID %d', $entityType, $itemId), LogCategory::forClass(self::class));
@@ -219,7 +224,7 @@ class ServarrTagProcessor
         $item = $this->servarrItemClient->getItem($context, $itemId);
         if ($item === null) {
             $this->logger->debug(sprintf('getItem returned null for %s ID %d.', $entityType, $itemId), LogCategory::forClass(self::class));
-            return [];
+            return null;
         }
         /** @var array{tags?: array<int>} $item */
 
@@ -294,10 +299,12 @@ class ServarrTagProcessor
             $url,
             ['X-Api-Key: ' . $context->getApiKey(), 'Content-Type: application/json'],
             ['label' => $label],
+            ['log_failure' => false],
         );
 
         if (!$create['ok']) {
-            $this->logger->error('Failed to create tag "' . LogText::name($label) . '": HTTP ' . $create['status']);
+            $line = self::failedLine($context, 'POST', $url, $create);
+            $this->logger->error($line, LogCategory::forClass(self::class));
             return null;
         }
 
@@ -328,5 +335,17 @@ class ServarrTagProcessor
         }
 
         return false;
+    }
+
+    /**
+     * The one line a failed request to the manager logs, which keeps the method, the address,
+     * and the transfer library's words, so the HTTP client logs none of its own. The address and
+     * the key are redacted, as {@see ConnectionFailure::lineFor()} redacts them.
+     *
+     * @param array{status: int, ok?: bool, error?: string|null, errno?: int, connected?: bool} $response
+     */
+    private static function failedLine(ServarrContext $context, string $method, string $url, array $response): string
+    {
+        return ConnectionFailure::lineFor($response, $context->label(), $method, $url, ['X-Api-Key: ' . $context->getApiKey()]);
     }
 }

@@ -7,23 +7,33 @@ namespace Tests\Unit\MediaServer\EpisodeOrders;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\MediaServer\WatchHistory\WatchState;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\FakePlexmatchReader;
 use Tests\Support\FakeShowOrders;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Setting, pinning, and undoing an order against the real schema and a media server in memory. */
 final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 {
+    use CreatesTemporaryDirectories;
+
     public function testOnlyAnOrderTheShowOffersIsSent(): void
     {
         $report = $this->setOrder('order:nonsense');
@@ -109,6 +119,67 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['', 'The library\'s, The Movie Database (Aired)', 'tvdbDvd', 'TheTVDB (DVD)'], [$change?->orderBefore, $change?->orderBeforeName, $change?->orderAfter, $change?->orderAfterName]);
         self::assertSame('Some Show (2019)', $change?->title);
         self::assertSame([['/tv/Some Show']], $this->readAgain);
+    }
+
+    /**
+     * Plex keeps the episode number a `.plexmatch` hint gave a file after the series' order changes,
+     * so a Set to another order empties the hints Tabularr wrote and has Plex scan the folder, which
+     * undoes them. Plex 1.43 on the lab showed 20 files of a series as the wrong episode in TheTVDB's
+     * aired order while hints of TMDB's aired order stood, and every file right after the file was
+     * emptied and the folder scanned.
+     */
+    public function testASetToAnotherOrderEmptiesTheHintsTabularrWroteAndHasPlexScanTheFolder(): void
+    {
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tmdbAiring');
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+        self::assertSame(PlexmatchText::EMPTY, file_get_contents($folder . '/.plexmatch'), 'The hints are emptied, so Plex no longer numbers the files by them.');
+        self::assertSame(PlexmatchState::Emptied, $this->plexmatchRecords()->find($folder)->getValue()?->state, 'The record says the file is emptied, so Remove .plexmatch Files deletes it later.');
+        self::assertSame(['1 ' . $folder], $this->scanned(), 'Plex is asked to scan the folder, which undoes the hints.');
+    }
+
+    public function testASetLeavesHintsOfTheSameOrderAndAFileSomeoneElseChanged(): void
+    {
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tvdbDvd');
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame("ep: S01E02: S01E02.mkv\n", file_get_contents($folder . '/.plexmatch'), 'Hints of the order that is set stay.');
+        self::assertSame([], $this->scanned());
+
+        $this->orders->order = '';
+        $this->orders->asked = [];
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tmdbAiring');
+        file_put_contents($folder . '/.plexmatch', "ep: S01E02: S01E02.mkv\n# Mine now.\n");
+
+        $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+        self::assertSame("ep: S01E02: S01E02.mkv\n# Mine now.\n", file_get_contents($folder . '/.plexmatch'), 'A file someone else changed is never touched.');
+        self::assertSame([], $this->scanned());
+    }
+
+    /** @return list<string> the folders Plex was asked to scan */
+    private function scanned(): array
+    {
+        self::assertNotNull($this->plexmatch);
+
+        return $this->plexmatch->scanned;
+    }
+
+    /** Moves the series to a folder that holds a `.plexmatch` Tabularr wrote with these hints of this order. */
+    private function seriesWithHints(string $text, string $order): string
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('order-hints'));
+        file_put_contents($folder . '/.plexmatch', $text);
+        $this->exec("UPDATE media_titles SET title_path = '" . $folder . "' WHERE id = 1");
+        $this->plexmatch = new FakePlexmatchReader($folder, $folder);
+        $saved = $this->plexmatchRecords()->save(new PlexmatchRecord($folder, 1, PlexmatchState::Written, PlexmatchText::hash($text), [], $order));
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+
+        return $folder;
     }
 
     public function testASeriesThatFollowsTheOrderIsLeftAlone(): void
@@ -579,7 +650,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     public function testBestIsTheOrderThatFitsTheMostFiles(): void
     {
-        self::assertSame(['Some Show' => 'No TMDB order is counted for this series yet.'], $this->setOrder('best')->left);
+        self::assertSame(['Some Show' => "No TMDB order is counted yet, and no episode Plex shows of this series holds a provider's ID."], $this->setOrder('best')->left);
     }
 
     public function testAFailedRequestThatPlexTookAnywayStaysRecorded(): void
@@ -651,7 +722,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertTrue($ledgers[0]->contents()->owes());
         $put = $this->putBackService()->putBack($ledgers[0], 41, static fn(): bool => false, static fn(string $what): null => null, function (): void {
             $this->monotonic?->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
-        });
+        }, \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class))->notRead());
         self::assertTrue($put->isSuccess(), $put->getMessage());
 
         return [$put->getValue()->problems, $put->getValue()->again];
@@ -695,6 +766,18 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
     private function ran(string $wish, bool $save = false, bool $putBack = false, bool $dryRun = false): \App\Core\Models\Result
     {
         return $this->runner()->run($this->connection(), new OrderRequest([1 => self::wish($wish)], $save, $putBack, $dryRun), static function (): void {}, static fn(): bool => false);
+    }
+
+    /** A server that does not say who it is fails the run once, by its connection's name, and the log keeps the server's own words. */
+    public function testAServerThatDoesNotAnswerIsSaidOnce(): void
+    {
+        $this->orders->away = true;
+
+        $ran = $this->ran('order:tvdbDvd');
+
+        self::assertTrue($ran->isFailure());
+        self::assertSame(1, substr_count($ran->getMessage(), 'did not answer'), $ran->getMessage());
+        self::assertSame('Plex did not answer.', $ran->getCause()?->getMessage());
     }
 
     /** The marks of a series are read again right before its turn, so one set since the start goes to the right file. */
@@ -836,6 +919,93 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('its watch history is being put back', $this->setOrder('order:tvdbAiring')->left['Some Show'] ?? '');
         self::assertSame([], $this->orders->asked);
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: the run reads the series once right after the change and ends. What
+     * Plex shows comes from its own list of the order, which the run read before the change, so the
+     * files that list gives another episode are named and are no fault of the run.
+     */
+    public function testARunReadsTheSeriesOnceAfterTheChangeAndNamesTheFilesPlexsListGivesAnotherEpisode(): void
+    {
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a'];
+        $setAt = null;
+        $this->orders->onSet = function () use (&$setAt): void {
+            $setAt = count($this->orders->reads);
+        };
+
+        $report = $this->setOrder('order:tvdbAiring');
+
+        self::assertNotNull($setAt);
+        self::assertSame(['episodes 900'], array_values(array_filter(array_slice($this->orders->reads, $setAt), static fn(string $read): bool => str_starts_with($read, 'episodes'))), 'One read after the change.');
+        self::assertSame("Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four", $report->outcomes['Some Show']->text);
+        self::assertSame('', $report->outcomes['Some Show']->kind, 'A file the list gives another episode was named before the change, so it is no warning.');
+        self::assertSame(OrderOutcome::WARNING, $this->rows('SELECT outcome_kind FROM mediaserver_order_changes')[0]['outcome_kind'] ?? null, 'The row of Set in Media Servers draws the named files in the warning tone, because a person has to look at them.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_follow_ups'), 'Nothing waits for Plex.');
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: a server that answers another list each time it is read never settles,
+     * and a run that waited for two equal reads asked it until its cap. The run reads it once and ends
+     * in well under a second.
+     */
+    public function testARunAgainstAServerThatNeverSettlesEndsAfterOneRead(): void
+    {
+        $setAt = null;
+        $this->orders->onSet = function () use (&$setAt): void {
+            $setAt = count($this->orders->reads);
+            $this->orders->restless = true;
+        };
+        $started = hrtime(true);
+
+        $report = $this->setOrder('order:tmdbAiring');
+
+        self::assertLessThan(2.0, (hrtime(true) - $started) / 1e9, 'The run ends in seconds, whatever the server does after the change.');
+        self::assertNotNull($setAt);
+        self::assertCount(1, array_filter(array_slice($this->orders->reads, $setAt), static fn(string $read): bool => str_starts_with($read, 'episodes')), 'One read after the change.');
+        self::assertSame(['Some Show'], $report->set);
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: a server that took the order but has not moved the episodes when the
+     * run reads it right after says nothing wrong yet. The run says the order is set and the files
+     * wait for the server, and keeps them for Finish Media Server Reads to read again.
+     */
+    public function testFilesTheServerHasNotMovedYetWaitForItAndAreNoError(): void
+    {
+        $this->orders->lags = true;
+
+        $report = $this->setOrder('order:tvdbDvd');
+
+        self::assertSame(['Some Show'], $report->set);
+        self::assertSame([], $report->left);
+        self::assertSame('Plex does not show 3 files in the new order yet, so Tabularr reads the series again 1, 5, and 15 minutes after the change', $report->outcomes['Some Show']->text);
+        self::assertSame('', $report->outcomes['Some Show']->kind);
+        self::assertSame(
+            [['reads' => 0, 'files' => 3]],
+            array_map(static fn(array $row): array => ['reads' => RowCast::int($row['reads'] ?? null), 'files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null)))], $this->rows('SELECT reads, waiting_json FROM runtime.mediaserver_order_follow_ups')),
+        );
+    }
+
+    /**
+     * A follow-up keeps what the run said of the files Plex's own list gives another episode, so the
+     * outcome a later read records still names them once no file waits (lab guest 1085, 2026-12-08,
+     * where the first read after a minute left the card with no outcome at all).
+     */
+    public function testAFollowUpKeepsTheFilesPlexsListGivesAnotherEpisode(): void
+    {
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://new-a'];
+        $this->orders->lags = true;
+
+        $report = $this->setOrder('order:tvdbAiring');
+
+        self::assertStringStartsWith("Plex's list of this order puts 3 files at another episode or leaves them out", $report->outcomes['Some Show']->text);
+        self::assertSame(
+            [['files' => 1, 'rest' => "Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four"]],
+            array_map(static fn(array $row): array => ['files' => count(Json::decodeArrayOrEmpty(RowCast::string($row['waiting_json'] ?? null))), 'rest' => RowCast::string($row['outcome_rest'] ?? null)], $this->rows('SELECT waiting_json, outcome_rest FROM runtime.mediaserver_order_follow_ups')),
+        );
     }
 
     private function zebra(): void

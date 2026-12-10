@@ -28,6 +28,7 @@ final class KeyedTmdbModule implements ConnectionModule
             metadataDescription: $tmdb->metadataDescription,
             updateDescription: $tmdb->updateDescription,
             updateTaskKey: $tmdb->updateTaskKey,
+            updateTaskIcon: $tmdb->updateTaskIcon,
             fixedBaseUrl: $tmdb->fixedBaseUrl,
             attributionLogo: $tmdb->attributionLogo,
             apiKeyLocation: $tmdb->apiKeyLocation,

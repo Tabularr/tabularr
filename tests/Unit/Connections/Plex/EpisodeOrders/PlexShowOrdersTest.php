@@ -11,11 +11,6 @@ use App\Connections\Plex\EpisodeOrders\PlexShowOrders;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
 use App\Core\Utils\Cast;
-use App\Core\Utils\ResultHandler;
-use App\MediaServer\EpisodeOrders\OrderServer;
-use App\MediaServer\EpisodeOrders\OrderSettler;
-use App\MediaServer\EpisodeOrders\PlannedEpisode;
-use App\MediaServer\EpisodeOrders\ServerActivity;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -54,15 +49,6 @@ final class PlexShowOrdersTest extends TestCase
     private array $windows = [];
 
     private int $updatedAt = 1_795_570_521;
-
-    /** @var list<array<string, mixed>> what Plex lists under its activities */
-    private array $activities = [];
-
-    /** @var list<list<array<string, mixed>>> what Plex lists under its activities at each ask, before $activities */
-    private array $activitiesAtEachAsk = [];
-
-    /** @var list<int> the milliseconds of each pause of a wait */
-    private array $slept = [];
 
     protected function setUp(): void
     {
@@ -143,114 +129,6 @@ final class PlexShowOrdersTest extends TestCase
         ], $this->requests);
     }
 
-    /**
-     * Plex updates a show's metadata by itself after its order changes and lists that work under its
-     * activities until it is done, which is how a wait for the change knows Plex is still at it.
-     * Another kind of activity, such as a scan, is no update of metadata. Plex names the item only
-     * in the subtitle, so an update is of this show when the subtitle is its title, alone or with
-     * the season Plex works on.
-     */
-    public function testPlexListsItsUpdatesOfMetadataEachMarkedByWhetherItIsOfTheShow(): void
-    {
-        $this->activities = [['uuid' => 'u-0', 'type' => 'library.update.section', 'title' => 'Scanning']];
-        self::assertSame([], $this->service()->updating($this->connection(), 'http://plex:32400', $this->show())->getValue());
-
-        foreach (['Samurai Jack S01', 'Samurai Jack (2001)', 'Samurai Jacket S01', 'Firefly S01', 'Samurai'] as $index => $subtitle) {
-            $this->activities[] = ['uuid' => 'u-' . ($index + 1), 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $subtitle, 'progress' => 24];
-        }
-        $listed = $this->service()->updating($this->connection(), 'http://plex:32400', $this->show())->getValue();
-
-        self::assertEquals([
-            new ServerActivity('u-1', 'Updating Metadata', 'Samurai Jack S01', true),
-            new ServerActivity('u-2', 'Updating Metadata', 'Samurai Jack (2001)', true),
-            new ServerActivity('u-3', 'Updating Metadata', 'Samurai Jacket S01', false),
-            new ServerActivity('u-4', 'Updating Metadata', 'Firefly S01', false),
-            new ServerActivity('u-5', 'Updating Metadata', 'Samurai', false),
-        ], $listed);
-        self::assertContains('GET http://plex:32400/activities', $this->requests);
-    }
-
-    /**
-     * Plex names the series it updates by its title, alone, with its year, or with the season it
-     * works on. A series whose title only starts with this one's, such as Samurai Jack Classics
-     * beside Samurai Jack, and a series of the same title from another year are other series, so
-     * their updates never hold the wait. A title Plex writes with a colon, right-to-left text, or
-     * marks is matched as it is written.
-     */
-    public function testAnUpdateIsOfTheShowOnlyWhenPlexNamesItsTitleAloneWithItsYearOrWithASeason(): void
-    {
-        $subtitles = [
-            'Samurai Jack' => true,
-            'Samurai Jack S01' => true,
-            'Samurai Jack S00' => true,
-            'Samurai Jack S105' => true,
-            'Samurai Jack (2001)' => true,
-            'Samurai Jack (2017)' => false,
-            'Samurai Jack Classics S01' => false,
-            'Samurai Jack Classics (2001)' => false,
-            'Samurai Jack S01 Extras' => false,
-            'Samurai Jack Season 1' => false,
-            'Samurai Jack (US) S01' => false,
-            'Samurai Jacks S01' => false,
-            'samurai jack S01' => false,
-        ];
-        foreach (array_keys($subtitles) as $index => $subtitle) {
-            $this->activities[] = ['uuid' => 'u-' . $index, 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $subtitle];
-        }
-
-        $listed = $this->service()->updating($this->connection(), 'http://plex:32400', $this->show())->getValue();
-
-        self::assertSame($subtitles, array_combine(
-            array_map(static fn(ServerActivity $activity): string => $activity->subtitle, $listed),
-            array_map(static fn(ServerActivity $activity): bool => $activity->ofShow, $listed),
-        ));
-
-        foreach (['Star Trek: Discovery' => 2017, 'עמק השווה' => 2019, 'Ōoku: The Inner Chambers' => null, 'Dragon Ball' => 1986] as $title => $year) {
-            $show = new ServerShow('6546', self::GUID, $title, $year, '1', 'Anime', '', [], 'tmdbAiring', null, 62);
-            $this->activities = [
-                ['uuid' => 'a', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' S02'],
-                ['uuid' => 'b', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' (' . ($year ?? 2023) . ')'],
-                ['uuid' => 'c', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => $title . ' Z S01'],
-            ];
-            $marks = array_map(static fn(ServerActivity $activity): bool => $activity->ofShow, $this->service()->updating($this->connection(), 'http://plex:32400', $show)->getValue());
-            self::assertSame([true, true, false], $marks, $title);
-        }
-    }
-
-    /**
-     * A Plex server can list an update of another series' metadata, or of a whole library, for
-     * minutes, and a wait that took any update for this series' own would read nothing for 180 s
-     * after each series it set. Only an update Plex names this series in, "Samurai Jack S01", holds the
-     * wait. While Plex updates something else, this series' update may wait behind it, so its
-     * episodes are read three seconds apart until two reads agree with the episode moved.
-     */
-    public function testAnUpdateOfAnotherItemNeverHoldsTheWaitForThisSeries(): void
-    {
-        $other = ['uuid' => 'u-2', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => 'Firefly S01', 'progress' => 10];
-        $this->activities = [$other];
-
-        $differing = $this->settle();
-
-        self::assertSame(0, $differing);
-        self::assertSame(2, $this->episodeReads(), 'Two equal reads end the wait.');
-        self::assertSame([500, SettingsRegistry::EPISODE_ORDER_SETTLE_POLL_SECONDS * 1000], $this->slept, 'The wait takes 3.5 s, not 180.');
-    }
-
-    public function testAnUpdateOfThisSeriesHoldsTheWaitUntilPlexIsDoneAndIsLoggedOnce(): void
-    {
-        $own = ['uuid' => 'u-1', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => 'Samurai Jack S01', 'progress' => 24];
-        $other = ['uuid' => 'u-2', 'type' => 'library.update.item.metadata', 'title' => 'Updating Metadata', 'subtitle' => 'Firefly S01', 'progress' => 10];
-        $this->activitiesAtEachAsk = [[$own, $other], [$own, $other], [$own], [], []];
-
-        self::assertSame(0, $this->settle());
-        self::assertSame(2, $this->episodeReads(), 'No episode is read while Plex updates this series.');
-        self::assertSame([500, 500, 500, 500, 500], $this->slept);
-        $held = array_values(array_filter($this->logged(), static fn(string $line): bool => str_contains($line, 'Samurai Jack S01')));
-        self::assertCount(1, $held, 'Each activity the wait holds for is logged once.');
-        self::assertStringContainsString('Updating Metadata', $held[0]);
-        self::assertSame([], array_values(array_filter($this->logged(), static fn(string $line): bool => str_contains($line, 'Firefly'))), 'An activity the wait does not hold for is not logged as one.');
-    }
-
     public function testTheEpisodesOfAnOrderComeFromPlexsMetadataServicePageByPage(): void
     {
         $this->episodesOfSeason = 130;
@@ -292,7 +170,7 @@ final class PlexShowOrdersTest extends TestCase
         $read = $service->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring');
 
         self::assertTrue($read->isFailure());
-        self::assertSame('Plex\'s metadata service answered HTTP 503.', $read->getMessage());
+        self::assertSame('Plex\'s metadata service at metadata.provider.plex.tv answered with an error of its own.', $read->getMessage());
     }
 
     public function testAnOrderTheServiceDoesNotKnowIsAFailureAndNoEmptySeries(): void
@@ -307,7 +185,7 @@ final class PlexShowOrdersTest extends TestCase
 
     public function testAServiceThatDoesNotAnswerIsNamedWithoutTheToken(): void
     {
-        foreach ([[0, 'Plex\'s metadata service could not be reached.'], [503, 'Plex\'s metadata service answered HTTP 503.']] as [$status, $message]) {
+        foreach ([[0, 'Plex\'s metadata service did not answer at metadata.provider.plex.tv.'], [503, 'Plex\'s metadata service at metadata.provider.plex.tv answered with an error of its own.']] as [$status, $message]) {
             $this->metadataStatus = $status;
             $read = $this->service()->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring');
             self::assertTrue($read->isFailure());
@@ -403,7 +281,6 @@ final class PlexShowOrdersTest extends TestCase
 
         return match (true) {
             str_ends_with($url, '/identity')          => self::container(['machineIdentifier' => 'machine-1']),
-            str_ends_with($url, '/activities')        => $this->activities(),
             str_contains($url, '/prefs')              => self::container(['Setting' => [['id' => 'showOrdering', 'value' => $this->libraryOrder]]]),
             str_contains($url, '/library/all?')       => self::container(['Metadata' => [['ratingKey' => '6546'], ['ratingKey' => '7001']]]),
             str_contains($url, '/metadata/6546,7001,9999?') => self::container(['Metadata' => [$show('6546', 1, 'Anime', $this->orders), $show('7001', 2, 'Anime 4K', $this->orders)]]),
@@ -414,14 +291,6 @@ final class PlexShowOrdersTest extends TestCase
                 ['ratingKey' => '78', 'type' => 'episode', 'guid' => 'local://5', 'title' => 'Episode 3', 'parentIndex' => 1, 'index' => 3, 'Media' => [['Part' => [['file' => '/data/b.mkv']]]]],
             ]]),
         };
-    }
-
-    /** @return array{ok: bool, status: int, body: string, error: string|null} */
-    private function activities(): array
-    {
-        $listed = $this->activitiesAtEachAsk === [] ? $this->activities : array_shift($this->activitiesAtEachAsk);
-
-        return self::container(['size' => count($listed), 'Activity' => $listed]);
     }
 
     /** @return array<string, mixed> */
@@ -454,30 +323,6 @@ final class PlexShowOrdersTest extends TestCase
     private static function response(string $body, int $status = 200): array
     {
         return ['ok' => $status < 300, 'status' => $status, 'body' => $body, 'error' => null];
-    }
-
-    /** Has the settler wait for one episode of Samurai Jack to move to the GUID the read shows, and gives how many differ. */
-    private function settle(): int
-    {
-        $planned = new PlannedEpisode(new ServerEpisode('77', 1, 2, 'plex://episode/before', 'One'), null, new ServerEpisode('77', 1, 2, 'plex://episode/a', 'One'), []);
-        $settler = new OrderSettler(new ResultHandler($this->logger), function (int $milliseconds): void {
-            $this->slept[] = $milliseconds;
-        });
-        $wait = $settler->wait(new OrderServer($this->service(), $this->connection(), 'http://plex:32400'), $this->show(), [$planned]);
-        self::assertTrue($wait->isSuccess());
-
-        return Cast::toInt($wait->getValue());
-    }
-
-    /** @return list<string> every line logged */
-    private function logged(): array
-    {
-        return array_map(static fn(array $entry): string => is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message'], $this->logger->entries);
-    }
-
-    private function episodeReads(): int
-    {
-        return count(array_filter($this->requests, static fn(string $request): bool => str_contains($request, '/allLeaves')));
     }
 
     private function show(): ServerShow

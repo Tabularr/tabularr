@@ -51,7 +51,7 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     description: 'Posters and other artwork are saved as image files in each title folder, where Plex, Jellyfin, Emby, and Kodi read them. Plex reads them only when Local Media Assets is turned on in the library\'s settings in Plex.',
-    icon: 'fa-image',
+    icon: 'fa-file-image',
     category: 'metadata',
     defaults: self::DEFAULTS,
     optionsSchema: self::OPTIONS_SCHEMA,

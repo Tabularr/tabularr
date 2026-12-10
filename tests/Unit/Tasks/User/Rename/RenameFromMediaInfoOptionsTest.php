@@ -15,6 +15,7 @@ use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\RenamedFileQualities;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
 use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagPlacement;
@@ -29,6 +30,7 @@ use App\Tasks\User\Rename\AudioLanguageTag;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaInfo\SizedMediaInfoRecords;
 
 /**
  * This task decided which files get an audio-language tag from three literals in its own
@@ -81,14 +83,13 @@ final class RenameFromMediaInfoOptionsTest extends TestCase
         // Both already present in the fixture filename, so the format and resolution
         // branches leave it alone and only the language tag can move.
         $analyzer->method('getVideoFormat')->willReturn($videoFormat);
-        $analyzer->method('getVideoResolution')->willReturn($resolution);
         $analyzer->method('getAudioLanguages')->willReturn($audioLanguages);
 
         $mediainfoService = self::createStub(MediaInfoService::class);
         // No audio tracks: getAudioInfo() reads the record directly and returns '' for an
         // empty list, which keeps the audio-tag branch out of the way.
         $mediainfoService->method('getMediaInfoWithInMemoryFallback')
-            ->willReturn(Result::successWithObject($record ?? new MediaInfoRecord(), 'ok'));
+            ->willReturn(Result::successWithObject(SizedMediaInfoRecords::withResolution($resolution, $record), 'ok'));
 
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -116,6 +117,7 @@ final class RenameFromMediaInfoOptionsTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
+            self::createStub(RenamedFileQualities::class),
         );
 
         return $task->processItem(new TaskRunFile($path));

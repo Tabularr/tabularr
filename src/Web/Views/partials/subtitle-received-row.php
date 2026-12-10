@@ -29,7 +29,8 @@ $readsAs = $textLanguageName !== '' ? ViewEscape::escape($textLanguageName . ' b
 <div class="sm-unmatched-row sm-received-unmatched-row" data-received-id="<?= $id ?>" draggable="true">
     <span class="sm-received-grip" aria-hidden="true">&#x2630;</span>
     <span class="sm-received-unmatched-name"><span><?= $name ?></span><small><?= $reason ?> <?= $readsAs ?></small></span>
-    <select class="control control--sm sm-received-picker" aria-label="Pick a video for <?= $name ?>"><option value="">Pick a Video</option></select>
+    <?php // app/subtitle-tree builds the list of the dialog's videos into this host as a combobox.?>
+    <div class="sm-received-picker" data-received-picker data-label="Pick a video for <?= $name ?>"></div>
 </div>
 <?php else: ?>
 <div class="sm-row sm-row-received" role="treeitem" aria-level="2" aria-disabled="true" tabindex="-1"

@@ -51,7 +51,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
     keepsNoCopy  : true,
     fileHistoryRestores: true,
     description  : 'Chosen keywords are removed from the container and track titles of video files.',
-    icon         : 'fa-closed-captioning',
+    icon         : 'fa-delete-left',
     category     : 'edit',
     defaults     : [
         'include_extensions'          => ['avi', 'mp4', 'm4v', 'ts', 'mkv'],

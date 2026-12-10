@@ -103,6 +103,12 @@ final class TaskWorkerServiceTest extends TestCase
     /** The job's target path in the fixture row below. */
     private const string TARGET_PATH = '/media/x.mkv';
 
+    /** The wait a run asks for, which the worker reads when the task returns. */
+    private \App\Tasks\Execution\RunWait $runWait;
+
+    /** @var array{int, string, string}|null The run, the time and the line the worker put the run back in the queue with. */
+    private ?array $returnedToQueue = null;
+
     /** The probe the worker's target wait asks, kept so a test can see what was asked. */
     private ?\Tests\Support\Files\HeldPathAnswerProbe $targetProbe = null;
 
@@ -248,8 +254,11 @@ final class TaskWorkerServiceTest extends TestCase
         bool $hasEnded = false,
         bool $terminalWriteFails = false,
         int $launchRetries = 0,
+        ?string $startedAt = null,
+        bool $stopAskedBeforeTheWait = false,
     ): Result {
         $taskKey ??= TaskKeys::of(RemoveNonEnglishSubtitles::class);
+        $this->returnedToQueue = null;
         $this->markFinished = null;
         $this->markFinishedCause = null;
         $this->emittedMessage = '';
@@ -266,7 +275,7 @@ final class TaskWorkerServiceTest extends TestCase
             'trigger_source' => $triggerSource,
             'writer_handover' => $writerHandover ? 1 : 0,
             'queued_at'  => self::QUEUED_AT, 'created_at' => '2026-07-06 00:00:00',
-            'updated_at' => '2026-07-06 00:00:00',
+            'updated_at' => '2026-07-06 00:00:00', 'started_at' => $startedAt,
         ];
         $job = self::assertSucceeded(TaskJob::fromRow($row));
 
@@ -276,6 +285,10 @@ final class TaskWorkerServiceTest extends TestCase
         $endedStatus = [];
         $repo = self::createStub(TaskJobRepository::class);
         $repo->method('watchedFiles')->willReturn(Result::successWithArray(['/media/TV/Show/a.mkv'], '', LogLevel::Debug));
+        $repo->method('progressStages')->willReturn(Result::successWithObject(new \App\Core\Progress\StageSnapshot([
+            new \App\Core\Progress\Stage('read', 'Read files', \App\Core\Progress\StageState::Done, 30, 30),
+            new \App\Core\Progress\Stage('process', 'Process files', \App\Core\Progress\StageState::Pending),
+        ]), '', LogLevel::Debug));
         $repo->method('getById')->willReturnCallback(static function (int $id) use ($row, &$endedStatus): Result {
             $read = self::assertSucceeded(TaskJob::fromRow(['id' => $id, 'status' => $endedStatus[$id] ?? 'running'] + $row));
 
@@ -292,6 +305,16 @@ final class TaskWorkerServiceTest extends TestCase
         $lifecycle->method('launchRetriesOf')->willReturn(Result::successWithInt($launchRetries, '', LogLevel::Debug));
         $lifecycle->method('updateWorkerPid')->willReturn(Result::successWithInt(1, '', LogLevel::Debug));
         $lifecycle->method('finalizeUnresolvedJobFiles')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
+        $lifecycle->method('returnToQueue')->willReturnCallback(
+            function (int $jobId, string $notBefore, string $line) use ($stopAskedBeforeTheWait): Result {
+                if ($stopAskedBeforeTheWait) {
+                    return Result::successWithBool(false, '', LogLevel::Debug);
+                }
+                $this->returnedToQueue = [$jobId, $notBefore, $line];
+
+                return Result::successWithBool(true, '', LogLevel::Debug);
+            },
+        );
         $lifecycle->method('updateResultCounts')->willReturnCallback(
             function (int $jobId, array $counts): Result {
                 $this->capturedCounts = $counts;
@@ -474,6 +497,7 @@ final class TaskWorkerServiceTest extends TestCase
             taskHandler: $taskHandler ?? self::createStub(\App\Tasks\Execution\TaskHandler::class),
             publisher: $this->publisherForRun ?? self::createStub(\App\Realtime\Mercure\MercurePublisher::class),
             sharedCounts: new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), []),
+            runWait: $this->runWait ??= new \App\Tasks\Execution\RunWait(),
         );
 
         // Exercise the private runSingleJob() through the public runJob() entry point
@@ -874,6 +898,76 @@ final class TaskWorkerServiceTest extends TestCase
         $this->assertFalse($executed);
         $this->assertSame([], $this->recordedTypes());
         $this->assertNull($this->markFinished, 'The run is the other worker\'s to end.');
+    }
+
+    /**
+     * A run whose task asks to wait goes back to the queue as the same run, with the time it
+     * looks again and the line its row shows meanwhile, and the open pages get the checklist it
+     * stored for the wait, so a Stages list shows its unfinished stages as waiting. It has not
+     * ended, so it gets no terminal write and no end on the Events page.
+     */
+    public function testARunThatAsksToWaitGoesBackToTheQueueAsTheSameRun(): void
+    {
+        $at = 1_796_000_000;
+        $published = [];
+        $this->publisherForRun = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
+        $this->publisherForRun->method('publishTaskEvent')->willReturnCallback(static function (int $jobId, \App\Realtime\Mercure\Events\TaskProgressEvent $event) use (&$published): Result {
+            $stages = $event->toArray()['stages'] ?? null;
+            $published[] = [$event->toArray()['status'] ?? null, is_array($stages) ? $stages['stages'] ?? null : null];
+
+            return Result::success('', LogLevel::Debug);
+        });
+        $summary = new TaskRunSummary(total: 3, evaluated: 0, failed: 0, skipped: 3, changed: 0);
+        $result = $this->runWithExecuteResult(
+            Result::successWithObject($summary, '', LogLevel::Debug),
+            onExecute: function () use ($at): void {
+                $this->runWait->waitUntil($at, 'The Voice (2011) waits for S26E07. This run looks again at 3:42 PM.');
+            },
+        );
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame([42, DbClock::fromTimestamp($at), 'The Voice (2011) waits for S26E07. This run looks again at 3:42 PM.'], $this->returnedToQueue);
+        $this->assertNull($this->markFinished, 'A run that waits has not ended.');
+        $this->assertSame(['task.started'], $this->recordedTypes());
+        $this->assertSame([['queued', [
+            ['key' => 'read', 'label' => 'Read files', 'state' => 'done', 'done' => 30, 'total' => 30, 'note' => '', 'elapsed_ms' => null, 'figure' => ''],
+            ['key' => 'process', 'label' => 'Process files', 'state' => 'pending', 'done' => null, 'total' => null, 'note' => '', 'elapsed_ms' => null, 'figure' => ''],
+        ]]], $published, 'The open pages change the row and its Stages list in place to the run that waits.');
+        $this->publisherForRun = null;
+    }
+
+    /** A run that waited and looks again started once, so it records no second start. */
+    public function testARunThatLooksAgainRecordsNoSecondStart(): void
+    {
+        $resumed = null;
+        $summary = new TaskRunSummary(total: 3, evaluated: 3, failed: 0, skipped: 0, changed: 0);
+        self::assertSucceeded($this->runWithExecuteResult(
+            Result::successWithObject($summary, '', LogLevel::Debug),
+            onExecute: function () use (&$resumed): void {
+                $resumed = $this->runWait->resumed();
+            },
+            startedAt: '2026-07-06 00:01:00',
+        ));
+
+        $this->assertTrue($resumed);
+        $this->assertSame(['task.finished'], $this->recordedTypes());
+        $this->assertSame('completed', $this->markFinished['status'] ?? null);
+    }
+
+    /** A stop asked before the run could go back to the queue ends it as any run ends. */
+    public function testAStopAskedBeforeTheWaitEndsTheRun(): void
+    {
+        $summary = new TaskRunSummary(total: 3, evaluated: 0, failed: 0, skipped: 3, changed: 0);
+        self::assertSucceeded($this->runWithExecuteResult(
+            Result::successWithObject($summary, '', LogLevel::Debug),
+            onExecute: function (): void {
+                $this->runWait->waitUntil(1_796_000_000, 'waits');
+            },
+            stopAskedBeforeTheWait: true,
+        ));
+
+        $this->assertNull($this->returnedToQueue);
+        $this->assertNotNull($this->markFinished);
     }
 
     /** A run the user asked for records both ends, and never its transcript. */

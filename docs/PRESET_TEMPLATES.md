@@ -77,7 +77,26 @@ except Metadata Compare, which sets Tabularr's title beside the other sources' t
 Metadata Provider, which shows what Tabularr sends to a media server. `ColumnTemplatesLeaveTitleTest`
 holds both rules. A column preset saved from one of the other templates while they still had the Title
 column, and never changed since, loses that column in schema step 275, and a changed or renamed copy
-keeps its columns. A filter template's `config` holds `rules`
+keeps its columns. `ShippedTemplatesSayWhatTheyShowTest` holds every column template to columns the
+Columns menu offers, each once, to headers in title case that name what their column shows, and to
+widths that show the whole header, and every filter and style template to fields the builders offer.
+A column or filter preset saved from a template and never changed since takes the keys, labels,
+widths, rules, and description that template took in schema step 313, which tells such a copy by the
+SHA-256 of each form the template shipped in. A changed or renamed copy, a person's own preset with a
+template's name, and a starter that follows its template stay as they are. Schema step 314 does the
+same for the second round of fixes, with style presets too: the Jellyfin and Emby columns of Library
+Links, Metadata Compare, and Release Dates Compare, which go in after the Plex column each stands
+beside, the Rotten Tomatoes headers of People and Ratings, the Container header of Media Tracks and
+Video Tracks, the rules of Older Video Codecs and Released in the Last 5 Years, the neutral colors of
+Yes and No Marks and Yes and No Dots, and three new names. Schema step 315 does the same for the
+third round: headers in whole words, such as Season and Episode for `SE` and Audio Tracks for a `#`
+over a track count, the wider percent columns of Series Completion, the name Video with Only AAC
+Audio for AAC Video, the 4K filters that ask for the resolution rather than a width, and gray for no
+on Proper and Repack. A copy takes a new name only while it has a name the template had and no other
+preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
+also holds a template that shows a media server column to the same column of every other media
+server, except one that server never fills, holds a filter of the last days to a name that says
+how many, and holds a yes or no field with no good or bad answer to colors other than green and red. A filter template's `config` holds `rules`
 and `additional_files`, the default Also Show mode. A style template's `config` holds
 `styles`, described under [Style configuration](#style-configuration). A tracks template's `config`
 is a track recipe, whose shape [TRACK_PRESETS.md](TRACK_PRESETS.md#stored-shape) holds.
@@ -585,7 +604,7 @@ it.
 | Country Flags | `countries` and `origin_countries` field |
 | Tag Pills | Media manager tags, and media server labels and collections |
 | Track Flag Dots and Track Flag Marks | Default and forced flag of audio and subtitle tracks |
-| Yes and No Marks and Yes and No Dots | Other yes or no field, with a mark for each answer |
+| Yes and No Marks and Yes and No Dots | Other yes or no field, with a mark for each answer: green for the good answer and red for the problem, or blue for yes and gray for no where neither answer is good or bad |
 
 Track Flag Marks, and Audio and Subtitles and Tabularr Default, which carry it, mark both answers
 of the Default and Forced flags of audio and subtitle tracks: yes with a check and no with a gray X,
@@ -910,7 +929,7 @@ it as a stranger's set, and a set the reader refuses is left out and logged.
 `remux-by-file-name`, and listed under the group of its first tag. Each starter names the files
 it looks at by the groups its conditions are about: `@video, @disc` for a starter on a video's
 tracks, because a disc image holds the same tracks, `@video, @audio, @disc` for Atmos, which a
-music file can carry too, `@video` alone for Remux by File Name and Wrong Plex Match, because a disc
+music file can carry too, `@video` alone for Remux by File Name and Wrong Media Server Match, because a disc
 image is no remux and a media server does not match one to an episode, and none for Anime by
 Folder and Missing Episodes, which ask about a title's folder and its seasons.
 
@@ -940,7 +959,10 @@ file extensions: the forms before version 2 have none, which looked at every fil
 version 2 look at `@video`, so a copy someone gave file extensions of their own stays as it is. A rule whose conditions or modes a person changed
 stays as it is, and so does a person's own rule that reads the same as an earlier form but has
 neither the starter's description nor its name. The name, the On switch, and the output tags are
-never changed. A starter whose conditions change adds its earlier form to that list, with the
+never changed. A starter that takes the place of another lists the forms of the one it replaces
+under its own ID, as Wrong Media Server Match, which reads the *Episode Match* of Plex, Jellyfin, and
+Emby, lists both forms of Wrong Plex Match, which read Plex's alone and which version 4 retires, so an
+unchanged copy of Wrong Plex Match keeps its name and tag and looks at every media server. A starter whose conditions change adds its earlier form to that list, with the
 version that retires it as `retired_in`, and raises `StarterRuleCopyUpgrade::VERSION`, which the
 setting `title_tags.starter_copies_version` holds per install, so the upgrade runs once. When a
 read or a write of the upgrade fails, the worker sets the setting back to the version the install

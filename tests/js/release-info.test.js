@@ -1,5 +1,6 @@
 import {describe, it, expect, beforeEach} from "vitest";
 import {initReleaseInfoForm} from "app/release-info";
+import {getComboboxFromElement} from "app/combobox";
 
 describe("release form changes", () => {
     let form;
@@ -11,9 +12,11 @@ describe("release form changes", () => {
             <input name="changed[]" data-changed-for="notes" value="notes" type="hidden" disabled>
             <textarea name="notes" data-release-field="notes" data-original="old">old</textarea>
             <input name="changed[]" data-changed-for="quality_name" value="quality_name" type="hidden" disabled>
-            <select name="quality_name" data-release-field="quality_name" data-original="dvd">
-                <option value="dvd">DVD</option><option value="webdl" data-source="webdl" data-resolution="1080">WEB</option>
-            </select>
+            <div id="er-field-quality_name" data-release-field="quality_name" data-mixed="0" data-original="dvd" data-combo='${JSON.stringify({
+                name: "quality_name",
+                value: "dvd",
+                options: [{value: "dvd", label: "DVD"}, {value: "webdl", label: "WEB", source: "webdl", resolution: "1080"}],
+            })}'></div>
             <output data-release-derived="source">dvd</output>
             <output data-release-derived="resolution">480</output>
         </form>`;
@@ -44,13 +47,25 @@ describe("release form changes", () => {
     });
 
     it("updates quality components while sending only the quality change", () => {
-        form.elements.quality_name.value = "webdl";
-        form.elements.quality_name.dispatchEvent(new Event("change"));
+        const quality = form.querySelector("#er-field-quality_name");
+        getComboboxFromElement(quality).open();
+        quality.querySelector('.combobox-option[data-value="webdl"]').click();
+        expect(form.elements.quality_name.value).toBe("webdl");
         expect(form.querySelector('[data-release-derived="source"]').value).toBe("webdl");
         expect(form.querySelector('[data-release-derived="resolution"]').value).toBe("1080");
         expect(new FormData(form).getAll("changed[]")).toEqual(["quality_name"]);
         expect(new FormData(form).has("source")).toBe(false);
         expect(new FormData(form).has("resolution")).toBe(false);
+    });
+
+    it("keeps a reset quality out of the post and takes its pick back as unchanged", () => {
+        const quality = form.querySelector("#er-field-quality_name");
+        getComboboxFromElement(quality).open();
+        quality.querySelector('.combobox-option[data-value="webdl"]').click();
+        getComboboxFromElement(quality).open();
+        quality.querySelector('.combobox-option[data-value="dvd"]').click();
+        expect(new FormData(form).getAll("changed[]")).toEqual([]);
+        expect(form.querySelector('[data-release-derived="resolution"]').value).toBe("Unknown");
     });
 
     it("keeps rejected edits pending after a server swap", () => {
@@ -65,7 +80,7 @@ describe("release form changes", () => {
     it("holds Save until a field changes or a reset is chosen", () => {
         form.insertAdjacentHTML("beforeend", '<button type="submit">Save</button>');
         initReleaseInfoForm(form);
-        const save = form.querySelector("button");
+        const save = form.querySelector("button[type=\"submit\"]");
         expect(save.disabled).toBe(true);
 
         form.elements.notes.value = "new";
@@ -85,6 +100,6 @@ describe("release form changes", () => {
         form.dataset.releaseRetry = "1";
         form.insertAdjacentHTML("beforeend", '<button type="submit">Retry update</button>');
         initReleaseInfoForm(form);
-        expect(form.querySelector("button").disabled).toBe(false);
+        expect(form.querySelector("button[type=\"submit\"]").disabled).toBe(false);
     });
 });

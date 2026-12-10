@@ -24,7 +24,7 @@ use App\Tasks\Execution\TaskOptionRequirements;
     triggerable  : Triggerable::Yes,
     changesConnectedApps : true,
     description  : 'The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.',
-    icon         : 'fa-lock',
+    icon         : 'fa-tag',
     category     : 'connections',
     defaults     : [
         'include_extensions'                  => ['avi', 'mp4', 'm4v', 'ts', 'mkv'],

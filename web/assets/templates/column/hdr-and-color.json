@@ -38,7 +38,7 @@
     {
       "key": "video.bit_depth",
       "shows_for": "video",
-      "label": "Bit depth",
+      "label": "Bit Depth",
       "width": "90px",
       "format": "raw",
       "pinned": false,
@@ -48,7 +48,7 @@
     {
       "key": "video.hdr_format",
       "shows_for": "video",
-      "label": "HDR format",
+      "label": "HDR Format",
       "width": "200px",
       "format": "auto",
       "pinned": false,
@@ -58,7 +58,7 @@
     {
       "key": "video.hdr_format_compatibility",
       "shows_for": "video",
-      "label": "HDR compatibility",
+      "label": "HDR Compatibility",
       "width": "180px",
       "format": "auto",
       "pinned": false,
@@ -68,7 +68,7 @@
     {
       "key": "video.color_space",
       "shows_for": "video",
-      "label": "Color space",
+      "label": "Color Space",
       "width": "110px",
       "format": "auto",
       "pinned": false,

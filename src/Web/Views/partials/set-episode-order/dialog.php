@@ -8,17 +8,13 @@ use App\Connections\Registry\ConnectionChange;
 use App\Core\AppVersion;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\Web\Config\Icon;
-use App\Web\Config\SettingsDestination;
-use App\Web\Controllers\ConnectionsController;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpSubject;
-use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
@@ -64,7 +60,6 @@ use App\Web\Presenters\ViewEscape;
 
 // The type of the server shown, such as Plex or Jellyfin, which the title and the sentences name.
 $serverType = $connection === null ? 'Media Servers' : OrderServer::labelOf($connection);
-$optionName = static fn(string $text): string => '<span class="option-name">' . ViewEscape::escape($text) . '</span>';
 $title = match ($mode) {
     SetEpisodeOrderController::PIN  => 'Pin to TVDB',
     SetEpisodeOrderController::UNDO => 'Undo Episode Order',
@@ -77,7 +72,6 @@ $title = match ($mode) {
 };
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
 $server = $connection->name ?? 'Plex';
-$connectionUrl = AppLink::url(SettingsDestination::Connections, query: [ConnectionsController::OPEN_PARAMETER => $connection->id ?? '']);
 $several = count($targets) > 1;
 $subject = match (true) {
     $targets === [] => '',
@@ -85,12 +79,15 @@ $subject = match (true) {
     $group !== null => CountFormatter::withNoun(count($targets), 'series', 'series') . ' of ' . $group->label() . ', in ' . $server . '.',
     default         => CountFormatter::withNoun(count($targets), 'series', 'series') . ', in ' . $server . '.',
 };
+// That no file on disk changes stands in the footer, beside the button it is about.
 $about = match (true) {
     $mode === SetEpisodeOrderController::PIN => ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.',
     // The help for several series stands at the top, over the list it is about.
-    $several                                 => ' No file on your disks changes. Each series is read from ' . $serverType . ' again when the task runs, and one whose order is no longer offered is left out.',
-    default                                  => ' No file on your disks changes.',
+    $several                                 => ' A series whose order ' . $serverType . ' no longer offers when the task runs is left out.',
+    default                                  => '',
 };
+// For one series the Media Server menu and the refusal stand in the strip over the list, which series.php draws.
+$serverInStrip = !$several && $targets !== [];
 $commit = match ($mode) {
     SetEpisodeOrderController::PIN  => 'Pin to TVDB',
     SetEpisodeOrderController::UNDO => 'Undo Order',
@@ -99,7 +96,7 @@ $commit = match ($mode) {
 ?>
 <div class="modal-backdrop" id="set-episode-order-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="set-episode-order-title"
-         data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
+         data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-server="<?= ViewEscape::escape($serverType) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
          data-set-order-group="<?= ViewEscape::escape($group->value ?? '') ?>" data-set-order-titles="<?= ViewEscape::escape($group === null ? implode(',', $titleIds) : '') ?>"
          data-set-order-page-size="<?= (int) $pageSize ?>" data-set-order-read-batch="<?= SettingsRegistry::SET_EPISODE_ORDER_READ_BATCH ?>"
          <?= $several ? 'data-set-order-pick="one"' : '' ?> <?= $refusal === '' && $connection !== null ? 'data-set-order-allowed' : '' ?> data-on-mount="set-episode-order.opened">
@@ -123,8 +120,9 @@ $commit = match ($mode) {
         <?php // One series keeps its settings, Preserve Watch History, and the status in sight, and only its list scrolls.?>
         <div class="modal-body modal-body--scrollable<?= !$several && $targets !== [] ? ' so-body--one' : '' ?>">
             <div class="so-stack">
-                <?php if ($subject !== ''): ?>
-                    <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
+                <?php $description = trim($art !== null ? $about : $subject . $about); ?>
+                <?php if ($subject !== '' && $description !== ''): ?>
+                    <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape($description) ?></p>
                 <?php endif; ?>
                 <?php // Why Compare Episodes opened the dialog rather than set the order at once, filled by `app/set-episode-order`.?>
                 <?= Callout::html('', CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-set-order-why' => true, 'hidden' => true]) ?>
@@ -132,29 +130,28 @@ $commit = match ($mode) {
                     <?= Callout::html('Each order was changed on its media server after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php elseif ($connection === null): ?>
                     <?= Callout::html('None of the media servers whose episode orders Tabularr sets holds ' . (count($titleIds) === 1 ? 'this series' : 'these series') . '.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
-                <?php elseif ($refusal !== ''): ?>
-                    <?= Callout::html(
-                        $optionName(ConnectionChange::EpisodeOrders->label()) . ' is off in ' . ViewEscape::escape(AppVersion::NAME . "'s ") . $optionName($connection->name) . ' connection. Turn it on under ' . ViewEscape::escape(ConnectionChange::heading($connection->type)) . ' in ' . ViewEscape::escape(SettingsPath::Connections->value) . '.',
-                        CalloutTone::Warning,
-                        Icon::Locked,
-                        small: true,
-                        trailing: '<a class="btn btn--sm" href="' . ViewEscape::escape($connectionUrl) . '">Open Connections</a>',
-                    ) ?>
+                <?php elseif ($refusal !== '' && !$serverInStrip): ?>
+                    <?php $refused = $connection; require __DIR__ . '/refusal.php'; ?>
                 <?php endif; ?>
-                <?php if (count($connections) > 1): ?>
-                    <div class="field"<?= $several ? ' data-set-order-on="choose"' : '' ?>>
-                        <label for="set-episode-order-connection">Media Server</label>
-                        <select class="control control--fit" id="set-episode-order-connection" data-action-change="set-episode-order.connection">
-                            <?php foreach ($connections as $choice): ?>
-                                <option value="<?= ViewEscape::escape($choice->id) ?>"<?= $choice->id === $connection?->id ? ' selected' : '' ?>><?= ViewEscape::textName($choice->name) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                <?php $serverChoices = $connections; $serverChosen = $connection->id ?? ''; ?>
+                <?php if (count($connections) > 1 && !$serverInStrip): ?>
+                    <?php require __DIR__ . '/server.php'; ?>
                 <?php endif; ?>
                 <?php if ($several): ?>
                     <?php require __DIR__ . '/several.php'; ?>
                 <?php elseif ($targets !== []): ?>
-                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"><?= EmptyState::loading('Reading the series from ' . $serverType . '…', attributes: ['data-set-order-waiting' => 'Reading the series from ' . $serverType . '…']) ?></div>
+                    <?php // Until the series is read, the strip holds only the Media Server menu and the refusal, so both work while it reads and after it fails.?>
+                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>">
+                        <div class="so-stack so-one">
+                            <?php if (count($connections) > 1 || ($refusal !== '' && $connection !== null)): ?>
+                                <div class="so-plan so-plan--server">
+                                    <?php if (count($connections) > 1): ?><?php $serverInStrip = true; require __DIR__ . '/server.php'; ?><?php endif; ?>
+                                    <?php if ($refusal !== '' && $connection !== null): ?><?php $refused = $connection; ?><div class="so-plan__row"><?php require __DIR__ . '/refusal.php'; ?></div><?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                            <?= EmptyState::loading('Reading the series from ' . $serverType . '…', attributes: ['data-set-order-waiting' => 'Reading the series from ' . $serverType . '…']) ?>
+                        </div>
+                    </div>
                 <?php endif; ?>
                 <?php if ($targets !== [] && $refusal === ''): ?>
                     <?php if ($several): ?><div class="so-stack" data-set-order-on="confirm" hidden><?php endif; ?>
@@ -167,9 +164,9 @@ $commit = match ($mode) {
                             </div>
                             <span class="field-help"><?= $several
                                 ? 'Saves what every account watched of each series whose order change can move it, and puts back what the change moved.'
-                                : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> The save is listed on <?= OptionName::html(SettingsPath::Backups->value) ?>, and an account Tabularr cannot read is named when the order is set. <?= LearnMore::html(HelpSubject::EpisodeOrderUnreadAccounts->topic(), $helpTopics ?? null, 'Why can some accounts not be put back?') ?></span>
+                                : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> <?= LearnMore::html(HelpSubject::EpisodeOrderUnreadAccounts->topic(), $helpTopics ?? null, 'Why can some accounts not be put back?') ?></span>
                             <?php if ($putBackNote !== ''): ?>
-                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr saves the marks and puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order, and Tabularr puts back what the change moves.</span>
+                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order.</span>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -189,6 +186,7 @@ $commit = match ($mode) {
             <div class="modal-footer modal-footer--split">
                 <button class="btn btn--ghost" type="button" data-action="set-episode-order.back" data-set-order-on="detail confirm" hidden><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
+                    <span class="so-footnote">No file on your disks changes.</span>
                     <button class="btn btn--ghost" type="button" data-action="modal.remove" data-set-order-on="choose">Cancel</button>
                     <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run data-set-order-on="confirm" hidden disabled>Dry Run</button>
                     <button class="btn btn--primary" type="button" data-action="set-episode-order.review" data-set-order-review data-set-order-on="choose detail" hidden disabled>Review</button>
@@ -200,6 +198,7 @@ $commit = match ($mode) {
             <div class="modal-footer modal-footer--split">
                 <button class="btn btn--ghost" type="button" data-action="set-episode-order.to-compare" data-set-order-to-compare hidden><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
+                    <span class="so-footnote">No file on your disks changes.</span>
                     <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
                     <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
                 </div>

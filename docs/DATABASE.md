@@ -21,7 +21,7 @@ rules a change must follow. This document describes the parts those rules govern
 | File | Holds | Backed up | Losing it costs |
 |---|---|---|---|
 | `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, notices, the cache tables | Yes | The user's library |
-| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, statistics | No | History, rebuilt or regrown in use |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the series whose new episode order a media server had not shown yet when Set Episode Order set it, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, the speech of each video a subtitle sync asked for and the videos still waiting for it, statistics | No | History, rebuilt or regrown in use |
 
 The rule decides every new table. Data the app produces at runtime and can lose without
 losing user data goes in `runtime.db`, and user data or configuration goes in the main
@@ -251,8 +251,8 @@ to a string of another kind.
 
 ### Cache tables
 
-`Schema\CacheSchema` creates `cache_versions` and `cache_folder_counts` in the main database
-on every boot, with `CREATE TABLE IF NOT EXISTS` and no version bump, because a cache table
+`Schema\CacheSchema` creates `cache_versions`, `cache_folder_counts`, and `cache_library_totals`
+in the main database on every boot, with `CREATE TABLE IF NOT EXISTS` and no version bump, because a cache table
 has no data to migrate. CACHING.md "Cache tables" says why they live in main.
 
 `cache_episode_order_groups` is the exception, because its triggers mark a series as owed in the
@@ -300,6 +300,27 @@ and the rules key of the facts, so the page's Alerts filter and its counts read 
 `RuntimeSchema` creates it, and R104 adds it to an existing `runtime.db`. It is safe to empty, because
 a row with no kinds kept counts as Not Read and Read New Subtitles reads it again.
 SUBTITLE_MANAGER.md "Reading the rows in the background" describes it.
+
+`cache_speech_profiles` in `runtime.db` holds the speech profile of each video a subtitle sync asked
+for, one row for each media file, with the file's size and modification time when it was read, the
+audio track it was read from, and the profile itself compressed with `gzcompress`. A profile is one
+byte for each hundredth of a second, the power of the speech band in half-decibel steps under the
+loudest level in `top_db`. `SpeechProfileStore` gives a row back only while the file's size and time
+still match, and Prune History and Logs drops the rows no sync used for `speech_profiles.keep_days`
+and then the ones used longest ago until all of them fit in `speech_profiles.max_mb`.
+`media_file_owed_speech_profiles` holds the videos a sync asked for that Read Speech Profiles has not
+read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
+creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
+that finds no profile asks for it again.
+
+`cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the speech of its
+video found, one row for each subtitle as it is now. Its key names the subtitle with its video's size
+and modification time, and a subtitle file with its own too, so a subtitle or a video that changed is
+checked again under a new key. A row waits while `checked_at` is empty, and `result_json` then holds
+the answer that `SpeechCheck` reads. `new_subtitle_id` names the row of New Subtitles that asked,
+which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 adds it to an existing
+`runtime.db`. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
+"Sync to Speech" describes it.
 
 ### Change counts
 

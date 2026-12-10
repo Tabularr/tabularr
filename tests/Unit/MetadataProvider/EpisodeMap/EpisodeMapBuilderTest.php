@@ -59,6 +59,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(['Name', 'Date', 'Place'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
         self::assertSame(1804.0, $this->rows('SELECT duration FROM media_entries WHERE id = 201')[0]['duration'], 'The provider numbers it S01E04.');
         self::assertSame([3, 3, 0, 0], $this->counts(3));
+        self::assertSame([['episodes_at_special' => 0]], $this->rows('SELECT episodes_at_special FROM metadataprovider_titles WHERE connection_id = 3'), 'No file at another number is a special.');
         self::assertSame([1 => 'Book 1', 2 => null], $this->volumeNames(), 'Season 2 of the files is not a season of the provider.');
     }
 

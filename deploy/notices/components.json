@@ -134,9 +134,9 @@
         {
           "name": "Font Awesome Free", "version": "6.5.1",
           "spdx": "CC-BY-4.0 AND OFL-1.1 AND MIT",
-          "what": "Draws Tabularr's icons.",
-          "where": "web/assets/fontawesome/",
-          "license": "CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code", "url": "https://fontawesome.com",
+          "what": "Draws Tabularr's icons, and the search terms it publishes for each icon let the icon picker find an icon by what it shows.",
+          "where": "web/assets/js/app/font-awesome-solid-catalog.js for the search terms, and web/assets/fontawesome/ for the icons and fonts",
+          "license": "CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code and the search terms", "url": "https://fontawesome.com",
           "copyright": ["Copyright 2023 Fonticons, Inc."],
           "texts": [{"file": "texts/fontawesome.LICENSE"}, {"spdx": "CC-BY-4.0"}, {"spdx": "OFL-1.1"}, {"spdx": "MIT"}]
         },
@@ -179,8 +179,8 @@
         {
           "name": "The TMDB logo",
           "spdx": "",
-          "what": "Credits TMDB on Settings → Status, as the TMDB API Terms of Use require.",
-          "where": "web/assets/img/tmdb-attribution.svg",
+          "what": "Credits TMDB on Settings → About, as the TMDB API Terms of Use require.",
+          "where": "web/assets/img/logos/tmdb.svg",
           "license": "A trademark of TMDB, used under the TMDB API Terms of Use and not under an open source license", "url": "https://www.themoviedb.org/about/logos-attribution",
           "notes": ["This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."]
         },
@@ -191,7 +191,7 @@
           "where": "web/assets/img/logos/",
           "license": "The trademarks of their owners, shown to name their products and not under an open source license",
           "notes": [
-            "Each file is the mark a service, a tool or a site uses for itself, set on a square and saved three ways: for a light ground, for a dark ground and in one color. TMDB's terms forbid changing its logo, so tmdb.svg is TMDB's own file, unchanged, on every ground. Tabularr shows a mark only beside that product's name, its data or a link to it: a connection, a notification target, a menu entry, a rating or a site in the media panel. Their use names a product and implies no endorsement of Tabularr.",
+            "Each file is the mark a service, a tool or a site uses for itself, set on a square and saved three ways: for a light ground, for a dark ground and in one color. Tabularr shows a mark only beside that product's name, its data or a link to it: a connection, a notification target, a menu entry, a rating or a site in the media panel. Their use names a product and implies no endorsement of Tabularr.",
             "Every name and mark below belongs to its owner.",
             "apprise.svg: Apprise, https://github.com/caronc/apprise",
             "bazarr.svg: Bazarr, https://www.bazarr.media",
@@ -215,7 +215,7 @@
             "servarr.svg: Servarr, the family of Sonarr, Radarr and Lidarr, https://wiki.servarr.com",
             "sonarr.svg: Sonarr, https://sonarr.tv",
             "tdarr.svg: Tdarr, https://tdarr.io",
-            "tmdb.svg: TMDB, https://www.themoviedb.org, its \"blue square 2\" logo, unchanged, from https://www.themoviedb.org/about/logos-attribution",
+            "tmdb.svg: TMDB, https://www.themoviedb.org, its square logo from https://www.themoviedb.org/about/logos-attribution",
             "trakt.svg: Trakt, https://trakt.tv",
             "tvdb.svg: TheTVDB, https://thetvdb.com",
             "tvmaze.svg: TVmaze, https://www.tvmaze.com",

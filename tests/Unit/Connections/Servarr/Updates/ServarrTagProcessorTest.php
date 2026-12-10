@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Updates;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -137,7 +138,7 @@ final class ServarrTagProcessorTest extends TestCase
         if (in_array($case, ['create HTTP failure', 'create invalid JSON'], true)) {
             $logger = $this->createMock(LoggerInterface::class);
             if ($case === 'create HTTP failure') {
-                $logger->expects(self::once())->method('error')->with('Failed to create tag "fresh-tag": HTTP 503');
+                $logger->expects(self::once())->method('error')->with(ConnectionTypeCatalog::label($type) . ' at servarr.invalid answered with an error of its own. POST http://servarr.invalid/api/' . ($type === 'lidarr' ? 'v1' : 'v3') . '/tag: HTTP 503 {"id":"183"}');
             } else {
                 $logger->expects(self::once())->method('error')->with('Tag creation response is invalid JSON: ' . JsonErrorText::of('{'));
                 $logger->expects(self::never())->method('logThrowable');
@@ -260,11 +261,12 @@ final class ServarrTagProcessorTest extends TestCase
     }
 
     /**
-     * Empty or unavailable item tags require no catalog request.
+     * An item with no tags has none, and an item whose read went unanswered has null, and neither
+     * loads the tag catalog.
      * @param array<string, mixed>|null $item
      */
     #[DataProvider('emptyItems')]
-    public function testGetTagsReturnsEmptyWithoutLoadingTheCatalog(?array $item): void
+    public function testGetTagsOfAnItemWithNoTagsOrNoAnswerLoadsNoCatalog(?array $item): void
     {
         $logger = self::createStub(LoggerInterface::class);
         $items = self::createStub(ServarrItemClient::class);
@@ -273,10 +275,15 @@ final class ServarrTagProcessorTest extends TestCase
         $tags->expects(self::never())->method('getAllTagsMap');
         $processor = new ServarrTagProcessor($logger, self::createStub(HttpClient::class), new StringUtils($logger), $items, $tags);
 
-        self::assertSame([], $processor->getTags($this->context('sonarr'), 101));
+        self::assertSame($item === null ? null : [], $processor->getTags($this->context('sonarr'), 101));
     }
 
-    /** @return iterable<string, array{array<string, mixed>|null}> */
+    /**
+     * An item the app did not answer the read of has unknown tags, which null says, so a caller
+     * does not take them for none.
+     *
+     * @return iterable<string, array{array<string, mixed>|null}>
+     */
     public static function emptyItems(): iterable
     {
         yield 'missing item' => [null];
@@ -314,7 +321,7 @@ final class ServarrTagProcessorTest extends TestCase
         yield 'unknown after refresh' => [true];
     }
 
-    /** Failed tag writes report the remote body or its HTTP status. */
+    /** Failed tag writes log one line that says why, with the HTTP status and the first line of the remote body. */
     #[DataProvider('failedTagWrites')]
     public function testFailedTagWriteReportsTheRemoteReason(string $operation, string $body, string $expected): void
     {
@@ -335,10 +342,11 @@ final class ServarrTagProcessorTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function failedTagWrites(): iterable
     {
-        yield 'add body' => ['addTag', 'Unavailable', 'Failed to update series with tag "fresh-tag": Unavailable'];
-        yield 'add status' => ['addTag', '', 'Failed to update series with tag "fresh-tag": HTTP 503'];
-        yield 'remove body' => ['removeTag', 'Unavailable', 'Failed to remove tag "fresh-tag" from series ID 101: Unavailable'];
-        yield 'remove status' => ['removeTag', '', 'Failed to remove tag "fresh-tag" from series ID 101: HTTP 503'];
+        $line = 'Sonarr at servarr.invalid answered with an error of its own. PUT http://servarr.invalid/api/v3/series/101: HTTP 503';
+        yield 'add body' => ['addTag', 'Unavailable', $line . ' Unavailable'];
+        yield 'add status' => ['addTag', '', $line];
+        yield 'remove body' => ['removeTag', 'Unavailable', $line . ' Unavailable'];
+        yield 'remove status' => ['removeTag', '', $line];
     }
 
     /** A rejected label warns once without reading or changing remote tags. */

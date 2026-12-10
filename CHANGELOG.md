@@ -68,6 +68,12 @@ changed anything.
   file names that the Media Table's Search box reads took about 8. The backup is compressed after
   Tabularr opens again, so the update page shows for less time than before. A smaller library waits
   less, because the backup and the new indexes grow with the database.
+- **Tasks — Run Fetch Other Orders once after you update, so every series gets its episode orders.**
+  Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
+  and Absolute, and a scan fetches them for each series it finds, but not for a series it found
+  before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
+  Tabularr does not hold, and on a library of about 10,900 series it sends about 49,000 requests
+  over about 45 minutes, so let it run while you go on using Tabularr.
 
 ### Added
 
@@ -339,10 +345,157 @@ changed anything.
   *Episode: No Episode Number*, with each such file on the series' card beside its path and the name
   to rename it to, and the Overview counts them. Once the file is renamed, the next scan takes the
   series off the view.
-- **Docs — The home page shows Set Episode Order in Plex and New Subtitles.** A section of the home
-  page shows Set Episode Order in Plex with each file beside the episode Plex shows now and the one it
+- **Docs — The home page shows Set Episode Order in Media Servers and New Subtitles.** A section of
+  the home page shows Set Episode Order in Media Servers, which sets the episode order of a series
+  in Plex, Jellyfin, and Emby, with each file beside the episode the server shows now and the one it
   will show, and a New Subtitles section shows the list's alerts beside *Fix* in Edit Subtitles
   repairing broken music notes and removing advertisements.
+- **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
+  like.** A Preview row shows the group as the list of groups on the left of the page shows it,
+  with its icon or color and its number of tags, beside the chip of a tag that follows the group's
+  color and icon. Both change as you type the name and pick the color and the icon, and when the
+  tag editor's New Group opened the dialog, the chip carries that tag's name. The dialog is also
+  640 pixels wide in place of 900, so its colors and icons no longer leave half of it empty.
+- **UI — A tag can be dragged onto a group from every view of the Title Tags page that lists
+  tags.** Local only, Archived, and a connection's page, in its Imported and All lists, now drag a
+  tag onto a group in the list on the left, as All tags, Ungrouped, a group, and the Media Panel
+  views already did. On a connection's page, a checked row drags the tags of every checked row with
+  it. A connection tag that is not linked to a tag here has nothing to drag.
+- **Tasks — Staged Files lists the subtitle files a split cut for each part.** The Outputs panel
+  of a Split Multi-Episode Files row lists the subtitle files cut for each part under that part,
+  by file name, or by the path from the part's folder when the subtitle is in the part's own folder
+  in `Subs`, so you can see them before you accept the split. A subtitle file that cannot be cut at
+  the parts, such as a MicroDVD file, gets a sentence that says it goes to the trash with the
+  original.
+- **Settings — The Web Server section says how many web workers and PHP threads Tabularr is
+  running now.** When a saved number differs from the one the running server started with, a
+  sentence under the setting says so, such as "Tabularr is running 2 web workers now, and runs 16
+  after it restarts." It appears as soon as the number is saved, and after a hand edit of
+  `config.json` too, and it is gone once Tabularr has restarted with the new number.
+- **Processing — Tabularr can read the speech of a video for a subtitle sync.** One FFmpeg read
+  keeps how loud the voices of one audio track are a hundred times a second, from the center
+  channel of a surround track, where films put the dialogue, or from a mix of every channel of a
+  stereo one. A sync to come compares it with the times of a subtitle's lines, so it needs no
+  speech recognition. A read takes from about 10 to 30 seconds for each hour of audio, and about
+  two minutes for each hour of a Dolby TrueHD track, whose decoding is the slow part.
+- **Processing — The speech is read from the audio track in the original language.** Tabularr
+  picks the track in the language TMDB or TVDB gives as the original one, so a Japanese anime is
+  read from its Japanese track behind an English dub that plays first. When the original language
+  is not known, it picks the track in the subtitle's language. It never picks a commentary or a
+  track that describes the picture, and it says so when every track is a dub in another language.
+- **Processing — Each video's speech is kept, so it is read only once.** Tabularr keeps what it read
+  in its runtime database, about 255 KB for each hour of audio, and gives it back only while the
+  file is unchanged on its drive. Prune History and Logs drops a profile no sync used for 90 days,
+  and drops the ones used longest ago first when all of them take more than 1 GB. Keep Speech
+  Profiles and Most Space for Speech Profiles, on the Scanning page of Settings while Show Advanced
+  is on, set those 90 days and that 1 GB.
+- **Processing — Read Speech Profiles reads the speech a sync asks for in the background.** The
+  new system task reads the videos one at a time, the one asked for last first, and stops and
+  waits while a library scan runs.
+- **Processing — Tabularr can line a subtitle up with the speech of its video.** From a video's
+  speech profile, Tabularr finds the shift and speed that put a subtitle's lines on the speech,
+  without speech recognition. Where a cut, an ad break, or a second disc moved part of the lines, it
+  splits the subtitle into pieces that each move alike, and it takes out the lines of a scene the
+  video lacks and lists them by number. A subtitle for part of the video, such as one disc of two,
+  is lined up when its place is clear, with a note that it covers part of the video. A subtitle
+  whose best answer is within half a second of no change is left as it is, and a song or signs after
+  the last line of dialogue are not taken for a second disc. Each two minutes of a subtitle propose
+  a shift of their own, so the stretch between two ad breaks close together gets its own piece. A
+  subtitle whose lines are each a little early or late is lined up when the shift of the whole file
+  stands far above every other, and one timed for 23.976 frames a second against a video at 24, or
+  the other way round, gets that exact speed. When no answer is clear, such as for another video's
+  subtitle, it refuses and says why. The signs, karaoke, and drawings of an ASS file are left out of
+  the search, and a change can move the lines of an ASS file stored by style, whose lines of one
+  stretch are scattered through the file. On a test set of 6,650 subtitles it refuses 197 and every
+  subtitle of another video, and 47.8% of the subtitles with ad breaks come out right.
+- **Processing — A subtitle sync can move each stretch of a subtitle by its own offset and speed.**
+  The sync tasks and Edit Subtitles write a change in parts, so the lines after an ad break or on a
+  second disc move apart from the lines before, and a line of a scene the video lacks is taken out.
+  A line never runs past the start of the next part. Picture subtitles take part too: PGS keeps
+  each picture whole, and VobSub moves when each picture shows.
+- **UI — New Subtitles checks a subtitle against the speech of its video.** When the timing check
+  finds no other subtitle to compare with, or cannot say, Tabularr listens to the video and the
+  row's Speech alert says how far the lines are off. Check Speech asks for a check of one row, and
+  Sync to Speech opens the step that writes it. A row whose timing looks wrong while the checks are
+  off links to the setting. While Check New Subtitles Against the Speech is For Every New Subtitle,
+  a track inside the video is a timing reference only once the speech found it in sync, and the
+  speech itself is used when the track is off.
+- **UI — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
+  of the speech and of the lines before and after the sync, each part with a Check button that
+  plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
+  the sync. Nothing is written until you click Sync. When the check refuses, it says why and offers
+  Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
+- **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
+  For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
+  file once, so Tabularr checks one video at a time and never during a library scan. The setting is
+  on the Scanning page and on the Features step of Setup. While List New Subtitles is off, Tabularr
+  checks nothing by itself, whatever this setting and the Bazarr setting say.
+- **Performance — The speech of a video is read at low priority.** FFmpeg reads the speech under
+  `nice` 10 on Linux and macOS, and under `ionice` best-effort level 7 on Linux when it is
+  installed, and at below normal priority on Windows, so the read gives way to playback and to
+  everything else on the machine.
+- **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
+  Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
+  from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone
+  looks at it.
+- **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the speech.** The
+  method Against the Speech lines each subtitle up with the speech of its video. A subtitle the
+  speech does not line up clearly is left as it was, and the run lists it with the reason.
+- **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
+  When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
+  file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
+  Radarr no longer puts the old quality back in the name. It does so only when Allow Changing File
+  Qualities, a new permission under Sonarr Permissions and Radarr Permissions that is off until you
+  turn it on, allows it. A dry run lists the quality it would set for each file, and a run lists the
+  quality it set or why the file keeps its quality.
+- **UI — A click on a task's chip in the media table says what the task did to that file.** The
+  chip in a row's status lane opens a small card beside it, which names the task, says when the run
+  ended, and says in plain words what the run did to that file: its old and new name when the task
+  renamed it, or why the task left it, could not change it, or failed on it. The card's Open the
+  Task Log link opens the run's log, which the click opened before, and the chip's hover text ends
+  with "Select to see what the task did."
+- **UI — A filter on a year can count back from this year.** A year field, such as Release Year or
+  a media server's Year, takes this year, last year, or a number of years before this one, such as
+  5 years ago, in a filter, a style, and a tag rule, so a filter of recent years keeps up with the
+  date. The value's list in the filter and style builders offers these first, each with the year it
+  stands for today. The Recent Movies template, which found movies from 2020 on, is Released in the
+  Last 5 Years and counts back from this year, and a filter preset saved from it and never changed
+  takes the new name and rule when Tabularr updates.
+- **UI — Compare Episodes sets the order in every media server that holds the series.** The
+  footer of Compare Episodes has Set in Plex, Set in Jellyfin, or Set in Emby for each connected
+  media server that holds the series, as the series' Episode Matching card offers them. Each button
+  opens Set Episode Order in Media Servers on that server with the compared order chosen, and its
+  Back button comes back to Compare Episodes. A button shows the state the card shows: a spinner
+  while Tabularr sets the order, pressed when the server shows the series in the order already,
+  ready again with the reason when a Set failed, and off with the reason when the server does not
+  offer the order, and pointing at a button says why. A ready Set says the card's warning beside
+  the buttons, and when a Set ends, the footer of an open Compare Episodes shows how it ended. Each
+  order in the box that picks the order carries the icons of the apps that use it, as the card's
+  Used By column does, at the end of its row in the open list and at the right end of the box for
+  the order compared, so the line beside the buttons says only what the icons cannot. Plex's Set
+  in Compare Episodes now opens the same dialog as the card rather than setting the order at once.
+  The box that picks the order and each file's lists of episodes are Tabularr's own lists rather
+  than the browser's, and a file's list has a search field over the order's episodes.
+- **Settings — Specials Shown as Another Episode lists the specials a media server shows wrong.**
+  The new setting in the Title Matching section of Settings, Metadata lists each special that Plex,
+  Jellyfin, or Emby shows as another episode, as Shows Another Episode does for a regular episode,
+  in Media Server Matching, on the series' Order tab, and in the Media Server Shows the Wrong
+  Episode event, and the series' card under Episode Matching counts them. A special counts only
+  when Tabularr is sure which special the file holds and the server's episode ID, name, and date all
+  disagree with it. A series whose only wrong file is a special stays under Matched, because no
+  episode order fixes a special. It is off unless you turn it on, and while it is off no special
+  is listed.
+- **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
+  The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
+  for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
+  series a scan found before it get their orders too. A series whose orders Tabularr holds costs no
+  request, and a run that stops partway leaves the rest for the next run.
+- **Tasks — Find Tracks Longer Than Video can compare audio or subtitles alone.** Its new
+  Tracks to Compare option offers Audio and Subtitles, Audio, and Subtitles. With Audio, a long
+  subtitle track never lists a file, and with Subtitles, a long audio track never does, and the
+  library search, the per-file check, and the No duration to check tags all follow the choice.
+  Audio and Subtitles is the default, so a schedule, a trigger, or a preset that does not set
+  the option lists the same files as before.
 
 ### Changed
 
@@ -402,11 +555,16 @@ changed anything.
   scheduled or automatic run, such as the nightly Check for Updates, raises one only when it finds
   something to tell, such as a new version, while a run a person started still raises one whatever
   it found. This holds in the window on Windows, Linux, and macOS.
-- **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
-  After it changes a series, Tabularr asks Plex every half second whether it is still updating
-  metadata, and reads the series once it is done, rather than reading the series every 3 seconds
-  until two reads agree. On the lab, a pin of a series in one library took 3.3 seconds instead of
-  6.8 to 7.9, and a change with the watch history saved and put back 5.4 seconds instead of 8.2.
+- **Performance — Set Episode Order in Media Servers ends a series without waiting for the server.**
+  After it sets the order of a series in Plex, Jellyfin, or Emby, Tabularr reads the series once
+  and records what the server shows, rather than waiting until the server has applied the order,
+  so a run ends in seconds. A file the server has not moved yet is reported as waiting for the
+  server and not as an error, and Finish Media Server Reads reads the series again after 1, 5, and
+  15 minutes, with the Episode Matching card following each read. Only a file the server still
+  shows otherwise after those reads is reported as wrong. A file the server's own list of the order
+  gives another episode or none is named in the result and is no error, because the order sets it
+  so. Under Episode: Set in Media Servers, the column that says what a Set did is now named Result,
+  because it says what the server showed as well as what became of the watch marks.
 - **Performance — The put-back reads the accounts' watch history together.** After *Set Episode
   Order in Plex* changes a series, the watch history of several accounts is read a few at a time,
   as the save reads it, and each account's once.
@@ -504,33 +662,40 @@ changed anything.
 - **UI — An episode order card on Metadata Matches shows one order at a time and what it would do in
   Tabularr, on each media server, and in your files.** Under Episode Matching, the line under a
   series' name says whether the series continues, how many seasons and episodes it has, and its TMDB
-  and TVDB IDs with their links and copy buttons, and the card opens with one sentence that says
-  which order has every file at the same episode number, or that none has and which comes closest,
-  and whether the series already shows right in Tabularr and on every media server. It also says
-  when the newest episode of a continuing series does not fit the order Tabularr uses, with *Hide
-  for This Series*. The season table heads its counts *Matches on Disk*, the files on disk at the
-  same season and episode number in the row's order, such as 143 of 144, where it said an order
-  fits, and On Disk's cell says how many files every order is counted against. *Closest* marks the
-  order with the most such files, and when several do equally well, Tabularr chooses the one Plex
-  offers. A *Used By* column puts the icon of Tabularr, Sonarr, and each Plex, Jellyfin, and Emby
-  server on the row of the order it uses, side by side and clear of the next column, with a tooltip
-  that says why, such as "matches Sonarr", and a Jellyfin or Emby server that reads a series'
-  episodes from TVDB stands on TVDB's order. *In Plex* says Offered, Not offered, or No longer
-  offered, from the default of the Plex library too, which Tabularr reads at a library scan. The On
-  Disk row is the only bold row. A tip before the table, which you can hide for good, says to click
-  an order's name. Clicking it gives the row a highlight and opens a panel for Tabularr, each media
-  server, the .plexmatch files, the files on disk, and TMDB or TVDB, each with a badge, green Done,
-  gray Not needed, or blue Not possible, and its reason, or with the button that does it: *Set in
-  Tabularr*, *Set in Plex…*, *Write Files*, *Rename Files*, or *Open on TMDB*. Clicking the name
-  again closes them, and *Compare Episodes* compares that order. Each media server's panel says how
-  many files the server shows as the right episode, leaving the specials out as the table does, and
-  *Set in Plex…* says how many it would show and warns when that is fewer than now. The .plexmatch
-  panel offers *Write Files* only where the task would write one, and says why not otherwise. After
-  *Set in Tabularr* or *Set in Plex*, the icons of the order in use move at once, with a spinner
-  until the work has finished and a red mark if it failed, and *Undo* puts back the order and the
-  first source. The card offers *Fetch Other Orders* until the other orders of TMDB and TVDB are
-  fetched. The parts of a line stand apart by a gap rather than a middle dot, and a long order name
-  with no spaces breaks at the card's edge.
+  and TVDB IDs with their links and copy buttons. A blue note under the title says only what the
+  table cannot show, such as that no order has every file at its number, with the closest order and
+  how many files it has at another number, why an order could not be fetched, or how many files a
+  media server shows as the wrong episode when the order it uses has no row, and a card with nothing
+  of that kind has no note. A line warns when the newest episode of a continuing series does not fit
+  the order Tabularr uses, with *Hide for This Series*. The season table heads its counts *Matches
+  on Disk*, the files on disk at the same season and episode number in the row's order, such as 143
+  of 144, and On Disk's cell says how many files every order is counted against. Each TMDB and TVDB
+  order has its provider's small logo before its name, and a name longer than about 30 characters
+  ends in an ellipsis and shows whole when you point at it. *Closest* marks the order with the most
+  such files, and among equals first the one Tabularr or the media manager already uses, then one
+  every media server that holds the series can show. A *Used By* column puts the icon of Tabularr,
+  Sonarr, and each Plex, Jellyfin, and Emby server on the row of the order it uses, with a tooltip
+  that says why, such as "matches Sonarr". *In Plex*, *In Jellyfin*, and *In Emby* say whether each
+  server offers the order, and on the row of the order a server shows the series in, how many files
+  it shows as the wrong episode and as no episode, such as 20 wrong and 1 missing, or All right, or
+  Not read yet. Such a count, like the note's line about a server's wrong files, opens that server's
+  Set Episode Order over the page with those files marked in orange, and closing it leaves the card
+  as it was. The On Disk row is the only bold row. A tip above the first card, which you can hide
+  for good, says to click an order's name. Clicking it gives the row a highlight and opens a panel
+  for Tabularr, each media server, the .plexmatch files, the files on disk, and TMDB or TVDB, each
+  with a badge, green Done, gray Not needed, blue Not possible, or orange Check in Plex, Jellyfin,
+  or Emby, and one sentence on why, or with the button that does it: *Set in Tabularr*, *Set in
+  Plex…*, *Set in Jellyfin…*, *Set in Emby…*, *Write .plexmatch Files*, *Rename Files*, or *Open on
+  TMDB*. Clicking the name again closes them, and *Compare Episodes* compares that order. Each media
+  server's panel says how many files the server shows as the right episode, and its Set says how
+  many it would show, counted from the server's own list of the order once Set Episode Order has
+  read it, and warns when that is fewer than now. After a Set, the icons of the order in use move at
+  once, with a spinner until the work has finished and a red mark if it failed, and *Undo* puts back
+  the order and the first source. A Set, a Hide, a finished task, or a live update draws the one
+  card again in its place, keeping the scroll and the focus, and a card whose series now belongs in
+  another group says where it moves when the page is loaded again. The card offers *Fetch Other
+  Orders* until the other orders of TMDB and TVDB are fetched. The parts of a line stand apart by a
+  gap rather than a middle dot.
 - **UI — The Compare Episodes dialog keeps every row the same height.** Its rows are the app's
   usual height, tall enough for two lines, so a row whose episode title wraps is as tall as the
   rest, and the file's column and the provider's episode column share the width alike.
@@ -1204,13 +1369,17 @@ changed anything.
 - **Processing — Split Multi-Episode Files follows Allow Unconfirmed Cuts as its name reads.**
   With the option off, which is the default, a file whose cut no black screen or chapter mark
   confirms is no longer cut at the exact half and held in Staged Files. It is left as it is, and
-  the task monitor lists it as skipped with the time and what would cut it, such as "No black
+  the task monitor lists it under Blocked with the time and what would cut it, such as "No black
   screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts
   to cut it at the exact half." With the option on, the cut is made at the exact share of the
   runtime and the parts follow Auto-accept Output like any other split, and the task monitor says
   that the cut is at the exact half because no black screen or chapter mark was found. A cut at a
-  chapter mark or at a black screen far from where it was expected, and a subtitle file whose
-  times cannot be moved, still hold the split in Staged Files for a look, and the row says why.
+  chapter mark, and a cut at a black screen far from where it was expected, follow Auto-accept
+  Output too, and the file's row in the task monitor, and in Staged Files when the split waits
+  there, says why the cut is where it is. Only a subtitle file whose times cannot be moved still
+  holds the split in Staged Files for a look. Allow Unconfirmed Cuts decides only a cut that
+  nothing confirms, so a file a black screen or a chapter mark confirms is cut at the same place
+  with the option on or off.
 - **Docs — The website's home page shows a Split Multi-Episode Files run in the task monitor.** The
   picture beside "Check what a task made" is a run over four files of two episodes of SpongeBob
   SquarePants, each split into two parts that wait in Staged Files, with each part's name and where
@@ -1322,6 +1491,319 @@ changed anything.
   before.** `tools/prepare-release.php` ends `POST.md` with GitHub's Full Changelog line, which
   compares the release's tag with the tag of the newest release below it in `CHANGELOG.md`, so the
   first release, which has none, ends without it.
+- **Connections — A connection that has never answered is held unavailable too.** After the same
+  two failed checks in a row that hold a connection that answered before, Settings → Connections
+  shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
+  timeout until it answers.
+- **Tasks — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
+  File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
+  of the renamed file never changes the quality, and the dry run says the quality stays and why,
+  naming the connection where the permission can be turned on. A file whose only change would be
+  its quality is left alone with "The name keeps the quality Sonarr or Radarr holds".
+- **Tasks — Save Watch History, Restore Watch History, and Put Watch Back name each media
+  server they could not read.** The run's message names the servers with why, once, and the run
+  ends Completed with errors. A server the connection monitor holds unavailable is left out and
+  sent nothing, and the message says since when.
+- **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
+  series held by two or more media servers, the Media Server menu is the first cell over the list,
+  and it works while the series reads and after the read fails. Opened from a server's count of
+  wrong files, the New Order menu tags the order that fixes them Fixes These Files, or ends with a
+  note that no order the server lists does. Rename Files to Episode Order and Write .plexmatch Files
+  are buttons beside Shown as Wrong, a step to take in the server is one line under that view, and
+  "No file on your disks changes." stands beside Cancel and Set Order. A file in two libraries counts
+  once, the note that Set Order changes every library shows only once New Order differs from Order
+  Now, rows Plex shows right carry no badge, and every warning looks alike.
+- **UI — Text calls an episode's title its episode title.** Metadata Choices, the File Naming
+  settings, task descriptions, and the manual say episode title, file name, and folder name where
+  they said a bare name.
+- **UI — Every icon picker finds icons by what they show, not only by their names.** Each Font
+  Awesome icon carries the search words Font Awesome publishes for it, each symbol carries its
+  Unicode name and more words, and Tabularr keeps one list of synonyms for the words people type,
+  so searching for block finds a cube, a square, a ban sign, and a stop sign. The closest icons come
+  first: an icon whose name holds the word, then one whose own search words hold it, then one a
+  synonym finds. Recommended and Automatic use the same synonyms. When the Icon library tab finds
+  few icons for one word, it also searches for up to four of the word's synonyms and says which
+  ones above the results.
+- **Tasks — The first part of a split plays its last 10 seconds in Staged Files.** The button in the
+  Outputs panel of a Split Multi-Episode Files row reads Last 10 s and plays the last 10 seconds of
+  part 1 before the cut, where it played the last 30, because a few seconds show whether the part
+  ends well at its cut.
+- **Connections — Choices for Every Connection in setup is proved to set Jellyfin and Emby.** Allow
+  Writing Watch History, Allow Setting Episode Orders, and Allow Locking Metadata each set Plex,
+  Jellyfin, and Emby when turned on or off, and Allow Changing Library Agents sets Plex alone.
+  Tests now cover each one, and a server added before the step is saved takes the switches. A
+  server added after the step is saved starts with its permissions off, so a switch says Differs
+  by connection until it is turned on again.
+- **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
+  until it answers pages, and up to about 100 MB once it has answered pages of a large library,
+  which Tabularr releases after it sits idle. The setting's description, the manual's General
+  page, and the More web workers guide say so.
+- **UI — Shipped column templates head their columns in whole words.** `SE` is Season and Episode,
+  a `#` over a track count is Audio Tracks or Subtitle Tracks, `V:ID`, `V:Format`, and `V:Title` are
+  Video ID, Video Format, and Video Title, and Series Completion's percents are Title Percent
+  Complete and Season Percent Complete in columns wide enough to show them. The filter AAC Video is
+  Video with Only AAC Audio, which is what it finds. A preset saved from one of these templates and
+  never changed takes the new headers or name when Tabularr updates, through schema step 315.
+- **UI — A toolbar's combo box is as wide as the name it shows.** The Styles, Columns, Filters, and
+  Libraries boxes of the media toolbar, and the Alerts and Status boxes of New Subtitles, were as
+  wide as their longest name, so a short name such as Default sat before a wide empty gap while the
+  boxes beside it were cut. Each box now takes the width of the name it shows, with the same gap
+  before its arrow as at its left edge, and changes width when another name is picked. Its open
+  list is still as wide as its longest name, and a combo box in a form, a dialog, or the settings
+  keeps the width of its longest name.
+- **Connections — A connection that did not answer says why, in one sentence, everywhere.** The
+  Test button, the line on the Connections settings page that says why a connection is
+  unavailable, and the tasks name the connection, the address Tabularr asked at, and what went
+  wrong: nothing accepting connections there, a name that could not be found, a request that ran
+  out of time, a secure connection that failed, a refused API key or token, an error of the
+  service's own, or an answer Tabularr could not read. For example, "Sonarr did not answer at
+  127.0.0.1:8989; nothing is accepting connections there."
+- **Connections — A task names the connections that did not answer first, and only once.** Get
+  Recent Changes from Managers and Servers, Sync Title Tags, Prune History and Logs, the media
+  server syncs, and Finish Media Server Reads open their closing line with one sentence that names
+  together every connection that did not answer and what that leaves for the next run, followed by
+  why, rather than one sentence per connection after the counts, where the Tasks page cut it off.
+  A connection the connection monitor already holds unavailable is not sent a request, and the
+  sentence says it was left out, since when, and why.
+- **Connections — Fetch Other Orders, Look for New Orders, and Ask the Subtitle Manager name the
+  connections that did not answer first, and only once.** Their message opens with one sentence
+  that names TMDB, TVDB, the media server, or the subtitle manager that did not answer, and why,
+  and a connection that did not answer is not asked again for the series or the requests after it.
+  A connection the connection monitor holds unavailable is not asked at all, and the sentence says
+  since when. Fetch Other Orders and Look for New Orders end Completed with errors, because what the
+  other connections answered was still done.
+- **UI — The task chips in the media table are calm to look at in both themes.** A chip that a
+  task drew in its updated, waiting, working, or put-off state is a white icon on a mid-tone fill,
+  as a failed chip already was, so a renamed file no longer shows a black icon on the bright
+  highlight color. A blocked or unchanged chip keeps a pale fill with text that is easy to read.
+  The same colors draw the chip, the label that grows out of it, and the chip on a Posters view
+  card, in the light and the dark theme, and a working chip no longer spins.
+- **UI — Each task has an icon of its own that says what it does to a file.** No two tasks share
+  an icon any more, so the chip in the media table names the task that ran, and tasks of one kind,
+  such as the rename tasks, use icons from one family. Rename from MediaInfo shows a pen and ruler
+  rather than the tag Add Release Group Tags now shows, and the chip shows the task's icon in every
+  state, waiting, working, and failed included, with the state in its color and its hover text.
+  The new icons show in the media table, the Run Task dialog, the task monitor, and the Task
+  Presets page.
+- **UI — Library Links, Metadata Compare, and Release Dates Compare show Jellyfin and Emby beside
+  Plex.** Each of the three column templates shows the same Jellyfin and Emby columns beside each
+  Plex column, under headers that name the server, such as Jellyfin Title and Emby Release, and
+  leaves out a column a server never fills, such as whether Emby can read a file. A column preset
+  saved from one of them and never changed takes the new columns when Tabularr updates.
+- **UI — People and Ratings writes Rotten Tomatoes in full.** The headers RT Critic and RT Audience
+  are Rotten Tomatoes Critics and Rotten Tomatoes Audience, in columns wide enough to show them.
+- **UI — Three filter templates are named for what they find.** Added This Month is Added in the
+  Last 30 Days, Changed This Week is Changed in the Last 7 Days, and Truncated / Damaged Files is
+  Truncated Files, which says that MediaInfo marks such a file as truncated. A filter preset saved
+  from one of them and never changed takes the new name when Tabularr updates, unless another
+  filter preset has that name already.
+- **UI — Yes and No Marks and Yes and No Dots mark an answer that is neither good nor bad in blue
+  and gray.** TheTVDB's Is Movie, TMDB's Video, In Production, Own Key, Explicit, and Has Trailer
+  show yes in blue and no in gray, where they showed yes in green and no in red, and every other
+  field keeps its green and red. A style preset saved from either one and never changed takes the
+  new colors when Tabularr updates.
+- **UI — Media Tracks and Video Tracks head the container column Container.** It read Format beside
+  the video track's V:Format. A column preset saved from either one and never changed takes the new
+  header when Tabularr updates.
+- **UI — A bitrate in Mbps or Gbps shows one decimal.** A Bitrate column in the Mbps style, or in
+  the Mbps and Gbps steps of the Auto Scale style, shows one decimal, such as 24.5 Mbps, where it
+  showed two.
+- **UI — The Delete dialog's buttons say what they trash, and each mode lists its files.** Trash
+  Selected and Trash All are gone. Files mode's button says how many files it trashes, such as
+  Trash 15 Files, and Folders mode's red button says how many folders and files, such as Trash 5
+  Folders (66 Files). Under the question, a list you can open names the files the button acts on,
+  grouped by folder, and in Folders mode it marks each file the filters hide, and a line says how
+  many there are and of what kind, such as "The 5 folders also hold 51 files the filters hide, 12
+  of them videos." A long list names its first 50 files and counts the rest.
+- **UI — Move to Folder and Copy to Folder follow the table's filters as Delete does.** Files moves
+  or copies exactly the checked files the table shows, and Folders takes the selected folders and
+  the folders the selected files are in, each whole with the files the filters hide, from a title
+  folder down. The dialog opens on Files whenever the selection holds files. Its button says what
+  it acts on, such as Move 15 Files or Move 5 Folders (66 Files), with the Folders button in red,
+  and Folders marks each file the filters hide and says how many there are and of what kind.
+- **UI — The folder picker's header row checks every row it shows.** Every list in the folder
+  picker starts with a header row whose box checks every row the list shows, shows a bar when
+  only some of them are checked, and clears them when all are, so the Select All button under the
+  list is gone, and the line under the list keeps the count of what is checked and Clear at the
+  size of its sentence. A switch beside the path goes between Libraries and Library Paths, in
+  place of the All Library Paths row. The picker of Run Task, of the destinations of Move and
+  Copy, and of Scan This Path all work this way.
+- **UI — Every library path in the folder picker names its library.** On Library Paths, the list
+  has a Folder column and a Library column, so each folder names the library it belongs to, such
+  as Kids Shows, and a folder in two libraries names both.
+- **UI — Delete's Titles mode lists the files of each title.** Under each title's name and file
+  count, the list you can open under the question names every file the Delete Title button moves
+  to the trash, grouped by folder as Files and Folders group them, and marks each file the table's
+  filters hide with Hidden by filters. A long list names its first 50 files across every title and
+  counts the rest.
+- **UI — Scrolling the cue list turns Follow video off.** In the subtitle preview of Edit Subtitles,
+  of New Subtitles' Review, and of each step's preview, a scroll of the cue list with the wheel, a
+  touch, the scroll bar, or a key turns Follow video off and its switch shows Off, so the list stays
+  where you put it while the video plays. Turning the switch on again jumps back to the cue that is
+  playing.
+- **UI — A bitrate in Kbps shows whole kilobits.** A Bitrate column showed kilobits with two
+  decimals, such as "4,000.25 Kbps", and now shows "4,000 Kbps", in the Kbps style and in the Kbps
+  step of the Auto Scale style.
+- **UI — Template names and descriptions say what each one shows.** The filter template English
+  Audio No Subs is English Audio Without English Subtitles, Plex Title Mismatch says it finds titles
+  that Tabularr names differently from Plex, and the Starter Rules tag set names its rule for a
+  wrong media server match, which covers Plex, Jellyfin, and Emby. Movie Browser and TV Episode
+  Browser name the resolution among what they show, and Metadata Compare and Release Dates Compare
+  write TVDB in their headers, such as TVDB Year, where they wrote TheTVDB.
+- **UI — Every list Tabularr shows is its own combo box, the same in every browser.** The lists
+  that the browser drew before now open as Tabularr's own menu, which follows the theme, opens
+  upward near the bottom of the window, and answers the arrow keys, typing, Enter, Escape, and
+  Tab as every other list does. A long list, such as a list of languages or of episodes, has a
+  search box at its top. This covers the Media Server list and the order lists of Set Episode
+  Order, the episode lists of Compare Episodes, the season picker of Title Matching, the lists
+  of Edit Title, Long Name Handling in Bulk Rename, Quality in Release Info, the local folder of
+  a path mapping, the lists of the Tracks Preset Builder, the lists of the Upload step and the
+  video list of a received subtitle in Edit Subtitles, and the Format of the MediaInfo, mkvmerge,
+  and FFprobe viewer. Each list posts the same value as before.
+- **UI — Every date and time field opens Tabularr's own calendar and list of times.** The Library
+  Scan time in Setup, the start date and time of a schedule, the dates of Export Library List,
+  the As-of Date of List Library File History, and the dates of a filter condition open a
+  calendar or a list of times that follows the theme and opens upward or to the side where the
+  window is short of room. A date can still be typed, a date outside the field's earliest or
+  latest day is marked as wrong, and each field posts the same format as before.
+- **UI — The local folder list of a path mapping says when it has nothing to suggest yet.** Until
+  the connection reports its folders, the open list says that Tabularr has no folder to suggest
+  and that the folder can be typed, rather than open as an empty strip.
+- **Docs — The coding standards and the style guide say that Tabularr draws its own menus.** They
+  name the combo box and the date field each list or picker uses, and give the reason: a menu the
+  browser draws ignores the theme, opens where the browser chooses, and differs between browsers.
+- **Performance — Get Recent Changes reads a Jellyfin or Emby library once a run while the server
+  still saves new items or a TV library's count of episodes differs.** A flood of changes larger
+  than one part of 1,000 titles read such a library again for every part, because a read that
+  waited for items the server had not saved yet, or that checked a TV library show by show, did
+  not count as a read of the library. Both read every change the server lists up to their start,
+  so they count now, and the later parts read only the titles they name in other libraries. A
+  title of such a library that the server saved again after the read passed it is read by the next
+  run, because Jellyfin and Emby give no time for a change to tell it from one the read answered.
+- **API — A trigger report that joins a waiting rescan says when that rescan starts.** When a
+  report from Sonarr or Radarr names files missing from disk and joins a rescan already waiting,
+  `startsInSeconds` is the seconds until the soonest of the named runs starts, from the joined
+  run's own start time, rather than the settle time of a new run. The field is left out when no
+  named run has a set start time, such as a run that is already under way.
+- **Docs — The manual says when Tabularr reads a media server again after a scan.** The
+  Connections topic, the Plex, Jellyfin, and Emby guide, and the Library Scan page say that Finish
+  Media Server Reads reads each changed title 1, 5, and 15 minutes after the scan, and that Get
+  Recent Changes from Managers and Servers reads it after that, rather than six reads over about
+  two hours.
+- **Internal — A running worker brings an older database copy swapped in up to its schema.** On a
+  data root that holds `shared-copy.json`, a started worker that finds the database copy at an
+  older schema than its code brings it up as its own boot would, the main checkout's code with
+  every step and a worktree's only with the steps develop has. A data root without the file, which
+  is every install, gets no new check.
+- **UI — TMDB shows its square logo everywhere, at the size of TheTVDB's.** TMDB's wide logo is
+  gone, and TMDB has a square logo for a light ground, one for a dark ground, and one in a single
+  color, as every other service has, so the dark theme shows TMDB's logo for a dark ground. Settings
+  → About, the connection cards and the Add Connection dialog, Metadata Priority, the media panel's
+  ratings and Links pane, and the website's home page and About page all show the square logo
+  beside TheTVDB's at one size.
+- **UI — Unlinked Records shows TMDB's and TheTVDB's logos at one size.** The headings of the Links
+  to TVDB and Links to TMDB columns show both providers' square logos, large enough to recognize
+  TheTVDB's, and the heading row keeps its height.
+- **UI — Title Matching's comparison shows TMDB's and TheTVDB's logos at one size.** The headings of
+  the TVDB and TMDB columns show both providers' square logos, centered on the heading's text.
+- **UI — The media panel's Metadata line has no shadow.** The line that names where a title's
+  details came from, such as "Metadata from Sonarr, Plex, and TMDB", is drawn without the dark
+  shadow around its letters.
+- **Settings — The starter rule Wrong Media Server Match looks at every media server.** It takes
+  the place of Wrong Plex Match, which looked at Plex alone, and tags a series where Plex, Jellyfin,
+  or Emby shows a file as another episode than the one its name says. A Wrong Plex Match rule you
+  added and never changed looks at every media server after the update and keeps its name and its
+  tag, and one you changed stays as you left it.
+- **Tasks — A canceled run says on the Task Dashboard what it did before it stopped.** The line
+  under the task's name reads "Canceled before any file was renamed." or "Canceled after 3 files
+  were renamed.", in the task's own words, a dry run says how many files it found that would
+  change, and a finder says how many files it checked, where the row said only Canceled before.
+- **UI — Compare Episodes names a file Sonarr has no record of by the title its file name holds.**
+  Such a file was listed by its whole file name, so a row read "Pokemon (1997) - S21E01 -
+  [HDTV-1080p][8bit][x265][AAC 2.0] - A Dream Encounter.mkv" beside episodes named by their
+  titles. It reads "A Dream Encounter" now, and a file name that holds no title still names the
+  file.
+- **UI — Settings lists draw again only the rows an action changed.** The Notifications, Script
+  Tasks, Task Presets, Triggers, Trash, Backups, Library Lists, and Watch History lists, the
+  Events history, the Updates section, and the status of the tools now change only the rows that
+  changed after an action, so a fold you opened, the control that has the focus, a selection, and
+  the text you typed stay as they were. The Task Monitor's footer changes in place the same way,
+  so its buttons keep the focus while the run's counts change.
+- **UI — The Status page's Health section and the Title Tags page's app cards change in place.** A
+  refresh changes only what changed in them, in the top bar's health badge, and in the page's
+  header line, so the place you were on stays where it was.
+- **UI — The button on the library access notice is named Open Library Access.** It opens the
+  Library Access page, and its link and its menu item carry the same name. The button on the
+  notice that new subtitles arrived is named Open New Subtitles, because it opens the New
+  Subtitles view.
+- **UI — A badge holds a short word, and a sentence stands beside it as text.** The Result column
+  of Set in Media Servers on Metadata Matches shows Set or Warning in a small badge and the outcome
+  as ordinary text below it, which wraps at whole words, such as "Plex's list of this order puts 2
+  files at another episode or leaves them out: S06E06, S06E07." A managed tool that cannot run on
+  the Managed Tools section of Settings says Not available in its badge and names the programs
+  Tabularr cannot find in a line below it. A badge that wraps a long value, such as a path, takes a
+  small corner instead of a round end.
+- **UI — Setup's comparison of the apps' settings and the guides name Jellyfin and Emby where a rule
+  holds for every media server.** An order set for a show in Plex, Jellyfin, or Emby comes before a
+  library path's Episode Order, and the names and episode numbers guide, the Scan & Update guide,
+  and Split Multi-Episode Files say so for all three servers.
+- **Tasks — Find Tracks Longer Than Video names the kind of track it compared.** A file listed
+  as Within video now reads, for instance, "Every audio track ends within 10.0 s of the video",
+  or "Every audio and subtitle track" when the run compares both, rather than "Every track".
+- **Connections — A Sonarr, Radarr, or Lidarr that never answers holds a task for 30 seconds on
+  each title, not two minutes.** A read of one title or one setting, such as a series, its
+  episode files, or its tags, now waits 30 seconds for the answer, so a manager that accepts the
+  connection and never answers, as a frozen one does, costs Add Release Group Tags and every other
+  task 30 seconds for each title it asks about. A manager that is slow but working still answers
+  in time: the slowest read measured on a small machine took 3.4 seconds. A lookup the manager
+  forwards to its metadata service, a rename preview, and a command still wait two minutes,
+  because each does long work before it answers.
+- **Processing — Split Multi-Episode Files says how far apart two cuts that fall too close are.**
+  A file left whole because two cuts fall less than a minute apart now says the gap in seconds and
+  both times to the tenth of a second, such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and
+  12:39.9", where it said the same time twice for cuts a fraction of a second apart.
+- **UI — Live updates patch more of the page in place.** The notice that the first library scan
+  runs, the Libraries page's notices about MediaInfo still to read and refreshes still owed, the
+  library statistics panel, the Title Tags page's list of groups and its list of tags, and Setup's
+  webhook and add results now change only what changed when a live update arrives, so a fold you
+  opened, the place you scrolled to, and the control that has the focus stay as they were.
+- **UI — A notice with a button keeps its message readable.** When the button's label is long
+  beside a short message, the button moves under the message instead of squeezing it into a
+  narrow column.
+- **UI — A busy button keeps its look.** Search Match, Check Again, Refresh, Try Again, and Set in
+  Plex, Jellyfin, and Emby keep their color, edge, and place while they work, with a spinning icon
+  and the busy cursor, rather than looking pressed in.
+- **UI — Wrong Episodes says which series it leaves out.** Its definition under What Each View's
+  Name Means on Metadata Matches says that it lists the files of a series that waits for nothing
+  under Episode Matching, and that Order Pending lists the files of a series that waits there, so
+  an Episode Matching card can count files a media server shows wrong while Wrong Episodes counts
+  none of them.
+- **Internal — A worktree's preview updates the shared database copy only with develop's schema
+  steps.** On the main checkout's data root, `tools/preview-server.php` compares each schema step's
+  file with develop's and refuses to start a worktree with a step develop does not have, a copy newer
+  than the worktree's code, or another database at another schema in `TABULARR_DB_PATH`, naming both
+  schemas and the private data root to use instead. A worktree level with develop still brings an
+  older copy up, as the main checkout would. While the preview runs, the app holds to the steps the
+  tool compared and shows a page that says why, instead of starting a migration, when a merge
+  changes them.
+- **Docs — The guides say how a worktree's preview treats the shared database copy.**
+  docs/RUNNING_LOCALLY.md "A worktree on the shared copy", the developer guide, and
+  CLAUDE.md say which worktree may update the copy, what the tool refuses, and how to try a worktree
+  with its own steps on a private data root that holds a copy of the database.
+- **Internal — The main checkout's data root names the checkout whose code owns its database copy,
+  so a script a worktree runs there is held as its preview is.** `tools/preview-server.php` writes
+  `shared-copy.json` into the main checkout's data root, naming the main checkout, and every start
+  on a root with that file, web or command line, holds code from any other git checkout to the
+  schema steps develop has before anything opens the database. A worktree's `bin/migrate.php` or
+  `bin/run.php` run with `TABULARR_DATA_DIR` at that root exits with code 1 and the reason when the
+  worktree holds a step develop lacks, the copy is newer than its code, or `TABULARR_DB_PATH` names
+  another database at another schema, and writes no backup and runs no retention there. A data
+  root without the file, which is every install's, is checked by nothing.
+- **Internal — A started worker preview notices when the main checkout brings the shared copy past
+  its code.** A worktree's `tabularr-worker` preview reads the copy's two schema versions at every
+  request and shows the page "This preview leaves the shared database copy alone" from the next
+  request on, as a `php -S` preview does, and compares the schema steps again only when those
+  versions or the step files' modification times change.
 
 ### Fixed
 
@@ -2129,20 +2611,30 @@ changed anything.
   closed, an open run menu closed, and the button you had last used lost its focus.
   The page now changes only what changed: a new file arrives as a new row, the totals and the
   task filters update, a file accepted or rejected elsewhere leaves with its panel, and every
-  other row keeps its open panel, what its Changes panel showed, and the focus. A filter, a sort,
-  or a page you choose fetches the page as before.
+  other row keeps its open panel, what its Changes panel showed, and the focus. When the row that
+  holds the focus leaves, or you press its Accept, the focus moves to the same button of the next
+  row. A filter, a sort, or a page you choose fetches the page as before.
 - **Connections — Add Release Group Tags tags a file Sonarr or Radarr has only just imported.** A
   run that Sonarr's or Radarr's import trigger started reached the new file before any scan had
   stored Sonarr's or Radarr's record of it, so it said "Sonarr records no release group for this
   file" and tagged nothing. When Tabularr holds no group for a file, the run now asks Sonarr or
-  Radarr for the title's files in one request and tags the group recorded there, and it skips a
-  file only when Sonarr or Radarr itself records no group.
+  Radarr for the title's files in one request a title and tags the group recorded there, and it
+  skips a file only when Sonarr or Radarr itself records no group. A file whose group Sonarr or
+  Radarr did not answer for, because it was stopped or failed, fails and says so, so a later run
+  tags it. A title whose tags Sonarr or Radarr did not answer for fails the same way, once for the
+  title rather than after a wait for each of its files, where it was read as a title with no tags,
+  which passed over its Opt-Out Tag. Add Streaming Service Tags does the same, and a dry run of
+  either task counts a tag it would add to a title once, as a real run adds it, where each of the
+  title's files said it would add the same tag.
 - **Library — A busy disk no longer shuts its files out of Edit Subtitles and playback.** A
   library disk that answered one question slowly, such as a busy ZFS disk that took a third of a
   second, was taken for storage that is not reachable for five minutes, so every step of Edit
   Subtitles said "The storage holding the file is not reachable." and the video stayed black. A
   disk or a share that answers is now never taken for unreachable, and only a share that gives no
-  answer in time is, which is still refused at once.
+  answer in time is, which is still refused at once. A folder picker that opens a library folder
+  on such a share says that the drive or share did not answer, where it said the folder was
+  outside the allowed paths, and the warning on the Events page says that the share gave no
+  answer in the time it waited, where it said the share answered in that time.
 - **Connections — Get Recent Changes reads a title whose metadata Plex refreshed.** Plex leaves a
   library's own times as they were when it refreshes an item's metadata, so Get Recent Changes
   from Managers and Servers missed that refresh until the next scan. It now asks each Plex movie,
@@ -2291,6 +2783,470 @@ changed anything.
   Arch Linux whenever the release pushes both images, which names the image with the release's tag
   and links the Install with Docker guide, and the checksums say that `SHA256SUMS` does not list
   the image.
+- **Connections — Release Info shows the new file ID and quality right after a rename.** Once
+  Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
+  reads that title again, so Release Info no longer shows the old file until Get Latest from Media
+  Managers runs.
+- **Settings — Web Workers says a worker's memory stays until Tabularr restarts.** It said the
+  memory was released after Tabularr sat idle. On Linux, four workers that had grown by 78 MB gave
+  back 10 MB, so the setting, the manual, and the More web workers guide now say to count about
+  100 MB for each added worker.
+- **Connections — A connection a firewall drops is said to have run out of time.** Settings →
+  Connections, Events, and a task's message said the server "accepted the connection and sent
+  nothing back" when the connection was never made, which sent a person looking at a stuck service
+  rather than at the network between the two.
+- **Connections — A connection that does not answer is named by its own name.** Test Connection
+  and the connection monitor's reason say, for example, "Sonarr 4K did not answer at
+  192.168.1.20:8989" rather than naming only the type.
+- **Connections — One failed request to a media server writes one line in Events.** Artwork, cast
+  photos, Plex's metadata and account requests, and Plex's clock write the sentence, the request,
+  and the transfer's own words in one line, where a failure wrote two.
+- **Tasks — Ask the Subtitle Manager says a held subtitle manager was left out for every
+  request to it.** A subtitle manager that failed and then was held is named once, and two
+  connections refused for different credentials each get their own sentence.
+- **UI — Follow Video stays off in the review of a subtitle when you move to the next
+  track of the same video.** It turned on again when the next column took the video's player.
+- **UI — The Episode Matching orders table keeps every row the same height.** Each row of the
+  orders table is at least 28 pixels, and the Closest tag stands on the same line as the order's
+  title in every row. The head of the Set Episode Order list now covers the rows scrolled under it.
+- **UI — The Filters menu's first option reads No Preset every time.** The Media Table page draws
+  it as No Preset, but the menu drawn again after the page loads, and after each change of filter
+  preset, read "No preset", so the option changed case. It now keeps the page's name.
+- **Deploy — Restart in Tabularr's menu applies the web server's settings on Linux, on a Mac, and in
+  a container.** A restart from the menu under the power button started the server again with the
+  web server's settings of its last start, so a change to Web Workers, PHP Threads, the port,
+  Reachable From, the memory limit, the time limit, or worker mode waited for a restart of the
+  service or the container. Every restart now writes them from `config.json` before the server
+  starts, as it already did on Windows. A container's first start keeps what its start script
+  wrote.
+- **Library — Delete, Move, and Copy open at once under Also Show.** With a filter preset that shows
+  whole folders or whole titles, opening Delete for one file took about 5 seconds on a large
+  library, because the dialog asked the filters three times which of its files they show, and each
+  question read every file the filter matches in the library. Delete now asks once about every file
+  it lists, Move and Copy ask once, and the question reads only the folders and titles of the
+  selection, so each dialog opens in a few hundredths of a second.
+- **UI — The Delete dialog opens with the focus on the dialog.** The focus went to the button that
+  trashes the files, so Enter or Space trashed them at once. The dialog itself now takes the focus,
+  as a dialog with no text box does, and Tab goes on to its first control.
+- **UI — A date and time in a filter shows a space and no seconds.** A date picked or typed in the
+  Filter Preset Builder's date and time field was written as `2025-01-05T09:07:00` under a
+  placeholder of `YYYY-MM-DD HH:MM`. The field and the value it adds now read `2025-01-05 09:07`.
+- **UI — The Styles, Columns, and Libraries boxes of the media toolbar have names.** A screen reader
+  read only the preset each box showed. Each box is now named for what it chooses, as the Filters box
+  was.
+- **UI — The Filter Preset Builder's Also Show box wraps under the description at a narrow
+  window.** At 1024 pixels the Description box ran under the Also Show label. A gallery card's long
+  preset name now wraps rather than ends in an ellipsis.
+- **UI — The 4K filters find every picture the Resolution column calls 4K.** 4K Video, 4K Without
+  HEVC or AV1, and Mono or Stereo Only on 4K asked for a width of at least 3840 pixels, so a 3600 by
+  2160 picture that the Resolution column shows as 4K was left out. They now ask for the resolution
+  itself. Yes and No Marks and Yes and No Dots show no on Proper and Repack in gray rather than red,
+  because a release that is neither is no fault. A preset saved from one of these templates and never
+  changed takes the fix when Tabularr updates.
+- **MediaInfo — A video whose only track is Motion JPEG has a resolution.** Every video track in a
+  still image format such as JPEG or PNG was read as a cover image, so a file whose only video is
+  Motion JPEG, such as an old camera clip, showed no resolution and Rename from MediaInfo failed it.
+  Such a track is now a cover image only when it is an attached picture, holds one frame, or sits
+  beside a track in a video format such as HEVC or a track with more frames, so a poster beside the
+  video stays a cover image even when MediaInfo gives neither track a frame count.
+- **MediaInfo — A frame size too large to add gives the highest resolution.** A video track with a
+  side of billions of pixels stopped the resolution with an error, and a Sonarr or Radarr quality
+  whose name carries no resolution, such as Raw-HD, was read as SDTV. The first now gives the highest
+  resolution and the second keeps its own name.
+- **Connections — A dry run of Rename from MediaInfo says when the quality stays.** With Allow
+  Changing File Qualities on, a dry run promised to set a quality that Sonarr or Radarr has no
+  quality of that name for, and the real run then left the quality as it was. The dry run now says
+  that the quality stays and why, as it does when the permission is off or the qualities cannot be
+  read.
+- **Connections — Prune History and Logs no longer fails when Sonarr or Radarr is down.** A media
+  manager that did not answer while the run refreshed the filename layouts ended the whole run as
+  Failed with "Filename layouts." as its only reason, though every pruning step had run. The run
+  now ends Completed with errors, names the managers that did not answer and why, and says what it
+  pruned. A step of its own that fails still fails the run, and the message says why.
+- **Connections — A failed request to a connection writes one row on the Events page.** A request
+  to Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, Bazarr, Tdarr, Unmanic, or FileFlows that did not
+  answer wrote two rows, one from the transfer and one from the client, in two wordings. It now
+  writes one, which says why in the same sentence as the Test button, followed by the request's
+  method, its address, and the transfer library's own words.
+- **Connections — Fetch Other Orders no longer says that every series holds its orders while TMDB
+  and TVDB are down.** A run whose requests to TMDB and TVDB all went unanswered ended Completed
+  with "Every series holds the episode orders its metadata providers offer, so nothing was
+  fetched." It now names the providers that did not answer and why, and ends Completed with errors.
+  A small library whose few requests went unanswered names them too.
+- **Connections — The connection monitor on Windows says that nothing is accepting connections at
+  a closed port.** Windows takes about two seconds to refuse a connection to a port nothing listens
+  on, which was as long as the monitor's quick check waited, so the Connections settings page said
+  the request ran out of time. The check now waits three seconds to connect, which a connection
+  that answers never needs.
+- **MediaInfo — Every frame size has a resolution, and one rule names it everywhere.** Several rules
+  turned a width and height into a resolution, and they disagreed: Rename from MediaInfo failed
+  square-pixel DVD encodes such as 720 by 540 and 704 by 528, and wide frames such as 800 by 450,
+  with "Could not read the video resolution", which left 2,583 files of a large library without
+  an answer. One rule now names the resolution in the Resolution column, its filters and styles,
+  track titles, the track editor, the statistics, and Rename from MediaInfo. It takes the label
+  nearest the picture's lines, judged by both sides, so a cropped 1920 by 804 film is 1080p, a 720
+  by 540 DVD encode is 480p, or 576p at the 25 frames a second of a PAL source, and 960 by 540 is
+  the new 540p. Rename from MediaInfo now fails a file over its resolution only when MediaInfo gives
+  the video no width or height, and says so.
+- **MediaInfo — A cover image is never read as the video.** A file that holds a cover picture as a
+  video track, such as a 3840 by 2160 PNG beside a 1080p episode, was marked by 4K Highlight and
+  Height Colors as if the picture were the video. The Video section's columns, filters, and styles
+  now read the main video stream and leave cover images out, as the Resolution column does.
+- **Library — A quality in a renamed name follows Sonarr's and Radarr's own rule.** Rename from
+  MediaInfo wrote Tabularr's resolution into a quality such as [HDTV-720p], so an HDTV episode of
+  576 lines became [HDTV-576p], a quality Sonarr does not have. The quality now becomes the one
+  Sonarr gives that source at the file's size for a series, and the one Radarr gives for a movie,
+  so that episode becomes [SDTV] and a WEB-DL under 720 lines [WEBDL-480p].
+- **Library — Numbered repacks are read as repacks.** The release name reader missed REPACK2,
+  Repack3, RERIP, and the like, so the Repack Releases filter found 1 file in a library where 37
+  are repacks. It now reads a repack or a rerip with or without one digit after it, the forms
+  Sonarr and Radarr read. Re-read Release Facts brings existing files up to date. A numbered
+  PROPER2 stays no proper, because Sonarr and Radarr do not read it as one either.
+- **UI — A folder in the folder picker shows a bar when a folder inside it is checked.** A folder
+  row whose own box was clear showed nothing when a folder deeper inside it was checked, though a
+  library row showed a bar, so on Library Paths a library path with two checked shows inside it
+  looked unchecked. Its box now shows the bar on Libraries, on Library Paths, and inside a library
+  or a folder.
+- **UI — A checked folder in the folder picker covers the folders inside it.** Checking a folder
+  kept the checks made inside it before, so with every library path checked the line under the list
+  said "All 4 libraries and 2 other folders are selected." Checking a folder now clears the checks
+  inside it, the folders inside it show as checked with a box that cannot be cleared on its own,
+  and the line under the list and the run name each chosen folder once.
+- **Connections — Get Recent Changes from Managers and Servers no longer reads a Jellyfin or Emby title
+  twice after a flood.** A walk of a library now notes which version of each item it read, so the next
+  run passes over a change the walk already read and reads only a title the server saved again after
+  the walk passed it. On a lab library flooded with 1,100 saved episodes, the next run named 39 and 26
+  titles where it named 149 before.
+- **UI — A menu or a calendar stops following its field once both have left the page.** Closing a
+  dialog while one of its menus or its calendar was open left the page following a field that was no
+  longer there, on every frame, until the page was reloaded.
+- **UI — The date popover in the filter builder stays beside its value.** The popover with the date
+  field and the Now, Today, and Add buttons stayed where it opened when a row above the value grew,
+  and covered the value. It now moves with the value, and closes when the value scrolls out of the
+  rows.
+- **UI — Older Video Codecs no longer counts VP9.** VP9 came out with HEVC, so the filter template
+  finds MPEG-4 Visual, which DivX and Xvid use, MPEG Video, and VC-1 alone, and its description names
+  each one. A filter preset saved from it and never changed takes the fix when Tabularr updates.
+- **UI — A checked folder the filters show part of no longer stands for the files they hide.** A
+  folder row in the Media Table counted as checked whole even while a filter, a search, or a
+  task's results hid some of its files, so an action on the selection reached files the table did
+  not show. Checking such a folder, checking each file of it the table shows, or checking every
+  row now checks the files the table shows and gives the folder row a bar in its box, and Delete,
+  Move to Folder, Copy to Folder, Run Task, and the other actions on the selection take those
+  files.
+- **UI — The Delete dialog's Files mode never trashes a file the filters hide.** Files is exactly
+  the checked files the table shows, and the dialog opens on Files whenever the selection holds
+  files, and on Folders only when the selection is whole folders.
+- **UI — Compare Episodes and Set Episode Order keep up with every Set in a media server.** Compare
+  Episodes follows the end of every run, not only the first, and keeps the Undo of Set in Tabularr.
+  A run marks only its own server's cells on a series' Episode Matching card. A server that does
+  not answer is named once, by its connection's name, rather than once for each series. Set Episode
+  Order opened from Compare Episodes closes back to Compare Episodes with the focus on the button
+  that opened it. While a server is being set to one order, every order of the series shows it
+  busy, so a second Set cannot race the first.
+- **UI — The tooltip of an icon in a combo box shows above the box's open list.** Pointing at an
+  app's icon at the right end of Compare Episodes' order box showed its tooltip behind the list.
+- **UI — Wrong Episodes names the episode a file is matched to under On Disk.** A special held at
+  the number of another episode showed that other episode's name in the On Disk column.
+- **UI — Episode Matching counts series under a card that names a server's wrong files.** The pager
+  below such a card said "1–1 of 1 file" where it means one series.
+- **UI — Set Episode Order names an episode by its number when the new order lists it without a
+  name.** The Will Show column, and the same column of its CSV export, was blank for such an
+  episode, even on a row whose result says it becomes right.
+- **UI — A closed combo box is as wide as its longest choice, and its text never runs under the
+  arrow.** A box such as Set Episode Order's Closest Order of Each Series was as narrow as the
+  choice it showed, so a longer choice was cut with an ellipsis while the row had room. Every box
+  that sizes itself to its choices now takes the width of the longest one, and its text stops
+  before the arrow by the same gap the field keeps at its left edge. A box in a column that cannot
+  grow cuts its text before that gap.
+- **UI — A menu or calendar stays against its field when the page moves the field.** A list or a
+  calendar that was open while the page moved its field without a scroll or a resize, such as a
+  row above it growing, stayed where it was and covered the page. It now follows its field.
+- **UI — The column picker of the builders shrinks to the columns a search finds.** Searching in
+  the column picker of the Filter, Column, and Style Preset Builders kept the picker at its full
+  height, so a picker opened above a low row showed its results at the top and an empty area down
+  to the field. It now shrinks to its results and stays against its field, above or below it.
+- **UI — A Review of a selection on New Subtitles selects every subtitle it opened.** Review in the
+  bar opened Edit Subtitles with only the first subtitle selected, so Fix or Clean acted on one of
+  them. Every subtitle New Subtitles names is now selected, and none of their videos' other
+  subtitles, such as an embedded track or an older subtitle file, so a step acts on all of them at
+  once. A row's own Review selects that row's subtitle alone. Checked and Ignore in the strip still
+  move the preview on to the next subtitle that waits, and they no longer change what is selected.
+  The steps the bar highlights for an alert now answer the alerts of every selected subtitle.
+- **Processing — Repair Text Errors keeps a closing bracket that a stray opening bracket stood
+  before.** Fix turned `[tense orchestral music[]` into `[tense orchestral music`, taking the
+  stray bracket for a pair around nothing. The stray opening bracket now goes and the closing one
+  stays, giving `[tense orchestral music]`, and the same holds for a parenthesis. No text rule of
+  Fix leaves a bracket or a parenthesis open that the subtitle closed, so a doubled parenthesis that
+  closes two, as in `(sighs (quietly))`, and a smiley inside one, as in `(laughs :)`, stay, and a
+  closing note and the next song's opening note, as in `♪ First ♪ ♪ Second ♪`, stay two notes.
+- **UI — Movie Browser and TV Episode Browser show each file's resolution under Resolution.** The
+  two column templates labeled the Width column Resolution, so a 4K film cropped to 3840 by 1600
+  showed 3840 there. They now show the Video section's Resolution column, such as 4K or 1080p, and a
+  column preset saved from either one and never changed since takes the fix when Tabularr updates.
+- **UI — Five filter templates find what their names say.** Large Audio Tracks compares 200 MB, as
+  its description says, where it compared 200 MiB. Mono or Stereo Only on 4K and Low Bitrate 1080p
+  read the width or the resolution on the same video track as their other rules, so a cover image
+  stored as a video track no longer counts as 4K or 1080p video. DTS-HD Audio finds DTS-HD High
+  Resolution Audio as well as DTS-HD Master Audio, Lossless Audio finds every audio track MediaInfo
+  calls lossless, DTS-HD Master Audio, PCM, and ALAC among them, and Sidecar Subtitles finds SUP
+  files. A filter preset saved from one of them and never changed since takes the fix when
+  Tabularr updates.
+- **UI — Every column template shows its whole headers, in title case.** Nineteen column templates
+  wrote their headers in sentence case, with some words cut, such as "Season avg size", and
+  sixteen gave a column too narrow for its header, so the table cut it to an ellipsis. The headers
+  are now in title case and written out, such as Season Average Size, and each column is wide
+  enough for its header. A column preset saved from one of them and never changed since takes the
+  new headers and widths when Tabularr updates.
+- **Connections — The In Jellyfin and In Emby strip of Set Episode Order counts the series' own
+  episodes.** Where Jellyfin or Emby matched several folders to one show, the strip counted every
+  episode of that show on the server rather than the episodes the dialog read for the series.
+  It now counts the episodes the dialog read.
+- **UI — Set Episode Order keeps the focus on its Media Server list after a pick.** Choosing
+  another media server draws the dialog again for that server, and the focus now returns to the
+  Media Server list rather than to the dialog itself.
+- **UI — The Details tables of Title Matching keep their headings at the height of the text.**
+  Opening Details on a Title Matching card showed the TMDB and TVDB marks in the table's heading
+  row two pixels taller than the text, so that row stood taller than the others. The marks now
+  fit in the line.
+- **Connections — Every series holds every episode order TMDB and TVDB offer.**
+  Tabularr fetched a series' other orders, such as TVDB's DVD and Absolute, only when its files did
+  not fit the Aired order, so a series such as Cowboy Bebop (1998) had no row for TVDB Absolute on
+  its Episode Matching card while Plex showed it in that order. A scan now fetches every order of
+  each series it finds and of each series a media server shows in an order Tabularr does not hold,
+  asking only for what Tabularr does not hold, and fetches a series' orders again only on a day
+  TMDB or TVDB lists the series as changed. The Aired order of a series whose files fit it is not
+  stored a second time, because its episodes are stored already. A card offers Fetch Other Orders
+  until its series' orders are fetched, and its note says why an order failed in every view.
+- **UI — Compare Episodes offers Set in Tabularr on the other provider's order.**
+  For a series Tabularr numbers by TMDB, Compare Episodes on TVDB's Aired order said Tabularr
+  numbered the series by it already and turned Set in Tabularr off, and the same for TMDB's order
+  of a series Tabularr numbers by TVDB. It now says so only for the order Tabularr numbers the
+  series by.
+- **Connections — Every series Jellyfin or Emby matched to the same show keeps its server data.**
+  When the server matched two or more series folders to one show, it listed only one of them to
+  Tabularr, so the others had episodes from the server but no series, and their Episode Matching
+  card did not name the server under Used By. Set Episode Order in Jellyfin also listed the
+  episodes of every such folder for each of them. Tabularr now reads each of those series by
+  itself and keeps only its own episodes, so each folder shows the server's data, the card names
+  the server, and the dialog lists only the series' own files.
+- **Connections — Set Episode Order offers to fetch a series' other orders where it cannot list them.**
+  On Jellyfin and Emby, for a series whose other orders Tabularr had not fetched, the dialog could
+  not tell which files the server shows wrong, so its Shown as Wrong filter stayed empty. The
+  dialog now says so and offers Fetch Other Orders, the same fetch as on the series' card, which
+  runs only when you press it, and then draws the series again in place with its files marked.
+- **Connections — Set Episode Order on Jellyfin and Emby lists Aired for a series whose files all fit it.**
+  Such a series has no stored order of its provider, so the dialog said that Tabularr cannot tell
+  which episodes the server shows in Aired, and Set could not be reviewed, which was the common case
+  on these servers. The dialog now lists Aired from the provider's episodes Tabularr already holds,
+  with no request to the provider, marks the files the server shows wrong, and lets Set be reviewed.
+- **UI — Set Episode Order's Media Server menu is as wide as the longest server name.**
+  The menu ran across the whole dialog, though it holds only the name of a server. A field that
+  fits its value now keeps its own width wherever it stands.
+- **UI — An Episode Matching card says when a media server shows only specials as the wrong episode.**
+  Tabularr counts no special in an episode order, so no order fixes one, and a server whose only
+  wrong files were specials got no line on the card. The card now says how many specials the
+  server shows as the wrong episode and that Fix Match in Plex, or Identify in Jellyfin and Emby,
+  matches them again, and it offers no Set Episode Order for them.
+- **UI — A Hide or an Unhide on Metadata Matches reads the page once.**
+  After a Hide, a Hide All, or an Unhide, the view's heading fetched the same page the list had
+  just fetched to draw itself again, so every such action read the page twice. The list's redraw
+  now carries the heading and its count, and a change made in another tab still draws the heading
+  again.
+- **UI — Set Episode Order names Jellyfin or Emby in its waiting lines and its step two.**
+  The dialog for a Jellyfin or Emby server said "Reading the series from Plex…", "Checking Plex
+  for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
+  these sentences now names the media server the dialog is for.
+- **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
+  Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
+  order Plex listed as one that fits, so it skipped such a series and said to set that order in
+  Plex, which Tabularr can no longer do. A TVDB order now counts only before that day, so the task
+  writes the hints, and the .plexmatch panel of an Episode Matching card offers them.
+- **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
+  Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
+  ends within 10.0 s of the video", which is true of no track. It is skipped now as "The file has
+  no subtitle track" or "The file has no audio track".
+- **Library — A file whose title two episodes share takes the one beside its neighbors.** Jersey
+  Shore: Family Vacation's S09E05 "Back to School" names TheTVDB's and TMDB's S08E01 and S08E23,
+  and stayed without a match while the file before it took S08E22. It now takes S08E23, and a
+  title whose neighbors point to none of its episodes still waits for you in Compare Episodes.
+- **UI — A long file name in the Task Monitor ends before the Files button.** A name a rename
+  changed near its start, such as one whose special character was replaced, lost its beginning
+  and ran under the Files button at 1024 pixels. It now starts at its beginning and ends in an
+  ellipsis before the button, as every other long name does.
+- **Tasks — A run that waits in the queue shows every stage it has not finished as waiting.** A
+  run that went back to the queue to wait for a file in use kept the Stages list of its last look,
+  such as "Process files: running 1/30", while its header and footer said Queued. Each stage it
+  had not finished reads waiting now, and a finished stage stays done, for every task.
+- **Connections — A Sonarr or Radarr report of a file missing while it is on disk joins the rescan
+  that already waits for its title.** The rescan it queued started a run of its own, which ended at
+  once saying "Task run 12 already waits for the title". The report now adds the title to the
+  run that waits, as a library scan's request does.
+- **UI — Retry Deferred Files on a Task Dashboard row is drawn with the retry icon.** It was drawn
+  with the pause icon, and it now has the icon the Task Monitor's Retry Deferred button has.
+- **UI — A folder picker says when the share that holds every library path does not answer.** The
+  top of a folder picker said "No library paths are configured." or "No accessible root paths.",
+  which sent a person to Settings for a path that was already there. It now says that the drive
+  or share that holds the path did not answer, and names the path, as a folder inside it does.
+- **Docs — The manual and the guides say what Tabularr does in eleven places where they did not.**
+  Scan and Update says a media server is read again 1, 5, and 15 minutes after a scan, and then
+  through Get Recent Changes from Managers and Servers. Dry Runs names the *Blocked* tab. The notes
+  on a title's language or original title say that Rename Title Folders to Match Media Manager
+  names a folder as Sonarr or Radarr does, so the choice renames files, not folders. Filename
+  Tokens and Rename from MediaInfo name every token and option that waits for Detailed MediaInfo,
+  Move Files shows an example the dialog allows, Embed Subtitles counts the three files of its
+  example, Names and Episode Numbers in Each App says that Set Episode Order in Media Servers sets
+  the order in Jellyfin and Emby too, and Triggers says when a Bazarr call waits. The topic docs
+  for developers have the same kind of fixes, among them the cast rules of Jellyfin and Emby, the
+  data folder on a Mac, and the tag sync of every media server.
+- **UI — Saving or deleting a library keeps the Libraries page as it was.** The list of
+  libraries changes only the library that changed, so a library you opened stays open and the
+  focus stays where it was, which a finished Change Media Location keeps as well.
+- **UI — The focus stays near the place of a control a dialog took away.** When a dialog's action
+  removes the control that opened it, as Delete Group, Delete Library, and moving a path to
+  another library do, the focus moves to the next item of its list, else the previous one, else
+  the list itself, rather than to the top of the page.
+- **UI — The top search box shows Scan This Path for a library path.** Typing a path inside a
+  library now shows the suggestions, so Scan This Path appears and scans that folder.
+- **UI — The Events history no longer refreshes into the save status of the Events settings.**
+  The history draws again in its own place after an action, as do the other lists that sit inside
+  a settings form.
+- **Connections — Set Episode Order in Media Servers empties the .plexmatch hints Tabularr wrote for another order.**
+  Plex keeps the episode a hint gave a file after the series' order changes, so the hints of one
+  order showed files as the wrong episode in the next one. The task now empties the .plexmatch
+  file Tabularr wrote for the series and asks Plex to scan its folder, and the Plex panel of an
+  Episode Matching card says so before *Set in Plex…*. A .plexmatch file Tabularr did not write is
+  never touched.
+- **Connections — Closest Order of Each Series counts the orders of the provider each server reads the series from.**
+  A Jellyfin or Emby series that its server reads from TVDB was offered a TMDB order, or none,
+  because only TMDB's orders were counted. *Set Episode Order in Media Servers* now offers the
+  TVDB order that fits such a series best, keeps TMDB's for a series read from TMDB, and when no
+  order of that provider is counted yet, it says which provider and which media server. On
+  Jellyfin and Emby the New Order menu now shows Aired where it showed Library Default, which those
+  servers do not have, and the dialog for several series names its server on *Read Again* and in its
+  tooltips rather than Plex.
+- **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
+  The rows below move up into the place of the row that left, while each other title and card
+  keeps its open Details and the order it was opened on, and the focus moves to the same button
+  of the next row, or of the row before when none follows, so one row after another can be
+  hidden from the keyboard.
+- **Connections — A title is managed by Sonarr, Radarr, or Lidarr only while that manager holds it.**
+  Once Sonarr answers that it no longer lists a series, Tabularr forgets Sonarr's hold on it, so an
+  Episode Matching card offers Rename Files to Episode Order and the task renames the series,
+  whether or not its folder sits under one of Sonarr's root folders. A manager that did not answer
+  changes nothing.
+- **UI — The .plexmatch Files panel on an Episode Matching card offers hints for the files Plex shows
+  as the wrong episode.** Where every file has its episode number in the order Plex shows and Plex
+  still shows some of them wrong, the panel offers Write Files with hints for exactly those files,
+  and it says Not needed only while Plex shows every file right. Where Plex lists another order that
+  has every file at its number, the panel names that order first, with its Set in Plex.
+- **UI — The panels on an Episode Matching card give no advice from counts an order does not have.**
+  An order whose files are not counted yet says so in each panel, and Tabularr's panel offers Fetch
+  Other Orders, which counts them. A series with only specials on disk says that no order counts
+  them, and no panel says "all 0 files" or advises a Set, a rename, or a correction.
+- **UI — The Files on Disk panel waits for Tabularr before it offers a rename.** While Tabularr
+  fetches the episodes of the order you set, the panel says Not yet, and that Rename Files is
+  offered once Tabularr has them, rather than to set the order in Tabularr first.
+- **UI — Rename Files to Episode Order names the media servers it would leave showing fewer files
+  right.** Before its button, the Files on Disk panel names each server that shows the series in
+  another order and would show fewer files as the right episode after the rename.
+- **UI — Plex's panel on an Episode Matching card offers Refresh in Plex.** Where Plex has not
+  listed TMDB's orders for the series yet, the panel asks Plex to refresh the series itself, and
+  says what to do in Plex only where Tabularr cannot ask.
+- **Tasks — Ask Connections to Rescan says what holds a title back, and no longer counts its free
+  files as in use.** While Tdarr or a copy wrote into a series folder, each run counted every file
+  of the title as deferred and in use for no reason it named. The run now skips the title once,
+  with a sentence such as "The Voice (2011) waits for S26E07, which is still being copied into its
+  folder, and for 23 files Tdarr has staged to replace. Tabularr asks Sonarr to rescan it once they
+  are done.", which names each file that holds the title, why, and the program when Tabularr knows
+  it, and names a folder only when no file in it is in use. Only the files in use are deferred,
+  each with its own cause.
+- **Tasks — A title Ask Connections to Rescan waits for is one run on the Tasks page.** Each copied
+  file made a scan queue another run, and each run found the title still held and queued one more,
+  so the Tasks page filled with orange Nothing done rows. The run now waits as the same run: its
+  row goes back to Queued, says what the title waits for and when the run looks again, and shows
+  the run's result once the files settle. A scan that asks for the same title meanwhile joins that
+  run, the 12-hour limit still sends the rescan, and the row offers no Retry deferred files button,
+  because the run looks again by itself. A run of the task whose files were all in use, such as a
+  dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
+  sentence that says what holds the title.
+- **Library — A file's own episode title decides which episode it holds.** Where a file's name
+  names one of the provider's episodes, by the same name or one very like it, such as "The End"
+  for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
+  Emby put it on the episode at its number. Baywatch (1989) was under Episode: No Match because its
+  files follow the DVD order: the file named "Panic at Malibu Pier" is now the special it names,
+  and "In Deep" through "The End" are season 1's first 21 episodes, on TVDB and TMDB alike. The
+  episode's name, date, and plot in Tabularr then come from the provider rather than from a media
+  server that shows the episode at the file's number. A title that names another episode by chance,
+  such as "Pilot Program" beside an episode named "Pilot", still leaves the file on its own number,
+  and so does a title that is Sonarr's name for the episode at that number, such as Food Wars' "The
+  New Totsuki Elite Ten", which TMDB names otherwise. "AP vs. Disastro II" is the second of its name,
+  not "AP vs Disastro".
+- **Library — A file whose title names an episode elsewhere is matched to it.** A file whose title
+  names an episode in another season, a special, or a season numbered by year is matched to that
+  episode where its own number names none, as in Pokémon, Horizon, and Jersey Shore: Family
+  Vacation, and two files that hold the two halves of one episode are both matched to it, as
+  Survivor's season 33 finale is, even with no "(1)" and "(2)" in their names. A title such as
+  "Episode 5" names nothing.
+- **Library — Episode Matching follows the new matches after the update, with nothing to start.**
+  Each series is matched again by the daily Prune History and Logs task, or sooner by the next
+  library scan, so every series' orders count its files again and it moves to the group those
+  counts give. An order's sentence in Compare Episodes, and Tabularr's panel on a series' card,
+  say how many files are at another number and how many of those are specials. A media server
+  that shows a file as the episode at its number while the file's title names another is counted
+  as showing it wrong, and so is one that shows a second copy of an episode, which waits for
+  review, as another episode, as Jellyfin shows 42 of Pokémon's Season 21 copies.
+- **Connections — Look for New Orders names the media server it asked to refresh, and the series
+  each problem is about.** A run on a Jellyfin or Emby connection said it asked Plex to refresh the
+  series and pointed to Read Again from Plex, and a problem such as "Jellyfin matched this series to
+  nothing" named no series. The closing sentence now names the connection's server, each problem
+  starts with its series' name, and the task's option is called Media Server Connection.
+- **Library — A library scan no longer waits for a share already marked as not answering.** When
+  Tabularr has already found that a library's share does not answer, a scan of a folder there goes
+  on without it at once, says so in the scan's progress, and treats nothing indexed there as
+  deleted. Once the share answers again, Tabularr scans each folder it passed over while the share
+  was silent.
+- **Library — Norwegian Bokmål is spelled with its å everywhere.** A title's original language, or a
+  language Sonarr or Radarr lists for a file, stored as "Norwegian Bokmal" is rewritten to
+  "Norwegian Bokmål" when you update, so a filter offers the language once and New Subtitles names it the way
+  the rest of Tabularr does. The Original Language Audio style template lists it once.
+- **UI — Save Tags for a title removed while its dialog was open says the title is gone.** Saving
+  the tags of a title that a purge removed from the library while the Tags dialog was open now
+  says "This title is no longer in the library." and keeps the dialog open, where it said the tags
+  were saved, closed the dialog, and saved nothing.
+- **UI — A primary button's keyboard focus is as easy to see as any other button's.** A primary,
+  warning, or danger button reached with the keyboard now shows an outline that stands clear of
+  its fill, in light and dark, where the ring blended into the button's own color.
+- **UI — A folder picker that cannot list a folder keeps its crumbs above the error.** The path
+  you were in stays at the top of the picker with the reason below it, so you can step back to a
+  folder above, where the error replaced the whole picker. A folder on a share that stops
+  answering while the picker lists it now says that the drive or share did not answer, where it
+  said the folder had no subfolders.
+- **UI — Creating or revoking an API token no longer reloads the Security page.** The list of
+  tokens is drawn again in place, the new token's card scrolls into view, and after a revoke the
+  focus moves to the next token's Revoke button.
+- **UI — A finished Change Media Location no longer reloads the Libraries page.** The list of
+  libraries is drawn again with the new paths, and the rest of the page stays where it was.
+- **UI — Deleting a title tag group no longer leaves the Title Tags page.** The dialog closes, the
+  group leaves the list, and the pane shows the ungrouped tags, where the group's tags went.
+- **UI — Scan This Path no longer takes you to the media table.** The scan starts and a notice
+  beside the search box says which folder Tabularr is scanning, with an Open in Media Table button
+  for when you want to see it there.
+- **UI — Allowing or dismissing a refused host name no longer redraws the Security page.** The
+  host name leaves the notice, Allowed Host Names shows the added name while keeping any edit you
+  made to it, and the focus moves to the next host name's button.
+- **UI — A media server's panel on an Episode Matching card is no longer Done while the server shows
+  files as the wrong episode.** Where the server shows the series in the card's order but shows
+  some of its files wrong, the panel points to another order the server lists that has every file
+  at its episode number, with that order's Set in Plex, Set in Jellyfin, or Set in Emby, and where
+  the server lists no such order, it says Check in Plex, Check in Jellyfin, or Check in Emby and
+  what to do there.
+- **UI — An Episode Matching card of a series Plex holds keeps its In Plex column when the card
+  lists only TheTVDB's orders.**
+- **UI — The tip that says to click an order's name stands once before the first card of the
+  page.**
+- **Connections — Get Recent Changes reads each Plex section once when it finishes a read in
+  parts.** A part no longer asks again the sections before the one the last part stopped in.
 
 ### Security
 

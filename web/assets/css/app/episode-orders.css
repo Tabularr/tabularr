@@ -78,18 +78,21 @@
     margin-bottom: var(--space-6);
 }
 
-/* The order picker of Compare Episodes is as wide as its longest sentence up to 540px, so a
-   sentence that ends with how many files are to review stays whole beside the filters. */
-.eo-order {
-    flex: none;
-    width: auto;
-    max-width: 540px;
+/* The order's combo box of Compare Episodes is wide enough for a sentence that ends with how many
+   files are to review and the marks of the apps that use the order, rather than the 170px a
+   toolbar's filter box gets, and gives way beside the filters on a narrow dialog. */
+.list-toolbar.eo-toolbar > .eo-order-pick {
+    flex: 0 1 40rem;
+    min-width: 16rem;
+    max-width: none;
 }
 
+/* A file's list is 420px wide, the most the browser's own list grew to, so its Automatic choice
+   shows the episode's whole name, and it narrows with a narrow column. */
 .eo-choice {
-    width: auto;
+    width: 420px;
     min-width: 320px;
-    max-width: 420px;
+    max-width: 100%;
 }
 
 /* A file's lists, one for each episode it holds, above Add an Episode. */

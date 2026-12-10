@@ -44,7 +44,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         $names = self::client($fixture)->getTagRoleNames(self::context($type), $role);
 
         self::assertSame([3 => 'No x265', 4 => ''], $names);
-        self::assertSame([['get', "https://fixture.invalid/api/$version/$endpoint", ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], $fixture->requests);
+        self::assertSame([['get', "https://fixture.invalid/api/$version/$endpoint", ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]]], $fixture->requests);
         self::assertSame([], $fixture->diagnostics());
     }
 
@@ -76,7 +76,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         self::assertSame([], self::client($fixture)->getTagRoleNames(self::context('radarr'), RemoteTagRole::ReleaseProfile));
         self::assertCount(1, $fixture->requests);
         self::assertCount(1, $fixture->diagnostics());
-        self::assertStringStartsWith('Could not read the release profile names of Fixture: ', $fixture->diagnostics()[0]);
+        self::assertMatchesRegularExpression('/^Fixture (did not answer at|at) fixture\.invalid.* GET https:\/\/fixture\.invalid\/api\/v3\/releaseprofile: ./', $fixture->diagnostics()[0]);
         self::assertSame('warning', $fixture->logger->entries[0]['level']->value);
     }
 
@@ -98,7 +98,7 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[true, null, '', null, 'info', [['id' => 2, 'label' => 'anime', 'seriesIds' => [7, 8]], ['id' => 3, 'movieIds' => []]]],
-                [['get', 'https://fixture.invalid/api/v3/tag/detail', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], []],
+                [['get', 'https://fixture.invalid/api/v3/tag/detail', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -110,7 +110,7 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[true, null, '1 auto tagging rule(s) read.', 'ServarrTagClient', 'debug', [['id' => 1, 'name' => 'NOT X265', 'removeTagsAutomatically' => true, 'tags' => [3]]]],
-                [['get', 'https://fixture.invalid/api/v1/autotagging', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]], []],
+                [['get', 'https://fixture.invalid/api/v1/autotagging', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -132,22 +132,22 @@ final class ServarrTagClientResponsesTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function autoTaggingFailures(): iterable
     {
-        yield 'timeout' => [Fixture::response('', 0, 'Operation timed out'), 'Operation timed out'];
-        yield '500' => [Fixture::response('{"message":"Internal error"}', 500), 'HTTP 500'];
-        yield 'HTML' => [Fixture::response('<html>Bad gateway</html>'), JsonErrorText::of('<html>Bad gateway</html>')];
-        yield 'scalar' => [Fixture::response('7'), 'the response was not a JSON array'];
+        $at = ' GET https://fixture.invalid/api/v3/autotagging: ';
+        yield 'timeout' => [Fixture::response('', 0, 'Operation timed out'), 'Fixture did not answer at fixture.invalid; the request ran out of time.' . $at . 'Operation timed out'];
+        yield '500' => [Fixture::response('{"message":"Internal error"}', 500), 'Fixture at fixture.invalid answered with an error of its own.' . $at . 'HTTP 500'];
+        yield 'HTML' => [Fixture::response('<html>Bad gateway</html>'), 'Fixture at fixture.invalid sent an answer Tabularr could not read.' . $at . JsonErrorText::of('<html>Bad gateway</html>')];
+        yield 'scalar' => [Fixture::response('7'), 'Fixture at fixture.invalid sent an answer Tabularr could not read.' . $at . 'the answer was not a JSON array'];
     }
 
     /** @param HttpResponse $response */
     #[DataProvider('autoTaggingFailures')]
-    public function testAFailedRulesReadIsAWarningAndAFailure(array $response, string $reason): void
+    public function testAFailedRulesReadIsAWarningAndAFailure(array $response, string $line): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
         $result = self::client($fixture)->getAutoTaggingRules(self::context());
-        $message = 'Could not read the auto tagging rules of Fixture: ' . $reason;
 
         self::assertSame(
-            [[false, 'command_failure', $message, 'ServarrTagClient', 'error', null], [$message], 'warning'],
+            [[false, 'command_failure', 'Could not read the auto tagging rules of Fixture.', 'ServarrTagClient', 'debug', null], [$line], 'warning'],
             [Fixture::result($result), $fixture->diagnostics(), ($fixture->logger->entries[0]['level'] ?? null)?->value],
         );
     }
@@ -172,7 +172,7 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[true, null, "$verb tag 9 on 2 item(s).", 'ServarrTagClient', 'debug', [11 => [9, 3], 12 => [4]]],
-                [['put', "https://fixture.invalid/api/$version/$endpoint/editor", ['X-Api-Key: ' . Fixture::SECRET], [$endpoint . 'Ids' => [11, 12], 'tags' => [9], 'applyTags' => $operation]]], []],
+                [['put', "https://fixture.invalid/api/$version/$endpoint/editor", ['X-Api-Key: ' . Fixture::SECRET], [$endpoint . 'Ids' => [11, 12], 'tags' => [9], 'applyTags' => $operation], ['log_failure' => false]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -205,9 +205,9 @@ final class ServarrTagClientResponsesTest extends TestCase
 
         self::assertSame(
             [[['id' => 1, 'label' => 'old']], [true, null, 'Remote tag created.', 'ServarrTagClient', 'debug', 9], [['id' => 9, 'label' => 'new']],
-                [['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
-                    ['post', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['label' => 'New'], []],
-                    ['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]]]],
+                [['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
+                    ['post', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['label' => 'New'], ['log_failure' => false]],
+                    ['get', 'https://fixture.invalid/api/v3/tag', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]]]],
             [$before, Fixture::result($created), $after, $fixture->requests],
         );
     }
@@ -243,37 +243,47 @@ final class ServarrTagClientResponsesTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{string, HttpResponse, string, string, list<string>}> */
+    /** @return iterable<string, array{string, HttpResponse, string, string, string, list<string>}> */
     public static function failures(): iterable
     {
+        $why = [
+            'timeout' => 'Fixture did not answer at fixture.invalid; the request ran out of time.',
+            'refused connection' => 'Fixture did not answer at fixture.invalid; nothing is accepting connections there.',
+            '401' => 'Fixture at fixture.invalid refused the API key.',
+            '403' => 'Fixture at fixture.invalid refused the API key.',
+            '404' => 'Fixture at fixture.invalid answered with an error of its own.',
+            '500' => 'Fixture at fixture.invalid answered with an error of its own.',
+            'HTML' => 'Fixture at fixture.invalid sent an answer Tabularr could not read.',
+            'scalar' => 'Fixture at fixture.invalid sent an answer Tabularr could not read.',
+        ];
         foreach (['detail', 'create', 'apply'] as $operation) {
             foreach (Fixture::failures() as $name => [$response]) {
-                $logs = [];
                 $subtype = 'command_failure';
                 if ($operation === 'detail') {
-                    $message = 'Could not read the tag catalog from Fixture.';
-                    $logs = match ($name) {
-                        'HTML' => [JsonErrorText::of($response['body'])],
-                        'scalar' => ['Error fetching tag detail: response was not a JSON array.'],
-                        default => ['Error fetching tag detail: ' . ($response['error'] ?? ('HTTP ' . $response['status']))],
+                    // The request's one line is logged, so the Result for it is a debug line.
+                    $detail = match ($name) {
+                        'HTML' => JsonErrorText::of($response['body']),
+                        'scalar' => 'the answer was not a JSON array',
+                        default => $response['error'] ?? ('HTTP ' . $response['status']),
                     };
-                } else {
-                    $method = $operation === 'create' ? 'POST' : 'PUT';
-                    $url = 'https://fixture.invalid/api/v3/' . ($operation === 'create' ? 'tag' : 'series/editor');
-                    if ($name === 'HTML') {
-                        $message = "$method $url returned invalid JSON.";
-                        $subtype = 'invalid_json_failure';
-                        $logs = ["$method $url: " . JsonErrorText::of($response['body'])];
-                    } elseif ($name === 'scalar') {
-                        $message = "$method $url was not a JSON array or object.";
-                    } else {
-                        $reason = match ((string) $name) {
-                            '401' => 'Unauthorized', '403' => 'Forbidden', '404' => 'Not found', '500' => 'Internal error', default => '',
-                        };
-                        $message = "$method $url failed: HTTP " . $response['status'] . ' ' . $reason;
-                    }
+                    yield "$operation $name" => [$operation, $response, $subtype, 'Could not read the tag catalog from Fixture.', 'debug', [$why[$name] . ' GET https://fixture.invalid/api/v3/tag/detail: ' . $detail]];
+                    continue;
                 }
-                yield "$operation $name" => [$operation, $response, $subtype, $message, $logs];
+                // A write's Result is the one line, which its caller logs.
+                $method = $operation === 'create' ? 'POST' : 'PUT';
+                $url = 'https://fixture.invalid/api/v3/' . ($operation === 'create' ? 'tag' : 'series/editor');
+                $reason = match ((string) $name) {
+                    '401' => 'Unauthorized', '403' => 'Forbidden', '404' => 'Not found', '500' => 'Internal error', default => '',
+                };
+                $detail = match ($name) {
+                    'HTML' => JsonErrorText::of($response['body']),
+                    'scalar' => 'the answer was not a JSON array or object',
+                    default => $response['status'] > 0 ? 'HTTP ' . $response['status'] . ' ' . $reason : (string) $response['error'],
+                };
+                if ($name === 'HTML') {
+                    $subtype = 'invalid_json_failure';
+                }
+                yield "$operation $name" => [$operation, $response, $subtype, $why[$name] . " $method $url: " . $detail, 'error', []];
             }
         }
     }
@@ -283,7 +293,7 @@ final class ServarrTagClientResponsesTest extends TestCase
      * @param list<string> $logs
      */
     #[DataProvider('failures')]
-    public function testFailuresPinResultMessagesAndLoggedDiagnostics(string $operation, array $response, string $subtype, string $message, array $logs): void
+    public function testFailuresPinResultMessagesAndLoggedDiagnostics(string $operation, array $response, string $subtype, string $message, string $level, array $logs): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
         $client = self::client($fixture);
@@ -294,7 +304,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         };
 
         self::assertSame(
-            [[false, $subtype, $message, 'ServarrTagClient', 'error', null], $logs],
+            [[false, $subtype, $message, 'ServarrTagClient', $level, null], $logs],
             [Fixture::result($result), $fixture->diagnostics()],
         );
     }
@@ -310,7 +320,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         $redacted = $client->createTag(self::context('sonarr', 'https://user:' . Fixture::SECRET . '@fixture.invalid'), 'New');
 
         self::assertSame(
-            [false, $before, 3, 'POST https://user:[redacted]@fixture.invalid/api/v3/tag failed: HTTP 500 '],
+            [false, $before, 3, 'Fixture at fixture.invalid answered with an error of its own. POST https://user:[redacted]@fixture.invalid/api/v3/tag: HTTP 500'],
             [$result->isSuccess(), $after, count($fixture->requests), $redacted->getMessage()],
         );
     }

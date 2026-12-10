@@ -25,7 +25,7 @@ final class PlexArtworkSourceTest extends TestCase
             return ['ok' => true, 'status' => 200, 'body' => TinyImages::jpeg(), 'error' => null, 'errno' => 0, 'content_type' => 'image/jpeg'];
         });
 
-        return new PlexArtworkSource(new PlexArtworkClient($http));
+        return new PlexArtworkSource(new PlexArtworkClient($http, new \Tests\Support\Logging\SpyLogger()));
     }
 
     public function testEachKindMapsToItsPlexRoute(): void

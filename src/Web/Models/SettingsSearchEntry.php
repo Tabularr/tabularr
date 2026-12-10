@@ -62,7 +62,7 @@ final readonly class SettingsSearchEntry
      */
     public function isStored(): bool
     {
-        return isset(SettingsRegistry::SETTING_DEFAULTS[$this->key]);
+        return isset(SettingsRegistry::definitions()[$this->key]);
     }
 
     /** The page's URL, which every settings page spells as its slug under `/settings`. */

@@ -48,7 +48,7 @@ folder below its library, so an album stays under its artist.
 The task's folder is a `TrashFolder`, which every method that builds a trash path takes as a
 required argument, and the provider refuses a folder whose name is empty or more than a plain
 name, so no path is ever built at the top of the root. A batch run passes
-`TrashPathProvider::runFolder()`, which is the running task's class name, and everything else
+`TrashFolder::ofTheRun()`, which the provider reads as the running task's class name, and everything else
 names the task it acts for, because outside a batch run the run's name is empty.
 
 | Who moves the file | A trashed file lands at |
@@ -165,7 +165,7 @@ same entries go into the run's `media_file_events` row as `details.trash_files`.
 | `rejected` | `StagedOutputDecisions` | A staged output the user rejected, with `original_path` set to the path it would have installed at |
 
 `TrashCopyRole` names the roles. `TrashCopyRoleVocabulary` gives the label, the icon, and the
-explanation the task monitor and Settings, Trash show, and the raw key for a role it lacks.
+explanation the task monitor and Settings, Trash show, and a role it lacks shows as Backup copy.
 
 ### The volume a copy went to
 
@@ -497,7 +497,8 @@ name:
 $taskRunFile->addTrashFile('original_subtitle', $this->trashPathProvider->toTrashRelative($trashFile), $track->getId());
 ```
 
-A new role also gets a label and an icon in `task-monitor-row.php`. A task that deletes a
+A new role also gets a `TrashCopyRole` constant and a label, an icon, and an explanation in
+`TrashCopyRoleVocabulary`. A task that deletes a
 library file goes through `TrashFileMover`, which `MoveToTrash` and `DeleteTitle` share, so the
 refusals for a library root, an unknown media type, and a missing trash are the same on both
 paths. A folder above a title, such as a library root or an artist's folder, is refused,

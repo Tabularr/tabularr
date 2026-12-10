@@ -8,12 +8,13 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathGuard;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Access\LibraryPathGuard;
-use App\Web\Config\Icon;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Presenters\EmptyState;
 use App\Web\Services\ServerFilesystemRoots;
 use App\Web\Templating\ViewRenderer;
 
@@ -46,6 +47,13 @@ use App\Web\Templating\ViewRenderer;
  */
 final class FolderPickerController
 {
+    /**
+     * What the picker says for a folder whose storage gave no answer, such as a share that went
+     * silent. Tabularr does not ask it again until the storage answers, so its folders cannot be
+     * listed now, but the folder is still one the picker may open.
+     */
+    public const string STORAGE_SILENT = 'The drive or share that holds this folder did not answer, so its folders cannot be listed. Check that it is connected, then open the folder again.';
+
     private const string SCOPE_LIBRARIES = 'libraries';
     private const string SCOPE_SERVER = 'server';
     private const string SCOPE_OUTSIDE_LIBRARIES = 'outside-libraries';
@@ -129,10 +137,12 @@ final class FolderPickerController
         ];
 
         if ($roots === []) {
-            $this->logger->warning('shellPartial: no accessible roots', LogCategory::forClass(self::class));
-            $viewData['errorMessage'] = $scope === self::SCOPE_LIBRARIES
+            $silent = $this->silentRootsMessage($scope);
+            $this->logger->log($silent === null ? LogLevel::Warning : LogLevel::Notice, 'shellPartial: no accessible roots' . ($silent === null ? '' : ', because their storage did not answer'), LogCategory::forClass(self::class));
+            $viewData['errorMessage'] = $silent ?? ($scope === self::SCOPE_LIBRARIES
                 ? 'No library paths are configured.'
-                : 'No server folders are accessible.';
+                : 'No server folders are accessible.');
+            $viewData['crumbs'] = $this->errorCrumbs('', [], $scope, $libraryLevel);
             return Response::html($this->viewRenderer->render('partials/folder-picker.php', $viewData));
         }
 
@@ -177,9 +187,18 @@ final class FolderPickerController
         $this->logger->debug('childrenPartial: path=' . LogText::path($path), LogCategory::forClass(self::class));
 
         $roots = $this->roots($scope);
+        // Asking for the roots marks a root whose storage gives no answer and leaves it out, so a
+        // library folder on it would read as outside the allowed paths. It is still a folder the
+        // picker may open, so the picker says its storage did not answer. The configured library
+        // paths decide that without asking the disk.
+        if ($path !== '' && $scope !== self::SCOPE_OUTSIDE_LIBRARIES && $this->guard->isInsideLibrary($path) && $this->rootGuard->isMarked($path)) {
+            $this->logger->notice('childrenPartial: storage did not answer: ' . LogText::path($path), LogCategory::forClass(self::class));
+            return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
+        }
         if ($roots === []) {
-            $this->logger->warning('childrenPartial: no accessible roots', LogCategory::forClass(self::class));
-            return Response::html(EmptyState::line('No accessible root paths.', Icon::ErrorAlert, error: true));
+            $silent = $this->silentRootsMessage($scope);
+            $this->logger->log($silent === null ? LogLevel::Warning : LogLevel::Notice, 'childrenPartial: no accessible roots' . ($silent === null ? '' : ', because their storage did not answer'), LogCategory::forClass(self::class));
+            return $this->errorLevel($silent ?? 'No accessible root paths.', '', [], $scope, $libraryLevel, $level);
         }
 
         if ($path === '') {
@@ -195,13 +214,107 @@ final class FolderPickerController
         $realPath = $this->spelledWithin($path, $roots, $scope) ? ($this->nearestThere($path, $roots, $scope) ?? false) : false;
         if ($realPath === false || !$this->guard->isWithin($realPath, $roots) || !$this->allowedDestination($realPath, $scope)) {
             $this->logger->notice('childrenPartial: path outside roots: ' . LogText::path($path), LogCategory::forClass(self::class));
-            return Response::html(EmptyState::line('That folder is outside the allowed paths.', Icon::ErrorAlert, error: true));
+            return $this->errorLevel('That folder is outside the allowed paths.', $path, $roots, $scope, $libraryLevel, $level);
         }
 
-        return Response::html($this->viewRenderer->render(
-            'partials/folder-picker-rows.php',
-            $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId),
-        ));
+        $listed = $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId);
+        // A share can answer the folder's own check from its cache and give no answer to the
+        // listing, which marks it, so a level that lists nothing on a share marked now says the
+        // storage did not answer rather than that the folder has no subfolders.
+        if ($listed['children'] === [] && $this->rootGuard->isMarked($realPath)) {
+            $this->logger->notice('childrenPartial: storage stopped answering while listing: ' . LogText::path($realPath), LogCategory::forClass(self::class));
+            return $this->errorLevel(self::STORAGE_SILENT, $path, $this->guard->configuredLibraryRoots(), $scope, $libraryLevel, $level);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', $listed));
+    }
+
+    /**
+     * What a picker with no root to list says when every configured library path is on storage
+     * that gave no answer, naming each path, as {@see STORAGE_SILENT} says for a folder inside
+     * one, or null when that is not why. Saying that no path is configured would send a person
+     * to Settings for a path that is already there. The paths are read as configured, so the
+     * silent storage is not asked again, and a picker outside the libraries lists none of them.
+     */
+    private function silentRootsMessage(string $scope): ?string
+    {
+        $configured = $scope === self::SCOPE_OUTSIDE_LIBRARIES ? [] : $this->guard->configuredLibraryRoots();
+        if ($configured === []) {
+            return null;
+        }
+        foreach ($configured as $root) {
+            if (!$this->rootGuard->isMarked($root)) {
+                return null;
+            }
+        }
+        $paths = array_map(self::nativeSpelling(...), $configured);
+        $named = count($paths) < 3
+            ? implode(' and ', $paths)
+            : implode(', ', array_slice($paths, 0, -1)) . ', and ' . $paths[count($paths) - 1];
+
+        return count($paths) === 1
+            ? sprintf('The drive or share that holds %s did not answer, so its folders cannot be listed. Check that it is connected, then try again.', $named)
+            : sprintf('The drives or shares that hold %s did not answer, so their folders cannot be listed. Check that they are connected, then try again.', $named);
+    }
+
+    /**
+     * A level the picker cannot list: the crumbs of the way to it above the error, and no row,
+     * so the person goes back up from the error without closing the picker. Nothing on it can
+     * be chosen as the current folder.
+     *
+     * @param list<string> $crumbRoots the roots the crumbs are read against, as spelled, so a
+     *        share that gives no answer is never asked
+     */
+    private function errorLevel(string $message, string $path, array $crumbRoots, string $scope, bool $libraryLevel, string $level): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/folder-picker-rows.php', [
+            'children'     => [],
+            'crumbs'       => $this->errorCrumbs($path, $crumbRoots, $scope, $libraryLevel, $level),
+            'parentPath'   => '',
+            'level'        => '',
+            'libraryId'    => 0,
+            'errorMessage' => $message,
+            'libraryLevel' => $libraryLevel,
+        ]));
+    }
+
+    /**
+     * The crumbs above an error: the way from the roots to the folder through the root that
+     * holds it, or the roots and the folder's own name when no root holds it, and the roots
+     * alone for the roots list, or the Libraries crumb alone for the libraries list. Each is read
+     * from the spelling, without the disk.
+     *
+     * @param list<string> $crumbRoots
+     * @return list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>
+     */
+    private function errorCrumbs(string $path, array $crumbRoots, string $scope, bool $libraryLevel, string $level = ''): array
+    {
+        if ($libraryLevel && $path === '' && $level === self::LEVEL_LIBRARIES) {
+            return [self::librariesCrumb(true)];
+        }
+        $normalized = $path === '' ? '' : self::nativeSpelling($path);
+        $crumbRoots = array_map(self::nativeSpelling(...), $crumbRoots);
+        if ($normalized !== '' && self::containingRoot($normalized, $crumbRoots) !== null) {
+            return $this->buildCrumbs($normalized, $crumbRoots, $scope, true, $libraryLevel, null);
+        }
+
+        $crumbs = [['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => $normalized === '', 'level' => '', 'library' => 0]];
+        if ($normalized !== '') {
+            $crumbs[] = ['label' => $this->rootLabel($normalized), 'path' => $normalized, 'isCurrent' => true, 'level' => '', 'library' => 0];
+        }
+
+        return $crumbs;
+    }
+
+    /**
+     * A path as spelled, with `..` collapsed and the separators of this machine, which the
+     * crumbs split on. A Linux name may hold a backslash, so only Windows turns slashes round.
+     */
+    private static function nativeSpelling(string $path): string
+    {
+        $collapsed = PathNormalizer::collapseTraversal($path);
+
+        return HostPlatform::current()->isWindows() ? str_replace('/', '\\', $collapsed) : $collapsed;
     }
 
     /**
@@ -221,7 +334,7 @@ final class FolderPickerController
      * when `$path` is empty, and `$libraryId` is the library a folder level was opened from.
      *
      * @param list<string> $roots
-     * @return array{children: list<array{name: string, path: string, libraryName?: string}>|list<array{name: string, path: string, libraryId: int, paths: list<string>}>, crumbs: list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>, parentPath: string, level: string, libraryId: int}
+     * @return array{children: list<array{name: string, path: string, libraryNames?: list<string>}>|list<array{name: string, path: string, libraryId: int, paths: list<string>}>, crumbs: list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>, parentPath: string, level: string, libraryId: int, multi: bool, libraryLevel: bool}
      */
     private function buildLevel(string $path, array $roots, string $scope, bool $multi, bool $libraryLevel = false, string $level = '', int $libraryId = 0): array
     {
@@ -232,7 +345,7 @@ final class FolderPickerController
                 'parentPath' => '',
                 'level'      => self::LEVEL_LIBRARIES,
                 'libraryId'  => 0,
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         $library = $libraryLevel && $libraryId > 0 ? $this->library($libraryId, $roots) : null;
@@ -243,20 +356,17 @@ final class FolderPickerController
                 'parentPath' => '',
                 'level'      => self::LEVEL_LIBRARY,
                 'libraryId'  => $library['id'],
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         if ($path === '' && ($multi || count($roots) > 1)) {
-            $crumbs = $libraryLevel ? [self::librariesCrumb(false)] : [];
-            $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0];
-
             return [
                 'children'   => $this->destinationRows($this->rootRows($roots, $scope), $scope),
-                'crumbs'     => $crumbs,
+                'crumbs'     => [['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0]],
                 'parentPath' => '',
                 'level'      => '',
                 'libraryId'  => 0,
-            ];
+            ] + self::levelShape($multi, $libraryLevel);
         }
 
         $target = $path === '' ? $roots[0] : $path;
@@ -272,7 +382,19 @@ final class FolderPickerController
             'parentPath' => $target,
             'level'      => '',
             'libraryId'  => $library['id'] ?? 0,
-        ];
+        ] + self::levelShape($multi, $libraryLevel);
+    }
+
+    /**
+     * What the rows partial draws besides the rows: whether the list's header row has the check
+     * box that checks every row shown, which a picker of several folders has, and whether the bar
+     * above the list has the switch between Libraries and Library Paths.
+     *
+     * @return array{multi: bool, libraryLevel: bool}
+     */
+    private static function levelShape(bool $multi, bool $libraryLevel): array
+    {
+        return ['multi' => $multi, 'libraryLevel' => $libraryLevel];
     }
 
     /** The crumb of the roots list: Library Paths for the libraries scope, Computer for the rest. */
@@ -362,11 +484,11 @@ final class FolderPickerController
     }
 
     /**
-     * The roots as rows. On Library Paths a path whose folder name another path shares also
-     * names its library, so two folders called Movies can be told apart.
+     * The roots as rows. On Library Paths each row names the libraries its path belongs to, which
+     * the list shows in its Library column, so every path reads as part of its library.
      *
      * @param list<string> $roots
-     * @return list<array{name: string, path: string, libraryName?: string}>
+     * @return list<array{name: string, path: string, libraryNames?: list<string>}>
      */
     private function rootRows(array $roots, string $scope): array
     {
@@ -375,21 +497,17 @@ final class FolderPickerController
             return $rows;
         }
 
-        $counts = array_count_values(array_map(static fn(array $row): string => mb_strtolower($row['name']), $rows));
-        if ($counts === [] || max($counts) < 2) {
-            return $rows;
-        }
-
+        /** @var array<string, list<string>> $owners */
         $owners = [];
         foreach ($this->guard->librariesWithRoots() as $library) {
             foreach ($library['roots'] as $root) {
-                $owners[$root] = $library['name'];
+                if (!in_array($library['name'], $owners[$root] ?? [], true)) {
+                    $owners[$root][] = $library['name'];
+                }
             }
         }
         foreach ($rows as $index => $row) {
-            if ($counts[mb_strtolower($row['name'])] > 1 && isset($owners[$row['path']])) {
-                $rows[$index]['libraryName'] = $owners[$row['path']];
-            }
+            $rows[$index]['libraryNames'] = $owners[$row['path']] ?? [];
         }
 
         return $rows;
@@ -454,11 +572,11 @@ final class FolderPickerController
             return [];
         }
 
+        // A folder opened from a library goes back through Libraries and that library. Any other
+        // goes back through Library Paths, and the switch beside the crumbs leads to Libraries.
         $crumbs = [];
-        if ($libraryLevel) {
-            $crumbs[] = self::librariesCrumb(false);
-        }
         if ($library !== null) {
+            $crumbs[] = self::librariesCrumb(false);
             $crumbs[] = self::libraryCrumb($library, false);
         } elseif ($multi || count($roots) > 1) {
             $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => false, 'level' => '', 'library' => 0];

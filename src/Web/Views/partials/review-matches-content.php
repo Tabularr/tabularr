@@ -184,7 +184,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
          hx-get="<?= ViewEscape::escape($query->refreshUrl()) ?>"
          hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
          hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"
-         hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">
+         hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph>
         <div>
             <h2 class="pm-view-name"><?= $toDecide ? Icon::MatchesToDecide->html('pm-view-icon') . ' ' : ($matchedView !== null ? Icon::MatchesMatched->html('pm-view-icon') . ' ' : '') ?><?= ViewEscape::escape($viewLabel) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($viewCount)) ?></span></h2>
             <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($viewText) ?>
@@ -292,7 +292,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     require __DIR__ . '/review-matches-yours.php';
     ?>
 <?php elseif ($searchText !== '' && $review['pairs'] === [] && $review['rows'] === []): ?>
-    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each title\'s name, year, and folder name, and finds a title by its TMDB, TVDB, or IMDb ID. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
+    <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name, and finds a title by its TMDB, TVDB, or IMDb ID. Clear the search field to list every title in this view.', icon: Icon::Search) ?>
 <?php elseif ($moved && $review['pairs'] === []): ?>
     <?= EmptyState::html('No title is waiting at a new folder.', 'A scan lists a title here when all its files are gone and a title with the same folder name and ID holds files at another folder.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($moved): ?>
@@ -384,7 +384,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             };
             $rematchId = 'pm-rematch-panel-' . (int) $row->titleId . '-' . $row->service;
             ?>
-            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>">
+            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>" data-morph-key="title-<?= (int) $row->titleId ?>">
                 <p class="pm-row-bar"><?= $barIcon ?><?= ViewEscape::escape($row->needsMatch() ? 'Needs a match' : $row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">

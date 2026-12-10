@@ -34,7 +34,7 @@ $place = $row?->matchesPlace($wrong !== '');
 $next = $row?->nextEpisodeWarning($dates) ?? '';
 ?>
 <?php // While an app is being moved to an order the tab draws itself again when a task ends, so its spinner turns into the app's icon, or the failure's mark, without polling.?>
-<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>"<?= $row?->waits() ? ' hx-get="/partials/title/' . (int) $titleId . '/episode-orders" hx-trigger="task-run-ended from:body" hx-swap="outerHTML"' : '' ?>>
+<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>"<?= $row?->waits() ? ' hx-get="/partials/title/' . (int) $titleId . '/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML" data-live-morph' : '' ?>>
     <?php if ($wrong !== ''): ?>
         <?= InlineStatus::html($wrong, StatusTone::Warning) ?>
     <?php endif; ?>

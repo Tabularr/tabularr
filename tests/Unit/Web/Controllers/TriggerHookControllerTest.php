@@ -88,9 +88,14 @@ final class TriggerHookControllerTest extends TestCase
     private \App\MediaManager\OwedReadReopener&\PHPUnit\Framework\MockObject\MockObject $reopener;
     /** The `tasks.default_check_file_use` setting the rescan launcher reads. */
     private bool $checkFileUse = false;
+    /** The rescan holds the rescan launcher reads, built on first use. */
+    private ?\Tests\Support\Tasks\RescanHoldsFactory $rescanHolds = null;
     private AddressCheckCode $checkCode;
     /** @var list<string> the subtitle paths the hook reported to New Subtitles */
     private array $reported = [];
+
+    /** @var list<int> the media files the hook asked a check against the speech for */
+    private array $speechAsked = [];
 
     protected function setUp(): void
     {
@@ -140,6 +145,7 @@ final class TriggerHookControllerTest extends TestCase
             $this->checkCode,
             \Tests\Support\Web\TriggerCallerReaderFactory::create(self::createStub(\App\Config\Config::class)),
             $this->bazarrArrivals(),
+            $this->newSubtitles(),
         );
     }
 
@@ -155,7 +161,7 @@ final class TriggerHookControllerTest extends TestCase
             new \App\Library\FileUse\FileUseInspector([]),
             $config,
             $this->logger,
-            (new \Tests\Support\Tasks\RescanHoldsFactory())->repository,
+            ($this->rescanHolds ??= new \Tests\Support\Tasks\RescanHoldsFactory())->repository,
             new ResultHandler($this->logger),
         );
     }
@@ -697,6 +703,9 @@ final class TriggerHookControllerTest extends TestCase
         $lookup->method('resolve')->willReturn(Result::successWithArray(['id' => 7]));
         $commands = $this->createMock(\App\Connections\Servarr\Updates\ServarrCommandProcessor::class);
         $commands->expects(self::once())->method('sendRescanCommand')->with($context, 7, 'RescanSeries')->willReturn(true);
+        // No title holds the file here, so the rescan is sent without a wait.
+        $satellites = self::createStub(\App\MediaManager\Repositories\MediaManagerSatelliteRepository::class);
+        $satellites->method('findTitlePathOf')->willReturn(Result::success());
         $logger = self::createStub(LoggerInterface::class);
         $processor = new \App\Connections\Servarr\Updates\ServarrProcessor(
             $logger,
@@ -708,7 +717,7 @@ final class TriggerHookControllerTest extends TestCase
             self::createStub(\App\Connections\Servarr\Services\ServarrCustomFormatProcessor::class),
             self::createStub(\App\Connections\Servarr\Clients\ServarrFilesClient::class),
             self::createStub(\App\Connections\Servarr\Updates\ServarrFileEditorProcessor::class),
-            self::createStub(\App\MediaManager\Repositories\MediaManagerSatelliteRepository::class),
+            $satellites,
             self::createStub(\App\Connections\Servarr\Updates\LidarrUpdateProcessor::class),
             new ResultHandler($logger),
             self::createStub(\App\Connections\Servarr\Resolution\ServarrTitleHolder::class),
@@ -716,7 +725,7 @@ final class TriggerHookControllerTest extends TestCase
             self::createStub(\App\Connections\Servarr\Clients\ServarrLanguageClient::class),
         );
         $broadcaster = new \App\MediaServer\Notify\LibraryChangeBroadcaster(
-            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
             self::createStub(\App\MediaServer\Notify\MediaServerNotifier::class),
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );
@@ -1001,6 +1010,7 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame(['add'], array_column($this->receipts, 'event'));
         self::assertSame([1], array_column($this->receipts, 'paths'));
         self::assertSame([$subtitle], $this->reported, 'A subtitle written over a file Tabularr holds is reported at once.');
+        self::assertSame([77], $this->speechAsked, 'The subtitle that now waits is asked a check against the speech, which the setting decides.');
     }
 
     /** A task whose include_extensions names containers reads the video beside the new subtitle. */
@@ -1057,6 +1067,7 @@ final class TriggerHookControllerTest extends TestCase
         ));
 
         self::assertSame([], $this->reported, 'A subtitle that is not on disk is not reported.');
+        self::assertSame([], $this->speechAsked, 'A subtitle that is not on disk is not checked against the speech.');
     }
 
     /**
@@ -1416,6 +1427,72 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame([['trigger' => 7, 'outcome' => 'queued', 'event' => $report['body']['eventType'], 'paths' => 1, 'reason' => null, 'job' => 91]], $this->receipts);
     }
 
+    /**
+     * A Sonarr that reports several files of a title missing while a run already waits for that
+     * title, because a file of it is in use, adds each report to that run rather than queue a
+     * run of its own, which would end at once saying the other run waits. A report for a title
+     * no run waits for still queues its rescan.
+     */
+    public function testAFileReportedMissingForATitleARunWaitsForJoinsThatRun(): void
+    {
+        $this->allowAuth();
+        $held = $this->missingFileReport('sonarr');
+        $holds = $this->rescanHolds ?? self::fail('The rescan launcher has its holds.');
+        $holds->job(40, 'queued');
+        $holds->hold($held['title'], time(), 40);
+        $reports = [$held['body']];
+        foreach (['S01E02', 'S01E03'] as $episode) {
+            $file = $held['title'] . '/Season 01/Show (2024) - ' . $episode . '.mkv';
+            file_put_contents($file, '');
+            $reports[] = ['episodeFile' => ['path' => $file]] + $held['body'];
+        }
+        $other = $this->missingFileReport('sonarr');
+        $this->lifecycle->expects(self::never())->method('launch');
+        $this->lifecycle->expects(self::once())
+            ->method('launchDelayed')
+            ->with(self::callback(static fn(array $input): bool => $input['target_paths'] === [$other['title']]), SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS)
+            ->willReturn(Result::successWithArray(['job_id' => 93, 'status' => 'queued']));
+
+        $bodies = [];
+        foreach ([...$reports, $other['body']] as $body) {
+            $response = $this->controller->fire($this->request($body, ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+            self::assertSame(202, $response->getStatusCode());
+            $bodies[] = $response->getBody();
+        }
+
+        self::assertSame([40, 40, 40, 93], array_map(static fn(string $body): int => preg_match('/"jobIds":\[(\d+)\]/', $body, $m) === 1 ? (int) $m[1] : 0, $bodies));
+        self::assertSame([40, 40, 40, 93], array_column($this->receipts, 'job'));
+    }
+
+    /**
+     * A report that joins a waiting run answers when that run looks again, from its own queued
+     * start, because the run does not start in the settle time a new rescan waits. A run that
+     * holds no set time, such as one running now, leaves the field out.
+     */
+    public function testAJoinedReportAnswersTheJoinedRunsOwnStart(): void
+    {
+        $this->allowAuth();
+        $held = $this->missingFileReport('sonarr');
+        $holds = $this->rescanHolds ?? self::fail('The rescan launcher has its holds.');
+        $holds->job(40, 'queued', notBefore: \App\Core\Utils\DbClock::fromTimestamp(time() + 1500));
+        $holds->hold($held['title'], time(), 40);
+        $this->lifecycle->expects(self::never())->method('launchDelayed');
+
+        $queued = $this->controller->fire($this->request($held['body'], ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+        $holds->job(40, 'running');
+        $running = $this->controller->fire($this->request($held['body'], ['task_key' => TaskKeys::of(AddReleaseGroupTags::class)]));
+
+        $answer = Cast::toStringKeyedArray(json_decode($queued->getBody(), true))['data'] ?? null;
+        self::assertIsArray($answer);
+        self::assertSame([40], $answer['jobIds'] ?? null);
+        $startsIn = Cast::toInt($answer['startsInSeconds'] ?? -1);
+        self::assertGreaterThanOrEqual(1495, $startsIn, $queued->getBody());
+        self::assertLessThanOrEqual(1500, $startsIn, $queued->getBody());
+        self::assertSame(202, $running->getStatusCode());
+        self::assertStringContainsString('"jobIds":[40]', $running->getBody());
+        self::assertStringNotContainsString('startsInSeconds', $running->getBody());
+    }
+
     /** @return iterable<string, array{bool, array<string, bool>}> */
     public static function fileUseSettings(): iterable
     {
@@ -1506,13 +1583,26 @@ final class TriggerHookControllerTest extends TestCase
     private function bazarrArrivals(): \App\Tasks\SubtitleChecks\BazarrSubtitleArrivals
     {
         $arrivals = self::createStub(\App\Tasks\SubtitleChecks\BazarrSubtitleArrivals::class);
-        $arrivals->method('written')->willReturnCallback(function (string $path): bool {
+        $arrivals->method('waitingFile')->willReturnCallback(function (string $path): int {
             $this->reported[] = $path;
 
-            return true;
+            return 77;
         });
 
         return $arrivals;
+    }
+
+    /** New Subtitles, which records each media file the hook asks a check against the speech for. */
+    private function newSubtitles(): \App\Web\Services\NewSubtitlesPage
+    {
+        $page = self::createStub(\App\Web\Services\NewSubtitlesPage::class);
+        $page->method('askSpeechForBazarr')->willReturnCallback(function (int $mediaFileId): Result {
+            $this->speechAsked[] = $mediaFileId;
+
+            return Result::successWithInt(1);
+        });
+
+        return $page;
     }
 
     /** The controller over another trigger repository, for a test that asserts how it is read. */
@@ -1540,6 +1630,7 @@ final class TriggerHookControllerTest extends TestCase
             $this->checkCode,
             \Tests\Support\Web\TriggerCallerReaderFactory::create(self::createStub(\App\Config\Config::class)),
             $this->bazarrArrivals(),
+            $this->newSubtitles(),
         );
     }
 

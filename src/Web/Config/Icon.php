@@ -314,6 +314,12 @@ enum Icon: string
     /** The button beside a date rule's value in the preset builders, which opens the date and time picker. */
     case DatePicker = 'date-picker';
 
+    /** The button of a date field's calendar that shows the month before. */
+    case PreviousMonth = 'previous-month';
+
+    /** The button of a date field's calendar that shows the month after. */
+    case NextMonth = 'next-month';
+
     /** A shipped preset template in any builder. */
     case BuilderTemplate = 'builder-template';
 
@@ -334,9 +340,6 @@ enum Icon: string
 
     /** A library on the folder picker's Libraries level, whose check box checks every path it holds. */
     case FolderPickerLibrary = 'folder-picker-library';
-
-    /** The row at the top of the folder picker's Libraries level that leads back to Library Paths, the list of every library's paths. */
-    case FolderPickerAllPaths = 'folder-picker-all-paths';
 
     /** An unselected favorite control, drawn with an outline. */
     case Favorite = 'favorite';
@@ -1029,7 +1032,7 @@ enum Icon: string
 
     /**
      * A subtitle file beside the video, in the chip where a track shows its number, in New
-     * Subtitles and Edit Subtitles.
+     * Subtitles and Edit Subtitles, and before a split part's own subtitle in Staged Files.
      */
     case SubtitleFile = 'subtitle-file';
 
@@ -1250,6 +1253,9 @@ enum Icon: string
 
     /** Ask a subtitle manager to sync a subtitle with the sound of its video: Ask Bazarr to Sync. */
     case SubtitleAskSync = 'subtitle-ask-sync';
+
+    /** What a check against the speech of the video found, on an alert of New Subtitles, and the buttons Check Speech and Sync to Speech. */
+    case SubtitleSpeech = 'subtitle-speech';
 
     /** A subtitle whose measures ask for no look, in the Alerts column. */
     case SubtitleNothingToSay = 'subtitle-nothing-to-say';
@@ -1509,6 +1515,8 @@ enum Icon: string
             self::WrittenFile       => 'fa-file-lines',
             self::BuilderStyle      => 'fa-paintbrush',
             self::DatePicker        => 'fa-calendar',
+            self::PreviousMonth     => 'fa-chevron-left',
+            self::NextMonth         => 'fa-chevron-right',
             self::BuilderTemplate   => 'fa-object-ungroup',
             self::StyleColor        => 'fa-fill-drip',
             self::StyleIcon         => 'fa-star',
@@ -1516,7 +1524,6 @@ enum Icon: string
             self::StyleIconOnly     => 'fa-text-slash',
             self::LibraryPreset     => 'fa-book',
             self::FolderPickerLibrary => 'fa-book',
-            self::FolderPickerAllPaths => 'fa-folder-open',
             self::Favorite          => 'fa-star',
             self::FavoriteSelected  => 'fa-star',
             self::DefaultTrack      => 'fa-star',
@@ -1804,6 +1811,7 @@ enum Icon: string
             self::SubtitleBasicSync => 'fa-gauge-high',
             self::SubtitleBlacklist => 'fa-thumbs-down',
             self::SubtitleAskSync   => 'fa-wave-square',
+            self::SubtitleSpeech    => 'fa-wave-square',
             self::SubtitleNothingToSay => 'fa-circle-check',
             self::SubtitleFromBazarr => 'fa-cloud-arrow-down',
             self::SubtitleDownloadWaiting => 'fa-hourglass-half',

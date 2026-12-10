@@ -173,7 +173,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $listing = $this->listLibraries($run);
         $this->resultHandler->log($listing, __METHOD__);
         if ($listing->isFailure()) {
-            $run->stats->incrementPagesFailed();
+            $run->stats->failedRead($listing);
             return [];
         }
         $located = [];
@@ -216,7 +216,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                     );
                     $this->resultHandler->log($search, __METHOD__);
                     if ($search->isFailure()) {
-                        $run->stats->incrementPagesFailed();
+                        $run->stats->failedRead($search);
                         $failed = true;
                         continue;
                     }
@@ -338,7 +338,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
     public function optionsFor(MediaServerSyncRequest $request): JellyfinFamilySyncOptions
     {
-        return new JellyfinFamilySyncOptions($request->fullWalk, $request->sweepsAfterCountCheck);
+        return new JellyfinFamilySyncOptions($request->fullWalk, $request->sweepsAfterCountCheck, $request->keepsReadKeys);
     }
 
     /** Records the server id the server answers with, through {@see JellyfinFamilyIdentityRefresher}. */
@@ -348,12 +348,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     }
 
     /**
-     * Resolves the user context that makes child counts visible.
+     * Resolves the user context that makes child counts visible, and has the pass keep the change
+     * key of each item it reads when the options ask for them.
      *
      * @param JellyfinFamilySyncOptions $options
      */
     public function openWalk(MediaServerSyncRun $run, object $options): JellyfinFamilyWalkSession
     {
+        if ($options->keepsReadKeys) {
+            $run->stats->keepReadKeys();
+        }
         return new JellyfinFamilyWalkSession($options->fullWalk, $this->resolveAdministratorUserId($run), $options->sweepsAfterCountCheck);
     }
 
@@ -520,21 +524,22 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $baseline = $this->probeIncrementalBaseline($run, $library, $grains['entry']);
 
         // A proven filtered walk read every item saved since the last walk that covered the
-        // library began, so it answered every change up to its start, and one that waits for
-        // items the server has not saved yet did not.
+        // library began, so it answered every change up to its start. So did one that waits for
+        // items the server has not saved yet, because such an item is in no change the server
+        // lists until it is saved, which is after the walk began, and the next read lists it.
         $filtered = $this->tryIncrementalWalk($run, $ctx, $library, $stored, $baseline, $fullWalk, $pagesFailedBefore, $movesBefore);
-        if ($filtered === JellyfinFamilyFilteredWalk::Proven) {
+        if ($filtered === JellyfinFamilyFilteredWalk::Proven || $filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
             return MediaServerLibraryWalk::narrowedThroughItsStart();
-        }
-        if ($filtered === JellyfinFamilyFilteredWalk::AwaitsUnsavedItems) {
-            return MediaServerLibraryWalk::narrowed();
         }
         // A TV library whose count differs is checked show by show, and only the shows whose
         // count differs are read again. docs/LIBRARY_SCAN_CONTRACT.md "A differing count reads
-        // only the shows that differ" states the rule.
+        // only the shows that differ" states the rule. The filtered walk before the check read
+        // every item saved since the last read, whole, so the check answered every change up to
+        // its start too, and an episode the server added or removed without saving it is no change
+        // the server lists. A page the check failed keeps the pipeline from noting the library.
         if ($filtered === JellyfinFamilyFilteredWalk::CountDiffers && $library->type === 'tvshows' && $baseline !== null && $stored !== null
             && $this->checkEachShow($run, $session, $ctx, $library, $stored, $baseline, $pagesFailedBefore)) {
-            return MediaServerLibraryWalk::narrowed();
+            return MediaServerLibraryWalk::narrowedThroughItsStart();
         }
 
         // The tally counts every entry the full walk saw, which a sweepless walk compares
@@ -766,7 +771,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             $result = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, $batch, false, self::listingUser($run, ['Movie'], $userId));
             $this->resultHandler->log($result, __METHOD__);
             if ($result->isFailure()) {
-                $stats->incrementPagesFailed();
+                $stats->failedRead($result);
                 $targetedDone += count($batch);
                 continue;
             }
@@ -947,12 +952,36 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 false,
                 null,
                 self::listingUser($run, $itemTypes, $ctx->userId),
+                etag: $run->stats->keepsReadKeys(),
             ),
-            $onItem,
+            static function (array $item) use ($onItem, $run): void {
+                self::noteReadKey($run, $item);
+                $onItem($item);
+            },
             $batchPageWrites,
             static fn(array $item): ?string => JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null),
             sprintf("%s's list of %s of the series with the ID %s", $run->serverName(), MediaServerWalkProgress::jellyfinUnit($itemTypes), $parentId),
         );
+    }
+
+    /**
+     * Keeps the change key of a movie, episode, or track the pass read, which the stats keep only
+     * when the pass serves Get Recent Changes from Managers and Servers, see
+     * {@see \App\MediaServer\Support\MediaServerReadKeys}. A series, season, or album is in no
+     * change the feed lists, and an item with no etag matches no change.
+     *
+     * @param array<array-key, mixed> $item
+     */
+    private static function noteReadKey(MediaServerSyncRun $run, array $item): void
+    {
+        if (!in_array(Cast::toString($item['Type'] ?? ''), ['Movie', 'Episode', 'Audio'], true)) {
+            return;
+        }
+        $id = Cast::toString($item['Id'] ?? '');
+        $etag = Cast::toString($item['Etag'] ?? '');
+        if ($id !== '' && $etag !== '') {
+            $run->stats->noteReadKey(JellyfinFamilyChangeFeed::changeKey($id, $etag));
+        }
     }
 
     /**
@@ -991,7 +1020,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         $seriesResult = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, [$remoteId], false, $ctx->userId, series: true);
         $this->resultHandler->log($seriesResult, __METHOD__);
         if ($seriesResult->isFailure()) {
-            $stats->incrementPagesFailed();
+            $stats->failedRead($seriesResult);
         } else {
             $seriesItems = $seriesResult->getValue();
             if ($seriesItems === []) {
@@ -2393,7 +2422,13 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
 
         // Pass 3, the series, matched by the id discovered from this series' own episodes in
         // pass 1 and otherwise by provider id.
-        $upsertSeries = function (array $item, ?int $knownTitleId) use ($run, $ctx, $titleIdBySeriesId): void {
+        /** @var array<array-key, true> $seriesRead */
+        $seriesRead = [];
+        $upsertSeries = function (array $item, ?int $knownTitleId) use ($run, $ctx, $titleIdBySeriesId, &$seriesRead): void {
+            $seriesId = JellyfinFamilyItemMapper::remoteId($item['Id'] ?? null);
+            if ($seriesId !== null) {
+                $seriesRead[$seriesId] = true;
+            }
             $this->processSeriesItem($run, $ctx, $item, $titleIdBySeriesId, $knownTitleId);
         };
         if ($filtered) {
@@ -2407,6 +2442,16 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             $this->eachItem($run, $ctx, ['Series'], static function (array $item) use ($upsertSeries): void {
                 $upsertSeries($item, null);
             }, batchPageWrites: true);
+        }
+        // A series its episodes name that neither read returned shares a presentation key with
+        // another, as when the server matched two folders to one show, and the server lists and
+        // fetches only one of them to a request that names a user. A fetch by ID that names no
+        // user returns each, without the child counts only a user gets.
+        $folded = array_values(array_diff(array_map('strval', array_keys($titleIdBySeriesId)), array_map('strval', array_keys($seriesRead))));
+        if ($folded !== [] && !$run->stats->stoppedEarly()) {
+            $this->fetchItemsByIds($run, $ctx, 'series', $folded, true, static function (array $item) use ($upsertSeries): void {
+                $upsertSeries($item, null);
+            }, noneIsFailure: false, namesUser: false);
         }
 
         $this->writeVolumes($run, $ctx, $volumeIdBySeasonId, $seasonsById, $seasonNumbers, !$filtered);
@@ -2427,8 +2472,10 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * @param bool $noneIsFailure false for a read of items the pass knows only by an ID another
      *        item names, which the server may not answer, so a batch that answers none of them
      *        is noted and is no failed page
+     * @param bool $namesUser false for a read of items that share a presentation key with an
+     *        item read already, which a request that names a user does not return
      */
-    private function fetchItemsByIds(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, string $unit, array $ids, bool $write, callable $onItem, bool $noneIsFailure = true): void
+    private function fetchItemsByIds(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, string $unit, array $ids, bool $write, callable $onItem, bool $noneIsFailure = true, bool $namesUser = true): void
     {
         $isMusic = $ctx->libraryType === 'music';
         $total = count($ids);
@@ -2439,7 +2486,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 $run->token,
                 array_values($batch),
                 $isMusic,
-                $ctx->userId,
+                $namesUser ? $ctx->userId : null,
                 series: $unit === 'series',
             );
             $fetched += count($batch);
@@ -2449,7 +2496,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             );
             $this->resultHandler->log($result, __METHOD__);
             if ($result->isFailure()) {
-                $run->stats->incrementPagesFailed();
+                $run->stats->failedRead($result);
                 continue;
             }
             $items = $result->getValue();
@@ -2725,7 +2772,9 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
      * fetch by id that names the user returns one of two such items, and the caller would take
      * the other for gone. Movies, episodes, and tracks carry no child counts, which are what the
      * user is asked for, so they lose nothing. Jellyfin 10.11.11 listed and counted the same
-     * items with or without a user, so its requests keep the user.
+     * movies and episodes with or without a user, so its requests keep the user. Both servers fold
+     * series that share a key the same way, so {@see walkShows()} reads by ID with no user each
+     * series its episodes name that the listing left out.
      *
      * @param list<string> $itemTypes
      */
@@ -2776,12 +2825,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                 $ctx->albumArtistIds,
                 $childCounts,
                 $run->service->value === 'emby' ? JellyfinFamilyApiClient::WALK_ORDER_EMBY : JellyfinFamilyApiClient::WALK_ORDER,
+                $run->stats->keepsReadKeys(),
             ),
             // Tallied before processing, so an item the matched-only rule drops still
             // counts. The reconciliation is about what the server holds rather than what the
             // app chose to decorate.
-            static function (array $item) use ($onItem, $tally): void {
+            static function (array $item) use ($onItem, $tally, $run): void {
                 $tally?->record($item);
+                self::noteReadKey($run, $item);
                 $onItem($item);
             },
             $batchPageWrites,

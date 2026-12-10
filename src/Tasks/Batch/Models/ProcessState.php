@@ -66,6 +66,15 @@ class ProcessState
 
     private int $totalSkippedRunTimeLimit = 0;
 
+    /**
+     * The subsets of `totalSkipped` and `totalEvaluated` whose rows the task monitor lists under
+     * Blocked, because the reason says the task could not do its work on the file, or the library
+     * is read only. They are not further buckets, so the triple still sums to `totalItems`, and
+     * they exist so the closing sentence names the same numbers as the monitor's tabs.
+     */
+    private int $totalBlockedSkipped = 0;
+    private int $totalBlockedChecked = 0;
+
     /** Files that left their other hard links behind, and the bytes their own copies take. */
     private int $brokenHardLinks = 0;
     private int $brokenHardLinkBytes = 0;
@@ -117,6 +126,8 @@ class ProcessState
         $this->totalSkippedOutsideLibrary = 0;
         $this->protectedBy = [];
         $this->totalSkippedRunTimeLimit = 0;
+        $this->totalBlockedSkipped = 0;
+        $this->totalBlockedChecked = 0;
         $this->brokenHardLinks = 0;
         $this->brokenHardLinkBytes = 0;
         $this->runTimeLimitReachedSeconds = 0;
@@ -300,6 +311,29 @@ class ProcessState
     public function incrementTotalSkippedReadOnly(): void
     {
         $this->totalSkippedReadOnly++;
+    }
+
+    public function getTotalBlockedSkipped(): int
+    {
+        return $this->totalBlockedSkipped;
+    }
+
+    public function getTotalBlockedChecked(): int
+    {
+        return $this->totalBlockedChecked;
+    }
+
+    /**
+     * Record that a file's row is listed under Blocked. Call it alongside the count of the file's
+     * resolution, never instead of it, with whether that resolution was a skip.
+     */
+    public function recordBlocked(bool $skipped): void
+    {
+        if ($skipped) {
+            $this->totalBlockedSkipped++;
+        } else {
+            $this->totalBlockedChecked++;
+        }
     }
 
     /**

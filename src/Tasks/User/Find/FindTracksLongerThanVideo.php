@@ -54,9 +54,21 @@ use App\Tasks\Facts\LiveFileQuery;
         'include_extensions'      => ['@video'],
         'write_log_file'           => false,
         'exclude_paths'     => SpecialsPathFilter::EXCLUDE_PATHS,
+        'tracks_to_compare' => self::DEFAULT_TRACKS_TO_COMPARE,
         'tolerance_seconds' => self::DEFAULT_TOLERANCE_SECONDS,
     ],
     optionsSchema: [
+        [
+            'key'         => 'tracks_to_compare',
+            'type'        => 'select',
+            'label'       => 'Tracks to Compare',
+            'description' => 'Audio compares only the audio tracks with the video, Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both.',
+            'options'     => [
+                ['value' => self::TRACKS_BOTH, 'label' => 'Audio and Subtitles'],
+                ['value' => self::TRACKS_AUDIO, 'label' => 'Audio'],
+                ['value' => self::TRACKS_SUBTITLES, 'label' => 'Subtitles'],
+            ],
+        ],
         [
             'key'         => 'tolerance_seconds',
             'type'        => 'number',
@@ -89,6 +101,13 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     /** The same allowance Repair Duration Mismatch gives a container or track before it acts. */
     public const float DEFAULT_TOLERANCE_SECONDS = 10.0;
 
+    public const string TRACKS_BOTH = 'both';
+    public const string TRACKS_AUDIO = 'audio';
+    public const string TRACKS_SUBTITLES = 'subtitles';
+
+    /** Both kinds, so a run, schedule, trigger, or preset saved before the option compares what it always did. */
+    public const string DEFAULT_TRACKS_TO_COMPARE = self::TRACKS_BOTH;
+
     public const string RESULT_OVERRUN = 'longest_overrun';
 
     public const string RESULT_TRACKS = 'long_tracks';
@@ -96,8 +115,20 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     #[SkipReason(when: 'No video track of the file carries a duration, so there is nothing to compare.', blocked: true)]
     private const string NO_VIDEO_DURATION = 'The file has no video duration';
 
-    #[SkipReason(when: 'Every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
-    private const string WITHIN = 'Every track ends within {tolerance} of the video';
+    #[SkipReason(when: '*Tracks to Compare* is Audio, and the file has no audio track, so there is nothing to compare.', blocked: true)]
+    private const string NO_AUDIO_TRACK = 'The file has no audio track';
+
+    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare.', blocked: true)]
+    private const string NO_SUBTITLE_TRACK = 'The file has no subtitle track';
+
+    #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    private const string WITHIN_BOTH = 'Every audio and subtitle track ends within {tolerance} of the video';
+
+    #[SkipReason(when: '*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    private const string WITHIN_AUDIO = 'Every audio track ends within {tolerance} of the video';
+
+    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
+    private const string WITHIN_SUBTITLES = 'Every subtitle track ends within {tolerance} of the video';
 
     public function __construct(
         Config            $config,
@@ -117,14 +148,20 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
         return SearchMode::QUERY;
     }
 
-    /** The files with an audio or subtitle track that ends past the longest video track by more than the tolerance. */
+    /** The files with a track of the kind Tracks to Compare names that ends past the longest video track by more than the tolerance. */
     #[\Override]
     public function getSearchQuery(): ?BuiltQuery
     {
         $allocator = new SqlPlaceholderAllocator();
         $video = '(SELECT MAX(mv.duration) FROM mediainfo_video_tracks mv WHERE mv.media_file_id = mf.id AND mv.duration > 0)';
+        $tracks = $this->tracksToCompare();
+        $tables = match ($tracks) {
+            self::TRACKS_AUDIO     => ['mediainfo_audio_tracks'],
+            self::TRACKS_SUBTITLES => ['mediainfo_text_tracks'],
+            default                => ['mediainfo_audio_tracks', 'mediainfo_text_tracks'],
+        };
         $parts = [];
-        foreach (['mediainfo_audio_tracks', 'mediainfo_text_tracks'] as $table) {
+        foreach ($tables as $table) {
             $tolerance = SqlFragment::placeholders([$this->tolerance()], $allocator);
             $parts[] = new SqlFragment(
                 "EXISTS (SELECT 1 FROM {$table} track WHERE track.media_file_id = mf.id AND track.duration > 0 AND track.duration - {$video} > {$tolerance->sql})",
@@ -152,9 +189,23 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
         }
 
         $tolerance = $this->tolerance();
+        $tracks = $this->tracksToCompare();
+        $compared = match ($tracks) {
+            self::TRACKS_AUDIO     => $this->trackLabels->audioWithDurations($record),
+            self::TRACKS_SUBTITLES => $this->trackLabels->subtitlesWithDurations($record),
+            default                => $this->trackLabels->withDurations($record),
+        };
+        // "Every subtitle track ends within" would be true of no track at all, so a file
+        // without a track of the one chosen kind is skipped rather than called within.
+        if ($compared === [] && $tracks === self::TRACKS_AUDIO) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_AUDIO_TRACK));
+        }
+        if ($compared === [] && $tracks === self::TRACKS_SUBTITLES) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_SUBTITLE_TRACK));
+        }
         $overruns = [];
         $undated = [];
-        foreach ($this->trackLabels->withDurations($record) as [$name, $duration]) {
+        foreach ($compared as [$name, $duration]) {
             if ($duration === null || $duration <= 0.0) {
                 $undated[] = $name;
             } elseif ($duration - $video > $tolerance) {
@@ -163,7 +214,12 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
         }
 
         if ($overruns === []) {
-            $skip = TaskSkip::of(self::WITHIN, tolerance: self::seconds($tolerance));
+            $within = self::seconds($tolerance);
+            $skip = match ($tracks) {
+                self::TRACKS_AUDIO     => TaskSkip::of(self::WITHIN_AUDIO, tolerance: $within),
+                self::TRACKS_SUBTITLES => TaskSkip::of(self::WITHIN_SUBTITLES, tolerance: $within),
+                default                => TaskSkip::of(self::WITHIN_BOTH, tolerance: $within),
+            };
 
             return ItemResult::unchanged($undated === [] ? $skip : $skip->withDetail(self::undatedTags($undated)));
         }
@@ -207,6 +263,16 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
             $this->taskRunOptions->get('tolerance_seconds', self::DEFAULT_TOLERANCE_SECONDS),
             self::DEFAULT_TOLERANCE_SECONDS,
         ));
+    }
+
+    /** The kind of track the run compares, and both kinds for a value the option does not offer. */
+    private function tracksToCompare(): string
+    {
+        $tracks = $this->taskRunOptions->get('tracks_to_compare', self::DEFAULT_TRACKS_TO_COMPARE);
+
+        return in_array($tracks, [self::TRACKS_BOTH, self::TRACKS_AUDIO, self::TRACKS_SUBTITLES], true)
+            ? $tracks
+            : self::DEFAULT_TRACKS_TO_COMPARE;
     }
 
     /** @param list<string> $names */

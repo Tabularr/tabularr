@@ -336,6 +336,11 @@ final class CoreDefinitions
                     static fn(MacMountListing $listing): MountTable => new MountTable(listing: $listing(...)),
                 )),
             SilentShares::class => static fn(): SilentShares => new SilentShares(AppDataRoot::runtimeDir() . '/' . SilentShares::DIRECTORY),
+            // The folders a scan refused while their share was marked, which the background
+            // runner scans once the share answers, kept beside the marks they follow.
+            \App\Library\Scanner\RefusedShareScans::class => static fn(): \App\Library\Scanner\RefusedShareScans => new \App\Library\Scanner\RefusedShareScans(
+                AppDataRoot::runtimeDir() . '/' . \App\Library\Scanner\RefusedShareScans::DIRECTORY,
+            ),
             // Where storage belongs and is not there, judged as a library scan judges it. The
             // port lives in Core, and the mount record and the libraries in the library domain.
             AwayShares::class => get(AwayStorage::class),
@@ -389,6 +394,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\SubtitleDownloadDuty::class),
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty::class),
+                        self::resolve($container, \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class),
                         self::resolve($container, \App\Tasks\System\WatchPutBackDuty::class),
                         self::resolve($container, \App\Tasks\System\OwedTrashRecordDuty::class),
                         self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
@@ -396,6 +402,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Web\PlexProvider\PlexProviderHostLookupDuty::class),
                         self::resolve($container, \App\Core\Net\ThisMachineNamesDuty::class),
                         self::resolve($container, RefusedLibraryRecheckDuty::class),
+                        self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
                         self::resolve($container, LibraryRootPresenceDuty::class),
                         self::resolve($container, \App\Notifications\HealthNotificationDuty::class),
                         self::resolve($container, WatchDuty::class),
@@ -414,6 +421,7 @@ final class CoreDefinitions
                 ? new ChildProcessWatchScopeCounter()
                 : new InProcessWatchScopeCounter(),
             RefusedLibraryRecheckDuty::class => autowire(),
+            \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
             // App-wide memory reporting. ProcessMemoryReader's only constructor parameter
             // is its /proc root, which defaults to the real one so a unit test can point it

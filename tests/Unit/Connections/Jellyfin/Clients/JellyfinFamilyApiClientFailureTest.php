@@ -19,19 +19,23 @@ final class JellyfinFamilyApiClientFailureTest extends TestCase
     /** @return iterable<string, array{int, string, ?string, ResultSubtype, string}> */
     public static function responses(): iterable
     {
-        $url = 'https://user:[redacted]@host.test/Library/VirtualFolders';
+        $get = ' GET https://user:[redacted]@host.test/Library/VirtualFolders: ';
+        $unreadable = 'The media server at host.test sent an answer Tabularr could not read.';
         foreach ([199, 300, 401, 403, 404, 429, 500, 503] as $status) {
-            yield 'HTTP ' . $status => [$status, '{}', null, ResultSubtype::RuntimeFailure, 'HTTP ' . $status . ' from ' . $url];
+            $why = $status === 401 || $status === 403
+                ? 'The media server at host.test refused the API key.'
+                : 'The media server at host.test answered with an error of its own.';
+            yield 'HTTP ' . $status => [$status, '{}', null, ResultSubtype::RuntimeFailure, $why . $get . 'HTTP ' . $status . ' {}'];
         }
-        yield 'empty' => [200, '', null, ResultSubtype::RuntimeFailure, 'Empty response from ' . $url];
-        yield 'timeout' => [0, '', 'Operation timed out', ResultSubtype::RuntimeFailure, 'Empty response from ' . $url . ': Operation timed out'];
-        yield 'malformed' => [200, '{', null, ResultSubtype::InvalidJsonFailure, 'Invalid JSON from ' . $url . ': ' . JsonErrorText::of('{')];
+        yield 'empty' => [200, '', null, ResultSubtype::RuntimeFailure, $unreadable . $get . 'HTTP 200'];
+        yield 'timeout' => [0, '', 'Operation timed out', ResultSubtype::RuntimeFailure, 'The media server did not answer at host.test.' . $get . 'Operation timed out'];
+        yield 'malformed' => [200, '{', null, ResultSubtype::InvalidJsonFailure, $unreadable . $get . JsonErrorText::of('{')];
         foreach (['null', 'false', '12', '"text"'] as $body) {
-            yield 'scalar ' . $body => [200, $body, null, ResultSubtype::RuntimeFailure, 'Non-array JSON body from ' . $url];
+            yield 'scalar ' . $body => [200, $body, null, ResultSubtype::RuntimeFailure, $unreadable . $get . 'the answer was not a JSON array'];
         }
     }
 
-    /** Read failures preserve their subtype and redact credentials in the request URL. */
+    /** Read failures preserve their subtype, say why in the one line a failed request gets, and redact credentials in the request URL. */
     #[DataProvider('responses')]
     public function testReadFailuresKeepTypedReasonsAndRedactTheUrl(int $status, string $body, ?string $error, ResultSubtype $subtype, string $message): void
     {

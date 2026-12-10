@@ -122,7 +122,7 @@ A library path keeps the connection it names, so a connection you add again work
 
 ### What each permission changes
 
-The permissions of a media server, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
+The permissions of a media server, Sonarr, or Radarr, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
 
 | Permission | Connection | What it allows |
 |---|---|---|
@@ -130,6 +130,7 @@ The permissions of a media server, under a heading such as Plex Permissions in i
 | *Allow Setting Episode Orders* | Plex, Jellyfin, or Emby | {task:79e7bc1a} sets which order a series follows, which Jellyfin and Emby call its "Display order". |
 | *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
+| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. While it is off, the new file name keeps the quality Sonarr or Radarr holds. |
 
 A task refused for want of one says which permission is off in which connection.
 
@@ -155,15 +156,15 @@ A mapping turns a path the other app uses into the path Tabularr opens. You need
 
 ### A connection shows Unavailable
 
-Tabularr checks each enabled connection in the background, and one that stops answering is marked *Unavailable* and named on {page:Settings.Status}. Syncs and updates that need it fail until it answers again, and the mark clears by itself once it does. Changing its address or key clears the mark right away.
+Tabularr checks each enabled connection in the background, and one that stops answering, or that has not answered once since it was added, is marked *Unavailable* after two failed checks in a row and named on {page:Settings.Status}. Until it answers again, tasks that read it send it nothing and say in their message that it was left out, and the mark clears by itself once it answers. Changing its address or key clears the mark right away.
 
 ### Titles match nothing in Plex, Jellyfin, or Emby
 
 The server sees the library under different paths from Tabularr. Add a path mapping, or uncheck the server on the library paths it doesn't have. {page:Settings.Status} names a server whose last sync matched no files.
 
-### The test says unreachable
+### The test says the service did not answer
 
-The test says `Sonarr unreachable` or similar, followed by the reason, because Tabularr can't reach Sonarr at the address you gave. Most often Tabularr runs in a container and the address is `localhost`, which inside a container means the container itself. [Choose the address](../../guides/connections/sonarr-radarr-and-lidarr.md#choose-the-address) gives the address for each setup.
+The test says, for example, `Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.`, because Tabularr can't reach Sonarr at the address you gave. The end of the sentence says why: nothing accepting connections at that address and port, a name that could not be found, a request that ran out of time, or a secure connection that failed. When Sonarr answered but refused the API key, the test says that instead. Most often Tabularr runs in a container and the address is `localhost`, which inside a container means the container itself. [Choose the address](../../guides/connections/sonarr-radarr-and-lidarr.md#choose-the-address) gives the address for each setup.
 
 ### The test gives up after 20 seconds
 

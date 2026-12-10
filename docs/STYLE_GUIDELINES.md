@@ -893,7 +893,7 @@ meaning drawn twice.
 | A text file shown read only, such as an NFO file a run wrote | `.compare-text` in `compare.css`, a `<pre>` inside `.compare-scroll` under the `compare-files` header, as `partials/written-file-modal.php` draws it |
 | One choice of a few, such as what to do with a taken name | [Segmented control](#segmented-control) |
 | A paragraph the reader must not skip | `.callout` with its tone |
-| A field with buttons at its end | `control-join` in [Inputs & selects](#inputs--selects) |
+| A field with buttons at its end | `control-join` in [Inputs](#inputs) |
 | A button that adds a row to a list | `btn btn--sm btn--ghost` with the add icon |
 | An action at the end of a row | `btn btn--xs btn--quiet`, with `btn--icon` for a glyph alone |
 | A glyph button with no frame beside a field or a file, such as a remove × | `btn btn--icon btn--sm btn--quiet`, with `btn--active` while what it opens is open |
@@ -909,19 +909,50 @@ meaning drawn twice.
 | A separator between groups of a menu, or the rule under a table's head | `1px solid var(--edge)`, because it separates rows inside one box rather than framing the box |
 | A divider between rows of one list | `1px solid var(--border-muted)`, because the panel's own border frames the set |
 
-### Row status badge palette (canonical)
+### Task status lane
 
-Status badges use solid, darker fills for contrast against rows. This is the one place literal status hexes are acceptable, and migrating them to tokens is preferred where possible:
-| Status | Fill | Text |
-|--------|------|------|
-| `queued` | `#14532d` | `--success-text` |
-| `scanning` | `#16a34a` | `#ffffff` |
-| `completed` / `updated` | `#15803d` | `#ffffff` |
-| `failed` | `#7f1d1d` | `#fca5a5` |
-| `skipped` / `no-op` | neutral/muted | inherit |
-| `blocked` | `--warning-bg` | `--warning-text` |
+A task's state on a file draws as a chip in the media table's status lane, on a Posters view
+card, and on the card a click on the chip opens. Each state has one fill and one ink, the
+`--lane-<state>-fill` and `--lane-<state>-ink` tokens in `tokens.css`, and every place that
+draws a task state reads those two tokens and no other color.
 
-The Font Awesome status icons are `fa-rotate` for scanning, `fa-circle-notch` for queued, `fa-circle-check` for completed and updated, `fa-circle-xmark` for failed, `fa-road-barrier` for blocked, and `fa-minus` for skipped and no-op. Keep that mapping fixed. In a media table row, a finished file's chip shows the run's own task icon in the state's colors instead.
+| State | Fill | Ink |
+|-------|------|-----|
+| `queued` | `--queued` at mid-tone | `--white` |
+| `running` | `--running` at mid-tone | `--white` |
+| `updated` | `--success` at mid-tone | `--white` |
+| `deferred` | `--warning` at mid-tone | `--white` |
+| `failed` | `--danger` | `--white` |
+| `blocked` | a warning tint of the elevated surface | `--warning-text` |
+| `unchanged` | a neutral tint of the elevated surface | `--text` |
+
+- A solid state is a white glyph on a fill of mid-tone lightness, as `failed` always was, and
+  never the neon highlight, because a black glyph on a bright fill is hard on the eyes. A tinted
+  state keeps its tint with ink that passes contrast against it.
+- The glyph and the label text pass 4.5:1 against their fill in the light theme, the dark
+  theme, and a dark system theme. `tests/js/task-status-lane-colors.test.js` measures each
+  state in each theme and finds every stylesheet rule that draws a task state, so a rule with a
+  color of its own fails it.
+- The chip shows the run's own task icon in every state, and the state shows only in the fill
+  and the hover text. A state's own glyph, such as `fa-circle-xmark` for `failed`, is drawn only
+  while the page does not know the run's task. A chip never spins.
+- A click on a chip opens the card of what the task did to that file, and the card's Open the
+  Task Log link opens the log. The hover text says "Select to see what the task did."
+
+### Task icons
+
+Each task's `#[Task] icon:`, and each system task's icon in `TaskRegistry`, follows one rule:
+the icon says what the task does to the file. Tasks of one kind, such as Rename or Subtitles,
+share a family of glyphs and differ inside it, and no two tasks a person could run on the same
+files share one icon, so a chip in the status lane names its task. A Get Latest or a sync task
+that a connection type adds takes the glyph its `ConnectionTypeDescriptor` names.
+
+- An icon is a glyph of the bundled Font Awesome Free solid set, which
+  `font-awesome-solid-catalog.js` lists.
+- The state of a run never changes a task's icon. It shows in the chip's fill and its hover
+  text, as [Task status lane](#task-status-lane) says.
+- `TaskIconRuleTest` fails when two tasks of one kind declare one icon, when two tasks a person
+  can run declare one icon, or when a task declares an icon outside the set.
 
 ### File and track icons
 
@@ -1034,7 +1065,7 @@ The spacing tokens are defined in `tokens.css` and adopted across all files: `--
 The canonical paddings are:
 
 - Buttons: `8px 16px` standard, `7px 12px` compact toolbar or ghost, `5px 10px` small or topbar.
-- Inputs and selects: `8px 10px` in a form, `5px 8px` in a compact toolbar.
+- Inputs and comboboxes: `8px 10px` in a form, `5px 8px` in a compact toolbar.
 - Cards: `10–12px` for a control card, `16px` for a modal section.
 - Modal header and footer: `12px 16px` in every dialog, and `16px` around the body.
 - List and menu items: `7px 12px`.
@@ -1105,8 +1136,9 @@ never builds a copy under its own prefix (CO9).
 | Component | Stylesheet | Sizes |
 |---|---|---|
 | [Buttons](#buttons) | `buttons.css` | `btn--xs`, `btn--sm`, default; `btn--icon`, `btn--fold` |
-| [Inputs & selects](#inputs--selects) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
-| [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default |
+| [Inputs](#inputs) | `forms.css` | `control--sm`, default; `control--mono`, `control--static`, `control--bare`, `control--fit`; `control-join` |
+| [Combobox](#combobox) | `combobox.css` | `combobox--sm`, default; `combobox--fit` |
+| [Date field](#date-field) | `date-field.css` | `combobox--sm`, default |
 | [Modals](#modals-canonical-structure) | `modals.css` | `modal-size--sm`, `--md`, `--lg`, `--standard`, `--builder`, `--wide`, `--elastic`; `modal-header--sm`, `modal-title--sm`; `modal-header--wrap`, `modal-header__main--wrap`, `modal-header--toolbar`, `modal-body--scrollable`, `modal-body--flush-block`, `modal-statusbar--strip`, `modal-form-grid--described`, `--balanced`, `modal-footer--split` |
 | [Modal art](#modal-art) | `modal-art.css` | default |
 | [Switch](#switch) | `switch.css` | `switch--sm`, default |
@@ -1214,13 +1246,14 @@ gradient on a button.
 | `.btn .btn--danger`       | Destructive. Outline danger idle; **danger-tinted** hover (never accent/green). Every destructive button except a danger confirm's commit, whether or not what it removes comes back, such as Move to Trash and Staged Files' Reject. |
 | `.btn .btn--secondary`    | A secondary action or an alternative commit beside the primary one, such as Run Task beside Scan Libraries or Save beside Save & Close. The theme sets its look through `--ctl-secondary-*`: white with a `--frame` edge in the Light theme and a raised neutral fill with a light edge in the Dark theme. A lone action on a page is the primary button, not this one. |
 | `.btn .btn--active`       | A toggle that is on: the `--bg-selected` wash of a selected row, deepening to `--bg-selected-hover` under the pointer, with the pressed accent edge and text. |
-| `.btn .btn--holds-press`  | A button that reads as pressed in while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it takes the `--bg-selected` wash, the pressed edge and text, an inset shadow, and a one pixel drop in place of the flat disabled wash, so it reads as already pressed rather than unavailable. |
-| `.btn[data-recheck]`      | A Check Again, Refresh, or Try Again button that answers in place, with a rotate icon. `app/recheck-button` keeps it disabled and `aria-busy` until the answer arrives and for a second at the least, so a check that answers at once still shows that it ran, and while it is busy it takes the pressed look of `.btn--holds-press` and its rotate icon turns. The key names the button on its page, so an answer that draws it again keeps the new one busy. `RecheckButtonsShowTheirWorkTest` finds every such button. |
+| `.btn .btn--holds-press`  | A button that stays as it looks while the request it sent runs, such as Search Match. While HTMX gives it `htmx-request` and disables it through `hx-disabled-elt`, it keeps its own color, edge, and place in place of the flat disabled wash, and its spinning icon and the busy cursor say that it works, so it reads as working rather than unavailable. |
+| `.btn[data-recheck]`      | A Check Again, Refresh, or Try Again button that answers in place, with a rotate icon. `app/recheck-button` keeps it disabled and `aria-busy` until the answer arrives and for a second at the least, so a check that answers at once still shows that it ran, and while it is busy it keeps its own look, as `.btn--holds-press` does, and its rotate icon turns. The key names the button on its page, so an answer that draws it again keeps the new one busy. `RecheckButtonsShowTheirWorkTest` finds every such button. |
 | `.btn .btn--danger-quiet` | Neutral at rest and danger on hover, for a destructive action on every row, such as Revoke or a history row's Delete.                          |
 | `.btn .btn--quiet`        | No fill and no outline until hover, for a column of row actions, a chevron, or a copy glyph.                                                    |
 | `.btn .btn--faint`        | Text and glyph in `--text-muted` at rest and `--text` on hover and focus, for an action that matters less than the name it follows, such as Edit on TMDB on Metadata Matches. |
 | `.btn .btn--overlay`      | A quiet button on artwork, such as the media panel band's options button. The glyph takes `--header-text`, and hover and `aria-expanded="true"` take `--header-control-bg-hover` and `--header-control-border-hover`. |
 | `.btn .btn--link`         | A button that reads as a link inside text: accent, no box, the surrounding type, the stronger accent on hover. Reset All, Create it, Clear.     |
+| `.btn .btn--inline`       | A link button that wraps inside its sentence as text does, with `.btn--link`, such as a media server's line on an Episode Matching card. |
 | `.btn--sm`                | Size 28px (`--ctl-height-sm`), for a dense row, a dialog's inner controls, or a card's actions.                                                  |
 | `.btn--xs`                | Size 24px (`--ctl-height-xs`), for a panel header, a tree toolbar, a selection bar, or a preset bar. With `.btn--icon` it is a 24px square.      |
 | `.btn--icon`              | A square for a glyph alone, as tall as its size: 34px, 28px with `.btn--sm`, and 24px with `.btn--xs`.                                          |
@@ -1239,17 +1272,19 @@ Rules:
 - Pressed: a toggle sets `aria-pressed="true"` and takes the `.btn--active` look, the `--bg-selected` wash of a selected row, menu item, and pressed wash chip, because a toggle that is on is a selected state, so every on state reads alike and none reads as the primary button. `--ctl-pressed-bg` stays the fill of the secondary button, which is an action at rest rather than a state. `tools/css-tone-contrast.mjs` holds the toggle's `--ctl-pressed-text` at 4.5 to 1 on both washes over every background level. A page has one solid accent button.
 - Modified: `.btn.is-modified` marks a button that holds an unsaved edit, such as an [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) row's title format, with the 1px `--modified` border `.control.is-modified` draws, without its tint.
 - The settings search highlights the button it lands on with `is-search-target`.
-- Focus: `.btn:focus-visible` applies the standard accent ring. A toned button,
-  `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, takes a 2px outline in its
-  tone 2px clear of it, because a border in the tone is lost on the fill and is the hover of
-  the danger outline.
+- Focus: `.btn:focus-visible` applies the standard accent ring. The primary button and a toned
+  button, `btn--primary-warning`, `btn--primary-danger`, or `btn--danger`, take a 2px outline
+  2px clear of them, in `--ctl-focus-border` on the primary button and in the tone on a toned
+  one, because a ring in the fill's own color is lost on the fill and a border in the tone is
+  the hover of the danger outline. The outline stands on the page, where
+  `tests/js/primary-focus-ring.test.js` holds it at 3 to 1 in every theme.
 - Destructive buttons use danger role tokens for border/text/hover, never green/accent.
 - Specialized controls that keep their own structural class (e.g. `.preset-dropdown__trigger`, `.view-toggle-btn`) must still source colors from `--ctl-*`, not raw tokens.
 
-### Inputs & selects
+### Inputs
 
 Stylesheet `forms.css`. `.control` is the one text field: a text, number, or password input,
-a native select, or a textarea. A `.field` draws the same look on the controls inside it
+or a textarea. A `.field` draws the same look on the controls inside it
 without the class. The default 34px is for a settings row, the sign-in card, and a dialog's
 fields. `control--sm`, 28px, is for a toolbar, a dense row, and the rule rows of Bulk Rename,
 Edit Tracks, and Run Task. `control--mono` sets a path, an extension list, or a filename layout
@@ -1261,16 +1296,10 @@ its value through `field-sizing`, as Edit Tracks' language code is so the langua
 reads beside it. A browser without `field-sizing` keeps the width the feature sets. A value
 that differs from the saved one is `.control.is-modified`, a 1px border in `--modified`
 with the `--modified-bg` tint behind the value.
-A select, as a `.control` or inside a `.field`, draws the combobox's chevron in a cell as wide
-as the combobox's toggle, 32px or 24px at `control--sm`, with the same divider, because the
-browser's own arrow sits a few pixels from the border whatever the padding says. Every select
-in a view or a script carries `control`, and `control control--sm` in a dense row, so none
-draws the browser's arrow beside the others.
-A rule that styles every select of a container, such as a builder row, leaves a `.control`
-select out with `:not(.control)`, because its `background` or `padding` shorthand would replace
-the chevron and its cell and the select would show no arrow at all, and a state or size of
-`.control` in forms.css sets `background-color`, never the shorthand, for the same reason.
-`SelectDrawsTheComboboxChevronTest` checks all three.
+No view or script draws a native select, because Tabularr draws its own menus: a list a person
+picks from is the [Combobox](#combobox), and a date or a time is the [Date field](#date-field).
+So no stylesheet styles a select, which `NoBrowserDrawnMenusTest` checks with the views and the
+scripts.
 A feature places a field under its own class, such as `.br-input` for a width, and never
 restyles it.
 
@@ -1337,8 +1366,8 @@ A labeled-field row is a `<div class="field">`, or an equivalent, wrapping, in o
    control (`display: block; margin-bottom: var(--space-2)`). A Settings page row and a
    dialog form place it by the layouts in
    [Where a field's text goes](#where-a-fields-text-goes).
-2. The control, an `input`, a `select`, or a `textarea` styled per
-   [Inputs & selects](#inputs--selects). Its width is `100%` of the field unless the field is
+2. The control, an `input`, a `textarea`, or a [Combobox](#combobox), styled per
+   [Inputs](#inputs). Its width is `100%` of the field unless the field is
    explicitly sized, as a number field is, and `style="width:NNpx"` is never hard-coded.
 3. An optional `<div class="field-help">` or inline error, with
    `font-size: var(--ctl-help-size)` and `color: var(--ctl-help-color)`, which switches to
@@ -1443,9 +1472,35 @@ two-pane modal body. Mirror its structure for a new form.
 
 ### Combobox
 
+Every list a person picks from is the combobox, and no view, presenter, or script draws a
+`<select>` or a `<datalist>`. The browser or the operating system draws the menu of each, so it
+does not match the app, it looks different in each browser and in the desktop app, and it
+cannot be styled or placed, so it opens over its control or off the edge of a dialog.
+CODING_STANDARDS "Tabularr draws its own menus" states the rule, and `NoBrowserDrawnMenusTest`
+fails the build on a select, a datalist, or an input whose picker the browser draws.
+
 Stylesheet `combobox.css`, and one markup source, `createComboBox()` in
 `web/assets/js/app/combobox.js`. Server markup declares a `data-combo` element with the
-options as JSON, and `initComboboxAuto()` builds the combobox inside it. The default size is
+options as JSON, and `initComboboxAuto()` builds the combobox inside it. A view writes that
+element with `ComboField::html()`, whose host `id` becomes the combobox's registry ID and its
+text box's ID `<id>-input`, which a `<label for>` names. A combobox with a `name` posts its value
+through a hidden input of that name, and `form` names a form it stands outside of, as a
+`<select form>` did. One with no name and `changeEvent` fires `change` on its host, so a
+`data-action-change` there answers a pick. An `autofocus` or an `aria-describedby` on the host
+moves to the text box. The text in a closed combobox stops before the chevron's cell by the
+field's own left padding, so it stands as far from the chevron as from the left edge, and
+`combobox.css` works that gutter out from the cell's width and inset, which a variant changes
+through `--combobox-toggle-width` and `--combobox-toggle-inset`. `combobox--fit` is as wide as
+the longest option, plus the chevron and that gap, as a native list is, so no option is cut while
+the row has room and the box keeps its width while a person picks. `combobox--flat`, the toolbar's
+box, is as wide as the name it shows, plus the chevron and that gap, and takes a new width when
+another name is picked, because a toolbar's boxes share one row and a short name beside a wide gap
+cut the boxes next to it. Its open list is still as wide as its longest option. `combobox.js`
+measures both, through the `--combobox-content-sized` and `--combobox-sized-to-value` markers in
+`combobox.css`, and a box that cannot grow past its row cuts a long value before the gap.
+`combobox--fit` suits a field such as Set Episode Order's Media Server, and keeps its width at the
+start of a `.field`. Suggestions under a text field are a combobox with `allowFreeText`, as
+the local folder of a path mapping is. The default size is
 a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `--ctl-height-sm`, and sits beside `control--sm` fields in Edit Tracks and Bulk Rename. A
 feature passes it as the `className` option rather than resizing the input or the chevron.
@@ -1456,7 +1511,10 @@ chevron, as the media toolbar's Filters and Libraries and the task dashboard's h
 do. `setMark()` draws the same with a badge after the value, for a state no option names, as
 the toolbar's Columns does while the preset has unsaved changes. An option's `badge` says what it is,
 as Removes Tracks on a track preset, and its `mark` draws a state of the moment before it, as Modified
-in Edit Tracks. `searchable` gives the list a
+in Edit Tracks. An option's `marksHtml` is markup its caller built and escaped, such as the icons of
+the apps that use an episode order in Compare Episodes: the list draws it at the end of the option's
+row, and the field draws the chosen option's before the chevron, with the text stopping short of it
+and a press on it opening the list. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
 is 10 for a list of the user's presets. An option's `group` puts it under a heading, as the
 builders' lists put hidden presets under Hidden, and `outsideAll` keeps a multi-select that
@@ -1473,6 +1531,31 @@ the menu shell clips its overflow to keep the footer visible.
 
 ```html
 <div data-combo='{"name": "sort", "value": "name", "options": [{"value": "name", "label": "Name"}]}'></div>
+```
+
+### Date field
+
+Stylesheet `date-field.css`, and `app/date-field`, with one markup source on each side:
+`DateField::html()` in a view and `dateFieldHtml()` in a script. A date, a time, or a date and a
+time is a text box in the combobox's frame, never an `<input>` of type `date`, `time`,
+`datetime-local`, `month`, `week`, or `color`, whose picker the browser or the operating system
+draws. The text box carries the field's name, ID, and attributes and posts what a native field
+posts, `2026-12-31`, `15:30`, or `2026-12-31T15:30`, with the seconds when its step is under a
+minute. A person types into it or presses its button, which opens a [Menu](#menu) with a
+calendar for a date, a list of times every 30 minutes for a time, and both for a date and a
+time. The menu opens below the field, above it where the room below is short, and toward the
+start where the room at the end is short. The frame carries the limits, `data-min`, `data-max`,
+and `data-step`. A day outside them is drawn disabled, and a typed value outside them, or one it
+cannot read, marks the field invalid with a sentence that says what it takes. `combobox--sm` is
+the size of a toolbar or a dense row, as the filter builder's date is. Down Arrow opens the menu
+and moves into it, the arrow keys move by a day or a week in the calendar and by a time in the
+list, Enter picks, and Escape closes the menu back to the text box.
+
+```html
+<div class="combobox date-field" data-date-field="date" data-min="2026-01-01" data-max="2026-12-31">
+    <input type="text" class="combobox-input date-field__input" name="date" value="2026-12-03" placeholder="YYYY-MM-DD">
+    <button type="button" class="combobox-toggle date-field__toggle" tabindex="-1" aria-label="Show the Calendar"></button>
+</div>
 ```
 
 ### Modals (canonical structure)
@@ -1672,7 +1755,7 @@ Each button in a row has one role, and the role decides its class and its place.
 |---|---|---|---|
 | Commit | `btn--primary` | Last in the end group | Save, Move, Save & Close, Run & Monitor |
 | Commit that warns | `btn--primary-warning` | Last in the end group | Dry run & Monitor |
-| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash All, Merge and delete, Delete and Remove from Sonarr |
+| Destructive commit | `btn--danger`, or `btn--primary-danger` in a confirm | Last in the end group | Delete, Move to Trash, Trash 5 Folders (66 Files), Merge and delete, Delete and Remove from Sonarr |
 | Alternative commit | `btn--secondary` | Before the commit | Save and Apply beside Save & Close, Run beside Run & Monitor |
 | Other action | `btn--ghost` | Before the alternative commits | Copy to Clipboard, Test Connection, Preview |
 | Dismiss | `btn--ghost` | First in the end group | Cancel, Close |
@@ -1690,9 +1773,11 @@ The looks:
   confirm it is the solid `btn--primary-danger`. A row may hold two destructive commits, and
   only a confirm's last one is solid.
 - Red marks every destructive action, whether or not it comes back, so a move to the trash is
-  red too. Move to Trash and Trash All are `btn--danger`, and Trash Selected before Trash All is
-  the `btn--secondary` alternative commit. Orange stays for a commit that destroys nothing but
-  has a cost to weigh, such as a dry run.
+  red too. Each Trash button of the Delete dialog, such as Trash 15 Files, is `btn--danger`.
+  Red also marks a commit that reaches files the person cannot see, so the Folders button of
+  Move to Folder and Copy to Folder, which takes the files the table's filters hide, is
+  `btn--danger`. Orange stays for a commit that destroys nothing but has a cost to weigh, such
+  as a dry run.
 - A bare `.btn` with no variant does not appear in an action row. It stays for controls
   inside a dialog's body.
 - Two buttons that replace each other, such as a wizard's Next and Done, count as one.
@@ -2512,7 +2597,9 @@ Stylesheet `toast.css`, and one module, `app/toast`, which exports `toast.succes
 dismisses itself.
 
 A toast finds its own place from the element the reader last pressed or focused, so a caller
-names nothing. It takes the first of these that applies.
+names nothing, because the answer to a click shows beside what was clicked, which is part 5 of
+CODING_STANDARDS "The page stays where the person left it". A caller whose button left the page
+names an anchor instead. It takes the first of these that applies.
 
 | Place | When | Draws |
 |---|---|---|
@@ -2641,6 +2728,10 @@ view writes, such as a list or a button, opens with `Callout::open()` and ends w
   by hand, is a `callout--guide`. It is not a status, so it draws no fill and a dashed edge,
   and its text and its icon, `Icon::Guide`, take the secondary color. Beside a control it is
   `callout--guide callout--sm`.
+- A callout holds one fact and shows only while that fact applies, as CODING_STANDARDS "Prose —
+  text the user reads" says. A warning holds only the problem, the fix is a button in it or one
+  short instruction, and the reason is the button's hover or a help topic. Two warnings never
+  stack in one place, and every warning callout leads with its tone's icon, so they all look alike.
 - Guide callouts explain gestures or rules a reader may miss. Field formats, defaults,
   routine descriptions, and action feedback keep their own styles. Use
   `callout--sm` beside controls. Keep one persistent guide per control group and avoid
@@ -2778,8 +2869,14 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   theme sets that to the card, so the row's tint never takes the text below 4.5 to 1.
 - A file's format, such as its extension in History or its container in Edit Tracks, is a
   small badge.
-- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` lets a long
-  value such as a pair of paths break onto a second line. `badge--fit` shrinks a badge in a row
+- A badge holds a short label or a value, never a sentence. A sentence that goes with a badge,
+  such as what a run did or why a tool cannot run, is ordinary text beside or below the badge,
+  which wraps at whole words, as the Result column of Episode Matching's Set in Media Servers
+  view and a tool that cannot run on Settings → Media Tools show.
+- `badge--mono` sets a codec, a language, or a path in the code font. `badge--wrap` is only for a
+  long value, such as a pair of paths, a file name, or a track's title, which breaks onto a second
+  line, and its corner is `--radius-md` rather than the pill's round end, because round ends suit
+  one line and make two lines read as a misshapen bubble. `badge--fit` shrinks a badge in a row
   that runs out of room and ends its cut label with an ellipsis, so the badge also carries its
   whole label as a `title`, as an Edit Tracks track's fact pills do. A script asks for it with
   `fit: true` to `badgeHtml()` or `badgeClass()`. Those pills cut from the end,
@@ -2870,8 +2967,8 @@ connection type declares as `attributionName` or else its label, and the mark it
 `attributionLogo`. `ProviderCredit::link()` writes a source's name linked to its page, which the
 detail band's Metadata line uses for each source it names.
 
-- The mark is 10px tall and keeps its own colors and proportions, below the app's own marks, as
-  TMDB's terms require. A provider with no mark is named in text.
+- The mark is the provider's square logo from `web/assets/img/logos`, 16px square, drawn by
+  `Logo::html()` in the file for the theme. A provider with no mark is named in text.
 - A link under the pointer or the keyboard takes the text color and an underline, never the
   accent, which disappears into a band over artwork. A ground whose text is not `--text` names its
   own in `--provider-credit-link-hover`, as the detail band does with `--header-text`.
@@ -2883,8 +2980,7 @@ detail band's Metadata line uses for each source it names.
 The detail band's Metadata line, "Metadata from Radarr, TMDB, and Plex", sits at the band's
 bottom right beside the tabs, at the caption size, and `App\Web\Presenters\MetadataSourcesLine`
 draws it. It is secondary text that a person reads last, so it takes `--header-text-muted` and
-casts `--header-text-shade` close around its letters, which holds it at the band's right end,
-where the shade over the picture is lightest. Each name is a part that never wraps inside, the
+casts no shadow, because the band's shade holds it well enough to read. Each name is a part that never wraps inside, the
 first holding "Metadata from", so the line breaks only between names and every line ends at the
 right edge. Beside the tabs it takes two lines at most, centered in the tab row, so it never
 pushes the tabs, the IDs, or the path. Where it would take more, `app/media-panel-sheet` hides it
@@ -4081,6 +4177,10 @@ the Move dialog draws it.
   only Run Task asks for. A library row is a `folder-picker__row` with `data-fp-library` and
   the paths its check box checks. It takes `is-selected` when every path is checked and
   `is-partial`, which draws a bar in the box, when only some are.
+- A folder row takes `is-partial` too, when its own box is clear and a folder inside it is
+  checked. A checked folder covers the folders inside it: their rows take `is-selected` and
+  their boxes are disabled, and `app/folder-picker` keeps no folder in the selection that
+  another chosen folder holds.
 - `folder-picker__row-meta` is the muted note after a row's name, such as the library of a
   path whose folder name another library path shares.
 
@@ -4316,13 +4416,9 @@ settings marks, the kind picker, menus, the library cards, and the media panel's
   keys are a connection type's, from its descriptor, the sites and tools in
   `Logo::SITE_AND_TOOL_KEYS`, and the notification services in
   `Logo::NOTIFICATION_SERVICE_KEYS`, which a target type's descriptor names as its logo.
-- A logo whose publisher forbids a changed mark has only the publisher's file, and its key is in
-  `Logo::PUBLISHER_FILE_ONLY_KEYS`. Its rule in `logo.css` draws that file on both grounds, and a
-  `.logo--mono` rule of its own draws it in place of the silhouette. Its viewBox is the
-  publisher's, square or not, and the 1em square fits it. TMDB is one, because its terms forbid
-  changing its logo and it publishes no one-color or dark-ground version. `tmdb.svg` is TMDB's
-  own file, unchanged: its "blue square 2" logo from
-  https://www.themoviedb.org/about/logos-attribution.
+- TMDB's three files are its square logo from https://www.themoviedb.org/about/logos-attribution,
+  so wherever TMDB and TheTVDB stand side by side, both show a square mark of one size, and TMDB
+  never shows a wide logo.
 - A logo is the mark of another product, shown only to name that product: beside its name, its data
   or a link to it, never as decoration. The "Service and site logos" entry of
   `deploy/notices/components.json` names each file's product and home page, and

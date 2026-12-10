@@ -13,13 +13,13 @@ covers:
 
 # Developer guide
 
-This guide holds the workflow and architecture detail behind the summary in `CLAUDE.md`.
-`CLAUDE.md` is loaded into every agent session, so it states what each rule asks. The
+This guide holds the workflow and architecture detail behind the summary in `AGENTS.md`.
+`AGENTS.md` is loaded into every agent session, so it states what each rule asks. The
 reasons, the mechanics, and the edge cases are here.
 
 ## Tooling notes
 
-These tools serve one area each. The everyday commands are the table in `CLAUDE.md`.
+These tools serve one area each. The everyday commands are the table in `AGENTS.md`.
 
 | Task | Command |
 |---|---|
@@ -270,6 +270,33 @@ requests, running jobs, and publishing to another install's hub, as
 names the main checkout's data root, found from the shared git directory. Without it, the first
 boot creates an empty database under `<worktree>/data`, and the UI is verified against zero rows.
 
+That root's database copy is shared by every checkout on the machine, and the maintainer replaces
+it with a fresh copy of a real library from time to time, usually at an older schema than develop.
+So a worktree's code there, in a preview or in a script run with `TABULARR_DATA_DIR` at that root,
+updates the copy only with the schema steps develop has, as the main checkout would, and the app
+enforces it rather than a rule in a brief, because a worktree that applied its own step 311 while
+develop held another step 311 left the copy at a schema no other checkout could read, a backup
+nobody had asked for, and backups pruned by retention. The root says so itself: its
+`shared-copy.json`, which `tools/preview-server.php` writes there, names the main checkout as the
+checkout whose code owns the copy, so the rule does not depend on how a process was started.
+`App\Core\Database\Migration\SharedCopyGuard` asks at every start on such a root, web or command
+line, before anything opens the database, and holds code from any other git checkout. It compares
+the file of each of the worktree's main and runtime schema steps with develop's file at the same
+path, and holds the start when one differs or develop lacks it, when the copy is newer than the
+worktree's code, and when `TABULARR_DB_PATH` names another database at another schema, whose update
+would write its backup into the shared root and prune backups there by the rows that database holds.
+The preview tool asks the same before it starts a server, a started worker asks again at every
+request, because the main checkout may bring the copy past the worker's code while it runs, and a
+script exits with code 1. A data root without the file, which is every install's, is never held. The
+main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
+code, are not held. Every started worker on a root with the file reads the copy's schemas at each
+request through `SharedCopyWatch`, and one that finds the copy older than its code, as a copy the
+owner swaps in leaves it, starts again through `Bootstrap::sharedCopyFellBehind()` and brings the
+copy up as its own start would. A worktree with a step develop does not have runs on a private data root with
+its own copy, as
+[RUNNING_LOCALLY.md "A worktree on the shared copy"](RUNNING_LOCALLY.md#a-worktree-on-the-shared-copy)
+describes.
+
 Assert a row count before believing any local browser check. A blank `db_dir`, a missing
 `TABULARR_DATA_DIR`, and a fresh data root all look the same: every page renders and every list is empty.
 The app shows the directory it opened under Settings → Database, "Database directory". Count
@@ -384,6 +411,16 @@ enforces.
   swaps them, and Mercure pushes live updates, so nothing polls. JS is native ES modules under
   `web/assets/js/app/` with no bundler and no build step, one concern per module, and only
   `main.js` touches `window`.
+- The page stays where the person left it, because Tabularr behaves as a desktop app rather than
+  a website. An action never reloads the page or goes elsewhere and draws again only the row, the
+  card, or the count it changed. A dialog closes back to the same scroll, folds, filter, page,
+  and selection, with the focus on what opened it or its nearest neighbor. A live update patches
+  in place through `data-live-morph`, an item that leaves its view leaves where it was, and the
+  answer to a click shows beside it. Only a control whose name says it goes somewhere navigates,
+  and a reload or a redirect happens only where the whole app changed under the page, such as a
+  sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
+  holds the reasoned allowlist of those places and the live regions.
+  ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is
   used only by its feature, a shared class lives in a component file under a name without a
   feature word, and a UI pattern that has a component is used through that component and its size
@@ -416,6 +453,7 @@ enforces.
   | Real-time push | `MercureTopics` and `MercureEvents` |
   | Connections | `ConnectionRegistry`, `ConnectionTypes` for what each type declares, `ConnectionRole` for the role it plays |
   | Media kinds | `MediaKind`, every spelling of one and every per-kind rule that is data ([MEDIA_KINDS.md](MEDIA_KINDS.md)) |
+  | Video resolutions | `App\MediaInfo\VideoResolution`, which turns a width and height into a resolution label in PHP and in SQL, and `MainVideoStream`, which tells the video from a cover image |
   | Version identity | `AppVersion` ([VERSIONING.md](VERSIONING.md)) |
   | Settings | `App\Config\SettingsRegistry` |
 

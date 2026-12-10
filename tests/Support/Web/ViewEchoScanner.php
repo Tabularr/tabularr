@@ -366,6 +366,13 @@ final class ViewEchoScanner
         'HelpButton::topbar' => \App\Web\Presenters\HelpButton::class,
         // Learn More escapes its topic and draws a fixed label.
         'LearnMore::html' => \App\Web\Presenters\LearnMore::class,
+        // A combobox host escapes its options, its value, its configuration, and every attribute
+        // name and value it takes into the `data-combo` JSON and the host's attributes. The one
+        // markup argument is attributes a builder wrote through its own escaping helper.
+        'ComboField::html' => \App\Web\Presenters\ComboField::class,
+        // A date or time field escapes its value, its limits, its classes, and every attribute
+        // name and value it takes, and its button draws a fixed glyph.
+        'DateField::html' => \App\Web\Presenters\DateField::class,
         // A switch escapes its caption, its classes and every attribute name and value it
         // takes, and has no parameter that is markup.
         'ToggleSwitch::html' => \App\Web\Presenters\ToggleSwitch::class,

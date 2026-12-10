@@ -15,8 +15,23 @@
     min-width: 0;
 }
 
-.so-new {
+.so-new,
+.so-server {
     width: 100%;
+}
+
+/* That no file on disk changes, beside Cancel and the button it is about. */
+.so-footnote {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The Tabularr task that fixes the files a server shows wrong, beside Shown as Wrong, whose run's
+   line takes the button's place. */
+.so-task {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-caption);
 }
 
 /* Each step of the dialog for several stacks its parts as the dialog's body does. */
@@ -90,6 +105,17 @@
     line-height: 1.3;
 }
 
+/* What a Set did, the sentence under its Result badge on Set in Media Servers, as ordinary text
+   that wraps at whole words, because a badge holds only its one word. */
+.so-result__text {
+    display: block;
+    margin-top: var(--space-2);
+    font-size: var(--text-caption);
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: normal;
+}
+
 /* Why a series cannot be set, a sentence in its Result cell, muted as Order Now's note is and cut
    to two lines, so a long reason never grows its row past the others. The whole of it shows on hover. */
 .so-result__note {
@@ -114,18 +140,11 @@
     white-space: nowrap;
 }
 
-/* Scoped to the toolbar, so it outranks the full width every list in a dialog has. The menu is as
-   wide as its longest order, and its text stops as far from the arrow's cell as it starts from the
-   menu's left edge, so Best Fit of Each Series does not run into the arrow. */
+/* The list for every series is as wide as the order it shows, which `combobox--fit` sizes, and
+   keeps the toolbar from stretching it. */
 .list-toolbar .so-wish {
     flex: none;
-    width: auto;
     max-width: 100%;
-}
-
-/* It names the select and both of its classes, so it outranks the small select's own padding. */
-.list-toolbar select.control.so-wish {
-    padding-right: calc(var(--ctl-chevron-cell) + var(--ctl-padding-x-compact));
 }
 
 /* Buttons that do not fit beside each other go on a row below, under a line of their own. */
@@ -211,6 +230,12 @@
         width: 16.5rem;
     }
 
+    /* What a Set did, a sentence or two, wraps at its words in a column wide enough to read, where
+       the long names of the orders would otherwise leave it room for a word or less. */
+    .so-result {
+        min-width: 16.5rem;
+    }
+
     .so-series__review {
         width: 7rem;
     }
@@ -259,10 +284,6 @@
 
     .so-series .so-library + .so-library::before {
         content: none;
-    }
-
-    .so-series > tbody > tr > td > select {
-        width: 100%;
     }
 
     /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
@@ -317,10 +338,26 @@
     scrollbar-gutter: stable;
 }
 
+/* The head of the list covers the rows that scroll under it to its own bottom edge. A table whose
+   borders collapse paints each border with the table rather than with its cell, so the line under
+   the sticky head stayed where the table put it, and the text of a row scrolled under the head
+   showed between the head and the first row. The list keeps each border on its own cell instead. */
+.so-scroll .so-episodes {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
 .so-plan {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: var(--space-6);
+}
+
+/* A row of the strip under its cells, such as why nothing can be set on the media server chosen in
+   the Media Server menu above it. */
+.so-plan__row {
+    grid-column: 1 / -1;
+    min-width: 0;
 }
 
 .so-plan__cell {
@@ -379,6 +416,21 @@
     .so-plan__series,
     .so-plan__new {
         grid-column: span 2;
+    }
+
+    .so-plan__row {
+        padding: var(--space-6) var(--space-4) 0;
+    }
+
+    /* With the Media Server menu first, the strip holds its four settings in four columns of one
+       width, which no longer stand over the list's columns. */
+    .so-plan--server {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .so-plan--server > .so-plan__series,
+    .so-plan--server > .so-plan__new {
+        grid-column: auto;
     }
 
     .so-episodes {

@@ -25,10 +25,12 @@ use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\MediaCompletenessInspector;
 use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\Libraries\LibraryRepository;
+use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\Presence\CachedMercurePresence;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -88,6 +90,7 @@ class TaskWorkerService
         private readonly TaskHandler $taskHandler,
         private readonly MercurePublisher $publisher,
         private readonly SharedCountRefresher $sharedCounts,
+        private readonly RunWait $runWait,
     ) {}
 
     /** @return Result<null> */
@@ -206,8 +209,14 @@ class TaskWorkerService
             return false;
         }
         $job = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if (!$job->isSuccess()) {
+            return false;
+        }
+        $status = JobLifecycle::tryFrom($job->getValue()->status);
 
-        return $job->isSuccess() && (JobLifecycle::tryFrom($job->getValue()->status)?->isTerminal() ?? false);
+        // A run that went back to the queue to wait has no worker in its row, so no signal can
+        // be meant for this one.
+        return ($status?->isTerminal() ?? false) || ($status === JobLifecycle::Queued && $job->getValue()->workerPid === null);
     }
 
     /** Whether the job ran a task a script declares, including one switched off since. */
@@ -304,6 +313,8 @@ class TaskWorkerService
                 return Result::noOp('Task run #' . $jobId . ' was no longer waiting for a worker when its worker started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
             }
             $claimed = true;
+            // A run that waited and looks again has started before, and its row kept the time.
+            $this->runWait->beginRun($job->startedAt !== null);
             $this->deadline->bindJob($jobId, $this->taskJobLifecycleRepository, $this->resultHandler);
             return $this->executeJob($jobId, $job, $taskKey, $jobTargetPaths, $jobPrimaryPath);
         } finally {
@@ -414,7 +425,10 @@ class TaskWorkerService
         $this->logger->debug('Task executable created: ' . get_class($task), LogCategory::forClass(self::class));
 
         $taskLabel = $definition->getLabel();
-        $this->runEvents->started($job->id, $job->origin, $definition, count($jobTargetPaths));
+        // A run that waited and looks again started once, and the Events page says so once.
+        if (!$this->runWait->resumed()) {
+            $this->runEvents->started($job->id, $job->origin, $definition, count($jobTargetPaths));
+        }
 
         $options = $definition->getDefaultOptions();
         /** @var array<string, mixed> $options */
@@ -599,6 +613,14 @@ class TaskWorkerService
             return Result::noOp('The task is canceled.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
 
+        $waitUntil = $this->runWait->until();
+        if ($waitUntil !== null && !$executeResult->isFailure()) {
+            $waited = $this->returnToQueue($job, $waitUntil, $this->runWait->line());
+            if ($waited !== null) {
+                return $waited;
+            }
+        }
+
         if ($executeResult->isFailure()) {
             $taskProgressReporter->emit('failed', 100, ReaderMessage::of($executeResult), $context->getPrimaryPath(), 'error', DesktopNotice::extra($job->origin, null));
             $cause = $executeResult->getFailureReason();
@@ -650,6 +672,33 @@ class TaskWorkerService
         $this->mercurePresence->flushMetrics('job ' . $jobId);
 
         return Result::success('The task is complete.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Puts the run back in the queue until `$until`, as {@see RunWait} asked, and tells the open
+     * pages, so its row changes in place to say what it waits for and when it looks again, and
+     * its Stages list shows every stage it has not finished as waiting. A run
+     * whose stop was asked meanwhile is not put back, and null lets the caller end it as usual.
+     *
+     * @return Result<null>|null
+     */
+    private function returnToQueue(TaskJob $job, int $until, string $line): ?Result
+    {
+        $returned = $this->taskJobLifecycleRepository->returnToQueue($job->id, DbClock::fromTimestamp($until), $line)
+            ->log($this->resultHandler, __METHOD__);
+        if (!$returned->isSuccess() || !$returned->getValue()) {
+            return null;
+        }
+        $this->logger->info($line, LogCategory::forClass(self::class));
+        // The checklist the run stored for the wait goes with the event, so an open Stages list
+        // shows its unfinished stages as waiting at once rather than at the next page load.
+        $stages = $this->taskJobRepository->progressStages($job->id)->log($this->resultHandler, __METHOD__);
+        $extra = $stages->isSuccess() && !$stages->getValue()->isEmpty() ? ['stages' => $stages->getValue()->toArray()] : [];
+        $this->publisher->publishTaskEvent($job->id, TaskProgressEvent::make($job->id, JobLifecycle::Queued->value, 0, $line, null, $job->taskKey, $extra))
+            ->log($this->resultHandler, __METHOD__);
+        $this->mercurePresence->flushMetrics('job ' . $job->id);
+
+        return Result::success('The run waits in the queue and looks again later.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -1362,7 +1362,10 @@ final class SecurityControllerTest extends TestCase
         self::assertArrayNotHasKey(AppHostNames::SETTING, $this->storedGlobalConfig());
     }
 
-    /** Add puts a refused name on the list and off the notice, and the page reloads to show it. */
+    /**
+     * Add puts a refused name on the list and off the notice, and the page stays: the answer
+     * names the list as it is now, which the page writes into the field in place.
+     */
     public function testAddingARefusedNameAllowsItAndClearsItsNotice(): void
     {
         file_put_contents($this->configPath, (string) json_encode([
@@ -1375,7 +1378,8 @@ final class SecurityControllerTest extends TestCase
 
         $response = $this->controller()->allowHostName(new Request('POST', '/settings/security/host-names/allow', [], [], ['name' => 'Media.LAN']));
 
-        self::assertSame('true', $response->getHeaders()['HX-Refresh'] ?? null);
+        self::assertArrayNotHasKey('HX-Refresh', $response->getHeaders());
+        self::assertSame('{"host-name-settled":{"allowed":"nas, media.lan"}}', $response->getHeaders()['HX-Trigger'] ?? null);
         self::assertSame('nas, media.lan', $this->storedGlobalConfig()[AppHostNames::SETTING] ?? null);
         self::assertSame([], (new RefusedHostNames($this->refusedPath))->names());
     }
@@ -1396,8 +1400,10 @@ final class SecurityControllerTest extends TestCase
     {
         (new RefusedHostNames($this->refusedPath))->record('evil.example');
 
-        $this->controller()->dismissHostName(new Request('POST', '/settings/security/host-names/dismiss', [], [], ['name' => 'evil.example']));
+        $response = $this->controller()->dismissHostName(new Request('POST', '/settings/security/host-names/dismiss', [], [], ['name' => 'evil.example']));
 
+        self::assertArrayNotHasKey('HX-Refresh', $response->getHeaders());
+        self::assertSame('{"host-name-settled":{"allowed":null}}', $response->getHeaders()['HX-Trigger'] ?? null);
         self::assertSame([], (new RefusedHostNames($this->refusedPath))->names());
         self::assertArrayNotHasKey(AppHostNames::SETTING, $this->storedGlobalConfig());
     }

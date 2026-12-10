@@ -571,6 +571,30 @@ A worker that reads the duty's request between two files, in the moment before t
 ends its run as canceled rather than failed with its time limit, because the first terminal
 write wins.
 
+### A run that waits goes back to the queue
+
+A task whose work waits for something outside it, such as Ask Connections to Rescan for a title
+whose files are still being copied, asks `RunWait::waitUntil()` for a time to look again and the
+sentence that says why. When the task returns without a failure, `TaskWorkerService` calls
+`TaskJobLifecycleRepository::returnToQueue()`, which sets the same job back to `queued` with that
+time in `not_before` and the sentence in `latest_log_line`, clears its worker, its time limit and
+its progress, and releases its path locks. It stores the run's stage checklist as
+`StageSnapshot::waiting()` gives it, so every stage the run had not finished reads waiting and a
+finished stage stays done, and `TaskJobRepository::progressStages()` reads a queued run's
+checklist the same way, for a run stored before this rule. The write changes the row only while
+the run is `running` with no stop asked, so a Stop that came first ends the run as usual. The
+worker then publishes the `queued` progress event with that checklist, which changes the run's
+row and its Stages list in place on every open page, and the run holds no worker and no place
+under Max Parallel Workers while it waits. The drain
+claims it again once `not_before` passes.
+
+A run claimed again keeps its first `started_at`, because `markClaimedRunning()` writes it only
+when it is empty, and `RunWait::beginRun()` tells the worker and the task that the run is looking
+again. That run records no second start on the Events page, and `BatchTaskFinalizer` adds its log
+after the log of each earlier look rather than replacing it. Its file results replace those of the
+earlier look, as every run of a job's batch does. Stop cancels a run that waits as it cancels any
+queued run.
+
 A worker ended this way writes neither its closing line nor its saved log. The closing line
 becomes "Canceled (worker process terminated) at N%." followed by the last progress line the
 worker wrote, read from the job row after the worker is gone. `StoppedRunLog` copies the
@@ -1650,6 +1674,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Export Support Database](../site/content/manual/system-tasks/export-support-database.md) | `export-support-database` | `a7825133` | `CreateSupportExportSystemTask` |
 | [Export Support Logs](../site/content/manual/system-tasks/export-support-logs.md) | `export-support-logs` | `d1f1d7e4` | `SupportLogsExportSystemTask` |
 | [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md) | `export-table-view-as-csv` | `09d9afa7` | `ExportAsCsvSystemTask` |
+| [Fetch Other Orders](../site/content/manual/system-tasks/fetch-other-orders.md) | `fetch-other-orders` | `6e993606` | `FetchOtherOrdersSystemTask` |
 | [Find Unrecorded Trash Files](../site/content/manual/system-tasks/find-unrecorded-trash-files.md) | `find-unrecorded-trash-files` | `ee46c31f` | `FindUnrecordedTrashSystemTask` |
 | [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) | `finish-media-server-reads` | `aaae34bd` | `FinishMediaServerReadsSystemTask` |
 | [Finish Restores](../site/content/manual/system-tasks/finish-restores.md) | `finish-restores` | `8e1ef84d` | `FinishRestoresSystemTask` |
@@ -1682,6 +1707,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | `read-detailed-mediainfo` | `344efb6d` | `ReadDetailedMediaInfoSystemTask` |
 | [Read Missing MediaInfo](../site/content/manual/system-tasks/read-missing-mediainfo.md) | `read-missing-mediainfo` | `a3596770` | `MediaInfoSyncSystemTask` |
 | [Read New Subtitles](../site/content/manual/system-tasks/read-new-subtitles.md) | `read-new-subtitles` | `ea79ef4f` | `ReadNewSubtitlesSystemTask` |
+| [Read Speech Profiles](../site/content/manual/system-tasks/read-speech-profiles.md) | `read-speech-profiles` | `55d2172f` | `ReadSpeechProfilesSystemTask` |
 | [Rebuild Music Credits](../site/content/manual/system-tasks/rebuild-music-credits.md) | `rebuild-music-credits` | `e6bac94b` | `RebuildMusicCreditsSystemTask` |
 | [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md) | `rebuild-title-metadata` | `ea85805a` | `RebuildTitleMetadataSystemTask` |
 | [Record Trash Drives](../site/content/manual/system-tasks/record-trash-drives.md) | `record-trash-drives` | `07c478db` | `FindTrashFoldersSystemTask` |

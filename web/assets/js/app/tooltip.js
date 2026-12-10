@@ -360,15 +360,19 @@ function popupIsOpen(trigger) {
 }
 
 /**
- * Whether the trigger sits inside an open popover, such as the open menu of a combobox. A
- * popover is drawn in the browser's top layer, above every z-index on the page, so a tooltip
- * over one of its options has to open in the top layer too.
+ * Whether a popover is open on the page, such as the open menu of a combobox. A popover is drawn
+ * in the browser's top layer, above every z-index on the page, so a tooltip over one of its
+ * options, or over a control beside it such as an icon in the combobox's own field, has to open
+ * in the top layer too, or it is drawn under the menu.
  *
  * @param {HTMLElement} trigger
  * @returns {boolean}
  */
-function insideOpenPopover(trigger) {
-    for (let node = trigger.parentElement; node !== null; node = node.parentElement) {
+function besideOpenPopover(trigger) {
+    for (const node of trigger.ownerDocument.querySelectorAll("[popover]")) {
+        if (node === tooltipEl) {
+            continue;
+        }
         try {
             if (node.matches(":popover-open")) {
                 return true;
@@ -405,7 +409,7 @@ function showTooltip(trigger) {
 
     // A popover opened after the menu is drawn above it, and it must be open before it is
     // placed, because the placement measures it.
-    if (insideOpenPopover(trigger) && typeof el.showPopover === "function") {
+    if (besideOpenPopover(trigger) && typeof el.showPopover === "function") {
         el.setAttribute("popover", "manual");
         el.hidden = false;
         el.showPopover();

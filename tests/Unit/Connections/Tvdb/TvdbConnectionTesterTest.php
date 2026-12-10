@@ -54,7 +54,7 @@ final class TvdbConnectionTesterTest extends TestCase
         $result = $tester->test('thetvdb', ['type' => 'thetvdb', 'api_key' => self::KEY], []);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('TVDB refused the API key (HTTP 401).', $result->getMessage());
+        self::assertStringContainsString('TVDB at api4.thetvdb.com refused the API key.', $result->getMessage());
     }
 
     public function testALoginWithoutATokenFails(): void
@@ -88,7 +88,7 @@ final class TvdbConnectionTesterTest extends TestCase
         $result = $tester->test('thetvdb', ['type' => 'thetvdb', 'api_key' => self::KEY], []);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('TVDB unreachable', $result->getMessage());
+        self::assertStringContainsString('TVDB did not answer at api4.thetvdb.com', $result->getMessage());
     }
 
     public function testALoginStoresItsTokenAndTheNextTestOnlyProbesWithIt(): void

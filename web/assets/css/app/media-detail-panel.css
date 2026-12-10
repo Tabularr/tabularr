@@ -607,10 +607,9 @@
    end at the right edge.
 
    It is secondary text, read last, so it takes the header's muted text color, a touch fainter
-   than the title, the facts, and the IDs, at the caption size of the location line. It sits at
-   the band's right end, where the shade over the picture is lightest, so it casts the header's
-   dark shade close around its letters in every theme, which holds it over a pale picture. Its
-   links take the band's full text color under the pointer. */
+   than the title, the facts, and the IDs, at the caption size of the location line, and casts no
+   shadow, because the band's shade holds it well enough to read. Its links take the band's full
+   text color under the pointer. */
 .media-detail__metadata {
     position: relative;
     flex: 1 1 0;
@@ -631,7 +630,6 @@
     line-height: 14px;
     text-align: right;
     text-wrap: balance;
-    text-shadow: 0 1px 2px var(--header-text-shade), 0 0 var(--space-3) var(--header-text-shade);
     transform: translateY(-50%);
 }
 

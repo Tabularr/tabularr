@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {readFileSync} from "node:fs";
 import {closeColumnPicker, openColumnPicker, toggleColumnPicker} from "app/column-picker";
 import {columnLabel} from "app/builder-columns";
 import {hasTrackColumn, normalizeStyleColumns, sharedOperatorOptions, sortStyleColumns} from "app/style-columns";
@@ -224,6 +225,70 @@ describe("the picker of one column", () => {
     afterEach(() => {
         closeColumnPicker();
         document.body.innerHTML = "";
+    });
+
+    /**
+     * The picker as tall as its content: the full 420 pixels while it lists a source beside its
+     * columns, and 120 once a search narrows it to a few results.
+     *
+     * @param {{top: number}} field where the field stands in a 768 pixel window
+     */
+    const sized = (field) => {
+        vi.spyOn(window, "innerHeight", "get").mockReturnValue(768);
+        button.getBoundingClientRect = () => ({left: 100, top: field.top, width: 200, height: 28, right: 300, bottom: field.top + 28, x: 100, y: field.top, toJSON: () => ({})});
+        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+            if (!this.classList.contains("columns-picker")) {
+                return 0;
+            }
+            return this.querySelector(".columns-picker-body--search") ? 120 : 420;
+        });
+    };
+    const search = (text) => {
+        const box = picker().querySelector(".search-field-input");
+        box.value = text;
+        box.dispatchEvent(new Event("input", {bubbles: true}));
+    };
+
+    it("shrinks to its results and stays against a field it opened above", () => {
+        sized({top: 700});
+        toggle("audio.language");
+        expect(picker().style.top).toBe(`${700 - 420 - 4}px`);
+
+        search("title");
+
+        expect(picker().style.maxHeight).toBe("120px");
+        expect(picker().style.top).toBe(`${700 - 120 - 4}px`);
+        vi.restoreAllMocks();
+    });
+
+    it("stays under a field it opened below while a search narrows it", () => {
+        sized({top: 300});
+        toggle("audio.language");
+        expect(picker().style.top).toBe(`${300 + 28 + 4}px`);
+
+        search("title");
+
+        expect(picker().style.top).toBe(`${300 + 28 + 4}px`);
+        expect(picker().style.maxHeight).toBe("120px");
+        vi.restoreAllMocks();
+    });
+
+    it("keeps the side it opened on when a narrowed list would fit on the other", () => {
+        // 438 pixels of room above and 302 below: the full list opens above, and a narrowed one
+        // that would fit below stays above, against its field.
+        sized({top: 450});
+        toggle("audio.language");
+        expect(picker().style.top).toBe(`${450 - 420 - 4}px`);
+
+        search("title");
+
+        expect(picker().style.top).toBe(`${450 - 120 - 4}px`);
+        vi.restoreAllMocks();
+    });
+
+    it("lets a searched list shrink rather than keep the height of the two lists", () => {
+        const css = readFileSync("web/assets/css/app/columns-picker.css", "utf8");
+        expect(css).toMatch(/\.columns-picker-body--search \{[^}]*flex-basis: auto;/);
     });
 
     it("has no boxes, no Selected list, no Only, and no footer", () => {

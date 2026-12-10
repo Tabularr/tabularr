@@ -98,7 +98,7 @@ use App\Tasks\User\Rename\RenameReport;
     renamesOnly        : true,
     description        : 'Selected files are renamed in place.',
     changeVerb         : 'renamed',
-    icon               : 'fa-pen',
+    icon               : 'fa-i-cursor',
     category           : 'manage',
     // Accept every extension. A plan may target a .srt or .nfo sidecar rather than only
     // video.

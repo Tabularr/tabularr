@@ -188,8 +188,8 @@ import {followJob, followJobProgress} from "app/restore-job";
  * would be a second surface to drift out of step with it.
  *
  * The alt button is an alternative commit, so it is `secondary`, the light accent wash, and
- * never a second solid button. `danger` is for a second destructive commit, such as Trash All
- * beside Trash Selected. Any other value reads as `secondary`.
+ * never a second solid button. `danger` is for a second destructive commit beside the first,
+ * which is an outline rather than a second solid button. Any other value reads as `secondary`.
  *
  * The alt button resolves at once unless `runsTask` is true. A task-backed alt action sends
  * its choice to `task.submit` and waits for the result. Read `choice` to distinguish actions.

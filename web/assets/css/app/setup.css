@@ -950,6 +950,12 @@
     border-bottom: 0;
 }
 
+/* The one problem a feature's setting brings, under its row, across the whole width. */
+.setup-row__setting-warning {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
 .setup-row__mark {
     display: inline-flex;
     justify-content: center;

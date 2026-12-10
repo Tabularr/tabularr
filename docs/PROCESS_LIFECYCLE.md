@@ -53,6 +53,8 @@ entrypoint, the Windows service and logon task, and the development wrapper.
    deletion when it reads one. A file it still cannot read stays for the next poll.
 
 2. A supervisor launches the server and owns that file's lifecycle. It:
+   - provisions the data root and renders the Caddyfile from `config.json` before each launch,
+     so a restart starts the server on the web server's settings as they are saved now,
    - deletes any leftover intent file before each launch,
    - starts the server,
    - polls for the intent file, and watches for the server exiting on its own,
@@ -607,7 +609,12 @@ unit again 10 s later.
 
 #### A failed Caddyfile render
 
-The supervisor renders the Caddyfile before the first launch. When the render fails, it
+The supervisor renders the Caddyfile before every launch: the first, each restart from the power
+menu, each start after one that failed, and each start after a wait for a held port. A setting
+whose text says it takes effect when Tabularr restarts, such as Web Workers or PHP Threads, is a
+line of that file, so the restart is what applies it. In a container the entrypoint has just
+provisioned and rendered before the first launch, and says so with `APP_LIFECYCLE_PROVISIONED`, so
+the supervisor skips that launch's pass and makes every later one. When the render fails, it
 starts on the previous rendered Caddyfile only if every `root` in that file is this install's
 `web/` folder. A `root` that is a placeholder, as the file hand-off's
 `{resp.header.X-Tabularr-File-Root}` is, names no folder and is passed over. Otherwise it exits 78 with a message naming both folders and the render's

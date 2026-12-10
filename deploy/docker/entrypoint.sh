@@ -1028,7 +1028,9 @@ export APP_CONTAINER_DATA
 #
 # Their reports go to the log only when they fail. A warning of theirs is on stderr, which is
 # never held back, and PHP's own, which is on stdout, is printed from the report. run-app.sh skips
-# its own pass over the two, which would repeat this one.
+# its own pass over the two before its first launch, which would repeat this one, and makes it
+# before every later launch, such as a restart from the power menu, so a restart applies
+# config.json. A render that fails then starts on the previous Caddyfile, as on the other shapes.
 #
 # Both of these write into $TABULARR_DATA_DIR and nothing writes into /app. That is what lets this
 # image run as any uid that owns the data, such as TrueNAS's 568 or a NAS UI's "run as"

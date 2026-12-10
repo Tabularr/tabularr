@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Timing;
 
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\MediaProcessing\Subtitles\Timing\VobSubCutter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\PictureSubtitles;
@@ -97,6 +99,89 @@ final class VobSubCutterTest extends TestCase
 
         self::assertTrue($cutter->cut(self::HEADER . "id: en, index: 0\n", self::picture(0x20, 1_000), 0, null)->isParsingFailure());
         self::assertTrue($cutter->cut("id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000004000\n", self::picture(0x20, 1_000), 0, null)->isParsingFailure());
+    }
+
+    /**
+     * Each picture of the index is a line. Three parts move their pictures by their own offsets,
+     * the delay is added into the times, and the pictures between the parts are taken out of the
+     * index and their packs out of the `.sub` file.
+     */
+    public function testAChangeInThreePartsMovesEachPictureByItsPart(): void
+    {
+        $sub = self::picture(0x20, 1_000) . self::picture(0x20, 1_000) . self::picture(0x20, 1_000) . self::picture(0x20, 1_000) . self::picture(0x20, 1_000);
+        $idx = self::HEADER . "id: en, index: 0\r\ndelay: 00:00:00:500\r\n"
+            . "timestamp: 00:00:00:500, filepos: 000000000\r\ntimestamp: 00:00:04:500, filepos: 000000800\r\n"
+            . "timestamp: 00:00:09:500, filepos: 000001000\r\ntimestamp: 00:00:14:500, filepos: 000001800\r\n"
+            . "timestamp: 00:00:19:500, filepos: 000002000\r\n";
+
+        $retimed = $this->retime($idx, $sub, [
+            SubtitleSyncPart::range(1, 1, 1.0, 1_000),
+            SubtitleSyncPart::range(3, 3, 1.0, -6_000),
+            SubtitleSyncPart::range(5, null, 2.0, -30_000),
+        ]);
+
+        self::assertSame([
+            self::HEADER . "id: en, index: 0\r\n"
+            . "timestamp: 00:00:02:000, filepos: 000000000\r\ntimestamp: 00:00:04:000, filepos: 000000800\r\n"
+            . "timestamp: 00:00:10:000, filepos: 000001000\r\n",
+            substr($sub, 0, 0x800) . substr($sub, 0x1000, 0x800) . substr($sub, 0x2000),
+        ], $retimed);
+    }
+
+    /** A picture moved before the start is kept at zero while it is still on screen then, and left out when it is not. */
+    public function testAPictureMovedBeforeTheStartIsKeptAtZeroOnlyWhileItIsShown(): void
+    {
+        $sub = self::picture(0x20, 2_000) . self::picture(0x20, 2_000);
+        $idx = "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\ntimestamp: 00:00:04:000, filepos: 000000800\n";
+
+        self::assertSame(
+            ["id: en, index: 0\ntimestamp: 00:00:00:000, filepos: 000000000\n", substr($sub, 0x800)],
+            $this->retime($idx, $sub, [SubtitleSyncPart::range(1, null, 1.0, -4_500)]),
+        );
+    }
+
+    /** The parts number the pictures of one language, so an index of several takes only one part over every picture. */
+    public function testAChangeInPartsOfAnIndexOfSeveralLanguagesIsRefused(): void
+    {
+        $sub = self::picture(0x20, 2_000) . self::picture(0x21, 2_000);
+        $idx = "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\nid: fr, index: 1\ntimestamp: 00:00:01:000, filepos: 000000800\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, 500)])->getValue();
+
+        $result = (new VobSubCutter())->retime($idx, $sub, $change);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('The index holds pictures in 2 languages, and a change in parts numbers the pictures of one.', $result->getMessage());
+        self::assertSame(
+            ["id: en, index: 0\ntimestamp: 00:00:01:500, filepos: 000000000\nid: fr, index: 1\ntimestamp: 00:00:01:500, filepos: 000000800\n", $sub],
+            $this->retime($idx, $sub, [SubtitleSyncPart::range(1, null, 1.0, 500)]),
+        );
+    }
+
+    /** A part that moves its first picture before a picture of the part before it is refused. */
+    public function testPartsThatPutAPictureBeforeThePictureBeforeItAreRefused(): void
+    {
+        $sub = self::picture(0x20, 1_000) . self::picture(0x20, 1_000);
+        $idx = "id: en, index: 0\ntimestamp: 00:00:05:000, filepos: 000000000\ntimestamp: 00:00:07:000, filepos: 000000800\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3_000)])->getValue();
+
+        $result = (new VobSubCutter())->retime($idx, $sub, $change);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('Picture 2 would show before picture 1, so the parts would put the pictures out of order.', $result->getMessage());
+    }
+
+    /**
+     * @param list<SubtitleSyncPart> $parts
+     * @return list<string>
+     */
+    private function retime(string $idx, string $sub, array $parts): array
+    {
+        $change = SubtitleSyncChange::inParts($parts);
+        self::assertTrue($change->isSuccess(), $change->getMessage());
+        $retimed = (new VobSubCutter())->retime($idx, $sub, $change->getValue());
+        self::assertTrue($retimed->isSuccess(), $retimed->getMessage());
+
+        return $retimed->getValue();
     }
 
     /** @return list<string> */

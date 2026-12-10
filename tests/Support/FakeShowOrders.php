@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Models\Result;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -36,6 +37,13 @@ final class FakeShowOrders implements MediaServerShowOrders
     /** @var array<array-key, list<ServerEpisode>> by remote id of the show */
     public array $shown = [];
 
+    /**
+     * The title of each episode the listings name, by its guid, 'Title of' the guid where none is set.
+     *
+     * @var array<string, string>
+     */
+    public array $titles = [];
+
     /** @var list<string> what was asked, as "set 900 tvdbDvd" and "refresh 901" */
     public array $asked = [];
 
@@ -55,8 +63,19 @@ final class FakeShowOrders implements MediaServerShowOrders
     /** Whether the server answers nothing. */
     public bool $away = false;
 
+    /** The kind of failure a server that answers nothing carries, as the real clients' failures do, or null for none. */
+    public ?ConnectionFailure $awayAs = null;
+
     /** Whether a read of a show's episodes gets no answer, as when Plex goes away right after it took an order. */
     public bool $episodesAway = false;
+
+    /** Whether the server takes an order but shows the episodes as before until {@see catchUp()}. */
+    public bool $lags = false;
+
+    /** Whether each read of a show's episodes answers another GUID, as a server that never settles would. */
+    public bool $restless = false;
+
+    private int $restlessReads = 0;
 
     /** The server's own id, which another server at the address does not share. */
     public string $id = 'server-a';
@@ -90,14 +109,14 @@ final class FakeShowOrders implements MediaServerShowOrders
     #[Override]
     public function serverId(Connection $connection, string $baseUrl): Result
     {
-        return $this->away ? Result::dependencyFailure('Plex did not answer.') : Result::successWithString($this->id);
+        return $this->away ? $this->gone() : Result::successWithString($this->id);
     }
 
     #[Override]
     public function shows(Connection $connection, string $baseUrl, array $remoteIds, bool $counted = true): Result
     {
         if ($this->away) {
-            return Result::dependencyFailure('Plex did not answer.');
+            return $this->gone();
         }
         if ($counted) {
             $this->reads[] = 'shows';
@@ -107,7 +126,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         }
         $shows = [];
         foreach ($this->items as $remoteId => $library) {
-            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId));
+            $shows[] = new ServerShow((string) $remoteId, $this->guid, 'Some Show', 2019, $library, 'Library ' . $library, $this->order, $this->offered, $this->libraryOrders[$library], $this->refreshedAt, 4, $this->fingerprintOf((string) $remoteId), numbersByFile: $this->numbersByFile);
         }
 
         return Result::successWithArray($shows);
@@ -120,7 +139,7 @@ final class FakeShowOrders implements MediaServerShowOrders
     public function fingerprints(Connection $connection, string $baseUrl, array $remoteIds): Result
     {
         if ($this->away) {
-            return Result::dependencyFailure('Plex did not answer.');
+            return $this->gone();
         }
         $this->reads[] = 'fingerprints ' . implode(',', $remoteIds);
         $shows = $this->shows($connection, $baseUrl, $remoteIds, false);
@@ -139,7 +158,16 @@ final class FakeShowOrders implements MediaServerShowOrders
     {
         $this->reads[] = 'episodes ' . $show->remoteId;
 
-        return $this->episodesAway ? Result::dependencyFailure('Plex did not answer.') : Result::successWithArray($this->shown[$show->remoteId] ?? []);
+        if ($this->episodesAway) {
+            return Result::dependencyFailure('Plex did not answer.');
+        }
+        $shown = $this->shown[$show->remoteId] ?? [];
+        if ($this->restless) {
+            $read = ++$this->restlessReads;
+            $shown = array_map(static fn(ServerEpisode $episode): ServerEpisode => new ServerEpisode($episode->remoteId, $episode->season, $episode->number, $episode->guid . '/' . $read, $episode->title, $episode->date, $episode->ids, $episode->paths), $shown);
+        }
+
+        return Result::successWithArray($shown);
     }
 
     #[Override]
@@ -149,7 +177,7 @@ final class FakeShowOrders implements MediaServerShowOrders
         $episodes = [];
         foreach ($this->lists[$orderId] ?? [] as $code => $guid) {
             [$season, $number] = sscanf($code, 'S%dE%d') ?? [0, 0];
-            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, 'Title of ' . $guid);
+            $episodes[] = new ServerEpisode('', (int) $season, (int) $number, $guid, $this->titles[$guid] ?? 'Title of ' . $guid);
         }
 
         return $episodes === [] ? Result::dependencyFailure('Plex\'s metadata service lists no episodes of this series in the order.') : Result::successWithArray($episodes);
@@ -161,20 +189,15 @@ final class FakeShowOrders implements MediaServerShowOrders
         $this->asked[] = trim('set ' . $show->remoteId . ' ' . $orderId);
         if (!$this->refuses || $this->setsAnyway) {
             $this->order = $orderId;
-            $this->follow((string) $show->remoteId);
+            if (!$this->lags) {
+                $this->follow((string) $show->remoteId);
+            }
         }
         if ($this->onSet !== null) {
             ($this->onSet)();
         }
 
         return $this->refuses ? Result::dependencyFailure('Plex did not answer.') : Result::success();
-    }
-
-    /** A fake server cannot say whether it updates, so a wait reads its episodes as before. */
-    #[Override]
-    public function updating(Connection $connection, string $baseUrl, ServerShow $show): Result
-    {
-        return Result::runtimeFailure('The fake server lists no activities.');
     }
 
     #[Override]
@@ -184,6 +207,12 @@ final class FakeShowOrders implements MediaServerShowOrders
         $this->follow($show->remoteId);
 
         return Result::success();
+    }
+
+    /** Shows a lagging server's episodes in the order it took, as it does in its own time. */
+    public function catchUp(string $remoteId = '900'): void
+    {
+        $this->follow($remoteId);
     }
 
     /** Shows the episodes of one library in the order the show follows. */
@@ -200,5 +229,13 @@ final class FakeShowOrders implements MediaServerShowOrders
             $episode->ids,
             $episode->paths,
         ), $this->shown[$remoteId] ?? []);
+    }
+
+    /** @return Result<never> what a server that answers nothing gives, with the kind of failure when one is set */
+    private function gone(): Result
+    {
+        return $this->awayAs === null
+            ? Result::dependencyFailure('Plex did not answer.')
+            : Result::dependencyFailure('Plex did not answer.')->withFailureReason($this->awayAs);
     }
 }

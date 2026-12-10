@@ -285,7 +285,8 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         self::assertStringContainsString('name="library_scan" value="keep" checked data-setup-untimed>', $page);
         self::assertStringContainsString('name="library_scan" value="daily">', $page);
-        self::assertStringContainsString('name="library_scan_time" value="00:30" aria-label="Library Scan time" disabled data-setup-scan-time>', $page);
+        self::assertMatchesRegularExpression('#<div class="combobox date-field setup-time" data-date-field="time"><input type="text" class="combobox-input date-field__input" value="00:30"[^>]* name="library_scan_time" aria-label="Library Scan time" disabled data-setup-scan-time>#', $page, "The time is Tabularr's own field, not the browser's picker.");
+        self::assertStringNotContainsString('type="time"', $page);
         self::assertTrue($this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => 'soon', 'update_check' => '1'])->isFailure());
         self::assertSame('hours', $this->schedule(SetupSchedules::LIBRARY_SCAN)['unit']);
     }
@@ -504,7 +505,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $this->launcher->hold = true;
         $before = $this->automationPage();
         self::assertStringContainsString('<var>ID</var>', $before);
-        self::assertStringContainsString('hx-get="/setup/automation/adds?app=sonarr" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body"', $before, 'the list is drawn again when a job ends');
+        self::assertStringContainsString('hx-get="/setup/automation/adds?app=sonarr" hx-target="this" hx-disinherit="hx-target" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body"', $before, 'the list is drawn again when a job ends');
 
         $this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
             'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',

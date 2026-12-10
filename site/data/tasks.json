@@ -1464,7 +1464,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. A split whose cut is at a chapter mark or at a black screen far from where it was expected, or with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on, and its row says why.",
+            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on.",
             "category": "manage",
             "labels": [
                 {
@@ -1540,10 +1540,9 @@
                     "key": "intro_padding_seconds",
                     "label": "Expected Intro Length",
                     "type": "number",
-                    "description": "The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window. Ignored when Allow Unconfirmed Cuts is on, which searches around the exact fraction instead.",
+                    "description": "The cut is sought this far after the exact fraction of the runtime, assuming the next episode opens with credits, and never farther than half the Cut Search Window.",
                     "default": 30,
                     "names": [
-                        "Allow Unconfirmed Cuts",
                         "Cut Search Window"
                     ],
                     "min": 0,
@@ -1691,8 +1690,8 @@
                     "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime, and turning the option on cuts the file there."
                 },
                 {
-                    "reason": "Two cuts fall less than a minute apart, at {first} and {second}, so the file is not split",
-                    "when": "Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives both times."
+                    "reason": "Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split",
+                    "when": "Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second."
                 }
             ]
         },
@@ -2380,7 +2379,7 @@
                     "key": "shorten_title_folder",
                     "label": "Shorten the Title Folder",
                     "type": "checkbox",
-                    "description": "The title folder of a file that still cannot fit, once its own name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its name and could match the shorter name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
+                    "description": "The title folder of a file that still cannot fit, once its file name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its name and could match the shorter name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
                     "default": false,
                     "warning": "Sonarr or Radarr moves the whole title folder, with the files outside this run."
                 },
@@ -9151,6 +9150,60 @@
             "requires_one_of": [],
             "skips": []
         },
+        "55d2172f": {
+            "label": "Read Speech Profiles",
+            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/ReadSpeechProfilesSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "FFprobe",
+                        "setting": "tools.ffprobe_path"
+                    },
+                    {
+                        "name": "FFmpeg",
+                        "setting": "tools.ffmpeg_path"
+                    }
+                ],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long. 0 means no limit.",
+                    "default": 0,
+                    "folded": true,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "56b77da5": {
             "label": "Restore Watch History",
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
@@ -10506,6 +10559,56 @@
                     "type": "number",
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 120,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
+        "6e993606": {
+            "label": "Fetch Other Orders",
+            "description": "The episode orders TMDB and TVDB offer are fetched for every series whose orders Tabularr does not hold yet, so its Episode Matching card counts the files in each. A scan fetches them for each series it finds, so this is for a library scanned before that, and a series whose orders Tabularr holds costs no request.",
+            "notice": "",
+            "category": "system",
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
+            "scope": "system",
+            "class_file": "src/Tasks/System/FetchOtherOrdersSystemTask.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run fetches the rest. 0 means no limit.",
+                    "default": 43200,
                     "min": 0,
                     "unit": "seconds"
                 }
@@ -13620,7 +13723,7 @@
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
-            "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -13707,6 +13810,41 @@
                     "description": "Only the tracks at these positions are selected, counting the file's subtitle or audio tracks from 1, or last for the final track. Leave blank for every position.",
                     "default": [],
                     "heading": "Tracks"
+                },
+                {
+                    "key": "sync_method",
+                    "label": "Sync Method",
+                    "type": "select",
+                    "description": "Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
+                    "default": "offset",
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Speech",
+                        "Offset and Speed"
+                    ],
+                    "choices": [
+                        {
+                            "value": "offset",
+                            "label": "Offset and Speed"
+                        },
+                        {
+                            "value": "speech",
+                            "label": "Against the Speech"
+                        }
+                    ]
+                },
+                {
+                    "key": "speech_audio_track",
+                    "label": "Audio Track",
+                    "type": "number",
+                    "description": "With Against the Speech, the audio track to listen to, counted from 1 among the video's audio tracks. 0 listens to the track in the film's original language.",
+                    "default": 0,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Speech"
+                    ],
+                    "min": 0,
+                    "max": 99
                 },
                 {
                     "key": "offset_ms",
@@ -13851,6 +13989,10 @@
                 {
                     "reason": "No cue timing",
                     "when": "No selected SRT track holds a cue time, as an empty track does."
+                },
+                {
+                    "reason": "No track synced to the speech",
+                    "when": "The *Sync Method* is Against the Speech, and no selected track lines up clearly with the speech, has enough spoken lines, or needs a change. The details list each track with its reason."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -14046,7 +14188,7 @@
                     "key": "placeholder_titles",
                     "label": "Placeholder Episode Titles",
                     "type": "tag-input",
-                    "description": "A file whose name holds one of these as a word after a space, such as Show - S01E05 - TBA - 1080p, is renamed. Capitals must match.",
+                    "description": "A file whose file name holds one of these as a word after a space, such as Show - S01E05 - TBA - 1080p, is renamed. Capitals must match.",
                     "default": [
                         "TBA",
                         "TBD"
@@ -14141,7 +14283,7 @@
                 },
                 {
                     "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file's name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
@@ -14735,7 +14877,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -14763,9 +14905,9 @@
             "options": [
                 {
                     "key": "connection_ids",
-                    "label": "Plex Connection",
+                    "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex connection that is asked to refresh the series.",
+                    "description": "The Plex, Jellyfin, or Emby connection that is asked to refresh the series.",
                     "default": []
                 },
                 {
@@ -15877,6 +16019,32 @@
             },
             "options": [
                 {
+                    "key": "tracks_to_compare",
+                    "label": "Tracks to Compare",
+                    "type": "select",
+                    "description": "Audio compares only the audio tracks with the video, Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both.",
+                    "default": "both",
+                    "names": [
+                        "Audio and Subtitles",
+                        "Subtitles",
+                        "Audio"
+                    ],
+                    "choices": [
+                        {
+                            "value": "both",
+                            "label": "Audio and Subtitles"
+                        },
+                        {
+                            "value": "audio",
+                            "label": "Audio"
+                        },
+                        {
+                            "value": "subtitles",
+                            "label": "Subtitles"
+                        }
+                    ]
+                },
+                {
                     "key": "tolerance_seconds",
                     "label": "Track Overrun Tolerance",
                     "type": "number",
@@ -15936,8 +16104,24 @@
                     "when": "No video track of the file carries a duration, so there is nothing to compare."
                 },
                 {
-                    "reason": "Every track ends within {tolerance} of the video",
-                    "when": "Every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                    "reason": "The file has no audio track",
+                    "when": "*Tracks to Compare* is Audio, and the file has no audio track, so there is nothing to compare."
+                },
+                {
+                    "reason": "The file has no subtitle track",
+                    "when": "*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare."
+                },
+                {
+                    "reason": "Every audio and subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every audio track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Audio, and every audio track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
+                },
+                {
+                    "reason": "Every subtitle track ends within {tolerance} of the video",
+                    "when": "*Tracks to Compare* is Subtitles, and every subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track."
                 }
             ]
         },
@@ -16104,7 +16288,7 @@
                 },
                 {
                     "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file's name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
@@ -18701,7 +18885,7 @@
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
-            "description": "Every cue of a subtitle file moves by an offset, and its timing can be stretched to another frame rate.",
+            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -18738,6 +18922,41 @@
                 ]
             },
             "options": [
+                {
+                    "key": "sync_method",
+                    "label": "Sync Method",
+                    "type": "select",
+                    "description": "Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
+                    "default": "offset",
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Speech",
+                        "Offset and Speed"
+                    ],
+                    "choices": [
+                        {
+                            "value": "offset",
+                            "label": "Offset and Speed"
+                        },
+                        {
+                            "value": "speech",
+                            "label": "Against the Speech"
+                        }
+                    ]
+                },
+                {
+                    "key": "speech_audio_track",
+                    "label": "Audio Track",
+                    "type": "number",
+                    "description": "With Against the Speech, the audio track to listen to, counted from 1 among the video's audio tracks. 0 listens to the track in the film's original language.",
+                    "default": 0,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Speech"
+                    ],
+                    "min": 0,
+                    "max": 99
+                },
                 {
                     "key": "offset_ms",
                     "label": "Subtitle Time Offset",
@@ -18867,6 +19086,22 @@
                 {
                     "reason": "No cue timing",
                     "when": "The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says."
+                },
+                {
+                    "reason": "Not synced to the speech, because {reason}",
+                    "when": "The *Sync Method* is Against the Speech, and the speech does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
+                },
+                {
+                    "reason": "Already in sync with the speech",
+                    "when": "The *Sync Method* is Against the Speech, and the lines already start with the speech."
+                },
+                {
+                    "reason": "No video to listen to",
+                    "when": "The *Sync Method* is Against the Speech, and Tabularr holds no video for the subtitle file to listen to."
+                },
+                {
+                    "reason": "The read of the speech was stopped",
+                    "when": "The *Sync Method* is Against the Speech, and the run was stopped, or a library scan started, while Tabularr read the speech of the video."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -19356,8 +19591,12 @@
                     "when": "The media manager gives no answer before the wait ends. The rescan may still finish there."
                 },
                 {
-                    "reason": "Another file of the title is in use",
-                    "when": "Skip Files in Use is on and another file of the title is in use, such as a copy still arriving. The title is queued again once the file settles."
+                    "reason": "The title waits for a file in use",
+                    "when": "Skip Files in Use is on and another file or folder of the title is in use, such as a copy still arriving. The sentence that follows names what holds the title, and the run looks at it again once that settles."
+                },
+                {
+                    "reason": "Task run {run} already waits for the title",
+                    "when": "Skip Files in Use is on, a file of the title is in use, and another run already waits for the title, so this run leaves it to that one."
                 },
                 {
                     "reason": "Its rescan was sent while this run waited",
@@ -20807,7 +21046,7 @@
                     "key": "update_resolution_tag",
                     "label": "Update Resolution Tag",
                     "type": "checkbox",
-                    "description": "A resolution in the name, such as 720p, is replaced with the one MediaInfo reports.",
+                    "description": "A resolution in the name, such as 720p, is replaced with the one MediaInfo reports, and a quality such as [HDTV-720p] with the quality Sonarr or Radarr gives that source at the size MediaInfo reports, such as [SDTV] for a picture under 720 lines. Both stay as they are while Allow Changing File Qualities is off in the Sonarr or Radarr connection that holds the file.",
                     "default": true,
                     "heading": "Tags to Update"
                 },
@@ -20922,6 +21161,10 @@
                 {
                     "reason": "The name already matches MediaInfo",
                     "when": "The name already carries the resolution, codec, and audio language tags the file's MediaInfo gives, as the options ask for them."
+                },
+                {
+                    "reason": "The name keeps the quality Sonarr or Radarr holds",
+                    "when": "Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file. The quality that stays, and where to turn the permission on, follow the reason."
                 },
                 {
                     "reason": "The new name is too long",

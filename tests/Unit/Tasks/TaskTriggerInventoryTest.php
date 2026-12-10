@@ -63,6 +63,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Extract Audio'                                 => Triggerable::Yes,
         'Extract Subtitles'                             => Triggerable::Yes,
         'Extract Video'                                 => Triggerable::Yes,
+        'Fetch Other Orders'                            => Triggerable::WorksOnAFixedTarget,
         'Find Abnormal Episode Bitrate'                 => Triggerable::Yes,
         'Find Abnormal Episode Duration'                => Triggerable::Yes,
         'Find Abnormal Episode Size'                    => Triggerable::Yes,
@@ -121,6 +122,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Read Detailed MediaInfo'                       => Triggerable::Yes,
         'Read Missing MediaInfo'                        => null,
         'Read New Subtitles'                            => null,
+        'Read Speech Profiles'                          => null,
         'Rebuild Frame Count Metadata'                  => Triggerable::Yes,
         'Rebuild Music Credits'                         => Triggerable::WorksOnAFixedTarget,
         'Rebuild Title Metadata'                        => Triggerable::WorksOnAFixedTarget,
@@ -233,6 +235,7 @@ final class TaskTriggerInventoryTest extends TestCase
         yield 'Sync Title Tags' => ['15411cb5', $sentence('Sync Title Tags', 'every tag mapping')];
         yield 'Save Watch History' => ['eaed39c0', $sentence('Save Watch History', 'the media servers')];
         yield 'Find Unrecorded Trash Files' => ['ee46c31f', $sentence('Find Unrecorded Trash Files', 'every trash folder')];
+        yield 'Fetch Other Orders' => ['6e993606', $sentence('Fetch Other Orders', 'every series of the library')];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('fixedTargetRefusals')]
@@ -265,7 +268,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($withAnswer);
 
         self::assertSame($withTarget, $withAnswer);
-        self::assertCount(7, $withAnswer);
+        self::assertCount(8, $withAnswer);
     }
 
     /** A script that gives the answer names no target, so its refusal says what such a target is. */

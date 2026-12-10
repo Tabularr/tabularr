@@ -87,7 +87,7 @@ final class SettingsTrashViewTest extends TestCase
         self::assertStringContainsString('id="trash-empty"', $html);
         self::assertStringContainsString('data-setting-key="trash.empty"', $html);
         self::assertStringContainsString('hx-trigger="refresh"', $html);
-        self::assertMatchesRegularExpression('/id="trash-table"\s+hx-get="\/settings\/trash\/table"\s+hx-target="this"/', $html);
+        self::assertMatchesRegularExpression('/id="trash-table" data-live-morph\s+hx-get="\/settings\/trash\/table"\s+hx-target="this"/', $html);
         self::assertStringNotContainsString('hx-trigger="load, refresh"', $html);
         // The re-read after a restore is triggered by app/settings-trash, which needs the
         // `refresh` trigger above and nothing else. A hidden button clicked from an inline
@@ -612,7 +612,7 @@ final class SettingsTrashViewTest extends TestCase
             'pages/settings/trash.php',
             $this->state($rows) + [
                 'values' => [],
-                'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS,
+                'defaults' => \App\Config\SettingsRegistry::definitions(),
                 'trashDir' => $this->trashDir,
             ],
         );

@@ -6,7 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
-use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaInfo\VideoResolution;
 
 /**
  * Short names for a track's format, as the detail panel's chips and count tables show them.
@@ -65,14 +65,13 @@ final class MediaTrackLabels
         return self::VIDEO_CODECS[strtoupper($format)] ?? (string) MediaInfoDisplayLabels::label(MediaInfoDisplayLabels::KIND_VIDEO, $format);
     }
 
-    /** Codec and resolution tier, such as `HEVC 1080p`, with either half left out when unknown. */
-    public static function video(?string $format, ?int $width, ?int $height): string
+    /**
+     * Codec and resolution, such as `HEVC 1080p`, the resolution named by {@see VideoResolution},
+     * with either half left out when unknown.
+     */
+    public static function video(?string $format, ?int $width, ?int $height, ?float $frameRate): string
     {
-        $tier = ($width ?? 0) > 0 && ($height ?? 0) > 0
-            ? MediaColumnReferenceCatalog::resolveResolutionLabel((int) $width, (int) $height)
-            : '';
-
-        return trim(self::videoCodec($format) . ' ' . $tier);
+        return trim(self::videoCodec($format) . ' ' . (VideoResolution::label($width, $height, $frameRate) ?? ''));
     }
 
     /** The filename spelling of an audio format, such as `EAC3`, `DTS-HD MA` or `AAC`. */

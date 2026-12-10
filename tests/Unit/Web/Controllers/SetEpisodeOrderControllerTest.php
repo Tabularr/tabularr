@@ -18,12 +18,17 @@ use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\WatchHistory\WatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Http\Request;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
 use Tests\Support\EpisodeOrderDatabaseTest;
@@ -31,6 +36,7 @@ use Tests\Support\FakeShowOrders;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /** The Set Episode Order in Plex, Pin to TheTVDB, and Undo Episode Order dialogs, and the run they start. */
 final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
@@ -46,6 +52,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** A Jellyfin server that holds the series too, or null for Plex alone. */
     private ?FakeShowOrders $jellyfin = null;
+
+    /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
+    private ?EpisodeOrderReviewRow $row = null;
 
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
@@ -98,9 +107,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /**
      * The list of series shares its width in fixed parts, so each column keeps its width from page to
      * page, and a long name or order is cut with the whole of it on hover rather than squeezing the
-     * other columns. The order menu is as wide as its longest order, Best Fit of Each Series.
+     * other columns. The order list above it is Tabularr's own combobox, as wide as the order it shows.
      */
-    public function testTheListOfSeriesKeepsItsColumnsAndTheMenuFitsEveryOrder(): void
+    public function testTheListOfSeriesKeepsItsColumnsAndTheMenuFitsItsOrder(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Zebra', '/tv/Zebra', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
@@ -111,7 +120,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<th>New Order</th><th>Result</th><th><span class="sr-only">Review</span></th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
-        self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
+        $every = array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => ($host['ariaLabel'] ?? null) === 'Order for every series'));
+        self::assertCount(1, $every);
+        self::assertStringContainsString('combobox--fit', Cast::toString($every[0]['className'] ?? ''));
+        self::assertStringNotContainsString('<select', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value><bdi>\1</bdi></span>#', $read);
@@ -120,17 +132,21 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * The order menu above the list is as wide as its longest order, and its text stops as far from
-     * the arrow's cell as it starts from the menu's left edge, so Best Fit of Each Series never runs
-     * into the arrow.
+     * The order list above the list of series keeps the width of the order it shows in the toolbar,
+     * which neither stretches nor squeezes it, and a small combobox keeps its text a gap clear of its
+     * arrow, worked out from the arrow's cell, so Closest Order of Each Series never runs into the
+     * arrow. tests/js/combobox-content-width.test.js works the gap out for each size.
      */
     public function testTheOrderMenuLeavesRoomBeforeItsArrow(): void
     {
-        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        $root = dirname(__DIR__, 4) . '/web/assets/css/app/';
+        $css = (string) file_get_contents($root . 'set-episode-order.css');
+        $combobox = (string) file_get_contents($root . 'combobox.css');
 
-
-        // The small select sets its own padding with `select.control.control--sm`, so the rule names as much.
-        self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{[^}]*width: auto;[^}]*\}\s*(?:\/\*[^*]*\*\/\s*)?\.list-toolbar select\.control\.so-wish \{\s*padding-right: calc\(var\(--ctl-chevron-cell\) \+ var\(--ctl-padding-x-compact\)\);/s', $css);
+        self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{\s*flex: none;\s*max-width: 100%;\s*\}/', $css);
+        self::assertMatchesRegularExpression('/\.combobox--sm \{\s*--combobox-toggle-width: 24px;/', $combobox);
+        self::assertMatchesRegularExpression('/\.combobox \.combobox-input \{\s*padding-right: calc\(var\(--combobox-toggle-width\) \+ var\(--combobox-toggle-inset\) - 1px \+ var\(--ctl-padding-x\)\);/', $combobox);
+        self::assertMatchesRegularExpression('/\.combobox--fit \.combobox-input \{[^}]*field-sizing: content;/', $combobox);
     }
 
     /**
@@ -142,7 +158,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1">New Order</label>#s', $html);
+        self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1-input">New Order</label>#s', $html);
+        self::assertSame('set-episode-order-new-1', ComboHosts::withId($html, 'set-episode-order-new-1')['hostId'] ?? null, 'The label names the text box of the list the combobox builds on that host.');
         self::assertMatchesRegularExpression('#<div class="list-toolbar so-toolbar">.*<div class="so-scroll">\s*<div data-set-order-of=#s', $html);
         self::assertStringContainsString('data-table--hover data-table--sticky so-list so-episodes', $html);
         self::assertStringNotContainsString('Watch History</th>', $html, 'The dialog reads no account, so it has no Watch History column.');
@@ -169,9 +186,16 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $html = $this->dialog(['titles' => '1']);
 
-        self::assertStringContainsString('<span class="option-name">Allow Setting Episode Orders</span> is off in Tabularr&#039;s <span class="option-name">Plex</span> connection. Turn&nbsp;it&nbsp;on under Plex Permissions in ' . SettingsPath::Connections->value . '.', $html);
+        self::assertStringContainsString('<span class="option-name">Allow Setting Episode Orders</span> is off in Tabularr&#039;s <span class="option-name">Plex</span> connection.', $html);
+        self::assertStringContainsString('data-tooltip="Opens Plex in ' . SettingsPath::Connections->value . '."', $html, 'Where to turn it on is the button\'s tooltip.');
         self::assertStringNotContainsString('data-set-order-allowed', $html);
         self::assertStringNotContainsString('set-episode-order-preserve', $html);
+        self::assertLessThan(strpos($html, 'data-set-order-waiting'), strpos($html, 'is off in Tabularr'), 'For one series the refusal stands in the strip over the list while the series reads.');
+        self::assertStringContainsString('<div class="so-plan__row">', $html);
+
+        $series = $this->series(['wish' => 'order:tvdbDvd']);
+        self::assertStringContainsString('<div class="so-plan__row"><div class="callout callout--warning callout--sm">', $series, 'The series drawn keeps the refusal in its strip.');
+        self::assertGreaterThan(strpos($series, 'so-plan__new'), strpos($series, 'is off in Tabularr'));
     }
 
     public function testWithoutWritingTheBoxStillSavesAndSaysWhereThePermissionIs(): void
@@ -180,7 +204,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = str_replace(['&nbsp;', "\u{a0}"], ' ', $this->dialog(['titles' => '1']));
 
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="0"', $html);
-        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr saves the marks and puts nothing back.', strip_tags($html));
+        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr puts nothing back.', strip_tags($html));
         self::assertStringContainsString('Turn it on under Plex Permissions in ' . str_replace("\u{a0}", ' ', SettingsPath::Connections->value) . ' before you set the order', strip_tags($html));
     }
 
@@ -255,13 +279,35 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('The library&#039;s, The Movie Database (Aired)', $html);
-        self::assertStringContainsString('<option value="order:tvdbDvd" selected>TheTVDB (DVD)</option>', $html);
+        $order = ComboHosts::withId($html, 'set-episode-order-new-1');
+        self::assertSame('order:tvdbDvd', $order['value'] ?? null);
+        self::assertSame('TheTVDB (DVD)', ComboHosts::pickedLabel($order));
         self::assertStringContainsString('2 files would mix their watch marks if an account watched them', str_replace(['&nbsp;', "\u{a0}"], ' ', $html));
         self::assertSame(2, substr_count($html, 'data-set-order-mix="1"'));
         self::assertStringNotContainsString('Robin', $html, 'No account is named, because none is read.');
         self::assertSame([], $this->server->reads, 'The preview lists no account and reads no history.');
         self::assertStringContainsString('data-set-order-order="order:tvdbDvd" data-set-order-preserve', $html);
         self::assertStringNotContainsString('data-set-order-blocked', $html);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG item 1: an Episode Matching card's line opens the series on
+     * the order the server shows it in now, which the dialog reads as `now`, so the New Order menu
+     * stands on that order, Set Order has nothing to do, and the list says what the server shows of
+     * each file.
+     */
+    public function testASeriesOpensOnTheOrderTheServerShowsItInNow(): void
+    {
+        $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', false, true, tmdbService: 'themoviedb', usedBy: [$plex]);
+
+        $html = $this->series(['wish' => 'now']);
+        self::assertStringContainsString('data-set-order-now>', $html);
+        self::assertStringContainsString('data-set-order-blocked', $html, 'Set Order has nothing to do on the order shown now.');
+        self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
+        self::assertStringContainsString('&quot;value&quot;:&quot;' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '&quot;', $html);
+        self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
     }
 
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
@@ -324,7 +370,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->orders->items = ['900' => '1', '901' => '2'];
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertStringContainsString('both of its libraries', $html);
+        self::assertStringContainsString('Set Order changes the order in both libraries,', strip_tags($html));
         self::assertStringContainsString('title="Library 1, Library 2" data-title-value>Library 1, Library 2</span>', $html);
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
@@ -338,6 +384,41 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->allowed = [ConnectionChange::EpisodeOrders];
         self::assertStringContainsString('Plex refreshes the series.', $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1']))->getBody());
         self::assertSame(['refresh 900'], $this->orders->asked);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG, from REVIEW-EVERY-ORDER-AND-JELLYFIN-EMBY: the Set panel of
+     * an open card asks for its count as the card is drawn, and a card is a preview, which asks a
+     * server nothing (owner, 2026-12-06). So the panel counts only from a read the dialog already
+     * kept, says plainly when none is kept, and the read happens when the person opens the dialog.
+     */
+    public function testTheCardsSetCountComesOnlyFromAKeptReadAndAsksTheServerNothing(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+
+        $none = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame([], $this->orders->reads, 'Opening a card on an order reads nothing from the server.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet.', $none);
+
+        $this->series(['wish' => 'order:tvdbDvd']);
+        $reads = $this->orders->reads;
+        self::assertNotSame([], $reads, 'The dialog reads the series and keeps what it read.');
+        $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+        self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
+        self::assertStringContainsString('Plex would show 0 of the 4 files as the right episode', $kept);
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
+     * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
+     */
+    public function testARefreshFromACardSaysTheNextSyncReadsTheOrders(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $line = $this->controller()->refresh(self::routed('POST', [], ['connection' => 'plex-1', 'from' => 'card']))->getBody();
+
+        self::assertStringContainsString('Plex refreshes the series, and the next sync of it reads the orders it lists.', $line);
+        self::assertStringNotContainsString('this dialog', $line);
     }
 
     public function testTheEpisodesExportAsCsv(): void
@@ -429,6 +510,37 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '', allowedChanges: $this->allowed);
 
         return new OrderServerFactory(new MediaServerShowOrdersRegistry(['jellyfin' => $this->jellyfin, 'plex' => $this->orders]), StubConnectionRegistry::of([$jellyfin, $this->connection()]));
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 2: a Jellyfin series whose order Tabularr holds no listing of, and
+     * whose other orders were never fetched, says so with the button that fetches them, the fetch
+     * Fetch Other Orders on its card makes. Opening the dialog fetches nothing, and the button's
+     * route fetches that one series' orders.
+     */
+    public function testASeriesWhoseOtherOrdersAreNotFetchedOffersToFetchThemAndOpensWithoutFetching(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->jellyfin = new FakeShowOrders();
+        $this->jellyfin->numbersByFile = true;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
+        $open = fn(): string => $this->controller()->series(self::routed('GET', ['connection' => 'jellyfin-1', 'mode' => 'set', 'wish' => 'now']))->getBody();
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb', canFetchOrders: true);
+
+        $html = $open();
+
+        self::assertSame([], $this->fetched, 'Opening the dialog fetches nothing.');
+        self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet.', $html);
+        self::assertStringNotContainsString('Tabularr cannot tell which episodes', $html, 'The sentence stands in place of the problem, which says the same.');
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
+
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb');
+        self::assertStringNotContainsString('set-episode-order.fetch-orders', $open(), 'Where every order was fetched, no fetch is offered.');
+
+        $answer = $this->controller()->fetchOrders(self::routed('POST', [], ['connection' => 'jellyfin-1']));
+        self::assertSame([200, [1]], [$answer->getStatusCode(), $this->fetched]);
+        self::assertSame(422, $this->controller()->fetchOrders((new Request('POST', '/', [], [], []))->withRouteParams(['id' => 'x']))->getStatusCode());
     }
 
     /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
@@ -620,11 +732,12 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $review = self::createStub(EpisodeOrderReview::class);
         $review->method('titleIds')->willReturnCallback(static fn(EpisodeOrderGroup $group): Result => Result::successWithArray($group === EpisodeOrderGroup::Switch ? [1] : []));
         $review->method('linesFor')->willReturn(Result::successWithArray([]));
+        $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {
             $this->fetched[] = $titleId;
 
-            return Result::success();
+            return Result::successWithArray(['TMDB', 'TVDB']);
         });
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $launch): Result {

@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -67,12 +68,7 @@ $whyNot = match (true) {
     <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->stoppedOffering() === true): ?> <span class="so-now__note"><?= ViewEscape::escape(OrderPreview::STOPPED) ?></span><?php endif; ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . $orderLabel . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-            <select class="control control--sm" aria-label="<?= ViewEscape::escape('New order of ' . $preview->name) ?>" data-action-change="set-episode-order.row-wish">
-                <?php if ($preview->orderId === null): ?><option value="" selected>Choose…</option><?php endif; ?>
-                <?php foreach ($preview->choices() as $choice): ?>
-                    <option value="<?= ViewEscape::escape($choice['value']) ?>"<?= $choice['selected'] ? ' selected' : '' ?>><?= ViewEscape::escape($choice['label']) ?></option>
-                <?php endforeach; ?>
-            </select>
+            <?= ComboField::html($preview->comboOptions(), $preview->comboValue(), ['ariaLabel' => 'New order of ' . $preview->name, 'className' => 'combobox--sm', 'changeEvent' => true], ['class' => 'so-row-wish', 'data-action-change' => 'set-episode-order.row-wish']) ?>
         <?php elseif ($show !== null && $preview->orderId !== null): ?>
             <?= ViewEscape::escape($newOrder) ?>
         <?php endif; ?>

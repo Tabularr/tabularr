@@ -310,7 +310,7 @@ mapper lays them under a run's own options.
 - The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
   preview does the same. ASS to SRT runs none.
 - The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
-  39 whole patterns in 19 sections. A section is one category of one kind, and its name
+  44 whole patterns in 19 sections. A section is one category of one kind, and its name
   lowercased is its option. `SubtitleRegexCategoryCatalogTest` keeps the file, the task
   fields, and `SubtitleCleaningOptions::REGEX_CATEGORY_DEFAULTS` equal.
 - `SubtitleAdDetector` reads a person's strings before the shipped patterns. A string
@@ -488,6 +488,37 @@ task, the cue list, and `app/subtitle-step-sync` all apply it.
   skip a file with "No timing change" before reading it.
 - An embedded track syncs through `SubtitlesWorkflow::extractFixEmbed()`, as Fix Embedded
   Subtitles does, so only SRT tracks take part.
+
+### A change in parts
+
+`SubtitleSyncChange` is a list of `SubtitleSyncPart`s, each a list of its lines, a factor, and an
+offset, and Basic Sync's offset and speed is the change of one part that covers every line. Lines
+are numbered from 1 in file order: each timing line of SRT or WebVTT, and each Dialogue or Comment
+event of ASS or SSA. A part lists its lines rather than a first and a last, because an ASS file
+stored by style holds the lines of one stretch of the video scattered among the lines of others,
+and `SubtitleSyncPart::range()` makes the part of a run of lines. A part that runs through the end
+also covers every line after the last it lists, which is how a change of one part covers a file
+without knowing its length. The parts keep the order of the stretches of the video they move.
+`SubtitleSyncChange::inParts()` refuses a part that lists no line or lists its lines out of file
+order, a line in two parts, more than one part through the end or one through the end that
+another part's line comes after, and the offset and factor ranges above.
+
+- `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
+  moves alike, through `SpeechAlignment::change()`, which Sync to Speech and the method Against the
+  Speech of both sync tasks write.
+
+- A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
+  `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
+- `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
+  part's factor. A line of one part that would run past the earliest start of a later part ends
+  there, so the written file never overlaps a join, and a change that would start a line before a
+  line of an earlier part is refused, because the lines would run out of order. Lines that overlap
+  inside one part keep their overlap.
+- `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
+  refuses a change that takes out a picture a kept set of the same epoch leans on.
+- `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
+  several languages takes only one part over every picture. A factor changes when a picture shows
+  but not how long, because that length is inside the picture's own bytes.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. While a value changes, the browser retimes the rows and the
@@ -502,6 +533,43 @@ task, the cue list, and `app/subtitle-step-sync` all apply it.
   still the defaults, so it never overwrites what a person typed or a row's alert filled in. A
   waiting note carries the video's `embeddedText` topic, and the step is drawn again when the
   extraction ends. An unsure answer, too few lines, and no reference draw no note.
+
+## Sync to Speech
+
+Sync to Speech is the step of Edit Subtitles that lines a text subtitle up with the speech of its
+video, with no speech recognition. `SubtitleAction::SpeechSync` names it `speech`, and both
+`SubtitleManagerController::step()` and `SubtitleApplyController` run it as Basic Sync's tasks
+with the run option `sync_method` set to `speech`, so Retime Subtitle Files and Retime Embedded
+Subtitles do the writing, through `SubtitleRetimer`, and nothing is written before Sync.
+
+- `SubtitleSpeechSyncStep` draws the panel from the kept check of the subtitle, which
+  `SpeechChecks` keeps in `runtime.cache_speech_checks`. A step opened for a subtitle with no kept
+  check asks for one as a person, and the panel waits on the video's `speechChecks` topic, which
+  `SpeechCheckFollowUp` publishes `SPEECH_CHECKED` on, so the step is drawn again when the check
+  ends. `app/subtitle-diff` takes the event from the waiting state's `data-pending-event`.
+- The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
+  cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
+  cues after the sync, with each join of a change in parts drawn across the last. The speech lane
+  draws the stretches louder than the median of the kept profile, where 255 is the loudest.
+- The parts table lists each part's lines, where it starts, how far it moves, its speed, and how
+  much clearer its shift is than the next. Its Check button plays the video from 5 seconds before
+  the part's first line, `CHECK_LEAD_MS`, with the times after the sync.
+- The cue table shows the times the retimer writes, read back from its own output, so a line that
+  ends at a join shows the shorter end, and a line at a join is marked. A line no part covers is
+  taken out, and the panel lists the taken out lines by their numbers, which count from 1 in file
+  order as `SubtitleSyncChange` numbers lines, never by the SRT cue number.
+- A check that lines up only part of the video says so in a note, and the sync still writes.
+- A refusal says why with its facts and offers Basic Sync, Ask Bazarr to Sync when the subtitle
+  came from Bazarr, and, when the video holds another audio track, a button named for that track,
+  such as Use the Spanish Audio Track, which sets the run option `speech_audio_track` and checks
+  again. A video with only a dub is refused with that button.
+- The panel's own controls choose what the video shows, Now or After the Sync, and the audio
+  track. The speeds the check tried are listed under them.
+
+`SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
+`SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the
+aligner `SpeechProfile::forAligner()`. A test that keeps a profile stores
+`SpeechProgram::keptProfile()`, so it goes through the same turn.
 
 ## Subtitle checks
 
@@ -1173,18 +1241,24 @@ the subtitle file's `media_files` row, `SubtitleTreeTrack::$subtitleFileId`, or 
 `SubtitleSource::key()`. The walk holds every subtitle of the tree that waits, in the tree's order,
 starting at the row Review was pressed on, or at the first selected row in the tree's order for a
 Review of a selection, and it comes back round to the subtitles before that one. A checked row is
-no step. The dialog opens the tree on the walk's first subtitle with `SubtitleTree::withOpenedIds()`,
-and its footer holds the walk as `data-new-subtitle-walk`, with the tree row of each step and of
-each checked row, and the Checked badge in `<template data-checked-label>`.
+no step. The dialog selects every subtitle Review named and no other, through
+`NewSubtitleWalk::selectedSources()` and `SubtitleTree::withOpenedIds()`, with the walk's first
+subtitle first, which the preview opens on, so a step acts on all of them. Its footer holds the
+walk as `data-new-subtitle-walk`, with the tree row of each step and of each checked row, and the
+Checked badge in `<template data-checked-label>`. The strip names in `data-walk-alerts` the steps
+that fix the alerts of each subtitle of the walk that waits, and `markAlertSteps()` marks in the
+bar the steps of every selected subtitle, each time the strip is drawn and each time
+`subtitles:selection` says the selection changed.
 
 The strip names the steps in `data-walk`, and Checked and Ignore send them as `walk[]`. Each
 answers with the strip of the next step that still waits, by `NewSubtitleStrip::next()`, and
 raises `new-subtitles-walk` with the row it marked and the next one, or 0 when none is left.
 `new-subtitle-walk.js` then puts the Checked label in the status cell of the tree row Checked
-marked, and shows the next subtitle with `showSource()` of `subtitle-tree.js`, which checks it alone,
-opens its file row, and loads its preview, or closes the dialog through its X. A strip drawn again
-after a step sends the walk too, so `.ns-strip-left` keeps counting how many steps still wait, such
-as "2 of 5 still wait", which the strip shows while the walk holds more than one step. A
+marked, and shows the next subtitle with `showSource()` of `subtitle-tree.js`, which opens its file
+row and loads its preview without changing the selection, because the selection is the person's,
+or closes the dialog through its X. A strip drawn again after a step sends the walk too, so
+`.ns-strip-left` keeps counting how many steps still wait, such as "2 of 5 still wait", which the
+strip shows while the walk holds more than one step. A
 `new-subtitles-changed` that names a count, which another tab, a task, or Bazarr raised, draws the
 strip again through `drawStrip()`, so the count follows a subtitle of the walk checked elsewhere,
 while the strip's own Checked and Ignore answer with the strip and name no count. The X closes the
@@ -1258,7 +1332,7 @@ what cannot be a partial.
 | `subtitle-tree.js` | Selection, the chip and checkbox link, the `+N` menu, columns, expand and collapse, and opening on a subtitle file |
 | `subtitle-filters.js` | Which rows the filters hide, and everything the modal says about it, in the words of `hidden-line.js` |
 | `received-subtitles.js` | Dropped files, their transfer and analysis |
-| `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, and the Timing switch |
+| `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, which a person's scroll of the cue list turns off, and the Timing switch |
 | `subtitle-step-table.js` | Step 2's rows, row selection with modifier keys, and the bulk controls |
 | `diff-view.js` | Every diff's folds and their reveals, Surrounding cues, Changes only, and the kind chips, kept apart per scope |
 | `subtitle-diff.js` | Keep and Remove, the Only with changes switch, and the analysis of every selected subtitle in Clean, Fix, and Cover |
@@ -1402,7 +1476,8 @@ included.
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
   for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
-- Only MKV is extractable, because mkvextract opens Matroska alone.
+- An MKV's tracks are extracted with mkvextract, which opens Matroska alone, and its WebVTT
+  tracks, which mkvextract refuses, and every other container's tracks with ffmpeg.
 - An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
   default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
 - A subtitle that cannot be read is a failure of its file with the system's reason, through

@@ -282,6 +282,19 @@ or 25 hours where the clocks change.
 
 A bare number of four digits from 1000 to 9999 is a year, and any other number is a Unix time.
 
+A field that holds a year, which the catalog marks `year` (`title.release_year`, `original_year`, and
+each media manager, metadata provider, media server, and NFO `year`), also reads a year counted back
+from this one: `this year`, `last year`, or a whole number of years before it, as `5 years ago`.
+`FilterValueParser::relativeYear()` reads it, and `normalizeValuesForField()` gives the year it names
+to every reader of a value, so the SQL a filter compiles to binds that year as a number and
+`FilterValueMatch`, which a style and a tag rule compare with in PHP, compares with the same year.
+`RelativeYearExecutionTest` holds the two to the same rows for each operator. The resolver writes the
+app's zone onto the value, as `5 years ago[Europe/Paris]`, so this year is that zone's year, and the
+rule keeps its words, so it moves with the date. `timeFromNow()` reads such a value as a time from now,
+so a count kept for it is counted again. `FilterValueCheck` takes it on a year field alone, and the
+builders offer `this year`, `last year`, `5 years ago`, `10 years ago`, and `20 years ago` at the top
+of a year field's values, each with the year it names today. The API search takes a year as a number.
+
 A value that names a time from now, such as `today` or `90 minutes ago`, names another time as the
 clock moves, so a count kept for it is kept under that time too. `FilterValueParser::timeFromNow()`
 answers the time such a value names at a given moment, and null for a value that names a fixed time,
@@ -820,6 +833,13 @@ page, the folder structure, and the folder totals all read it. `FilterMembership
 rows shown as membership in those tables, or as an inline subquery of the same filter for a
 statement that runs without them. `MediaTableIndexHints` decides from the membership's size
 whether a page walks the sort index.
+
+A dialog that asks which selected files the table shows, such as Delete, Move, or Copy, runs the
+inline form, and `MediaTableQueryBuilder::buildSelectionQuery()` gives it the selection's files as
+a scope, so the subquery asks only about the folders and titles that hold them rather than reading
+every file the filter matches, which took about 2 seconds a question on a library of 700,000 files.
+Each of those dialogs asks once for everything it lists. `SelectionAlsoShowPlanTest` holds the
+statement to seeks.
 
 ### Kept match sets
 

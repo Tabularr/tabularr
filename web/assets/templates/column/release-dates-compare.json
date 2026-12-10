@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "Release Dates Compare",
   "category": "Metadata",
-  "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, and Plex hold them.",
+  "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TVDB, Plex, Jellyfin, and Emby hold them.",
   "keywords": [
     "air date",
     "premiere",
@@ -12,6 +12,8 @@
     "TMDB",
     "TheTVDB",
     "Plex",
+    "Jellyfin",
+    "Emby",
     "compare"
   ],
   "config": [
@@ -36,7 +38,7 @@
     {
       "key": "mediamanager_title.release_date",
       "label": "Media Manager Release",
-      "width": "160px",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -62,7 +64,7 @@
     },
     {
       "key": "thetvdb_title.release_date",
-      "label": "TheTVDB Release",
+      "label": "TVDB Release",
       "width": "120px",
       "format": "auto",
       "pinned": false,
@@ -72,6 +74,24 @@
     {
       "key": "plex_title.originally_available_at",
       "label": "Plex Release",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.originally_available_at",
+      "label": "Jellyfin Release",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.originally_available_at",
+      "label": "Emby Release",
       "width": "120px",
       "format": "auto",
       "pinned": false,
@@ -90,7 +110,7 @@
     {
       "key": "mediamanager_entry.release_date",
       "label": "Media Manager Air Date",
-      "width": "160px",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -107,7 +127,7 @@
     },
     {
       "key": "thetvdb_entry.air_date",
-      "label": "TheTVDB Air Date",
+      "label": "TVDB Air Date",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -117,6 +137,24 @@
     {
       "key": "plex_entry.originally_available_at",
       "label": "Plex Air Date",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_entry.originally_available_at",
+      "label": "Jellyfin Air Date",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_entry.originally_available_at",
+      "label": "Emby Air Date",
       "width": "120px",
       "format": "auto",
       "pinned": false,

@@ -22,7 +22,8 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Services\HeldLibrariesAnswers;
 
 /**
- * The Health section of Settings → Status, the island `#health` swaps as a whole.
+ * The Health section of Settings → Status, the island `#health`, which `data-live-morph` patches
+ * in place, together with the top bar's health badge its refresh carries out of band.
  *
  * Every startup fault the app knows about, as a row with a colored gutter, its severity
  * icon, a title and a sentence, the action it offers and a dismiss button when it can
@@ -157,7 +158,7 @@ if ($actionNote !== '') {
     $outcomeHtml = InlineStatus::html($actionNote, (bool) ($actionFailed ?? false) ? StatusTone::Error : StatusTone::Success, small: true, tag: 'span');
 }
 ?>
-<section class="settings-section" id="health" data-setting-key="status.health" hx-get="/partials/settings/status-health" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML">
+<section class="settings-section" id="health" data-setting-key="status.health" data-live-morph hx-get="/partials/settings/status-health" hx-target="this" hx-disinherit="hx-target" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML">
     <?= $sectionHead('health') ?>
     <div class="card card--flush">
         <?php if ($outcomeHtml !== ''): ?>

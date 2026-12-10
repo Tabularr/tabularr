@@ -90,13 +90,15 @@ app does not have yet is keyed by its proposed name until the first push. That p
 finds the tag and stores its number and the name the app stored, in one transaction that refuses
 a number another link on the connection already holds. `ServarrTagKey` stores a proposed name of
 digits alone as `name:` followed by the digits, so an app tag named `7` is never read as tag
-number 7. A Plex link keeps its label's current name. A rename
+number 7. A link of a media server, Plex, Jellyfin, or Emby, keeps its tag's current name,
+because the server keys a tag by its name. A rename
 there or here leaves the tag's label here alone. The tag catalog holds a title count
-for each remote tag. It counts distinct titles in this library whose Servarr or Plex
+for each remote tag. It counts distinct titles in this library whose Servarr or media server
 satellite data carries the tag, rather than every title on the remote server. Servarr's
 catalog and membership come from `/tag/detail`, and an answer that lists a tag without the IDs of
 its items is refused as a failed read, because it would otherwise read as a tag no title carries. Plex's label catalog comes from
-`/library/tags?type=11`, and its membership comes from the last Plex sync. A Plex connection
+`/library/tags?type=11`, Jellyfin's and Emby's tag catalog from `/Tags`, and a media server's
+membership comes from its last sync. A Plex connection
 requires an API key in the app even if its server accepts requests without one.
 
 ## Connection settings
@@ -141,8 +143,8 @@ editor makes, Both Ways, through `TagLinkService`. A tag the app lacks is create
 push, and a link that only pulled or was off is turned to send. A cleared box sets a link that
 sent to Pull. Each box posts its key in `shown[]`, and the save changes only the sends listed
 there, so a tag whose list did not load keeps its links. A box of a tag added after the dialog
-opened shows what its link does. Plex labels are not listed, because a rule's tag reaches Plex
-through a link like any other tag.
+opened shows what its link does. The tags of Plex, Jellyfin, and Emby are not listed, because a
+rule's tag reaches a media server through a link like any other tag.
 
 A rule never sends a tag that one of the app's own auto tagging rules adds, whether or not that
 rule also removes it. The two rules would undo each other on every sync. The save refuses such a
@@ -186,7 +188,7 @@ The tag's remote name and title count are the filter inputs throughout.
 
 | State | Result |
 |---|---|
-| A link already holds the remote key | Keep the link. A Plex link, or a link with no stored name, takes the app's name. A Servarr link whose stored name differs is held. A Servarr link keyed by a name matches the catalog tag of that name, never a tag whose number reads the same. |
+| A link already holds the remote key | Keep the link. A media server's link, or a link with no stored name, takes the app's name. A Servarr link whose stored name differs is held. A Servarr link keyed by a name matches the catalog tag of that name, never a tag whose number reads the same. |
 | The remote key is remembered as unlinked or skipped | Leave it out and show that reason in Skipped. |
 | A connection filter excludes the tag | Leave it out and name the filter in Skipped. |
 | The connection is on Review | List it under To review. A person can import it, link it to a chosen tag, or remember a skip. |
@@ -313,7 +315,7 @@ Unlink still works on a held link. Its confirmation names the app's new name, wh
 one, and offers no clear in the app, because the tag that ID names now is not this one.
 
 A rename here changes only the label, so it never holds a link. A link keyed by a name, which
-waits for its first push, and a Plex link, which Plex keys by name, are never held. Tabularr
+waits for its first push, and a media server's link, which the server keys by name, are never held. Tabularr
 cannot tell a deleted tag from an app that never had the ID, so an ID that leaves the catalog
 holds its link rather than take the deletion path below, unless the app made the link's name
 again under a new number.
@@ -350,7 +352,7 @@ tag here always keeps the tag. Otherwise the connection's Deleted in the app cho
 | Delete the tag | Delete it only when no other assignment, link, rule, filter, style, or preset uses it. Otherwise archive it and count the fallback. |
 
 An empty catalog does not establish that every linked tag was deleted. A Servarr link keyed
-by a proposed name, or a Plex link waiting for its first outbound push, is also not judged
+by a proposed name, or a media server's link that sends its tag, is also not judged
 deleted. Plex continues to list labels with no members. A Plex label leaves its catalog
 only when Plex removes it, such as after Optimize Database, so an emptied Plex label does
 not immediately trigger the deletion choice.
@@ -405,6 +407,7 @@ Sonarr, Radarr, and Lidarr report each returned item's tags in the editor respon
 stores that complete reported set before a pull of this title on every connection, so a tag a
 person gave the title in another app is owned here before the cleanup asks what each link owes. An accepted item missing from the response takes the requested change instead.
 Plex also mirrors the accepted requested change because its response carries no tag state.
+Jellyfin and Emby read the item back after the write, so the mirror stores the tags the server kept.
 The manual changes here, ownership cleanup, and link queue updates share one transaction.
 The request then drains queued link work within the inline limit and publishes the title's
 tag change.
@@ -440,7 +443,8 @@ and then change at that refresh.
 
 Each app section says that other programs can change its tags again. This app cannot identify
 those programs. Open tag settings opens the Servarr connection's Settings → Tags page using
-its configured browser address and base path. Plex has the note without a settings link.
+its configured browser address and base path. Plex, Jellyfin, and Emby have the note without a
+settings link.
 The editor never creates, changes, or deletes an app's rules or settings.
 
 ### Ownership cleanup
@@ -569,7 +573,7 @@ continue.
 
 | Trigger | Tag work |
 |---|---|
-| With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force Plex phase or Plex Sync does the same for covered Plex connections. Only connections on this schedule and with mode on are queued by the trigger. |
+| With the app | A force Servarr phase of [Scan & Update](../site/content/manual/system-tasks/scan-update.md) or [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) queues one reconcile for the covered Sonarr, Radarr, and Lidarr connections. A force media server phase, or the sync task of Plex, Jellyfin, or Emby, does the same for the covered connections of that server. Only connections on this schedule and with mode on are queued by the trigger. |
 | Own schedule | One `sync-title-tags` schedule row runs for the connection at its saved interval. Settings → System Schedules owns its interval and pause. |
 | Plain library scan | No full app tag sync is queued and no remote tag catalog is read. Existing inbound links can reconcile only the titles in the scan's changed-title ledger, and then every enabled rule runs over those titles alone. Their pushes wait for the next reconcile. An empty ledger does no tag work. |
 | Daily backstop | One reconcile covers every enabled Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection. |
@@ -580,7 +584,8 @@ Schedules names the reason. It resumes when the connection is enabled again. Cha
 connection's app type removes its tag links, pulled assignments, queued pushes, skips,
 former links, sync settings, and own schedule. The local tags remain.
 An Off Sonarr, Radarr, or Lidarr connection refreshes its catalog, roles, and rules when its
-own schedule fires. An Off Plex connection with no link has no tag work on its own schedule.
+own schedule fires, and an Off Plex, Jellyfin, or Emby connection refreshes its catalog, even
+with no link, and does no other tag work.
 
 ## Configuration transfer
 

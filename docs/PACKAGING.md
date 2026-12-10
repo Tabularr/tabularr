@@ -1306,7 +1306,9 @@ the file at each release.
 
 - The entrypoint runs `export TABULARR_DATA_DIR=/data`, provision, the render, and then execs the
   supervisor, under `set -e`, so a failed render stops the container. It exports
-  `APP_LIFECYCLE_PROVISIONED`, so `run-app.sh` does not repeat the two.
+  `APP_LIFECYCLE_PROVISIONED`, so `run-app.sh` does not repeat the two before the first launch.
+  A restart from the power menu runs both again in the supervisor before the server starts, so
+  it applies config.json in a container as it does on every other shape.
 - The image declares no `USER`. It starts as root only so the entrypoint can adopt `PUID` and
   `PGID`, remap the `tabularr` account, take ownership of the data root, and re-exec itself
   under `setpriv`. Everything below that prologue, the app and every worker run unprivileged.

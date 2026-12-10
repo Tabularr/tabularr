@@ -34,8 +34,10 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalArt;
 use App\Web\Repositories\PathNavRepository;
 use App\Web\Security\CsrfService;
+use App\Web\Services\MediaTableService;
 use App\Web\Services\PathActionPlanBuilder;
 use App\Web\Services\SelectionCeiling;
+use App\Web\Services\SelectionFolderCoverage;
 use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 
@@ -47,6 +49,12 @@ use App\Web\Templating\ViewRenderer;
  * Rename Files, through {@see TaskHandler}, and the reconciler and finalizer keep the
  * database in step. This controller moves nothing itself. {@see PathActionPlanBuilder}
  * resolves the selection into plan entries, and this controller hands them over.
+ *
+ * Move and Copy follow the Media Table's filters as the Delete dialog does. Files is exactly the
+ * checked files the table shows, so a checked folder whose files the filters hide in part stands
+ * for the files the table shows of it, and Folders is every file of the selected folders and of
+ * the folders the selected files are in, the ones the filters hide included. The dialog is asked
+ * with the table's filters, which its post carries back.
  *
  * @phpstan-import-type AskAnswer from AskConnectionsOptionsResolver
  */
@@ -68,7 +76,111 @@ final class PathActionController
         private readonly FileOperationNamePlanner $namePlanner,
         private readonly UnreachableRootGuard $rootGuard,
         private readonly TitleModalArt $titleArt,
+        private readonly SelectionFolderCoverage $folderCoverage,
+        private readonly MediaTableService $tableService,
     ) {}
+
+    /**
+     * The selection as the table shows it: the checked files it shows with the files it shows of
+     * every checked folder it does not show whole, and the folders it shows whole. `shown` is the
+     * files the filters show under Folders mode's folders, or null while the filters hide none.
+     *
+     * The table's filters are asked once, about the selected files and every folder Folders mode
+     * can take, and the coverage and Folders mode read that one answer, because each question
+     * reads the filter again. A Folders mode folder the question did not name, which only a
+     * selection with a file above a title can have, is asked about on its own.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     * @return Result<array{files: list<int>, folders: list<string>, shown: list<int>|null}>
+     */
+    private function asTheTableShowsIt(Request $request, array $fileIds, array $folderPaths): Result
+    {
+        /** @var list<string> $asked */
+        $asked = [];
+        $answered = $this->tableService->fetchTaskSelectionOf($request, $fileIds, function () use ($fileIds, $folderPaths, &$asked): Result {
+            $roots = $this->planBuilder->folderModeRootsToAskOf($fileIds, $folderPaths);
+            $asked = $roots->isSuccess() ? $roots->getValue() : [];
+
+            return $roots;
+        })->log($this->resultHandler, __METHOD__);
+        if ($answered->isFailure()) {
+            return $answered;
+        }
+        $answer = $answered->getValue();
+        if (!$answer['narrows']) {
+            return Result::successWithArray(['files' => $fileIds, 'folders' => $folderPaths, 'shown' => null]);
+        }
+        $covered = $this->folderCoverage->cover($request, $fileIds, $folderPaths, $answer)->log($this->resultHandler, __METHOD__);
+        if ($covered->isFailure()) {
+            return $covered;
+        }
+        $coverage = $covered->getValue();
+        $files = $coverage['ids'];
+        $folders = $coverage['folders'];
+        $rootsResult = $this->planBuilder->folderModeRootsOf($files, $folders)->log($this->resultHandler, __METHOD__);
+        if ($rootsResult->isFailure()) {
+            return $rootsResult;
+        }
+        $roots = $rootsResult->getValue();
+        $unasked = array_values(array_filter($roots, static fn(string $root): bool => !array_any(
+            $asked,
+            static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, $root),
+        )));
+        if ($unasked !== []) {
+            $more = $this->tableService->fetchTaskSelection($request, [], $unasked)->log($this->resultHandler, __METHOD__);
+            if ($more->isFailure()) {
+                return $more;
+            }
+            $answer['ids'] = [...$answer['ids'], ...$more->getValue()['ids']];
+        }
+        $shown = $this->folderCoverage->shownUnder($answer['ids'], $roots)->log($this->resultHandler, __METHOD__);
+        if ($shown->isFailure()) {
+            return $shown;
+        }
+
+        return Result::successWithArray(['files' => $files, 'folders' => $folders, 'shown' => $shown->getValue()]);
+    }
+
+    /**
+     * The table's filters a dialog was asked with, which its post carries back, without the
+     * selection and the dialog's own parameters.
+     */
+    private static function filterQuery(Request $request): string
+    {
+        $filters = $request->getQueryParams();
+        unset($filters['file_ids'], $filters['folder_paths'], $filters['prefill_path'], $filters['note_text'], $filters['operation_mode'], $filters['title_locked']);
+
+        return http_build_query($filters);
+    }
+
+    /**
+     * Each mode's button names what it acts on, "Move 15 Files" or "Move 5 Folders (66 Files)",
+     * and the Folders button is red, because it takes the files the filters hide too.
+     *
+     * @param array<string, mixed> $modeData
+     * @return array<string, mixed>
+     */
+    private static function withSubmitLabels(array $modeData, string $verb): array
+    {
+        $options = [];
+        foreach ((array) ($modeData['options'] ?? []) as $option) {
+            $option = (array) $option;
+            $value = Cast::toString($option['value'] ?? '');
+            $files = CountFormatter::withNoun(Cast::toInt($option['fileCount'] ?? 0), 'File', 'Files');
+            $count = Cast::toInt($option['resultCount'] ?? 0);
+            $option['submitLabel'] = $verb . ' ' . match ($value) {
+                'folders' => CountFormatter::withNoun($count, 'Folder', 'Folders') . ' (' . $files . ')',
+                'titles' => CountFormatter::withNoun($count, 'Title', 'Titles') . ' (' . $files . ')',
+                default => $files,
+            };
+            $option['submitTone'] = $value === 'folders' ? 'danger' : 'primary';
+            $options[] = $option;
+        }
+        $modeData['options'] = $options;
+
+        return $modeData;
+    }
 
     /**
      * The most files Move or Copy opens on, which is the most paths a copy, cut, or drag out of
@@ -104,8 +216,16 @@ final class PathActionController
         $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringQuery('operation_mode'));
 
         $titleLocked = $request->getBoolQuery('title_locked');
+        // A title moves whole, whatever the table shows of it.
+        $selection = $titleLocked
+            ? Result::successWithArray(['files' => $fileIds, 'folders' => $folderPaths, 'shown' => null])
+            : $this->asTheTableShowsIt($request, $fileIds, $folderPaths);
+        if ($selection->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($selection)));
+        }
+        ['files' => $fileIds, 'folders' => $folderPaths, 'shown' => $shown] = $selection->getValue();
 
-        return $this->renderMoveDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $titleLocked ? 'titles' : $operationMode, titleLocked: $titleLocked);
+        return $this->renderMoveDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $titleLocked ? 'titles' : $operationMode, titleLocked: $titleLocked, shown: $shown, filterQuery: self::filterQuery($request));
     }
 
     /** POST /partials/ctx-dialog/move */
@@ -121,6 +241,14 @@ final class PathActionController
         }
         $titleLocked = $request->getBoolInput('title_locked', false);
         $operationMode = $titleLocked ? 'titles' : $this->planBuilder->normalizeOperationMode($postedMode);
+        $shown = null;
+        if (!$titleLocked) {
+            $selection = $this->asTheTableShowsIt($request, $fileIds, $folderPaths);
+            if ($selection->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($selection)));
+            }
+            ['files' => $fileIds, 'folders' => $folderPaths, 'shown' => $shown] = $selection->getValue();
+        }
 
         $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
         $checkFileUse = $this->postedFileUseChoice($request);
@@ -134,6 +262,8 @@ final class PathActionController
             $askConnections,
             $checkFileUse,
             $titleLocked,
+            $shown,
+            self::filterQuery($request),
         );
 
         if ($fileIds === [] && $folderPaths === []) {
@@ -277,8 +407,13 @@ final class PathActionController
         $prefillPath = trim($request->getStringQuery('prefill_path'));
         $noteText = trim($request->getStringQuery('note_text'));
         $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringQuery('operation_mode'));
+        $selection = $this->asTheTableShowsIt($request, $fileIds, $folderPaths);
+        if ($selection->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($selection)));
+        }
+        ['files' => $fileIds, 'folders' => $folderPaths, 'shown' => $shown] = $selection->getValue();
 
-        return $this->renderCopyDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $operationMode);
+        return $this->renderCopyDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $operationMode, shown: $shown, filterQuery: self::filterQuery($request));
     }
 
     /** POST /partials/ctx-dialog/copy */
@@ -289,30 +424,39 @@ final class PathActionController
         $destinationPath = trim($request->getStringInput('destination_path'));
         $noteText = trim($request->getStringInput('note_text'));
         $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringInput('operation_mode'));
+        $selection = $this->asTheTableShowsIt($request, $fileIds, $folderPaths);
+        if ($selection->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($selection)));
+        }
+        ['files' => $fileIds, 'folders' => $folderPaths, 'shown' => $shown] = $selection->getValue();
 
         $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
         $checkFileUse = $this->postedFileUseChoice($request);
 
+        $again = fn(string $error, string $mode): Response => $this->renderCopyDialog(
+            $fileIds,
+            $folderPaths,
+            $destinationPath,
+            $noteText,
+            $error,
+            $mode,
+            $askConnections,
+            $checkFileUse,
+            $shown,
+            self::filterQuery($request),
+        );
+
         if ($fileIds === [] && $folderPaths === []) {
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'No files or folders are selected.', $operationMode, $askConnections, $checkFileUse);
+            return $again('No files or folders are selected.', $operationMode);
         }
 
         if ($destinationPath === '') {
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'Destination Path is required.', $operationMode, $askConnections, $checkFileUse);
+            return $again('Destination Path is required.', $operationMode);
         }
 
         $resolvedMode = $this->planBuilder->resolveOperationMode($fileIds, $folderPaths, $operationMode);
         if ($resolvedMode['error'] !== '') {
-            return $this->renderCopyDialog(
-                $fileIds,
-                $folderPaths,
-                $destinationPath,
-                $noteText,
-                $resolvedMode['error'],
-                $resolvedMode['fallbackMode'],
-                $askConnections,
-                $checkFileUse,
-            );
+            return $again($resolvedMode['error'], $resolvedMode['fallbackMode']);
         }
         $operationMode = $resolvedMode['mode'];
         $operationFolders = $resolvedMode['folderPaths'];
@@ -321,7 +465,7 @@ final class PathActionController
         // but it does write a second copy of the folder INSIDE the folder being read.
         $insideItself = $this->planBuilder->destinationInsideItselfMessage($operationFolders, $destinationPath, $operationMode);
         if ($insideItself !== '') {
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, $insideItself, $operationMode, $askConnections, $checkFileUse);
+            return $again($insideItself, $operationMode);
         }
 
         $this->logger->debug(sprintf(
@@ -346,12 +490,12 @@ final class PathActionController
 
         if ($entries === []) {
             $this->logger->notice('copyDialogPost: nothing resolved to copy.', LogCategory::forClass(self::class));
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'The library holds no file of this selection.', $operationMode, $askConnections, $checkFileUse);
+            return $again('The library holds no file of this selection.', $operationMode);
         }
 
         $collisionMessage = $this->planBuilder->destinationCollisionMessage($entries);
         if ($collisionMessage !== '') {
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, $collisionMessage, $operationMode, $askConnections, $checkFileUse);
+            return $again($collisionMessage, $operationMode);
         }
 
         $launch = $this->taskHandler->launch([
@@ -366,7 +510,7 @@ final class PathActionController
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
-            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, ReaderMessage::of($launch), $operationMode, $askConnections, $checkFileUse);
+            return $again(ReaderMessage::of($launch), $operationMode);
         }
 
         $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
@@ -564,6 +708,7 @@ final class PathActionController
     /**
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
+     * @param list<int>|null $shown The files the table's filters show under Folders mode's folders, or null.
      */
     private function renderMoveDialog(
         array $fileIds,
@@ -575,13 +720,15 @@ final class PathActionController
         ?bool $askChecked = null,
         ?bool $fileUseChecked = null,
         bool $titleLocked = false,
+        ?array $shown = null,
+        string $filterQuery = '',
     ): Response {
-        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode);
+        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode, $shown);
         if ($described->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($described)));
         }
         $dialogData = $described->getValue();
-        $modeData = $dialogData['operationModeData'];
+        $modeData = self::withSubmitLabels($dialogData['operationModeData'], 'Move');
         if ($titleLocked) {
             // Move Title moves the title or nothing, so a folder no title holds is refused here
             // rather than moved as a folder.
@@ -593,6 +740,7 @@ final class PathActionController
         $affectedByMode = $dialogData['affectedByMode'];
         $askConnectionsData = $dialogData['askConnectionsData'];
         $html = $this->viewRenderer->render('partials/ctx-dialog-path-move.php', [
+            'filterQuery'            => $filterQuery,
             'fileIds'                => $fileIds,
             'folderPaths'            => $folderPaths,
             'prefillPath'            => $prefillPath,
@@ -619,6 +767,7 @@ final class PathActionController
      *
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
+     * @param list<int>|null $shown The files the table's filters show under Folders mode's folders, or null.
      * @return Result<array{
      *     operationModeData: array<string, mixed>,
      *     affectedByMode: array<string, array{
@@ -633,8 +782,9 @@ final class PathActionController
         array $folderPaths,
         string $prefillPath,
         string $operationMode,
+        ?array $shown = null,
     ): Result {
-        $described = $this->planBuilder->describeSelection($fileIds, $folderPaths, $prefillPath, $operationMode)
+        $described = $this->planBuilder->describeSelection($fileIds, $folderPaths, $prefillPath, $operationMode, $shown)
             ->log($this->resultHandler, __METHOD__);
         if ($described->isFailure()) {
             return $described;
@@ -654,6 +804,7 @@ final class PathActionController
     /**
      * @param list<int> $fileIds
      * @param list<string> $folderPaths
+     * @param list<int>|null $shown The files the table's filters show under Folders mode's folders, or null.
      */
     private function renderCopyDialog(
         array $fileIds,
@@ -664,16 +815,19 @@ final class PathActionController
         string $operationMode,
         ?bool $askChecked = null,
         ?bool $fileUseChecked = null,
+        ?array $shown = null,
+        string $filterQuery = '',
     ): Response {
-        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode);
+        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode, $shown);
         if ($described->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($described)));
         }
         $dialogData = $described->getValue();
-        $modeData = $dialogData['operationModeData'];
+        $modeData = self::withSubmitLabels($dialogData['operationModeData'], 'Copy');
         $affectedByMode = $dialogData['affectedByMode'];
         $askConnectionsData = $dialogData['askConnectionsData'];
         $html = $this->viewRenderer->render('partials/ctx-dialog-path-copy.php', [
+            'filterQuery'            => $filterQuery,
             'fileIds'                => $fileIds,
             'folderPaths'            => $folderPaths,
             'prefillPath'            => $prefillPath,

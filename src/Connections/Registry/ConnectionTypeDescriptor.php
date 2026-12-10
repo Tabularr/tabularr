@@ -35,10 +35,12 @@ final readonly class ConnectionTypeDescriptor
      * @param ConnectionScopeCosts $scopeCosts A media server's measured costs of fetching one item by id and of walking one file.
      * @param string|null $updateTaskKey The task key of a media server's or metadata provider's Get Latest task, minted once like any task key.
      * @param string|null $syncTaskKey The task key of a media server's Sync task, minted once like any task key.
+     * @param string|null $updateTaskIcon The Font Awesome glyph of the Get Latest task, which no other task shares, as docs/STYLE_GUIDELINES.md "Task icons" asks.
+     * @param string|null $syncTaskIcon The Font Awesome glyph of a media server's Sync task, which no other task shares either.
      * @param bool $autoTagRulesOnWrite Whether the tag editor applies auto tagging rules before returning.
      * @param list<ServiceVersionRefresh> $versionRefreshes The refreshes a connection owes once its service reaches a version.
      * @param string|null $fixedBaseUrl The API base URL of a service on the internet, which takes the place of the address, port and path mapping, or null for a service on the user's network.
-     * @param string|null $attributionLogo The file under `web/assets/img` of the mark a metadata provider's terms require beside its images, or null.
+     * @param string|null $attributionLogo The key of the logo in `web/assets/img/logos` that a metadata provider's terms require in its credit, or null for its name in text.
      * @param array<string, string> $titlePages A metadata provider's page for a title, keyed by title kind (`movie`, `series`), with `{id}` for the provider's id.
      * @param array<string, array<string, string>> $editPages A metadata provider's pages for editing a title, keyed as `$titlePages` and then by the kind of data each holds, named `main`, `names`, `facts`, `episode_groups`, `ids`, `ratings`, or `seasons`, with `{id}` or `{slug}`. The `main` page is the edit page itself, which opens for a kind of data that has no page of its own.
      * @param string|null $attributionUrl The page a metadata provider's terms require a direct link to wherever its data shows, or null.
@@ -71,6 +73,8 @@ final readonly class ConnectionTypeDescriptor
      * @param string|null $folderFormatName The name of a media manager's setting that names its title folders, such as Series Folder Format, or null for another role.
      * @param array<string, string> $folderIdTokens A media manager's tokens for the IDs its folder format can write, keyed by provider in the order a title folder's name best carries them, such as `tvdb` for `{TvdbId}` in Sonarr, or none for another role.
      * @param array<string, list<string>> $takesIds The schemes of the other sites' IDs a metadata provider's record holds, keyed as `$titlePages`, such as `imdb`, which are the IDs its edit page has a field for. Metadata Matches compares no other ID with a record of that kind.
+     * @param string $rematchControl The name of a media server's own control that matches a series or a movie to its record again, which Metadata Matches names where no episode order fixes a file. Defaults to Identify, as Jellyfin and Emby name it.
+     * @param string $credentialName What the service calls the credential Tabularr sends it, which a sentence about a refused credential names, such as token for Plex. Defaults to API key.
      */
     public function __construct(
         public string $type,
@@ -95,6 +99,8 @@ final readonly class ConnectionTypeDescriptor
         public ConnectionScopeCosts $scopeCosts = new ConnectionScopeCosts(),
         public ?string $updateTaskKey = null,
         public ?string $syncTaskKey = null,
+        public ?string $updateTaskIcon = null,
+        public ?string $syncTaskIcon = null,
         public bool $autoTagRulesOnWrite = true,
         public array $versionRefreshes = [],
         public ?string $fixedBaseUrl = null,
@@ -131,6 +137,8 @@ final readonly class ConnectionTypeDescriptor
         public ?string $folderFormatName = null,
         public array $folderIdTokens = [],
         public array $takesIds = [],
+        public string $rematchControl = 'Identify',
+        public string $credentialName = 'API key',
     ) {}
 
     /**

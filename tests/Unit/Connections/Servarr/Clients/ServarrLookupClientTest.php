@@ -103,8 +103,8 @@ final class ServarrLookupClientTest extends TestCase
         self::assertNull($client->getCatalogItem($this->context(), '12345', \App\Core\Models\LogLevel::Notice));
         self::assertNull($client->getCatalogItem($this->context(), '67890'));
 
-        self::assertSame(['Error looking up tvdb ID 12345: HTTP 503'], $logger->messagesAt(\App\Core\Models\LogLevel::Notice));
-        self::assertSame(['Error looking up tvdb ID 67890: HTTP 503'], $logger->messagesAt(\App\Core\Models\LogLevel::Error), 'other callers keep the error');
+        self::assertSame(['Sonarr at sonarr.test answered with an error of its own. GET http://sonarr.test/api/v3/series/lookup?term=tvdb:12345: HTTP 503'], $logger->messagesAt(\App\Core\Models\LogLevel::Notice));
+        self::assertSame(['Sonarr at sonarr.test answered with an error of its own. GET http://sonarr.test/api/v3/series/lookup?term=tvdb:67890: HTTP 503'], $logger->messagesAt(\App\Core\Models\LogLevel::Error), 'other callers keep the error');
         self::assertSame(2, $failures->count());
     }
 

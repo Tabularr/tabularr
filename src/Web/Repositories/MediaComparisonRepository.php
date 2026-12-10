@@ -327,7 +327,7 @@ final class MediaComparisonRepository
                     $category,
                 ),
                 'video' => $this->runner->fetchAll(
-                    'SELECT media_file_id, format, width, height, "default", forced, title, language_normalized
+                    'SELECT media_file_id, format, width, height, frame_rate, "default", forced, title, language_normalized
                        FROM mediainfo_video_tracks WHERE media_file_id IN (' . $in->sql . ') ORDER BY media_file_id, stream_order',
                     $in->bindings,
                     'readFacts:video',
@@ -384,6 +384,7 @@ final class MediaComparisonRepository
                                 RowCast::nullableString($row['format'] ?? null),
                                 RowCast::nullableInt($row['width'] ?? null),
                                 RowCast::nullableInt($row['height'] ?? null),
+                                RowCast::nullableFloat($row['frame_rate'] ?? null),
                             ));
                             break;
                         case 'audio':

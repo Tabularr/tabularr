@@ -190,6 +190,7 @@ App\Library\Scanner\LibraryRootWait
 App\Library\Scanner\LibraryScanner
 App\Library\Scanner\Parallel\JobCancelRequests
 App\Library\Scanner\QueuedWatchScans
+App\Library\Scanner\RefusedShareScans
 App\Library\Scanner\RowUpdatePublisherFactory
 App\Library\Scanner\ScanChangeAbsorber
 App\Library\Scanner\ScanEnrichmentRunner
@@ -210,6 +211,7 @@ App\Library\Services\LiveFileRegistrar
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue
 App\Library\TitleTags\Remote\RemoteTagGatewayRegistry
+App\Library\TitleTags\Remote\TitleTagPushDrainer
 App\Library\TitleTags\Sync\RuleTagSendService
 App\Library\TitleTags\Sync\TagLinkService
 App\Library\TitleTags\Sync\TagNameResolver
@@ -220,6 +222,7 @@ App\Library\TitleTags\Sync\TagSyncEngine
 App\Library\TitleTags\Sync\TagSyncPlanner
 App\Library\TitleTags\Sync\TagSyncReapplyService
 App\Library\TitleTags\Sync\TagSyncRepository
+App\Library\TitleTags\Sync\TagSyncRunner
 App\Library\TitleTags\Sync\TagSyncScheduleStore
 App\Library\TitleTags\Sync\TagSyncSettingsRepository
 App\Library\TitleTags\Sync\TagSyncSettingsService
@@ -316,6 +319,7 @@ App\MediaServer\Plexmatch\PlexmatchReaders
 App\MediaServer\ProviderSetup\MediaServerProviderSetups
 App\MediaServer\SeriesWriters\SeriesWriters
 App\MediaServer\Sync\MediaServerAdapters
+App\MediaServer\Sync\MediaServerSyncPipeline
 App\MediaServer\Sync\MediaServerSync
 App\MediaServer\WatchHistory\MediaServerWatchHistories
 App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers
@@ -360,6 +364,7 @@ App\Tasks\Execution\FailedTaskAlertRuns
 App\Tasks\Execution\FailedTaskHealthCheck
 App\Tasks\Execution\JobDeadlineDuty
 App\Tasks\Execution\LaunchOptionSanitizer
+App\Tasks\Execution\RunWait
 App\Tasks\Execution\RunningTaskInspector
 App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory
 App\Tasks\Execution\TaskCatalogRepository
@@ -379,6 +384,7 @@ App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
 App\Tasks\System\MediaServerSyncSystemTask
+App\Tasks\System\RefusedShareScanDuty
 App\Tasks\System\SyncTitleTagsSystemTask
 App\Tasks\System\ViewExport\MediaViewRows
 App\Tasks\TrackEdit\TrackEditLaunchPlanner

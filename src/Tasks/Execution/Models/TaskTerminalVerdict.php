@@ -42,7 +42,8 @@ final readonly class TaskTerminalVerdict
             }
         }
 
-        $unfinished = $outcome instanceof TaskRunSummary && $outcome->accomplishedNothingBecauseFilesWereBusy();
+        // A run whose busy files Tabularr tries again by itself leaves a person nothing to do.
+        $unfinished = $outcome instanceof TaskRunSummary && $outcome->accomplishedNothingBecauseFilesWereBusy() && !$outcome->deferredRetried;
         $scopeIncomplete = $outcome instanceof TaskRunSummary && $outcome->scopeIncomplete;
 
         return new self(

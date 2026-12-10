@@ -11,6 +11,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShownAs;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 
 /**
@@ -98,8 +99,10 @@ final readonly class OrderPreview
     }
 
     /**
-     * The orders to choose from, Library Default last. An order Plex stopped offering says so with
-     * the words Order Now says it with, so the menu and the columns agree.
+     * The orders to choose from, Library Default last on a server that has a library order. Jellyfin
+     * and Emby list their Aired order under the empty ID, which on Plex is Library Default, so there
+     * Aired stands in its place. An order Plex stopped offering says so with the words Order Now says
+     * it with, so the menu and the columns agree.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -107,11 +110,62 @@ final readonly class OrderPreview
     {
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
-            $choices[] = ['value' => 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
+            // Jellyfin and Emby list Aired under the empty ID, which a wish names as the library's order.
+            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
         }
-        $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        if (!$this->listsUnset()) {
+            $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
+        }
 
         return $choices;
+    }
+
+    /**
+     * The options of the New Order list, which a combobox draws: the orders to choose from, after
+     * Choose… while the series has no order Tabularr knows. The order that fixes the files the
+     * server shows as the wrong episode carries its tag, as Closest does on an Episode Matching card.
+     *
+     * The card reads the orders the server lists from its last sync, so where this answer of the
+     * server does not list that order, it is added under its name, and the dialog reads it when chosen.
+     *
+     * @param string $fixes The value of the order that fixes them, '' for none.
+     * @param string $fixesName The name of that order, which an order the answer does not list is shown by.
+     * @return list<array{value: string, label: string, badge?: string, badgeTone?: string}>
+     */
+    public function comboOptions(string $fixes = '', string $fixesName = ''): array
+    {
+        $options = $this->orderId === null ? [['value' => '', 'label' => 'Choose…']] : [];
+        $tagged = false;
+        foreach ($this->choices() as $choice) {
+            $fixing = $fixes !== '' && $choice['value'] === $fixes;
+            $tagged = $tagged || $fixing;
+            $options[] = $fixing
+                ? ['value' => $choice['value'], 'label' => $choice['label'], 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success']
+                : ['value' => $choice['value'], 'label' => $choice['label']];
+        }
+        if ($fixes !== '' && !$tagged && $fixesName !== '') {
+            $options[] = ['value' => $fixes, 'label' => $fixesName, 'badge' => EpisodeOrderFix::TAG, 'badgeTone' => 'success'];
+        }
+
+        return $options;
+    }
+
+    /** The option the New Order list opens on: the series' order, or the first option when no option is its order. */
+    public function comboValue(): string
+    {
+        foreach ($this->choices() as $choice) {
+            if ($choice['selected']) {
+                return $choice['value'];
+            }
+        }
+
+        return $this->comboOptions()[0]['value'] ?? '';
+    }
+
+    /** Whether the server lists an order of its own under the empty ID, as Jellyfin and Emby list Aired. */
+    private function listsUnset(): bool
+    {
+        return $this->shows !== [] && $this->shows[0]->unsetOrder() !== null;
     }
 
     /** @return list<string> the names of the libraries that hold it */
@@ -127,24 +181,82 @@ final readonly class OrderPreview
     }
 
     /**
+     * How many episodes the strip over the list says the series has in one library. A server whose
+     * episodes take their numbers from their files, Jellyfin and Emby, counts on its series item the
+     * episodes of every folder it matched to the same show, so there the count is the episodes the
+     * dialog read of the series' own files, as the list shows them. A Plex series holds only its own
+     * episodes, so its figure stands, as it does where the dialog has read no episodes yet.
+     */
+    public function episodeCount(ServerShow $show): int
+    {
+        return $show->numbersByFile && $this->plan !== null ? count($this->episodesOf($show)) : $show->episodes;
+    }
+
+    /**
      * How many episodes of each library every filter of the dialog shows, by the filter and then by
      * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
-     * filter's count is that library's.
+     * filter's count is that library's. `shown` counts the files the server shows as the wrong
+     * episode or as none in the order it shows the series in now, which the list on that order
+     * filters by.
      *
-     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>}
+     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>, shown: array<string, int>}
      */
     public function filterCounts(): array
     {
-        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => []];
+        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => [], 'shown' => []];
         foreach ($this->plan->shows ?? [] as $show) {
             $episodes = $this->episodesOf($show);
             $counts[''][$show->remoteId] = count($episodes);
             $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
             $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
             $counts['mix'][$show->remoteId] = count(array_filter($episodes, $this->marksCanMoveOn(...)));
+            $counts['shown'][$show->remoteId] = count(array_filter($episodes, self::shownWrong(...)));
         }
 
         return $counts;
+    }
+
+    /**
+     * Whether the dialog shows the order the server shows the series in now, which Set Order has
+     * nothing to do on, so the list says what the server shows of each file rather than what a
+     * change would do.
+     */
+    public function showsOrderNow(): bool
+    {
+        return $this->problem === '' && $this->plan !== null && $this->plan->isSame();
+    }
+
+    /** Whether the server shows the file as another episode than the one it holds, or as no episode, now. */
+    public static function shownWrong(PlannedEpisode $episode): bool
+    {
+        return $episode->shownNow === ShownAs::Another || $episode->shownNow === ShownAs::Unmatched;
+    }
+
+    /**
+     * How many files the server shows as the wrong episode or as none now, each file once by its
+     * path, as an Episode Matching card counts them. Two libraries over one folder list the same
+     * file twice, and an episode the server names no file of counts by its own id.
+     */
+    public function shownWrongCount(): int
+    {
+        $files = [];
+        foreach ($this->plan === null ? [] : array_filter($this->plan->all(), self::shownWrong(...)) as $episode) {
+            $paths = $episode->now->paths;
+            $files[$paths === [] ? 'item:' . $episode->now->remoteId : 'path:' . min($paths)] = true;
+        }
+
+        return count($files);
+    }
+
+    /** What the Shown As column says of what the server shows of a file now. */
+    public static function shownText(ShownAs $shown): string
+    {
+        return match ($shown) {
+            ShownAs::Right     => 'Right episode',
+            ShownAs::Another   => 'Wrong episode',
+            ShownAs::Unmatched => 'No episode',
+            ShownAs::Unknown   => 'Not known',
+        };
     }
 
     /**

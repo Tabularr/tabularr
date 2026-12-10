@@ -29,6 +29,7 @@ use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * Metadata Matches as drawn: each view names and describes itself over its rows, each title's status
@@ -88,8 +89,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
         self::assertStringContainsString('data-action="review-matches.season-swap"', $html);
         self::assertStringContainsString('fa-right-left', $html);
-        self::assertSame(2, substr_count($html, '<option value="" selected>Choose an Order</option>'), 'Both dropdowns start on a choice that compares nothing.');
-        self::assertStringNotContainsString('<option value="tvdb" selected>', $html);
+        $lists = array_values(array_filter(ComboHosts::all($html), static fn(array $host): bool => isset($host['changeEvent'])));
+        self::assertCount(2, $lists, 'The picker holds two lists.');
+        foreach ($lists as $list) {
+            self::assertSame('', $list['value'] ?? null, 'Both lists start on a choice that compares nothing.');
+            self::assertSame('Choose an Order', ComboHosts::pickedLabel($list));
+        }
+        self::assertStringNotContainsString('<select', $html);
         self::assertStringContainsString('data-season-swap disabled', $html, 'The swap waits for two choices.');
         self::assertSame(2, substr_count($html, '<span class="pm-picker__note" data-season-note hidden>Shown as <span class="pm-picker__word pm-picker__word--'), 'The notes show once both are chosen, with only the tag\'s word in its color.');
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--baseline">Baseline</span> in each table', $html);
@@ -158,24 +164,227 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A media server that shows files of a series wrong says so in its panel of an open card, which
-     * links to the view of Media Server Matching that lists them: Order Pending for a series of a
-     * group that waits and Shown Wrong for any other. Nothing about the series stands under the
-     * panels (OWNER-ORDER-CARD-ONE-ORDER 4).
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.1 and 8.4: an open card on an order not counted yet offers
+     * Fetch Other Orders in Tabularr's panel, which draws the card again once it counted them, and
+     * marks every other panel Not counted. A Plex server that has not listed TMDB's orders offers
+     * Refresh in Plex, whose answer stands beside its button.
      */
-    public function testAServerThatShowsFilesWrongLinksToTheViewThatListsThem(): void
+    public function testAnOpenCardOffersFetchOtherOrdersAndRefreshInPlexInItsPanels(): void
+    {
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], null, false, EpisodeOrderLine::OFFERED),
+        ];
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [], false, connectionKey: 'plex_main');
+        $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 0);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr, $user]);
+        $render = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
+
+        $uncounted = $render('themoviedb|alternate:g1');
+        self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-not-counted" data-reach="tabularr">.*?<button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/5/episode-orders/fetch"\s+hx-target="closest \[data-match-target\]" hx-swap="outerHTML"[^>]*>.*?Fetch Other Orders</button>~s', $uncounted);
+        self::assertSame(3, substr_count($uncounted, '>Not counted</span>'), 'The .plexmatch, files, and provider panels say Not counted, Tabularr\'s holds its button, and Plex\'s offers its refresh first.');
+        self::assertStringNotContainsString('0 files', $uncounted);
+
+        $refresh = $render('themoviedb|aired:');
+        self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-row-action="refresh-in-plex" hx-post="/ui/title/5/set-episode-order/refresh" hx-vals="[^"]*plex_main[^"]*"\s+hx-target="next \.pm-reach__status" hx-swap="innerHTML"[^>]*>.*?Refresh in Plex</button>~s', $refresh);
+        self::assertStringContainsString('&quot;from&quot;:&quot;card&quot;', $refresh, 'The answer says what reads the orders after a refresh from a card.');
+    }
+
+    /**
+     * OWNER-SET-ORDER-NO-WAIT: Plex shows a series as its own list of an order gives it, which can
+     * differ from TMDB's episodes, so the Set in Plex panel of an open card asks for the count from
+     * that list as soon as the card is drawn, and it names the files Plex would still show wrong
+     * before the press. A card asks a server nothing, so the count comes only from the read the
+     * dialog kept, and until it arrives the panel says plainly that Tabularr has not read the list.
+     */
+    public function testTheSetPanelAsksForTheCountFromTheServersOwnList(): void
+    {
+        $lines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED),
+        ];
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 1))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
+
+        self::assertMatchesRegularExpression(
+            '~<p class="pm-reach__why" hx-get="/partials/title/5/set-episode-order/would-show\?connection=plex_main&amp;wish=[^"&]+&amp;server=Plex%20Main" hx-trigger="load" hx-swap="outerHTML">Tabularr has not read Plex Main&\#039;s own list of this order yet\.</p>~',
+            $html,
+        );
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG items 1 and 2: a media server that shows files of a series
+     * wrong says so in its panel of an open card and in its own column of the season table, on the
+     * row of the order it uses, open or closed, and each is a button that opens that server's Set
+     * Episode Order over the page, on the order the server shows the series in now. It no longer
+     * leaves the page for Media Server Matching, which showed an episode number and nothing to do
+     * and lost the person's place. Each server that shows files wrong gets a cell of its own, Plex,
+     * Jellyfin, and Emby alike, which puts each count on a line of its own, and the callout under the
+     * title repeats none of them.
+     */
+    public function testAServerThatShowsFilesWrongOpensItsSetEpisodeOrderInPlace(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 1, 0, true, 'Plex'), new EpisodeServerShows(6, 'Jellyfin Den', 'jellyfin', 10, 2, 1, false, 'Jellyfin')];
+        $users = [
+            (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
+            (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
+        ];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $plexCell = '<td class="pm-seasons__plex">' . $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows') . '</td>';
+        $jellyfinCell = '<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows') . '</td>';
+
+        $open = $card('themoviedb|alternate:g1');
+        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode.') . '</p>', $open);
+        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode.') . '</p>', $open);
+        self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
+        $closed = $card('');
+        self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
+        self::assertStringContainsString($plexCell, $closed, 'A closed card shows each server\'s count in its table.');
+        self::assertStringContainsString($jellyfinCell, $closed);
+        self::assertStringNotContainsString('data-card-wrong', $open . $closed, 'The callout under the title repeats no count the table shows.');
+        self::assertStringNotContainsString('data-card-reason', $closed, 'A card with nothing the table cannot show has no callout.');
+        self::assertStringNotContainsString('/metadata-matches/servers', $open . $closed, 'Nothing on the card leaves the page for Media Server Matching.');
+    }
+
+    /**
+     * A media server whose order has no row in the season table, such as a Plex server whose order
+     * Tabularr has not counted, has no cell to say what it shows, so its line stays in the callout
+     * under the card's title as a button that opens its Set Episode Order, while a server whose order
+     * has a row says its count in its own column and nothing in the callout.
+     */
+    public function testAServerWhoseOrderHasNoRowKeepsItsLineInTheCallout(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex'), new EpisodeServerShows(6, 'Jellyfin Den', 'jellyfin', 10, 2, 0, false, 'Jellyfin')];
+        $users = [
+            (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
+            (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
+        ];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+
+        $html = str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']));
+
+        preg_match('~data-card-reason>(.*?)</div>~s', $html, $reason);
+        self::assertStringContainsString('<span data-card-wrong>' . $button('plex_main', 'Plex', 'Plex Main shows 3 files as the wrong episode') . '</span>.', $reason[1] ?? '', 'The server the table has no cell for keeps its line in the callout.');
+        self::assertSame(1, substr_count($html, 'data-card-wrong'), 'Only that server has a line in the callout.');
+        self::assertStringNotContainsString('Jellyfin Den shows', $reason[1] ?? '', 'The server with a cell says nothing in the callout.');
+        self::assertStringContainsString('<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong", ' data-server-shows') . '</td>', $html, 'The server with a cell says its count in its column.');
+        self::assertStringNotContainsString("3\u{a0}wrong", $html, 'The server without a row has no cell.');
+    }
+
+    /**
+     * A card whose only finding is an order that has every file at its number, which every media
+     * server shows right, has no callout under its title, because the season table shows that order
+     * by its count and its Closest tag and each server's column says All right.
+     */
+    public function testACardWhoseOrderFitsAndWhoseServersShowEveryFileRightHasNoCallout(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $users = [
+            new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 0),
+            (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
+        ];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
+
+        self::assertStringNotContainsString('data-card-reason', $html, 'Nothing is left for a callout to say.');
+        self::assertStringNotContainsString('files at the same episode number,', str_replace('&nbsp;', ' ', $html), 'No sentence repeats what the table shows.');
+        self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table shows the order that has every file at its number.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right</td>", $html, 'The server\'s column says it shows every file right.');
+    }
+
+    /**
+     * EPISODE-MATCHING-WRONG-FILE-DIALOG m446g: under its title every card says why the series is in
+     * its group in the info callout the app uses for notes, through its component, before the season
+     * table: what keeps the closest order from fitting, by kind, on a No Match card, and that TVDB
+     * lists a series in a random order where it does. An Order Found card whose order fits says
+     * nothing of it in a callout, because its table shows the order by its count and its Closest tag
+     * and Tabularr's icon on the row of the order it uses. The card says each thing once, so no other
+     * line repeats it.
+     */
+    public function testEveryCardSaysWhyTheSeriesIsInItsGroupInAnInfoCallout(): void
+    {
+        $render = static fn(EpisodeOrderReviewRow $row, string $order = ''): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
+        $callout = '<div class="callout callout--info callout--sm" data-card-reason>';
+        $closest = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(2, 5, 2, 1, null), true, best: true);
+        $noMatch = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$closest], '', '', '', false, true, null, tmdbService: 'themoviedb');
+
+        $html = $render($noMatch);
+        self::assertStringContainsString($callout, $html);
+        self::assertStringContainsString('No order has every file at the same episode number. In the closest, <span class="order-name">TVDB Aired</span>, 5 files are at another number, 2 are to review, and 1 matches no episode.', $html);
+        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'data-card-reason'), 'The callout stands under the title, before the season table.');
+        self::assertStringContainsString($callout, $render($noMatch, 'thetvdb|aired:'), 'A card open on an order keeps it.');
+
+        $fits = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), false, best: true);
+        $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 1);
+        $found = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 10], [$fits, $closest], '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr]);
+        $html = $render($found);
+        self::assertStringNotContainsString('has all 10 files at the same episode number', $html, 'No sentence says what the table shows.');
+        self::assertStringNotContainsString('data-card-reason', $html, 'An Order Found card with nothing else to say has no callout.');
+        self::assertMatchesRegularExpression('~data-season-name="TMDB Aired">.*?<small[^>]*>Closest</small>.*?<td class="pm-seasons__fit is-all">10 of 10</td>~s', $html, 'The table shows the order that fits by its count and its Closest tag.');
+        self::assertMatchesRegularExpression('~data-season-name="TVDB Aired">.*?pm-users__logo--tabularr~s', $html, 'Tabularr\'s icon stands on the row of the order it uses.');
+
+        $random = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null, 10), true, best: true);
+        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', false, true, null, orderRandomized: true, tmdbService: 'themoviedb');
+        $html = $render($randomized);
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
+        self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
+    }
+
+    /**
+     * Every card of a view carries the view's group, whatever group its own series is in now, so a
+     * card drawn again later says where its series moved from that view. The list itself says no
+     * move, because the stored grouping it is drawn from places each series.
+     */
+    public function testEveryCardOfAViewCarriesTheViewsGroup(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
+        $fits = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
+        $found = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
+
+        $html = str_replace('&nbsp;', ' ', $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$fits, $found], ['switch' => 2]));
+
+        self::assertSame(2, substr_count($html, '&quot;view_group&quot;:&quot;switch&quot;'), 'The second card carries the view\'s group too.');
+        self::assertStringNotContainsString('data-card-moved', $html);
+    }
+
+    /** A card whose media servers show every file right gives no reason beside its facts. */
+    public function testACardWhoseServersShowEveryFileRightGivesNoReason(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: [$user]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        self::assertStringNotContainsString('data-card-wrong', $html);
+        self::assertStringContainsString('<p class="pm-reach__fact">Plex Main shows all 2 files as the right episode.</p>', $html);
+    }
+
+    /**
+     * A server that shows the series in the card's order and shows files wrong in it, and lists no
+     * other order that has every file at its number, is never Done: its panel says Check in Plex with
+     * a warning badge and what a person does in Plex.
+     */
+    public function testAServerThatShowsFilesWrongInTheCardsOrderSaysCheckWithAWarning(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
-        $row = static fn(int $id, EpisodeOrderGroup $group): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
-        $card = fn(EpisodeOrderReviewRow $one): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $one, 'cardOrder' => 'themoviedb|alternate:g1']);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
 
-        $needs = $card($row(5, EpisodeOrderGroup::Needs));
-        self::assertStringContainsString('<p class="pm-reach__fact"><a class="pm-reach__wrong" href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Media Server: Order Pending">Plex Main shows 3 files as the wrong episode.</a></p>', $needs);
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Media Server: Wrong Episodes"', $card($row(6, EpisodeOrderGroup::Fits)));
-        self::assertStringNotContainsString('What Each Media Server Shows', $needs);
-        self::assertStringNotContainsString('pm-reach__fact', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row(5, EpisodeOrderGroup::Needs), 'cardOrder' => '']), 'A closed card says nothing of the servers.');
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
+
+        self::assertMatchesRegularExpression('~<span class="badge badge--warning[^"]*"[^>]*>Check in Plex</span>~', $html);
+        self::assertStringContainsString('Choose Refresh Metadata from the series&#039; menu in Plex', $html);
+        self::assertStringNotContainsString('>Done<', $html);
     }
 
     /**
@@ -193,7 +402,9 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<span class="pm-seasons__pick-name">TMDB <bdi>' . $hebrew . '</bdi></span>', $html);
+        self::assertStringContainsString('<span class="pm-seasons__pick-name"><span class="logo pm-seasons__mark" data-logo="tmdb" aria-hidden="true"></span>TMDB <bdi>' . $hebrew . '</bdi></span>', $html, 'TMDB\'s mark stands before the name, inside the button.');
+        self::assertStringContainsString('data-tooltip="Shows what TMDB ' . $hebrew . ' would do"', $html, 'A name cut with an ellipsis is whole in its tooltip.');
+        self::assertMatchesRegularExpression('~<span class="pm-seasons__name-line">\s*<button[^>]*pm-seasons__pick--card[^>]*>.*?</button>\s*<small[^>]*>Closest</small> <small class="pm-seasons__tag" data-season-tag></small></span>~s', $html, 'The name and its tags stand on one line together.');
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
         self::assertMatchesRegularExpression('/\.pm-seasons__pick-name > bdi \{[^}]*text-overflow: ellipsis;/', $css, 'The own name ends in an ellipsis in its own direction.');
     }
@@ -247,10 +458,28 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A series Plex holds whose only orders are TVDB's, because it has no TMDB match, still has the
+     * In Plex column, which says whether Plex offers TVDB's order, as it does beside In Jellyfin and
+     * In Emby, rather than leave Plex out of the table while its icon stands under Used By.
+     */
+    public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
+        $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
+
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+    }
+
+    /**
      * OWNER-ORDER-CARD-ONE-ORDER: a card of Episode Matching opens closed in the list. Each order's
      * name is a button that opens the card on it, with no menu and no tip, no row is washed or
-     * bold, and the card says its finding and that a click on a name shows what the order would
-     * do. A server that shows every file right has the check of a good result.
+     * bold, and the card shows its finding in its table, where the order that fits has all its files,
+     * rather than in a sentence, and the page's tip says that a click on a name shows what the order
+     * would do.
      */
     public function testAnEpisodeMatchingCardOpensClosedWithItsFinding(): void
     {
@@ -265,14 +494,15 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('data-action="review-matches.card-order"', $html, 'The wash follows the click at once.');
         self::assertStringNotContainsString('role="menu"', $html);
         self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip a person can close for good says what a click on a name does.');
-        self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'pm-order-tip'), 'The tip stands before the table.');
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
         self::assertStringNotContainsString('is-card-order', $html, 'A card in the list opens closed.');
         self::assertStringNotContainsString('is-used', $html, 'No row is bold.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
         self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
-        self::assertStringContainsString('<p class="pm-finding__line"><span class="order-name">TMDB Seasons</span> has all 2 files at the same episode number.</p>', $html);
-        self::assertSame(1, substr_count($html, 'Click an order&#039;s name to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
-        self::assertStringNotContainsString('pm-finding__hint', $html);
+        self::assertStringNotContainsString('files at the same episode number,', str_replace('&nbsp;', ' ', $html), 'No sentence repeats the finding the table shows.');
+        self::assertStringNotContainsString('data-card-reason', $html, 'A card with nothing the table cannot show has no callout.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Plex, your files, TMDB, and TVDB.'), 'Only the tip says it, naming the server that holds the series and the providers of its orders, and no line under the table.');
+        self::assertStringNotContainsString('pm-finding', $html, 'No line under the table states the finding.');
         self::assertStringNotContainsString('data-card-panels', $html);
         self::assertStringContainsString('<span class="pm-seasons__label"><bdi>On Disk</bdi></span>', $html, 'On Disk is no order to choose.');
         self::assertStringNotContainsString('pm-season-marks', $html, 'The card draws no chips under its header, because its table shows what they said.');
@@ -283,11 +513,13 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The line under a closed card names the places an order reaches for this series: Tabularr, the
-     * media servers that hold it, the files, and the providers of its orders, so a series no Plex
-     * holds never reads of Plex.
+     * REVIEW-SET-ORDER-WAIT-AND-WALK-ONCE 2, the chosen pick: the tip stands once, before the first
+     * card, rather than before the table of each of a page's 25 cards, and names the places the
+     * orders of the page's cards reach: Tabularr, the media servers that hold one of them, the
+     * files, and the providers of their orders, so a page on which no Plex holds a series never
+     * reads of Plex.
      */
-    public function testAClosedCardNamesOnlyTheMediaServersThatHoldTheSeries(): void
+    public function testThePageSaysOnceBeforeTheFirstCardWhatAClickOnAnOrderShows(): void
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
@@ -296,9 +528,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
 
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, Jellyfin, your files, and TMDB.', $html);
-        self::assertStringContainsString('Click an order&#039;s name to see what it would do in Tabularr, your files, and TMDB.', $html);
-        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex for a series no Plex holds.');
+        self::assertSame(1, substr_count($html, 'pm-order-tip'), 'One tip stands on the page.');
+        self::assertSame(1, substr_count($html, 'Click an order&#039;s name on a card to see what it would do in Tabularr, Jellyfin, your files, and TMDB.'));
+        self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');
+        self::assertStringNotContainsString('in Tabularr, Plex', $html, 'No line names Plex when no Plex holds a series of the page.');
     }
 
     /**
@@ -313,7 +546,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target data-match-title="5" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;}">', $html);
+        self::assertStringContainsString('<article id="episode-card-5" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="5" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;switch&quot;}">', $html);
     }
 
     /**
@@ -346,7 +579,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The order of TMDB or TVDB with the most files at the same episode number\. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show\.">Closest</small> <small class="pm-seasons__tag" data-season-tag></small>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
+        self::assertMatchesRegularExpression('~<tr data-season-row="best"[^>]*>.*?<small data-tooltip="The order of TMDB or TVDB with the most files at the same episode number\. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show\.">Closest</small> <small class="pm-seasons__tag" data-season-tag></small></span>\s*</th>\s*<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Seasons \(matches Sonarr\).">~s', $html);
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
         self::assertStringNotContainsString('Plex:', $facts[1] ?? '');
         self::assertStringNotContainsString('manages it', $facts[1] ?? '');
@@ -558,7 +791,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertSame(1, preg_match('~<div class="pm-rematch-panel" id="pm-rematch-panel-7-thetvdb" hidden>(.*?)<form class="pm-rematch"~s', $html, $panel), 'The row has its Rematch panel.');
         self::assertSame(1, preg_match('~<table class="pm-details pm-details--signals pm-details-only">.*?<thead>(.*?)</thead>~s', $panel[1] ?? '', $head), 'The candidate has its table.');
         self::assertStringContainsString('data-logo="tvdb"', $head[1] ?? '', 'The candidates are TheTVDB\'s.');
-        self::assertStringNotContainsString('tmdb-attribution', $head[1] ?? '');
+        self::assertStringNotContainsString('data-logo="tmdb"', $head[1] ?? '');
     }
 
     public function testTheStatusPillStandsWithTheTitleAndNotAmongTheButtons(): void
@@ -611,6 +844,27 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A card whose callout names the files a media server shows wrong, such as the specials of a
+     * series Plex shows as other specials, leaves the page's own names alone, so the pager under it
+     * still counts series and not files.
+     */
+    public function testThePagerUnderACardThatNamesAServersWrongFilesStillCountsSeries(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')];
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main')];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['fits' => 1], 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('data-card-wrong', $html, 'The card names the wrong files of a server.');
+        self::assertMatchesRegularExpression('~1–1 of 1 series\s*</span>~', $html);
+    }
+
+    /**
      * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
      * as the Matches list does, and its kind buttons count the files of that series.
      */
@@ -660,7 +914,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $table = $matched[1] ?? '';
         self::assertSame(1, preg_match('~<thead>(.*?)</thead>~s', $table, $headMatch));
         $head = $headMatch[1] ?? '';
-        self::assertStringContainsString('<th scope="col"><img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB"></th>', $head, 'The logo names the provider, so no word stands beside it.');
+        self::assertStringContainsString('<th scope="col"><span class="logo pm-details-mark" data-logo="tmdb" role="img" aria-label="TMDB"></span></th>', $head, 'The logo names the provider, so no word stands beside it.');
         self::assertSame(6, substr_count($head, '<th'), 'Signal, This Title, the arrow, the provider, the sign, and Match.');
         self::assertStringNotContainsString('fa-', $head, 'The heading carries no arrow or sign.');
         $bodyRows = substr_count($table, '<tr', (int) strpos($table, '<tbody>'));
@@ -722,8 +976,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
 
-        self::assertStringContainsString('TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.', $render(true));
-        self::assertStringNotContainsString('randomized', $render(false));
+        self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file.', str_replace('&nbsp;', ' ', $render(true)));
+        self::assertStringNotContainsString('random order', str_replace('&nbsp;', ' ', $render(false)));
     }
 
     /**
@@ -828,13 +1082,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--two pm-details-only">', $onlyTvdb);
         self::assertSame(1, substr_count($onlyTvdb, '<col class="pm-details-col--mark">'), 'One record column, with its gap.');
         self::assertStringContainsString('aria-label="TVDB"', $onlyTvdb);
-        self::assertStringNotContainsString('alt="TMDB"', $onlyTvdb, 'The provider with no record has no column.');
+        self::assertStringNotContainsString('aria-label="TMDB"', $onlyTvdb, 'The provider with no record has no column.');
         self::assertStringNotContainsString('Not matched', $onlyTvdb);
         self::assertSame(1, preg_match('~<tfoot>\s*<tr><td class="pm-comparison-note" colspan="4">(.*?)</td></tr>\s*</tfoot>~s', $onlyTvdb, $note));
         self::assertSame('Tabularr holds no TMDB record of this title.', trim($note[1] ?? ''));
 
         $onlyTmdb = $render(['thetvdb' => null, 'themoviedb' => $record]);
-        self::assertStringContainsString('alt="TMDB"', $onlyTmdb);
+        self::assertStringContainsString('aria-label="TMDB"', $onlyTmdb);
         self::assertStringNotContainsString('aria-label="TVDB"', $onlyTmdb);
         self::assertStringContainsString('Tabularr holds no TVDB record of this title.', $onlyTmdb);
 
@@ -882,9 +1136,9 @@ final class ReviewMatchesContentViewTest extends TestCase
         $toDecide = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review'), self::row('review', title: 'Alien')], 2);
         $matched = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('matched')], 1, 'Matched TMDB');
 
-        self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target data-match-title="\d+">\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
+        self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target data-match-title="(\d+)" data-morph-key="title-\1">\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
         self::assertStringNotContainsString('pm-label--needs', $toDecide, 'The bar says it once, not the label over the name too.');
-        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target data-match-title="\d+">\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target data-match-title="(\d+)" data-morph-key="title-\1">\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
     }
 
     /**

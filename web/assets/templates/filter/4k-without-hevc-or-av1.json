@@ -16,10 +16,12 @@
     "rules": [
       {
         "source": "video",
-        "field": "width",
-        "operator": "gte",
+        "field": "resolution",
+        "operator": "eq",
         "values": [
-          "3840"
+          "4K",
+          "5K",
+          "8K"
         ],
         "track": "same"
       },

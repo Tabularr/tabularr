@@ -239,7 +239,7 @@ services:
                 # Creates temp/trash directories on demand; a directory that cannot be
                 # created is a hard failure with no useful Result-carrying caller.
                 - App\Core\Utils\DirectoryMaker
-                # A default-helper call with a key that has no SETTING_DEFAULTS row is a
+                # A default-helper call with a key that has no SettingsRegistry::definitions() row is a
                 # programmer error (a typo or an undeclared key), not a runtime condition —
                 # SettingReadMustUseRegistryDefaultRule keeps it unreachable in committed
                 # code, so the LogicException tripwire is the correct shape here.
@@ -367,6 +367,10 @@ services:
                 - App\Core\Database\Migration\Steps\V305SubtitleLanguagesKeepDefault
                 - App\Core\Database\Migration\Steps\V306AudioLanguagesKeepDefault
                 - App\Core\Database\Migration\Steps\V307TmdbOwnAbsoluteName
+                - App\Core\Database\Migration\Steps\V312NorwegianBokmalName
+                - App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes
+                - App\Core\Database\Migration\Steps\V314TemplateCopiesTakeTheSecondFixes
+                - App\Core\Database\Migration\Steps\V315TemplateCopiesTakeTheThirdFixes
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -434,6 +438,9 @@ services:
                 # The connection probes are built over every module's real port services, so
                 # a probe test reaches each type's own request rather than a double of it.
                 - Tests\Support\Connections\ConnectionPorts
+                # ConnectionReaches builds the real ConnectionReach over a stubbed connection
+                # monitor, so a task test words the outage sentence with the dates it ships with.
+                - Tests\Support\Connections\ConnectionReaches
                 # A task test reaches its mocked Servarr processors through the adapter's real
                 # port services and the real routing, so the task asks the same registries it
                 # asks in production.
@@ -763,6 +770,10 @@ services:
                 # A too_new state the database contradicts runs the real kernel, because its claim is
                 # that a started worker and a start that stopped at it both serve again.
                 - Tests\Integration\Web\TooNewStateHealsTest
+                # A worktree's preview held away from the shared database copy runs the real kernel,
+                # because its claim is that every path answers with the held page and nothing writes
+                # beside the copy, into its backups, or into its runtime folder.
+                - Tests\Integration\Web\WebKernelSharedCopyTest
                 # A start with a restore parked for it runs the real composition root, because its
                 # claim is that the swap lands before the startup check opens the database file.
                 - Tests\Integration\Kernel\BootstrapParkedRestoreTest
@@ -945,6 +956,8 @@ services:
                 - App\Library\Scanner\Parallel\LaneSupervisor
                 - App\Library\Scanner\Parallel\ParallelEnrichmentCoordinator
                 - App\Notifications\Script\ScriptProcess
+                # The list of paths a development checkout hands git on its standard input.
+                - App\Core\Database\Migration\TrunkSchemaSteps
                 # The embedded text cache and the received-subtitle staging under
                 # `<data root>/runtime`. StyledAssCheck's `.styling` finding sits beside a
                 # cached track there.
@@ -964,7 +977,8 @@ services:
                 # removed claim code, the record of a port change, the earlier hub history note, the
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
-                # only the resolver gives, the receipts of the address check's codes, and the data root's
+                # only the resolver gives, the receipts of the address check's codes, the marker that names
+                # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
                 - App\Config\Deployment\ClaimCodeFile
@@ -980,6 +994,7 @@ services:
                 - App\Core\Database\Migration\MigrationRunnerLauncher
                 - App\Core\Database\Migration\MigrationRunnerStartClaim
                 - App\Core\Database\Migration\MigrationState
+                - App\Core\Database\Migration\SharedCopyGuard
                 - App\Core\Diagnostics\AppProcessTableCache
                 - App\Core\Diagnostics\DirectorySizeReport
                 - App\Core\Diagnostics\WebTierActivityStamp
@@ -1002,6 +1017,7 @@ services:
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore
                 - App\Library\Libraries\Location\MediaLocationMoveJournal
+                - App\Library\Scanner\RefusedShareScans
                 - App\Library\Scanner\ScanWalkRecord
                 - App\MediaServer\Notify\RemovalLedgers
                 - App\MediaServer\NfoReads\NfoReadLedgers

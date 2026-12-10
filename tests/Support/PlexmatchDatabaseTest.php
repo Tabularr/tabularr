@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Config\Automatic\AutomaticSettings;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\Result;
+use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
@@ -21,6 +23,7 @@ use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchSeriesRepository;
+use App\MediaServer\Plexmatch\PlexmatchShownWrong;
 use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchText;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -28,6 +31,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\Files\NfoWriteGates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -186,7 +190,25 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
             new EpisodeOrderRepository($this->main, $this->logger, $this->factory),
             new EpisodeMapRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb, 'thetvdb' => $tvdb]),
+            $this->shownWrong(),
+            new DateFormatterFactory(NfoWriteGates::config(true), new AutomaticSettings()),
         );
+    }
+
+    /**
+     * Where Plex's own listing has the episode of each file it shows wrong, by the file's path in
+     * the series folder, which a test of such a series sets.
+     *
+     * @var array<string, array{int, int}>
+     */
+    protected array $shownWrongPlaces = [];
+
+    protected function shownWrong(): PlexmatchShownWrong
+    {
+        $shownWrong = self::createStub(PlexmatchShownWrong::class);
+        $shownWrong->method('places')->willReturnCallback(fn(): Result => Result::successWithArray($this->shownWrongPlaces));
+
+        return $shownWrong;
     }
 
     protected function file(): ?string

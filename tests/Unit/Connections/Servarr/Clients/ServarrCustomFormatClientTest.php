@@ -46,9 +46,9 @@ final class ServarrCustomFormatClientTest extends TestCase
         };
         $url = 'https://fixture.invalid/arr/api/v3/customformat';
         $request = match ($operation) {
-            'create' => ['post', $url, ['X-Api-Key: ' . Fixture::SECRET], $write, []],
-            'update' => ['put', $url . '/12', ['X-Api-Key: ' . Fixture::SECRET], $write],
-            default => ['get', $url, ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+            'create' => ['post', $url, ['X-Api-Key: ' . Fixture::SECRET], $write, ['log_failure' => false]],
+            'update' => ['put', $url . '/12', ['X-Api-Key: ' . Fixture::SECRET], $write, ['log_failure' => false]],
+            default => ['get', $url, ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
         };
 
         self::assertSame(
@@ -57,28 +57,43 @@ final class ServarrCustomFormatClientTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{string, HttpResponse, string, ?string, string, list<string>}> */
+    /** @return iterable<string, array{string, HttpResponse, string, ?string, string, list<string>, string}> */
     public static function failures(): iterable
     {
+        $why = [
+            'timeout' => 'Fixture did not answer at fixture.invalid; the request ran out of time.',
+            'refused connection' => 'Fixture did not answer at fixture.invalid; nothing is accepting connections there.',
+            '401' => 'Fixture at fixture.invalid refused the API key.',
+            '403' => 'Fixture at fixture.invalid refused the API key.',
+            '500' => 'Fixture at fixture.invalid answered with an error of its own.',
+            'HTML' => 'Fixture at fixture.invalid sent an answer Tabularr could not read.',
+            'scalar' => 'Fixture at fixture.invalid sent an answer Tabularr could not read.',
+        ];
         foreach (['list' => 'GET', 'create' => 'POST', 'update' => 'PUT'] as $operation => $method) {
             $url = 'https://fixture.invalid/arr/api/v3/customformat' . ($operation === 'update' ? '/12' : '');
             foreach (Fixture::failures() as $name => [$response]) {
                 $subtype = 'command_failure';
                 $category = 'ServarrCustomFormatClient';
                 $logs = [];
+                $level = 'error';
                 if ($response['status'] === 404) {
                     $message = 'Sonarr v4 is required to create custom formats (Fixture).';
                     $category = null;
                 } elseif (!$response['ok']) {
-                    $message = "$method $url failed: HTTP " . $response['status'] . ' ' . ($response['error'] ?? '');
+                    $reason = match ((string) $name) {
+                        '401' => ' Unauthorized', '403' => ' Forbidden', '500' => ' Internal error', default => '',
+                    };
+                    $message = $why[$name] . " $method $url: " . ($response['error'] ?? 'HTTP ' . $response['status'] . $reason);
                 } elseif ($name === 'HTML') {
+                    // The request's one line is logged, so the Result for it is a debug line.
                     $message = "$method $url returned invalid JSON.";
                     $subtype = 'invalid_json_failure';
-                    $logs = [JsonErrorText::of($response['body'])];
+                    $logs = [$why[$name] . " $method $url: " . JsonErrorText::of($response['body'])];
+                    $level = 'debug';
                 } else {
-                    $message = "$method $url was not a JSON array or object.";
+                    $message = $why[$name] . " $method $url: the answer was not a JSON array or object";
                 }
-                yield "$operation $name" => [$operation, $response, $subtype, $category, $message, $logs];
+                yield "$operation $name" => [$operation, $response, $subtype, $category, $message, $logs, $level];
             }
             foreach (['[]', '{}', '[{"id":12}]', '{"id":12}'] as $body) {
                 if (($operation === 'list') === ($body !== '{"id":12}')) {
@@ -87,7 +102,7 @@ final class ServarrCustomFormatClientTest extends TestCase
                 $message = $operation === 'list'
                     ? 'Custom format list from Fixture was not a JSON array.'
                     : "$method $url did not return a custom format object.";
-                yield "$operation shape $body" => [$operation, Fixture::response($body), 'command_failure', 'ServarrCustomFormatClient', $message, []];
+                yield "$operation shape $body" => [$operation, Fixture::response($body), 'command_failure', 'ServarrCustomFormatClient', $message, [], 'error'];
             }
         }
     }
@@ -97,7 +112,7 @@ final class ServarrCustomFormatClientTest extends TestCase
      * @param list<string> $logs
      */
     #[DataProvider('failures')]
-    public function testFailuresHaveSafeMessagesAndSpecificSubtypes(string $operation, array $response, string $subtype, ?string $category, string $message, array $logs): void
+    public function testFailuresHaveSafeMessagesAndSpecificSubtypes(string $operation, array $response, string $subtype, ?string $category, string $message, array $logs, string $level): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
         $client = new ServarrCustomFormatClient($fixture->http, $fixture->logger);
@@ -108,7 +123,7 @@ final class ServarrCustomFormatClientTest extends TestCase
         };
 
         self::assertSame(
-            [[false, $subtype, $message, $category, 'error', null], $logs],
+            [[false, $subtype, $message, $category, $level, null], $logs],
             [Fixture::result($result), $fixture->diagnostics()],
         );
     }

@@ -34,7 +34,7 @@ $reloads = 'scan-state-changed from:body, refresh-scan-button from:body, librari
 
 // A page includes it with no libraries read, and it then loads itself after the page paints.
 if (!is_array($first_scan_libraries ?? null)) {
-    echo '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-trigger="load, ' . $reloads . '" hx-swap="outerHTML" hidden></div>';
+    echo '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-target="this" hx-disinherit="hx-target" hx-trigger="load, ' . $reloads . '" hx-swap="outerHTML" hidden></div>';
     return;
 }
 $libraries = $first_scan_libraries;
@@ -42,12 +42,15 @@ $unfinished = is_array($first_scan_unfinished ?? null) ? $first_scan_unfinished 
 $reload = [
     'id'         => 'first-scan-notice',
     'hx-get'     => '/libraries/first-scan-notice',
+    'hx-target' => 'this',
+    'hx-disinherit' => 'hx-target',
     'hx-trigger' => $reloads,
     'hx-swap'    => 'outerHTML',
+    'data-live-morph' => true,
 ];
 
 if ($libraries === [] && $unfinished === []) {
-    echo '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-trigger="' . $reloads . '" hx-swap="outerHTML" hidden></div>';
+    echo '<div id="first-scan-notice" hx-get="/libraries/first-scan-notice" hx-target="this" hx-disinherit="hx-target" hx-trigger="' . $reloads . '" hx-swap="outerHTML" hidden></div>';
     return;
 }
 

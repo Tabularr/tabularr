@@ -522,20 +522,20 @@ final class MediaRowPresenter
                 'bitrate' => is_numeric($item)
                     ? match ($style) {
                         'bps' => number_format((int) $item) . ' bps',
-                        'mbps' => number_format((float) $item / 1_000_000, 2) . ' Mbps',
+                        'mbps' => number_format((float) $item / 1_000_000, 1) . ' Mbps',
                         'auto_scale' => (static function (int $bps): string {
                             if ($bps >= 1_000_000_000) {
-                                return number_format($bps / 1_000_000_000, 2) . ' Gbps';
+                                return number_format($bps / 1_000_000_000, 1) . ' Gbps';
                             }
                             if ($bps >= 1_000_000) {
-                                return number_format($bps / 1_000_000, 2) . ' Mbps';
+                                return number_format($bps / 1_000_000, 1) . ' Mbps';
                             }
                             if ($bps >= 1_000) {
-                                return number_format($bps / 1_000, 2) . ' Kbps';
+                                return number_format($bps / 1_000) . ' Kbps';
                             }
                             return number_format($bps) . ' bps';
                         })((int) $item),
-                        default => number_format((float) $item / 1_000, 2) . ' Kbps',
+                        default => number_format((float) $item / 1_000) . ' Kbps',
                     }
                 : Cast::toString($item),
                 'decimal' => is_numeric($item)

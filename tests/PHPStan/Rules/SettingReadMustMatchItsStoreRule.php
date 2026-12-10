@@ -37,7 +37,7 @@ use PHPStan\Type\ObjectType;
  * the real config.json, so the default and the document agreed by coincidence.
  *
  * Scope is deliberately narrow, matching {@see SettingReadMustUseRegistryDefaultRule}:
- * only literal keys that appear in SETTING_DEFAULTS. A variable key is out of scope.
+ * only literal keys that have a SettingsRegistry::definitions() row. A variable key is out of scope.
  *
  * @implements Rule<MethodCall>
  */
@@ -105,7 +105,7 @@ final class SettingReadMustMatchItsStoreRule implements Rule
         }
 
         $key = $keyNode->value;
-        if (!isset(SettingsRegistry::SETTING_DEFAULTS[$key])) {
+        if (!isset(SettingsRegistry::definitions()[$key])) {
             // A dynamic key cannot be classified statically. The registry and developer
             // save route enforce ownership for concrete persisted keys.
             return [];

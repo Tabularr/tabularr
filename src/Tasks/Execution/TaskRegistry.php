@@ -332,7 +332,9 @@ class TaskRegistry implements TaskLabels
      * after a first scan, and a place it held would be one fewer for every task a person starts
      * in that time. Read New Subtitles reads the subtitles the New Subtitles page lists, a few
      * seconds after each arrives, and a run that waited behind a long task would leave the page
-     * without its alerts for as long as that task runs.
+     * without its alerts for as long as that task runs. Read Speech Profiles reads one video at a
+     * time for a subtitle sync a person may be waiting on, and a run that waited behind a long
+     * task would leave the sync waiting as long.
      *
      * @return list<string>
      */
@@ -341,7 +343,23 @@ class TaskRegistry implements TaskLabels
         return [
             $this->keyFor(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
+            $this->keyFor(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
         ];
+    }
+
+    /**
+     * The keys of the tasks that queue the files a run deferred again by themselves, so a
+     * person never has to.
+     *
+     * Ask Connections to Rescan lets a title wait while a file of it is in use and asks about it
+     * once the file settles, in the run that waits for it. A Retry Deferred Files button on its
+     * row would only start another run that finds the same wait.
+     *
+     * @return list<string>
+     */
+    public function keysThatRetryDeferredFiles(): array
+    {
+        return [$this->keyFor(\App\Tasks\User\Manage\AskConnectionsToRescan::class)];
     }
 
     /**
@@ -632,7 +650,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_MEDIAINFO_SYNC_RUN_TIME_LIMIT_SECONDS],
-            'fa-database',
+            'fa-circle-info',
             'system',
             showInTaskPicker: false,
             requiredTools: [ExternalTool::MediaInfo],
@@ -722,7 +740,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             $scanSchema,
             $scanDefaults,
-            'fa-arrows-rotate',
+            'fa-magnifying-glass-plus',
             'system',
             true,
             false,
@@ -747,7 +765,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             $scanSchema,
             $scanDefaults,
-            'fa-database',
+            'fa-download',
             'system',
             true,   // supportsMultiSelect
             false,  // offersUndo
@@ -772,7 +790,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             $scanSchema,
             $scanDefaults,
-            'fa-file-lines',
+            'fa-file-arrow-down',
             'system',
             true,   // supportsMultiSelect
             false,  // offersUndo
@@ -796,7 +814,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             $scanSchema,
             $scanDefaults,
-            'fa-list-ol',
+            'fa-hashtag',
             'system',
             true,
             false,
@@ -822,7 +840,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_REREAD_RELEASE_FACTS_RUN_TIME_LIMIT_SECONDS],
-            'fa-tags',
+            'fa-receipt',
             'system',
             true,
             false,
@@ -879,7 +897,7 @@ class TaskRegistry implements TaskLabels
                 TaskDefinition::SCOPE_SYSTEM,
                 $scanSchema,
                 $scanDefaults,
-                'fa-photo-film',
+                ConnectionTypes::find($type)->updateTaskIcon ?? 'fa-photo-film',
                 'system',
                 true,   // supportsMultiSelect
                 false,  // offersUndo
@@ -913,7 +931,7 @@ class TaskRegistry implements TaskLabels
                 TaskDefinition::SCOPE_SYSTEM,
                 $scanSchema,
                 $scanDefaults,
-                'fa-database',
+                ConnectionTypes::find($type)->updateTaskIcon ?? 'fa-database',
                 'system',
                 true,   // supportsMultiSelect
                 false,  // offersUndo
@@ -940,7 +958,7 @@ class TaskRegistry implements TaskLabels
             TaskDefinition::SCOPE_SYSTEM,
             $scanSchema,
             $scanDefaults,
-            'fa-arrows-rotate',
+            'fa-square-rss',
             'system',
             true,   // supportsMultiSelect
             false,  // offersUndo
@@ -993,7 +1011,7 @@ class TaskRegistry implements TaskLabels
             ],
             [\App\Tasks\System\RebuildTitleMetadataSystemTask::OWED_ONLY => SettingsRegistry::SYSTEM_REBUILD_TITLE_METADATA_OWED_ONLY,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_REBUILD_TITLE_METADATA_RUN_TIME_LIMIT_SECONDS],
-            'fa-layer-group',
+            'fa-hammer',
             'system',
             showInTaskPicker: true,
             systemEffect: TaskEffect::LibraryData,
@@ -1097,7 +1115,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_DATABASE_OPTIMIZE_RUN_TIME_LIMIT_SECONDS],
-            'fa-broom',
+            'fa-gears',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1120,7 +1138,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_PRUNE_HISTORY_AND_LOGS_RUN_TIME_LIMIT_SECONDS],
-            'fa-broom',
+            'fa-calendar-xmark',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::Yes,
@@ -1144,7 +1162,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_FILE_CLEANUP_RUN_TIME_LIMIT_SECONDS],
-            'fa-broom',
+            'fa-soap',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1169,7 +1187,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_MEASURE_FOLDER_SIZES_RUN_TIME_LIMIT_SECONDS],
-            'fa-ruler',
+            'fa-ruler-combined',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1243,7 +1261,7 @@ class TaskRegistry implements TaskLabels
                     ...array_fill_keys(array_map(static fn(MediaServerSyncOption $option): string => $option->value, $syncOptions), false),
                     'run_time_limit_seconds' => SettingsRegistry::SYSTEM_MEDIA_SERVER_SYNC_RUN_TIME_LIMIT_SECONDS,
                 ],
-                'fa-photo-film',
+                ConnectionTypes::find($type)->syncTaskIcon ?? 'fa-photo-film',
                 'system',
                 showInTaskPicker: false,
                 writesFiles: false,
@@ -1265,7 +1283,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_MEDIA_SERVER_SYNC_RUN_TIME_LIMIT_SECONDS],
-            'fa-photo-film',
+            'fa-flag-checkered',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::StartedByTabularr,
@@ -1288,7 +1306,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_RECENT_CHANGES_RUN_TIME_LIMIT_SECONDS],
-            'fa-clock-rotate-left',
+            'fa-rss',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1310,7 +1328,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['upgrades_json' => '', 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_CLEAN_UP_AFTER_UPGRADES_RUN_TIME_LIMIT_SECONDS],
-            'fa-trash-can',
+            'fa-recycle',
             'system',
             schedulable: Schedulable::StartedByTabularr,
             showInTaskPicker: false,
@@ -1359,7 +1377,7 @@ class TaskRegistry implements TaskLabels
                 'moved_title_pair_id'    => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-layer-group',
+            'fa-link',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1399,7 +1417,7 @@ class TaskRegistry implements TaskLabels
                 'remove_key'             => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_REMOVE_KEY,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_PURGE_SCANNED_DATA_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-eraser',
+            'fa-fire',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1427,7 +1445,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::OPTION_FILTER => SettingsRegistry::SYSTEM_MARK_NEW_SUBTITLES_CHECKED_FILTER,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_MARK_NEW_SUBTITLES_CHECKED_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-circle-check',
+            'fa-check-double',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1450,9 +1468,33 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_READ_NEW_SUBTITLES_RUN_TIME_LIMIT_SECONDS],
-            'fa-closed-captioning',
+            'fa-inbox',
             'system',
             showInTaskPicker: false,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+        );
+
+        // The read of the speech of each video whose profile a subtitle sync asked for, which
+        // the background runner's ReadSpeechProfilesDuty starts while an ask waits, so it never
+        // shows in Run Task.
+        $definitions[] = new TaskDefinition(
+            '55d2172f',
+            \App\Tasks\System\ReadSpeechProfilesSystemTask::class,
+            'Read Speech Profiles',
+            'The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_READ_SPEECH_PROFILES_RUN_TIME_LIMIT_SECONDS],
+            'fa-wave-square',
+            'system',
+            showInTaskPicker: false,
+            requiredTools: [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
             writesFiles: false,
             schedulable: Schedulable::StartedByTabularr,
         );
@@ -1501,7 +1543,7 @@ class TaskRegistry implements TaskLabels
                 'restore_media_file_id' => SettingsRegistry::SYSTEM_FILE_RESTORE_MEDIA_FILE_ID,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_FILE_RESTORE_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-trash-arrow-up',
+            'fa-code-branch',
             'system',
             schedulable: Schedulable::NeedsItsDialog,
             showInTaskPicker: false,
@@ -1524,7 +1566,7 @@ class TaskRegistry implements TaskLabels
                 'restore_copy_id' => SettingsRegistry::SYSTEM_BACKUP_COPY_RESTORE_COPY_ID,
                 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_BACKUP_COPY_RESTORE_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-trash-arrow-up',
+            'fa-rotate-left',
             'system',
             schedulable: Schedulable::NeedsItsDialog,
             showInTaskPicker: false,
@@ -1595,7 +1637,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_BACK_UP_DATABASE_RUN_TIME_LIMIT_SECONDS],
-            'fa-database',
+            'fa-box-archive',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1622,7 +1664,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_CREATE_SUPPORT_EXPORT_RUN_TIME_LIMIT_SECONDS],
-            'fa-database',
+            'fa-life-ring',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::OneOffAction,
@@ -1701,7 +1743,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\WatchHistorySaveSystemTask::OPTION_KEEP => SettingsRegistry::WATCH_HISTORY_SAVES_KEPT,
                 'run_time_limit_seconds' => SettingsRegistry::WATCH_HISTORY_SAVE_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-clock-rotate-left',
+            'fa-floppy-disk',
             'system',
             showInTaskPicker: true,
             systemEffect: TaskEffect::AddsFiles,
@@ -1737,7 +1779,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\WatchHistoryRestoreSystemTask::OPTION_DRY_RUN => false,
                 'run_time_limit_seconds' => SettingsRegistry::WATCH_HISTORY_RESTORE_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-clock-rotate-left',
+            'fa-eye',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1775,7 +1817,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_DRY_RUN => false,
                 'run_time_limit_seconds' => SettingsRegistry::EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-list-ol',
+            'fa-sort',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1800,7 +1842,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::WATCH_PUT_BACK_RUN_TIME_LIMIT_SECONDS],
-            'fa-clock-rotate-left',
+            'fa-user-clock',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1811,18 +1853,18 @@ class TaskRegistry implements TaskLabels
         );
 
         // Look for New Orders, from the Set Episode Order in Media Servers dialog, which fetches the series' orders from TMDB
-        // and TVDB again and asks Plex to refresh each, so a dialog of many series holds no web worker.
+        // and TVDB again and asks the media server to refresh each, so a dialog of many series holds no web worker.
         $definitions[] = new TaskDefinition(
             'bc2eaf70',
             \App\Tasks\System\LookForNewOrdersSystemTask::class,
             'Look for New Orders',
-            'The orders of series are fetched from TMDB and TVDB again, and Plex is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.',
+            'The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.',
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Plex Connection', 'description' => 'The Plex connection that is asked to refresh the series.'],
+                ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_CONNECTION, 'type' => 'tag-input', 'suggest' => ValueCatalog::Connection, RowReference::KEY => RowReference::Connection, 'label' => 'Media Server Connection', 'description' => 'The Plex, Jellyfin, or Emby connection that is asked to refresh the series.'],
                 ['key' => \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES, 'type' => 'tag-input', RowReference::KEY => RowReference::Record, 'label' => 'Series', 'description' => 'Each series by its ID. The Set Episode Order dialog fills it in.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
@@ -1831,7 +1873,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\LookForNewOrdersSystemTask::OPTION_SERIES => [],
                 'run_time_limit_seconds' => SettingsRegistry::EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-list-ol',
+            'fa-list-check',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -1839,6 +1881,32 @@ class TaskRegistry implements TaskLabels
             conflictsWith: [$definitions[array_key_last($definitions) - 1]->getKey()],
             schedulable: Schedulable::NeedsItsDialog,
             changesConnectedApps: true,
+        );
+
+        // Fetch Other Orders, from Run Task: the episode orders TMDB and TVDB offer for every series
+        // whose orders were never fetched, so a library scanned before every series held every
+        // order catches up once. It asks only for what Tabularr does not hold.
+        $definitions[] = new TaskDefinition(
+            '6e993606',
+            \App\Tasks\System\FetchOtherOrdersSystemTask::class,
+            'Fetch Other Orders',
+            'The episode orders TMDB and TVDB offer are fetched for every series whose orders Tabularr does not hold yet, so its Episode Matching card counts the files in each. A scan fetches them for each series it finds, so this is for a library scanned before that, and a series whose orders Tabularr holds costs no request.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run fetches the rest. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::EPISODE_ORDER_RUN_TIME_LIMIT_SECONDS],
+            'fa-list-ol',
+            'system',
+            showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
+            writesFiles: false,
+            schedulable: Schedulable::Yes,
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            fixedTarget: 'every series of the library',
         );
 
         // Record Trash Moves, which the background runner queues once a run that moved files to
@@ -1856,7 +1924,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::OWED_TRASH_RECORD_RUN_TIME_LIMIT_SECONDS],
-            'fa-trash-arrow-up',
+            'fa-route',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::StartedByTabularr,
@@ -1882,7 +1950,7 @@ class TaskRegistry implements TaskLabels
                 \App\Tasks\System\FindUnrecordedTrashSystemTask::OPTION_FOUND_FILES => \App\Tasks\System\FindUnrecordedTrashSystemTask::LIST,
                 'run_time_limit_seconds' => SettingsRegistry::OWED_TRASH_RECORD_RUN_TIME_LIMIT_SECONDS,
             ],
-            'fa-magnifying-glass',
+            'fa-dumpster',
             'system',
             showInTaskPicker: true,
             systemEffect: TaskEffect::Irreversible,
@@ -1979,7 +2047,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_UPDATE_CHECK_RUN_TIME_LIMIT_SECONDS],
-            'fa-cloud-arrow-down',
+            'fa-circle-arrow-up',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::Yes,
@@ -2024,7 +2092,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_CONNECTION_DATA_CLEAR_RUN_TIME_LIMIT_SECONDS],
-            'fa-eraser',
+            'fa-plug-circle-xmark',
             'system',
             showInTaskPicker: false,
             writesFiles: false,
@@ -2047,7 +2115,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_DELETE_PROVIDER_DETAILS_RUN_TIME_LIMIT_SECONDS],
-            'fa-eraser',
+            'fa-rectangle-xmark',
             'system',
             showInTaskPicker: false,
             writesFiles: false,

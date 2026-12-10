@@ -156,7 +156,9 @@
         "344efb6d": "Read Detailed MediaInfo",
         "b4631100": "Purge Scanned Data",
         "bc2eaf70": "Look for New Orders",
-        "ea79ef4f": "Read New Subtitles"
+        "ea79ef4f": "Read New Subtitles",
+        "6e993606": "Fetch Other Orders",
+        "55d2172f": "Read Speech Profiles"
     },
     "retired": [
         "3cde026f",

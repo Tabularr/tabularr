@@ -6,6 +6,8 @@ namespace App\Connections\Jellyfin\Clients;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
@@ -47,6 +49,12 @@ use Throwable;
 class JellyfinFamilyApiClient
 {
     /**
+     * The name a failed request's line gives the server. The client serves Jellyfin and Emby alike
+     * and knows a server by its address alone, so the line names neither.
+     */
+    private const string LABEL = 'The media server';
+
+    /**
      * The order a Jellyfin library walk asks for, so each page's items sort by the keys the walk
      * checks the listing with, see {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
      * Jellyfin 10.11 returns the items that share every key asked in another order on each page,
@@ -73,7 +81,7 @@ class JellyfinFamilyApiClient
      * Only fields the listing returns are requested. `ChildCount` and `RecursiveItemCount`
      * are included because both servers return them on the ordinary listing when a
      * full-access `UserId` is supplied, measured 2026-08-08. `DateLastSaved` is absent on
-     * both servers.
+     * both servers. `Etag` is asked for only by a walk that keeps it, see {@see getItems()}.
      */
     private const string VIDEO_FIELDS = 'Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount';
 
@@ -173,12 +181,11 @@ class JellyfinFamilyApiClient
                 'connect_timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'timeout' => SettingsRegistry::MEDIA_SERVER_NOTIFY_HTTP_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure' => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure(
-                    'HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'POST', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success(
@@ -433,6 +440,11 @@ class JellyfinFamilyApiClient
      *        `RecursiveItemCount`. See {@see MUSIC_FIELDS_WITHOUT_COUNTS} for what they cost.
      * @param string|null $sortBy the `SortBy` names, in ascending order, such as
      *        {@see self::WALK_ORDER}, or null to ask no order
+     * @param bool $etag whether the page asks for each item's `Etag` too, which changes with every
+     *        save of the item. A walk that serves Get Recent Changes from Managers and Servers keeps
+     *        it with the item's ID, the key the change feed gives the item's change, see
+     *        {@see \App\MediaServer\Support\MediaServerReadKeys}. Every other walk leaves it out,
+     *        so it sends the request the contract recordings hold.
      * @return Result<array{items: list<array<array-key, mixed>>, total: int, bytes: int, offset?: int}>
      */
     public function getItems(
@@ -449,6 +461,7 @@ class JellyfinFamilyApiClient
         array   $albumArtistIds = [],
         bool    $childCounts = true,
         ?string $sortBy = null,
+        bool    $etag = false,
     ): Result {
         $typeGuard = $this->requireItemTypes($itemTypes);
         if ($typeGuard !== null) {
@@ -461,7 +474,7 @@ class JellyfinFamilyApiClient
             'IncludeItemTypes' => implode(',', $itemTypes),
             'StartIndex'       => max(0, $startIndex),
             'Limit'            => max(1, $limit),
-            'Fields'           => match (true) {
+            'Fields'           => ($etag ? 'Etag,' : '') . match (true) {
                 !$musicFields && in_array('Series', $itemTypes, true) => self::SERIES_FIELDS,
                 !$musicFields => self::VIDEO_FIELDS,
                 $childCounts  => self::MUSIC_FIELDS,
@@ -1425,6 +1438,9 @@ class JellyfinFamilyApiClient
     /**
      * Every episode of a series as a user sees it, each with the IDs of its providers, its files,
      * and the day it first aired. Both servers answer `/Shows/{id}/Episodes` whole, in one page.
+     * Where the server matched two folders to the same show, Jellyfin answers either series with
+     * the episodes of both, each naming its own series, so an episode that names another series
+     * is left out.
      *
      * @return Result<list<array<array-key, mixed>>>
      */
@@ -1441,7 +1457,8 @@ class JellyfinFamilyApiClient
         }
         $episodes = [];
         foreach (Cast::toList($result->getValue()['Items'] ?? null) as $episode) {
-            if (is_array($episode)) {
+            $series = is_array($episode) ? JellyfinFamilyItemMapper::remoteId($episode['SeriesId'] ?? null) : null;
+            if (is_array($episode) && ($series === null || $series === $seriesId)) {
                 $episodes[] = $episode;
             }
         }
@@ -1473,15 +1490,15 @@ class JellyfinFamilyApiClient
                 'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             return Result::runtimeFailure('Refresh request failed: ' . UrlRedactor::redactHttpMessage($e->getMessage(), $url, JellyfinFamilyAuth::headers($token)), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $response['status'] >= 200 && $response['status'] < 300
-            ? Result::success('Refresh asked for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        return self::notTaken($response, 'POST', $url, $token)
+            ?? Result::success('Refresh asked for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1574,6 +1591,7 @@ class JellyfinFamilyApiClient
                 'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => false,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             return Result::runtimeFailure(
@@ -1581,8 +1599,9 @@ class JellyfinFamilyApiClient
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
-        if ($response['status'] < 200 || $response['status'] >= 300) {
-            return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        $refused = self::notTaken($response, 'POST', $url, $token);
+        if ($refused !== null) {
+            return $refused;
         }
 
         $again = $this->readItemObject($baseUrl, $token, $path);
@@ -1633,9 +1652,11 @@ class JellyfinFamilyApiClient
                 'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => false,
+                'log_failure'     => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, 'GET', $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
             $item = json_decode($response['body'], false, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
@@ -1722,9 +1743,11 @@ class JellyfinFamilyApiClient
                 'connect_timeout' => SettingsRegistry::JELLYFIN_FAMILY_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::JELLYFIN_FAMILY_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
-            if ($response['status'] < 200 || $response['status'] >= 300) {
-                return Result::runtimeFailure('HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            $refused = self::notTaken($response, $method, $url, $token);
+            if ($refused !== null) {
+                return $refused;
             }
 
             return Result::success('Watch state written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -1789,32 +1812,35 @@ class JellyfinFamilyApiClient
         $url = rtrim($baseUrl, '/') . $path;
 
         try {
-            $response = $this->httpClient->get($url, [
-                'Accept: application/json',
-                ...JellyfinFamilyAuth::headers($token),
-            ], [
+            // A failed answer's Result is its one line, which names the server, its address, and
+            // why, then the request and the transfer library's words, so the HTTP client logs none.
+            $headers = ['Accept: application/json', ...JellyfinFamilyAuth::headers($token)];
+            $response = $this->httpClient->get($url, $headers, [
                 'connect_timeout' => $connectTimeout,
                 'timeout'         => $fetchTimeout,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
             $body = $response['body'];
             $status = $response['status'];
-            $curlError = $response['error'] ?? '';
 
             if ($status === 404 && $classifyNotFound) {
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
-            if ($body === '') {
-                return Result::runtimeFailure('Empty response from ' . UrlRedactor::redact($url) . ($curlError !== '' ? ': ' . $curlError : ''), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-            }
-            if ($status < 200 || $status >= 300) {
-                return Result::runtimeFailure('HTTP ' . $status . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            if ($body === '' || $status < 200 || $status >= 300) {
+                $line = ConnectionFailure::lineFor($response, self::LABEL, 'GET', $url, $headers);
+
+                return Result::runtimeFailure($line, LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError))
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($decoded)) {
-                return Result::runtimeFailure('Non-array JSON body from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), 'the answer was not a JSON array'), LogLevel::Warning)
+                    ->withFailureReason(ConnectionFailure::Unreadable)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             /** @var Result<array{data: array<array-key, mixed>, headers: array<string, string>, bytes: int}> */
@@ -1824,10 +1850,33 @@ class JellyfinFamilyApiClient
                 'bytes'   => strlen($body),
             ]);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure('Invalid JSON from ' . UrlRedactor::redact($url) . ': ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), $e->getMessage()))
+                ->withFailureReason(ConnectionFailure::Unreadable)
+                ->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
             $this->logger->error('Request failed for ' . UrlRedactor::redact($url) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             return Result::runtimeFailure('Request failed: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * The failure of a request the server did not take, worded as ConnectionFailure's one line
+     * about a failed request and carrying its kind, or null when the server answered with success.
+     * The HTTP client logs nothing about such a request, so this line is the only one.
+     *
+     * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
+     * @return Result<never>|null
+     */
+    private static function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
+    {
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            return null;
+        }
+        // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
+        $line = ConnectionFailure::lineFor($response, self::LABEL, $method, $url, JellyfinFamilyAuth::headers($token));
+
+        return Result::runtimeFailure($line, LogLevel::Warning)
+            ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 }

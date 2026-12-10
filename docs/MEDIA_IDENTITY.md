@@ -771,7 +771,7 @@ it has no remaining references:
 
 The purge order runs from child to parent: junction links, then items, then entries, then
 volumes, then titles. At each layer the rows hanging off a genuinely orphaned candidate,
-meaning credits, tag assignments, the `nfo_*` rows, and the `servarr_*` and `mediaserver_*` satellites, are
+meaning credits, tag assignments, the `nfo_*` rows, and the `mediamanager_*` and `mediaserver_*` satellites, are
 deleted immediately before their parent. Foreign keys are enforced with no cascades, so a
 dependent left behind would abort the purge's transaction rather than leak. The result
 counts are reported as `entries_deleted` and `volumes_deleted`.
@@ -849,10 +849,10 @@ not purged, and its skeleton, file-less entries included, is left alone.
 
 ## `media_files.media_item_id` is nullable
 
-`media_files.media_item_id` is nullable, through the migration
-`SchemaMigrator::makeMediaItemIdNullable()`. A live row has no item when its file has no title,
-which the next section describes. The "Purge Scanned Data" path sets it to `NULL` right before
-the ref-counted identity delete, so a purged history row does not hit a foreign-key violation.
+`media_files.media_item_id` is nullable in the schema, `CurrentSchema`. A live row has no item
+when its file has no title, which the next section describes. "Purge Scanned Data" deletes the
+file rows it purges in the same transaction as the ref-counted identity delete, so no row is left
+pointing at an item that delete removes.
 Everywhere else the link is preserved, including when files go missing and when a library or
 path is removed from the configuration.
 
@@ -945,8 +945,8 @@ All the constants live in `App\Library\Files\DeleteReason`, and a new call site
 references one rather than a string literal.
 
 Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `duplicate_live_path`,
-`restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`,
-`media_manager_upgraded`, `upload_replaced`.
+`restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`, `joined`,
+`media_manager_upgraded`, `upload_replaced`, `excluded`.
 
 ## What each cleanup path touches
 

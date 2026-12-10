@@ -105,7 +105,6 @@ final class UiCapitalizationTest extends TestCase
                 'Choose files or drop them here' => 'The drop zone is labeled with an instruction, which is a sentence.',
             ],
             'src/Web/Views/partials/folder-picker-rows.php' => [
-                'X in the X library' => 'The muted note after a folder row\'s name is a phrase about the row, which the row\'s open button holds beside the name.',
                 'X Tabularr cannot reach its folders' => 'The muted note after a library row\'s name is a sentence about the row, which the row\'s open button holds beside the name.',
             ],
             'src/Web/Views/partials/import-report-modal.php' => [
@@ -141,6 +140,9 @@ final class UiCapitalizationTest extends TestCase
             ],
             'src/Web/Views/pages/disk-full.php' => [
                 "The disk that holds X 's data is full" => $message,
+            ],
+            'src/Web/Views/pages/shared-copy-held.php' => [
+                'This preview leaves the shared database copy alone' => $message,
             ],
             'src/Web/Views/pages/restore-offer.php' => [
                 'I understand that everything X recorded since this backup is lost.' => 'The checkbox is a sentence the person agrees to before the restore.',

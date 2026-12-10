@@ -19,19 +19,61 @@ final readonly class OrderOutcome
     /**
      * @param string $kind `good`, `warning`, or ''.
      * @param bool $settled Whether no mark is left to put back for want of an answer.
+     * @param list<OrderWaitingFile> $waiting The files the server did not show yet as its list of the order gives them,
+     *                                      which Finish Media Server Reads reads again.
+     * @param string $marks What became of the watch marks alone, which a later read keeps beside what it finds.
+     * @param string $marksKind The kind of what became of the watch marks.
+     * @param string $shown What the server showed right after the change, without the watch marks, '' for nothing to say.
+     * @param string $listed The sentence that names the files the server's list of the order puts at another episode or leaves out, '' for none.
      */
-    public function __construct(public string $text, public string $kind, public bool $settled = true) {}
+    public function __construct(
+        public string $text,
+        public string $kind,
+        public bool $settled = true,
+        public array $waiting = [],
+        public string $marks = '',
+        public string $marksKind = '',
+        public string $shown = '',
+        public string $listed = '',
+    ) {}
 
     /**
-     * @param int $differing How many files Plex shows otherwise than its order listed them.
+     * What a later read of the server keeps beside what it finds: what became of the watch marks
+     * and the files the server's list of the order puts at another episode, but not the files that
+     * waited, which the read itself says again.
+     */
+    public function kept(): string
+    {
+        return implode('. ', array_filter([$this->marks, $this->listed], static fn(string $part): bool => $part !== ''));
+    }
+
+    /**
+     * The tone Set in Media Servers draws the series' row in: a warning when the outcome is one, and
+     * also when it names files the server's own list of the order puts at another episode, because a
+     * person has to look at those files although the run did nothing wrong.
+     */
+    public function rowKind(): string
+    {
+        return $this->listed !== '' ? self::WARNING : $this->kind;
+    }
+
+    /** The tone of what a later read keeps beside what it finds, by the same rule as {@see rowKind()}. */
+    public function keptKind(): string
+    {
+        return $this->listed !== '' ? self::WARNING : $this->marksKind;
+    }
+
+    /**
+     * What became of the watch marks.
+     *
      * @param WatchRestoreReport|null $report What the comparison found, null when none was made.
      * @param bool $putBack Whether it also put the marks back.
      */
-    public static function of(int $differing, ?WatchRestoreReport $report, bool $putBack): self
+    public static function of(?WatchRestoreReport $report, bool $putBack): self
     {
-        $warnings = $differing === 0 ? [] : [CountFormatter::withNoun($differing, 'episode is', 'episodes are') . ' not as Plex listed ' . ($differing === 1 ? 'it' : 'them')];
+        $warnings = [];
         if ($report === null) {
-            return $warnings === [] ? new self('', '') : new self(implode(', ', $warnings), self::WARNING);
+            return new self('', '');
         }
         $changed = $report->total('changed');
         $left = $report->total('failed') + $report->total('played_since') + $report->total('outside') + $report->total('not_found');
@@ -54,5 +96,25 @@ final readonly class OrderOutcome
         }
 
         return $warnings === [] ? new self('All as saved', self::GOOD) : new self(implode(', ', $warnings), self::WARNING, !$putBack || $settled);
+    }
+
+    /**
+     * The same outcome with what the server showed right after the change: the files its list of the
+     * order puts at another episode or leaves out, which a person was told before the change, and how many
+     * files it did not show in the new order yet, which Finish Media Server Reads reads again. Neither
+     * is a warning, because neither is a fault of the run.
+     */
+    public function withShown(OrderShown $shown): self
+    {
+        $seen = implode('. ', array_filter([$shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
+        $parts = array_values(array_filter([$this->text, $seen], static fn(string $part): bool => $part !== ''));
+
+        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText());
+    }
+
+    /** The same outcome with one more sentence, which makes it a warning. */
+    public function withWarning(string $sentence): self
+    {
+        return clone($this, ['text' => implode('. ', array_filter([$this->text, $sentence], static fn(string $part): bool => $part !== '')), 'kind' => self::WARNING]);
     }
 }

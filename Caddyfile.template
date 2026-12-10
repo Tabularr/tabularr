@@ -248,6 +248,10 @@
 		root "{{APP_ROOT}}/web"
 		# Tells the app that the intercept block above streams the files it hands off.
 		env TABULARR_FILE_HANDOFF 1
+		# The PHP threads this server was started with, which the Web Server section of
+		# Settings, General compares with the saved setting to say what a restart changes.
+		# App\Config\Deployment\StartedWebServerSize reads it.
+		env TABULARR_STARTED_PHP_THREADS {{PHP_THREADS}}
 #{{IF_WORKER}}
 		# Worker mode. To turn it OFF set `server.worker_mode` to false in
 		# src/Config/config.json and re-run `php bin/render-caddyfile.php --write`;
@@ -284,6 +288,9 @@
 			# `mediainfo_workers` and run by the scan, nor task execution, which runs in
 			# a separate task-worker process.
 			num {{WORKER_COUNT}}
+			# The web workers this server was started with, for the same sentence as
+			# TABULARR_STARTED_PHP_THREADS above. With worker mode off there are none to name.
+			env TABULARR_STARTED_WEB_WORKERS {{WORKER_COUNT}}
 #{{IF_WATCH}}
 			# Hot-reloads workers when source changes. Off by default and present only
 			# because server.worker_watch=true asked for it: the directive needs

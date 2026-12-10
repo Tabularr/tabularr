@@ -445,7 +445,7 @@ final class TitleTagPageControllerTest extends TestCase
             'view' => 'all', 'sort' => 'tag', 'dir' => 'asc', 'q' => 'ki', 'page' => '1',
         ]))->getBody();
 
-        self::assertStringContainsString('hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include"', $pane);
+        self::assertStringContainsString('hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include hx-target"', $pane);
         self::assertMatchesRegularExpression(
             '/<div id="ttag-pane-state" hidden>\s*<input type="hidden" name="view" value="all">\s*<input type="hidden" name="sort" value="tag">\s*<input type="hidden" name="dir" value="asc">\s*<\/div>/',
             $pane,
@@ -465,6 +465,21 @@ final class TitleTagPageControllerTest extends TestCase
             $pane,
         );
         self::assertStringContainsString('<div id="ttag-pane-results" class="ttag-pane-results">', $pane);
+    }
+
+    /**
+     * A refresh of a group's pane after the group was deleted shows Ungrouped, where its tags
+     * went, and the page address follows, so the pane is never an empty view of nothing.
+     */
+    public function testThePaneOfADeletedGroupShowsUngroupedWhereItsTagsWent(): void
+    {
+        $this->write('UPDATE tags SET group_id = NULL WHERE group_id = 1');
+        $this->write('DELETE FROM tag_groups WHERE id = 1');
+
+        $response = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'group:1', 'sort' => 'tag', 'q' => 'k', 'page' => '2'], ['HX-Request' => 'true']));
+
+        self::assertSame('/settings/tags?view=ungrouped&sort=tag&q=k', $response->getHeaders()['HX-Replace-Url'] ?? null);
+        self::assertStringContainsString('data-view="ungrouped"', $response->getBody());
     }
 
     public function testAnHtmxPaneReplacesThePageUrlWithItsState(): void
@@ -561,6 +576,34 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('Mine', $response->getBody());
         self::assertStringContainsString('<input type="hidden" name="page" value="2">', $response->getBody());
         self::assertSame('/settings/tags?view=all&sort=tag&dir=asc&per=1&page=2', $response->getHeaders()['HX-Replace-Url'] ?? null);
+    }
+
+    /**
+     * Every view that lists tags drags each tag onto a group by the tag's own id. A connection's
+     * row keeps its link's id in `data-tag-id`, so its chip names the tag, and a row with no tag
+     * here carries no handle.
+     */
+    public function testEveryViewThatListsTagsDragsEachTagByItsOwnId(): void
+    {
+        $dragged = static function (string $pane): array {
+            preg_match_all('/data-ttag-drag="(\d+)"/', $pane, $ids);
+
+            return $ids[1];
+        };
+        foreach (['all' => ['1', '2'], 'group:1' => ['1'], 'ungrouped' => ['2'], 'local' => ['2'], 'panel:shown' => ['1', '2']] as $view => $tags) {
+            self::assertSame($tags, $dragged($this->pane(['view' => $view])), $view);
+        }
+        $this->write("UPDATE tags SET is_archived = 1, archive_kind = 'user' WHERE id = 2");
+        self::assertSame(['2'], $dragged($this->pane(['view' => 'archived'])), 'archived');
+
+        $imported = $this->pane(['view' => 'app:1']);
+        self::assertSame(['1'], $dragged($imported));
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10"[^>]*>.*?<span class="title-tag-chip"[^>]* draggable="true" data-ttag-drag="1"/s', $imported);
+
+        $all = $this->pane(['view' => 'app:1', 'state' => 'all']);
+        self::assertStringContainsString('-rawr', $all);
+        self::assertSame(['1'], $dragged($all), 'only the row linked to a tag here drags');
+        self::assertSame([], $dragged($this->pane(['view' => 'app:1', 'state' => 'skipped'])));
     }
 
     public function testOnlyAllTagsAGroupAndUngroupedCarryTheSelectionAndTheBulkBar(): void

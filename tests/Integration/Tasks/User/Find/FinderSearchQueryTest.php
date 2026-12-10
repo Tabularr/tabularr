@@ -93,7 +93,10 @@ final class FinderSearchQueryTest extends TestCase
      */
     public static function finders(): iterable
     {
-        yield 'tracks longer than video' => [FindTracksLongerThanVideo::class, [], ['long-audio.mkv', 'long-audio.mp4', 'long-subtitle.mkv']];
+        yield 'tracks longer than video' => [FindTracksLongerThanVideo::class, [], ['long-audio.mkv', 'long-audio.mp4', 'long-both.mkv', 'long-subtitle.mkv']];
+        yield 'tracks longer than video, audio and subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'both'], ['long-audio.mkv', 'long-audio.mp4', 'long-both.mkv', 'long-subtitle.mkv']];
+        yield 'tracks longer than video, audio' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'audio'], ['long-audio.mkv', 'long-audio.mp4', 'long-both.mkv']];
+        yield 'tracks longer than video, subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'subtitles'], ['long-both.mkv', 'long-subtitle.mkv']];
     }
 
     /**
@@ -113,6 +116,7 @@ final class FinderSearchQueryTest extends TestCase
 
         self::assertSame([], array_values(array_diff($matched, $queried)), 'The query keeps every file the per-file check matches.');
         self::assertSame($this->paths($kept), $queried);
+        self::assertSame($queried, $matched, 'The per-file check matches every file the query keeps.');
     }
 
     /** The run's folders, extensions and the deleted rows narrow every finder's query alike. */
@@ -128,7 +132,7 @@ final class FinderSearchQueryTest extends TestCase
 
         self::assertContains($this->path('long-audio.mp4'), $everything);
         self::assertNotContains($this->path('long-audio-deleted.mkv'), $everything);
-        self::assertSame($this->paths(['long-audio.mkv', 'long-subtitle.mkv']), $mkvOnly);
+        self::assertSame($this->paths(['long-audio.mkv', 'long-both.mkv', 'long-subtitle.mkv']), $mkvOnly);
         self::assertSame($mkvOnly, $mp4LeftOut);
         self::assertSame($everything, $libraryFolder);
         self::assertSame([], $otherFolder);
@@ -147,6 +151,7 @@ final class FinderSearchQueryTest extends TestCase
 
         $this->seedFile('long-audio.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0], ['format' => 'HEVC', 'duration' => 50.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 115.0]]);
         $this->seedFile('long-subtitle.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 100.0]], texts: [['format' => 'UTF-8', 'language' => 'en', 'duration' => 140.0]]);
+        $this->seedFile('long-both.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 125.0]], texts: [['format' => 'UTF-8', 'language' => 'en', 'duration' => 135.0]]);
         $this->seedFile('long-audio.mp4', videos: [['format' => 'AVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 120.0]]);
         $this->seedFile('long-audio-deleted.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 130.0]], deleted: true);
         $this->seedFile('long-within.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 110.0]]);

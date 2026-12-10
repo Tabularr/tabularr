@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "Movie Browser",
   "category": "Movies",
-  "description": "Shows movie titles and years, the video format and width, the duration, and the size.",
+  "description": "Shows each movie's year, video codec, resolution, duration, size, and the time its file was last modified.",
   "keywords": ["films", "cinema", "browse"],
   "config": [
     {
@@ -35,7 +35,7 @@
       "enabled": true
     },
     {
-      "key": "video.width",
+      "key": "video.resolution",
       "shows_for": "video",
       "label": "Resolution",
       "width": "100px",

@@ -58,7 +58,7 @@ final class ServarrReadClientsMutationTest extends TestCase
         self::assertSame($expected, $read($context, 2));
         self::assertSame($expected, $read($context, 1));
         self::assertCount(4, $fixture->requests);
-        self::assertSame(['get', $context->getApiPrefix() . $suffix, ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]], $fixture->requests[0]);
+        self::assertSame(['get', $context->getApiPrefix() . $suffix, ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]], $fixture->requests[0]);
         self::assertSame(0, $tracker->count());
     }
 
@@ -74,9 +74,9 @@ final class ServarrReadClientsMutationTest extends TestCase
         $client->getAlbumsByIds($context, [2, 1]);
         $client->getAlbumsByIds(self::context('lidarr', 'https://second.invalid'), [1]);
         self::assertSame([
-            ['get', 'https://fixture.invalid/api/v1/album?albumIds=1&albumIds=2', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
-            ['get', 'https://fixture.invalid/api/v1/album?albumIds=1', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
-            ['get', 'https://second.invalid/api/v1/album?albumIds=1', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+            ['get', 'https://fixture.invalid/api/v1/album?albumIds=1&albumIds=2', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
+            ['get', 'https://fixture.invalid/api/v1/album?albumIds=1', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
+            ['get', 'https://second.invalid/api/v1/album?albumIds=1', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]],
         ], $fixture->requests);
     }
 
@@ -124,8 +124,8 @@ final class ServarrReadClientsMutationTest extends TestCase
         self::assertTrue($found->isSuccess());
         self::assertSame(11, $found->getValue());
         self::assertSame([
-            ['get', 'https://fixture.invalid/api/v3/series/lookup?term=tvdb:123', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
-            ['get', 'https://fixture.invalid/api/v3/movie/lookup?term=tmdb:456', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+            ['get', 'https://fixture.invalid/api/v3/series/lookup?term=tvdb:123', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::HTTP_TIMEOUT_SECONDS, 'log_failure' => false]],
+            ['get', 'https://fixture.invalid/api/v3/movie/lookup?term=tmdb:456', ['X-Api-Key: fixture-key'], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::HTTP_TIMEOUT_SECONDS, 'log_failure' => false]],
         ], $fixture->requests);
     }
 

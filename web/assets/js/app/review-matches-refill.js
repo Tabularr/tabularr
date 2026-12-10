@@ -7,9 +7,19 @@
  * draws the page before it when the page is now past the last, and the address bar then takes that
  * page's address, `data-page-url`, in place of the one it had, so Back still leaves the view.
  *
- * The box that scrolls the page, the app's layout rather than the window, keeps its scroll
- * position through the redraw, because the rows a person reads stay where they were and only the
- * later ones move up.
+ * The answer patches the box in place through `app/live-morph` rather than replacing it, so only
+ * the rows that left and the rows that come up from below change. Each row pairs by its
+ * `data-morph-key`, or a card by its id, and a row that stays is left exactly as it was, with its
+ * open Details and a card still open on an order. The box that scrolls the page, the app's layout
+ * rather than the window, keeps its scroll position. When the element that held the focus left
+ * with its row, the focus moves to the same button of the next row, or of the row before where no
+ * row follows, so a person who hides one row after another stays in the list.
+ *
+ * The page the refill fetches holds the heading `#review-matches-head` with its count, so the
+ * heading's own request on the count event of the same action is canceled, and so is the one on
+ * the live update of that action, which names the title of the row the action was sent from. Each
+ * Hide, Hide All, or Unhide then reads the page once, and a count event of any other change still
+ * draws the heading again.
  *
  * A decision made in another tab names the titles it took off their views in its live update,
  * and the card of each such title leaves this page, so a card that is already decided never waits
@@ -22,14 +32,19 @@
  * still being fetched or set in Plex marks its spinner with `data-order-waiting`, and each such
  * card is drawn again in its own place when the run ends or a task ends, the body event
  * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
- * holds as `card_order`. The page keeps its scroll position and every other card stays where it
- * is, and a card moves to the view it now belongs to only when the list is loaded again. A view
- * with no Episode Matching card, such as Wrong Episodes, is drawn again in place instead.
+ * holds as `card_order`. The card is a live region, so the answer patches it in place and the
+ * element that held the focus stays. The page keeps its scroll position and every other card stays
+ * where it is, and a card moves to the view it now belongs to only when the list is loaded again.
+ * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
+ * holds as `view_group`. A view with no Episode Matching card, such as Wrong Episodes, is drawn
+ * again in place instead.
  *
  * Nothing remembers the order a card was open on, so every load of the list draws each card
  * closed. A browser that shows the page again from its back-forward cache shows it as it was left,
  * so on that `pageshow` each open card is drawn again closed.
  */
+
+import {patchLiveRegion} from "app/live-morph";
 
 /** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Media Servers raises when its run ends. */
 export const CARDS_EVENT = "episode-order-cards-redraw";
@@ -40,6 +55,97 @@ export const REFILL_EVENT = "review-matches-refill";
 /**
  * @typedef {{ajax: (verb: string, url: string, options: object) => Promise<void>}} HtmxAjax
  */
+
+/**
+ * The title rows and cards of the page, which a patch leaves exactly as they are where they stay.
+ * A series of Wrong Episodes is patched instead, because a Hide takes one file row out of it.
+ */
+const KEPT_ROW = "[data-match-target]";
+
+/** A row the focus can move between: one with a key, or a card with an id. */
+const KEYED_ROW = "[data-morph-key], [data-match-target][id]";
+
+/**
+ * @param {Element} row
+ * @returns {string} The key a row pairs by, as `app/dom-morph` pairs it.
+ */
+function keyOf(row) {
+    return row.getAttribute("data-morph-key") || (row.id !== "" ? "#" + row.id : "");
+}
+
+/**
+ * Each keyed row that holds an element, the innermost first, with the keys of the rows after and
+ * before it, nearest first, so the focus can move on when the row leaves: to another file of the
+ * same series first, and to another series when the whole series left.
+ *
+ * @param {Element|null} element
+ * @param {HTMLElement} box
+ * @returns {Array<{after: string[], before: string[]}>}
+ */
+function rowsAround(element, box) {
+    const around = [];
+    let row = element instanceof Element && box.contains(element) ? element.closest(KEYED_ROW) : null;
+    while (row !== null && box.contains(row)) {
+        const siblings = Array.from(row.parentElement?.children ?? []).filter((one) => keyOf(one) !== "");
+        const at = siblings.indexOf(row);
+        around.push({after: siblings.slice(at + 1).map(keyOf), before: siblings.slice(0, at).reverse().map(keyOf)});
+        row = row.parentElement?.closest(KEYED_ROW) ?? null;
+    }
+    return around;
+}
+
+/**
+ * The live row of a key, as {@see keyOf} names it.
+ *
+ * @param {HTMLElement} box
+ * @param {string} key
+ * @returns {Element|null}
+ */
+function rowByKey(box, key) {
+    return key.startsWith("#") ? document.getElementById(key.slice(1)) : box.querySelector(`[data-morph-key="${CSS.escape(key)}"]`);
+}
+
+/**
+ * Moves the focus to the same button in the row nearest the one that left, the next row first.
+ *
+ * @param {HTMLElement} box
+ * @param {Array<{after: string[], before: string[]}>} around
+ * @param {Element} left The element that held the focus.
+ */
+function focusNearest(box, around, left) {
+    const action = left.getAttribute("data-row-action");
+    for (const key of around.flatMap((level) => [...level.after, ...level.before])) {
+        const row = rowByKey(box, key);
+        if (row === null || !box.contains(row)) {
+            continue;
+        }
+        const same = action !== null ? row.querySelector(`[data-row-action="${CSS.escape(action)}"]`) : null;
+        const target = same ?? row.querySelector("button:not([disabled]), a[href]");
+        if (target instanceof HTMLElement) {
+            target.focus({preventScroll: true});
+            return;
+        }
+    }
+}
+
+/**
+ * Patches the page box to match the page the server drew, leaving every row that stays as it is.
+ * A response the patch cannot take, such as one with out-of-band parts, replaces the box's inside.
+ *
+ * @param {HTMLElement} box
+ * @param {string} html
+ */
+export function patchPage(box, html) {
+    const focused = document.activeElement;
+    const around = rowsAround(focused, box);
+    if (!patchLiveRegion(box, html, "", {keep: KEPT_ROW})) {
+        box.innerHTML = html;
+        /** @type {{htmx?: {process: (element: Element) => void}}} */ (/** @type {unknown} */ (window)).htmx?.process(box);
+    }
+    if (around.length > 0 && focused instanceof Element && !focused.isConnected) {
+        focusNearest(box, around, focused);
+    }
+}
 
 /**
  * @param {string} name The data attribute's name in camel case.
@@ -79,7 +185,12 @@ export function refillPage(htmx) {
     }
     const scroller = scrollerOf(box);
     const top = scroller.scrollTop;
-    return Promise.resolve(htmx.ajax("GET", url, {target: box, swap: "innerHTML show:none", source: box})).then(() => {
+    const handler = (/** @type {Element} */ _target, /** @type {{xhr: {status: number, responseText: string}}} */ info) => {
+        if (info.xhr.status >= 200 && info.xhr.status < 300) {
+            patchPage(box, info.xhr.responseText);
+        }
+    };
+    return Promise.resolve(htmx.ajax("GET", url, {target: box, swap: "none", source: box, handler})).then(() => {
         const address = param("pageUrl");
         if (address !== "" && address !== window.location.pathname + window.location.search) {
             history.replaceState(history.state, "", address);
@@ -91,23 +202,38 @@ export function refillPage(htmx) {
 }
 
 /**
- * The order an Episode Matching card is open on, which its `hx-vals` holds as `card_order`, or ''.
+ * A value an Episode Matching card's `hx-vals` holds: `card_order`, the order it is open on, or
+ * `view_group`, the group of the view it stands in, or ''.
  *
  * @param {HTMLElement} card
+ * @param {"card_order"|"view_group"} name
  * @returns {string}
  */
-function cardOrderOf(card) {
+function cardValOf(card, name) {
     try {
         const vals = JSON.parse(card.getAttribute("hx-vals") || "{}");
-        return typeof vals.card_order === "string" ? vals.card_order : "";
+        return typeof vals[name] === "string" ? vals[name] : "";
     } catch {
         return "";
     }
 }
 
 /**
+ * The order an Episode Matching card is open on, which its `hx-vals` holds as `card_order`, or ''.
+ *
+ * @param {HTMLElement} card
+ * @returns {string}
+ */
+function cardOrderOf(card) {
+    return cardValOf(card, "card_order");
+}
+
+/**
  * Draws an Episode Matching card again in its own place, open on the order it was open on,
- * holding the box that scrolls the page where it was.
+ * holding the box that scrolls the page where it was. The card carries the group of its view, so
+ * the card drawn again says where its series moved. The card is a live region (`data-live-morph`),
+ * so the answer patches it rather than replacing it, and the element that held the focus, its open
+ * panels, and what a script filled in stay as they were.
  *
  * @param {HtmxAjax} htmx
  * @param {HTMLElement} card
@@ -117,7 +243,7 @@ export function redrawCard(htmx, card) {
     const id = Number(card.dataset.matchTitle);
     const scroller = scrollerOf(card);
     const top = scroller.scrollTop;
-    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}`;
+    const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}&view_group=${encodeURIComponent(cardValOf(card, "view_group"))}`;
     return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card})).then(() => {
         if (scroller.scrollTop !== top) {
             scroller.scrollTop = top;
@@ -133,7 +259,7 @@ export function redrawCard(htmx, card) {
 export function closeOpenCards(htmx) {
     for (const card of episodeCards()) {
         if (cardOrderOf(card) !== "") {
-            card.setAttribute("hx-vals", JSON.stringify({card_order: ""}));
+            card.setAttribute("hx-vals", JSON.stringify({card_order: "", view_group: cardValOf(card, "view_group")}));
             void redrawCard(htmx, card);
         }
     }
@@ -265,8 +391,68 @@ window.addEventListener("pageshow", (event) => {
     }
 });
 
-document.addEventListener(REFILL_EVENT, () => {
+/** The heading of a view, which draws its count again on the count events of Metadata Matches. */
+const HEAD = "review-matches-head";
+
+/** The count event a decision raises, in its answer and in its live update. */
+const CHANGED_EVENT = "provider-matches-changed";
+
+/**
+ * How long after a refill the heading still takes a count event as the refill's own, in
+ * milliseconds. The answer's event comes at once and the live update a moment later, so a count
+ * event this late belongs to another change.
+ */
+const CARRIED_FOR_MS = 5000;
+
+/**
+ * What the last refill carries to the heading: the count event of its own answer, which names no
+ * title, and the titles of the row it was sent from, which the live update of the same change
+ * names. Null where no refill is that recent.
+ *
+ * @type {{plain: boolean, titles: Set<string>, until: number}|null}
+ */
+let carried = null;
+
+/**
+ * Whether the heading's request on a count event is one the refill already carries, and if so
+ * marks that event as taken, so each Hide, Hide All, or Unhide reads the page once. A count event
+ * that names a title the refill's row is not, or one with no refill before it, still draws the
+ * heading again.
+ *
+ * @param {Event} event The htmx event `htmx:confirm`.
+ * @returns {boolean}
+ */
+export function carriedByRefill(event) {
+    const detail = event instanceof CustomEvent ? event.detail : null;
+    const source = detail?.elt;
+    const trigger = detail?.triggeringEvent;
+    if (carried === null || !(source instanceof Element) || source.id !== HEAD || !(trigger instanceof Event) || trigger.type !== CHANGED_EVENT) {
+        return false;
+    }
+    if (Date.now() > carried.until) {
+        carried = null;
+        return false;
+    }
+    const named = trigger instanceof CustomEvent && Array.isArray(trigger.detail?.titleIds) ? trigger.detail.titleIds.map((id) => String(Number(id))) : [];
+    const taken = named.length === 0 ? carried.plain : named.every((id) => carried?.titles.has(id));
+    if (taken) {
+        carried.plain = false;
+        named.forEach((id) => carried?.titles.delete(id));
+    }
+    return taken;
+}
+
+document.addEventListener("htmx:confirm", (event) => {
+    if (carriedByRefill(event)) {
+        event.preventDefault();
+    }
+});
+
+document.addEventListener(REFILL_EVENT, (event) => {
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;
+    const row = event.target instanceof Element ? event.target.closest("[data-match-title]") : null;
+    const title = row instanceof HTMLElement ? row.dataset.matchTitle ?? "" : "";
+    carried = {plain: true, titles: new Set(title === "" ? [] : [String(Number(title))]), until: Date.now() + CARRIED_FOR_MS};
     if (htmx) {
         void refillPage(htmx);
     }

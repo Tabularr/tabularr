@@ -68,7 +68,7 @@ use DI\NotFoundException;
     lossy        : true,
     stagesOutput : true,
     description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.',
-    icon         : 'fa-clock-rotate-left',
+    icon         : 'fa-arrows-left-right',
     category     : 'audio',
     defaults     : [
         'include_extensions'               => self::DEFAULT_TARGET_EXTS,

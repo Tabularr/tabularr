@@ -267,6 +267,38 @@ class MediaManagerTitleRepository
     }
 
     /**
+     * Removes what one connection holds of a title, once that media manager answered that it lists
+     * no title in the title's folder: the title's row of the connection, its names, and the rows of
+     * its volumes, entries, and files, as a rebind to another connection removes them. A title is
+     * managed by Sonarr, Radarr, or Lidarr only while that manager holds it, so every reader of
+     * `mediamanager_titles`, such as Rename Files, agrees once the manager let it go. The title's
+     * own identity stays. The value says whether any row went, so a caller redraws only a title
+     * the manager held until now.
+     *
+     * @return Result<bool>
+     */
+    public function release(int $mediaTitleId, int $connectionId): Result
+    {
+        $connections = SqlFragment::placeholders([$connectionId], new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $removed = 0;
+        foreach (self::REBIND_DELETES as $sql) {
+            /* sql-identifier: REBIND_DELETES contains static SQL and the connection placeholders carry bound ids */
+            $deleted = $this->sqliteStatementRunner->execute(
+                sprintf($sql, $connections->sql),
+                [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]] + $connections->bindings,
+                'remove the title satellites of a connection that no longer holds the title',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return $deleted;
+            }
+            $removed += (int) $deleted->getValue();
+        }
+
+        return Result::successWithBool($removed > 0, 'The manager no longer holds the title.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Whether the row for this pair already holds `$data` and a freshness stamp, and the
      * connection's names for the title are `names`, so an {@see upsertTitle()} would change
      * nothing but its timestamps.

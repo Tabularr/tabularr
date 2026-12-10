@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -15,6 +16,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Net\UrlRedactor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Json\JsonErrorText;
 use Tests\Support\Logging\SpyLogger;
 
 /** Pins naming responses and redacted HTTP failures through the real client. */
@@ -77,33 +79,66 @@ final class ServarrNamingConfigClientTest extends TestCase
         $http->method('get')->willReturn(['ok' => false, 'status' => $status, 'body' => '', 'error' => $error, 'content_type' => '']);
         $result = (new ServarrNamingConfigClient($logger, $http, $tracker))->fetch($this->context('sonarr'));
         $url = 'https://user:password@host.test/api/v3/config/naming';
+        $why = match (true) {
+            $status === 0 => 'Naming connection did not answer at host.test.',
+            $status === 401, $status === 403 => 'Naming connection at host.test refused the API key.',
+            default => 'Naming connection at host.test answered with an error of its own.',
+        };
         self::assertSame([
             false, ResultSubtype::CommandFailure, 'ServarrNamingConfigClient',
             'Could not read naming config from Naming connection (' . UrlRedactor::redact($url) . ').',
-            ['Error fetching naming config: ' . ($error === null ? 'HTTP ' . $status : 'Timeout at https://user:[redacted]@host.test with X-Api-Key: [redacted]')],
+            LogLevel::Debug,
+            [$why . ' GET ' . UrlRedactor::redact($url) . ': ' . ($error === null ? 'HTTP ' . $status : 'Timeout at https://user:[redacted]@host.test with X-Api-Key: [redacted]')],
             1,
-        ], [$result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), $logger->messagesAt(LogLevel::Error), $tracker->count()]);
+        ], [$result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), $result->getLogLevel(), $logger->messagesAt(LogLevel::Error), $tracker->count()]);
     }
 
-    /** @return iterable<string, array{string, ResultSubtype, string, int}> */
+    /** @return iterable<string, array{array<string, mixed>, ConnectionFailure}> */
+    public static function failureKinds(): iterable
+    {
+        yield 'nothing accepts connections' => [['status' => 0, 'error' => 'Failed to connect to host.test port 443 after 0 ms: Could not connect to server', 'errno' => CURLE_COULDNT_CONNECT], ConnectionFailure::Refused];
+        yield 'a refused key' => [['status' => 401, 'error' => null, 'errno' => 0], ConnectionFailure::CredentialRefused];
+        yield 'an error of its own' => [['status' => 500, 'error' => null, 'errno' => 0], ConnectionFailure::ServiceError];
+        yield 'an unreadable answer' => [['ok' => true, 'status' => 200, 'body' => '{"broken":', 'error' => null, 'errno' => 0], ConnectionFailure::Unreadable];
+    }
+
+    /**
+     * A failed read carries why it failed, so a task says which connection did not answer and why.
+     *
+     * @param array<string, mixed> $response
+     */
+    #[DataProvider('failureKinds')]
+    public function testAFailedReadCarriesItsKind(array $response, ConnectionFailure $kind): void
+    {
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn($response + ['ok' => false, 'body' => '', 'content_type' => '']);
+        $result = (new ServarrNamingConfigClient(new SpyLogger(), $http, new ServarrFetchFailureTracker()))->fetch($this->context('sonarr'));
+
+        self::assertSame($kind, ConnectionFailure::of($result));
+    }
+
+    /** @return iterable<string, array{string, ResultSubtype, string}> */
     public static function invalidBodies(): iterable
     {
-        yield 'malformed' => ['{"broken":', ResultSubtype::InvalidJsonFailure, 'was not valid JSON.', 1];
+        yield 'malformed' => ['{"broken":', ResultSubtype::InvalidJsonFailure, JsonErrorText::of('{"broken":')];
         foreach (['null', 'true', '12', '"text"'] as $body) {
-            yield $body => [$body, ResultSubtype::CommandFailure, 'was not a JSON object.', 0];
+            yield $body => [$body, ResultSubtype::CommandFailure, 'the answer was not a JSON object'];
         }
     }
 
-    /** Invalid JSON and scalar bodies return distinct failure subtypes. */
+    /**
+     * Invalid JSON and scalar bodies return distinct failure subtypes, and each logs the one line
+     * that says the answer could not be read and why.
+     */
     #[DataProvider('invalidBodies')]
-    public function testInvalidBodiesReturnTypedFailures(string $body, ResultSubtype $subtype, string $message, int $throwables): void
+    public function testInvalidBodiesReturnTypedFailures(string $body, ResultSubtype $subtype, string $why): void
     {
         $logger = new SpyLogger();
         $http = self::createStub(HttpClient::class);
         $http->method('get')->willReturn(['ok' => true, 'status' => 200, 'body' => $body, 'error' => null, 'content_type' => 'application/json']);
         $result = (new ServarrNamingConfigClient($logger, $http, new ServarrFetchFailureTracker()))->fetch($this->context('sonarr'));
-        self::assertSame([false, $subtype, 'ServarrNamingConfigClient', 'Naming config from Naming connection ' . $message, $throwables], [
-            $result->isSuccess(), $result->getSubtype(), $result->getCategory(), $result->getMessage(), count($logger->throwables),
+        self::assertSame([false, $subtype, 'ServarrNamingConfigClient', ['Naming connection at host.test sent an answer Tabularr could not read. GET https://user:[redacted]@host.test/api/v3/config/naming: ' . $why]], [
+            $result->isSuccess(), $result->getSubtype(), $result->getCategory(), $logger->messagesAt(LogLevel::Error),
         ]);
     }
 

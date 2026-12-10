@@ -15,6 +15,7 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\OrderPreview;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ComboHosts;
 
 /**
  * The Set Episode Order in Plex dialog for several series in its two steps: step one chooses each
@@ -31,13 +32,14 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     public function testTheListHasItsColumnsAndTheTwoOtherPanes(): void
     {
         $html = self::render('partials/set-episode-order/several.php', [
-            'mode'     => SetEpisodeOrderController::SET,
-            'targets'  => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
-            'wish'     => 'best',
-            'kept'     => [],
-            'checked'  => [],
-            'pageSize' => 20,
-            'page'     => 1,
+            'mode'       => SetEpisodeOrderController::SET,
+            'targets'    => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
+            'wish'       => 'best',
+            'kept'       => [],
+            'checked'    => [],
+            'pageSize'   => 20,
+            'page'       => 1,
+            'serverType' => 'Plex',
         ]);
 
         preg_match('~<thead>(.*?)</thead>~s', $html, $head);
@@ -50,6 +52,24 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringContainsString('data-set-order-on="detail" data-set-order-detail hidden', $html);
         self::assertStringContainsString('data-set-order-confirm-rows', $html);
         self::assertMatchesRegularExpression('~data-action="set-episode-order\.back"[^>]*>[^<]*All Series~', $html);
+    }
+
+    /** The button that reads the page's series again names the server the dialog is for, and its tooltip too. */
+    public function testReadAgainNamesTheServerTheDialogIsFor(): void
+    {
+        $html = self::render('partials/set-episode-order/several.php', [
+            'mode'       => SetEpisodeOrderController::SET,
+            'targets'    => [new OrderTarget(7, 'Firefly', ['900']), new OrderTarget(8, 'Bleach', ['901'])],
+            'wish'       => 'best',
+            'kept'       => [],
+            'checked'    => [],
+            'pageSize'   => 20,
+            'page'       => 1,
+            'serverType' => 'Emby',
+        ]);
+
+        self::assertMatchesRegularExpression('~data-action="set-episode-order\.read-again" data-tooltip="Reads every series on this page from Emby again, whether or not it changed\.">.*?Read Again from Emby</button>~', $html);
+        self::assertStringNotContainsString('Plex', $html);
     }
 
     /**
@@ -85,6 +105,17 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringContainsString('data-set-order-review data-set-order-on="choose detail" hidden disabled>Review</button>', $html);
         self::assertStringContainsString("'Choose Several', small: true, extra: 'so-pick'", $several);
         self::assertStringContainsString('data-set-order-on-pick="several"', $several);
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 3: the dialog's root names the server's type, which every
+     * sentence of its script that names a server reads.
+     */
+    public function testTheDialogsRootNamesTheServerForItsScript(): void
+    {
+        $html = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/set-episode-order/dialog.php');
+
+        self::assertStringContainsString('data-set-order-server="<?= ViewEscape::escape($serverType) ?>"', $html);
     }
 
     /**
@@ -132,7 +163,9 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
         self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
-        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired), Plex stopped offering it</option>', $html);
+        $menu = ComboHosts::all($html);
+        self::assertCount(1, $menu);
+        self::assertSame('TheTVDB (Aired), Plex stopped offering it', ComboHosts::labels($menu[0])['order:tvdbAiring'] ?? null);
         self::assertStringNotContainsString('Deprecated', $html);
     }
 

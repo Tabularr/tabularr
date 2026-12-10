@@ -135,14 +135,86 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertFalse($this->stored()[0]->score?->fits(), 'S02E01 is no episode TMDB lists any more.');
     }
 
-    public function testASeriesThatFitsIsNotAskedAbout(): void
+    /**
+     * A series whose files fit Aired is asked once for every other order, because every series
+     * holds every order, and not for Aired, whose episodes are the provider's episodes. A later
+     * pass asks for nothing, though an order answered with no episodes is not stored.
+     */
+    public function testASeriesThatFitsIsAskedOnceForEveryOrderButAired(): void
     {
         $this->exec("UPDATE metadataprovider_entries SET season_number = 2, episode_number = 1 WHERE provider_id = '42'");
+        $this->offered = [
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', 'g1'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, 'Empty', 'g2'),
+        ];
+        $this->empty = true;
         $this->rebuild();
         $this->pass();
 
-        self::assertSame([], $this->asked);
+        self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked);
         self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        $this->pass(EpisodeOrderAsk::Missing);
+        self::assertSame(['alternate:g1', 'dvd:g2'], $this->asked, 'The orders were fetched, so nothing is asked again.');
+    }
+
+    /**
+     * A series whose files fit TVDB's Aired order still has the order a media server shows it in
+     * fetched and counted, and only that one, as Plex showed Cowboy Bebop in TheTVDB (Absolute) while
+     * the card had no row for it. The series' lists stay unfetched, because DVD was not asked.
+     */
+    public function testAPassFetchesTheOrderAServerShowsASeriesInThoughItsFilesFitAired(): void
+    {
+        $this->onTvdb();
+        $this->exec("UPDATE metadataprovider_entries SET season_number = 2, episode_number = 1 WHERE provider_id = '42'");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex-5', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_episode_order, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'plex', 'tvdbAbsolute', '[{\"id\":\"tvdbAiring\",\"name\":\"TheTVDB (Aired)\",\"tmdb\":\"\"},{\"id\":\"tvdbAbsolute\",\"name\":\"TheTVDB (Absolute)\",\"tmdb\":\"\"}]', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->offered = [
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, 'DVD'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Absolute, 'Absolute'),
+        ];
+        $this->rebuild();
+        $context = new MetadataProviderSyncContext(new Connection('thetvdb-4', 'Provider', 'thetvdb', true, '', 443, true, '', '', ''), 4, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
+        $lists = new EpisodeOrderLists($this->orders(), $this->upkeep(), $this->builder(), $this->titles(), new ResultHandler($this->logger));
+
+        // The orders were fetched before Plex showed the series in Absolute, and DVD is held.
+        $this->exec("UPDATE metadataprovider_titles SET episode_lists_fetched_at = '" . self::NOW . "'");
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, fetched_at, created_at, updated_at)
+            VALUES (1, 4, 'thetvdb', 'dvd', '', 'DVD', '[]', '{\"1\":2}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame([1 => true], $lists->due($context, [1]), 'The pass asks about the series, though its stored answer is current.');
+        $this->pass(EpisodeOrderAsk::Missing);
+
+        self::assertSame(['absolute:'], $this->asked, 'Only the order the series lacks is asked for, the one Plex shows.');
+        self::assertSame(['absolute:', 'dvd:'], $this->sortedStored(), 'Aired is not stored a second time.');
+        self::assertSame([], $lists->due($context, [1]), 'A held order is not asked for again.');
+
+        $this->exec("UPDATE connections SET enabled = 0 WHERE id = 5");
+        $this->exec('DELETE FROM metadataprovider_episode_orders');
+        self::assertSame([], $lists->due($context, [1]), 'A server that is off shows nothing.');
+    }
+
+    /**
+     * Fetch Other Orders pages through the series of a connection whose orders were never fetched,
+     * and a series whose orders were fetched, or whose record never answered, is not in a page.
+     */
+    public function testTheSeriesWithoutOrdersArePagedForFetchOtherOrders(): void
+    {
+        foreach ([2 => 'Two', 3 => 'Three', 4 => 'Four'] as $titleId => $name) {
+            $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ({$titleId}, '{$name}', '/tv/{$name}', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at)
+                VALUES ({$titleId}, 3, 'themoviedb', '{$titleId}0', 'source_id', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->exec("UPDATE metadataprovider_titles SET episode_lists_fetched_at = '" . self::NOW . "' WHERE media_title_id = 3");
+        $this->exec('UPDATE metadataprovider_titles SET fetched_at = NULL WHERE media_title_id = 4');
+
+        self::assertSame([1 => '10', 2 => '20'], $this->orders()->seriesWithoutLists(3, 0, 50)->getValue());
+        self::assertSame([1 => '10'], $this->orders()->seriesWithoutLists(3, 0, 1)->getValue());
+        self::assertSame([2 => '20'], $this->orders()->seriesWithoutLists(3, 1, 50)->getValue());
+        self::assertSame(2, $this->orders()->countSeriesWithoutLists(3)->getValue());
+        self::assertSame([], $this->orders()->seriesWithoutLists(4, 0, 50)->getValue(), 'Another connection has none.');
     }
 
     public function testAnOrderTheProviderNoLongerHoldsGoesWithTheRestKept(): void
@@ -150,7 +222,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $this->rebuild();
         $this->pass();
         $this->failure = MetadataProviderFailure::NotFound;
-        $this->pass();
+        $this->pass(EpisodeOrderAsk::Every);
 
         self::assertSame(['aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()));
         self::assertSame([], $this->failed());
@@ -182,8 +254,8 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
 
         $this->asked = [];
         $this->failure = null;
-        $this->pass(EpisodeOrderAsk::Due);
-        self::assertSame(['aired:'], $this->asked, 'A pass that fetched the series again leaves it too.');
+        $this->pass(EpisodeOrderAsk::Missing);
+        self::assertSame([], $this->asked, 'A pass that fetched the series again asks for no order it holds, and leaves the one that failed too.');
         $this->asked = [];
         $this->pass(EpisodeOrderAsk::Every);
         self::assertSame(['aired:', 'alternate:g1'], $this->asked, 'A person and Scan & Update do not wait.');
@@ -211,7 +283,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         $before = $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'");
 
         $this->failure = MetadataProviderFailure::BadAnswer;
-        $this->pass();
+        $this->pass(EpisodeOrderAsk::Every);
         self::assertSame($before, $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'"));
         self::assertCount(2, $this->stored(), 'It is shown with what it held.');
 
@@ -362,6 +434,15 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->stored());
     }
 
+    /** @return list<string> The stored orders by value, sorted. */
+    private function sortedStored(): array
+    {
+        $values = array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored());
+        sort($values);
+
+        return $values;
+    }
+
     /** @return list<StoredEpisodeOrder> */
     private function stored(): array
     {
@@ -383,7 +464,7 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
     }
 
     /** @return list<int> */
-    private function pass(EpisodeOrderAsk $ask = EpisodeOrderAsk::Due): array
+    private function pass(EpisodeOrderAsk $ask = EpisodeOrderAsk::Missing): array
     {
         $service = self::createStub(MetadataProviderEpisodes::class);
         $service->method('episodes')->willReturnCallback(function (Connection $connection, array $requests): array {

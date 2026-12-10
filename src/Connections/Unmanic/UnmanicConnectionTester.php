@@ -37,7 +37,7 @@ final readonly class UnmanicConnectionTester implements ConnectionTester
         if ($version->isFailure()) {
             return $version;
         }
-        $versionFailure = ConnectionHttp::testFailure($version->getValue(), 'Unmanic', false, self::MISSING_KEY, self::MISSING_KEY);
+        $versionFailure = ConnectionHttp::testFailure($version->getValue(), ConnectionHttp::nameOf($connection, $type), $baseUrl, false, self::MISSING_KEY);
         if ($versionFailure !== null) {
             return $versionFailure;
         }
@@ -46,7 +46,7 @@ final readonly class UnmanicConnectionTester implements ConnectionTester
         if ($workers->isFailure()) {
             return $workers;
         }
-        $workersFailure = ConnectionHttp::testFailure($workers->getValue(), 'Unmanic', false, self::MISSING_KEY, self::MISSING_KEY);
+        $workersFailure = ConnectionHttp::testFailure($workers->getValue(), ConnectionHttp::nameOf($connection, $type), $baseUrl, false, self::MISSING_KEY);
         if ($workersFailure !== null) {
             return $workersFailure;
         }

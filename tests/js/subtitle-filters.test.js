@@ -7,7 +7,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
 import {createComboBox, getComboboxFromElement} from 'app/combobox';
-import {applyFilters, resetTree, selectedSources} from 'app/subtitle-tree';
+import {applyFilters, resetTree, selectedSources, showSource} from 'app/subtitle-tree';
 import 'app/subtitle-manager';
 import {KEYS, modalHtml, mountModal} from './support/subtitle-manager-fixture.js';
 
@@ -365,6 +365,24 @@ describe('the Edit Subtitles filters', () => {
             expect(selectedSources()).toEqual([KEYS.embedded, KEYS.french]);
             expect(block(2).classList.contains('is-open')).toBe(true);
             expect(row('1-b').classList.contains('is-focused')).toBe(true);
+        });
+
+        it('previews the opened file the server names first, where the walk of a Review starts, whatever the tree order', () => {
+            mountModal({opened: '2-a 1-b'});
+
+            expect(selectedSources()).toEqual([KEYS.embedded, KEYS.french]);
+            expect(row('2-a').classList.contains('is-focused')).toBe(true);
+            expect(row('1-b').classList.contains('is-focused')).toBe(false);
+        });
+
+        it('moves the preview to the next subtitle of a walk and leaves what is selected as it was', () => {
+            mountModal({opened: '1-b 2-a'});
+
+            showSource('1-a');
+
+            expect(selectedSources()).toEqual([KEYS.embedded, KEYS.french]);
+            expect(row('1-a').classList.contains('is-focused')).toBe(true);
+            expect(row('1-b').classList.contains('is-focused')).toBe(false);
         });
 
         it('checks nothing for a video or a folder', () => {

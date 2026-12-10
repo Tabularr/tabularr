@@ -41,6 +41,9 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected string $address = '127.0.0.1';
 
+    /** @var array<string, \App\Connections\Registry\ConnectionOutage> the connections the monitor holds unavailable, by id */
+    protected array $outages = [];
+
     /** @var list<Connection> connections beside the one the series is on */
     protected array $others = [];
 
@@ -116,6 +119,12 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
         };
 
         return new WatchHistoryServers($this->histories(), $registry, $repository, new WatchHistoryReach($this->histories(), $registry));
+    }
+
+    /** What the tasks ask before they read a server: the connection monitor's outages above. */
+    protected function reach(): \App\Connections\Registry\ConnectionReach
+    {
+        return \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class), $this->outages);
     }
 
     protected function histories(): MediaServerWatchHistories

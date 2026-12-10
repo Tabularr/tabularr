@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Tasks\TrackEdit\Recipe\V2\SortCriterion;
 use App\Tasks\TrackEdit\StreamKind;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -68,15 +69,16 @@ $copyId = "tpb-$kind-order-copy";
                                         hx-trigger="tpb-move"<?= $editAttributesHtml(['_edit' => 'move', '_target' => "$kind.order.rules", '_index' => (string) $ruleIndex, '_focus' => $handleId]) ?><?= $autofocus($handleId) ?>>&#x28FF;</button>
                                 <span class="shared-builder-row-num" aria-hidden="true"><?= $ruleNumber ?></span>
                             </div>
-                            <select id="<?= ViewEscape::escape($ruleId) ?>-by" class="control control--sm" name="<?= ViewEscape::escape($ruleBase) ?>[by]"
-                                    aria-label="Sort rule <?= $ruleNumber ?>"
-                                    hx-trigger="change consume"<?= $editAttributesHtml(['_focus' => "$ruleId-by"]) ?><?= $autofocus("$ruleId-by") ?>>
-                                <?php foreach ($offered as $option): ?>
-                                    <?php if ($option->value === $rule['by'] || !in_array($option->value, $used, true)): ?>
-                                        <option value="<?= ViewEscape::escape($option->value) ?>"<?= $option->value === $rule['by'] ? ' selected' : '' ?>><?= ViewEscape::escape($criterionLabels[$option->value]) ?></option>
-                                    <?php endif; ?>
-                                <?php endforeach; ?>
-                            </select>
+                            <?= ComboField::html(
+                                array_values(array_map(
+                                    static fn($option): array => ['value' => $option->value, 'label' => $criterionLabels[$option->value]],
+                                    array_filter($offered, static fn($option): bool => $option->value === $rule['by'] || !in_array($option->value, $used, true)),
+                                )),
+                                $rule['by'],
+                                ['name' => "{$ruleBase}[by]", 'ariaLabel' => "Sort rule $ruleNumber", 'className' => 'combobox--sm'],
+                                ['id' => "$ruleId-by", 'class' => 'tpb-rule-list'],
+                                ' hx-trigger="change consume"' . $editAttributesHtml(['_focus' => "$ruleId-by"]) . $autofocus("$ruleId-by"),
+                            ) ?>
                             <div class="shared-builder-value-cell">
                                 <?php if ($criterion->ranksByValues()): ?>
                                     <?php

@@ -73,7 +73,7 @@ $presetComboData = [
         <div id="schedules-list"
              class="settings-schedules-list" data-schedule-list="user" data-live-morph
              hx-get="/settings/schedules/list"
-             hx-trigger="schedule-list-refresh"
+             hx-target="this" hx-disinherit="hx-target" hx-trigger="schedule-list-refresh"
              hx-swap="innerHTML"
              hx-sync="this:queue all">
             <?= $listHtml ?>

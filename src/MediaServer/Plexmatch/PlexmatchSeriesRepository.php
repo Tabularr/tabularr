@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\Plexmatch;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -80,7 +81,8 @@ class PlexmatchSeriesRepository
 
     /**
      * The series among these folders a run may change, as the enabled media servers call them: the
-     * ones that have a file of the app's, and the ones whose files do not fit TMDB's Aired order.
+     * ones that have a file of the app's, the ones whose files do not fit TMDB's Aired order, and the
+     * ones a media server shows a file of as the wrong episode.
      *
      * @param list<string> $titlePaths
      * @return Result<array<string, array<string, string>>> the title's name by connection and the server's id of it
@@ -91,13 +93,14 @@ class PlexmatchSeriesRepository
         foreach (array_chunk($titlePaths, 500) as $chunk) {
             $in = SqlFragment::inList('mt.title_path', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchAll(
-                "SELECT DISTINCT c.config_key, s.remote_id, mt.title, mt.release_year
+                "SELECT /* bulk-read-allow: one row per server item of the 500 series of a chunk */ DISTINCT c.config_key, s.remote_id, mt.title, mt.release_year
                    FROM media_titles mt
                    JOIN mediaserver_titles s ON s.media_title_id = mt.id AND s.matched_another_work = 0 AND s.remote_id IS NOT NULL AND s.remote_id <> ''
                    JOIN connections c ON c.id = s.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
                   WHERE " . $in->sql . " AND mt.kind = :kind
                     AND (EXISTS (SELECT 1 FROM plexmatch_files f WHERE f.folder_path = mt.title_path OR f.media_title_id = mt.id)
-                         OR EXISTS (SELECT 1 FROM metadataprovider_titles p WHERE p.media_title_id = mt.id AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1)))",
+                         OR EXISTS (SELECT 1 FROM metadataprovider_titles p WHERE p.media_title_id = mt.id AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1))
+                         OR EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id WHERE me.media_title_id = mt.id AND se.shown_episode IS NOT NULL AND +se.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "))",
                 $in->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
                 'plexmatch run titles',
                 LogCategory::forClass(self::class),
@@ -213,9 +216,43 @@ class PlexmatchSeriesRepository
         if ($row->isFailure()) {
             return $row;
         }
-        /** @var Result<PlexmatchSeries|null> */
-        return is_array($row->getValue())
-            ? Result::successWithObject(PlexmatchSeries::fromRow($row->getValue()), '', LogLevel::Debug)
-            : Result::success('No series there.', LogLevel::Debug);
+        if (!is_array($row->getValue())) {
+            /** @var Result<PlexmatchSeries|null> */
+            return Result::success('No series there.', LogLevel::Debug);
+        }
+        $series = PlexmatchSeries::fromRow($row->getValue());
+        $wrong = $this->shownWrong($series->id);
+
+        return $wrong->isFailure() ? $wrong : Result::successWithObject($series->withShownWrong($wrong->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * How many of the series' files each enabled media server showed as the wrong episode or as no
+     * episode at its last sync, by the key of the server's connection.
+     *
+     * @return Result<array<string, int>>
+     */
+    private function shownWrong(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT c.config_key, COUNT(*) AS files
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id
+               JOIN connections c ON c.id = se.connection_id AND c.enabled = 1 AND c.deleted_at IS NULL
+              WHERE me.media_title_id = :media_title_id AND se.shown_episode IS NOT NULL AND +se.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "
+              GROUP BY c.config_key",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'plexmatch files shown wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $counts = [];
+        foreach ($rows->getValue() as $row) {
+            $counts[RowCast::string($row['config_key'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($counts, '', LogLevel::Debug);
     }
 }

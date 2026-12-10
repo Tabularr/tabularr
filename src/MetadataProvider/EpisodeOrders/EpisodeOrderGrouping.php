@@ -44,7 +44,7 @@ final class EpisodeOrderGrouping
      * A series is Matched when the stored order of the row Tabularr numbers it by, which
      * {@see MetadataProviderNumberingRow} names, has every file at its episode number and no media
      * server whose rows Tabularr judges shows a file wrong, which leaves out a file a person hid
-     * from Media Server Matching. Order Found holds a series that is not Matched but that an order
+     * from Media Server Matching and a special, because no order fixes a special. Order Found holds a series that is not Matched but that an order
      * of either provider fits, the stored order of either row or any other order the provider
      * offers, because that order is not yet the one Tabularr numbers by or not yet the one each
      * media server shows. No Match holds the rest.
@@ -66,17 +66,20 @@ final class EpisodeOrderGrouping
         $waits = static fn(string $row, string $choice): string => '(' . $row . '.id IS NOT NULL AND ' . $row . '.episodes_fetched_at IS NULL AND ' . $choice . '.not_on_provider_at IS NULL)';
         $byTvdb = MetadataProviderNumberingRow::byTvdbSql('p', 'v');
         $numbered = 'CASE WHEN ' . $byTvdb . ' THEN v.episodes_fit ELSE p.episodes_fit END = 1';
+        // A special a server shows wrong keeps its series Matched, because no episode order counts a
+        // special, so no order fixes it, and it is listed under Wrong Episodes.
         $shownWrong = 'EXISTS (SELECT 1 FROM media_entries wme CROSS JOIN mediaserver_entries wse ON wse.media_entry_id = wme.id AND wse.shown_episode IS NOT NULL AND wse.shown_episode_hidden_at IS NULL
                                  JOIN connections c ON c.id = wse.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
+                                 JOIN media_volumes wmv ON wmv.id = wme.media_volume_id AND wmv.number IS NOT 0
                                 WHERE wme.media_title_id = mt.id)';
         $fits = 'o.media_title_id = mt.id AND ((o.service = :tmdb AND p.id IS NOT NULL) OR (o.service = :tvdb AND v.id IS NOT NULL))
                  AND o.at_number > 0 AND o.at_another = 0 AND o.needs_review = 0 AND o.without_match = 0';
 
         return "SELECT mt.id, mt.title, mt.release_year, mt.title_path, d.status,
-                       p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_request, p.episode_order_source, p.episode_order_fell_back, p.episodes_fit, p.episodes_at_number, p.episodes_at_another, p.episodes_without_match, p.episodes_to_review,
+                       p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_request, p.episode_order_source, p.episode_order_fell_back, p.episodes_fit, p.episodes_at_number, p.episodes_at_another, p.episodes_at_special, p.episodes_without_match, p.episodes_to_review,
                        CASE WHEN " . $byTvdb . " THEN v.newest_episode_fits ELSE p.newest_episode_fits END AS newest_episode_fits, p.episode_lists_fetched_at, p.provider_id AS tmdb_provider_id, p.episodes_fetched_at,
-                       v.episode_order AS tvdb_order, v.episode_order_name AS tvdb_order_name, v.provider_id AS tvdb_provider_id, v.episodes_fit AS tvdb_fit,
-                       v.episodes_at_number AS tvdb_at_number, v.episodes_at_another AS tvdb_at_another, v.episodes_without_match AS tvdb_without_match, v.episodes_to_review AS tvdb_to_review, v.order_randomized AS tvdb_randomized,
+                       v.episode_order AS tvdb_order, v.episode_order_name AS tvdb_order_name, v.provider_id AS tvdb_provider_id, v.episodes_fit AS tvdb_fit, v.episode_lists_fetched_at AS tvdb_lists_fetched_at,
+                       v.episodes_at_number AS tvdb_at_number, v.episodes_at_another AS tvdb_at_another, v.episodes_at_special AS tvdb_at_special, v.episodes_without_match AS tvdb_without_match, v.episodes_to_review AS tvdb_to_review, v.order_randomized AS tvdb_randomized,
                        " . $byTvdb . " AS numbered_by_tvdb, v.episode_order_source AS tvdb_order_source, v.episode_order_request AS tvdb_order_request, v.episode_order_fell_back AS tvdb_order_fell_back,
                        COALESCE(p.failure, p.episodes_failure, v.failure, v.episodes_failure) AS fetch_failure, c.not_on_provider_at, cv.not_on_provider_at AS tvdb_not_on_provider_at,
                        ms.remote_episode_order, ms.remote_episode_order_name, ms.remote_episode_orders_json, ms.episode_order_read_at, ms.service AS server_service,

@@ -78,8 +78,8 @@ case-sensitive APFS, and exFAT.
 A flood of 3,000 new files in one folder on APFS printed `PlatformSpecific` on the folder, so
 the folder is scanned rather than its root. A copy made with `cp -c`, as Finder copies on APFS,
 printed `Created,IsFile,PlatformSpecific` on the new file. FSEvents follows folders created
-after the start and has no watch limit, so the macOS backend skips the hourly restart Linux
-needs.
+after the start and has no watch limit, so the macOS backend, like the Linux one, is never
+restarted to find new folders, and it needs no check of the inotify watch limit.
 
 FSEvents names a path as the disk stores it: a link resolved, the stored case, and the stored
 Unicode form, which is decomposed for a folder Finder created. A root typed composed in the
@@ -386,9 +386,10 @@ Changes made while the app is stopped are not replayed. The next scheduled scan 
 | Class | Role |
 |---|---|
 | [`WatchDuty`](../src/Library/Watch/WatchDuty.php) | Presence, the backend's lifecycle, the line rules, and the debounce |
-| [`WatchBackend`](../src/Library/Watch/WatchBackend.php) | The seam both backends implement, with `watchesNewDirectories()` and `hasWatchLimit()` for the parts only inotify needs |
+| [`WatchBackend`](../src/Library/Watch/WatchBackend.php) | The seam every backend implements, with `watchesNewDirectories()` and `hasWatchLimit()` for the parts only inotify needs |
 | [`WatchBackendFactory`](../src/Library/Watch/WatchBackendFactory.php) | The backend for this host |
 | [`InotifyWaitProcess`](../src/Library/Watch/InotifyWaitProcess.php) | The Linux backend |
+| [`FsWatchProcess`](../src/Library/Watch/FsWatchProcess.php) | The macOS backend |
 | [`DirectoryChangeWatch`](../src/Library/Watch/DirectoryChangeWatch.php) | The Windows backend |
 | [`Kernel32DirectoryChanges`](../src/Library/Watch/Kernel32DirectoryChanges.php) | The FFI binding, with `HANDLE` declared as `intptr_t` |
 | [`ChildProcessDirectoryHandleOpener`](../src/Library/Watch/ChildProcessDirectoryHandleOpener.php) | The child that opens Windows roots |

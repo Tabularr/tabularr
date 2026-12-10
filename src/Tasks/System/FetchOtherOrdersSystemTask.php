@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Connections\Registry\ConnectionReach;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Tasks\Contracts\ReadsConnections;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Fetch Other Orders over the whole library: every series whose episode orders TMDB or TVDB were
+ * never fetched gets them, so a library Tabularr scanned before every series held every order
+ * catches up once. A scan fetches the orders of each series it finds, so a new install needs no run.
+ *
+ * Only what Tabularr does not hold is asked for: a series whose orders were fetched costs no
+ * request, and a run that stops partway, at its time limit or when a provider ends it, leaves the
+ * rest for the next run. Each page of series reads its records in one call and its orders in
+ * another, so the requests run at the provider client's concurrency.
+ *
+ * A provider that did not answer, or refused the key, is named with why in the sentence that
+ * leads the message, through {@see \App\Connections\Registry\ConnectionsNotRead}, and one the
+ * connection monitor holds unavailable is not asked. Either leaves the run completed with errors.
+ */
+#[ReadsConnections]
+final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
+{
+    /** The series one page reads, whose records and orders each go out in one call. */
+    public const int PAGE = 50;
+
+    /** What the run does about one provider it could not read, and about several. */
+    public const string NOT_READ_ONE = 'the orders it offers are fetched on the next run';
+    public const string NOT_READ_MANY = 'the orders they offer are fetched on the next run';
+
+    public function __construct(
+        private EpisodeOrderFetch $fetch,
+        private TaskDeadline $deadline,
+        private ResultHandler $resultHandler,
+        private ConnectionReach $reach,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return $this->fetch->available()
+            ? Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . SettingsPath::Connections->value . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $schemes = array_values(array_filter([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb], $this->fetch->availableFor(...)));
+        $missing = array_map($this->fetch->countMissing(...), $schemes);
+        $total = array_sum($missing);
+        $seen = 0;
+        /** @var array<int, true> $fetched the series whose orders were kept, each once though both providers answered */
+        $fetched = [];
+        $requests = 0;
+        $providers = [];
+        $problems = [];
+        $notRead = $this->reach->notRead();
+        foreach ($schemes as $index => $scheme) {
+            // A provider the connection monitor holds unavailable is not asked, because no
+            // request can succeed, and the message says since when and why.
+            $connection = $this->fetch->connectionFor($scheme);
+            if ($connection !== null && $this->reach->heldUnavailable($connection, $notRead)) {
+                continue;
+            }
+            $after = 0;
+            $seenHere = 0;
+            while (true) {
+                if ($reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null) {
+                    break 2;
+                }
+                $page = $this->fetch->fetchMissingPage($scheme, $after, self::PAGE)->log($this->resultHandler, __METHOD__);
+                if ($page->isFailure()) {
+                    $problems[] = ReaderMessage::of($page);
+                    break;
+                }
+                $done = $page->getValue();
+                if ($done['last'] === 0) {
+                    break;
+                }
+                $after = $done['last'];
+                $seen += $done['series'];
+                $seenHere += $done['series'];
+                $fetched += array_fill_keys($done['fetched'], true);
+                $requests += $done['requests'];
+                if ($done['fetched'] !== []) {
+                    $providers[self::providerLabel($scheme)] = true;
+                }
+                $reporter->emit('running', $total > 0 ? min(99, intdiv(100 * $seen, $total)) : 0, self::progress(self::providerLabel($scheme), $seenHere, $missing[$index] ?? 0), null, 'info');
+                // A provider that ended the run, or answered nothing on a page, is named once.
+                if ($done['failure'] !== null && ($done['stopped'] || $done['fetched'] === []) && $connection !== null) {
+                    $notRead->failed($connection, $done['failure']);
+                    break;
+                }
+                if ($done['stopped']) {
+                    $problems[] = self::providerLabel($scheme) . ' ended the run before every series was asked, so the next run fetches the rest.';
+                    break;
+                }
+            }
+        }
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        // The providers that did not answer lead, so the part of the line the Tasks row shows
+        // before it is cut names them.
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty()));
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || !$notRead->isEmpty(), $problems !== [] || !$notRead->isEmpty()), $message)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The progress line, such as "Asking TVDB for the orders of 150 of 10,900 series…", which counts
+     * the series of the provider it asks now, because the run asks one provider after the other.
+     */
+    public static function progress(string $provider, int $at, int $of): string
+    {
+        return 'Asking ' . $provider . ' for the orders of ' . CountFormatter::format($at) . ' of ' . CountFormatter::withNoun(max($at, $of), 'series', 'series') . '…';
+    }
+
+    /**
+     * The closing sentence: how many series got their orders, each counted once though both
+     * providers answered for it, and from which providers, with how many requests, or that every
+     * series holds its orders already, and each problem once.
+     *
+     * @param list<string> $providers
+     * @param list<string> $problems
+     * @param bool $allRead Whether every provider was read, without which a run that fetched
+     *                      nothing cannot say that every series holds its orders, and the
+     *                      sentence before this one says why nothing was fetched.
+     */
+    public static function sentence(int $fetched, int $requests, array $providers, array $problems, bool $allRead = true): string
+    {
+        $first = match (true) {
+            $fetched > 0 => 'Tabularr fetched the episode orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . ListWords::joined($providers) . ', in ' . CountFormatter::withNoun($requests, 'request', 'requests') . '.',
+            $allRead => 'Every series holds the episode orders its metadata providers offer, so nothing was fetched.',
+            default => '',
+        };
+
+        return implode(' ', array_filter([$first, ...array_values(array_unique($problems))], static fn(string $sentence): bool => $sentence !== ''));
+    }
+
+    private static function providerLabel(ExternalIdScheme $scheme): string
+    {
+        return $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB';
+    }
+}

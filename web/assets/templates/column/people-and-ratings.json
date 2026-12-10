@@ -80,8 +80,8 @@
     },
     {
       "key": "title.rating_rt_critic",
-      "label": "RT critic",
-      "width": "90px",
+      "label": "Rotten Tomatoes Critics",
+      "width": "180px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "title.rating_rt_audience",
-      "label": "RT audience",
-      "width": "110px",
+      "label": "Rotten Tomatoes Audience",
+      "width": "200px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -134,7 +134,7 @@
     },
     {
       "key": "calc_title.genre_count",
-      "label": "Genre count",
+      "label": "Genre Count",
       "width": "110px",
       "format": "auto",
       "pinned": false,

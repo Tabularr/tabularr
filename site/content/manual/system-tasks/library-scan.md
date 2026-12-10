@@ -187,8 +187,8 @@ A file renamed or added by hand stays missing in its media manager until that ap
 
 A scan seconds after a file arrives often reads a media server before the server has seen it. Tabularr then reads the title again later:
 
-- {task:8f33f57a} runs about one minute and about five minutes after the scan, so a file the server scans soon after the scan gets read within minutes.
-- {task:aaae34bd} and later scans read the title once the server names it among what it changed, or once the server has scanned that library. A server that neither watches its folders nor gets *Scan Requests* finds the file only at its own next library scan, which can be hours away.
+- {task:aaae34bd} reads the title 1, 5, and 15 minutes after the scan, so a file the server scans soon after the scan gets read within minutes.
+- After that, {task:8f33f57a} and later scans read the title once the server names it among what it changed, or once the server has scanned that library. A server that neither watches its folders nor gets *Scan Requests* finds the file only at its own next library scan, which can be hours away.
 - When a server has scanned its library twice without listing the file, Tabularr takes it at its word: the title is matched to TMDB and TVDB by its name, and {task:df67aee3} reads it again. No file waits on a server for more than 14 days.
 
 A server that was down, or failed partway through a read, has not answered, so the wait goes on. A scan that was stopped before it read the media servers leaves its files to the next scan, which reads them.

@@ -17,6 +17,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\ComboField;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\HiddenLine;
 use App\Web\Presenters\LibraryAccessLink;
@@ -560,14 +561,10 @@ foreach ($renamePresets as $preset) {
                         <input type="checkbox" id="br-rename-sidecars" name="rename_sidecars" value="1"<?= $renameSidecars ? ' checked' : '' ?>>
                         <span>Rename Sidecars</span>
                     </label>
-                    <label class="br-check" data-tooltip="Shortens or refuses long names. File Naming Setting follows <?= ViewEscape::escape(SettingsPath::FileNaming->value) ?>.">
-                        <span class="br-group-label"><?= ViewEscape::escape(LongNamesTaskOption::FIELD['label']) ?></span>
-                        <select id="br-long-names" name="<?= ViewEscape::escape(LongNamesTaskOption::KEY) ?>" class="control control--sm">
-                            <?php foreach (LongNamesTaskOption::CHOICES as $choice): ?>
-                                <option value="<?= ViewEscape::escape($choice['value']) ?>"<?= $choice['value'] === $longNames ? ' selected' : '' ?>><?= ViewEscape::escape($choice['label']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
+                    <span class="br-check" data-tooltip="Shortens or refuses long names. File Naming Setting follows <?= ViewEscape::escape(SettingsPath::FileNaming->value) ?>.">
+                        <label class="br-group-label" for="br-long-names-input"><?= ViewEscape::escape(LongNamesTaskOption::FIELD['label']) ?></label>
+                        <?= ComboField::html(LongNamesTaskOption::CHOICES, $longNames, ['name' => LongNamesTaskOption::KEY, 'className' => 'combobox--sm'], ['id' => 'br-long-names', 'class' => 'br-combo br-long-names']) ?>
+                    </span>
                 </div>
             </div>
 

@@ -124,9 +124,11 @@ final class MediaRowPresenterTest extends TestCase
     public function testFormatByDisplayBitrate(): void
     {
         $p = $this->presenter();
-        self::assertSame('5.00 Mbps', $p->formatByDisplay(5_000_000, 'bitrate', 'mbps'));
-        self::assertSame('5.00 Mbps', $p->formatByDisplay(5_000_000, 'bitrate', 'auto_scale'));
-        self::assertSame('5.00 Kbps', $p->formatByDisplay(5000, 'bitrate', 'auto'));
+        self::assertSame('5.0 Mbps', $p->formatByDisplay(5_000_000, 'bitrate', 'mbps'));
+        self::assertSame('24.5 Mbps', $p->formatByDisplay(24_530_000, 'bitrate', 'mbps'));
+        self::assertSame('5.0 Mbps', $p->formatByDisplay(5_000_000, 'bitrate', 'auto_scale'));
+        self::assertSame('2.5 Gbps', $p->formatByDisplay(2_460_000_000, 'bitrate', 'auto_scale'));
+        self::assertSame('5 Kbps', $p->formatByDisplay(5000, 'bitrate', 'auto'));
     }
 
     // The former testFormatByDisplaySeasonPlusEpisode() asserted against the display type
@@ -453,7 +455,7 @@ final class MediaRowPresenterTest extends TestCase
     {
         $presenter = $this->presenter();
 
-        self::assertSame('- | 192.00 Kbps', $presenter->formatByDisplay('- | 192000', 'bitrate', 'auto'));
+        self::assertSame('- | 192 Kbps', $presenter->formatByDisplay('- | 192000', 'bitrate', 'auto'));
         self::assertSame('English | -', $presenter->formatByDisplay('English | -', 'text', 'alphanumeric'));
     }
 

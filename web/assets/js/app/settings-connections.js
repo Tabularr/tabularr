@@ -242,6 +242,13 @@ const pathMappingsByConnection = new Map();
 let pathMappingLocalPaths = [];
 
 /**
+ * The local lists of the rows on screen, which a new answer from the server fills again. A row
+ * taken out of the dialog leaves the set the next time it is filled.
+ * @type {Set<import("app/combobox").ComboboxApi>}
+ */
+const localCombos = new Set();
+
+/**
  * The reported folders held back from the rows, because nothing here looks like them.
  *
  * They are offered behind one line rather than dropped, because the match is a guess.
@@ -1057,13 +1064,21 @@ function addPathMappingRow(mapping, locked) {
     arrow.className = "fa-solid fa-arrow-right-arrow-left path-mapping-arrow";
     arrow.setAttribute("aria-hidden", "true");
 
-    const local = document.createElement("input");
-    local.type = "text";
-    local.className = "control";
-    local.name = "local[]";
-    local.setAttribute("aria-label", "Local path");
-    local.setAttribute("list", "path-mapping-local-options");
-    local.value = String(mapping?.local || "");
+    // The local half takes any path and offers the library folders and their parents in
+    // Tabularr's own list. Its hidden input posts `local[]`.
+    const local = document.createElement("div");
+    local.className = "path-mapping-local";
+    const localCombo = createComboBox({
+        container: local,
+        options: localPathOptions(),
+        selectedValue: String(mapping?.local || ""),
+        allowFreeText: true,
+        name: "local[]",
+        ariaLabel: "Local path",
+        // The folders come from what the service reports, so a list that has none yet says so.
+        emptyMessageHtml: "Tabularr has no folder to suggest yet, so type the folder it uses.",
+    });
+    localCombos.add(localCombo);
 
     const remove = document.createElement("button");
     remove.type = "button";
@@ -1076,16 +1091,24 @@ function addPathMappingRow(mapping, locked) {
     // they stay paired by index whichever side is rendered first.
     row.append(local, arrow, remote, remove);
     rows.appendChild(row);
-    [remote, local].forEach(function (input) {
-        input.addEventListener("input", function () {
-            syncPathMappingRemoveState(row);
-        });
-        input.addEventListener("blur", function () {
-            const normalized = normalizePathPrefix(input.value);
-            if (normalized !== input.value) {
-                input.value = normalized;
-            }
-        });
+    local.addEventListener("input", function () {
+        syncPathMappingRemoveState(row);
+    });
+    localCombo.subscribe(function (value) {
+        const normalized = normalizePathPrefix(value);
+        if (normalized !== value) {
+            localCombo.setValue(normalized, true);
+        }
+        syncPathMappingRemoveState(row);
+    });
+    remote.addEventListener("input", function () {
+        syncPathMappingRemoveState(row);
+    });
+    remote.addEventListener("blur", function () {
+        const normalized = normalizePathPrefix(remote.value);
+        if (normalized !== remote.value) {
+            remote.value = normalized;
+        }
     });
     syncPathMappingRemoveState(row);
 }
@@ -1540,18 +1563,29 @@ function loadRemoteFolders(key) {
         });
 }
 
-/** @param {string[]} paths */
+/**
+ * The local paths each row's list offers, as combobox options.
+ *
+ * @returns {import("app/combobox").ComboboxOption[]}
+ */
+function localPathOptions() {
+    return pathMappingLocalPaths.map((path) => ({value: path, label: path}));
+}
+
+/**
+ * Gives every row's local list the paths the server named, keeping what each row holds.
+ *
+ * @param {string[]} paths
+ */
 function fillLocalPathOptions(paths) {
-    const list = document.getElementById("path-mapping-local-options");
-    if (!list) {
-        return;
+    for (const combo of Array.from(localCombos)) {
+        if (!combo.getElement().isConnected) {
+            localCombos.delete(combo);
+            continue;
+        }
+        // The value goes with the list, because a typed path is in no list and would give way to the first.
+        combo.setOptions(paths.map((path) => ({value: path, label: path})), String(combo.getValue()));
     }
-    list.replaceChildren();
-    paths.forEach(function (path) {
-        const option = document.createElement("option");
-        option.value = path;
-        list.appendChild(option);
-    });
 }
 
 /**
@@ -2616,12 +2650,14 @@ function initConnectionActionMenus(root) {
  * which is what an unchanged connection posts. `api_key_cleared` says the blank is
  * deliberate, so Test reports what saving would produce.
  *
- * @returns {{type: string, address: string, port: string, ssl: boolean, base_url: string, api_key: string, api_key_cleared: string, api_key_grant: string, _prev_id: string}}
+ * @returns {{type: string, name: string, address: string, port: string, ssl: boolean, base_url: string, api_key: string, api_key_cleared: string, api_key_grant: string, _prev_id: string}}
  */
 function connectionFormData() {
     const apiKey = /** @type {HTMLInputElement} */ (document.getElementById("connection-api-key"));
     return {
         type: connectionTypeInput().value,
+        // The answer of a connection that did not answer names it, as the monitor's does.
+        name: /** @type {HTMLInputElement} */ (document.getElementById("connection-name")).value,
         address: /** @type {HTMLInputElement} */ (document.getElementById("connection-address")).value,
         port: /** @type {HTMLInputElement} */ (document.getElementById("connection-port")).value,
         ssl: /** @type {HTMLInputElement} */ (document.getElementById("connection-ssl")).checked,

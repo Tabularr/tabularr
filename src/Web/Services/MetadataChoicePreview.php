@@ -159,7 +159,7 @@ final readonly class MetadataChoicePreview
             };
         }
         if ($languageMoves && $title->kind === MediaKind::Series) {
-            $lines[] = 'The episode names and summaries are known after the save.';
+            $lines[] = 'The episode titles and summaries are known after the save.';
         } elseif (in_array($title->kind, [MediaKind::Series, MediaKind::Music], true)) {
             array_push($lines, ...$this->memberLines($title->kind, $merged, $was, $compare, $pick->service ?? ''));
         }
@@ -197,12 +197,12 @@ final readonly class MetadataChoicePreview
         $name = static fn(string $source): string => ViewEscape::escape(MetadataSourceName::of($source, $kind));
         $lines = [];
         foreach ($merged->namesFrom as $source => $count) {
-            $lines[] = self::bold(CountFormatter::withNoun($count, $noun . ' name', $noun . ' names')) . ($count === 1 ? ' comes' : ' come') . ' from ' . $name($source)
+            $lines[] = self::bold(CountFormatter::withNoun($count, $noun . ' title', $noun . ' titles')) . ($count === 1 ? ' comes' : ' come') . ' from ' . $name($source)
                 . ($was->first !== $source && $was->firstHolds() ? ' in place of ' . $name($was->first) : '') . '.' . ($source === $provider ? $compare : '');
         }
         if ($merged->firstHolds() && $merged->namesMissing > 0 && $merged->namesMissing < $merged->names) {
             $next = $merged->next();
-            $lines[] = $name($merged->first) . ' has no name for ' . CountFormatter::withNoun($merged->namesMissing, $noun, $noun . 's')
+            $lines[] = $name($merged->first) . ' has no title for ' . CountFormatter::withNoun($merged->namesMissing, $noun, $noun . 's')
                 . ($next === '' ? '.' : ', so ' . $name($next) . ($merged->namesMissing === 1 ? "'s stays." : "'s stay."));
         }
 

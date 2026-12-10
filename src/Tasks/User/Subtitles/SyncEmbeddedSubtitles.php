@@ -26,6 +26,7 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
@@ -47,7 +48,11 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 
 /**
  * Retime Subtitle Files for the SRT tracks inside a video: each track is extracted, retimed
- * and put back in its own position with its own properties in one rewrite.
+ * and put back in its own position with its own properties in one rewrite. With the Sync Method
+ * Against the Speech each track is lined up with the speech of the video instead, and a track the
+ * speech does not line up clearly is left as it was, with the reason in the report. An embedded
+ * track is synced only when a person runs the task on it, because a track inside a video nearly
+ * always matches it.
  *
  * The options are Retime Subtitle Files' schema and defaults, so a preset or a preview means
  * the same for a sidecar and an embedded track.
@@ -59,9 +64,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    description: 'Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.',
+    description: 'Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.',
     changeVerb: 'synced',
-    icon: 'fa-stopwatch',
+    icon: 'fa-hourglass-half',
     category: 'subtitles',
     defaults: [
         ...TrackTaskOption::DEFAULTS,
@@ -102,6 +107,9 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'No selected SRT track holds a cue time, as an empty track does.')]
     private const string NO_TIMING = 'No cue timing';
 
+    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and no selected track lines up clearly with the speech, has enough spoken lines, or needs a change. The details list each track with its reason.')]
+    private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the speech';
+
     public function __construct(
         Config $config,
         LoggerInterface $logger,
@@ -116,6 +124,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         private readonly TaskRunOptions $taskOptions,
         private readonly VideoSubtitlePlanAdmission $planAdmission,
         private readonly SubtitleTrackSelectionFactory $trackSelection,
+        private readonly SpeechSyncedTrack $speechTrack,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -152,14 +161,16 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         if ($refusal !== null) {
             return $this->planSkip($refusal, $realPath, LogCategory::forClass(self::CATEGORY));
         }
+        $speech = SubtitleSyncTaskOption::againstTheSpeech($this->taskOptions);
         $changeResult = SubtitleSyncTaskOption::change($this->taskOptions)->log($this->resultHandler, __METHOD__);
         if ($changeResult->isFailure()) {
             return Result::invalidArgumentFailure('The sync options are not valid', LogLevel::Error)->withCause($changeResult);
         }
         $change = $changeResult->getValue();
-        if ($change->isNoChange()) {
+        if ($change->isNoChange() && !$speech) {
             return ItemResult::skipped(TaskSkip::of(self::NO_CHANGE))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
+        $videoId = $taskRunFile->getMediaFileId();
 
         $tracksResult = $this->tracks($taskRunFile);
         $staleSkip = $this->staleMediaInfoSkip($tracksResult, $realPath, LogCategory::forClass(self::CATEGORY));
@@ -195,11 +206,21 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
 
         /** @var list<SubtitleRetiming> $retimings */
         $retimings = [];
+        /** @var list<SubtitleSyncChange> $changes */
+        $changes = [];
         $result = $this->subtitlesWorkflow->extractFixEmbed(
             $taskRunFile,
             $tracks,
             $planned,
-            function (SubtitleTrack $track, string $text) use ($change, &$retimings): Result {
+            function (SubtitleTrack $track, string $text) use ($change, $speech, $videoId, &$retimings, &$changes): Result {
+                if ($speech) {
+                    $found = $this->speechTrack->change($videoId, $track->getLanguage(), $text, SubtitleSyncTaskOption::audioStream($this->taskOptions));
+                    if (!$found instanceof SubtitleSyncChange) {
+                        return $found;
+                    }
+                    $change = $found;
+                }
+                $changes[] = $change;
                 $retimed = $this->retimer->retime($text, 'srt', $change)->log($this->resultHandler, __METHOD__);
                 $written = SubtitleRetimer::trackResult($retimed);
                 if ($written->isSuccess() && $retimed->isSuccess()) {
@@ -218,13 +239,22 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         foreach ($outcome->unchanged as $left) {
             $this->logger->verbose('Track ' . $left['track']->trackId . ' left as it is: ' . $left['reason'], LogCategory::forClass(self::CATEGORY));
         }
-        $report = $selection->report(SubtitleSyncReport::of($change, $retimings, $outcome->isDryRun(), $outcome->unchanged));
+        $report = $selection->report(SubtitleSyncReport::of(count($changes) === 1 ? $changes[0] : $change, $retimings, $outcome->isDryRun(), $outcome->unchanged, $speech));
 
         if ($outcome->fixed === [] && in_array(SubtitleRetimer::EVERY_CUE_REMOVED, array_column($outcome->unchanged, 'reason'), true)) {
             return Result::invalidArgumentFailure(SubtitleRetimer::TOO_MANY_REMOVED . "\n" . SubtitleRetiming::EMPTIED, LogLevel::Error)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         if ($outcome->fixed === []) {
-            $skip = $outcome->unchanged === [] ? TaskSkip::of(self::NO_SRT_TRACK) : TaskSkip::of(self::NO_TIMING);
+            $skip = match (true) {
+                $outcome->unchanged === [] => TaskSkip::of(self::NO_SRT_TRACK),
+                $speech => TaskSkip::of(self::NOT_SYNCED_TO_SPEECH),
+                default => TaskSkip::of(self::NO_TIMING),
+            };
+            if ($speech) {
+                foreach (SubtitleSyncReport::leftDetails($outcome->unchanged) as $detail) {
+                    $skip = $skip->withDetail($detail);
+                }
+            }
             return ItemResult::skipped($selection->skip($skip));
         }
         if ($outcome->isDryRun()) {

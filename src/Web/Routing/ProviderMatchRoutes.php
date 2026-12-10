@@ -55,6 +55,7 @@ final class ProviderMatchRoutes
         $router->get('/ui/metadata-matches/episode-orders.csv', fn(Request $request): Response => $orders->exportGroup($request));
         $router->post('/partials/set-episode-order', fn(Request $request): Response => $set->dialog($request));
         $router->get('/partials/title/{id}/set-episode-order', fn(Request $request): Response => $set->series($request));
+        $router->get('/partials/title/{id}/set-episode-order/would-show', fn(Request $request): Response => $set->wouldShow($request));
         $router->get('/partials/set-episode-order/rows', fn(Request $request): Response => $set->rows($request));
         $router->get('/partials/set-episode-order/pager', fn(Request $request): Response => $set->pager($request));
         $router->post('/ui/set-episode-order/check', fn(Request $request): Response => $set->check($request));
@@ -62,6 +63,7 @@ final class ProviderMatchRoutes
         $router->post('/ui/set-episode-order/new-orders', fn(Request $request): Response => $set->newOrders($request));
         $router->get('/ui/title/{id}/set-episode-order.csv', fn(Request $request): Response => $set->export($request));
         $router->post('/ui/title/{id}/set-episode-order/refresh', fn(Request $request): Response => $set->refresh($request));
+        $router->post('/ui/title/{id}/set-episode-order/fetch-orders', fn(Request $request): Response => $set->fetchOrders($request));
         $router->post('/ui/title/{id}/set-episode-order/direct', fn(Request $request): Response => $set->direct($request));
         $router->post('/ui/set-episode-order', fn(Request $request): Response => $set->start($request));
         $router->get('/ui/metadata-matches/wrong-episodes.csv', fn(Request $request): Response => $orders->exportWrong($request));

@@ -44,14 +44,17 @@ final class MediaRowEnrichmentRepositoryTest extends TestCase
                 format TEXT
             )',
         );
-        // The video table, because one of its columns holds a shared string id.
+        // The video table, because one of its columns holds a shared string id. Its format and its
+        // extra fields tell a cover image from the video, which a video read leaves out.
         $db->exec(
             'CREATE TABLE mediainfo_video_tracks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 media_file_id INTEGER NOT NULL,
                 stream_order INTEGER,
                 format TEXT,
-                encoded_library_settings_id INTEGER
+                encoded_library_settings_id INTEGER,
+                extra_json TEXT,
+                frame_count INTEGER
             )',
         );
         $db->exec('CREATE TABLE shared_strings (id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, hash INTEGER NOT NULL, value TEXT NOT NULL)');

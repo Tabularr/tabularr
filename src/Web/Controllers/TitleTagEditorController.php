@@ -368,8 +368,9 @@ final class TitleTagEditorController
     /**
      * POST /ui/tags/groups/delete
      *
-     * Deletes a group and leaves its tags ungrouped. The group's pane is what opened the
-     * dialog, so the page reloads on All tags rather than on a group that is gone.
+     * Deletes a group and leaves its tags ungrouped. The dialog closes and the page stays, and
+     * the refresh it triggers draws the nav and the pane again in place, where a pane that showed
+     * the group shows Ungrouped, as {@see \App\Web\Presenters\TagPaneIsland::render()} says.
      */
     public function deleteGroup(Request $request): Response
     {
@@ -379,9 +380,7 @@ final class TitleTagEditorController
             return $this->renderGroup($id, [], ReaderMessage::of($deleted));
         }
 
-        $this->publishChange();
-
-        return Response::html('')->withHeader('HX-Redirect', '/settings/tags');
+        return $this->closed();
     }
 
     /**

@@ -261,3 +261,26 @@ describe("the season table of an episode order card", () => {
         expect(weights("is-card-order").tags).toEqual(["400"]);
     });
 });
+
+/** The declarations of the stylesheet's own `.pm-details-mark` rule, by property. */
+function detailsMarkRule() {
+    const block = /(?:^|\n)\.pm-details-mark\s*\{([^}]*)\}/u.exec(CSS)?.[1] ?? "";
+    return Object.fromEntries(block.split(";").map((part) => part.split(":").map((side) => side.trim())).filter(([name, value]) => name && value).map(([name, ...rest]) => [name, rest.join(":")]));
+}
+
+describe("the provider's mark in a Details table's heading", () => {
+    /**
+     * COMPARE-EPISODES-EVERY-SERVER-AND-ROWS extra 1: the 24 pixel square stood 16 pixels tall in
+     * the line with margins of 4 pixels, which made every Title Matching Details heading 27.4
+     * pixels tall where its text gives 25.5. Margins of half what the square exceeds the font size
+     * leave it one em tall in the line, so the heading keeps its text's height and the mark stays
+     * centered in the cell.
+     */
+    it("stands one em tall in the line, so a heading with a mark is as tall as one without", () => {
+        const rule = detailsMarkRule();
+
+        expect([rule.width, rule.height]).toEqual(["24px", "24px"]);
+        expect(rule["margin-block"]).toBe("calc((1em - 24px) / 2)");
+        expect(rule["vertical-align"]).toBe("middle");
+    });
+});

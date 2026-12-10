@@ -64,7 +64,7 @@ use App\Tasks\Plans\UploadSubtitlesPlan;
     schedulable: Schedulable::NeedsAPlan,
     description: 'Received subtitle files are installed beside their matched videos.',
     changeVerb: 'uploaded',
-    icon: 'fa-upload',
+    icon: 'fa-file-arrow-up',
     category: 'subtitles',
     defaults: [
         'include_extensions' => [],

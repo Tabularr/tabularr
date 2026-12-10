@@ -5,35 +5,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {createConditionValues} from "app/condition-values";
-import {placeWithin} from "app/date-value-popover";
 import {resetMenusForTests} from "app/menu-controller";
-
-describe("placeWithin()", () => {
-    const bounds = {top: 0, bottom: 600, left: 0, right: 1000};
-    const size = {width: 300, height: 100};
-
-    it("opens under the value when there is room", () => {
-        expect(placeWithin({top: 100, bottom: 130, left: 200}, bounds, size)).toEqual({top: 134, left: 200, above: false, maxHeight: 458});
-    });
-
-    it("flips above the value when there is no room below and more above", () => {
-        const spot = placeWithin({top: 500, bottom: 530, left: 200}, bounds, size);
-        expect(spot.above).toBe(true);
-        expect(spot.top).toBe(396);
-        expect(spot.top + size.height).toBeLessThanOrEqual(500);
-    });
-
-    it("stays under a value near the top even when it has to scroll", () => {
-        const spot = placeWithin({top: 20, bottom: 50, left: 200}, {...bounds, bottom: 120}, size);
-        expect(spot.above).toBe(false);
-        expect(spot.maxHeight).toBe(58);
-    });
-
-    it("moves left only as far as keeps it inside the dialog", () => {
-        expect(placeWithin({top: 100, bottom: 130, left: 900}, bounds, size).left).toBe(692);
-        expect(placeWithin({top: 100, bottom: 130, left: -40}, bounds, size).left).toBe(8);
-    });
-});
 
 describe("a date rule's value", () => {
     /** @type {HTMLElement} */
@@ -119,13 +91,29 @@ describe("a date rule's value", () => {
     it("keeps a picked date that was not added when a click outside closes it", () => {
         text().focus();
         const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));
-        input.value = "2021-06-01T08:00:00";
+        input.value = "2021-06-01 08:00";
         document.body.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true}));
         document.body.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}));
         document.body.click();
 
         expect(popover().hidden).toBe(true);
-        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:00:00"]);
+        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:00"]);
+    });
+
+    it("takes the date in Tabularr's own field, and adds a typed date and time on Enter as its placeholder shows it", () => {
+        text().focus();
+        const input = /** @type {HTMLInputElement} */ (popover().querySelector("[data-role='datetime-input']"));
+
+        expect(input.type).toBe("text");
+        expect(/** @type {HTMLElement} */ (input.closest("[data-date-field]")).dataset.dateField).toBe("datetime");
+        expect(popover().querySelector("input[type='datetime-local']")).toBeNull();
+
+        input.focus();
+        input.value = "2021-06-01 8:05";
+        input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+
+        expect(rule.values).toEqual(["30 days ago", "2021-06-01 08:05"]);
+        expect(input.value, "The field writes what was typed with a space and no seconds.").toBe("2021-06-01 08:05");
     });
 
     it("closes on Escape without adding the picked date, and returns focus to the value", () => {
@@ -170,6 +158,75 @@ describe("a date rule's value", () => {
         const add = /** @type {HTMLElement} */ (popover().querySelector("[data-date-source='picked']"));
         add.focus();
         add.dispatchEvent(new KeyboardEvent("keydown", {key: "Tab", bubbles: true}));
+        expect(popover().hidden).toBe(true);
+    });
+
+    /**
+     * Gives an element the box a browser would lay it out in, which jsdom does not.
+     * @param {Element} el @param {{left: number, top: number, width: number, height: number}} box
+     */
+    const stubRect = (el, box) => {
+        el.getBoundingClientRect = () => /** @type {DOMRect} */ ({
+            left: box.left, top: box.top, width: box.width, height: box.height,
+            right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top, toJSON: () => ({}),
+        });
+    };
+    const cell = () => /** @type {HTMLElement} */ (container.querySelector("[data-date-rule-id='date-rule']"));
+    const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+    // The value's suggestions arrive a moment after it takes focus, and their list changes the
+    // rows, so the open popover is left to settle before anything else moves it.
+    const openAt = async (valueTop) => {
+        stubRect(dialog, {left: 0, top: 0, width: 1000, height: 700});
+        stubRect(cell(), {left: 200, top: valueTop, width: 300, height: 30});
+        text().focus();
+        await frames();
+        await frames();
+        const placed = Number.parseFloat(popover().style.top);
+        expect(placed).toBeGreaterThan(valueTop);
+        return placed;
+    };
+
+    // A row above the value can grow while the popover is open, which moves the value with no
+    // scroll and no resize, so only the value's own place says the popover must follow.
+    it("follows its value when a row above it grows while it is open", async () => {
+        const before = await openAt(100);
+
+        stubRect(cell(), {left: 200, top: 160, width: 300, height: 30});
+        await frames();
+
+        expect(popover().hidden).toBe(false);
+        expect(Number.parseFloat(popover().style.top)).toBe(before + 60);
+    });
+
+    it("follows the value its rows draw again after a value is added", async () => {
+        const before = await openAt(100);
+        /** @type {HTMLElement} */ (popover().querySelector("[data-date-source='now']")).click();
+
+        stubRect(cell(), {left: 200, top: 140, width: 300, height: 30});
+        await frames();
+
+        expect(popover().hidden).toBe(false);
+        expect(Number.parseFloat(popover().style.top)).toBe(before + 40);
+    });
+
+    it("stops following its value once it closes", async () => {
+        await openAt(100);
+        text().dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+        const closed = popover().style.top;
+
+        stubRect(cell(), {left: 200, top: 160, width: 300, height: 30});
+        await frames();
+
+        expect(popover().hidden).toBe(true);
+        expect(popover().style.top).toBe(closed);
+    });
+
+    it("closes when its value moves out of the rows, since it has nothing to stand beside", async () => {
+        await openAt(100);
+
+        stubRect(cell(), {left: 200, top: 760, width: 300, height: 30});
+        await frames();
+
         expect(popover().hidden).toBe(true);
     });
 

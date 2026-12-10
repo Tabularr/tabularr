@@ -33,7 +33,8 @@ final class FilterValueParser
                 continue;
             }
 
-            $parsed = self::parseFilterValueForFieldType($raw, Cast::toString($fieldMeta['type'] ?? ''), $strictNumeric);
+            $relativeYear = ($fieldMeta['year'] ?? false) === true ? self::relativeYear($raw) : null;
+            $parsed = $relativeYear !== null ? (string) $relativeYear : self::parseFilterValueForFieldType($raw, Cast::toString($fieldMeta['type'] ?? ''), $strictNumeric);
             if ($parsed === null) {
                 if ($strictNumeric) {
                     continue;
@@ -227,6 +228,30 @@ final class FilterValueParser
         $parts = date_parse($text);
 
         return $parts['error_count'] > 0 || $parts['is_localtime'] ? $raw : $inZone;
+    }
+
+    /**
+     * The year a value of a year field names by counting back from this one: `this year`, `last year`,
+     * or a whole number of years before this one, as `5 years ago`, in any case. This year is the year
+     * at `$now`, or the present moment, in the zone {@see dateInZone()} wrote onto the value, or else
+     * the process's own zone. Null for any other text, a year such as `2020` included.
+     */
+    public static function relativeYear(string $raw, ?int $now = null): ?int
+    {
+        [$text, $zone] = self::splitZone(trim($raw));
+        $words = strtolower((string) preg_replace('/\s+/', ' ', trim($text)));
+        $back = match (true) {
+            $words === 'this year' => 0,
+            $words === 'last year', $words === '1 year ago' => 1,
+            preg_match('/^([1-9][0-9]{0,3}) years ago$/D', $words, $found) === 1 && $found[1] !== '1' => (int) $found[1],
+            default => null,
+        };
+        if ($back === null || ($zone !== null && !self::isTimeZone($zone))) {
+            return null;
+        }
+        $at = (new \DateTimeImmutable('@' . ($now ?? time())))->setTimezone(new \DateTimeZone($zone ?? date_default_timezone_get()));
+
+        return (int) $at->format('Y') - $back;
     }
 
     /**

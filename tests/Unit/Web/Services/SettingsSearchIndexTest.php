@@ -124,7 +124,7 @@ final class SettingsSearchIndexTest extends TestCase
         $checked = 0;
         foreach (SettingsPage::cases() as $page) {
             foreach ($page->keys() as $key) {
-                if ((SettingsRegistry::SETTING_DEFAULTS[$key]['type'] ?? '') !== 'int') {
+                if ((SettingsRegistry::definitions()[$key]['type'] ?? '') !== 'int') {
                     continue;
                 }
                 $checked++;
@@ -269,7 +269,7 @@ final class SettingsSearchIndexTest extends TestCase
         );
 
         $editableKeys = array_keys(array_filter(
-            SettingsRegistry::SETTING_DEFAULTS,
+            SettingsRegistry::definitions(),
             static fn(array $definition): bool => !($definition['internal'] ?? false),
         ));
         $missing = array_values(array_diff(

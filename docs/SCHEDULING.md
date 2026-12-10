@@ -365,10 +365,12 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `FinishMediaServerReadsDuty` | Launches [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) when an owed read is due |
 | `OwedScanDuty` | Sends a media server what a stopped run of Move to Trash or Delete Title owed it, one request a pass, as [MEDIA_SERVERS.md](MEDIA_SERVERS.md) describes |
 | `ReadNewSubtitlesDuty` | Launches [Read New Subtitles](../site/content/manual/system-tasks/read-new-subtitles.md) once a row of New Subtitles has no alerts kept, never beside a run of it or a library scan, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md#reading-the-rows-in-the-background) describes |
+| `ReadSpeechProfilesDuty` | Launches [Read Speech Profiles](../site/content/manual/system-tasks/read-speech-profiles.md) once a subtitle sync asked for the speech of a video that is not kept yet, never beside a run of it or a library scan, and waits longer each time a run leaves the same videos unread |
 | `ConnectionMonitoringDuty` | Probes one connection per tick and records availability changes |
 | `PlexProviderHostLookupDuty` | Looks up the host names of the Plex connections while the Tabularr Metadata Provider is on, so a request to the provider reads their addresses and never waits for the resolver, as [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#callers) describes |
 | `ThisMachineNamesDuty` | Asks the system's resolver for this computer's fully qualified name every five minutes and writes it to `runtime/this-machine-names.json`, so a request reads it there and never waits for the resolver, as [SECURITY.md](SECURITY.md#host-names) describes |
 | `RefusedLibraryRecheckDuty` | Probes again each library root the app could not write |
+| `RefusedShareScanDuty` | Launches a library scan of each folder a scan passed over while its share was marked as not answering, once the share answers again, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-root-on-a-share-already-marked-as-not-answering) describes |
 | `LibraryRootPresenceDuty` | Asks whether each configured library root exists |
 | `HlsOutputDuty` | Stops a video preview that wrote more than it may, as [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#how-much-a-preview-may-write) describes |
 | `HealthNotificationDuty` | Raises a `health.alert` notification for each health issue it has not announced, once a minute |

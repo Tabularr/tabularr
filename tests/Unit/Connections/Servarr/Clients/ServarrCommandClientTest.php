@@ -129,7 +129,7 @@ final class ServarrCommandClientTest extends TestCase
 
         self::assertTrue($result->isCommandFailure());
         self::assertSame(
-            [[], [], ['Could not read command 561: Operation timed out after 120002 milliseconds with 0 bytes received']],
+            [[], [], ['Sonarr did not answer at host. GET http://host/api/v3/command/561: Operation timed out after 120002 milliseconds with 0 bytes received']],
             [$this->logger->messagesAt(LogLevel::Error), $this->logger->messagesAt(LogLevel::Warning), $this->logger->messagesAt(LogLevel::Notice)],
         );
     }

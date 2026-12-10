@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\EpisodeGuard;
 
+use App\Config\Config;
 use App\Core\Database\TitleSearch;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\EpisodeGuard;
@@ -55,6 +56,41 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(['Some Show', 'S01E02', 'Salt and Copper', 'Landfall', 'Plex'], [$row->title, $row->numberLabel(), $row->holds, $row->shows, $row->connectionName]);
     }
 
+    /**
+     * A file Sonarr numbers as S01E01 whose own name names "Landfall" holds Landfall, so Plex,
+     * which shows it as Sonarr's "The Amber Gate", shows it wrong once the match says Sonarr
+     * differs, and Sonarr's name and date no longer count as the file's.
+     */
+    public function testAServerThatShowsSonarrsEpisodeShowsItWrongWhereTheFilesNameNamesAnother(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4' WHERE media_entry_id = 101");
+        self::assertSame(2, $this->check());
+        self::assertNull($this->marks()[101], 'Sonarr\'s name is the one Plex shows.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Sonarr Differs\"]' WHERE media_entry_id = 101");
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => 'another', 102 => 'another', 103 => 'unmatched'], $this->marks());
+    }
+
+    /**
+     * On Disk names the episode Tabularr matched the file to, which for a special, or a file whose
+     * own name names another episode than Sonarr's at its number, is not the episode at its number:
+     * a row that named Sonarr's episode there would say the file holds what the server shows.
+     */
+    public function testOnDiskNamesTheMatchedEpisodeAndNotTheOneAtTheFilesNumber(): void
+    {
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 102');
+        $this->exec("UPDATE mediamanager_entries SET title = 'Harbor Lights' WHERE media_entry_id = 102");
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4', proofs_json = '[\"Sonarr Differs\"]' WHERE media_entry_id = 101");
+        $this->exec("UPDATE mediaserver_entries SET title = 'The Amber Gate', originally_available_at = '2024-01-01', tmdb_id = 1 WHERE media_entry_id = 101");
+
+        $this->check(specials: true);
+
+        $holds = array_column(array_map(static fn($row): array => [$row->numberLabel(), $row->holds], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue()), 1, 0);
+        self::assertSame(['S00E02' => 'Salt and Copper', 'S01E01' => 'Landfall'], $holds);
+    }
+
     public function testAMarkGoesWhenTheServerAgrees(): void
     {
         $this->check();
@@ -75,6 +111,59 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');
         self::assertSame(1, $this->check());
         self::assertNull($this->marks()[103]);
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 1: while Mark Specials Shown Wrong is on, a special whose match is
+     * sure is judged as a regular episode is, so Plex, which shows the special "Salt and Copper" as
+     * "Landfall", shows it wrong, lists it, and counts it apart on the card. While it is off a special
+     * is never marked, and a mark set while it was on goes.
+     */
+    public function testASureSpecialAServerShowsAsAnotherIsMarkedOnlyWhileSpecialsAreJudged(): void
+    {
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 102');
+
+        $this->check();
+        self::assertNull($this->marks()[102], 'Off judges no special.');
+
+        self::assertSame(1, $this->check(specials: true));
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+        self::assertSame(['Salt and Copper', 'Landfall'], array_map(static fn($row): array => [$row->holds, $row->shows], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue())[0]);
+        self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['specials']);
+        self::assertSame(2, $this->repository()->assignEvents(ShownEpisodeKind::cases(), '9999-12-31 00:00:00', static fn(): string => 'event-1')->getValue(), 'The special and the regular episode get an event.');
+        self::assertSame([['eventId' => 'event-1', 'another' => 1, 'unmatched' => 1]], array_map(static fn(array $one): array => array_intersect_key($one, array_flip(['eventId', 'another', 'unmatched'])), $this->repository()->unannounced(ShownEpisodeKind::cases())->getValue()), 'The event counts the special among the files shown as another episode.');
+
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[102], 'Turning it off takes the mark off at the next check.');
+    }
+
+    /**
+     * A special is judged only on a match Tabularr is sure of, so a special that waits for review
+     * while its own name names an episode is not, and a special a server matched to nothing is never
+     * unmatched, because which special the server shows is not known.
+     */
+    public function testASpecialIsJudgedOnlyOnASureMatchAndIsNeverUnmatched(): void
+    {
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id IN (102, 103)');
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', joined = 0, proofs_json = '[\"Name\"]' WHERE media_entry_id = 102");
+
+        self::assertSame(0, $this->check(specials: true));
+        self::assertSame([101 => null, 102 => null, 103 => null], $this->marks());
+    }
+
+    /** The series a change of the setting judges again are those that hold a special a media server shows. */
+    public function testTheSeriesJudgedAgainAreThoseWithASpecialOnAServer(): void
+    {
+        self::assertSame([], $this->repository()->seriesWithSpecialsShown()->getValue());
+
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 104');
+        self::assertSame([], $this->repository()->seriesWithSpecialsShown()->getValue(), 'No server shows S00E04.');
+
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 102');
+        self::assertSame([1], $this->repository()->seriesWithSpecialsShown()->getValue());
     }
 
     public function testAShowHeldTwiceInOneLibraryIsJudgedByBothItems(): void
@@ -98,6 +187,25 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
 
         self::assertSame(0, $this->check());
+    }
+
+    /**
+     * Two copies of "Salt and Copper" both name that episode, so neither match is sure and neither
+     * joins the merge. Plex, which shows the copy as "Landfall", still shows it wrong, because the
+     * file's own name names the episode it holds. A name that something refutes judges nothing.
+     */
+    public function testAFileWhoseNameNamesAnEpisodeAnotherFileHoldsIsJudgedByThatEpisode(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', joined = 0, proofs_json = '[\"Name\"]'");
+        self::assertSame(2, $this->check());
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Conflict\"]' WHERE media_entry_id = 102");
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[102]);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Similar Name\"]' WHERE media_entry_id = 102");
+        self::assertSame(0, $this->check(), 'A name that is only alike does not say which episode a file waiting for review holds.');
     }
 
     public function testAnItemThatMatchedAnotherWorkOrAnUnmatchedShowIsNotMarked(): void
@@ -260,8 +368,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1],
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0],
         ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, and series 2 no server holds.');
         self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
 
@@ -287,6 +395,48 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 2, 'plex', '8', 'p105', '{$now}', '{$now}')");
 
         self::assertSame(3, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][0]['files']);
+    }
+
+    /**
+     * EPISODE-MATCHING-DIALOG-ROWS 6: the specials a server shows as the wrong episode are counted
+     * apart from its files, so a card can say that no order fixes them, and a server whose only wrong
+     * files are specials still names the series. A hidden one is left out.
+     */
+    public function testAServerCountsTheSpecialsItShowsWrongApart(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}'), (106, 10, 1, 2, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
+            (105, 2, 'plex', '8', 'p105', 'another', '{$now}', '{$now}'),
+            (106, 2, 'plex', '8', 'p106', 'another', '{$now}', '{$now}'),
+            (105, 5, 'jellyfin', 'tv', 'j105', 'another', '{$now}', '{$now}')");
+        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+
+        self::assertSame(['Jellyfin' => [0, 0, 1], 'Plex' => [3, 1, 2]], array_column(array_map(static fn(array $one): array => [$one['name'], [$one['files'], $one['another'], $one['specials']]], $servers), 1, 0));
+        $this->exec("UPDATE mediaserver_entries SET shown_episode_hidden_at = '{$now}' WHERE remote_id = 'p106'");
+        self::assertSame(1, $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1]['specials']);
+    }
+
+    /**
+     * A server that holds only the specials of a series, and shows none of them wrong, still names
+     * the series with no file counted, because Tabularr read it, so the card says what it shows
+     * rather than Not read yet.
+     */
+    public function testAServerThatHoldsOnlySpecialsShownRightNamesTheSeries(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 5, 'jellyfin', 'tv', 'j105', '{$now}', '{$now}')");
+        $servers = $this->repository()->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1];
+
+        self::assertSame([0, 0, 0, 0], array_values(array_intersect_key($servers[0], array_flip(['files', 'another', 'unmatched', 'specials']))));
+        self::assertSame('Jellyfin', $servers[0]['name']);
     }
 
     /** A search keeps and counts the files of the series whose name, year, or folder name holds its text. */
@@ -323,9 +473,11 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             VALUES ({$entryId}, 2, 'plex', '7', '{$entryId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
-    private function check(): int
+    private function check(bool $specials = false): int
     {
-        $checked = (new EpisodeGuard($this->repository()))->check([1]);
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === EpisodeGuard::SPECIALS_SETTING && $specials);
+        $checked = (new EpisodeGuard($this->repository(), $config))->check([1]);
         self::assertTrue($checked->isSuccess(), $checked->getMessage());
 
         return $checked->getValue();

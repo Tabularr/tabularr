@@ -3,13 +3,15 @@
   "preset_type": "column",
   "name": "Metadata Compare",
   "category": "Metadata",
-  "description": "Shows the title, year, and original language that the media manager, TMDB, TheTVDB, and Plex each hold, side by side.",
+  "description": "Shows the title, year, and original language that the media manager, TMDB, and TVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.",
   "keywords": [
     "Sonarr",
     "Radarr",
     "TMDB",
     "TheTVDB",
     "Plex",
+    "Jellyfin",
+    "Emby",
     "mismatch",
     "compare"
   ],
@@ -53,7 +55,7 @@
     {
       "key": "mediamanager_title.year",
       "label": "Media Manager Year",
-      "width": "100px",
+      "width": "160px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -79,7 +81,7 @@
     },
     {
       "key": "thetvdb_title.title",
-      "label": "TheTVDB Title",
+      "label": "TVDB Title",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -88,7 +90,7 @@
     },
     {
       "key": "thetvdb_title.year",
-      "label": "TheTVDB Year",
+      "label": "TVDB Year",
       "width": "100px",
       "format": "raw",
       "pinned": false,
@@ -114,9 +116,45 @@
       "enabled": true
     },
     {
+      "key": "jellyfin_title.title",
+      "label": "Jellyfin Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.year",
+      "label": "Jellyfin Year",
+      "width": "110px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.title",
+      "label": "Emby Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.year",
+      "label": "Emby Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
       "key": "mediamanager_title.original_language",
       "label": "Media Manager Language",
-      "width": "140px",
+      "width": "190px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -133,7 +171,7 @@
     },
     {
       "key": "thetvdb_title.original_language",
-      "label": "TheTVDB Language",
+      "label": "TVDB Language",
       "width": "140px",
       "format": "auto",
       "pinned": false,

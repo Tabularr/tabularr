@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Auth\LoginAttemptPruner;
+use App\Config\Config;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Servarr\Services\FilenameLayoutPuller;
 use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Logging\LoggerInterface;
@@ -22,6 +28,7 @@ use App\Tasks\Housekeeping\TaskHistoryPruner;
 use App\Tasks\System\PruneHistoryAndLogsSystemTask;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
@@ -42,6 +49,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         $puller = $this->createMock(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
         $types = [];
         $puller->expects(self::exactly(2))->method('pullIfAutomatic')->willReturnCallback(static function (string $type) use (&$types): Result {
             $types[] = $type;
@@ -55,19 +63,21 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame([
             ['running', 5, 'Starting Prune History and Logs.'],
             ['running', 5, 'Task history (runtime database): history done'],
-            ['running', 11, 'Event history (runtime database): ok.'],
-            ['running', 17, 'Requests Plex made of the metadata provider (runtime database): ok.'],
-            ['running', 23, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 29, 'Stored counts nothing counted again (runtime database): ok.'],
-            ['running', 35, 'Task metadata (main database): jobs done'],
-            ['running', 41, 'Log files: logs done'],
-            ['running', 47, 'Login attempts: Pruned 0 login attempt(s).'],
-            ['running', 53, 'MediaInfo History (main database): ok.'],
-            ['running', 59, 'Metadata provider data (main database): ok.'],
-            ['running', 65, 'Metadata provider images and credits: ok.'],
-            ['running', 71, 'People with no credit (main database): ok.'],
-            ['running', 77, 'NFO files not read any more (main database): ok.'],
-            ['running', 83, 'Unused shared strings (main database): ok.'],
+            ['running', 10, 'Event history (runtime database): ok.'],
+            ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
+            ['running', 21, 'Subtitle timing comparisons (runtime database): ok.'],
+            ['running', 26, 'Speech profiles no longer kept (runtime database): ok.'],
+            ['running', 31, 'Checks against the speech no longer kept (runtime database): ok.'],
+            ['running', 36, 'Stored counts nothing counted again (runtime database): ok.'],
+            ['running', 42, 'Task metadata (main database): jobs done'],
+            ['running', 47, 'Log files: logs done'],
+            ['running', 52, 'Login attempts: Pruned 0 login attempt(s).'],
+            ['running', 58, 'MediaInfo History (main database): ok.'],
+            ['running', 63, 'Metadata provider data (main database): ok.'],
+            ['running', 68, 'Metadata provider images and credits: ok.'],
+            ['running', 73, 'People with no credit (main database): ok.'],
+            ['running', 79, 'NFO files not read any more (main database): ok.'],
+            ['running', 84, 'Unused shared strings (main database): ok.'],
             ['running', 89, 'Filename layouts: Refreshed 2 Automatic layouts.'],
             ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
         ], $events);
@@ -83,14 +93,16 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $rows->reporter());
         self::assertTrue($result->isFailure());
 
-        self::assertCount(16, $rows->rows());
+        self::assertCount(18, $rows->rows());
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
-        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[4]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[5], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[5][2]);
-        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[6], 'A step with nothing to clean up says so.');
-        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[15]);
+        self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
+        self::assertSame(['Checks against the speech no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
+        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
+        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[7], 0, 2));
+        self::assertStringStartsWith('Failed: ', $rows->rows()[7][2]);
+        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[8], 'A step with nothing to clean up says so.');
+        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[17]);
     }
 
     public function testFailureProgressNamesTheStepAndAReasonForTheReader(): void
@@ -105,7 +117,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame(['running', 5, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
-        self::assertSame('Prune History and Logs completed with failures: Task history (runtime database).', $result->getMessage());
+        self::assertSame('Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, $result->getMessage());
         self::assertSame(['failed', 100, $result->getMessage(), null, 'error'], end($events));
     }
 
@@ -179,9 +191,12 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
         $captured = [];
@@ -239,6 +254,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     public function testRefreshingTheFilenameLayoutsAloneIsNotNotable(): void
     {
         $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
         $puller->method('pullIfAutomatic')->willReturn(
             Result::successWithArray(['layout' => '{Series Title}', 'connectionName' => 'sonarr', 'warning' => ''])
                 ->withCategory('FilenameLayoutPuller'),
@@ -261,9 +277,12 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
 
         $captured = [];
@@ -341,6 +360,57 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         return $counts;
     }
 
+    /** Speech profiles Keep Speech Profiles no longer keeps are dropped, which the closing sentence names. */
+    public function testOldSpeechProfilesReachTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            speechProfiles: Result::successWithInt(2, 'Dropped 2 old speech profile(s) and ask(s).'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs cleaned up old speech profiles.', $outcome->terminalMessage());
+    }
+
+    public function testOldChecksAgainstTheSpeechReachTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            speechChecks: Result::successWithInt(3, 'ok.'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs cleaned up old checks against the speech.', $outcome->terminalMessage());
+    }
+
+    /** @param Result<int>|null $pruned */
+    private function speechChecks(?Result $pruned): \App\MediaProcessing\Subtitles\Speech\SpeechChecks
+    {
+        $checks = self::createStub(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class);
+        $checks->method('prune')->willReturn($pruned ?? Result::successWithInt(0, 'ok.'));
+
+        return $checks;
+    }
+
+    /** @param Result<int>|null $pruned */
+    private function speechProfiles(?Result $pruned): \App\MediaProcessing\Subtitles\Speech\SpeechProfiles
+    {
+        $profiles = self::createStub(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class);
+        $profiles->method('prune')->willReturn($pruned ?? Result::successWithInt(0, 'ok.'));
+
+        return $profiles;
+    }
+
     public function testOldSubtitleTimingComparisonsReachTheClosingSentence(): void
     {
         $captured = [];
@@ -381,8 +451,10 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
  * @param Result<int>|null $expired The metadata provider sweep, a no-op by default.
  * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
  * @param Result<int>|null $sharedCounts The prune of the stored counts, a no-op by default.
+ * @param Result<int>|null $speechProfiles The prune of the kept speech profiles, a no-op by default.
+ * @param Result<int>|null $speechChecks The prune of the kept checks against the speech, a no-op by default.
  */
-    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null): PruneHistoryAndLogsSystemTask
+    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null, ?Result $speechProfiles = null, ?ConnectionReach $reach = null, ?Result $speechChecks = null): PruneHistoryAndLogsSystemTask
     {
         $historyPruner = self::createStub(TaskHistoryPruner::class);
         $historyPruner->method('run')->willReturn($history);
@@ -413,10 +485,87 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->comparisons($comparisons),
             $this->sharedCounts($sharedCounts),
+            $this->speechProfiles($speechProfiles),
+            $this->speechChecks($speechChecks),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            reach: $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
         );
+    }
+
+    /**
+     * Two media managers that do not answer leave the run Completed with errors, because its own
+     * work was done, and its message leads with which connections did not answer and why, then
+     * says what the run did. A step's label alone is never the message.
+     */
+    public function testMediaManagersThatDoNotAnswerLeaveTheRunCompletedWithErrors(): void
+    {
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
+        $puller->method('pullIfAutomatic')->willReturnCallback(static fn(string $type): Result => Result::commandFailure(
+            'Could not read naming config from ' . $type . ' (http://127.0.0.1/api/v3/config/naming).',
+        )->withFailureReason(ConnectionFailure::Refused));
+
+        $captured = [];
+        $result = $this->task(Result::successWithInt(3, 'history done'), Result::successWithInt(2, 'jobs done'), Result::successWithInt(0), puller: $puller)
+            ->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Sonarr and Radarr did not answer, so their filename layouts were not refreshed. '
+                . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:7878. '
+                . 'Prune History and Logs cleaned up old task history and old task records.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+        self::assertTrue($outcome->notable());
+    }
+
+    /** A media manager the connection monitor holds unavailable is not asked, and the message says since when and why. */
+    public function testAMediaManagerTheMonitorHoldsUnavailableIsLeftOut(): void
+    {
+        $asked = [];
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('automaticConnection')->willReturnCallback(self::managerOf(...));
+        $puller->method('pullIfAutomatic')->willReturnCallback(static function (string $type) use (&$asked): Result {
+            $asked[] = $type;
+
+            return Result::successWithArray(['layout' => '{Movie Title}', 'connectionName' => 'Radarr', 'warning' => '']);
+        });
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'sonarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.'),
+        ]);
+
+        $captured = [];
+        $result = $this->task(Result::successWithInt(0), Result::successWithInt(0), Result::successWithInt(0), puller: $puller, reach: $reach)
+            ->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(['radarr'], $asked);
+        self::assertSame(
+            [
+                'completed_with_errors',
+                'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its filename layout was not refreshed. '
+                . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
+                . 'Prune History and Logs found nothing to clean up.',
+            ],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+    }
+
+    /** The first usable connection of a media manager type, as the layout source names it. */
+    private static function managerOf(string $type): Connection
+    {
+        return $type === 'radarr'
+            ? new Connection('radarr', 'Radarr', 'radarr', true, '127.0.0.1', 7878, false, '', 'key', '')
+            : new Connection('sonarr', 'Sonarr', 'sonarr', true, '127.0.0.1', 8989, false, '', 'key', '');
     }
 
     private function idleLayoutPuller(): FilenameLayoutPuller

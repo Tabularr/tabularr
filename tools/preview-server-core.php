@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Config\AppDataRoot;
 use App\Config\Writing\ConfigJsonStore;
+use App\Core\Database\MainDatabase;
 use App\Core\Http\StandInServices;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessSwitch;
+use App\Core\Utils\Json;
 
 /**
  * The rules behind `tools/preview-server.php`, kept free of side effects so that
@@ -202,12 +204,62 @@ final class PreviewServer
         if (trim($env) !== '') {
             return false;
         }
+
+        return !self::samePath($appRoot, $mainCheckout, $caseInsensitive);
+    }
+
+    /**
+     * The checkout whose code the command serves: the main checkout when an argument names
+     * {@see MAIN_PLACEHOLDER}, as `tabularr-master` does, and this checkout otherwise.
+     *
+     * @param list<string> $command
+     */
+    public static function codeRoot(array $command, string $appRoot, string $mainCheckout): string
+    {
+        foreach ($command as $argument) {
+            if (str_contains($argument, self::MAIN_PLACEHOLDER)) {
+                return $mainCheckout;
+            }
+        }
+
+        return $appRoot;
+    }
+
+    /**
+     * Whether the data root is the main checkout's own, the one whose database copy every
+     * checkout on the machine shares, which then carries the marker that names the main checkout.
+     */
+    public static function isMainRoot(string $dataRoot, string $mainCheckout, HostPlatform $platform, string $home, bool $caseInsensitive): bool
+    {
+        return self::samePath($dataRoot, AppDataRoot::defaultRootFor($platform, $mainCheckout, $home), $caseInsensitive);
+    }
+
+    /**
+     * The main database file a data root opens: `TABULARR_DB_PATH` when set, else `tabularr.db` in
+     * the `db_dir` its config.json names, else in `<data root>/databases`, as `Config::getDbDir()`
+     * resolves it once the app runs.
+     */
+    public static function databasePath(string $dataRoot, string $configJson, string $envPath): string
+    {
+        if (trim($envPath) !== '') {
+            return trim($envPath);
+        }
+        $document = Json::decodeValue(Json::withoutBom($configJson), $jsonError);
+        $global = is_array($document) && is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
+        $directory = is_string($global['db_dir'] ?? null) ? trim($global['db_dir']) : '';
+
+        return rtrim($directory !== '' ? $directory : rtrim($dataRoot, '/\\') . '/databases', '/\\') . '/' . MainDatabase::DEFAULT_FILE_NAME;
+    }
+
+    /** Whether two paths name one folder or file, ignoring the separators and, where asked, the case. */
+    public static function samePath(string $first, string $second, bool $caseInsensitive): bool
+    {
         $normalize = static function (string $path) use ($caseInsensitive): string {
-            $path = rtrim(str_replace('\\', '/', $path), '/');
+            $path = rtrim(str_replace('\\', '/', trim($path)), '/');
             return $caseInsensitive ? strtolower($path) : $path;
         };
 
-        return $normalize($appRoot) !== $normalize($mainCheckout);
+        return $normalize($first) === $normalize($second);
     }
 
     /**

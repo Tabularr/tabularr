@@ -88,6 +88,13 @@ final readonly class TagPaneIsland
     {
         $query = self::query($request);
         $view = $query['view'];
+        // A group deleted since the pane was drawn, by Delete Group in this tab or in another,
+        // gave its tags to Ungrouped, so the pane shows Ungrouped from its first page rather than
+        // an empty view of a group that is gone, and the page address follows.
+        if (str_starts_with($view, 'group:') && !$this->groupExists((int) substr($view, 6))) {
+            $view = 'ungrouped';
+            $query = ['view' => $view] + array_diff_key($query, ['view' => true, 'page' => true]);
+        }
         $sort = $query['sort'] ?? '';
         $dir = $query['dir'] ?? '';
         $q = $query['q'] ?? '';
@@ -174,6 +181,22 @@ final readonly class TagPaneIsland
             'rows' => $rows->getValue(),
             'summary' => $summary->getValue(),
         ]), $data['query']];
+    }
+
+    /** Whether the group exists, which a summary that cannot be read answers yes to, so the pane stays on its view. */
+    private function groupExists(int $id): bool
+    {
+        $summary = $this->summaryQuery->summary(countReview: false)->log($this->resultHandler, __METHOD__);
+        if ($summary->isFailure()) {
+            return true;
+        }
+        foreach ($summary->getValue()->groups as $group) {
+            if ($group->id === $id) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

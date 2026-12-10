@@ -218,12 +218,13 @@ only the Security page's Reachable From changes it.
 | `security_network_access` | `local_only`, `anywhere` | `local_only` | config.json |
 | `security_allowed_networks` | comma-separated CIDRs | empty | config.json |
 | `security_api_allowed_origins` | comma-separated web origins | empty | config.json |
+| `security_allowed_host_names` | comma-separated host names | empty | config.json |
 | `security_certificate_validation` | `enabled`, `disabled_for_local_addresses`, `disabled` | `enabled` | config.json |
 | `security.session_idle_minutes` | `0` to `43200`, 0 for no timeout | `0` | app_settings |
 | `security.session_max_age_days` | `0` to `3650`, 0 for no limit | `0` | app_settings |
 | `security.remember_me_days` | `1` to `365` | `30` | app_settings |
 
-The policy lives in config.json and the credential does not. The seven policy keys are
+The policy lives in config.json and the credential does not. The eight policy keys are
 file-backed because config.json is the lockout escape hatch, so an owner who has locked
 themselves out edits one value and is back in without opening SQLite. `Config` reads each
 through a getter of its own, such as `getSecurityAuthenticationMethod()`. The username and
@@ -1483,6 +1484,13 @@ moved since the picker listed it, lists the nearest folder above it that is stil
 climb stops at the first parent spelled outside the roots, so it never asks the disk about a
 path the roots do not hold.
 
+A folder spelled inside a configured library path whose share `UnreachableRootGuard` holds as
+silent answers `FolderPickerController::STORAGE_SILENT`, which says the drive or share did not
+answer, in place of the refusal for a path outside the roots. The guard drops a silent root
+from the roots before the picker reads them, so without this check such a folder read as
+outside them. The check reads only the configured paths and the guard's mark, asks the disk
+nothing, and applies to every scope but `outside-libraries`, which holds no library path.
+
 `library-path` is the one scope that holds the whole disk, and it serves the *Path* field of
 Add Library Path alone. A new library is new media, which lies outside every directory the
 install names, so a bounded set cannot reach the folder that field asks for. The field sits
@@ -1965,9 +1973,9 @@ namespaced name belongs to the registry and a bare name to the module that wrote
 ## CSRF is deny-by-default in the same place
 
 `CsrfGuard` runs in `WebKernel::dispatchRequest()`, immediately after `AuthGuard` and before
-the router, so a state-changing route is checked the moment it is registered. With more than
-200 route registrations across 30 controllers, an opt-in check produces a miss and the miss
-is invisible. A new route that nobody classified is protected.
+the router, so a state-changing route is checked the moment it is registered. With hundreds of
+route registrations across more than a hundred controllers, an opt-in check produces a miss and
+the miss is invisible. A new route that nobody classified is protected.
 
 The guard decides four things, in this order:
 
@@ -2879,7 +2887,7 @@ Three things make the redaction hold:
   reason, in the test's `NOT_SECRETS`. A sanitizer is only ever wrong by omission, and the
   omission arrives later in someone else's migration. `process_leases.instance_token`, a
   per-process leader-election nonce, is one such allowlisted column. A companion test walks
-  `SettingsRegistry::SETTING_DEFAULTS` with the same pattern, because a secret-shaped setting
+  `SettingsRegistry::definitions()` with the same pattern, because a secret-shaped setting
   would ship inside `app_settings` where a column-name walk cannot see it.
 
 ## Settings files and backups from somewhere else
@@ -3543,10 +3551,11 @@ known-vulnerable PHP dependency, and it says nothing about the front-end tree.
   Under the Desktop shape that is the signed-in user's account. A library path, a Copy, Move,
   or extraction destination, and a work folder can each name one, and each shows a warning
   that names the computer. Naming a share is the decision to trust the computer that holds it.
-- FFmpeg and MediaInfo open a library file with their own defaults, which refuse a playlist,
-  concat list, or reference movie that points at a file outside it. The app passes no option
-  that loosens them, and `MediaToolSafeDefaultsTest` keeps it so. A flaw in a tool itself is
-  fixed by updating the tool from Media Tools.
+- FFmpeg and ffprobe open a library file with their own defaults, which refuse a playlist,
+  concat list, or reference movie that points at a file outside it, and read it only as one of
+  the formats `ToolInputFormats` lists. The app passes no option that loosens them, and
+  `MediaToolSafeDefaultsTest` keeps it so. MediaInfo follows what a file names, which the first
+  gap above covers. A flaw in a tool itself is fixed by updating the tool from Media Tools.
 - Loopback and the LAN stay reachable from a notification target and a connection, because
   Servarr, Plex, Apprise, and ntfy on the same host or the LAN are the ordinary setup. A
   signed-in user therefore reaches any service on this computer or the LAN on a port other than

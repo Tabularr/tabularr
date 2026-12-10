@@ -79,7 +79,8 @@ the rule that no session outlives the dialog.
   read their files over NFS the first time. A batch of 50 episodes that Plex did not answer
   within the limit is therefore asked again once in the same run in batches of 10,
   `SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE`, and `PlexApiClient` marks such a failure
-  with `PlexRequestFailure::TimedOut`. A batch that failed in another way waits for the next run.
+  with `ConnectionFailure::TimedOut` or `ConnectionFailure::Silent`. A batch that failed in
+  another way waits for the next run.
   The first batch of 10 that times out as well ends the smaller batches of that run, because a
   Plex that answers ten episodes no sooner than fifty has stopped answering, and every later
   batch would otherwise wait six time limits in place of one.
@@ -192,14 +193,14 @@ the rule that no session outlives the dialog.
   names "Deprecated - TheTVDB (Aired)", and in one set to The Movie Database, `tmdbAiring`, it follows
   TMDB's aired order. Plex does not choose an order by the files: files numbered by the other order
   stayed unmatched. The Episode Matching area of Metadata Matches names it as the Set
-  Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
+  Episode Order in Media Servers dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
   and the card then says only that the show follows its library's default.
 - `mediaserver_titles.remote_episode_orders_json` holds every order the server offers for the show,
   each with its ID, its name, and the TMDB order it stands for, in the shape `ShowOrder::listJson()`
   writes. It is NULL where the server offers none, as Jellyfin and Emby do. A scan writes it when it
   fills a show, and `EpisodeOrderPlanner::shows()` writes it again whenever the Set Episode Order in
-  Plex dialog or its task reads the show, because Plex adds TMDB's episode groups of a show only when
+  Media Servers dialog or its task reads the Plex show, because Plex adds TMDB's episode groups of a show only when
   it refreshes the show, and a plain scan writes the list again only for a show it found new or
   changed, or one in a folder the scan was asked to scan, as `MediaServerUpdateScope` says. Scan &
   Update writes it for every show. An answer with no order keeps the list.
@@ -441,8 +442,12 @@ request and no walk.
   guest 616 on 2026-11-29 it was given one of two copies of a movie saved again, and a read with
   no user was given both. Only series, seasons, and albums name the administrator for their
   `ChildCount` and `RecursiveItemCount`, which a movie, an episode, or a track does not carry.
-  Jellyfin 10.11.11 listed and counted the same items with or without a user, so its requests
-  name the user. A deletion still shows, because when Emby deleted the one episode of the eight it
+  Jellyfin 10.11.11 listed and counted the same movies and episodes with or without a user, so its
+  requests name the user, but it folds series the same way. On lab guest 1095 on 2026-12-08 it had
+  matched three series folders to one show, so they shared a key, and it listed and fetched only one
+  of the three to the administrator while each folder's episodes named their own series. So the walk
+  of a TV library, on both servers, reads by ID with no user each series its episodes name that the
+  listing left out, and that series' title row lacks only the season and episode counts. A deletion still shows, because when Emby deleted the one episode of the eight it
   showed the user, the count with no user fell by one while the user's count did not move.
 - A TV library whose count check fails is checked show by show in place of a full walk, through
   `JellyfinFamilySyncService::checkEachShow()`. One listing names every show with its
@@ -795,9 +800,12 @@ libraries costs two fetches.
   at the descriptor's cost, and a walk asks it between libraries. A pass told to stop fetches or
   walks nothing more, marks its stats as stopped early, and leaves the caller to read those
   titles again, as Get Recent Changes from Managers and Servers does with the part it stopped in.
-- A pass notes the folders on this machine of each library it walked to its last page with no
-  failed page, through `MediaServerSyncStats::noteWalkedFolders()`, and a narrowed walk, a fenced
-  pass, and a walk that failed a page note none. Get Recent Changes from Managers and Servers keeps
+- A pass notes the folders on this machine of each library whose walk answered every change of
+  the library up to its start with no failed page, through
+  `MediaServerSyncStats::noteWalkedFolders()`. That is a walk to its last page, and a Jellyfin or
+  Emby filtered walk that read its whole listing, whether it proved itself, waits for items the
+  server has not saved yet, or was followed by the check of each show. A read of the albums of some
+  artists, a fenced pass, and a walk that failed a page note none. Get Recent Changes from Managers and Servers keeps
   them for the rest of its run, so a later part of the same changes reads again only the titles
   it names in other libraries and walks no library twice. LIBRARY_SCAN_CONTRACT.md
   [A run walks a library at most once](LIBRARY_SCAN_CONTRACT.md#a-run-walks-a-library-at-most-once)
@@ -1200,12 +1208,14 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 
 | Class | Does |
 |---|---|
-| `OrderTargetRepository` | Names the server's items of the app's series, and the order the dialog's best fit sets on each, which is the stored TMDB order with the most files at their own episode numbers, or TMDB's Aired order where its episodes fit and no other is stored, because Plex lists only TMDB's orders. |
+| `OrderTargetRepository` | Names the server's items of the app's series, the provider the server reads each from (`providerOf()`, by the TMDB or TVDB IDs on the episodes it shows), and the order the dialog's best fit sets on each, which is that provider's stored order with the most files at their own episode numbers, or its Aired order where its episodes fit and no other is stored. A series whose episodes hold neither ID is counted by TMDB's orders, because every server offers TMDB's Aired order. `EpisodeOrderPlanner::bestOf()` turns the order into the server's ID for it, and a refusal names the provider and the server. |
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
-| `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
-| `OrderSettler` | Waits until a series shows the new order. It asks the port's `updating()` every half second, which Plex answers from the `library.update.item.metadata` activities under `/activities`, each marked by whether its subtitle names the series by its title alone, with its year, or with a season, such as "7th Heaven S02", so the update of a series whose title only starts with this one's, or of one with the same title from another year, is another series'. Only an update of the series holds the wait, which logs each one once and reads the episodes only once it is done, and two equal reads half a second apart in which every episode that was to change did end it. While Plex lists only updates of other items, the series' update may wait behind them, so two equal reads three seconds apart end the wait, as on a server that cannot say. |
+| `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
+| `OrderShown` | Says what one read of the server right after the change shows: the files the server's own list of the order puts at another episode or leaves out, which the dialog named before the change and the run names in its result, and the files the server did not show as that list gives them yet. Nothing waits for the server, because what it will show is known from its own list before the change. |
+| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged. Each read also has the app read the series' titles again, so the card follows. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
+| `OrderOutcome` | Says what a Set did of one series: the watch marks, then what `OrderShown` found. Its `kind` is a warning only for a fault of the run, while its `rowKind()`, the tone Set in Media Servers draws the row in, is a warning also when the server's list puts files at another episode, because a person has to look at those files. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
 | `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. |
@@ -1278,7 +1288,7 @@ while another step shows, so Back keeps its scroll and every check and choice.
   right before it asks the server to change its order, because the dialog sends the order a kept summary
   names for a series on a page it does not show.
 - A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
-  series from a page it does not show. A summary of Closest Order of Each Series is kept under the order
+  series from a page it does not show. A summary of Closest Order of Each Series is kept under the provider and the order
   Tabularr counted as the closest when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn
   before a provider fetch changed the closest order is never used: the dialog counts the series as not
   read yet and sends Closest Order of Each Series for it, which the run works out from what Tabularr
@@ -1303,7 +1313,10 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - The server numbers the episodes from the files and reads each number's episode from the provider the
   library fetches it from, so `ServerShow::$numbersByFile` is true, the show's GUID is the item ID, and the
   planner takes what each file becomes in another order from the episodes Tabularr stores of that order
-  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. Jellyfin keeps a
+  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. A series whose
+  files all fit that provider's Aired order has no stored order of it, because the orders are fetched only
+  for a series that does not fit, so Aired is then listed from the provider's episodes Tabularr holds in
+  Aired, with no request to the provider. Jellyfin keeps a
   watched mark on the file, so `ServerShow::$marksFollowEpisode` is false and `WatchMarkMoves` has nothing to
   carry. Emby keeps it on the episode number, which moved marks to other files on the lab, so it is true
   there and the run saves and puts back watch history as for Plex. Emby's Absolute on files of several
@@ -1314,9 +1327,8 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `DisplayOrder`, and posts it all back. Jellyfin keeps any text and Emby drops a value it does not know
   without an error, so `setOrder()` reads the series again and fails with the order the server kept.
 - Jellyfin refreshes the series by itself about 100 seconds after the change, so `setOrder()` asks for the
-  refresh at once. Neither server lists the update of one item, so `updating()` answers that it cannot say,
-  and `OrderSettler` reads the episodes every three seconds until every episode that was to change left
-  the one it showed and two reads agree, for at most `EPISODE_ORDER_SETTLE_MAX_SECONDS`.
+  refresh at once. The run reads the series once after it, as on Plex, and a file the server has not moved
+  yet waits for `OrderFollowUps`.
 
 ## Metadata locks
 
@@ -1443,6 +1455,7 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 | `PlexmatchRepository` | Keeps `plexmatch_files`: the folder and the hash of the file, its lines, its order, and whether Plex was seen to read it. |
 | `PlexmatchFinder` | Finds the app's file in a folder, also where it came along with a folder something else moved. |
 | `PlexmatchRun` | Writes or removes one series after another, has Plex read each, and puts the watch history back. |
+| `PlexmatchOrderChange` | Empties the app's file of a series whose hints hold another order when Set Episode Order in Media Servers sets an order, because Plex keeps the numbers hints gave after the order changes, and asks Plex to scan the folder. |
 | `PlexmatchUpkeep` | Rewrites the lines of the files the app renames itself, with their numbers where a rename to an order changes those. |
 | `PlexmatchNumbers` | Says which numbers the app's file gives a series' files, and whether another one is there. |
 | `PlexmatchCarry` | Takes the file along when the app moves a whole series folder. |
@@ -1457,7 +1470,10 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 - A series whose files fit the order in use, or another order Plex lists, gets none. The stored
   orders and their scores decide, so a listed order the app has not counted gives none either.
 - TheTVDB's Aired order counts as one that fits only for a series that ended. Plex gets no more of
-  TheTVDB's episodes, so the next one of a continuing series would not fit.
+  TheTVDB's episodes, so the next one of a continuing series would not fit. Another order of TheTVDB
+  that Plex lists counts only before `ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY`, December 3, 2026,
+  because from that day on Tabularr sets none of them in Plex, so such a series gets its hints, and the
+  Episode Matching card offers them for the same reason.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger

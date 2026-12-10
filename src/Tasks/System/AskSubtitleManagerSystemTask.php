@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -39,11 +40,22 @@ use Override;
  * already says why, so the Health page does not say that a task failed. The run fails when no
  * request ended as asked and one failed for another reason, such as a subtitle manager that did
  * not answer.
+ *
+ * A subtitle manager that did not answer or refused the API key is named once at the start of the
+ * message with why, and the requests after it are not sent to it. One the connection monitor holds
+ * unavailable is not asked, and the message says since when.
  */
+#[ReadsConnections(through: [\App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner::class])]
 final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
 {
     /** The ids of the requests to send, separated by commas. */
     public const string OPTION_REQUESTS = 'requests';
+
+    /** What the run did about one subtitle manager it could not reach, after "so". */
+    public const string NOT_READ_ONE = 'the requests to it were not sent';
+
+    /** What the run did about several subtitle managers it could not reach, after "so". */
+    public const string NOT_READ_MANY = 'the requests to them were not sent';
 
     public function __construct(
         private SubtitleManagerRequestRunner $runner,
@@ -96,8 +108,8 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
         if ($ran->isFailure()) {
             return $ran;
         }
-        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped] = $ran->getValue();
-        $message = self::outcomeSentence($done, $failed, $declined);
+        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead] = $ran->getValue();
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::outcomeSentence($done, $failed, $declined));
         if ($stopped) {
             $limit = $this->deadline->runLimitFailure();
             if ($limit !== null) {

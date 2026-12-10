@@ -64,7 +64,7 @@ use App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower;
     schedulable          : Schedulable::NeedsAPlan,
     description          : 'Staged output accepted in Staged Files is installed.',
     changeVerb           : 'accepted',
-    icon                 : 'fa-check',
+    icon                 : 'fa-stamp',
     category             : 'manage',
     defaults             : ['include_extensions' => []],
     planClass            : AcceptStagedOutputPlan::class,

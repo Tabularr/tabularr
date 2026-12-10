@@ -11,6 +11,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\MetadataProvider\MetadataProviderMatching;
 use App\Realtime\Mercure\MercureEvent;
@@ -44,12 +45,13 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
         $rows = array_merge(...array_map(static fn(array $feature): array => $feature['rows'], $view['features']));
         $byKey = array_combine(array_map(static fn(array $row): string => $row['setting']->key, $rows), $rows);
         self::assertSame(
-            [SubtitleChecks::ENABLED_SETTING, SubtitleChecks::LANGUAGES_SETTING, SubtitleChecks::LIST_NO_LANGUAGE_SETTING, MetadataProviderMatching::SETTING, 'episode_guard.another_episode', 'episode_guard.not_matched', OnlinePresets::SETTING],
+            [SubtitleChecks::ENABLED_SETTING, SubtitleChecks::LANGUAGES_SETTING, SubtitleChecks::LIST_NO_LANGUAGE_SETTING, SpeechCheckSetting::KEY, MetadataProviderMatching::SETTING, 'episode_guard.another_episode', 'episode_guard.not_matched', OnlinePresets::SETTING],
             array_keys($byKey),
             'List Embedded Subtitles is left out of the step.',
         );
         self::assertSame('en', $byKey[SubtitleChecks::LANGUAGES_SETTING]['value']);
         self::assertTrue($byKey[SubtitleChecks::LIST_NO_LANGUAGE_SETTING]['on']);
+        self::assertSame(SpeechCheckSetting::EveryNewSubtitle->value, $byKey[SpeechCheckSetting::KEY]['value'], 'Every new subtitle is checked against the speech until a person chooses otherwise.');
         self::assertNotEmpty($view['languages']);
     }
 
@@ -257,6 +259,26 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
         self::assertTrue($config->settingBool(SubtitleChecks::ENABLED_SETTING));
         self::assertTrue($config->settingBool(MetadataProviderMatching::SETTING));
         self::assertSame('en', $config->settingString(SubtitleChecks::LANGUAGES_SETTING));
+    }
+
+    /**
+     * Check New Subtitles Against the Speech saves the option chosen on the step, and an option
+     * the menu does not offer keeps the value the setting has.
+     */
+    public function testTheSpeechCheckSavesAChoiceItOffersAndKeepsItsValueForOneItDoesNot(): void
+    {
+        $save = fn(string $value) => $this->service(SetupController::class)->saveFeatures($this->post('/setup/features/save', [
+            SubtitleChecks::ENABLED_SETTING => '1',
+            SpeechCheckSetting::KEY => $value,
+        ]));
+
+        $save(SpeechCheckSetting::WhenAsked->value);
+        $this->rehydrate();
+        self::assertSame('asked', $this->service(Config::class)->settingString(SpeechCheckSetting::KEY));
+
+        $save('sometimes');
+        $this->rehydrate();
+        self::assertSame('asked', $this->service(Config::class)->settingString(SpeechCheckSetting::KEY));
     }
 
     /**

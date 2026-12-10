@@ -240,6 +240,28 @@ final class TaskJobRepositoryCoverageTest extends TestCase
         ]);
     }
 
+    /**
+     * A run that waits in the queue reads with every unfinished stage as waiting, even when its
+     * stored checklist still says a stage runs, as one stored before an upgrade does.
+     */
+    public function testAQueuedRunReadsItsUnfinishedStagesAsWaiting(): void
+    {
+        $stages = '{"stages":[{"key":"read","label":"Read files","state":"done","done":30,"total":30},{"key":"process","label":"Process files","state":"active","done":1,"total":30,"note":"a.mkv"}],"tail":"","metrics":[]}';
+        $statement = $this->db->prepare("UPDATE jobs SET status = :status, progress_stages_json = :stages WHERE id = 1");
+        self::assertNotFalse($statement);
+        $statement->bindValue(':stages', $stages, SQLITE3_TEXT);
+        $states = [];
+        foreach (['running', 'queued'] as $status) {
+            $statement->bindValue(':status', $status, SQLITE3_TEXT);
+            $statement->execute();
+            $statement->reset();
+            $read = $this->repo->progressStages(1);
+            $states[$status] = $read->isSuccess() ? array_map(static fn(array $stage): mixed => $stage['state'], $read->getValue()->toArray()['stages']) : null;
+        }
+
+        self::assertSame(['running' => ['done', 'active'], 'queued' => ['done', 'pending']], $states);
+    }
+
     /** SQLite preparation failures propagate through every read boundary. */
     #[DataProvider('readFailures')]
     public function testReadFailures(string $operation, string $table, ?string $column): void

@@ -161,7 +161,7 @@ final class SecuritySessionSettingsTest extends SettingsControllerFixture
             if ($name === '_csrf' || array_key_exists($name, $submitted)) {
                 continue;
             }
-            self::assertArrayHasKey($name, SettingsRegistry::SETTING_DEFAULTS, 'Uncovered Security field: ' . $name);
+            self::assertArrayHasKey($name, SettingsRegistry::definitions(), 'Uncovered Security field: ' . $name);
             self::assertSame('db', SettingsRegistry::storeFor($name), $name);
             self::assertSame('int', SettingsRegistry::typeFor($name), $name);
             $submitted[$name] = (string) ((int) SettingsRegistry::intBounds($name)['min'] + 1);

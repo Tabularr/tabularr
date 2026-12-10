@@ -39,7 +39,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists seasons whose episode filenames name different streaming platforms.',
-    icon         : 'fa-tower-broadcast',
+    icon         : 'fa-satellite',
     category     : 'find',
     defaults     : [
         'check_file_use'      => false,

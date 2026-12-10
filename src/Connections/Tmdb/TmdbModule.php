@@ -46,8 +46,9 @@ final class TmdbModule implements ConnectionModule
                 metadataDescription: 'Original language, original titles, summaries, taglines, collections, countries, release dates, certification, genres, and ratings come from TMDB, found by the IDs the other sources hold or by a search. Its posters, backdrops, and cast fill a title no other source has them for.',
                 updateDescription: 'TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.',
                 updateTaskKey: '2522e26c',
+                updateTaskIcon: 'fa-clapperboard',
                 fixedBaseUrl: self::BASE_URL,
-                attributionLogo: 'tmdb-attribution.svg',
+                attributionLogo: 'tmdb',
                 titlePages: ['movie' => 'https://www.themoviedb.org/movie/{id}', 'series' => 'https://www.themoviedb.org/tv/{id}'],
                 // Each section of TMDB's edit page has an address of its own, the edit page's
                 // own address with the section named in `active_nav_item`.

@@ -87,13 +87,13 @@ final class MatchesViewName
                 EpisodeOrderGroup::NotMatched->label() => 'The series has no match on TMDB or on TVDB yet.',
                 EpisodeOrderGroup::NotFetched->label() => 'The series\' episodes have not been fetched from TMDB or TVDB yet.',
                 EpisodeOrderGroup::NotOnTmdb->label()  => 'The provider the series is matched on lists no episodes for it, or you marked it as not on that provider.',
-                EpisodeOrderGroup::Fits->label()       => 'The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode.',
+                EpisodeOrderGroup::Fits->label()       => 'The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file outside the specials as the wrong episode.',
                 EpisodeOrderGroup::Hidden->label()     => 'You hid the series from its group.',
                 EpisodeOrderGroup::Chosen->label()     => 'You set the episode order Tabularr numbers the series by.',
                 EpisodeOrderGroup::Changed->label()    => 'Tabularr set the order a media server shows the series in.',
             ],
             MatchesArea::Servers => [
-                'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode.',
+                'Wrong Episodes' => 'A media server shows the file as another episode, or matches it to no episode, and its series waits for nothing under Episode Matching. Order Pending lists the files of a series that waits there.',
                 'Order Pending'  => 'A media server shows the file wrong, and its series waits under Episode Matching, so the file often shows right once the series\' order is set.',
             ],
             MatchesArea::Compare => [

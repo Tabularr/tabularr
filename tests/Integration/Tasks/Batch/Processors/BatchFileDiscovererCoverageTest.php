@@ -168,6 +168,40 @@ final class BatchFileDiscovererCoverageTest extends TestCase
         self::assertSame([$expectedPaths, count($expected), $scopeCount, [], 0], [$files, $state->getTotalItems(), $state->getScopeFileCount(), $search->getFiles(), $search->getTotalFiles()]);
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function nestedFolderModes(): iterable
+    {
+        yield 'a walk' => [SearchMode::FILESYSTEM];
+        yield 'a library read' => [SearchMode::DATABASE];
+        yield 'a task query' => [SearchMode::QUERY];
+    }
+
+    /**
+     * A run on a folder and a folder inside it, as a folder picker could hand them on, finds
+     * and counts each file once, the same as a run on the outer folder alone.
+     */
+    #[DataProvider('nestedFolderModes')]
+    public function testARunOnAFolderAndAFolderInsideItFindsAndCountsEachFileOnce(string $mode): void
+    {
+        $run = function (array $directories) use ($mode): array {
+            $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'exclude_paths' => ['excluded'], 'directories' => $directories]);
+            $state = new ProcessState();
+            [$discoverer] = $this->discoverer($runOptions, $state);
+            $processor = self::createStub(ProcessorInterface::class);
+            $processor->method('getSearchQuery')->willReturn(new BuiltQuery('SELECT mf.file_path FROM media_files mf WHERE mf.deleted_at IS NULL', []));
+            $files = $discoverer->discover($processor, $mode);
+
+            return [$files, $state->getTotalItems(), $state->getScopeFileCount()];
+        };
+
+        $outer = $run([$this->root . '/Library']);
+        $nested = $run([$this->root . '/Library', $this->root . '/Library/Show é', $this->root . '/Library/Show é/Season 01']);
+
+        self::assertNotSame([], $outer[0]);
+        self::assertSame(count($nested[0]), count(array_unique($nested[0])));
+        self::assertSame($outer, $nested);
+    }
+
     /**
      * A discoverer over this fixture's two libraries and its work folder.
      *

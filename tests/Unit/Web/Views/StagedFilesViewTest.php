@@ -7,6 +7,8 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
@@ -66,7 +68,7 @@ final class StagedFilesViewTest extends TestCase
         }
         self::assertStringContainsString('Part 1 (S01E01)', $html);
         self::assertStringContainsString('Cut at 22:31', $html);
-        self::assertStringContainsString('data-id="7" data-index="0" data-offset="1321"', $html, 'Last 30 s starts 30 seconds before the cut');
+        self::assertStringContainsString('data-id="7" data-index="0" data-offset="1341"', $html, 'Last 10 s starts 10 seconds before the cut');
         self::assertStringContainsString('data-id="7" data-index="1" data-offset="0"', $html);
         self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
         self::assertStringContainsString('aria-disabled="true"', $html, 'an unprobed row dims Changes rather than dropping it');
@@ -117,12 +119,99 @@ final class StagedFilesViewTest extends TestCase
         self::assertMatchesRegularExpression($named('Play the original, Show S01E01-E02.mkv', 'Original'), $html);
         self::assertMatchesRegularExpression($named('Play the original, Show S01E03.mp4', 'Original'), $html);
         self::assertMatchesRegularExpression($named('Play part 1, Show S01E01.mkv', 'Part 1'), $html);
-        self::assertMatchesRegularExpression($named('Play the last 30 s of part 1 before the cut, Show S01E01.mkv', 'Last 30 s'), $html);
+        self::assertMatchesRegularExpression($named('Play the last 10 s of part 1 before the cut, Show S01E01.mkv', 'Last 10 s'), $html);
+        self::assertStringNotContainsString('Last 30 s', $html);
         self::assertMatchesRegularExpression($named('Play part 2 from the cut that starts it, Show S01E02.mkv', 'Part 2'), $html);
         self::assertStringNotContainsString('Play from cut', $html);
         self::assertMatchesRegularExpression($named('Play the output, Show S01E03.mkv', 'Output'), $html);
         self::assertStringNotContainsString('Play the Original', $html);
         self::assertDoesNotMatchRegularExpression('~</i> Play\s*</button>~', $html, 'No play button reads a bare Play.');
+    }
+
+    /**
+     * A split's Outputs list each part's own subtitle pieces under that part: one beside the part
+     * by its file name, and one in the part's own folder in Subs by that path from the part's
+     * folder. A subtitle no part gets goes to the trash whole, and a sentence says so. A split
+     * whose original had no subtitle file shows no subtitle line.
+     */
+    public function testASplitListsEachPartsSubtitlesUnderThePart(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-subs') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        foreach (['p1.mkv', 'p2.mkv', 's1.srt', 's2.srt', 'v1.sup', 'v2.sup'] as $temp) {
+            file_put_contents($season . '/.tmp/' . $temp, $temp);
+        }
+        $html = $this->render([$this->split($season, 7, [
+            new StagedFile($season . '/.tmp/s1.srt', $season . '/Show S01E01.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Show S01E01-E02.en.srt'),
+            new StagedFile($season . '/.tmp/s2.srt', $season . '/Show S01E02.en.srt', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Show S01E01-E02.en.srt'),
+            new StagedFile($season . '/.tmp/v1.sup', $season . '/Subs/Show S01E01/3_English.sup', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Subs/Show S01E01-E02/3_English.sup'),
+            new StagedFile($season . '/.tmp/v2.sup', $season . '/Subs/Show S01E02/3_English.sup', StagedFileRole::PartSidecar, OutputKind::AddIndependent, fromPath: $season . '/Subs/Show S01E01-E02/3_English.sup'),
+            new StagedFile($season . '/Show S01E01-E02.en.srt', '/trash/Show S01E01-E02.en.srt', StagedFileRole::Archive, OutputKind::TrashConsumed),
+            new StagedFile($season . '/Subs/Show S01E01-E02/3_English.sup', '/trash/3_English.sup', StagedFileRole::Archive, OutputKind::TrashConsumed),
+            new StagedFile($season . '/Show S01E01-E02.de.sub', '/trash/Show S01E01-E02.de.sub', StagedFileRole::Archive, OutputKind::TrashConsumed),
+            new StagedFile($season . '/Show S01E01-E02.nfo', '/trash/Show S01E01-E02.nfo', StagedFileRole::Archive, OutputKind::TrashConsumed),
+        ])]);
+
+        $outputs = $this->panel($html, 'outputs');
+        $names = [];
+        preg_match_all('~<div class="sf-out-row( sf-out-row--subtitle)?">\s*(?:<span class="sf-out-subtitle"><i[^>]*></i>)?<span class="copy-slot">(?:<i[^>]*></i>)?<span class="sf-out-name"[^>]*>(?:<bdi>)?([^<]+)~', $outputs, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            $names[] = ($row[1] !== '' ? '  ' : '') . html_entity_decode($row[2]);
+        }
+        self::assertSame([
+            'Show S01E01.mkv',
+            '  Show S01E01.en.srt',
+            '  Subs/Show S01E01/3_English.sup',
+            'Show S01E02.mkv',
+            '  Show S01E02.en.srt',
+            '  Subs/Show S01E02/3_English.sup',
+        ], array_map(static fn(string $name): string => str_replace('\\', '/', $name), $names), 'each part is followed by its own subtitles, and no subtitle is a row of its own');
+        self::assertStringContainsString('Show S01E01-E02.de.sub', $outputs);
+        self::assertMatchesRegularExpression('~Show S01E01-E02\.de\.sub(?:</bdi>)? cannot be cut at the parts, so it goes to the trash with the original\.~', $outputs);
+        self::assertSame(1, substr_count($outputs, 'goes to the trash with the original'), 'a subtitle cut for the parts and the NFO file get no sentence');
+        self::assertStringContainsString('aria-label="Copy the full path of Show S01E01.en.srt"', $outputs);
+        self::assertStringNotContainsString('.tmp/', $outputs, 'a temp path never reaches the page');
+
+        $bare = $this->panel($this->render([$this->split($season, 8, [])]), 'outputs');
+        self::assertStringNotContainsString('sf-out-row--subtitle', $bare, 'a split with no subtitle file shows no subtitle line');
+        self::assertStringNotContainsString('goes to the trash with the original', $bare);
+    }
+
+    /**
+     * A staged split of "Show S01E01-E02.mkv" into two parts, with `$subtitles` between the
+     * parts and the original's archive entry, as the task stages them.
+     *
+     * @param list<StagedFile> $subtitles
+     */
+    private function split(string $season, int $id, array $subtitles): StagedOutput
+    {
+        return new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40 + $id,
+            sourcePath: $season . '/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                ...$subtitles,
+                new StagedFile($season . '/Show S01E01-E02.mkv', '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            ],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+    }
+
+    /** The markup of a row's panel, from its opening to the next panel or row. */
+    private function panel(string $html, string $name): string
+    {
+        $start = strpos($html, '<div class="sf-fold" data-panel="' . $name . '"');
+        self::assertNotFalse($start, 'the row has its ' . $name . ' panel');
+        $end = strpos($html, '<div class="sf-fold"', $start + 1);
+
+        return substr($html, $start, $end === false ? null : $end - $start);
     }
 
     /**
@@ -206,6 +295,32 @@ final class StagedFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-task="@needs-look"[^>]*>\s*<i[^>]*></i> Needs a look <b class="chip__count">1</b>~', $html);
         self::assertStringContainsString('data-needs-look', $html);
         self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the chapter mark at 22:40.~', $html);
+    }
+
+    /**
+     * The sentence the task monitor shows below a split, such as why its cut is where it is, shows
+     * on the Staged Files row too, beside the file name rather than in a closed panel, so a person
+     * can tell which split to check before opening anything.
+     */
+    public function testARowShowsTheReportsSentenceBesideItsName(): void
+    {
+        $note = 'No black screen or chapter mark near 22:30, so the cut is at the exact half.';
+        $html = $this->render([new StagedOutput(
+            id: 8,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+            report: FileReport::summary('Split into 2 parts, waiting in Staged Files')->withDetail(FileReportDetail::text($note)),
+        )]);
+
+        self::assertMatchesRegularExpression('~<span role="cell" class="sf-file">(?:(?!</span>\s*<div role="cell").)*<span class="sf-noteline"><i[^>]*></i> ' . preg_quote($note, '~') . '</span>~s', $html);
+        self::assertStringNotContainsString('data-needs-look', $html);
     }
 
     public function testNoRowNeedsALookSoThereIsNoPill(): void

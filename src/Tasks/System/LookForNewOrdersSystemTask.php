@@ -6,6 +6,8 @@ namespace App\Tasks\System;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
@@ -16,9 +18,12 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -29,14 +34,21 @@ use Override;
 
 /**
  * Look for New Orders, from the Set Episode Order in Media Servers dialog: for each series, Tabularr fetches
- * its orders from TMDB and TVDB again and asks Plex to refresh it, which is when Plex adds an order
- * TMDB offers, and forgets what the dialog read of it, so the dialog reads it from Plex again.
+ * its orders from TMDB and TVDB again and asks the run's media server to refresh it, which is when Plex
+ * adds an order TMDB offers, and forgets what the dialog read of it, so the dialog reads it from the
+ * server again.
  *
- * It runs as a job rather than in the web request, because each series asks TMDB, TVDB, and Plex,
+ * It runs as a job rather than in the web request, because each series asks TMDB, TVDB, and the server,
  * and a dialog of twenty series would hold a web worker while every other page waited for one.
  * Each series is a progress line the dialog shows over Mercure, and the closing sentence says what
  * was done.
+ *
+ * A provider or the media server that does not answer is named once at the start of that sentence
+ * with why, and is not asked again for the series after it. One the connection monitor holds
+ * unavailable is not asked at all, and the sentence says since when. The run then ends Completed
+ * with errors, because what the others answered was still done.
  */
+#[ReadsConnections]
 final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 {
     /** The one media server connection, by row id. */
@@ -44,6 +56,12 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 
     /** The series, by title id. */
     public const string OPTION_SERIES = 'series';
+
+    /** What the run did about one connection that did not answer, after "so". */
+    public const string NOT_READ_ONE = 'Tabularr did not look for new orders there';
+
+    /** What the run did about several connections that did not answer, after "so". */
+    public const string NOT_READ_MANY = 'Tabularr did not look for new orders there';
 
     public function __construct(
         private OrderServerFactory $servers,
@@ -53,6 +71,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         private ShowRefresh $refresh,
         private TaskDeadline $deadline,
         private ResultHandler $resultHandler,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -78,6 +97,14 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         [$connection, $titleIds] = $asked->getValue();
         $allowed = $connection->allows(ConnectionChange::EpisodeOrders);
         $available = $this->fetch->available();
+        $notRead = $this->reach->notRead();
+        foreach ([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb] as $scheme) {
+            $provider = $this->fetch->connectionFor($scheme);
+            if ($provider !== null) {
+                $this->reach->heldUnavailable($provider, $notRead);
+            }
+        }
+        $serverHeld = $this->reach->heldUnavailable($connection, $notRead);
         $fetched = 0;
         $refreshed = 0;
         $problems = [];
@@ -88,17 +115,26 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             }
             $reporter->emit('running', intdiv(100 * $index, count($titleIds)), self::progress($index + 1, count($titleIds)), null, 'info');
             if ($available) {
-                $got = $this->fetch->fetch($titleId)->log($this->resultHandler, __METHOD__);
-                $fetched += $got->isSuccess() ? 1 : 0;
+                $got = $this->fetch->fetch($titleId, $notRead)->log($this->resultHandler, __METHOD__);
+                $fetched += $got->isSuccess() && $got->getValue() !== [] ? 1 : 0;
                 foreach ($got->isSuccess() ? $got->getValue() : [] as $provider) {
                     $providers[$provider] = true;
                 }
                 $problems[] = $got->isFailure() ? ReaderMessage::of($got) : '';
             }
+            if ($serverHeld || $notRead->has($connection->name)) {
+                continue;
+            }
             $done = $allowed
                 ? $this->refresh->refresh($connection, $titleId)->log($this->resultHandler, __METHOD__)
                 : $this->refresh->forget($connection, [$titleId])->log($this->resultHandler, __METHOD__);
             $refreshed += $allowed && $done->isSuccess() ? 1 : 0;
+            $failure = $done->isFailure() ? ConnectionFailure::of($done) : null;
+            if ($failure !== null) {
+                // The server is named once at the start of the message and not asked again.
+                $notRead->failed($connection, $failure);
+                continue;
+            }
             $problems[] = $done->isFailure() ? ReaderMessage::of($done) : '';
         }
         $stopped = $this->deadline->runLimitFailure();
@@ -106,9 +142,12 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             return $stopped;
         }
         $problems = array_values(array_unique(array_filter($problems, static fn(string $problem): bool => $problem !== '')));
-        $message = self::sentence($fetched, $refreshed, $allowed, $problems, array_keys($providers));
+        $serverRead = !$notRead->has($connection->name);
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' '
+            . self::sentence(OrderServer::labelOf($connection), $fetched, $refreshed, $allowed, $problems, array_keys($providers), $serverRead));
+        $withErrors = $problems !== [] || !$notRead->isEmpty();
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0, $problems !== []), $message)
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors), $message)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -120,14 +159,19 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
 
     /**
      * The closing sentence: how many series the metadata providers answered again and which
-     * providers those were, what became of the refresh Plex was asked for, and each problem once. A
-     * connection that allows the refresh but got none means Plex did not take the request, and the
-     * problems after it say why.
+     * providers those were, what became of the refresh the media server was asked for, and each
+     * problem once. A connection that allows the refresh but got none means the server did not take
+     * the request, and the problems after it say why.
      *
+     * @param string $label The name of the server's type, such as Plex or Jellyfin, which the dialog's
+     *                      Read Again button names too.
      * @param list<string> $problems
      * @param list<string> $providers The names of the providers that answered, such as TMDB and TVDB.
+     * @param bool $serverRead Whether the server was asked, which it was not when it did not answer or
+     *                         the connection monitor held it unavailable, which the sentence before
+     *                         this one says already.
      */
-    public static function sentence(int $fetched, int $refreshed, bool $allowed, array $problems, array $providers = []): string
+    public static function sentence(string $label, int $fetched, int $refreshed, bool $allowed, array $problems, array $providers = [], bool $serverRead = true): string
     {
         $sentences = [];
         if ($fetched > 0) {
@@ -135,13 +179,14 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . $from . ' again.';
         }
         $sentences[] = match (true) {
-            $refreshed > 0 => 'Tabularr asked Plex to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
-                . '. Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again.',
-            $allowed => 'Plex did not take the request to refresh the series.',
-            default  => 'Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.',
+            !$serverRead && $refreshed === 0 => '',
+            $refreshed > 0 => 'Tabularr asked ' . $label . ' to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
+                . '. ' . $label . ' takes a few seconds for each series, so an order it adds after that shows when you press Read Again from ' . $label . ' or open the dialog again.',
+            $allowed => $label . ' did not take the request to refresh the series.',
+            default  => 'Tabularr did not ask ' . $label . ' to refresh the series, because Allow Setting Episode Orders is off in its connection.',
         };
 
-        return implode(' ', [...$sentences, ...$problems]);
+        return implode(' ', array_filter([...$sentences, ...$problems], static fn(string $sentence): bool => $sentence !== ''));
     }
 
     /** @return Result<array{Connection, list<int>}> */

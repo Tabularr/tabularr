@@ -21,6 +21,7 @@ vi.mock('app/media-grid', async (importOriginal) => ({...(await importOriginal()
 import {initApp, initHtmxHooks} from 'app/global-events';
 import {createComboBox} from 'app/combobox';
 import {appState} from 'app/state';
+import {toast} from 'app/toast';
 import {laneRowForFile, laneStateByFileId, laneTooltipText, pendingJobStatusMap} from 'app/row-status';
 
 /** Dispatch a bubbling click, as a real one would arrive at the document handler. */
@@ -181,6 +182,33 @@ describe('"Scan this path" suggestion', () => {
         expect(btn.classList.contains('is-loading')).toBe(false);
     });
 
+    it('stays on the page once the scan starts, with a button that opens the folder', async () => {
+        const btn = renderSuggestion('S:\\media\\Series');
+        document.body.insertAdjacentHTML('afterbegin', '<input id="top-search">');
+        globalThis.fetch = () => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {job_id: 9}})});
+        const assign = vi.fn();
+        const realLocation = window.location;
+        Object.defineProperty(window, 'location', {configurable: true, writable: true, value: {assign, href: 'http://localhost/settings/general'}});
+        const success = vi.spyOn(toast, 'success').mockImplementation(() => {});
+
+        try {
+            click(btn);
+            await vi.waitFor(() => expect(success).toHaveBeenCalled());
+
+            expect(assign).not.toHaveBeenCalled();
+            expect(btn.disabled).toBe(false);
+            const [message, options] = success.mock.calls[0];
+            expect(message).toBe('Tabularr is scanning ⁨Series⁩.');
+            expect(options.anchor).toBe(document.getElementById('top-search'));
+            expect(options.action.label).toBe('Open in Media Table');
+            options.action.onClick();
+            expect(assign).toHaveBeenCalledWith('/media?path=' + encodeURIComponent('S:\\media\\Series'));
+        } finally {
+            success.mockRestore();
+            Object.defineProperty(window, 'location', {configurable: true, writable: true, value: realLocation});
+        }
+    });
+
     it('re-enables the button when the request never lands', async () => {
         const btn = renderSuggestion('/media/Series');
         globalThis.fetch = () => Promise.reject(new Error('offline'));
@@ -271,7 +299,7 @@ describe('task-progress-event row-status mapping', () => {
             detail: JSON.stringify({task_key: 't', task_label: 'Extract Audio', task_job_id: '9016', status: 'running', current_media_file_id: 7}),
         }));
 
-        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(7)))).toBe('Extract Audio is running on this file. Select to open the task log.');
+        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(7)))).toBe('Extract Audio is running on this file. Select to see what the task did.');
     });
 
     /**
@@ -333,7 +361,7 @@ describe('task-progress-event row-status mapping', () => {
         const row = document.querySelector('tr.media-row');
         expect(row.getAttribute('data-task-label')).toBe('Convert to MKV');
         expect(laneTooltipText(/** @type {any} */ (laneRowForFile(1))))
-            .toBe('Convert to MKV is waiting to run on this file. Select to open the task log.');
+            .toBe('Convert to MKV is waiting to run on this file. Select to see what the task did.');
         window.appState.taskDefinitions = [];
     });
 

@@ -65,6 +65,7 @@ use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
+use App\Web\Presenters\TaskFileCard;
 use App\Web\Presenters\TaskPresetMenuOption;
 use App\Web\Security\CsrfService;
 use App\Web\Services\ExportedViewFiles;
@@ -323,6 +324,7 @@ class TaskPartialsController
             'kind'            => $kind,
             'resultSnapshots' => $this->resultSnapshotMap(),
             'writingTasks'    => $this->writingTaskMap(),
+            'selfRetryingTasks' => $this->taskRegistry->keysThatRetryDeferredFiles(),
             'resultPresenter' => new \App\Web\Presenters\TaskResultPresenter(),
             'rowPresenter'    => new TaskDashboardRowPresenter(),
         ]);
@@ -551,7 +553,7 @@ class TaskPartialsController
             $this->logger->error('scanActivityPartial failed: ' . $e->getMessage(), LogChannel::SCAN_ACTIVITY_DIAGNOSTICS);
             // The answer takes the widget's place, so it keeps what refreshes it, as the empty partial does.
             return Response::html('<div class="sidebar-scan-activity" id="sidebar-scan-activity" hx-get="/partials/scan-activity"'
-                . ' hx-trigger="refresh" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
+                . ' hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
         }
     }
 
@@ -721,6 +723,31 @@ class TaskPartialsController
         ]);
 
         return Response::html($html);
+    }
+
+    /**
+     * The card a click on a file's status chip opens in the media table: what the run did to the
+     * file, in plain words, with Open the Task Log at its foot. `lane` names the state the chip
+     * draws, which colors the card's own chip.
+     */
+    public function taskFileCardPartial(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $mediaFileId = $request->getIntQuery('media_file_id', 0);
+        $job = $id > 0 ? $this->taskJobRepository->getById($id)->log($this->resultHandler, __METHOD__) : null;
+        if ($job === null || $job->isFailure() || !$job->getValue() instanceof TaskJob || $mediaFileId < 1) {
+            return Response::html($this->viewRenderer->render('partials/task-file-card.php', ['card' => null]));
+        }
+        $run = $job->getValue();
+        $row = $this->taskFileHistoryRepository->getLatestFileHistoryForJobAndMediaFile($id, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        $card = TaskFileCard::of(
+            $run,
+            $this->taskRegistry->get($run->taskKey),
+            $row->isSuccess() ? $row->getValue() : [],
+            $request->getStringQuery('lane'),
+        );
+
+        return Response::html($this->viewRenderer->render('partials/task-file-card.php', ['card' => $card]));
     }
 
     public function taskLogPartial(Request $request): Response
@@ -972,6 +999,7 @@ class TaskPartialsController
             'retryIds'         => $this->retryIdsOf($id),
             'realRunIds'       => $this->realRunIdsOf($job),
             'detailedWaits'    => $jobActions->detailedMediaInfoWaits($id),
+            'retriesDeferredItself' => $job !== null && in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'      => $job !== null ? ($this->scanSourcesOf([$job])[$job->id] ?? '') : '',
             'exportDownloadUrl' => $this->exportedViewFiles->downloadUrl($id),
         ];
@@ -1093,6 +1121,7 @@ class TaskPartialsController
             'retryIds'      => $this->retryIdsOf($id),
             'realRunIds'    => $this->realRunIdsOf($job),
             'detailedWaits' => $jobActions->detailedMediaInfoWaits($id),
+            'retriesDeferredItself' => in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
             'notReached'    => $this->notReachedOf($job),

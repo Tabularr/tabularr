@@ -229,28 +229,29 @@ final class TaskRegistryTest extends TestCase
 
     /**
      * Each shipped media server's Update from and Sync tasks read as they did before the
-     * catalog built them: the same id, runner, label, description, icon and options.
+     * catalog built them, with the same id, runner, label, description and options, and each
+     * shows the icon its connection type names, which no other task shares.
      *
-     * @return iterable<string, array{string, string, string, string}>
+     * @return iterable<string, array{string, string, string, string, string}>
      */
     public static function shippedMediaServerTasks(): iterable
     {
-        yield 'update from plex' => [TaskKeys::scan('force-populate-plex'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Plex', 'Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.'];
-        yield 'update from jellyfin' => [TaskKeys::scan('force-populate-jellyfin'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Jellyfin', 'Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.'];
-        yield 'update from emby' => [TaskKeys::scan('force-populate-emby'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Emby', 'Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.'];
-        yield 'sync plex' => [TaskKeys::sync('plex'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Plex Libraries', 'Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
-        yield 'sync jellyfin' => [TaskKeys::sync('jellyfin'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Jellyfin Libraries', 'Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
-        yield 'sync emby' => [TaskKeys::sync('emby'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Emby Libraries', 'Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.'];
+        yield 'update from plex' => [TaskKeys::scan('force-populate-plex'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Plex', 'Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.', 'fa-server'];
+        yield 'update from jellyfin' => [TaskKeys::scan('force-populate-jellyfin'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Jellyfin', 'Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.', 'fa-house-signal'];
+        yield 'update from emby' => [TaskKeys::scan('force-populate-emby'), \App\Tasks\System\LibraryScanSystemTask::class, 'Get Latest from Emby', 'Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.', 'fa-network-wired'];
+        yield 'sync plex' => [TaskKeys::sync('plex'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Plex Libraries', 'Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-video'];
+        yield 'sync jellyfin' => [TaskKeys::sync('jellyfin'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Jellyfin Libraries', 'Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-couch'];
+        yield 'sync emby' => [TaskKeys::sync('emby'), \App\Tasks\System\MediaServerSyncSystemTask::class, 'Get Latest from All Emby Libraries', 'Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.', 'fa-ticket'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('shippedMediaServerTasks')]
-    public function testEachShippedMediaServerTaskReadsAsItDid(string $key, string $class, string $label, string $description): void
+    public function testEachShippedMediaServerTaskReadsAsItDid(string $key, string $class, string $label, string $description, string $icon): void
     {
         $definition = (new TaskRegistry())->get($key);
 
         self::assertNotNull($definition);
         self::assertSame(
-            [$class, $label, $description, 'fa-photo-film', 'system', TaskDefinition::SCOPE_SYSTEM],
+            [$class, $label, $description, $icon, 'system', TaskDefinition::SCOPE_SYSTEM],
             [$definition->getClassName(), $definition->getLabel(), $definition->getDescription(), $definition->getIcon(), $definition->getCategory(), $definition->getScope()],
         );
     }
@@ -354,6 +355,9 @@ final class TaskRegistryTest extends TestCase
             // Read New Subtitles, which the background runner starts once a subtitle is listed.
             // Out of pickerSystemKeys(): a person never needs to start it.
             TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
+            // Read Speech Profiles, which the background runner starts while a subtitle sync asks
+            // for a video's speech. Out of pickerSystemKeys(): a person never needs to start it.
+            TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
             TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class),
             TaskKeys::of(FileRestoreSystemTask::class),
             TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class),
@@ -388,6 +392,9 @@ final class TaskRegistryTest extends TestCase
             // Look for New Orders in the Set Episode Order dialog. Out of pickerSystemKeys(): only that
             // dialog names the connection and the series it looks at.
             TaskKeys::of(\App\Tasks\System\LookForNewOrdersSystemTask::class),
+            // Run Task, once after an update, so a library scanned before every series held every
+            // episode order catches up.
+            TaskKeys::of(\App\Tasks\System\FetchOtherOrdersSystemTask::class),
             // The background runner, after a run that moved files to the trash ended before it
             // recorded them. Out of pickerSystemKeys(): it has work only while such a move is owed.
             TaskKeys::of(\App\Tasks\System\RecordTrashMovesSystemTask::class),
@@ -527,6 +534,9 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class),
             // It only reads the media servers, and its options are all there is to choose.
             TaskKeys::of(\App\Tasks\System\WatchHistorySaveSystemTask::class),
+            // Its only launch surface: a person runs it once after an update, and a scan fetches
+            // the orders of each series it finds.
+            TaskKeys::of(\App\Tasks\System\FetchOtherOrdersSystemTask::class),
             // Its only launch surface until Settings, Trash has a button for it. It lists unless
             // a person picks Record in Trash or Delete.
             TaskKeys::of(\App\Tasks\System\FindUnrecordedTrashSystemTask::class),
@@ -557,10 +567,19 @@ final class TaskRegistryTest extends TestCase
     }
 
     /** Read Detailed MediaInfo is the one task that takes no place under Max Parallel Workers. */
-    /** Only the two background reads run beside every task, so neither takes a worker a person's task waits for. */
+    /** Only the three background reads run beside every task, so none takes a worker a person's task waits for. */
     public function testOnlyTheBackgroundReadsRunBesideEveryTask(): void
     {
-        self::assertSame(['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class)], $this->registry->keysBesideEveryTask());
+        self::assertSame(
+            ['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class)],
+            $this->registry->keysBesideEveryTask(),
+        );
+    }
+
+    /** Ask Connections to Rescan is the one task that runs its deferred titles again itself, in the run that waits for them. */
+    public function testOnlyAskConnectionsToRescanRetriesItsDeferredFilesItself(): void
+    {
+        self::assertSame([TaskKeys::of(AskConnectionsToRescan::class)], $this->registry->keysThatRetryDeferredFiles());
     }
 
     public function testAllReturnsMapKeyedByKey(): void
@@ -783,7 +802,7 @@ final class TaskRegistryTest extends TestCase
 
             $defaults = $definition->getDefaultOptions();
             self::assertArrayHasKey('run_time_limit_seconds', $defaults, $key . ' offers a run time limit with no default.');
-            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
+            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
             self::assertSame($unlimited, Cast::toInt($defaults['run_time_limit_seconds']) === 0, $key);
             self::assertGreaterThanOrEqual(0, Cast::toInt($defaults['run_time_limit_seconds']));
         }

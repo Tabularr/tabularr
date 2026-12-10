@@ -29,6 +29,13 @@ final readonly class ShowOrder
     public const string LIBRARY_ALTERNATE = 'aired';
 
     /**
+     * The day Plex stopped offering TheTVDB's orders. From that day on Tabularr sets none of them in
+     * Plex, so neither an Episode Matching card nor Write .plexmatch Files counts one Plex still lists
+     * as an order that fixes the files.
+     */
+    public const string PLEX_TVDB_OFFERED_UNTIL_DAY = '2026-12-03';
+
+    /**
      * The names of the two orders a library can follow, for a show whose list leaves one out, in
      * Tabularr's words, which say TVDB where Plex says TheTVDB.
      */

@@ -11,8 +11,8 @@ covers:
 # Coding standards
 
 This document holds the engineering standards, which are the rules a human teammate follows
-too. The behavioral rules for an AI agent live in [`CLAUDE.md`](../CLAUDE.md) and
-[`AGENTS.md`](../AGENTS.md).
+too. The behavioral rules for an AI agent live in [`AGENTS.md`](../AGENTS.md), which Claude Code
+loads through [`CLAUDE.md`](../CLAUDE.md).
 
 Every rule here is binding, and most are machine-enforced. The Enforced line names the
 PHPStan rules or tests, and their mechanics, allowlists, and edge cases are documented on the
@@ -34,8 +34,8 @@ Read this header, then the sections the table below names for what your change t
 | A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
-| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
-| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
+| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
+| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [Expensive reads](#expensive-reads), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
 | A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
 | A test | [Testing](#testing) |
@@ -87,8 +87,11 @@ These rules hold for every change.
 - [Frontend: HTMX and Mercure first](#frontend-htmx-and-mercure-first)
   - [JavaScript structure (when you must write JS)](#javascript-structure-when-you-must-write-js)
   - [The browser floor](#the-browser-floor)
+- [Tabularr draws its own menus](#tabularr-draws-its-own-menus)
+- [The page stays where the person left it](#the-page-stays-where-the-person-left-it)
 - [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
+- [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -1032,6 +1035,99 @@ Enforced: `ImportMapCoversEveryModuleTest`.
 
 ---
 
+## Tabularr draws its own menus
+
+Every menu and picker a person opens is one Tabularr draws. A view, a presenter, or a script
+never renders a `<select>`, a `<datalist>`, or an `<input>` of type `date`, `time`,
+`datetime-local`, `month`, `week`, or `color`, and a script never creates one with
+`createElement()` or turns an input into one by its `type`. The browser or the operating system
+draws the menu or the picker of each, so it does not match the app, it looks different in each
+browser and in the desktop app, where the operating system draws it, and it cannot be styled or
+placed, so it opens over the control it belongs to or off the edge of a dialog.
+
+- A list a person picks from is the combo box. A view draws it with `ComboField::html()`, whose
+  host `initComboboxAuto()` builds, and a script with `createComboBox()` from `app/combobox`. A
+  combo box with a `name` posts its value through a hidden input of that name, as the select did,
+  and its `form` option names a form it stands outside of. One with no name and `changeEvent`
+  fires `change` on its host, so a `data-action-change` there answers a pick. A list that can be
+  long, such as languages, files, or episodes, takes the search box with `searchable`.
+- Suggestions under a text field are a combo box with `allowFreeText`, never a `<datalist>`.
+- A date or a time is the date field. A view draws it with `DateField::html()`, and a script with
+  `dateFieldHtml()` from `app/date-field`. Its text box posts the value a native field posts, its
+  button opens Tabularr's calendar or list of times, and its frame carries the limits, `data-min`,
+  `data-max`, and `data-step`, which a typed value is checked against.
+- Code reads a combo box's value with `getComboboxFromElement(host).getValue()` and answers a pick
+  with its `subscribe()` or the `change` its hidden input fires, never with a select's `options`.
+
+The [Combobox](STYLE_GUIDELINES.md#combobox) and [Date field](STYLE_GUIDELINES.md#date-field)
+entries of the style guide show each look.
+Enforced: `NoBrowserDrawnMenusTest` (scans `src/Web/Views`, `src/Web/Presenters`, and
+`web/assets/js/app`).
+
+---
+
+## The page stays where the person left it
+
+Tabularr behaves as a desktop app rather than a website, so the page stays where the person
+left it. An action draws again only what it changed, nothing leaves the page unless its name
+says it goes somewhere, and nothing reloads the page unless the whole app changed under it.
+The rule has six parts, and every change a person can see in the web UI keeps all of them.
+
+1. An action never reloads the page or goes to another page. Only a control whose name says it
+   goes somewhere, such as Open, Go to, or a link, navigates. After Save, Set, Hide, Delete,
+   Run, or any other action, only what changed is drawn again, such as the row, the card, or the
+   count. A page that offers no partial for the region an action changed draws that region again
+   from a fresh render of itself through `refreshRegion()` in `app/region-refresh`, which
+   patches it in place.
+2. A dialog closes back to the same page with the same scroll position, open folds, filter, page
+   number, and selection, and the focus returns to what opened it, or to its nearest neighbor
+   when that left. `app/modal-focus` returns the focus to the opener, and when the dialog's
+   action took the opener away, such as a Delete in a row's menu, to the opener's nearest
+   neighbor still on the page: the next row of its list, else the previous one, else the list's
+   container, which `app/focus-place` finds. A dialog that closes under another one, such as a
+   group's dialog under its Delete confirm, hands its opener to the one over it, so the focus
+   goes where the first dialog would have sent it. `app/live-morph` does the same when the refresh
+   that takes the opener lands after the dialog closed, and gives the focus to the region's first
+   control when the opener sat in no list, so a caller never moves the focus itself.
+3. A live update patches the page in place and never swaps a whole list, so open folds, menus,
+   a playing video, typed text, a text selection, and the scroll position survive it. A region
+   that a live event or an action refreshes carries `data-live-morph`, which `app/live-morph`
+   answers with `app/dom-morph`, together with the out-of-band parts of its answer, and
+   MERCURE_HTMX.md "Architecture" has the mechanics.
+4. An item that leaves its view, because it was hidden, deleted, or moved to another group,
+   leaves where it was. The rest does not jump to the top, and the page refills from below. When
+   the view was the item itself, such as the pane of a group that was deleted, the view shows its
+   nearest neighbor, such as Ungrouped, where the group's tags went.
+5. The answer to a click, such as an Undo, a result, or an error toast, shows at or near what was
+   clicked. `app/toast` places a toast beside the element the person last pressed, so a caller
+   names an anchor only when that element left.
+6. A full reload or a redirect happens only when the whole app changed under the page, which is
+   a sign-in or a sign-out, a restore, a migration, the server back after a restart or an update,
+   the Desktop switching servers, a settings import, and the browser's Back restoring a page from
+   its cache. Each such place is an entry of one allowlist, with its reason.
+
+Enforced: `PageStaysInPlaceTest`. It fails on every `location.reload()`, `location.assign()`,
+`location.replace()`, assignment to `location` or `location.href`, `<meta http-equiv="refresh">`,
+and `HX-Refresh`, `HX-Redirect`, or `HX-Location` header in `web/assets/js` and `src` that its
+allowlist does not name. Each entry gives its reason and one of three kinds, which are the whole
+app changed, a control whose name says it goes somewhere, and a download, whose address the
+browser saves while the page stays. The test also fails on a region that an action or a live
+update refreshes and whose swapped element carries no `data-live-morph`, unless its allowlist
+names the file with the reason the region holds nothing a person could lose. Such a region is an
+element whose `hx-trigger` names an event other than the person's own input on it and the page's
+`load`, such as `refresh`, a `*-refresh` event an action fires, an event `from:body`, or a
+trigger the view builds in code, and its swapped element is the one its `hx-target` names when
+the view holds it. A list in such a region gives each row an ID, so a patch pairs the rows that
+stayed and draws again only the ones that changed, and the test fails on a row of a listed
+patched list that carries no ID. A refreshed region names its own target with
+`hx-target="this"` and `hx-disinherit="hx-target"`, because a region without one takes the
+target an ancestor names, and inside a settings form that sends each refresh into the form's
+save status, so the test fails on a refreshed region that names none. A live update that a script draws
+without HTMX, as the task monitor's pull does, is outside the test, so it is held to part 3 by
+review and by its own tests.
+
+---
+
 ## Displaying dates & times — `DateFormatter` is the single authority
 
 Every user-visible date/time goes through `App\Core\Utils\DateFormatter` (configured from
@@ -1077,6 +1173,32 @@ Both test suites read `tests/Fixtures/byte-formats.json`, so the two languages c
   `DisplaySizeOwnershipTest` and `tests/js/display-size-ownership.test.js`.
 - A memory figure (`memory_get_usage()`, a memory limit, an ini value) is not a file size and
   keeps its own MB integer.
+
+---
+
+## Video resolutions — `VideoResolution` is the single authority
+
+`App\MediaInfo\VideoResolution` turns a video's width and height into the resolution label a
+person reads, such as 480p, 540p, 1080p, or 4K, and every place that shows one asks it: the
+Resolution column with its filters and styles, track titles, the track editor, the statistics,
+and Rename from MediaInfo. Its rule is total, so every size has a label. It counts a picture's
+lines from both sides, the height or the width a 16:9 frame of that height would have, and takes
+the nearest label, so a cropped 1920x804 is 1080p and a square-pixel DVD encode of 720x540 is
+480p, or 576p when its frame rate says PAL. `label()` is the PHP form and `labelSql()` the SQL
+form, and a test proves the two equal over a grid of sizes.
+
+- The size it reads is the main video stream's, which `App\MediaInfo\MainVideoStream` picks, so
+  a cover image stored as a video track is never read as the video. A query over
+  `mediainfo_video_tracks` that shows a video's values adds
+  `MediaColumnReferenceCatalog::trackRowCondition()` or `MainVideoStream::sqlCondition()`.
+- Nothing else maps a width or a height to a label. Enforced:
+  `ResolutionLabelsComeFromTheAuthorityTest`.
+- Where Tabularr writes a name Sonarr or Radarr reads, the quality token in it follows their own
+  rule, which `App\MediaInfo\ServarrQuality` ports from their source. It translates and never
+  names a resolution Tabularr shows.
+- Reading a resolution word out of a file or release name (`TitleMetadataParser`,
+  `ReleaseFactsParser`) and the player's streaming qualities (`HlsVideoMode`) are other questions
+  and keep their own words.
 
 ---
 
@@ -1412,6 +1534,26 @@ manual, the guides, and the websites, and it comes before every other rule in th
   a longer text to a place that holds it, such as a help icon, and never cuts its words.
 - Names stay short because they are names. Options, buttons, field labels, and titles keep
   their limits, unless the name itself is misread.
+
+Say only what the person needs where the text stands. This chooses which facts a text holds,
+and it never cuts words from the sentences that hold them.
+
+- Never restate what the screen already shows, such as a count in a column or the order a menu
+  names.
+- A callout holds one fact. Two facts that both matter are two places, such as a callout and a
+  tooltip, or a callout that shows only while its fact applies.
+- A warning holds only the problem. What to do about it is an action, such as a button, or one
+  short instruction.
+- The reason and the mechanism go to a tooltip or a help topic, where the person who asks why
+  finds them.
+- Understandable still comes first, so a fact the person needs in order to act stays where it
+  is, and this rule brings back no count of words or sentences.
+
+A file, a folder, an episode, a series, or a movie is never called by a bare "name" or "its
+name" in text a person reads. Say "file name", "folder name", "episode title", "series title",
+or "movie title", so an episode's name is its episode title everywhere. A thing that has only
+one name, such as a connection or a preset, may keep "name". A text that quotes another app's
+own field, or a rename token, keeps that app's word.
 
 Inline links to app pages use `AppLink::html()` with a `SettingsDestination` or `AppDestination` case.
 Settings references show the navigation path and share their labels and markup.
@@ -2465,6 +2607,7 @@ not added, and the task takes the listed one.
 | Empty | Deletes trash copies for good |
 | Export | Writes a file to take out of the app |
 | Extract | Copies tracks out of a video into files of their own |
+| Fetch | Asks a metadata provider for what Tabularr does not hold yet |
 | Find | Lists files by what the library knows of them, and changes none |
 | Finish | Completes the work an earlier run left owed |
 | Fix | Changes a working file so a player handles it |

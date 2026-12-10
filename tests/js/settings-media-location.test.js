@@ -65,6 +65,8 @@ let mod;
 let submit;
 /** @type {ReturnType<typeof vi.fn>} */
 let beforeRepoint;
+/** @type {ReturnType<typeof vi.fn>} */
+let onMoved;
 
 function el(id) {
     return /** @type {any} */ (document.getElementById(id));
@@ -117,7 +119,8 @@ beforeEach(async () => {
     /** @type {any} */ (HTMLFormElement.prototype).requestSubmit = submit;
     mod = await import('app/settings-media-location');
     beforeRepoint = vi.fn();
-    mod.initMediaLocationDialog({beforeRepoint});
+    onMoved = vi.fn();
+    mod.initMediaLocationDialog({beforeRepoint, onMoved});
 });
 
 afterEach(() => {
@@ -207,7 +210,7 @@ describe('Change Location dialog', () => {
         expect(el('media-location-preview').innerHTML).toBe('');
     });
 
-    it('queues the previewed move and reloads the page when its job completes', async () => {
+    it('queues the previewed move and draws the libraries again in place when its job completes', async () => {
         const reload = vi.fn();
         vi.spyOn(window, 'location', 'get').mockReturnValue(/** @type {any} */ ({reload}));
         requestJson.mockResolvedValue({ok: true, data: {ok: true, job_id: 42}, message: ''});
@@ -221,8 +224,10 @@ describe('Change Location dialog', () => {
         window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 7, status: 'completed'})}));
         window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 42, status: 'running'})}));
         expect(reload).not.toHaveBeenCalled();
+        expect(onMoved).not.toHaveBeenCalled();
         window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 42, status: 'completed'})}));
-        expect(reload).toHaveBeenCalledTimes(1);
+        expect(onMoved).toHaveBeenCalledTimes(1);
+        expect(reload).not.toHaveBeenCalled();
     });
 
     it('scopes the move to one library and names it in the title', async () => {

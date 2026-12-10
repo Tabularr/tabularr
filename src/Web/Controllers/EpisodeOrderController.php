@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
@@ -102,7 +103,7 @@ final class EpisodeOrderController
             [$service, $order] = [$request->getStringQuery('service'), $request->getStringQuery('order')];
         }
 
-        return $this->compareResponse($titleId, $service, $order, $request->getBoolQuery('body'));
+        return $this->compareResponse($request, $titleId, $service, $order, $request->getBoolQuery('body'));
     }
 
     /**
@@ -124,7 +125,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), $done->isInvalidArgumentFailure() ? 400 : 500);
         }
 
-        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
     }
 
     /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider. */
@@ -140,7 +141,7 @@ final class EpisodeOrderController
             return Response::html(self::errorLine(ReaderMessage::of($done)), 500);
         }
 
-        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+        return $this->compareResponse($request, $titleId, $service, $request->getStringInput('order'), true);
     }
 
     /**
@@ -177,7 +178,7 @@ final class EpisodeOrderController
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
         if ($request->getStringInput('from') === 'compare') {
-            $response = $this->compareFooter($titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
+            $response = $this->compareFooter($request, $titleId, $request->getStringInput('compare_service'), $request->getStringInput('compare_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
 
             return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
         }
@@ -185,7 +186,7 @@ final class EpisodeOrderController
         if ($request->getStringInput('refill') === '1' && $done->isSuccess()) {
             return MetadataChoicesController::announceOrder($this->matchesChanged->refill(Response::html(''), [$titleId]), $titleId, $this->logger);
         }
-        $response = $this->card($titleId, $request->getStringInput('card_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
+        $response = $this->card($titleId, $request->getStringInput('card_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'), $request->getStringInput('view_group'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
@@ -205,7 +206,7 @@ final class EpisodeOrderController
         $undo = $chosen->isSuccess() && $before->isSuccess()
             ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
             : null;
-        $response = $this->compareFooter($titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
+        $response = $this->compareFooter($request, $titleId, $service, $order, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
 
         return $undo === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
@@ -229,7 +230,7 @@ final class EpisodeOrderController
         $undo = $chosen->isSuccess() && $before->isSuccess()
             ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved, 'at' => $at, 'used_service' => $service, 'used' => $order], static fn(?string $value): bool => $value !== null)
             : null;
-        $response = $this->card($titleId, $request->getStringInput('card_order'), $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order);
+        $response = $this->card($titleId, $request->getStringInput('card_order'), $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo, $at, $service, $order, $request->getStringInput('view_group'));
 
         return $moved === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
     }
@@ -264,6 +265,7 @@ final class EpisodeOrderController
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
             'cardOrder' => $request->getStringQuery('card_order'),
+            'viewGroup' => $request->getStringQuery('view_group'),
         ]));
     }
 
@@ -277,8 +279,9 @@ final class EpisodeOrderController
      * @param string $at Where the person pressed the button, as {@see pressedAt()} reads it.
      * @param string $usedService The provider type of the order Set in Tabularr chose.
      * @param string $usedOrder The order Set in Tabularr chose.
+     * @param string $viewGroup The group of the view the card stands in, which a card in another group says it moved from.
      */
-    private function card(int $titleId, string $cardOrder, string $notice, bool $failed, ?array $undo, string $at = '', string $usedService = '', string $usedOrder = ''): Response
+    private function card(int $titleId, string $cardOrder, string $notice, bool $failed, ?array $undo, string $at = '', string $usedService = '', string $usedOrder = '', string $viewGroup = ''): Response
     {
         $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
         if ($row->isFailure() || $row->getValue() === null) {
@@ -293,6 +296,7 @@ final class EpisodeOrderController
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
             'cardOrder' => $cardOrder,
+            'viewGroup' => $viewGroup,
             'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
         ])));
     }
@@ -309,16 +313,20 @@ final class EpisodeOrderController
         }
         $done = $this->orders->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'Tabularr fetched the other orders of this series from ' . ListWords::joined($done->getValue()) . '.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'Tabularr fetched the other orders of this series from ' . ListWords::joined($done->getValue()) . '.', $done->isFailure(), null, viewGroup: $request->getStringInput('view_group'));
     }
 
-    /** POST /ui/title/{id}/episode-orders/hide. */
+    /**
+     * POST /ui/title/{id}/episode-orders/hide. From a card of Episode Matching, sent with `from`
+     * review, the card is drawn again in its own place in its new state, saying where the series
+     * now belongs, and leaves the view only when the page is loaded again.
+     */
     public function hide(Request $request): Response
     {
         return $this->act($request, fn(int $titleId): Result => $this->orders->setHidden($titleId, true));
     }
 
-    /** POST /ui/title/{id}/episode-orders/unhide. */
+    /** POST /ui/title/{id}/episode-orders/unhide, drawn as {@see hide()} is. */
     public function unhide(Request $request): Response
     {
         return $this->act($request, fn(int $titleId): Result => $this->orders->setHidden($titleId, false));
@@ -468,8 +476,9 @@ final class EpisodeOrderController
     }
 
     /**
-     * Runs one action on a series from a row of Metadata Matches, which becomes a line saying what
-     * the action did.
+     * Runs one action on a series from a row of Metadata Matches. From a card of Episode Matching
+     * the card is drawn again with what the action did, and elsewhere the row becomes a line saying
+     * what the action did.
      *
      * @param callable(int): Result<string> $action
      */
@@ -482,6 +491,9 @@ final class EpisodeOrderController
         $done = $action($titleId)->log($this->resultHandler, __METHOD__);
         if ($done->isFailure()) {
             $this->logger->notice('An episode order action failed title=' . $titleId . ' error=' . $done->getMessage(), LogCategory::forClass(self::class));
+        }
+        if ($request->getStringInput('from') === 'review') {
+            return $this->card($titleId, $request->getStringInput('card_order'), $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, viewGroup: $request->getStringInput('view_group'));
         }
 
         return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
@@ -509,9 +521,9 @@ final class EpisodeOrderController
         ]));
     }
 
-    private function compareResponse(int $titleId, string $service, string $order, bool $bodyOnly): Response
+    private function compareResponse(Request $request, int $titleId, string $service, string $order, bool $bodyOnly): Response
     {
-        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
@@ -530,9 +542,9 @@ final class EpisodeOrderController
      *
      * @param array<string, string>|null $undo
      */
-    private function compareFooter(int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
+    private function compareFooter(Request $request, int $titleId, string $service, string $order, string $notice, bool $failed, ?array $undo): Response
     {
-        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        $read = $this->orders->compare($titleId, $service, $order, $this->browserDates($request))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
         }
@@ -544,6 +556,12 @@ final class EpisodeOrderController
             'footerFailed' => $failed,
             'footerUndo'   => $undo,
         ]));
+    }
+
+    /** The dates the browser reads, which the media servers' sentences in Compare Episodes name. */
+    private function browserDates(Request $request): DateFormatter
+    {
+        return $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
     }
 
     /** @param list<list<string|int|float|null>> $rows */

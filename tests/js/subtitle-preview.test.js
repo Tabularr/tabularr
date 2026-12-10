@@ -224,6 +224,47 @@ describe('subtitle-preview', () => {
         expect(players[0].setSubtitles).toHaveBeenCalledWith([{kind: 'ass', text: '1\n00:00:01,000 --> 00:00:02,000\nTide\n'}]);
     });
 
+    it('keeps Follow video as the person left it when the next column of the same video takes the player', async () => {
+        const first = column();
+        mountColumn(first);
+        await settle();
+        const follow = /** @type {HTMLInputElement} */ (first.querySelector('.follow'));
+        follow.checked = false;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        first.remove();
+        await settle();
+        const second = column({source: 'embedded:12:uid:9', kind: 'ass'});
+        mountColumn(second);
+        await settle();
+        const scroller = /** @type {HTMLElement} */ (second.querySelector('.sp-cues-scroll'));
+        Object.defineProperty(scroller, 'clientHeight', {value: 10});
+        const cue = /** @type {HTMLElement} */ (second.querySelectorAll('tbody tr')[1]);
+        Object.defineProperty(cue, 'offsetTop', {value: 300});
+        players[0].tick(3.5);
+
+        expect(/** @type {HTMLInputElement} */ (second.querySelector('.follow')).checked).toBe(false);
+        expect(cue.classList.contains('is-playing')).toBe(true);
+        expect(scroller.scrollTop).toBe(0);
+    });
+
+    it('follows the video in a column of another video, whatever the last column was left at', async () => {
+        const first = column();
+        mountColumn(first);
+        await settle();
+        const follow = /** @type {HTMLInputElement} */ (first.querySelector('.follow'));
+        follow.checked = false;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        first.remove();
+        await settle();
+        const other = column({videoId: 13});
+        mountColumn(other);
+        await settle();
+
+        expect(/** @type {HTMLInputElement} */ (other.querySelector('.follow')).checked).toBe(true);
+    });
+
     it('starts on the audio in the language of the subtitle and follows the next subtitle to its own language', async () => {
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
             ok: true,
@@ -386,5 +427,94 @@ describe('subtitle-preview', () => {
 
         expect(second.classList.contains('is-playing')).toBe(true);
         expect(scroller.scrollTop).toBe(0);
+    });
+
+    /**
+     * A mounted column whose second cue sits below the scroll area, with its Follow video switch.
+     * @returns {Promise<{section: HTMLElement, scroller: HTMLElement, second: HTMLElement, follow: HTMLInputElement}>}
+     */
+    async function followedColumn() {
+        const section = column();
+        mountColumn(section);
+        await settle();
+        const scroller = /** @type {HTMLElement} */ (section.querySelector('.sp-cues-scroll'));
+        Object.defineProperty(scroller, 'clientHeight', {value: 30});
+        const second = /** @type {HTMLElement} */ (section.querySelectorAll('tbody tr')[1]);
+        Object.defineProperty(second, 'offsetTop', {value: 300});
+        const follow = /** @type {HTMLInputElement} */ (section.querySelector('.follow'));
+
+        return {section, scroller, second, follow};
+    }
+
+    /** Scrolls the list as the browser does after a person's input: the position moves, then `scroll` fires. */
+    function scrollTo(scroller, top) {
+        scroller.scrollTop = top;
+        scroller.dispatchEvent(new Event('scroll'));
+    }
+
+    it('turns Follow video off when the person scrolls the cue list with the wheel, and the list stays where they put it', async () => {
+        const {scroller, second, follow} = await followedColumn();
+
+        scroller.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 120}));
+        scrollTo(scroller, 120);
+        players[0].tick(3.5);
+
+        expect(follow.checked).toBe(false);
+        expect(second.classList.contains('is-playing')).toBe(true);
+        expect(scroller.scrollTop).toBe(120);
+    });
+
+    it('turns Follow video off for a scroll by touch, by dragging the scroll bar, and by a key', async () => {
+        for (const input of [
+            (scroller) => scroller.dispatchEvent(new Event('touchstart', {bubbles: true})),
+            (scroller) => scroller.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})),
+            () => document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'PageDown'})),
+        ]) {
+            document.body.innerHTML = '';
+            resetSubtitlePreviewForTests();
+            const {scroller, follow} = await followedColumn();
+
+            input(scroller);
+            scrollTo(scroller, 80);
+
+            expect(follow.checked).toBe(false);
+            document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true}));
+        }
+    });
+
+    it('keeps following through the scrolls Follow video makes itself, even right after a click in the list', async () => {
+        const {scroller, second, follow} = await followedColumn();
+
+        second.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+        players[0].tick(3.5);
+        scroller.dispatchEvent(new Event('scroll'));
+
+        expect(scroller.scrollTop).toBe(290);
+        expect(follow.checked).toBe(true);
+    });
+
+    it('keeps following when the list moves with no person scrolling it, or while they type in the search', async () => {
+        const {section, scroller, follow} = await followedColumn();
+
+        scrollTo(scroller, 40);
+        const search = /** @type {HTMLInputElement} */ (section.querySelector('input[type="search"]'));
+        search.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'End'}));
+        scrollTo(scroller, 0);
+
+        expect(follow.checked).toBe(true);
+    });
+
+    it('jumps back to the playing cue when Follow video is turned on again', async () => {
+        const {scroller, follow} = await followedColumn();
+        scroller.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 60}));
+        scrollTo(scroller, 60);
+        players[0].tick(3.5);
+        expect(follow.checked).toBe(false);
+        expect(scroller.scrollTop).toBe(60);
+
+        follow.checked = true;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        expect(scroller.scrollTop).toBe(290);
     });
 });

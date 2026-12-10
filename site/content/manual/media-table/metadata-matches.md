@@ -133,7 +133,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 | *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
 | *No Episodes* | The provider the series is matched on lists no episodes for it, or you marked it as not on that provider. |
-| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file as the wrong episode. |
+| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, and no media server shows a file outside the specials as the wrong episode. |
 | *Hidden* | You hid the series from its group. |
 | *Set by You* | You set the episode order Tabularr numbers the series by. |
 | *Set in Media Servers* | Tabularr set the order a media server shows the series in. |
@@ -142,7 +142,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | Name | Meaning |
 |---|---|
-| *Wrong Episodes* | A media server shows the file as another episode, or matches it to no episode. |
+| *Wrong Episodes* | A media server shows the file as another episode, or matches it to no episode, and its series waits for nothing under Episode Matching. Order Pending lists the files of a series that waits there. |
 | *Order Pending* | A media server shows the file wrong, and its series waits under Episode Matching, so the file often shows right once the series' order is set. |
 
 ### Compare Providers, or Compare
@@ -197,7 +197,7 @@ A title leaves the page by itself once Sonarr, Radarr, a media server, or its fo
 
 *Hide* puts a title out of the way without deciding anything about it. It leaves *Title: Potential Match*, *Title: No Match*, that provider's *Title: Missing* view, and the count in the top bar, and is listed under *Hidden* instead. It stays hidden through every later search until you choose *Unhide*. A hidden title that gets a match leaves *Hidden* by itself, since it is no longer missing anything. Hiding a title on TMDB doesn't hide it from TVDB's lists.
 
-*Hide*, and *Unhide* on *Hidden*, draw the page you are on again in place, so the rows after the one that left move up, the page stays scrolled where it was, and the view's count and the pages follow. When the row was the only one on the last page, the page before it opens. *Hide* and *Hide All* on *Media Server Matching* do the same.
+*Hide*, and *Unhide* on *Hidden*, update the page you are on in place, so the rows after the one that left move up, the page stays scrolled where it was, and the view's count and the pages follow. Every other title keeps its open *Details*, and an *Episode Matching* card stays open on its order. The focus moves to the same button of the next row, or of the row before when no row follows, so you can hide one row after another from the keyboard. When the row was the only one on the last page, the page before it opens. *Hide* and *Hide All* on *Media Server Matching* do the same.
 
 Each title's box opens with a bar across its top, which says *Needs a match* for a title you haven't decided on yet, with a person with a check mark for a title on *Title: Potential Match*, or what the title holds, such as *Matched* with a check, so you can see where one title's possible matches end and the next title begins as you scroll. Then come the title's own poster, its folder, and the provider it is waiting on. On a *Missing* or *Hidden* view, a mark above its name says why it has no match, and a line under it separates the title from its candidates. Under its name is what its files tell Tabularr: runtime, audio languages, and, for a series, seasons and episodes. Then come the IDs it already has, each after its site's name, which links to the title's page on that site. Pointing at an ID shows a button after it that copies the ID alone. An ID that its own site, TMDB or TVDB, answered it no longer holds is marked *No longer exists*, and pointing at the mark says that the site deleted the record or merged it into the record of another title. Then come the other names its sources give it, which are shown in quotation marks when there are several or when one holds a comma, so a name such as “Crouching Tiger, Hidden Dragon” reads as one name. Its candidates follow under *Possible Matches*. A candidate shows:
 
@@ -265,7 +265,7 @@ Just under the *Search Match* field, *Try searching for:* lists each other name 
 - an ID, such as `949`
 - the address of the title's page on that provider, such as `https://www.themoviedb.org/movie/949` or `https://thetvdb.com/series/black-rider`
 
-An empty search uses the folder's own name and year. When the provider gives no answer, the row shows a line that says why, such as that no answer arrived or that the provider had too many requests, so search again a moment later. *Nothing found* means the provider answered and holds no such title. While Tabularr waits for the provider, the *Search Match* button shows a spinner and stays pressed in, and pressing it again does nothing until the answer or the reason for no answer arrives.
+An empty search uses the folder's own name and year. When the provider gives no answer, the row shows a line that says why, such as that no answer arrived or that the provider had too many requests, so search again a moment later. *Nothing found* means the provider answered and holds no such title. While Tabularr waits for the provider, the *Search Match* button shows a spinner, and pressing it again does nothing until the answer or the reason for no answer arrives.
 
 Every action except *Hide* and *Unhide* runs {task:2522e26c} or {task:92a9f0b3} on the title's folder in the background, so the title's fields change when it ends. The row then says what happened. The *Matches* list, the view's count, and the pages update at once, as the top bar does, and again when a scan ends. They also follow at once when a change to {setting:metadata.match_titles}, or to *Shows Another Episode* or *Not Matched* on {page:Settings.Metadata}, is saved in another tab. The other rows stay where they are until you change the view, the type, or the page. In every other tab that shows the view, the title's box leaves the list as soon as you decide, so it never waits there for a second decision. A *Confirm* of the match a title already has, such as from a box that another tab or a second click left open, changes nothing and sends nothing to the provider or the media server again, and the row says that the match was already confirmed.
 

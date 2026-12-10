@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Timing;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -263,6 +264,171 @@ final class SubtitleRetimerTest extends TestCase
         self::assertSame('The sync would keep 5 of 11 cues.', (new SubtitleRetiming('', 11, 6, 0))->refusal());
         self::assertNull((new SubtitleRetiming('', 11, 5, 0))->refusal());
         self::assertNull((new SubtitleRetiming('', 10, 9, 0))->refusal(), 'a short subtitle may lose most of its cues');
+    }
+
+    /**
+     * Three parts move their lines by their own offsets, the lines between them are taken out and
+     * the rest numbered again, and a line moved across a join ends where the next part's first
+     * line starts.
+     */
+    public function testAnSrtFileTakesAChangeInThreeParts(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:02,000\n<i>One</i>\n\n2\n00:00:03,000 --> 00:00:05,000\nTwo\n{\\an8}top\n\n"
+            . "3\n00:00:10,000 --> 00:00:11,000\nCut scene\n\n4\n00:00:12,000 --> 00:00:13,000\nFour\n\n"
+            . "5\n00:00:14,000 --> 00:00:15,000\nFive\n\n6\n00:00:20,000 --> 00:00:21,000\nCut again\n\n"
+            . "7\n00:00:30,000 --> 00:00:31,000\nSeven\n";
+
+        $retimed = $this->retimeInParts($text, 'srt', [
+            SubtitleSyncPart::range(1, 2, 1.0, 1000),
+            SubtitleSyncPart::range(4, 5, 1.0, -7000),
+            SubtitleSyncPart::range(7, null, 1.001, -10_000),
+        ]);
+
+        self::assertSame(
+            "1\n00:00:02,000 --> 00:00:03,000\n<i>One</i>\n\n2\n00:00:04,000 --> 00:00:05,000\nTwo\n{\\an8}top\n\n"
+            . "3\n00:00:05,000 --> 00:00:06,000\nFour\n\n4\n00:00:07,000 --> 00:00:08,000\nFive\n\n"
+            . "5\n00:00:20,030 --> 00:00:21,031\nSeven\n",
+            $retimed->text,
+        );
+        self::assertSame(7, $retimed->cues);
+        self::assertSame(2, $retimed->dropped);
+        self::assertSame([3, 6], $retimed->takenOut);
+    }
+
+    /**
+     * An ASS file stored by style lists the dialogue of the whole video and then the signs of the
+     * whole video, so each stretch of the video has lines in both lists, and a part moves the
+     * lines it lists wherever the file holds them.
+     */
+    public function testAnAssFileStoredByStyleTakesPartsOfScatteredLines(): void
+    {
+        $head = "[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+";
+        $line = static fn(string $start, string $end, string $style, string $text): string => "Dialogue: 0,{$start},{$end},{$style},,0,0,0,,{$text}
+";
+        $text = $head
+            . $line('0:00:10.00', '0:00:12.00', 'Default', 'Before the cut')
+            . $line('0:01:10.00', '0:01:12.00', 'Default', 'In the cut scene')
+            . $line('0:02:10.00', '0:02:12.00', 'Default', 'After the cut')
+            . $line('0:00:20.00', '0:00:22.00', 'Sign', 'A sign before')
+            . $line('0:02:20.00', '0:02:22.00', 'Sign', 'A sign after');
+
+        $retimed = $this->retimeInParts($text, 'ass', [
+            new SubtitleSyncPart([1, 4], 1.0, 1000),
+            new SubtitleSyncPart([3, 5], 1.0, -60_000),
+        ]);
+
+        self::assertSame(
+            $head
+            . $line('0:00:11.00', '0:00:13.00', 'Default', 'Before the cut')
+            . $line('0:01:10.00', '0:01:12.00', 'Default', 'After the cut')
+            . $line('0:00:21.00', '0:00:23.00', 'Sign', 'A sign before')
+            . $line('0:01:20.00', '0:01:22.00', 'Sign', 'A sign after'),
+            $retimed->text,
+        );
+        self::assertSame([2], $retimed->takenOut);
+    }
+
+    /**
+     * A WebVTT file keeps its header, its style and note blocks, each cue's identifier and
+     * settings, and the timestamps inside a cue's text, which move by the cue's own part.
+     */
+    public function testAWebVttFileTakesAChangeInThreeParts(): void
+    {
+        $text = "WEBVTT\n\nSTYLE\n::cue { color: yellow }\n\nNOTE kept note\n\n"
+            . "one\n00:01.000 --> 00:03.000 line:0 position:20%\n<v Ann>Hi <00:01.500>there\n\n"
+            . "00:04.000 --> 00:05.000\nCut\n\nNOTE between\n\n"
+            . "00:06.000 --> 00:08.000 align:start\n<b>Bold</b>\n\n"
+            . "00:09.000 --> 00:10.000\nGone\n\nlast\n00:20.000 --> 00:21.000\nEnd\n";
+
+        $retimed = $this->retimeInParts($text, 'vtt', [
+            SubtitleSyncPart::range(1, 1, 1.0, 2000),
+            SubtitleSyncPart::range(3, 3, 1.0, -2500),
+            SubtitleSyncPart::range(5, null, 1.0, -10_000),
+        ]);
+
+        self::assertSame(
+            "WEBVTT\n\nSTYLE\n::cue { color: yellow }\n\nNOTE kept note\n\n"
+            . "one\n00:03.000 --> 00:03.500 line:0 position:20%\n<v Ann>Hi <00:03.500>there\n\n"
+            . "NOTE between\n\n"
+            . "00:03.500 --> 00:05.500 align:start\n<b>Bold</b>\n\n"
+            . "last\n00:10.000 --> 00:11.000\nEnd\n",
+            $retimed->text,
+        );
+        self::assertSame([2, 4], $retimed->takenOut);
+        self::assertSame(2, $retimed->dropped);
+    }
+
+    /**
+     * An ASS file numbers its Dialogue and Comment events as lines, keeps its script info, styles,
+     * fields, positions, and comments, and scales an event's override lengths by its own part's
+     * speed.
+     */
+    public function testAnAssFileTakesAChangeInThreeParts(): void
+    {
+        $head = "[Script Info]\n; Script generated by hand\nTitle: Parts\n\n[V4+ Styles]\nFormat: Name, Fontname\nStyle: Default,Arial\n\n"
+            . "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+        $text = $head
+            . "Comment: 0,0:00:00.00,0:00:00.00,Default,,0,0,0,template,{\\k10}\n"
+            . "Dialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\pos(10,20)}Hello, there\n"
+            . "Dialogue: 0,0:00:04.00,0:00:05.00,Default,,0,0,0,,Cut scene\n"
+            . "Dialogue: 0,0:00:06.00,0:00:08.00,Sign,,0,0,0,,{\\fad(200,400)}Sign\n"
+            . "Comment: 0,0:00:09.00,0:00:10.00,Default,,0,0,0,,a note\n"
+            . "Dialogue: 0,0:00:20.00,0:00:21.00,Default,,0,0,0,,End\n";
+
+        $retimed = $this->retimeInParts($text, 'ass', [
+            SubtitleSyncPart::range(1, 2, 1.0, 1000),
+            SubtitleSyncPart::range(4, 5, 2.0, -9000),
+            SubtitleSyncPart::range(6, null, 1.0, -9000),
+        ]);
+
+        self::assertSame(
+            $head
+            . "Comment: 0,0:00:01.00,0:00:01.00,Default,,0,0,0,template,{\\k10}\n"
+            . "Dialogue: 0,0:00:02.00,0:00:03.00,Default,Ann,0,0,0,,{\\pos(10,20)}Hello, there\n"
+            . "Dialogue: 0,0:00:03.00,0:00:07.00,Sign,,0,0,0,,{\\fad(400,800)}Sign\n"
+            . "Comment: 0,0:00:09.00,0:00:11.00,Default,,0,0,0,,a note\n"
+            . "Dialogue: 0,0:00:11.00,0:00:12.00,Default,,0,0,0,,End\n",
+            $retimed->text,
+        );
+        self::assertSame(4, $retimed->cues);
+        self::assertSame(1, $retimed->dropped);
+        self::assertSame([3], $retimed->takenOut);
+    }
+
+    /** Lines that overlap inside one part keep their overlap, because only a join is checked. */
+    public function testLinesThatOverlapInsideOnePartStayAsTheyAre(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:04,000\nA\n\n2\n00:00:02,000 --> 00:00:03,000\nB\n";
+
+        self::assertSame(
+            "1\n00:00:02,000 --> 00:00:05,000\nA\n\n2\n00:00:03,000 --> 00:00:04,000\nB\n",
+            $this->retimeInParts($text, 'srt', [SubtitleSyncPart::range(1, null, 1.0, 1000)])->text,
+        );
+    }
+
+    /** A part that moves its first line to start before a line of the part before it is refused. */
+    public function testPartsThatPutALineBeforeTheLineBeforeItAreRefused(): void
+    {
+        $text = "1\n00:00:05,000 --> 00:00:06,000\nA\n\n2\n00:00:07,000 --> 00:00:08,000\nB\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(2, null, 1.0, -3000)])->getValue();
+
+        $result = (new SubtitleRetimer())->retime($text, 'srt', $change);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('Line 2 would start before line 1, so the parts would put the lines out of order.', $result->getMessage());
+    }
+
+    /** @param list<SubtitleSyncPart> $parts */
+    private function retimeInParts(string $text, string $extension, array $parts): SubtitleRetiming
+    {
+        $change = SubtitleSyncChange::inParts($parts);
+        self::assertTrue($change->isSuccess(), $change->getMessage());
+        $result = (new SubtitleRetimer())->retime($text, $extension, $change->getValue());
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return $result->getValue();
     }
 
     private function change(int $offset, string $speed = 'none', float $factor = 1.0): SubtitleSyncChange

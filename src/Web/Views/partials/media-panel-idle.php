@@ -13,9 +13,10 @@ declare(strict_types=1);
 ?>
 <div id="library-stats-panel-loader"
      hx-get="/partials/library-panel"
-     hx-trigger="load, libraryChanged from:body, libraryStatsReady, live-updates-opened from:body"
+     hx-target="this" hx-disinherit="hx-target" hx-trigger="load, libraryChanged from:body, libraryStatsReady, live-updates-opened from:body"
      hx-swap="innerHTML"
-     hx-include="#filter-library-ids">
+     hx-include="#filter-library-ids"
+     data-live-morph>
     <div class="media-panel-loading">
 
     </div>

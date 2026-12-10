@@ -448,7 +448,26 @@ final class MediaRowEnricherTest extends TestCase
         self::assertSame('1080p:1920:1080 | 720p:1280:720', $result[0]->extra['col_video_resolution']);
     }
 
-    public function testResolutionWithNoTrackValueStaysEmpty(): void
+    public function testResolutionWithNoSizeStaysEmpty(): void
+    {
+        $repo = self::createStub(MediaRowEnrichmentRepository::class);
+        $repo->method('fetchMultiTrackColumns')
+            ->willReturn(Result::successWithArray([
+                1 => [
+                    ['media_file_id' => 1, 'width' => null, 'height' => null, 'stream_order' => 0, 'id' => 10],
+                ],
+            ], 'ok'));
+
+        $enricher = $this->makeEnricher($repo);
+        $rows = [$this->makeRow(1)];
+
+        $result = $enricher->resolveMultiTrackColumns($rows, ['video.resolution']);
+
+        self::assertNull($result[0]->extra['col_video_resolution']);
+    }
+
+    /** A track with one side measured is named from that side, as VideoResolution names it. */
+    public function testResolutionWithOneSideIsNamedFromThatSide(): void
     {
         $repo = self::createStub(MediaRowEnrichmentRepository::class);
         $repo->method('fetchMultiTrackColumns')
@@ -463,7 +482,7 @@ final class MediaRowEnricherTest extends TestCase
 
         $result = $enricher->resolveMultiTrackColumns($rows, ['video.resolution']);
 
-        self::assertNull($result[0]->extra['col_video_resolution']);
+        self::assertSame('1080p:1920:0', $result[0]->extra['col_video_resolution']);
     }
 
     public function testDoesNotLeakTracksAcrossFiles(): void

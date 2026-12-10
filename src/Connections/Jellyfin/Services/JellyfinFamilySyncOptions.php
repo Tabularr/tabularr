@@ -16,11 +16,16 @@ namespace App\Connections\Jellyfin\Services;
  * TV library's count check read again, and of a library whose count check started a full walk
  * that then saw every item, which
  * {@see \App\MediaServer\Sync\MediaServerSyncRequest} says more about.
+ *
+ * `$keepsReadKeys` keeps the change key of each movie, episode, and track the walk reads, which
+ * Get Recent Changes from Managers and Servers asks for, as
+ * {@see \App\MediaServer\Support\MediaServerReadKeys} says.
  */
 final readonly class JellyfinFamilySyncOptions
 {
     public function __construct(
         public bool $fullWalk = true,
         public bool $sweepsAfterCountCheck = false,
+        public bool $keepsReadKeys = false,
     ) {}
 }

@@ -3,7 +3,7 @@
   "preset_type": "filter",
   "name": "Plex Title Mismatch",
   "category": "Field Comparisons",
-  "description": "Finds titles whose library name differs from the Plex title.",
+  "description": "Finds titles that Tabularr names differently from Plex.",
   "keywords": [
     "field comparison",
     "field to field",

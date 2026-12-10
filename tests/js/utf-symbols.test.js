@@ -97,10 +97,25 @@ describe('searchUtfSymbols()', () => {
     it('finds symbols by keyword substring', () => {
         const results = searchUtfSymbols('arrow');
         expect(results.length).toBeGreaterThan(5);
-        // All results should have 'arrow' in their keywords.
+        // Every result has 'arrow' in its keywords or in its Unicode name.
         for (const r of results) {
-            const hasArrow = r.keywords.some(kw => kw.includes('arrow'));
-            expect(hasArrow).toBe(true);
+            const hasArrow = r.keywords.some(kw => kw.includes('arrow')) || r.name.includes('arrow');
+            expect(hasArrow, r.glyph).toBe(true);
+        }
+    });
+
+    it('finds a symbol by its Unicode name', () => {
+        expect(searchUtfSymbols('broken circle')[0].glyph).toBe('⎋');
+        expect(searchUtfSymbols('wastebasket')[0].glyph).toBe('🗑');
+    });
+
+    it('names every symbol, and every flag by its country', () => {
+        for (const entry of UTF_SYMBOLS) {
+            expect(entry.name, entry.glyph).toMatch(/^[a-z]/);
+            expect(entry.name, entry.glyph).toBe(entry.name.toLowerCase());
+            if (entry.isFlag) {
+                expect(entry.name, entry.glyph).toMatch(/^flag: /);
+            }
         }
     });
 

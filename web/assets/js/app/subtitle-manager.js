@@ -24,7 +24,7 @@ import {requestJson} from "app/json-request";
 import {followJob} from "app/restore-job";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {initComboboxAuto} from "app/combobox";
+import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {extractErrorMessage} from "app/core";
 import {postForm, postJson} from "app/csrf";
 import {installLanguageField} from "app/language-field";
@@ -68,6 +68,14 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
+
+/**
+ * The Sync to Speech module once a step has shown its panel, or null before. The step loads it
+ * with `import()`, because the Media page does not fetch it before it runs.
+ *
+ * @type {typeof import("app/subtitle-step-speech") | null}
+ */
+let speechModule = null;
 
 /** How many refusals an action button's tooltip names before it stops listing. */
 const TOOLTIP_REFUSALS = 4;
@@ -330,6 +338,7 @@ function openStep(action, options = {}) {
     resetConvert();
     resetCover();
     resetSync();
+    speechModule?.resetSpeech();
     resetLayout();
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
     void renderStep();
@@ -489,6 +498,12 @@ function placeStep(root, html) {
     paintConvert(root);
     paintCover(root);
     paintSync(root);
+    if (root.querySelector("[data-speech-panel]") !== null) {
+        void import("app/subtitle-step-speech").then((module) => {
+            speechModule = module;
+            module.paintSpeech(root);
+        });
+    }
     syncFixPlayer(root);
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.
@@ -1043,12 +1058,6 @@ registerActions({
         setValue(String(element.dataset.field || ""), String(element.dataset.value || ""));
         void renderStep();
     },
-    "subtitles.step-select": (element) => {
-        if (element instanceof HTMLSelectElement && element.value !== "mixed") {
-            setValue(String(element.dataset.field || ""), element.value);
-            void renderStep();
-        }
-    },
     "subtitles.step-combo": (element, event) => {
         const value = event?.target instanceof HTMLInputElement ? event.target.value : "";
         if (value !== "mixed" && element.contains(/** @type {Node} */ (event?.target))) {
@@ -1095,8 +1104,9 @@ registerActions({
     },
     "subtitles.upload-row-select": (element) => {
         const row = element.closest("[data-step-row]");
-        if (row instanceof HTMLElement && element instanceof HTMLSelectElement) {
-            setRowValue(String(row.dataset.stepRow || ""), String(element.dataset.field || ""), element.value);
+        const value = getComboboxFromElement(element)?.getValue();
+        if (row instanceof HTMLElement && typeof value === "string") {
+            setRowValue(String(row.dataset.stepRow || ""), String(element.dataset.field || ""), value);
             void renderStep();
         }
     },

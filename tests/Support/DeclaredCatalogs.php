@@ -16,7 +16,7 @@ final class DeclaredCatalogs
     /** @return list<string> Every setting key that accepts the automatic sentinel, in catalog order. */
     public static function autoCapableKeys(): array
     {
-        return array_keys(array_filter(SettingsRegistry::SETTING_DEFAULTS, static fn(array $definition): bool => ($definition['auto'] ?? false) === true));
+        return array_keys(array_filter(SettingsRegistry::definitions(), static fn(array $definition): bool => ($definition['auto'] ?? false) === true));
     }
 
     /** @return array<string, array{alias: string, sql: string, on: string, needs: string, scope: string}> */

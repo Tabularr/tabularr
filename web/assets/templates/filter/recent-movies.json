@@ -1,10 +1,10 @@
 {
   "version": 1,
   "preset_type": "filter",
-  "name": "Recent Movies",
+  "name": "Released in the Last 5 Years",
   "category": "Movies",
-  "description": "Finds movies released in 2020 or later.",
-  "keywords": ["new", "year", "modern"],
+  "description": "Finds movies released this year or in the five years before it, so the years it finds move with the date.",
+  "keywords": ["recent", "new", "year", "modern"],
   "config": {
     "rules": [
       {
@@ -20,7 +20,7 @@
         "field": "release_year",
         "operator": "gte",
         "values": [
-          "2020"
+          "5 years ago"
         ]
       }
     ],

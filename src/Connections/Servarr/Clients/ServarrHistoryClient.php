@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\JsonArrayStream;
@@ -58,14 +60,17 @@ class ServarrHistoryClient extends AbstractServarrClient
         $url = $context->getApiPrefix() . '/history/since?' . http_build_query(['date' => gmdate('Y-m-d\TH:i:s\Z', $since)]);
         $errorContext = 'Error fetching history from ' . $context->getConnectionName();
         $timedOut = false;
+        $failure = null;
         $handle = $this->getJsonBodyStream($context, $url, $errorContext, $maxBytes, $timeoutSeconds, static function () use (&$timedOut): void {
             $timedOut = true;
+        }, static function (ConnectionFailure $kind) use (&$failure): void {
+            $failure = $kind;
         });
         if ($handle === null) {
-            return $timedOut ? $this->unread($context, $url)->withFailureReason(TransferFailure::TimeLimit) : $this->unread($context, $url);
+            return $timedOut ? $this->unread($context, $url, $failure)->withFailureReason(TransferFailure::TimeLimit) : $this->unread($context, $url, $failure);
         }
 
-        return $this->eachRecord($handle, $each, $errorContext, $context, $url);
+        return $this->eachRecord($handle, $each, $context, $url);
     }
 
     /**
@@ -89,19 +94,20 @@ class ServarrHistoryClient extends AbstractServarrClient
             'sortDirection' => 'descending',
         ]);
         $errorContext = 'Error fetching page ' . $page . ' of the history of ' . $context->getConnectionName();
-        $handle = $this->getJsonBodyStream($context, $url, $errorContext, $maxBytes);
+        $failure = null;
+        $handle = $this->getJsonBodyStream($context, $url, $errorContext, $maxBytes, onFailure: static function (ConnectionFailure $kind) use (&$failure): void {
+            $failure = $kind;
+        });
         if ($handle === null) {
-            return $this->unread($context, $url);
+            return $this->unread($context, $url, $failure);
         }
         if (!self::seekRecords($handle)) {
             fclose($handle);
-            $this->logger->error($errorContext . ': the answer holds no list of records.', LogCategory::forClass(self::class));
-            $this->fetchFailures->recordFailure();
 
-            return $this->unread($context, $url);
+            return $this->unread($context, $url, $this->unreadable($context, $url, 'the answer holds no list of records'));
         }
 
-        return $this->eachRecord($handle, $each, $errorContext, $context, $url);
+        return $this->eachRecord($handle, $each, $context, $url);
     }
 
     /**
@@ -112,7 +118,7 @@ class ServarrHistoryClient extends AbstractServarrClient
      * @param \Closure(array<array-key, mixed>): void $each
      * @return Result<int>
      */
-    private function eachRecord($handle, \Closure $each, string $errorContext, ServarrContext $context, string $url): Result
+    private function eachRecord($handle, \Closure $each, ServarrContext $context, string $url): Result
     {
         $records = 0;
         $stream = new JsonArrayStream();
@@ -125,10 +131,7 @@ class ServarrHistoryClient extends AbstractServarrClient
         fclose($handle);
 
         if ($stream->getError() !== null) {
-            $this->logger->error($errorContext . ': ' . $stream->getError(), LogCategory::forClass(self::class));
-            $this->fetchFailures->recordFailure();
-
-            return $this->unread($context, $url);
+            return $this->unread($context, $url, $this->unreadable($context, $url, $stream->getError()));
         }
 
         return Result::successWithInt($records);
@@ -151,11 +154,24 @@ class ServarrHistoryClient extends AbstractServarrClient
         return fseek($handle, $match[0][1] + strlen($match[0][0]) - 1) === 0;
     }
 
-    /** @return Result<int> */
-    private function unread(ServarrContext $context, string $url): Result
+    /**
+     * The failure of a history read, carrying the kind of failure when one is known. A known kind
+     * means the request's failure was logged already in the one line it gets, so this Result is
+     * a debug line and the Events page shows one row for the request.
+     *
+     * @return Result<int>
+     */
+    private function unread(ServarrContext $context, string $url, ?ConnectionFailure $failure = null): Result
     {
-        return Result::commandFailure(
+        $unread = Result::commandFailure(
             'Could not read the history of ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
+            $failure === null ? LogLevel::Error : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+
+        if ($failure !== null) {
+            $unread = $unread->withFailureReason($failure);
+        }
+
+        return $unread;
     }
 }

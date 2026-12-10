@@ -33,6 +33,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleChecks\BazarrSubtitleArrivals;
 use App\Tasks\System\CleanUpAfterUpgradesLauncher;
 use App\Tasks\System\MediaManagerRescanLauncher;
+use App\Tasks\System\RescanAsks;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerHookPath;
 use App\Tasks\Triggers\TriggerOutcome;
@@ -58,6 +59,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\TriggerSources;
 use App\Web\Security\OversizedBodyGuard;
 use App\Web\Security\TriggerCallerReader;
+use App\Web\Services\NewSubtitlesPage;
 use App\Web\Setup\AddressCheckCode;
 
 /**
@@ -97,6 +99,7 @@ final class TriggerHookController
         private readonly AddressCheckCode $addressCheckCode,
         private readonly TriggerCallerReader $callerReader,
         private readonly BazarrSubtitleArrivals $bazarrArrivals,
+        private readonly NewSubtitlesPage $newSubtitles,
     ) {}
 
     /**
@@ -505,7 +508,10 @@ final class TriggerHookController
                 // The subtitle is reported to New Subtitles here, and registered first when it is
                 // at a new path, because a run on the video never registers it and no run
                 // registers a file Tabularr already holds.
-                $this->bazarrArrivals->written($subtitle);
+                $waiting = $this->bazarrArrivals->waitingFile($subtitle);
+                if ($waiting !== null) {
+                    $this->newSubtitles->askSpeechForBazarr($waiting)->log($this->resultHandler, __METHOD__);
+                }
                 $result = $this->taskLifecycleService->launch([
                     'task_key' => $trigger->taskKey,
                     'preset_ids' => $trigger->presetIds,
@@ -671,8 +677,9 @@ final class TriggerHookController
      * {@see SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS} after the latest report for
      * the title, because a rescan running while the reports still arrive loses to the scan
      * sending them. It runs with the options of a rescan the app starts by itself, so a title a
-     * move is still copying waits until the copy settles. A file that is gone from disk was
-     * really deleted and asks for nothing.
+     * move is still copying waits until the copy settles. A title a run already waits for, because
+     * a file of it is in use, joins that run, as a scan's ask does, so one wait stays one run. A
+     * file that is gone from disk was really deleted and asks for nothing.
      *
      * @param list<array{file: string, title: string}> $missing
      */
@@ -694,7 +701,16 @@ final class TriggerHookController
         }
 
         $jobIds = [];
+        $starts = [];
+        $asks = RescanAsks::fromOptions($this->rescanLauncher->runOptions());
         foreach ($titles as $title) {
+            $waiting = $this->rescanLauncher->runWaitingFor($title, $asks);
+            if ($waiting !== null) {
+                $jobIds[] = $waiting;
+                $starts[] = $this->rescanLauncher->startsIn($waiting);
+                $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so its rescan joins task run #' . $waiting . ', which already waits for the title.', LogCategory::forClass(self::class));
+                continue;
+            }
             $result = $this->taskLifecycleService->launchDelayed([
                 'task_key' => $this->taskRegistry->keyFor(AskConnectionsToRescan::class),
                 'target_paths' => [$title],
@@ -711,16 +727,18 @@ final class TriggerHookController
             $jobId = Cast::toInt(Cast::toStringKeyedArray($result->getValue())['job_id'] ?? 0);
             $this->rescanLauncher->queued([$title], $jobId);
             $jobIds[] = $jobId;
+            $starts[] = SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS;
             // Verbose, because a title's reports arrive one per file and all extend one job,
             // which the task list shows.
             $this->logger->verbose(ConnectionTypeCatalog::label($arr) . ' reported a file of ' . LogText::name($title) . ' missing while it is on disk, so a rescan is queued.', LogCategory::forClass(self::class));
         }
         $this->recordReceipt($trigger, TriggerOutcome::Queued, $event, count($missing), null, $jobIds[0]);
 
-        return V1Responder::data($request, [
-            'jobIds' => $jobIds,
-            'startsInSeconds' => SettingsRegistry::MEDIA_MANAGER_RELINK_SETTLE_SECONDS,
-        ], 202);
+        // The soonest set start of the runs the answer names. A joined run starts when it looks
+        // again, not in the settle time a new rescan waits, and one running now holds no set time.
+        $starts = array_values(array_filter($starts, is_int(...)));
+
+        return V1Responder::data($request, ['jobIds' => $jobIds] + ($starts === [] ? [] : ['startsInSeconds' => min($starts)]), 202);
     }
 
     /**
