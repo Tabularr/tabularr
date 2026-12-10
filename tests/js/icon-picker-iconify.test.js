@@ -191,6 +191,33 @@ describe('Iconify search with synonyms', () => {
         expect(asked()).toEqual(['film', 'movie', 'video', 'clapperboard', 'cinema']);
     });
 
+    it("keeps the word's own icons and the synonyms found so far when a later synonym search fails", async () => {
+        fetch.mockImplementation(async (url) => {
+            const query = new URL(String(url), 'http://localhost').searchParams.get('query');
+            if (query === 'square') {
+                return {ok: false, status: 500, headers: new Headers(), json: async () => ({})};
+            }
+            return searchResponse({icons: {block: ['mdi:block-helper'], cube: ['mdi:cube']}[query] ?? []});
+        });
+        const found = await searchIconifyWithSynonyms('block');
+        expect(found.icons.map((icon) => icon.prefix + ':' + icon.name)).toEqual(['mdi:block-helper', 'mdi:cube']);
+        expect(found.synonyms).toEqual(['cube']);
+        expect(asked()).toEqual(['block', 'cube', 'square']);
+    });
+
+    it('stops at an aborted search rather than keeping what was found', async () => {
+        const controller = new AbortController();
+        fetch.mockImplementation(async (url) => {
+            const query = new URL(String(url), 'http://localhost').searchParams.get('query');
+            if (query === 'cube') {
+                controller.abort();
+                throw new DOMException('The operation was aborted.', 'AbortError');
+            }
+            return searchResponse({icons: ['mdi:block-helper']});
+        });
+        await expect(searchIconifyWithSynonyms('block', controller.signal)).rejects.toMatchObject({name: 'AbortError'});
+    });
+
     it('asks for no synonym for two words, a word with none, or an unreachable catalog', async () => {
         answerBy({});
         await searchIconifyWithSynonyms('red block');
