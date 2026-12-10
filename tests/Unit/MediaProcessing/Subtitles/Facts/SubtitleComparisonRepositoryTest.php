@@ -14,6 +14,8 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -86,6 +88,27 @@ final class SubtitleComparisonRepositoryTest extends TestCase
 
         self::assertTrue($found->isSuccess());
         self::assertSame([], $found->getValue());
+    }
+
+    /**
+     * What the comparison counted of a subtitle's lines comes back as it was kept: the spoken
+     * lines, the sibling's, none for a sibling not counted, and every stretch without lines.
+     */
+    public function testTheLineCountsAreKeptWithTheAnswer(): void
+    {
+        $counted = new SubtitleComparisonRequest('counted', 7, '1:1', 'en', null);
+        $alone = new SubtitleComparisonRequest('alone', 7, '1:1', 'en', null);
+        $before = new SubtitleComparisonRequest('before', 7, '1:1', 'en', null);
+        $gaps = [new SubtitleLineGap(0, 61_000, 20), new SubtitleLineGap(2_470_000, 2_692_000, 38)];
+        $this->comparisons->save($counted, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(31, 812, $gaps)));
+        $this->comparisons->save($alone, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW)->withLines(new SubtitleLineCounts(0)));
+        $this->comparisons->save($before, SubtitleComparisonService::RULES_KEY, SubtitleComparison::noReference(self::NOW));
+
+        $found = $this->comparisons->find([$counted, $alone, $before], SubtitleComparisonService::RULES_KEY)->getValue();
+
+        self::assertEquals(new SubtitleLineCounts(31, 812, $gaps), $found[$counted->key()]->lines);
+        self::assertEquals(new SubtitleLineCounts(0), $found[$alone->key()]->lines);
+        self::assertNull($found[$before->key()]->lines, 'A comparison that counted nothing keeps no counts.');
     }
 
     private function keep(string $key, int $comparedAt): void

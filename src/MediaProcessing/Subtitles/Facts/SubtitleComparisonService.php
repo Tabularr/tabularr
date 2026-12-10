@@ -70,7 +70,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 class SubtitleComparisonService
 {
     /** Raise this when the comparison or its words change, so every kept answer is compared again. */
-    public const string RULES_KEY = '3';
+    public const string RULES_KEY = '4';
 
     /** How long an unsure answer or one with no reference is kept before the subtitle is compared again. */
     public const int RECHECK_SECONDS = 3600;
@@ -178,6 +178,7 @@ class SubtitleComparisonService
 
         $comparison = $this->withReferences($request, $video, $lines, $analysisByTrack, $now);
         if ($comparison->status->isSettled()) {
+            $comparison = $comparison->withLines($this->lineCounts($request, $video, $lines, $comparison, $analysisByTrack));
             $this->repository->save($request, self::RULES_KEY, $comparison)->log($this->resultHandler, __METHOD__);
         }
 
@@ -188,9 +189,9 @@ class SubtitleComparisonService
      * The answer of the first reference that gives a sure one, in the order the class says.
      *
      * @param list<array{start: int, end: int, text: string}> $lines
-     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack
+     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack the analyses at hand, which gain those of an extraction it reads
      */
-    private function withReferences(SubtitleComparisonRequest $request, VideoSubtitles $video, array $lines, array $analysisByTrack, int $now): SubtitleComparison
+    private function withReferences(SubtitleComparisonRequest $request, VideoSubtitles $video, array $lines, array &$analysisByTrack, int $now): SubtitleComparison
     {
         $extracted = [];
         $files = [];
@@ -277,6 +278,80 @@ class SubtitleComparisonService
         }
 
         return $unsure ?? SubtitleComparison::noReference($now);
+    }
+
+    /**
+     * What the comparison counts of the subtitle's lines beside the other subtitles of its video,
+     * from what it has at hand and reading no video: the subtitle's spoken lines, the most spoken
+     * lines of another subtitle in its language that is not marked as one of some lines, and the
+     * stretches where the subtitle has no lines while the subtitle it lined up with, when that one
+     * is a text subtitle in its language, has many.
+     *
+     * A sibling counts only when its lines are at hand: a subtitle file beside the video, which is
+     * one small file to read, or a text track whose text Edit Tracks' analysis already holds. A
+     * track not extracted yet is left out rather than extracted for this, so a subtitle whose only
+     * sibling waits for an extraction is judged by its lines a minute until the sibling is read.
+     *
+     * @param list<array{start: int, end: int, text: string}> $lines
+     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack
+     */
+    private function lineCounts(SubtitleComparisonRequest $request, VideoSubtitles $video, array $lines, SubtitleComparison $comparison, array $analysisByTrack): SubtitleLineCounts
+    {
+        $sibling = null;
+        $gaps = [];
+        foreach ($video->sources as $source) {
+            if ($source->commentary || $this->isSubject($request, $source) || !$source->format->isText()
+                || $request->languageCode === '' || !$this->sameLanguage($request->languageCode, $source->languageCode)) {
+                continue;
+            }
+            $theirs = $this->textLinesOf($source, $analysisByTrack);
+            if ($theirs === null) {
+                continue;
+            }
+            if (SubtitleLineCoverage::runsTheWholeVideo($source->forced, $source->isExternal() ? '' : $source->title)) {
+                $sibling = max($sibling ?? 0, self::distinct($theirs));
+            }
+            $match = $comparison->match;
+            if ($comparison->status === SubtitleComparisonStatus::Found && $match !== null && $comparison->referenceKey === $this->key($source)) {
+                $factor = $match->speed->factor(1.0);
+                $moved = array_map(static fn(array $line): array => [
+                    'start' => (int) round(($line['start'] - $match->offsetMs) / $factor),
+                    'end' => (int) round(($line['end'] - $match->offsetMs) / $factor),
+                ], $theirs);
+                $gaps = SubtitleLineGaps::find($lines, $moved);
+            }
+        }
+
+        return new SubtitleLineCounts(self::distinct($lines), $sibling, $gaps);
+    }
+
+    /**
+     * The spoken lines of a text subtitle of the video that are at hand: a file's, read now, or a
+     * track's from its analysis, or null for a track not extracted yet or a subtitle whose text
+     * cannot be read.
+     *
+     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack
+     * @return list<array{start: int, end: int, text: string}>|null
+     */
+    private function textLinesOf(SubtitleSource $source, array $analysisByTrack): ?array
+    {
+        if ($source->isExternal()) {
+            return CueListLoader::canRead(pathinfo($source->path, PATHINFO_EXTENSION)) ? $this->fileLines($source->path) : null;
+        }
+        $analysis = $analysisByTrack[self::trackKey($source)] ?? null;
+
+        return $analysis === null || $analysis->images !== null || !$analysis->readableText || $analysis->placeholder ? null : $analysis->dialogue;
+    }
+
+    /**
+     * How many spoken lines say a text of their own, so a line that a typeset subtitle draws again
+     * on every frame counts once.
+     *
+     * @param list<array{start: int, end: int, text: string}> $lines
+     */
+    private static function distinct(array $lines): int
+    {
+        return count(array_unique(array_column($lines, 'text')));
     }
 
     /**
