@@ -68,7 +68,8 @@ final class MediaServerDefinitions
             // The reach is optional for the tests that build the pipeline without one, and
             // PHP-DI skips an optional parameter, so it is named here.
             \App\MediaServer\Sync\MediaServerSyncPipeline::class => autowire()
-                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class))
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The lock tasks leave out a server the connection monitor holds unavailable, and the
             // reach is optional for the tests that build the factory without one.
             \App\MediaServer\MetadataLocks\MetadataLockRunFactory::class => autowire()

@@ -146,6 +146,8 @@ final class ConnectionsDefinitions
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // PHP-DI skips optional parameters, so production binds the live settings.
             TdarrQueueProbe::class   => autowire()
                 ->constructorParameter('config', get(Config::class)),

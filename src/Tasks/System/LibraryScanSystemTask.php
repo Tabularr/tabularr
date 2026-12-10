@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Config\Cli\RunOptions;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -36,6 +37,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\ProviderSetup\ProviderTextRefresh;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -48,6 +50,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Triggers\Trigger;
 use Override;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'nothing was read from it', many: 'nothing was read from them')]
 class LibraryScanSystemTask implements ExecutableTask
 {
     public function __construct(
@@ -72,6 +75,12 @@ class LibraryScanSystemTask implements ExecutableTask
         private readonly NewSubtitlesNotifier            $newSubtitles,
         private readonly ScanMediaInfoSwitch             $mediaInfoSwitch,
         private readonly ProviderTextRefresh             $providerTextRefresh,
+        /**
+         * The scan's run watch, which every step of the scan, and each lane through its summary,
+         * tells about a connection it could not read or left out, so the closing line names each
+         * once. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch             $runWatch = null,
     ) {}
 
     /** @return Result<null> */
@@ -98,6 +107,32 @@ class LibraryScanSystemTask implements ExecutableTask
 
     #[Override]
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $this->runWatch?->begin();
+        try {
+            $result = $this->scanAndSettle($context, $reporter);
+            $lead = $this->runWatch?->sentences('nothing was read from it', 'nothing was read from them') ?? '';
+        } finally {
+            $this->runWatch?->end();
+        }
+        $summary = $result->isSuccess() ? $result->getValue() : null;
+        if ($lead === '' || !$summary instanceof TaskRunSummary) {
+            return $result;
+        }
+        // A connection the scan could not read, or left out because the connection monitor holds
+        // it unavailable, leads the closing line once, by its name and with why, whichever step or
+        // lane met it. What the scan filled in is unchanged.
+        $led = $summary->withClosingLead($lead);
+
+        return Result::successWithObject($led, $led->terminalMessage())->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs the scan and settles what it changed.
+     *
+     * @return Result<mixed>
+     */
+    private function scanAndSettle(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $config = $context->getConfig();
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));

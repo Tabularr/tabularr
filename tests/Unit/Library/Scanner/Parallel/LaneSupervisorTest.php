@@ -323,6 +323,46 @@ final class LaneSupervisorTest extends TestCase
     }
 
     /**
+     * The connections a lane could not read ride on its summary into the scan's run watch, so the
+     * scan's closing line names them though the lane ran in a process of its own.
+     */
+    public function testTheConnectionsALaneCouldNotReadReachTheScansWatch(): void
+    {
+        $this->writeWorker(<<<'PHP'
+            $scope = json_decode(file_get_contents(getenv('SCRIPTS_SCAN_ENRICH_SCOPE')), true);
+            file_put_contents(
+                $scope['progressFile'],
+                json_encode(['type' => 'summary', 'phase' => 'radarr', 'counts' => [], 'merge' => [], 'changed' => [], 'notRead' => [
+                    'failed' => ['Lab Radarr' => ['address' => '192.168.1.201:7878', 'failure' => 'refused', 'credential' => 'API key']],
+                    'leftOut' => ['Lab Jellyfin' => ['since' => '2026-12-10 16:46:39', 'failure' => 'Lab Jellyfin did not answer at 192.168.1.201:8096; nothing is accepting connections there.']],
+                ]]) . "\n",
+                FILE_APPEND,
+            );
+            exit(0);
+            PHP);
+
+        $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(Config::class), []),
+            self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
+        );
+        $watch->begin();
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn($this->appDir);
+        $config->method('getLibraryCacheSizeMb')->willReturn(64);
+        $supervisor = new LaneSupervisor(new SystemMonotonicClock(), $config, $this->logger, null, null, $watch);
+        self::assertTrue($supervisor->spawn([$this->scope()], $this->ipcDir)->isSuccess());
+        $events = [];
+        $supervisor->join($this->collector($events));
+        $supervisor->shutdown();
+
+        self::assertSame(
+            'Lab Radarr and Lab Jellyfin could not be read, so nothing was read from them. Nothing is accepting connections at 192.168.1.201:7878. '
+            . 'Lab Jellyfin was left out because it has been unavailable since 2026-12-10 16:46:39. Lab Jellyfin did not answer at 192.168.1.201:8096; nothing is accepting connections there.',
+            $watch->sentences('nothing was read from it', 'nothing was read from them'),
+        );
+    }
+
+    /**
      * A drain that lands while the child holds its write lock reads nothing and loses nothing.
      *
      * `LaneProgressWriter` appends under `LOCK_EX`, which Windows enforces as a byte range

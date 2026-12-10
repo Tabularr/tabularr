@@ -93,6 +93,15 @@ final readonly class TaskRunSummary implements TaskOutcome
         public string $closingLead = '',
     ) {}
 
+    /**
+     * The same run, led by the sentence that names the connections it could not read, after any
+     * lead it has already.
+     */
+    public function withClosingLead(string $lead): self
+    {
+        return $lead === '' ? $this : clone($this, ['closingLead' => trim($this->closingLead . ' ' . $lead)]);
+    }
+
     /** The same counts under a sentence the task worked out for itself. */
     public function withClosingSentence(string $sentence): self
     {

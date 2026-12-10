@@ -158,6 +158,8 @@ final class TasksDefinitions
             // skips the optional parameter the tests leave out.
             \App\Tasks\User\Manage\AskConnectionsToRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Tasks\System\LibraryScanSystemTask::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The port the scan and the media server Sync task start a connection's tag sync through.
             \App\Library\TitleTags\Sync\TagSyncTrigger::class => get(\App\Tasks\System\TitleTagSyncLauncher::class),
             // The port a scan asks Sonarr or Radarr to rescan a title with a file it did not list through.

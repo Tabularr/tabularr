@@ -18,8 +18,7 @@ use ReflectionUnionType;
  *
  * A task reaches a connection through services several layers down, so the test walks each
  * task's constructor, and the constructors of what it injects, to a connection's client, and a
- * task it reaches one from must be marked, waiting with the row of work that moves it, or listed with why it
- * reads no connection. The walk stops at {@see \App\Tasks\Execution\TaskHandler} and at a
+ * task it reaches one from must be marked, or listed with why it reads no connection. The walk stops at {@see \App\Tasks\Execution\TaskHandler} and at a
  * launcher, which start another task rather than read anything, and it cannot follow a list of
  * services the container hands in, so a task can read a connection the walk does not see. The
  * marker is then what holds it.
@@ -27,23 +26,11 @@ use ReflectionUnionType;
 final class TasksThatReadConnectionsTest extends TestCase
 {
     /**
-     * The tasks that read a connection and do not go through ConnectionsNotRead yet, each with the
-     * row of work that moves it. A task moved leaves this list for the marker.
-     */
-    private const array WAITING = [
-        \App\Tasks\System\LibraryScanSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 1: the scan\'s closing line and its saved state',
-    ];
-
-    /**
      * The tasks the walk reaches a connection's client from although they read none, each with why.
      */
     private const array READ_NONE = [
         \App\Tasks\System\BackUpDatabaseSystemTask::class => 'a backup restores nothing, and the walk passes through the settings restore, which a restore task runs',
         \App\Tasks\System\ChangeMediaLocationSystemTask::class => 'it rewrites stored paths and library settings, and a media server is read by the sync it starts',
-        \App\Tasks\System\FileCleanupSystemTask::class => 'it reads the online presets, which are no connection',
-        \App\Tasks\System\InstallUpdateSystemTask::class => 'it reads the update feed, which is no connection',
-        \App\Tasks\System\UpdateCheckSystemTask::class => 'it reads the update feed, which is no connection',
-        \App\Tasks\System\KeepAsOneTitleSystemTask::class => 'it changes stored titles, and a media server is read by the sync it starts',
         \App\Tasks\System\PurgeScannedDataSystemTask::class => 'it deletes stored rows, and a media server is read by the sync it starts',
     ];
 
@@ -79,13 +66,13 @@ final class TasksThatReadConnectionsTest extends TestCase
         self::assertSame([], $unmarked, 'A task that names the connections it could not read is marked with #[ReadsConnections].');
     }
 
-    public function testEveryTaskThatReachesAConnectionIsMarkedWaitingOrListedWithWhy(): void
+    public function testEveryTaskThatReachesAConnectionIsMarkedOrListedWithWhy(): void
     {
         $unseen = [];
         $stale = [];
         foreach (self::tasks() as $class) {
             $marked = (new ReflectionClass($class))->getAttributes(ReadsConnections::class) !== [];
-            $listed = isset(self::WAITING[$class]) || isset(self::READ_NONE[$class]);
+            $listed = isset(self::READ_NONE[$class]);
             if ($marked && $listed) {
                 $stale[] = $class;
             }
@@ -94,19 +81,23 @@ final class TasksThatReadConnectionsTest extends TestCase
             }
         }
 
-        self::assertSame([], $unseen, 'A task that reaches a connection\'s client is marked with #[ReadsConnections], or listed in WAITING with its row or in READ_NONE with why.');
-        self::assertSame([], $stale, 'A marked task leaves the lists.');
+        self::assertSame([], $unseen, 'A task that reaches a connection\'s client is marked with #[ReadsConnections], or listed in READ_NONE with why.');
+        self::assertSame([], $stale, 'A marked task leaves the list.');
     }
 
-    /** A task waiting for its row that goes through ConnectionsNotRead now is marked and leaves the list. */
-    public function testAWaitingTaskThatMovedLeavesTheList(): void
+    /**
+     * A task listed as reading none is one the walk still reaches a connection's client from, so
+     * the list holds only the tasks that need a reason, and a task whose last path to a client went
+     * leaves it.
+     */
+    public function testATaskListedAsReadingNoneStillReachesAConnection(): void
     {
-        $moved = array_values(array_filter(
-            array_keys(self::WAITING),
-            self::goesThroughConnectionsNotRead(...),
+        $gone = array_values(array_filter(
+            array_keys(self::READ_NONE),
+            fn(string $class): bool => !$this->reachesAConnection($class),
         ));
 
-        self::assertSame([], $moved);
+        self::assertSame([], $gone);
     }
 
     /**

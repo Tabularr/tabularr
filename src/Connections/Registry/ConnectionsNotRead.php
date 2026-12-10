@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
 
@@ -257,6 +258,55 @@ final class ConnectionsNotRead
         $reasons = array_filter(array_map(static fn(ConnectionOutage $outage): string => ConnectionOutage::reason($outage->failure), $this->leftOut));
 
         return trim($lead . ' ' . implode(' ', $reasons));
+    }
+
+    /**
+     * The connections the run could not read, as plain values a scan's lane writes in its closing
+     * summary, which {@see absorb()} reads in the scan's own process. The accounts are left out,
+     * because no lane reads them.
+     *
+     * @return array{failed: array<string, array{address: string, failure: ?string, credential: string}>, leftOut: array<string, array{since: string, failure: string}>}
+     */
+    public function toArray(): array
+    {
+        $failed = [];
+        foreach ($this->failed as $name => $entry) {
+            $failed[(string) $name] = ['address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential']];
+        }
+        $leftOut = [];
+        foreach ($this->leftOut as $name => $outage) {
+            $leftOut[(string) $name] = ['since' => $outage->since, 'failure' => $outage->failure];
+        }
+
+        return ['failed' => $failed, 'leftOut' => $leftOut];
+    }
+
+    /**
+     * Adds the connections another run could not read, from {@see toArray()}'s values, keeping
+     * each connection this run already added as it is. Anything that is not such a value is passed
+     * over, because it comes from a file another process wrote.
+     */
+    public function absorb(mixed $saved): void
+    {
+        if (!is_array($saved)) {
+            return;
+        }
+        foreach (is_array($saved['failed'] ?? null) ? $saved['failed'] : [] as $name => $entry) {
+            if (is_array($entry)) {
+                $this->failedAt(
+                    (string) $name,
+                    Cast::toString($entry['address'] ?? ''),
+                    ConnectionFailure::tryFrom(Cast::toString($entry['failure'] ?? '')),
+                    Cast::toString($entry['credential'] ?? 'API key'),
+                );
+            }
+        }
+        foreach (is_array($saved['leftOut'] ?? null) ? $saved['leftOut'] : [] as $name => $entry) {
+            $name = (string) $name;
+            if (is_array($entry) && !isset($this->failed[$name]) && !isset($this->leftOut[$name])) {
+                $this->leftOut[$name] = new ConnectionOutage(Cast::toString($entry['since'] ?? ''), Cast::toString($entry['failure'] ?? ''));
+            }
+        }
     }
 
     private static function nameOf(Connection $connection): string

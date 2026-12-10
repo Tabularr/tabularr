@@ -514,6 +514,12 @@ final class ContainerDefinitionsResolveTest extends TestCase
             \App\Tasks\User\Manage\AskConnectionsToRescan::class,
             \App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class,
             \App\Connections\Servarr\Cover\ServarrCoverClient::class,
+            \App\Tasks\System\LibraryScanSystemTask::class,
+            \App\Library\Scanner\Parallel\EnrichmentLaneRunner::class,
+            \App\Library\Scanner\Parallel\LaneSupervisorFactory::class,
+            \App\MediaServer\Sync\MediaServerSyncPipeline::class,
+            \App\MetadataProvider\MetadataProviderTitleSync::class,
+            \App\Connections\Servarr\Services\ServarrSyncService::class,
         ] as $className) {
             $service = $container->get($className);
             self::assertInstanceOf($className, $service);

@@ -107,6 +107,13 @@ final class LibraryDefinitions
     {
         return [
             \App\Library\Cleanup\TrashLocations::class => autowire(),
+            // A scan's closing line names each connection its lanes could not read: each lane
+            // keeps a run watch of its own and writes it in its summary, and the scan's supervisor
+            // takes it into the scan's watch. PHP-DI skips the optional watches, so they are named.
+            \App\Library\Scanner\Parallel\EnrichmentLaneRunner::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Library\Scanner\Parallel\LaneSupervisorFactory::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The reach is optional for the tests that build these without one, and PHP-DI
             // skips an optional parameter, so it is named here.
             \App\Library\TitleTags\Sync\TagSyncRunner::class => autowire()
