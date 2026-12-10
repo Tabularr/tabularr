@@ -67,10 +67,11 @@ final class TaskDashboardRowPresenterTest extends TestCase
         yield 'unfinished empty' => [[0, 0, 0, 0, 0, 0, 0], 'running', TaskResultProfile::Mutation, []];
         yield 'terminal empty' => [[0, 0, 0, 0, 0, 0, 0], 'completed', TaskResultProfile::Mutation, [['class' => 'td-breakdown-none', 'percent' => 100.0]]];
         yield 'negative total' => [[-1, 4, 2, 0, 0, 1, 1], 'failed', TaskResultProfile::Mutation, [['class' => 'td-breakdown-none', 'percent' => 100.0]]];
-        foreach (['completed', 'completed_with_errors'] as $status) {
-            foreach ([0, 600000] as $total) {
-                yield 'system ' . $status . ' ' . $total => [[$total, 0, 0, 0, 0, 0, 0], $status, TaskResultProfile::System, [['class' => 'td-breakdown-ok', 'percent' => 100.0]]];
-            }
+        foreach ([0, 600000] as $total) {
+            yield 'system completed ' . $total => [[$total, 0, 0, 0, 0, 0, 0], 'completed', TaskResultProfile::System, [['class' => 'td-breakdown-ok', 'percent' => 100.0]]];
+            // A system run that ended with errors, such as one whose connection did not answer and
+            // that read nothing, has no count to show how much it did, so its bar never reads as success.
+            yield 'system completed_with_errors ' . $total => [[$total, 0, 0, 0, 0, 0, 0], 'completed_with_errors', TaskResultProfile::System, [['class' => 'td-breakdown-errors', 'percent' => 100.0]]];
         }
         foreach (['failed', 'canceled'] as $status) {
             yield 'system ' . $status => [[0, 0, 0, 0, 0, 0, 0], $status, TaskResultProfile::System, [['class' => 'td-breakdown-none', 'percent' => 100.0]]];

@@ -107,14 +107,17 @@ final class TaskDashboardRowPresenter
         // "empty" track item-accounting tasks get or the all-neutral bar the general
         // path would build from their incidental discovery counts. This holds whether
         // or not the run discovered files: a completed system scan that walked 600k
-        // files is still a success, not 600k neutral items. Failed and canceled system
-        // runs fall through to the per-item path below, which yields the neutral empty
-        // track for them.
-        if ($isTerminal
-            && $profile === TaskResultProfile::System
-            && in_array($jobStatus, ['completed', 'completed_with_errors'], true)
-        ) {
+        // files is still a success, not 600k neutral items. A run that completed with
+        // errors has no count that says how much of its work it did, and a run whose
+        // only connection did not answer did none, so its full bar takes the color of
+        // its status rather than the color of success. Failed and canceled system runs
+        // fall through to the per-item path below, which yields the neutral empty track
+        // for them.
+        if ($isTerminal && $profile === TaskResultProfile::System && $jobStatus === 'completed') {
             return [['class' => 'td-breakdown-ok', 'percent' => 100.0]];
+        }
+        if ($isTerminal && $profile === TaskResultProfile::System && $jobStatus === 'completed_with_errors') {
+            return [['class' => 'td-breakdown-errors', 'percent' => 100.0]];
         }
 
         if ($total === 0) {

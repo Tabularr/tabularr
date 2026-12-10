@@ -519,6 +519,7 @@ function applyOverall(payload) {
     if (modal && status !== "") {
         modal.dataset.runOver = ACTIVE_STATUSES.has(status) ? "0" : "1";
         modal.dataset.runFailed = status === "failed" ? "1" : "0";
+        modal.dataset.runErrors = status === "completed_with_errors" ? "1" : "0";
     }
     const loading = document.getElementById("tms-loading");
     if (loading && status !== "") {
