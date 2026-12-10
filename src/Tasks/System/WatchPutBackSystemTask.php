@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -34,6 +35,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         private WatchPutBackService $service,
         private TaskDeadline $deadline,
         private ResultHandler $resultHandler,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -50,6 +52,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         $stop = fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
         $outcomes = [];
         $problems = [];
+        $notRead = $this->reach->notRead();
         foreach ($this->ledgers->waiting() as $ledger) {
             if (!$ledger->contents()->owes()) {
                 $ledger->finish();
@@ -67,6 +70,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
                 static function (): void {
                     sleep(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
                 },
+                $notRead,
             )->log($this->resultHandler, __METHOD__);
             if ($put->isFailure()) {
                 $problems[] = ReaderMessage::of($put);
@@ -78,8 +82,11 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
-        $message = self::sentence($outcomes, $problems);
-        $failed = $problems !== [] || array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->problems !== []);
+        // The servers that did not answer lead, so the part of the line the Tasks row shows
+        // before it is cut names them.
+        $lead = $notRead->sentences('its watch history was not put back', 'their watch history was not put back');
+        $message = $lead === '' ? self::sentence($outcomes, $problems) : trim($lead . ' ' . self::sentence($outcomes, $problems, false));
+        $failed = !$notRead->isEmpty() || $problems !== [] || array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->problems !== []);
         $changed = array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->reports !== []);
 
         return Result::successWithObject(new SystemTaskOutcome($message, $changed, $failed), $message)->withCategory(LogCategory::forClass(self::class));
@@ -90,8 +97,10 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
      *
      * @param list<WatchPutBackOutcome> $outcomes
      * @param list<string> $problems
+     * @param bool $nothingSaysSo whether a line with nothing to say says that nothing was left, which
+     *                            it does not after a sentence that named a server it could not read
      */
-    private static function sentence(array $outcomes, array $problems): string
+    private static function sentence(array $outcomes, array $problems, bool $nothingSaysSo = true): string
     {
         $servers = [];
         foreach (array_merge(...array_map(static fn(WatchPutBackOutcome $outcome): array => $outcome->reports, $outcomes)) as ['connection' => $key, 'server' => $name, 'report' => $report]) {
@@ -103,6 +112,6 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
             ...(array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->again) ? ['What is left is tried again.'] : []),
         ];
 
-        return $sentences === [] ? 'No watch history was left to put back.' : implode(' ', $sentences);
+        return $sentences === [] && $nothingSaysSo ? 'No watch history was left to put back.' : implode(' ', $sentences);
     }
 }

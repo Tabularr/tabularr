@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -66,6 +69,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         private ResultHandler $resultHandler,
         private MediaServerPause $pause,
         private ProviderPrimaryLibraries $providerPrimary,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -89,7 +93,16 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
             return $asked;
         }
         [$save, $connection, $request] = $asked->getValue();
-        $waits = $request->dryRun ? '' : $this->waitsForTheAgent($connection);
+        // A server the connection monitor holds unavailable is asked nothing, not even its
+        // libraries' agents, because no request can succeed, and the message says since when and why.
+        $notRead = $this->reach->notRead();
+        if ($this->reach->heldUnavailable($connection, $notRead)) {
+            return self::notRead($notRead, $request->dryRun);
+        }
+        $waits = $request->dryRun ? '' : $this->waitsForTheAgent($connection, $notRead);
+        if (!$notRead->isEmpty()) {
+            return self::notRead($notRead, $request->dryRun);
+        }
         if ($waits !== '') {
             return self::refused($waits);
         }
@@ -120,6 +133,13 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
             },
         )->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
+            $failure = ConnectionFailure::of($restored);
+            if ($failure !== null) {
+                $notRead->failed($connection, $failure);
+
+                return self::notRead($notRead, $request->dryRun);
+            }
+
             return Result::runtimeFailure(ReaderMessage::of($restored))->withCategory(LogCategory::forClass(self::class));
         }
         $report = $restored->getValue();
@@ -168,15 +188,35 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
      * that counts twice. The server is read here, when the run starts, and not in validate(). A
      * read that fails says nothing about the agents, so the restore waits then too.
      */
-    private function waitsForTheAgent(Connection $connection): string
+    private function waitsForTheAgent(Connection $connection, ConnectionsNotRead $notRead): string
     {
         $titles = $this->providerPrimary->read($connection)->log($this->resultHandler, __METHOD__);
         $server = $connection->name !== '' ? $connection->name : $connection->id;
+        $failure = $titles->isFailure() ? ConnectionFailure::of($titles) : null;
+        if ($failure !== null) {
+            // A server that did not answer is named as one, which ends the run before it writes.
+            $notRead->failed($connection, $failure);
+
+            return '';
+        }
         if ($titles->isFailure()) {
             return ProviderPrimaryWords::restoreCannotTell($server, ReaderMessage::of($titles));
         }
 
         return $titles->getValue() !== [] ? ProviderPrimaryWords::restoreWaits($server, $titles->getValue()) : '';
+    }
+
+    /**
+     * The outcome of a run whose server could not be read: the sentence that names it, says why,
+     * and says its watch history was not restored, Completed with errors.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private static function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
+    {
+        $message = $notRead->sentences($dryRun ? 'its watch history was not compared' : 'its watch history was not restored', $dryRun ? 'their watch history was not compared' : 'their watch history was not restored');
+
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return list<array{label: string, value: int}> */
