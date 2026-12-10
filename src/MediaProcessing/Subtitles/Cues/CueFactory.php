@@ -37,8 +37,8 @@ final readonly class CueFactory
             text: $text,
             markup: $markup,
             italic: $italic,
-            soundDescription: $text !== '' && ($this->analyzer->isSdh($text) || $this->analyzer->isParenthesis($text) || $this->analyzer->isSoundOnEveryLine($text)),
-            lyrics: $this->analyzer->isLyric($text) || $this->analyzer->isSongLine($text),
+            soundDescription: $text !== '' && ($this->analyzer->isSdh($text) || $this->analyzer->isParenthesis($text)),
+            lyrics: $this->analyzer->isLyric($text),
         );
     }
 

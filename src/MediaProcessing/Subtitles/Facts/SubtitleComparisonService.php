@@ -70,7 +70,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 class SubtitleComparisonService
 {
     /** Raise this when the comparison or its words change, so every kept answer is compared again. */
-    public const string RULES_KEY = '5';
+    public const string RULES_KEY = '4';
 
     /** How long an unsure answer or one with no reference is kept before the subtitle is compared again. */
     public const int RECHECK_SECONDS = 3600;

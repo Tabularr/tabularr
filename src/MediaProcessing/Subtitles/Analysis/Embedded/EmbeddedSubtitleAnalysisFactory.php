@@ -30,16 +30,18 @@ final class EmbeddedSubtitleAnalysisFactory
         foreach ($cues->cues as $cue) {
             $ends[] = $cue->endMs;
             $events[] = [$cue->startMs, $cue->endMs, $cue->markup];
-            // A track's spoken lines are counted as every other count of a subtitle's lines counts them.
-            $key = !$text || $placeholder ? '' : DialogueCues::textKey($cue);
-            if ($key === '') {
+            if (!$text || $placeholder || $cue->soundDescription || $cue->lyrics) {
+                continue;
+            }
+            $visible = DialogueCues::visibleText($cue->text);
+            if ($visible === '') {
                 continue;
             }
             $lines[] = $cue->text;
             if ($styled && preg_match('/\\\\(?:pos|move|clip|iclip|p[1-9]|k[fo]?\d)/i', $cue->markup)) {
                 $available = false;
             }
-            $dialogue[] = ['start' => $cue->startMs, 'end' => $cue->endMs, 'text' => $key];
+            $dialogue[] = ['start' => $cue->startMs, 'end' => $cue->endMs, 'text' => hash('sha256', $visible)];
         }
         usort($dialogue, static fn(array $a, array $b): int => [$a['start'], $a['end'], $a['text']] <=> [$b['start'], $b['end'], $b['text']]);
         if ($styled) {

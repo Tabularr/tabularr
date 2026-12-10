@@ -13,11 +13,9 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * share for the same line.
  *
  * The key is the SHA-256 of the cue's text lowercased with every run of white space, a zero
- * width space among it, read as one space. A cue that describes a sound on every line or holds a
- * music note is left out, because a subtitle for the hearing impaired has them where nobody
- * talks and another subtitle of the same video does not, and so is a cue with no word in it,
- * such as an ellipsis. Every count of a subtitle's lines reads them: the timing comparison, the
- * check against the speech, May be forced, and Lines missing. Edit Tracks keeps these keys for every track it extracted, which
+ * width space among it, read as one space. A cue that describes a sound or holds lyrics is
+ * left out, because one subtitle has them where another of the same video does not, and so is
+ * a cue with no visible text. Edit Tracks keeps these keys for every track it extracted, which
  * is why a comparison can pair a subtitle file with a track without reading the track again.
  */
 final class DialogueCues
@@ -30,7 +28,7 @@ final class DialogueCues
         }
         $visible = self::visibleText($cue->text);
 
-        return preg_match('/[\p{L}\p{N}]/u', $visible) === 1 ? hash('sha256', $visible) : '';
+        return $visible === '' ? '' : hash('sha256', $visible);
     }
 
     /** A cue's text as the key reads it, lowercased with its white space collapsed. */
