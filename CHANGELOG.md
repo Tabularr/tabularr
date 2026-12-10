@@ -2218,6 +2218,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An Auto Tagging rule's preview gives no reason for unknown titles when none is unknown.**
+  A title with a file MediaInfo has not read matches a rule once another of its files does, and the
+  preview said "0 unknown" beside "MediaInfo has not read every file of the title yet".
 - **UI — Send to Connections lists a starter rule's new tag.** After Start From picks a starter
   whose tag does not exist yet, such as 4K, the New Auto Tagging Rule dialog lists that tag with
   each Sonarr, Radarr, and Lidarr connection and says what each box does, and Save Rule makes the

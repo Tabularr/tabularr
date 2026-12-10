@@ -1162,6 +1162,31 @@ final class TitleTagRuleServiceTest extends TestCase
     }
 
     /**
+     * A title with an unread file matches an Any File rule once another of its files matches, so
+     * it is not unknown, and a preview with no unknown title gives no reason why titles are
+     * unknown, which the Preview dialog would show beside "0 unknown".
+     */
+    public function testAPreviewWithNoUnknownTitleGivesNoReasonForOne(): void
+    {
+        $tag = $this->createTag('HEVC');
+        $rule = $this->saveRule('HEVC', [$tag->id], 'maintain', 'any_file', [
+            $this->condition('video', 'format', 'eq', ['HEVC']),
+        ]);
+        foreach ([100, 200, 300] as $fileId) {
+            self::assertTrue($this->db->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, file_size, created_at, updated_at)
+                VALUES ({$fileId}, 1, 1, 1, '2026-01-01', '2026-01-01')"));
+        }
+        self::assertTrue($this->db->exec("INSERT INTO mediainfo_video_tracks (media_file_id, format) VALUES (200, 'HEVC')"));
+
+        $preview = $this->rules->preview($rule->id);
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame([2], $preview->getValue()->matchingTitleIds, 'Title 2 matches through its read file, though its other file is unread.');
+        self::assertSame([], $preview->getValue()->unknownTitleIds);
+        self::assertSame([], $preview->getValue()->unknownReasons);
+    }
+
+    /**
      * A Maintain rule keeps its tag on a title whose only file the rule looks at is missing, because
      * the file may come back, as one on a drive that is not mounted does, and a title that never had
      * such a file stays one the rule does not match.
