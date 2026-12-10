@@ -189,7 +189,7 @@ final class SpeechChecksTest extends TestCase
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->askUnlessKept($subject)->getValue());
 
-        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null)?->kind());
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null)->kind());
         self::assertSame(0, $this->checks->dropSettingAsks()->getValue(), 'The check is the person\'s now.');
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
@@ -203,8 +203,8 @@ final class SpeechChecksTest extends TestCase
         $this->keepProgram();
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
-        self::assertSame(SpeechCheckKind::Late, $this->checks->forPerson($subject, null)?->kind());
-        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, 3)?->kind(), 'Another track is asked for.');
+        self::assertSame(SpeechCheckKind::Late, $this->checks->forPerson($subject, null)->kind());
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, 3)->kind(), 'Another track is asked for.');
     }
 
     /** A person who chose other speeds waits for a check that tries them, and the run tries just those. */
@@ -237,7 +237,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->ask($subject, 3)->isSuccess());
         $this->db->exec("UPDATE runtime.cache_speech_checks SET asked_at = '" . $taken->askedAt . "'");
 
-        $store->save($taken, SpeechCheckExamples::late(7_300));
+        self::assertTrue($store->save($taken, SpeechCheckExamples::late(7_300))->isSuccess());
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind());
         self::assertSame(3, $this->checks->known([$subject])[$subject->key()]->audioStream);
