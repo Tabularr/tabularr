@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Jellyfin\Clients;
 
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
+use App\Connections\Plex\Clients\PlexApiClient;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNameAt;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ResultSubtype;
@@ -57,5 +61,28 @@ final class JellyfinFamilyApiClientFailureTest extends TestCase
         self::assertSame([false, ResultSubtype::RuntimeFailure, 'Request failed: Socket timeout.', [
             'Request failed for https://user:[redacted]@host.test/Library/VirtualFolders: Socket timeout.',
         ]], [$result->isSuccess(), $result->getSubtype(), $result->getMessage(), $logger->messagesAt(LogLevel::Error)]);
+    }
+
+    /**
+     * A request to a connection's address names the connection, as the person named it, rather
+     * than "The media server" or the type, so the Events row and the message of the task that read
+     * it say which server did not answer.
+     */
+    public function testAFailedRequestToAConnectionsAddressNamesTheConnection(): void
+    {
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn([
+            new Connection('lab_jellyfin', 'Lab Jellyfin', 'jellyfin', true, '192.168.1.200', 8096, false, '', 'k', ''),
+            new Connection('lab_plex', 'Lab Plex', 'plex', true, '192.168.1.200', 32400, false, '', 'k', ''),
+        ]);
+        $names = new ConnectionNameAt($registry);
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn(['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Failed to connect', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => '']);
+
+        $jellyfin = (new JellyfinFamilyApiClient(new SpyLogger(), $http, $names))->getLibraries('http://192.168.1.200:8096', 'jellyfin-secret');
+        $plex = (new PlexApiClient(new SpyLogger(), $http, $names))->getSections('http://192.168.1.200:32400', 'plex-secret');
+
+        self::assertStringStartsWith('Lab Jellyfin did not answer at 192.168.1.200:8096; nothing is accepting connections there.', $jellyfin->getMessage());
+        self::assertStringStartsWith('Lab Plex did not answer at 192.168.1.200:32400; nothing is accepting connections there.', $plex->getMessage());
     }
 }
