@@ -200,7 +200,9 @@ There are two feeders and no others.
   and logs at notice, as CODING_STANDARDS "HTMX/API Error Responses Must Be Logged" says. The
   row's message is the line's own words without the class name the log file puts in brackets
   before them, and the class and method stay in the row's origin, or the category when the line
-  names no method.
+  names no method. The Events page shows a row's lines on one line, so `EventSentences` ends each
+  line of a message of several lines with its period, and writes each cause that `ResultHandler`
+  joins after ` | cause: ` as its own sentence, while the log file keeps the line as it was.
 
 `EventBuffer` holds entries in memory and does no I/O, so recording an event never takes
 down the work being recorded. It caps at `EventBuffer::BUFFER_CAP` entries, and past the cap

@@ -314,6 +314,7 @@ to Failed with the reason.
 | `MediaProcessing\Metadata\Providers\MkvMergeProvider` | A Matroska file's tracks as mkvmerge reads them. |
 | `MediaProcessing\Pipeline\Models\TaskRunFile` | The file processItem() receives. |
 | `MediaProcessing\Pipeline\Services\FileInstaller` | The single way an output replaces or joins a library file. |
+| `Tasks\Batch\Contracts\RunCompletionProcessorInterface` | A task that sums up its run does so once, after the run's last batch. |
 | `Tasks\Batch\Models\BatchContext` | The type of the base class's batch hooks. |
 | `Tasks\Batch\Models\BatchMode` | What getDefaultBatchMode() answers. |
 | `Tasks\Batch\Models\SearchMode` | What getDefaultSearchMode() answers. |

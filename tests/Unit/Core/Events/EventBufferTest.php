@@ -55,6 +55,22 @@ final class EventBufferTest extends TestCase
         self::assertSame('App\\Realtime\\Mercure\\MercureTransport::publish', $entries[0]->origin);
     }
 
+    /**
+     * A warning of two lines, or one with a cause, is a row of whole sentences, because the Events
+     * page shows its lines on one line, where a line without its period ran into the next.
+     */
+    public function testWriteMakesAWarningOfSeveralPartsWholeSentences(): void
+    {
+        $buffer = new EventBuffer();
+        $buffer->write(new LogRecord(LogLevel::Warning, "The release group of this file could not be read\nLab Radarr gave no answer.", 't', 'worker', 12));
+        $buffer->write(new LogRecord(LogLevel::Error, 'The tags of this title could not be read | cause: Lab Sonarr did not answer.', 't', 'worker', 12));
+
+        self::assertSame(
+            ["The release group of this file could not be read.\nLab Radarr gave no answer.", 'The tags of this title could not be read. Lab Sonarr did not answer.'],
+            array_map(static fn($entry): string => $entry->message, $buffer->drain()),
+        );
+    }
+
     public function testALogLineWithACategoryAndNoOriginKeepsTheCategoryAsItsOrigin(): void
     {
         $buffer = new EventBuffer();
