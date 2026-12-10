@@ -104,7 +104,8 @@ All notable changes to this project are documented here. The format follows
 - **UI — Edit Subtitles has a Sync to Speech step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
   plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
-  the sync. Nothing is written until you click Sync. When the check refuses, it says why and offers
+  the sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
+  the check has an answer that changes something. When the check refuses, it says why and offers
   Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
 - **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
   For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
@@ -114,14 +115,16 @@ All notable changes to this project are documented here. The format follows
 - **Performance — The speech of a video is read at low priority.** FFmpeg reads the speech under
   `nice` 10 on Linux and macOS, and under `ionice` best-effort level 7 on Linux when it is
   installed, and at below normal priority on Windows, so the read gives way to playback and to
-  everything else on the machine.
+  everything else on the machine. A Tabularr that already runs lower keeps FFmpeg as low as itself.
 - **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
   Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
   from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone
   looks at it.
 - **Tasks — Retime Subtitle Files and Retime Embedded Subtitles can sync to the speech.** The
   method Against the Speech lines each subtitle up with the speech of its video. A subtitle the
-  speech does not line up clearly is left as it was, and the run lists it with the reason.
+  speech does not line up clearly is left as it was, and the run lists it with the reason. Its
+  Audio Track menu starts with the track in the film's original language and then lists the tracks
+  by their position, and Speeds to Try chooses which frame rate changes it tries.
 - **Connections — Rename from MediaInfo gives a renamed file its new quality in Sonarr or Radarr.**
   When a file's new name carries a quality, such as SDTV, and the Sonarr or Radarr that holds the
   file has another, the task sets the new quality there after the rename, so a rename in Sonarr or
@@ -2160,6 +2163,30 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
+  row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
+  the green check, which says nothing asks for a look, though the check confirmed nothing.
+- **Processing — A check against the speech you ask for is never dropped.** Opening Sync to Speech
+  on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the
+  first time, and an answer for another audio track asked in the same second could be kept for
+  the wrong one.
+- **Processing — A video replaced while its speech is read keeps no speech profile.** The read now
+  checks the file again when FFmpeg ends, and the next library scan reads the new file first.
+- **Performance — The speech read never runs FFmpeg above Tabularr itself.** On Linux, a Tabularr
+  that ran at a niceness above 10 or at the idle disk priority had FFmpeg raised to 10 and to
+  best-effort, and on Windows a Tabularr at idle priority started FFmpeg at below normal.
+- **Processing — A part's speed change also changes how long each VobSub picture shows.** Syncing a
+  VobSub subtitle in parts changed when each picture showed but not how long, so a picture of a
+  stretched part left the screen too early.
+- **UI — The line after Delete and Blacklist or Ask Bazarr to Sync says what happened.** It said
+  "Bazarr is asked to delete and blacklist 1 subtitle" even when the request failed or was left out
+  because the connection monitor held the connection, and it named the type rather than the
+  connection. It now names the connection while Tabularr asks, and says how the requests ended
+  once they have.
+- **UI — The toast of a subtitle manager that did not answer says only what a person reads.** It
+  ended with the request Tabularr sent, such as "GET http://…: Failed to connect", which stays in
+  the warning on the Events page.
 
 - **UI — Follow Video stays off in the review of a subtitle when you move to the next
   track of the same video.** It turned on again when the next column took the video's player.
