@@ -829,6 +829,8 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `ads` | The `clean` fact as a warning |
 | `text_errors`, `long_lines` | The `check:` fact of that check as a warning |
 | `timing` | The `compare` fact, or a `SubtitleTimingKind`, as a warning |
+| `may_be_forced` | The `may_be_forced` fact, a subtitle that may be forced |
+| `lines_missing` | The `lines_missing` fact, a stretch without lines |
 | `no_language_tag` | The `language` fact as a note |
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
@@ -1059,6 +1061,39 @@ long before the video does, so `SubtitleLineCoverage::runsTheWholeVideo()` is fa
 early end is `ends_early_by_subtitle`, which asks for no look. A subtitle file's name is not read
 for such a word, because a film may be called "Signs".
 
+A forced subtitle that neither its flag, its file name, nor its title marks is told by how few
+spoken lines it has, which `SubtitleLineCoverage::mayBeForced()` judges from the
+`SubtitleLineCounts` the timing comparison kept: when another subtitle of the video in its
+language, itself not marked as one of some lines, has at least `SIBLING_RATIO`, 3, times its
+spoken lines, and when there is no such subtitle, when it has fewer than `LINES_PER_MINUTE`, 2,
+spoken lines a minute of the video. Each text counts once, because an ASS subtitle of an anime
+release draws a sign again on every frame, and counted cue by cue a full subtitle of such a
+release held 18,949 lines beside an official one of 393. Such a subtitle gets the fact
+`may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
+Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
+lines, so it says `ends_early_by_subtitle` in place of `ends_early`. The thresholds were set on
+the subtitle sync corpus, the private plans/SUBTITLE_SYNC_CORPUS.md, whose 18,066 text tracks name
+their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its
+17,256 full tracks, whose spoken lines were at most 2.4 times fewer than another full track's in
+their language and never fewer than 3.6 a minute.
+
+A subtitle that runs the whole video and is not judged forced gets the fact `lines_missing`,
+labeled by how long the stretches last together, such as Lines missing 4 min, for each stretch
+`SubtitleLineGaps::find()` returns: a minute or more without a spoken line, from the end of one
+line to the start of the next or from the start of the video, in which the subtitle the
+comparison found it lined up with, a text subtitle in its language, has at least 20 spoken lines
+two seconds inside each end. The stretch after the last line is never one, because credits and a
+closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
+comparison's offset and speed first. On the corpus's 668 files whose truth track has another track
+in its language that is in sync with the audio, the rule flagged 4 truth tracks, 0.6%, and found 89%
+of the copies with two minutes of lines taken out and 97% of those with three minutes taken out.
+The other subtitle's lines are counted as `DialogueCues` keys them, which counts a cue of only music
+notes, or one that opens with a note and does not close it, as a spoken line, and two of the four
+are songs in a subtitle for the hearing impaired counted that way. A check of the speech of the
+video for such stretches was measured too and not built, because it flagged 0.6% to 1.5% of the
+right subtitles depending on which half of the corpus set its threshold, above the limit of 1 in
+100, as the private plans/SUBTITLE_SYNC_DESIGN.md "Subtitles with too few lines" says.
+
 `SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
 subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.
 
@@ -1125,6 +1160,11 @@ its timing, and then a track not extracted yet, text before PGS, whose
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
 then the one with the most cues, and a commentary is never used. Only settled answers are kept,
 and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
+Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
+hand and reading no video: the row's spoken lines, the most of a sibling in its language whose lines
+are a file beside the video or a track whose analysis is kept, and the stretches without lines
+against the reference it found, when that is a text subtitle in its language. A track not extracted
+yet is not extracted for the count, so until it is read the row is judged by its lines a minute.
 
 A PGS track has no text, so `EmbeddedSubtitleAnalysisFactory` keeps when each image shows and
 hides in `EmbeddedSubtitleAnalysis::images`, from the `t<N>.timing.json` that
@@ -1213,8 +1253,9 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Ads found (`clean`) | Clean |
 | Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
 | Reads as French as a warning, or French, no tag as a note (`language`) | Label |
+| May be forced (`may_be_forced`) | Label |
 | Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
-| Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced | None |
+| Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
 An alert with a step draws as a button, `.ns-opens-step`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with

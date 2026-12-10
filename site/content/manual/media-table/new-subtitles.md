@@ -123,14 +123,16 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 |---|---|
 | *Ads found* | *Clean* |
 | *Long lines*, *Text errors* | *Fix* |
-| Reads as French, French, no tag, or *No language tag* | *Label* |
+| Reads as French, French, no tag, *No language tag*, or *May be forced* | *Label* |
 | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
-An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replaced*, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
+An alert that no step fixes, such as *Not read yet*, *No cues*, *File replaced*, or Lines missing 4 min, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
 
 | Alert | Means |
 |---|---|
-| Stops at 79% | The last line ends at 79% of the video's length, well before the video does, which a subtitle for another release often does. A forced subtitle, or a track of signs and songs, shows only some lines, so it may end early and never raises this alert |
+| Stops at 79% | The last line ends at 79% of the video's length, well before the video does, which a subtitle for another release often does. A forced subtitle, or a track of signs and songs, shows only some lines, so it may end early and never raises this alert, and a subtitle with so few lines that it may be forced shows *May be forced* in its place |
+| May be forced | Nothing marks the subtitle as forced, but it has so few spoken lines that it may be a forced subtitle, which shows only signs and the dialogue in another language. Tabularr compares its lines with another subtitle of the same video in its language, inside the video or beside it, and when there is none, with the length of the video. The tooltip says what it counted. Pressing it opens *Label* in *Edit Subtitles*, where you mark the subtitle as forced |
+| Lines missing 4 min | The subtitle has no lines for a minute or more in a part of the video where another subtitle of the same video in its language has many, so it may be missing the dialogue of that part. The label adds up those parts, and the tooltip names the longest of them with their times and the other subtitle. The part after the last line never counts, because the credits run there |
 | Starts after video | The first line shows up after the video has ended |
 | Runs 1.4 s late | Another subtitle of the same video starts its lines 1.4 seconds before this one does, and the tooltip names that subtitle, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) describes. Pressing it opens *Edit Subtitles* on *Basic Sync* with that offset filled in |
 | Speed 25 to 23.976 | The lines drift steadily, as a subtitle made for a video of another frame rate does. Tabularr reads that from the video's length, or from another subtitle of the same video, which the tooltip then names. Pressing it opens *Edit Subtitles* on *Basic Sync* with that speed, and any offset, filled in |
@@ -149,7 +151,7 @@ An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replace
 <!-- fold Why does a track inside a video say Not read yet? -->
 For a subtitle track inside a video, MediaInfo reports how long the track runs from its first line to the end of its last line, but not where its first line starts. When that length is under half the video's, Tabularr reads the track's own lines before it says where they stop, because the first line may come late in the video. Reading a track means reading the whole video once, so the row says *Not read yet* while Tabularr reads it in the background, and it changes by itself when the reading is done. *Edit Subtitles* reads the same copy, so opening the track there afterwards is quick.
 
-A track says *Stops at* only when its lines really stop early and it should run the whole video. A forced track, or one whose title names signs, songs, or forced lines, shows only some lines, so its early end raises no alert, and the green check's tooltip says where it ends.
+A track says *Stops at* only when its lines really stop early and it should run the whole video. A forced track, or one whose title names signs, songs, or forced lines, shows only some lines, so its early end raises no alert, and the green check's tooltip says where it ends. A track that nothing marks as forced but whose lines are few says *May be forced* instead, because a forced subtitle often ends early.
 <!-- /fold -->
 
 ## When the alerts are worked out
@@ -169,6 +171,8 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Text Errors* | *Text errors* |
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
+| *May Be Forced* | *May be forced* |
+| *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
 | *Video Changed* | *Video changed*, *Video cut*, *File replaced*, or *Timing changed* |
 | *Not Read* | *Not read yet*, *No cues*, *Cues unreadable*, or *Video not measured*, and every subtitle Tabularr has not read yet |
