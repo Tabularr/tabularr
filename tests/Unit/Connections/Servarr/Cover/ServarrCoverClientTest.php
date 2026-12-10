@@ -121,6 +121,31 @@ final class ServarrCoverClientTest extends TestCase
         ], $this->requestedUrls);
     }
 
+    /**
+     * A read that no candidate answered writes the one line every connection's failed request
+     * writes, once, naming the connection at the address, and a read that one candidate answered,
+     * even with a cover it does not hold, writes none.
+     */
+    public function testAReadNothingAnsweredWritesOneLineThatNamesTheConnection(): void
+    {
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn([new \App\Connections\Registry\Connection('radarr_lab', 'Lab Radarr', 'radarr', true, 'host', 7878, false, '', 'k', '')]);
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $refused = ['status' => 0, 'error' => 'Failed to connect to host port 7878: Connection refused'];
+        $sut = new ServarrCoverClient($this->recordingClient($refused), $logger, new \App\Connections\Registry\ConnectionNameAt($registry));
+
+        self::assertNull($sut->fetchCover('http://host:7878', 'radarr', '42', 'banner.jpg', 'k'));
+
+        $lines = $logger->messagesAt(\App\Core\Models\LogLevel::Notice);
+        self::assertCount(1, $lines);
+        self::assertStringStartsWith('Lab Radarr did not answer at host:7878', $lines[0]);
+
+        $missing = new \Tests\Support\Logging\SpyLogger();
+        (new ServarrCoverClient($this->recordingClient(['status' => 404]), $missing, new \App\Connections\Registry\ConnectionNameAt($registry)))
+            ->fetchCover('http://host:7878', 'radarr', '42', 'banner.jpg', 'k');
+        self::assertSame([], $missing->messagesAt(\App\Core\Models\LogLevel::Notice), 'A cover the address does not hold is an answer.');
+    }
+
     public function testFetchCoverAddsNoGuessedReverseProxyPrefixToABareHost(): void
     {
         $client = $this->recordingClient(['status' => 0]);

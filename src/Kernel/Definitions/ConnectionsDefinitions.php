@@ -128,6 +128,14 @@ final class ConnectionsDefinitions
                 ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
             \App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor::class => autowire()
                 ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            // The Plex metadata provider setup and the media managers' cover read write the one line
+            // of a failed request themselves, which takes the logger and the names they leave optional.
+            \App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class => autowire()
+                ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class))
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            \App\Connections\Servarr\Cover\ServarrCoverClient::class => autowire()
+                ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class))
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
             // A run over files asks a media manager that did not answer, or that the connection
             // monitor holds unavailable, nothing more, and names it once. The watch is one for the
             // process, and each of these takes it as an optional parameter PHP-DI skips.

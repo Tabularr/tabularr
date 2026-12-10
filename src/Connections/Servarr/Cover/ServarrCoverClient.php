@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Cover;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionNameAt;
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Net\UrlRedactor;
 use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
@@ -37,8 +43,15 @@ use App\ImageCache\ImageValidator;
  */
 final readonly class ServarrCoverClient
 {
+    /**
+     * The logger and the names are optional for the tests that build the client without them, and
+     * the container names both, because a cover read that nothing answered writes the one line
+     * that names the connection at the address it asked.
+     */
     public function __construct(
         private HttpClient $httpClient,
+        private ?LoggerInterface $logger = null,
+        private ?ConnectionNameAt $names = null,
     ) {}
 
     /**
@@ -69,6 +82,8 @@ final readonly class ServarrCoverClient
         }
         $serviceAnswered = false;
         $asked = false;
+        $anyAnswered = false;
+        $unanswered = null;
 
         foreach ($this->buildFilenameCandidates($service, $scope, $filename, $original) as $candidate) {
             foreach ($this->buildUpstreamPaths($service, $scope, $coverId, $candidate) as $path => $isApiRoute) {
@@ -88,10 +103,21 @@ final readonly class ServarrCoverClient
                 if ($attempt['image'] !== null) {
                     return $attempt['image'];
                 }
+                if ($attempt['answered']) {
+                    $anyAnswered = true;
+                } else {
+                    $unanswered = ['url' => $url, 'response' => $attempt['response']];
+                }
                 if ($isApiRoute && $attempt['answered']) {
                     $serviceAnswered = true;
                 }
             }
+        }
+
+        // A read that no candidate answered writes its one line, because the address answered
+        // nothing, which the page cannot say. A cover the address does not hold is an answer.
+        if (!$anyAnswered && $unanswered !== null) {
+            $this->logUnanswered($service, $unanswered['url'], $apiKey, $unanswered['response']);
         }
 
         return null;
@@ -190,7 +216,7 @@ final readonly class ServarrCoverClient
      * proxies accept only `apikey=`. Retrying on any failure doubles every walk for the far
      * more common answer that there is no such image.
      *
-     * @return array{image: ?CoverImage, answered: bool}
+     * @return array{image: ?CoverImage, answered: bool, response: array{status: int, content_type: string, body: string, headers: array<string, string>, error: ?string, errno: int}}
      */
     private function attemptFetch(string $url, #[\SensitiveParameter] string $apiKey, ?ArtworkFetchDiagnostics $diagnostics = null, ?ImageValidator $held = null): array
     {
@@ -199,7 +225,7 @@ final readonly class ServarrCoverClient
         $image = $this->imageFrom($response, $url, $held);
         $answered = $response['status'] > 0;
         if ($image !== null || $apiKey === '' || !$this->isAuthRejection($response['status'])) {
-            return ['image' => $image, 'answered' => $answered];
+            return ['image' => $image, 'answered' => $answered, 'response' => $response];
         }
 
         $retry = $this->httpFetch($this->appendApiKeyToUrl($url, $apiKey), '', false, $held?->conditions($url) ?? []);
@@ -208,6 +234,7 @@ final readonly class ServarrCoverClient
         return [
             'image'    => $this->imageFrom($retry, $url, $held),
             'answered' => $answered || $retry['status'] > 0,
+            'response' => $retry,
         ];
     }
 
@@ -252,7 +279,7 @@ final readonly class ServarrCoverClient
      * {@see appendApiKeyToUrl()}, so the argument can be `?apikey=<live key>`.
      *
      * @param list<string> $conditions
-     * @return array{status: int, content_type: string, body: string, headers: array<string, string>}
+     * @return array{status: int, content_type: string, body: string, headers: array<string, string>, error: ?string, errno: int}
      */
     private function httpFetch(#[\SensitiveParameter] string $urlWithKey, #[\SensitiveParameter] string $apiKey, bool $bodyless, array $conditions = []): array
     {
@@ -261,11 +288,14 @@ final readonly class ServarrCoverClient
             $headers[] = 'X-Api-Key: ' . $apiKey;
         }
 
+        // A cover the address does not hold is an ordinary answer, and a read nothing answered
+        // writes its one line in fetchCover(), so the HTTP client writes none.
         $options = [
             'connect_timeout' => SettingsRegistry::SERVARR_COVER_CONNECT_TIMEOUT_SECONDS,
             'timeout'         => $bodyless ? SettingsRegistry::SERVARR_COVER_PROBE_TIMEOUT_SECONDS : SettingsRegistry::SERVARR_COVER_FETCH_TIMEOUT_SECONDS,
             'follow_location' => true,
             'max_bytes'       => SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
+            'log_failure'     => false,
         ];
 
         $response = $bodyless
@@ -277,6 +307,24 @@ final readonly class ServarrCoverClient
             'content_type' => $response['content_type'],
             'body'         => $response['body'],
             'headers'      => $response['headers'] ?? [],
+            'error'        => $response['error'],
+            'errno'        => $response['errno'] ?? 0,
         ];
+    }
+
+    /**
+     * Writes the one line for a cover read nothing answered, which names the connection at the
+     * address, the request, and why.
+     *
+     * @param array{status: int, error: ?string, errno: int} $response
+     */
+    private function logUnanswered(string $service, string $url, #[\SensitiveParameter] string $apiKey, array $response): void
+    {
+        if ($this->logger === null) {
+            return;
+        }
+        $typeLabel = ConnectionTypeCatalog::label(strtolower($service));
+        $label = $this->names?->nameAt(UrlRedactor::redact($url), $typeLabel) ?? $typeLabel;
+        ConnectionFailure::logFor($this->logger, ['ok' => false, ...$response], $label, 'GET', $url, ['X-Api-Key: ' . $apiKey], LogCategory::forClass(self::class));
     }
 }

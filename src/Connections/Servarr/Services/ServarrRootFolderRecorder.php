@@ -8,6 +8,7 @@ use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionHttp;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Connections\Registry\RootFolderRequest;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Probes\ServarrRootFolders;
 use App\Core\Utils\DbClock;
@@ -51,10 +52,11 @@ class ServarrRootFolderRecorder
         foreach ($due as $context) {
             $request = $this->reader->request($context->getType(), $context->getBaseUrl(), $context->getApiKey());
             if ($request !== null) {
-                $reads[$context->getConnectionKey()] = [$this->reader, $request];
+                // The connection's own name labels a failed read's line, which no page shows.
+                $reads[$context->getConnectionKey()] = [$this->reader, new RootFolderRequest($request->url, $request->headers, $context->label())];
             }
         }
-        $answers = $reads === [] ? [] : $this->http->rootsForEach(array_values($reads), SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS);
+        $answers = $reads === [] ? [] : $this->http->rootsForEach(array_values($reads), SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS, logFailures: true);
 
         $stamp = DbClock::fromTimestamp($now);
         foreach (array_keys($reads) as $position => $connectionKey) {

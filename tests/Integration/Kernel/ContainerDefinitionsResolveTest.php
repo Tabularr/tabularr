@@ -512,6 +512,8 @@ final class ContainerDefinitionsResolveTest extends TestCase
             \App\Connections\Servarr\Services\LidarrFolderRescan::class,
             \App\MediaServer\Notify\LibraryChangeBroadcaster::class,
             \App\Tasks\User\Manage\AskConnectionsToRescan::class,
+            \App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class,
+            \App\Connections\Servarr\Cover\ServarrCoverClient::class,
         ] as $className) {
             $service = $container->get($className);
             self::assertInstanceOf($className, $service);
