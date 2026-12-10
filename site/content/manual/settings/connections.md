@@ -156,7 +156,7 @@ A mapping turns a path the other app uses into the path Tabularr opens. You need
 
 ### A connection shows Unavailable
 
-Tabularr checks each enabled connection in the background, and one that stops answering is marked *Unavailable* and named on {page:Settings.Status}. Syncs and updates that need it fail until it answers again, and the mark clears by itself once it does. Changing its address or key clears the mark right away.
+Tabularr checks each enabled connection in the background, and one that stops answering, or that has not answered once since it was added, is marked *Unavailable* after two failed checks in a row and named on {page:Settings.Status}. Until it answers again, tasks that read it send it nothing and say in their message that it was left out, and the mark clears by itself once it answers. Changing its address or key clears the mark right away.
 
 ### Titles match nothing in Plex, Jellyfin, or Emby
 

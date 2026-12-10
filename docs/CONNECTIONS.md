@@ -204,7 +204,12 @@ monitor's outage reason on the Connections settings page, and the tasks all use 
 that knows the kind carries it on its failure `Result` with `withFailureReason()`.
 `ConnectionsNotRead` collects the connections a run could not read and words the one sentence that
 leads the run's message, and `ConnectionReach` asks the connection monitor which connections it
-holds unavailable, so a run sends those no request and says since when and why.
+holds unavailable, so a run sends those no request and says since when and why. The monitor holds
+a connection unavailable after two failed checks in a row, whether it answered before or has never
+answered since it was added or its address or key changed, because a task would otherwise wait for
+the time limit of a connection that cannot answer on every run. Only a connection that answered
+before writes a Lost event, and its next answer a Restored one, because the events describe changes
+Tabularr saw, and one that never answered is held quietly from its first failed check.
 
 A failed request writes one line, which becomes one row on the Events page. The client passes
 `log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line
