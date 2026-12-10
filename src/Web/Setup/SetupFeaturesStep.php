@@ -115,6 +115,9 @@ final readonly class SetupFeaturesStep
         if (!is_string($raw)) {
             return null;
         }
+        if ($setting->control === FeatureControl::Choice) {
+            return $setting->choiceOf($raw);
+        }
         $codes = array_values(array_unique(array_filter(
             array_map(static fn(string $code): string => strtolower(trim($code)), explode(',', $raw)),
             static fn(string $code): bool => preg_match('/^[a-z]{2}$/', $code) === 1,

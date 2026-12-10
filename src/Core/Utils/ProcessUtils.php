@@ -516,9 +516,9 @@ final class ProcessUtils
      * @param non-empty-list<string> $argv
      * @return non-empty-list<string>
      */
-    public static function argvWithFdCleanup(array $argv): array
+    public static function argvWithFdCleanup(array $argv, string $priorityWords = ''): array
     {
-        return self::argvWithFdCleanupUnder($argv, self::bashPath());
+        return self::argvWithFdCleanupUnder($argv, self::bashPath(), priorityWords: $priorityWords);
     }
 
     /**
@@ -529,9 +529,9 @@ final class ProcessUtils
      * @param string $bashPath Where bash is, or `''` when this host has none.
      * @return non-empty-list<string>
      */
-    public static function argvWithFdCleanupUnder(array $argv, string $bashPath, ?HostPlatform $platform = null): array
+    public static function argvWithFdCleanupUnder(array $argv, string $bashPath, ?HostPlatform $platform = null, string $priorityWords = ''): array
     {
-        return [$bashPath === '' ? '/bin/sh' : $bashPath, '-c', self::descriptorCleanup($bashPath, $platform) . 'exec "$@"', 'sh', ...$argv];
+        return [$bashPath === '' ? '/bin/sh' : $bashPath, '-c', $priorityWords . self::descriptorCleanup($bashPath, $platform) . 'exec "$@"', 'sh', ...$argv];
     }
 
     /**
@@ -544,9 +544,9 @@ final class ProcessUtils
      * @param non-empty-list<string> $argv
      * @return non-empty-list<string>
      */
-    public static function mediaToolArgv(array $argv, ?int $memoryLimitBytes = null): array
+    public static function mediaToolArgv(array $argv, ?int $memoryLimitBytes = null, string $priorityWords = ''): array
     {
-        return self::mediaToolArgvUnder($argv, $memoryLimitBytes, self::bashPath());
+        return self::mediaToolArgvUnder($argv, $memoryLimitBytes, self::bashPath(), priorityWords: $priorityWords);
     }
 
     /**
@@ -557,12 +557,13 @@ final class ProcessUtils
      * @param string $bashPath Where bash is, or `''` when this host has none.
      * @return non-empty-list<string>
      */
-    public static function mediaToolArgvUnder(array $argv, ?int $memoryLimitBytes, string $bashPath, ?HostPlatform $platform = null): array
+    public static function mediaToolArgvUnder(array $argv, ?int $memoryLimitBytes, string $bashPath, ?HostPlatform $platform = null, string $priorityWords = ''): array
     {
         $limits = self::firstToEnd($platform);
         if ($limits !== '' && $memoryLimitBytes !== null) {
             $limits .= 'ulimit -v ' . intdiv($memoryLimitBytes, 1024) . ' 2>/dev/null; ';
         }
+        $limits .= $priorityWords;
 
         return [
             $bashPath === '' ? '/bin/sh' : $bashPath,

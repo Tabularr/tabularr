@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\RuntimeSteps\R108TemporaryEpisodeTitlesHandle;
+use App\Core\Database\Migration\RuntimeSteps\R109TemporaryEpisodeTitlesHandle;
 use App\Core\Database\Migration\Steps\V316TemporaryEpisodeTitlesTaskName;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -93,7 +93,7 @@ final class V316TemporaryEpisodeTitlesTaskNameTest extends TestCase
     {
         [$old, $new] = V316TemporaryEpisodeTitlesTaskName::TASK_LABELS[self::KEY];
         self::assertSame($new, (new TaskRegistry())->get(self::KEY)?->getLabel());
-        self::assertSame([TaskDefinition::handleOf($old) => TaskDefinition::handleOf($new)], R108TemporaryEpisodeTitlesHandle::HANDLES);
+        self::assertSame([TaskDefinition::handleOf($old) => TaskDefinition::handleOf($new)], R109TemporaryEpisodeTitlesHandle::HANDLES);
     }
 
     private function apply(): bool

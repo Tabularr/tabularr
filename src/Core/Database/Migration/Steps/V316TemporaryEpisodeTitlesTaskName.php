@@ -21,7 +21,7 @@ use App\Core\Utils\RowCast;
  * named after the old one: a preset named `Default - <name>` or `Schedule - <name> - <stamp>`, and a
  * trigger named `<source>: <name>`, numbered from 2 when the name was taken. A name a person gave
  * stays, and so does a preset whose new name another preset of the task already has, because two
- * presets of one task cannot share a name. Nothing is deleted. R108TemporaryEpisodeTitlesHandle
+ * presets of one task cannot share a name. Nothing is deleted. R109TemporaryEpisodeTitlesHandle
  * gives the task's events the new handle in runtime.db.
  */
 final class V316TemporaryEpisodeTitlesTaskName implements MigrationStep

@@ -42,6 +42,17 @@ final readonly class SubtitleApplyRequest
     ) {}
 
     /**
+     * The same request with these run options over its own, as Sync to Speech sends Basic Sync's
+     * task with the method Against the Speech.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function withOptions(array $options): self
+    {
+        return new self($this->selections, [...$this->options, ...$options], $this->askConnections, $this->checkFileUse, $this->renameInMediaManager);
+    }
+
+    /**
      * @param array<array-key, mixed> $raw
      * @return Result<SubtitleApplyRequest>
      */

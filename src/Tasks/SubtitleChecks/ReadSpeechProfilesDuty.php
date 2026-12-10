@@ -8,6 +8,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -18,10 +19,11 @@ use Override;
 
 /**
  * Starts Read Speech Profiles from the background runner while a video's speech profile is
- * asked for, so a profile is read in a queued task and never on a page load, a preview, or a scan.
+ * asked for or a check of a subtitle against the speech waits, so a profile is read and a check
+ * runs in a queued task and never on a page load, a preview, or a scan.
  *
- * Every {@see TICK_SECONDS} seconds it reads the time of the latest waiting ask, which an index
- * answers at once. It starts nothing while a run of the task is unfinished or a library scan
+ * Every {@see TICK_SECONDS} seconds it reads the time of the latest waiting ask and of the latest
+ * waiting check, which an index answers at once. It starts nothing while a run of the task is unfinished or a library scan
  * runs or waits, and starts the run after them. When a run left asks waiting and nothing was
  * asked since, as a canceled run does, it waits before the next, twice as long each time up to
  * {@see LONGEST_WAIT_SECONDS}, so asks no run settles start no run after run.
@@ -46,6 +48,7 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
 
     public function __construct(
         private readonly SpeechProfileAsks $asks,
+        private readonly SpeechChecks $checks,
         private readonly ActiveLibraryScans $scans,
         private readonly TaskHandler $taskHandler,
         private readonly TaskRegistry $taskRegistry,
@@ -78,13 +81,14 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
         $this->lastTick = $now;
 
         $owed = $this->asks->owedState()->log($this->handler, __METHOD__);
-        if ($owed->isFailure() || $owed->getValue() === '') {
+        $checks = $this->checks->owedState()->log($this->handler, __METHOD__);
+        if ($owed->isFailure() || $checks->isFailure() || ($owed->getValue() === '' && $checks->getValue() === '')) {
             $this->launchedFor = null;
             $this->wait = self::FIRST_WAIT_SECONDS;
 
             return Result::noOp();
         }
-        $state = $owed->getValue();
+        $state = $owed->getValue() . '#' . $checks->getValue();
         if ($state === $this->launchedFor && $now - $this->launchedAt < $this->wait) {
             return Result::noOp();
         }

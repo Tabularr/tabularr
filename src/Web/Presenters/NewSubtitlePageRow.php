@@ -10,6 +10,8 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
@@ -35,7 +37,12 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * the row offers Ask Bazarr to Sync, and Delete and Blacklist unless someone uploaded the subtitle
  * in the subtitle manager. `refusal` is why Library Access turns both requests off, such as Read
  * Only, or empty. `downloadAgainAt` is when the background asks the subtitle manager again about
- * a row whose last read no subtitle manager answered, as a UTC datetime, or null.
+ * a row whose last read no subtitle manager answered, as a UTC datetime, or null. `speech` is what
+ * the check of the subtitle against the speech of its video found, or null when none was asked
+ * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
+ * kept, so the row offers Check Speech, and `speechHint` says that the row also says that the
+ * check can run by itself, because Check New Subtitles Against the Speech is not For Every New
+ * Subtitle.
  */
 final readonly class NewSubtitlePageRow
 {
@@ -68,11 +75,26 @@ final readonly class NewSubtitlePageRow
         public string $videoRelease = '',
         public bool $videoNamedByFile = false,
         public string $labelWaitUrl = '',
+        public ?SpeechCheck $speech = null,
+        public bool $offersSpeechCheck = false,
+        public bool $speechHint = false,
     ) {}
 
     public function withJustMarked(): self
     {
-        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease, $this->videoNamedByFile, $this->labelWaitUrl);
+        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease, $this->videoNamedByFile, $this->labelWaitUrl, $this->speech, $this->offersSpeechCheck, $this->speechHint);
+    }
+
+    /** Whether the row says that the check against the speech waits for Read Speech Profiles. */
+    public function speechWaits(): bool
+    {
+        return $this->speech?->kind() === SpeechCheckKind::Waiting;
+    }
+
+    /** Whether the row offers Sync to Speech: a waiting row whose check against the speech found a change. */
+    public function offersSpeechSync(): bool
+    {
+        return $this->isWaiting() && $this->speech !== null && $this->speech->kind()->hasChange();
     }
 
     /**

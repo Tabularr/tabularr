@@ -149,7 +149,7 @@ if ($syncOffset !== null && $done === '') {
 if ($offersResync && $done === '' && $refusal !== '') {
     $buttons .= '<button type="button" class="btn btn--sm"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 } elseif ($offersResync && $done === '') {
-    $buttons .= '<button type="button" class="btn btn--sm" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML"'
+    $buttons .= '<button type="button" class="btn btn--sm" data-strip-ask="resync" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML"'
         . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute') . '">'
         . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 }

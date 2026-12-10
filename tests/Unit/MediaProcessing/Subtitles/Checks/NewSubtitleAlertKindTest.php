@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Speech\SpeechCheckExamples;
 
 /**
  * Each alert a New Subtitles row can show falls under the kind of the Alerts filter that the
@@ -32,6 +33,28 @@ final class NewSubtitleAlertKindTest extends TestCase
     public function testEachAlertFallsUnderItsKind(NewSubtitleReason $reason, SubtitleRowFacts $facts, array $kinds): void
     {
         self::assertSame($kinds, NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf($reason, $facts)));
+    }
+
+    /**
+     * A kind added later takes the next free bit, so the sets of kinds kept before it was added
+     * still mean what they meant, while the menu lists Speech after Timing.
+     */
+    public function testEachKindKeepsTheBitItWasGiven(): void
+    {
+        $bits = [];
+        foreach (NewSubtitleAlertKind::cases() as $kind) {
+            $bits[$kind->value] = $kind->bit();
+        }
+
+        self::assertSame(['reads_as' => 1, 'ads' => 2, 'text_errors' => 4, 'long_lines' => 8, 'timing' => 16, 'speech' => 512, 'no_language_tag' => 32, 'video_changed' => 64, 'not_read' => 128, 'no_alerts' => 256], $bits);
+    }
+
+    public function testASpeechCheckThatFoundAChangeIsSpeech(): void
+    {
+        $fits = self::facts(2_522_000, 0);
+
+        self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::late(3_000))));
+        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::refused())));
     }
 
     /** @return array<string, array{NewSubtitleReason, SubtitleRowFacts, list<NewSubtitleAlertKind>}> */
@@ -98,7 +121,7 @@ final class NewSubtitleAlertKindTest extends TestCase
     public function testTheMenuNamesTheKindsInTheirOrder(): void
     {
         self::assertSame(
-            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
+            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'Speech', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
             array_map(static fn(NewSubtitleAlertKind $kind): string => $kind->label(), NewSubtitleAlertKind::cases()),
         );
     }

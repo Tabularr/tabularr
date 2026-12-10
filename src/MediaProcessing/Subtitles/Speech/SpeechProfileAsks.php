@@ -85,6 +85,32 @@ class SpeechProfileAsks
     }
 
     /**
+     * The ask for this media file's profile, with its file as the last scan recorded it, or null
+     * when none is kept, which a task that reads a profile itself takes.
+     *
+     * @return Result<SpeechProfileAsk|null>
+     */
+    public function of(int $mediaFileId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT o.media_file_id, o.subtitle_language, o.audio_stream, o.asked_at,
+                    CASE WHEN mf.deleted_at IS NULL THEN mf.file_path END AS file_path, mf.file_size, mf.file_mtime
+               FROM runtime.media_file_owed_speech_profiles o
+               LEFT JOIN media_files mf ON mf.id = o.media_file_id
+              WHERE o.media_file_id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'Read the ask for the speech profile of a video',
+            self::category(),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+
+        return Result::successWithNullableObject($found === null ? null : SpeechProfileAsk::fromRow($found), SpeechProfileAsk::class, '', LogLevel::Debug);
+    }
+
+    /**
      * How many asks wait to be read.
      *
      * @return Result<int>

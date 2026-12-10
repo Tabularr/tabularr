@@ -51,6 +51,8 @@ final class SubtitleActionRules
 
     public const string SYNC_FORMAT = 'Basic Sync reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
+    public const string SPEECH_SYNC_FORMAT = 'Sync to Speech reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
+
     public const string CONVERT_EMBEDDED_SRT = 'An embedded SRT track has no other format to convert to.';
 
     public const string CONVERT_FORMAT = 'Convert reads SRT, ASS, and WebVTT files and ASS, SSA, and WebVTT tracks only.';
@@ -94,6 +96,7 @@ final class SubtitleActionRules
             SubtitleAction::Clean => $this->textAction($source, self::CLEAN_EXTERNAL_FORMATS, self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
             SubtitleAction::Fix => $this->textAction($source, self::FIX_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
             SubtitleAction::Sync => $this->textAction($source, self::SYNC_EXTERNAL_FORMATS, self::FIX_FORMATS, self::SYNC_FORMAT),
+            SubtitleAction::SpeechSync => $this->textAction($source, self::SYNC_EXTERNAL_FORMATS, self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),
             SubtitleAction::Convert => $this->convert($source),
             SubtitleAction::Cover => $this->cover($source),
             SubtitleAction::Extract => $this->extract($source),

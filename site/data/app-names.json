@@ -845,6 +845,31 @@
             "page": "Settings.Scanning",
             "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that a task wrote as hidden files are left out too."
         },
+        "speech_profiles.keep_days": {
+            "label": "Keep Speech Profiles",
+            "page": "Settings.Scanning",
+            "description": "Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing."
+        },
+        "speech_profiles.max_mb": {
+            "label": "Most Space for Speech Profiles",
+            "page": "Settings.Scanning",
+            "description": "Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video."
+        },
+        "speech_sync.bazarr_check": {
+            "label": "Check Subtitles from Bazarr Against the Speech",
+            "page": "Settings.Scanning",
+            "description": "Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
+        },
+        "speech_sync.bazarr_write": {
+            "label": "Sync Subtitles from Bazarr to the Speech",
+            "page": "Settings.Scanning",
+            "description": "Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it."
+        },
+        "speech_sync.new_subtitles": {
+            "label": "Check New Subtitles Against the Speech",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
         "status.health": {
             "label": "Health",
             "page": "Settings.Status",
@@ -1969,7 +1994,7 @@
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
-            "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.",
             "icon": "fa-hourglass-half"
         },
         "b4631100": {
@@ -2114,7 +2139,7 @@
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
-            "description": "Every cue of a subtitle file moves by an offset, and its timing can be stretched to another frame rate.",
+            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.",
             "icon": "fa-stopwatch"
         },
         "e6079b05": {
@@ -3124,6 +3149,7 @@
         "subtitle-nothing-to-say": "fa-circle-check",
         "subtitle-received": "fa-file-arrow-up",
         "subtitle-review": "fa-closed-captioning",
+        "subtitle-speech": "fa-wave-square",
         "subtitle-still-in-sync": "fa-check-double",
         "subtitle-stop-ignoring": "fa-rotate-left",
         "subtitle-tags-converted": "fa-code",
@@ -3252,9 +3278,9 @@
         "Change Source",
         "Change Task",
         "Changed from the defaults",
-        "Check",
         "Check Again",
         "Check Now",
+        "Check Speech",
         "Check Subtitle Content",
         "Check from {}",
         "Checked",
@@ -3455,7 +3481,6 @@
         "Next preset",
         "Not on",
         "Not on {}",
-        "Now",
         "OK",
         "Open Connections",
         "Open Full Page",
@@ -3688,6 +3713,7 @@
         "data-after-options-changed",
         "data-subtitle-part",
         "notification-event-chevron",
+        "otherTrack",
         "preview",
         "split",
         "trash",
@@ -3854,6 +3880,7 @@
         "Basic Sync",
         "Change",
         "Changes",
+        "Check",
         "Columns",
         "Delete",
         "Details",
@@ -3865,6 +3892,7 @@
         "Language",
         "Matcher Calibration",
         "Metadata Matches",
+        "Now",
         "Outputs",
         "Purge Orphaned Files",
         "Record in Trash",
@@ -3878,6 +3906,7 @@
         "Show",
         "Skip",
         "Skipped",
+        "Sync to Speech",
         "Task",
         "Title",
         "UPPERCASE",

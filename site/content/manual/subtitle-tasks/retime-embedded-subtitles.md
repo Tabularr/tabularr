@@ -23,6 +23,8 @@ For each selected SRT track, the task:
 
 The text of every cue stays as it was.
 
+With the *Sync Method* *Against the Speech*, each track is lined up with the speech of the video instead, and a track the speech does not line up clearly stays as it was, with the reason in the run's list.
+
 ## How it works
 
 <!-- task:summary b3fc5052 -->

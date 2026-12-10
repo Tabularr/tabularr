@@ -16,9 +16,16 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechSync;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFileInstall;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -28,6 +35,7 @@ use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -38,7 +46,10 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
 
 /**
  * Moves and stretches the cue times of subtitle files beside their videos, the Basic Sync of
- * Edit Subtitles, archiving each original before an in-place edit.
+ * Edit Subtitles, archiving each original before an in-place edit. With the Sync Method Against
+ * the Speech it lines each file up with the speech of its video instead, the Sync to Speech of
+ * Edit Subtitles, which reads the video's speech profile first when none is kept, and leaves a
+ * file the speech does not line up clearly as it was, with the reason in its report.
  *
  * {@see SubtitleRetimer} changes the times alone, so the file keeps its text, styling,
  * encoding and line endings.
@@ -50,7 +61,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    description: 'Every cue of a subtitle file moves by an offset, and its timing can be stretched to another frame rate.',
+    description: 'Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.',
     changeVerb: 'synced',
     icon: 'fa-stopwatch',
     category: 'subtitles',
@@ -80,6 +91,18 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says.')]
     private const string NO_TIMING = 'No cue timing';
 
+    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the speech does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was.')]
+    private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the speech, because {reason}';
+
+    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the lines already start with the speech.')]
+    private const string IN_SYNC_WITH_SPEECH = 'Already in sync with the speech';
+
+    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and Tabularr holds no video for the subtitle file to listen to.')]
+    private const string NO_VIDEO = 'No video to listen to';
+
+    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the run was stopped, or a library scan started, while Tabularr read the speech of the video.')]
+    private const string SPEECH_READ_STOPPED = 'The read of the speech was stopped';
+
     public function __construct(
         Config $config,
         LoggerInterface $logger,
@@ -91,6 +114,11 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         private readonly FileTransfer $fileTransfer,
         private readonly OutputTempPathProvider $outputTempPathProvider,
         private readonly SubtitleFilePlanAdmission $planAdmission,
+        private readonly SubtitleChecks $subtitleChecks,
+        private readonly SpeechSync $speechSync,
+        private readonly CueListLoader $cueLoader,
+        private readonly SubtitleNameParser $names,
+        private readonly TaskDeadline $deadline,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -106,13 +134,17 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         if ($this->planAdmission->carriesLineChoices($path)) {
             return $this->lineChoiceSkip($path, LogCategory::forClass(self::class));
         }
-        $changeResult = SubtitleSyncTaskOption::change($this->taskOptions)->log($this->resultHandler, __METHOD__);
-        if ($changeResult->isFailure()) {
-            return Result::invalidArgumentFailure('The sync options are not valid', LogLevel::Error)->withCause($changeResult);
-        }
-        $change = $changeResult->getValue();
-        if ($change->isNoChange()) {
-            return ItemResult::skipped(TaskSkip::of(self::NO_CHANGE));
+        $speech = SubtitleSyncTaskOption::againstTheSpeech($this->taskOptions);
+        $change = null;
+        if (!$speech) {
+            $changeResult = SubtitleSyncTaskOption::change($this->taskOptions)->log($this->resultHandler, __METHOD__);
+            if ($changeResult->isFailure()) {
+                return Result::invalidArgumentFailure('The sync options are not valid', LogLevel::Error)->withCause($changeResult);
+            }
+            $change = $changeResult->getValue();
+            if ($change->isNoChange()) {
+                return ItemResult::skipped(TaskSkip::of(self::NO_CHANGE));
+            }
         }
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
@@ -123,6 +155,13 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not read the subtitle')->withCause($read);
         }
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if ($change === null) {
+            $found = $this->speechChange($taskRunFile, $read->getValue(), $extension);
+            if (!$found instanceof SubtitleSyncChange) {
+                return $found;
+            }
+            $change = $found;
+        }
         $retimed = $this->retimer->retime($read->getValue(), $extension, $change)->log($this->resultHandler, __METHOD__);
         if ($retimed->isFailure()) {
             return $retimed->isParsingFailure()
@@ -134,7 +173,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         if ($loss !== null) {
             return Result::invalidArgumentFailure(SubtitleRetimer::TOO_MANY_REMOVED . "\n" . $loss, LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
-        $report = SubtitleSyncReport::of($change, [$retiming], $this->runOptions->isDryRun());
+        $report = SubtitleSyncReport::of($change, [$retiming], $this->runOptions->isDryRun(), speech: $speech);
         // A linked subtitle is written where it stands, so the hard link policy runs first. A
         // staged copy replaces the file later and leaves its links alone.
         if (!$this->holdsOutput()) {
@@ -172,5 +211,44 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not install the changed subtitle')->withCause($installed);
         }
         return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build());
+    }
+
+    /**
+     * The change that lines this file up with the speech of its video, or the result that leaves
+     * the file as it was: a skip with the reason, or a no-op for a read the run stopped.
+     *
+     * @return SubtitleSyncChange|Result<mixed>
+     */
+    private function speechChange(TaskRunFile $taskRunFile, string $text, string $extension): SubtitleSyncChange|Result
+    {
+        $fileId = $taskRunFile->getMediaFileId();
+        $video = $fileId === null ? null : $this->subtitleChecks->videoOfSubtitle($fileId)->log($this->resultHandler, __METHOD__);
+        if ($video === null || $video->isFailure() || $video->getValue() === null) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_VIDEO));
+        }
+        $cues = $this->cueLoader->fromText($text, $extension, basename($taskRunFile->getRealPath()))->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_TIMING));
+        }
+        $language = $this->names->parse(basename($taskRunFile->getRealPath()))->languageCode;
+        $checked = $this->speechSync->check(
+            $video->getValue(),
+            $cues->getValue(),
+            $language === '' ? null : $language,
+            SubtitleSyncTaskOption::audioStream($this->taskOptions),
+            fn(): bool => $this->deadline->stopAsked(),
+        )->log($this->resultHandler, __METHOD__);
+        if ($checked->isNoOp()) {
+            return ItemResult::unchanged(TaskSkip::of(self::SPEECH_READ_STOPPED));
+        }
+        if ($checked->isFailure()) {
+            return Result::dependencyFailure('Could not listen to the speech of the video')->withCause($checked);
+        }
+        $check = $checked->getValue();
+        if ($check->kind() === SpeechCheckKind::InSync) {
+            return ItemResult::skipped(TaskSkip::of(self::IN_SYNC_WITH_SPEECH));
+        }
+
+        return $check->change() ?? ItemResult::skipped(TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechCheckWords::reason($check)));
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 use App\Web\Config\Feature;
 use App\Web\Config\FeatureControl;
 use App\Web\Config\FeatureSetting;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LanguageListField;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
@@ -64,10 +66,20 @@ use App\Web\ValueCatalogs\CatalogEntry;
                                     label: $setting->label,
                                     languages: $features['languages'],
                                 ) ?>
+                            <?php elseif ($setting->control === FeatureControl::Choice): ?>
+                                <div data-combo="<?= ViewEscape::jsonAttribute([
+                                    'name' => $setting->key,
+                                    'options' => $setting->choices,
+                                    'value' => $setting->choiceOf($row['value']) ?? ($setting->choices[0]['value'] ?? ''),
+                                    'ariaLabel' => $setting->label,
+                                ]) ?>"></div>
                             <?php else: ?>
                                 <?= ToggleSwitch::html($row['on'], ['name' => $setting->key, 'value' => '1', 'aria-labelledby' => $labelId], small: true) ?>
                             <?php endif; ?>
                         </div>
+                        <?php if ($setting->warning !== ''): ?>
+                            <?= Callout::html(ViewEscape::escape($setting->warning), CalloutTone::Warning, small: true, extra: 'setup-row__setting-warning', tag: 'p', bodyTag: '') ?>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>

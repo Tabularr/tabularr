@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
+use App\Core\Process\ProcessPriority;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -56,7 +57,8 @@ class SpeechProfileReader
 
     /**
      * The speech profile of this track of the file. It answers a no-op when `$shouldStop` said
-     * yes while FFmpeg ran, which ends FFmpeg.
+     * yes while FFmpeg ran, which ends FFmpeg. FFmpeg runs at low priority, so the read gives way
+     * to playback and to everything else on the machine.
      *
      * @param Closure(): bool $shouldStop Asked while FFmpeg runs, as often as it polls.
      * @return Result<SpeechProfile>
@@ -72,6 +74,7 @@ class SpeechProfileReader
                 $power .= $stdout;
             },
             $shouldStop,
+            priority: ProcessPriority::Low,
         )->log($this->resultHandler, __METHOD__);
         $this->runner->clearOutput();
         if ($ran->isNoOp()) {

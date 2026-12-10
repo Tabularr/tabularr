@@ -827,6 +827,28 @@ final class SettingsSaveControllerTest extends TestCase
         self::assertSame('review', $this->written[0]['value']);
     }
 
+    public function testTheScanningSaveRefusesASpeechCheckOptionTheMenuDoesNotOffer(): void
+    {
+        $response = $this->controller->saveScanningPage(new Request('POST', '/settings/scanning/save', body: [
+            '_csrf' => self::CSRF,
+            'speech_sync.new_subtitles' => 'sometimes',
+        ]));
+
+        self::assertStringContainsString('Check New Subtitles Against the Speech is not a recognized option.', $response->getBody());
+        self::assertSame([], $this->written);
+    }
+
+    public function testTheScanningSaveStoresASpeechCheckOption(): void
+    {
+        $response = $this->controller->saveScanningPage(new Request('POST', '/settings/scanning/save', body: [
+            '_csrf' => self::CSRF,
+            'speech_sync.new_subtitles' => 'asked',
+        ]));
+
+        self::assertStringContainsString('Settings saved.', $response->getBody());
+        self::assertSame('asked', $this->written[0]['value']);
+    }
+
     public function testTheTaskSaveRefusesAnUnknownDismissAction(): void
     {
         $response = $this->controller->saveTaskConfigPage(new Request('POST', '/settings/tasks/save', body: [

@@ -420,8 +420,9 @@ function waitForBulkExtraction(key, videoId, url) {
 }
 
 /**
- * Waits for the focused track's extraction to end and then draws step 2 again. The dev
- * server has no hub, so the panel also offers Check Again.
+ * Waits for the focused track's extraction to end, or for the check against the speech the
+ * panel names, and then draws step 2 again. The dev server has no hub, so the panel also offers
+ * Check Again.
  *
  * @param {ParentNode} root
  */
@@ -433,7 +434,12 @@ function waitForExtraction(root) {
     }
     const videoId = Number(pending.dataset.videoId || 0);
     addMercureTopicsFromUrl(PENDING_TOPIC_KEY, pending.dataset.mercureUrl);
-    const eventName = window.mediaUiBootstrap?.mercure?.events?.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
+    // A panel names the event it waits for, such as Sync to Speech's check against the speech,
+    // and every other panel waits for the extraction of the video's subtitles.
+    const events = window.mediaUiBootstrap?.mercure?.events || {};
+    const eventName = pending.dataset.pendingEvent === "SPEECH_CHECKED"
+        ? events.SPEECH_CHECKED || "subtitles.speech.checked"
+        : events.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
     const off = onMercureEvent(eventName, (frame) => {
         let payload = frame.data;
         if (typeof payload === "string") {

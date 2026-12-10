@@ -22,6 +22,7 @@ use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\Callout;
@@ -39,6 +40,7 @@ use App\Web\Services\SubtitleManager\SubtitleCoverStep;
 use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
 use App\Web\Services\SubtitleManager\SubtitleFixStep;
 use App\Web\Services\SubtitleManager\SubtitleManagerScope;
+use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
 use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleSyncStep;
 use App\Web\Services\SubtitleManager\SubtitleTreeService;
@@ -64,6 +66,7 @@ final class SubtitleManagerController
         private readonly SubtitleCleanStep $cleanStep,
         private readonly SubtitleFixStep $fixStep,
         private readonly SubtitleSyncStep $syncStep,
+        private readonly SubtitleSpeechSyncStep $speechStep,
         private readonly SubtitleConvertStep $convertStep,
         private readonly SubtitleCoverStep $coverStep,
         private readonly SubtitleFileActionStep $fileActionStep,
@@ -198,7 +201,8 @@ final class SubtitleManagerController
             return $this->uploadStep($request);
         }
         $stepAction = SubtitleAction::tryFrom($name);
-        $action = SubtitleApplyAction::tryFrom($name);
+        // Sync to Speech runs Basic Sync's tasks with the method Against the Speech.
+        $action = $stepAction === SubtitleAction::SpeechSync ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($name);
         if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
             $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . LogText::name($name), LogChannel::SUBTITLE_MANAGER);
 
@@ -212,7 +216,9 @@ final class SubtitleManagerController
 
             return $this->stepError(ReaderMessage::of($parsed), 400);
         }
-        $all = $parsed->getValue();
+        $all = $stepAction === SubtitleAction::SpeechSync
+            ? $parsed->getValue()->withOptions([SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH])
+            : $parsed->getValue();
         $excluded = Cast::toNonEmptyStringList($body['excluded'] ?? []);
         $inventory = $this->inventory->forVideos($all->videoIds())->log($this->resultHandler, __METHOD__);
         if ($inventory->isFailure()) {
@@ -245,7 +251,7 @@ final class SubtitleManagerController
         $fix = $action === SubtitleApplyAction::Fix
             ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
-        $sync = $action === SubtitleApplyAction::Sync
+        $sync = $action === SubtitleApplyAction::Sync && $stepAction !== SubtitleAction::SpeechSync
             ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
         $convert = $action === SubtitleApplyAction::Convert
@@ -253,6 +259,9 @@ final class SubtitleManagerController
             : null;
         $cover = $action === SubtitleApplyAction::Cover
             ? $this->coverStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $speech = $stepAction === SubtitleAction::SpeechSync
+            ? $this->speechStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
         $actionPanel = $clean ?? $fix ?? $sync ?? $convert ?? $cover;
         $filePanel = SubtitleFileActionStep::handles($action)
@@ -277,21 +286,26 @@ final class SubtitleManagerController
         $videoPaths = array_map(static fn($video): string => $video->path, $inventory->getValue()->videos);
         $answers = $this->askConnectionsOptions->resolveWithRename($videoPaths);
 
+        $presented = $this->stepPresenter->present(
+            $action,
+            $routing,
+            $inventory->getValue(),
+            array_map(static fn($selection): string => $selection->key, $all->selections),
+            $excluded,
+            Cast::toNonEmptyStringList($body['selected'] ?? []),
+            $nameChanges,
+            $speech !== null ? $speech['panel'] : $actionPanel['panel'] ?? $filePanel,
+            $speech !== null ? $speech['results'] : $actionPanel['results'] ?? [],
+            $speech !== null ? $speech['focus'] : $actionPanel['focus'] ?? '',
+            $previewRefused,
+            $this->stagedOutputNote->noun($action, $routing->routes),
+        );
+        if ($stepAction === SubtitleAction::SpeechSync) {
+            $presented['action'] = $stepAction->value;
+        }
+
         return Response::html($this->viewRenderer->render('partials/subtitle-step.php', [
-            'step' => $this->stepPresenter->present(
-                $action,
-                $routing,
-                $inventory->getValue(),
-                array_map(static fn($selection): string => $selection->key, $all->selections),
-                $excluded,
-                Cast::toNonEmptyStringList($body['selected'] ?? []),
-                $nameChanges,
-                $actionPanel['panel'] ?? $filePanel,
-                $actionPanel['results'] ?? [],
-                $actionPanel['focus'] ?? '',
-                $previewRefused,
-                $this->stagedOutputNote->noun($action, $routing->routes),
-            ),
+            'step' => $presented,
             'stepAction' => $stepAction,
             'askConnectionsData' => $answers['ask'],
             'askConnectionsDefaultChecked' => $answers['ask']['enabled'] && ($all->askConnections ?? true),

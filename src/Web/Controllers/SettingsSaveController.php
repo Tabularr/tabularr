@@ -54,6 +54,7 @@ use App\MediaProcessing\Metadata\VersionTagPlacement;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\MetadataProvider\RequiredProviders;
 use App\Scheduling\ScheduleZoneRealigner;
@@ -701,6 +702,10 @@ final class SettingsSaveController
         if ($page === SettingsPage::Scanning && isset($fields[DetailedMediaInfoMode::SETTING])
             && DetailedMediaInfoMode::tryFrom($request->getStringInput(DetailedMediaInfoMode::SETTING)) === null) {
             return 'Detailed MediaInfo is not a recognized option.';
+        }
+        if ($page === SettingsPage::Scanning && isset($fields[SpeechCheckSetting::KEY])
+            && SpeechCheckSetting::tryFrom($request->getStringInput(SpeechCheckSetting::KEY)) === null) {
+            return 'Check New Subtitles Against the Speech is not a recognized option.';
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.hard_link_policy'])
             && HardLinkPolicy::tryFrom($request->getStringInput('tasks.hard_link_policy')) === null) {

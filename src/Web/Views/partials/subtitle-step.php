@@ -140,6 +140,9 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
             } elseif ($step['action'] === 'sync' && ($step['actionPanel'] ?? null) !== null) {
                 $panel = $step['actionPanel'];
                 include __DIR__ . '/_subtitle-step-sync.php';
+            } elseif ($step['action'] === 'speech' && ($step['actionPanel'] ?? null) !== null) {
+                $panel = $step['actionPanel'];
+                include __DIR__ . '/_subtitle-step-speech.php';
             } elseif ($step['action'] === 'convert' && ($step['actionPanel'] ?? null) !== null) {
                 $panel = $step['actionPanel'];
                 include __DIR__ . '/_subtitle-step-convert.php';

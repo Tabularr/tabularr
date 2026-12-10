@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a subtitle sync asks for the speech of a video whose speech it does not keep yet. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again.
+You never start it yourself. Tabularr starts it whenever a check against the speech needs a video whose speech it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Speech*, *Sync to Speech* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
 
 ## What it does
 
@@ -33,10 +33,10 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 3. It keeps each profile in Tabularr's runtime database, about 255 KB for each hour of audio, with the time the read took.
 4. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
 
-It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one.
+It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one. FFmpeg runs at low priority, so the read gives way to playback and to everything else on the computer: on Linux and macOS at a niceness of 10, on Linux also at the lowest best-effort disk priority when `ionice` is installed, and on Windows at below normal priority.
 
 <!-- fold How long does a read take? -->
-On a disk inside the computer, a read takes from about 10 to 30 seconds for each hour of audio, and about two minutes for each hour of a Dolby TrueHD track, the lossless sound of a Blu-ray copy, because decoding TrueHD is slow. So a two-hour film takes from about half a minute to about four minutes. A file on a network share can take longer, because FFmpeg reads the whole file: a 17 GB film on a share that reads 20 MB a second takes about 14 minutes.
+On a disk inside the computer, a read takes from about 10 to 30 seconds for each hour of audio, and about two minutes for each hour of a Dolby TrueHD track, the lossless sound of a Blu-ray copy, because decoding TrueHD is slow. So a two-hour film takes from about half a minute to about four minutes. A file on a network share can take longer, because FFmpeg reads the whole file: a 17 GB film on a share that reads 20 MB a second takes about 14 minutes. On a small computer with two cores reading over the network from a NAS, a 28-minute episode took 9 seconds and a 2-hour 14-minute film a minute, and the read used about one core of the two.
 <!-- /fold -->
 
 ### Undo

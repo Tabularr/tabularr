@@ -953,6 +953,18 @@ describe("new-subtitles", () => {
             expect(ajax).toHaveBeenCalledTimes(2, "A read of a row this page does not show asks for nothing.");
         });
 
+        it("draws again a row whose check against the speech ended, though the page had read it", async () => {
+            document.body.innerHTML = `<div id="new-subtitles">
+                <div class="ns-row" data-new-subtitle-row data-id="101" data-speech-wait><input type="checkbox" class="ns-select" value="101"></div>
+                <div class="ns-row" data-new-subtitle-row data-id="102"><input type="checkbox" class="ns-select" value="102"></div>
+                <div id="new-subtitles-sink"></div></div>`;
+
+            followDownloadReads(new CustomEvent("new-subtitles-read", {detail: {rows: [101, 102]}}));
+
+            expect(ajax).toHaveBeenCalledTimes(1);
+            expect(ajax.mock.calls[0][2].values["ids[]"]).toEqual(["101"]);
+        });
+
         it("draws again the rows Read New Subtitles read, so each shows its alerts without a reload", async () => {
             draw(3);
             document.dispatchEvent(new Event("htmx:afterSettle"));

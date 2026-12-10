@@ -210,6 +210,22 @@ final class SubtitleStepPresenterTest extends TestCase
         yield 'extract' => [SubtitleApplyAction::Extract, true, false, [], ''];
     }
 
+    /**
+     * Sync to Speech on one subtitle that its check refused, or found in sync, has nothing to
+     * write, so its Sync button is off and the footer says only that nothing changes.
+     */
+    public function testSyncToSpeechWithNothingToChangeOffersNothingToApply(): void
+    {
+        $file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');
+        $inventory = self::inventory([$file]);
+        $routes = [new SubtitleApplyRoute(SubtitleOrigin::External, 'a', 'Retime Subtitle Files', [$file->key()], 1, [])];
+
+        $view = $this->presenter()->present(SubtitleApplyAction::Sync, new SubtitleApplyRouting($routes, [], inventory: $inventory), $inventory, [$file->key()], [], [], [], ['noChange' => true, 'idleNote' => 'Nothing changes.']);
+
+        self::assertSame(0, $view['applyCount']);
+        self::assertSame('Nothing changes.', $view['footerNote']);
+    }
+
     public function testAPreviewedActionWithNothingToProcessSaysSoWithItsVerb(): void
     {
         $file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');

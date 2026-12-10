@@ -51,6 +51,7 @@ final class IdSequenceFloor
         ],
         'media_files' => [
             'cache_embedded_subtitle_analyses' => ['media_file_id'],
+            'cache_speech_checks'              => ['media_file_id'],
             'cache_speech_profiles'            => ['media_file_id'],
             'cache_subtitle_timing_comparisons' => ['video_file_id'],
             'job_files'                        => ['media_file_id', 'new_media_file_id'],
@@ -66,6 +67,7 @@ final class IdSequenceFloor
         ],
         'media_new_subtitles' => [
             'cache_new_subtitle_alerts'    => ['new_subtitle_id'],
+            'cache_speech_checks'          => ['new_subtitle_id'],
             'media_subtitle_requests'      => ['new_subtitle_id'],
             'media_subtitle_download_asks' => ['new_subtitle_id'],
         ],
@@ -141,6 +143,7 @@ final class IdSequenceFloor
         'metadataprovider_calibration_results.source_answer_id' => 'An ID at the metadata provider.',
         'metadataprovider_calibration_results.top_id' => 'An ID at the metadata provider.',
         'notification_deliveries.message_id'         => 'A random text ID a receiver reads.',
+        'cache_speech_checks.unique_id'              => 'The unique ID a video file gives one of its subtitle tracks.',
         'metadataprovider_match_attempts.provider_id' => 'An ID at the metadata provider.',
         'metadataprovider_match_candidates.provider_id' => 'An ID at the metadata provider.',
         'notification_deliveries.event_id'           => 'A text ID the notification carries.',
