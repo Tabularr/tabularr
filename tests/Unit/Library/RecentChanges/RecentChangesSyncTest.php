@@ -1672,6 +1672,57 @@ final class RecentChangesSyncTest extends TestCase
         self::assertStringStartsWith('Jellyfin was left out because it has been unavailable since', $watch->sentences('nothing was read from it', 'nothing was read from them'));
     }
 
+    /**
+     * On guest 1134 on 2026-12-10 a run that left a held Radarr out still asked it for its custom
+     * formats, a lookup, its history, and its movies while reading the titles owed a read, and
+     * wrote four error rows. The run opens the connections' run watch over its own list of the
+     * connections it could not read, so the reads of owed and changed titles ask a held or failed
+     * media manager nothing.
+     */
+    public function testTheOwedReadsOfARunAskAHeldMediaManagerNothing(): void
+    {
+        $this->outages = ['sonarr_main' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 20:03:36', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.')];
+        $owedReads = $this->createMock(MediaManagerOwedReads::class);
+        $owedReads->method('due')->willReturn(['/lib/Held Show']);
+        $this->owedReads = $owedReads;
+        $this->runWatch = $watch = $this->scanWatch();
+        $watch->end();
+        $asked = null;
+        $this->sonarr->method('syncOwedTitles')->willReturnCallback(static function () use ($watch, &$asked): MediaManagerSyncStats {
+            $asked = $watch->mayAsk('sonarr_main');
+
+            return new MediaManagerSyncStats();
+        });
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertFalse($asked, 'the owed reads run inside the run\'s watch, which holds Sonarr out');
+        self::assertNull($watch->notRead(), 'the run closes the watch it opened');
+        self::assertStringStartsWith('Sonarr was left out because it has been unavailable since 2026-12-10 20:03:36', $outcome->sentence());
+    }
+
+    /** A media manager whose recent changes did not answer is asked nothing more by the run's owed reads. */
+    public function testTheOwedReadsOfARunAskAMediaManagerThatDidNotAnswerNothing(): void
+    {
+        $this->storeCursor(self::NOW - 900, []);
+        $this->answers[] = Result::runtimeFailure('Failed to connect')->withFailureReason(\App\Connections\Registry\ConnectionFailure::Refused);
+        $owedReads = $this->createMock(MediaManagerOwedReads::class);
+        $owedReads->method('due')->willReturn(['/lib/Held Show']);
+        $this->owedReads = $owedReads;
+        $this->runWatch = $watch = $this->scanWatch();
+        $watch->end();
+        $asked = null;
+        $this->sonarr->method('syncOwedTitles')->willReturnCallback(static function () use ($watch, &$asked): MediaManagerSyncStats {
+            $asked = $watch->mayAsk('sonarr_main');
+
+            return new MediaManagerSyncStats();
+        });
+
+        $this->sync()->run(self::NOW);
+
+        self::assertFalse($asked);
+    }
+
     /** Inside a scan, a server that did not answer for its changes is named in the scan's closing line. */
     public function testAScanNamesAServerThatDidNotAnswerForItsChanges(): void
     {

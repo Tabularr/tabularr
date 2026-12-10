@@ -137,7 +137,20 @@ class RecentChangesSync
     public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null): RecentChangesOutcome
     {
         $now ??= time();
-        $outcome = new RecentChangesOutcome($this->reach->notRead());
+        // The run opens the connections' run watch over its own list of the connections it could
+        // not read, so the reads of changed and owed titles below ask a media manager that did
+        // not answer, or that the connection monitor holds, nothing more.
+        $this->runWatch?->begin();
+        try {
+            return $this->runOpen($now, $mayGoOn, $progress);
+        } finally {
+            $this->runWatch?->end();
+        }
+    }
+
+    private function runOpen(int $now, ?\Closure $mayGoOn, ?\Closure $progress): RecentChangesOutcome
+    {
+        $outcome = new RecentChangesOutcome($this->runWatch?->notRead() ?? $this->reach->notRead());
         // A connection the connection monitor holds unavailable is not asked, because the
         // request cannot succeed, and the run's message says since when and why.
         $connections = $this->reach->askable($this->feedConnections(), $outcome->notRead);
