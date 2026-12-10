@@ -605,8 +605,8 @@ final class SettingsRegistry
         // sync last used it, and the most megabytes all of them may take in runtime.db, past
         // which the least recently used go first. A profile takes about 255 KB for each hour of
         // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
-        'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650],
-        'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400],
+        'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650, 'advanced' => true],
+        'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400, 'advanced' => true],
         // Whether a library scan reads the MediaInfo of the files it finds. Off, every library
         // scan, Scan & Update and the folder watcher's included, reads everything else a new
         // file needs and leaves its MediaInfo for Read Missing MediaInfo or the next scan with

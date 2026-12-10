@@ -6,6 +6,7 @@ namespace App\Web\Config;
 
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaTable\OnlinePresets\OnlinePresetClient;
 use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\MetadataProvider\MetadataProviderMatching;
@@ -207,6 +208,15 @@ enum Feature: string
                     // Setup leaves it out, because it is off by default and editing embedded
                     // subtitles has had less testing than subtitle files.
                     inSetup: false,
+                ),
+                new FeatureSetting(
+                    SpeechCheckSetting::KEY,
+                    'Check New Subtitles Against the Speech',
+                    'Checks a new subtitle against the speech of its video when its timing check found no other subtitle to compare with or could not say. Tabularr checks one video at a time, never during a library scan, and changes nothing until you click Sync.',
+                    FeatureControl::Choice,
+                    'Checks a new subtitle against the speech of its video when its timing check could not say.',
+                    choices: array_map(static fn(SpeechCheckSetting $choice): array => ['value' => $choice->value, 'label' => $choice->label(), 'description' => $choice->description()], SpeechCheckSetting::cases()),
+                    warning: SpeechCheckSetting::WARNING,
                 ),
             ],
             self::TitleMatching => [

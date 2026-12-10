@@ -39,6 +39,19 @@ enum SpeechCheckSetting: string
         };
     }
 
+    /** The one problem the setting brings, which its row shows. */
+    public const string WARNING = 'A check reads the whole video file once, which takes the computer\'s time and the drive\'s.';
+
+    /** What the option does, the line under its name in the menu. */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Off => 'No subtitle is checked against the speech unless a task or Bazarr asks.',
+            self::WhenAsked => 'A subtitle is checked when you click Check Speech or Sync to Speech.',
+            self::EveryNewSubtitle => 'A new subtitle is checked by itself when its timing check could not say.',
+        };
+    }
+
     /** The setting's value, with the default for a value it does not know. */
     public static function fromSetting(string $value): self
     {
