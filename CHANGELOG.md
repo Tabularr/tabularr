@@ -2125,6 +2125,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
+  The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
 - **Tasks — Staged Files names a subtitle that goes to the trash once.** The sentence after a
   split's parts no longer names a subtitle the Needs a look line already names.
 - **UI — The Filters button keeps Temporary Filters, Task Results, and Work Folder in title case.**

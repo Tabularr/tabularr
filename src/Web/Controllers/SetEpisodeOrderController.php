@@ -409,7 +409,7 @@ final class SetEpisodeOrderController
                 $csv->writeRow([
                     $preview->name,
                     $show->libraryName,
-                    $episode->now->code(),
+                    $episode->now->fileCode(),
                     $episode->held->name ?? '',
                     $episode->now->shownName(),
                     $episode->then?->shownName() ?? 'Not matched',

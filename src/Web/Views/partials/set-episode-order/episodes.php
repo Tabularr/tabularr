@@ -58,7 +58,7 @@ $orderNow = $preview->showsOrderNow();
                 <?php foreach ($rows as $episode): ?>
                     <?php $shownWrong = OrderPreview::shownWrong($episode); ?>
                     <tr<?= $orderNow && $shownWrong ? ' class="is-warning"' : '' ?> data-set-order-change="<?= $episode->changes() ? '1' : '0' ?>" data-set-order-wrong="<?= $episode->result->notRight() ? '1' : '0' ?>" data-set-order-mix="<?= $preview->marksCanMoveOn($episode) ? '1' : '0' ?>" data-set-order-shown="<?= $shownWrong ? '1' : '0' ?>">
-                        <td class="data-table__mono data-table__fit" data-so-label="File"><?= ViewEscape::escape($episode->now->code()) ?></td>
+                        <td class="data-table__mono data-table__fit" data-so-label="File"><?= ViewEscape::escape($episode->now->fileCode()) ?></td>
                         <?php
                         $holds = $episode->held->name ?? '';
                         $nowTitle = $episode->now->shownName();
