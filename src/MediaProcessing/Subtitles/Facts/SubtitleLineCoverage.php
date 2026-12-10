@@ -15,12 +15,12 @@ namespace App\MediaProcessing\Subtitles\Facts;
  * releases leave the flag off. A subtitle file's name is not read for such a word, because the
  * name starts with the video's own title, and a film may be called "Signs".
  *
- * A forced subtitle that neither its flag nor its title marks is told by how few spoken lines
- * it has, as {@see mayBeForced()} says. The thresholds were set on the subtitle sync corpus, the
- * private plans/SUBTITLE_SYNC_CORPUS.md, whose 18,066 text tracks name their forced flags: the
- * rule finds 686 of the 717 tracks marked forced there, 96%, and flags none of the 17,256 full
- * tracks, where a full track's spoken lines are at most 2.4 times fewer than another full track's
- * in its language, and never fewer than 3.6 a minute.
+ * A forced subtitle that neither its flag nor its title marks is told by how few spoken lines it
+ * has, as {@see mayBeForced()} says. The thresholds were set on the subtitle sync corpus, whose
+ * 18,066 text tracks name their forced flags: the rule finds 686 of the 717 tracks marked forced
+ * there, 96%, and flags none of the 17,256 full tracks, where a full track's spoken lines are at
+ * most 2.4 times fewer than another full track's in its language, and never fewer than 3.6 a
+ * minute.
  */
 final class SubtitleLineCoverage
 {

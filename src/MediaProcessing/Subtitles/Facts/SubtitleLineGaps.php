@@ -15,12 +15,12 @@ namespace App\MediaProcessing\Subtitles\Facts;
  * of the other subtitle counts when it lies inside the stretch with {@see EDGE_MS} to spare at each
  * end, so a line that only overlaps the next line's start does not.
  *
- * The thresholds were set on the subtitle sync corpus, the private plans/SUBTITLE_SYNC_CORPUS.md:
- * over 668 files whose checked truth track has another track in its language that is in sync
- * with the audio, a stretch of at least a minute where the other track has at least 20 spoken
- * lines flagged 4 of the 668 truth tracks, 0.6%, and found 89% of the copies with two minutes of
- * lines taken out and 97% of those with three minutes taken out. The other track's lines are
- * counted as the comparison counts them, so a cue of only music notes counts as a line.
+ * The thresholds were set on the subtitle sync corpus: over 668 files whose checked truth track
+ * has another track in its language that is in sync with the audio, a stretch of at least a minute
+ * where the other track has at least 20 spoken lines flagged 4 of the 668 truth tracks, 0.6%, and
+ * found 89% of the copies with two minutes of lines taken out and 97% of those with three minutes
+ * taken out. The other track's lines are counted as the comparison counts them, so a cue of only
+ * music notes counts as a line.
  */
 final class SubtitleLineGaps
 {

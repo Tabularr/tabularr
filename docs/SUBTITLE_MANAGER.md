@@ -1072,7 +1072,7 @@ release held 18,949 lines beside an official one of 393. Such a subtitle gets th
 `may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
 Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
 lines, so it says `ends_early_by_subtitle` in place of `ends_early`. The thresholds were set on
-the subtitle sync corpus, the private plans/SUBTITLE_SYNC_CORPUS.md, whose 18,066 text tracks name
+the subtitle sync corpus, whose 18,066 text tracks name
 their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its
 17,256 full tracks, whose spoken lines were at most 2.4 times fewer than another full track's in
 their language and never fewer than 3.6 a minute.
@@ -1092,7 +1092,7 @@ notes, or one that opens with a note and does not close it, as a spoken line, an
 are songs in a subtitle for the hearing impaired counted that way. A check of the speech of the
 video for such stretches was measured too and not built, because it flagged 0.6% to 1.5% of the
 right subtitles depending on which half of the corpus set its threshold, above the limit of 1 in
-100, as the private plans/SUBTITLE_SYNC_DESIGN.md "Subtitles with too few lines" says.
+100.
 
 `SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
 subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.

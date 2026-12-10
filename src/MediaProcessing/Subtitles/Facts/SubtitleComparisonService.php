@@ -189,7 +189,7 @@ class SubtitleComparisonService
      * The answer of the first reference that gives a sure one, in the order the class says.
      *
      * @param list<array{start: int, end: int, text: string}> $lines
-     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack the analyses at hand, which gain those of an extraction it reads
+     * @param array<string, EmbeddedSubtitleAnalysis> $analysisByTrack the analysis of each track at hand, to which it adds each track of an extraction it reads
      */
     private function withReferences(SubtitleComparisonRequest $request, VideoSubtitles $video, array $lines, array &$analysisByTrack, int $now): SubtitleComparison
     {
