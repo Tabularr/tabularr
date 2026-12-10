@@ -12,7 +12,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {loadOnce} from './support/load-once.js';
 
 // The collaborators below all reach for the table, the filter form or the network. They
 // have their own suites; here they are recorded, not exercised, so an assertion about
@@ -157,8 +156,7 @@ function setInputPath(value) {
     /** @type {HTMLInputElement} */ (document.getElementById('path-nav-input')).value = value;
 }
 
-/** Loads the modules under test afresh, with the globals they read as they load. */
-async function loadNavModules() {
+beforeEach(async () => {
     window.appState.csrfToken = 'test-csrf';
     window.mediaUiBootstrap.csrfToken = 'test-csrf';
     vi.resetModules();
@@ -220,27 +218,14 @@ async function loadNavModules() {
     presets = /** @type {*} */ (await import('app/presets'));
     detailPanel = /** @type {*} */ (await import('app/detail-panel'));
     tempFilter = /** @type {*} */ (await import('app/temp-filter'));
-}
+});
 
-/** Takes off what loading the modules and a test left behind. */
-function unloadNavModules() {
+afterEach(() => {
     releaseGlobalListeners();
     vi.unstubAllGlobals();
     window.mediaUiBootstrap.controlRegistry = [];
     delete window.htmx;
-}
-
-// The first test would load this file's modules cold inside a hook's time limit, which two whole
-// suites running at once stretch past it. The file loads them once here, where loading has no
-// time limit, so each test's own load after vi.resetModules() reads modules already transformed.
-// It loads them as each test does, because a mocked module, which vi.resetModules() keeps, is
-// built on the globals of the first load.
-await loadOnce(loadNavModules);
-unloadNavModules();
-
-beforeEach(loadNavModules);
-
-afterEach(unloadNavModules);
+});
 
 // The scan menu
 
