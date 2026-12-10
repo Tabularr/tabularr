@@ -516,7 +516,7 @@ final readonly class SpeechSearch
             $pieces = $checked;
             foreach ($pieces as $i => $piece) {
                 $need = match (true) {
-                    self::isBlip($pieces, $i, $discStart) => SpeechAligner::BLIP_PIECE_RATIO,
+                    self::isBlip($pieces, $i, $discStart), $this->landsOnANeighbor($pieces, $i, $discStart) => SpeechAligner::BLIP_PIECE_RATIO,
                     self::standsApart($pieces, $i, $discStart) => max($required, SpeechAligner::APART_PIECE_RATIO),
                     default => $required,
                 };
@@ -567,6 +567,68 @@ final readonly class SpeechSearch
         }
 
         return abs($before->offsetMs - $after->offsetMs) <= SpeechAligner::RIVAL_MS && abs($piece->offsetMs - $before->offsetMs) > SpeechAligner::RIVAL_MS;
+    }
+
+    /**
+     * Whether the first piece of a disc puts its lines where the next piece, which lines up
+     * better, already puts its own. That holds when the first piece's first line lands after the
+     * next piece's first line, which lies inside the video, and at least
+     * {@see SpeechAligner::SHARED_STRETCH_SHARE} of the first piece's lines start within
+     * {@see SpeechAligner::SHARED_LINE_MS} of a line of the next piece. The lines of a subtitle
+     * come in the order they are spoken, so an opening placed in the middle of the next run is a
+     * chance peak, as the cold open of Grey's Anatomy S10E09 scores on the trial's opening
+     * statement 8.5 minutes in. Each line counts on its own, because a piece found by the search
+     * can still hold a line or two of the part beside it, and an opening whose last lines only
+     * reach into the next run, as the lines of a scene the video lacks do, keeps its place.
+     *
+     * @param list<SpeechPiece> $pieces
+     * @param array<int, int> $discStart
+     */
+    private function landsOnANeighbor(array $pieces, int $i, array $discStart): bool
+    {
+        $piece = $pieces[$i];
+        if (($i > 0 && !isset($discStart[$piece->first])) || $i + 1 >= count($pieces) || isset($discStart[$pieces[$i + 1]->first])) {
+            return false;
+        }
+        $next = $pieces[$i + 1];
+        $theirFirst = $next->timeOf($this->starts[$next->first]);
+        if ($next->ratio <= $piece->ratio || $theirFirst < 0 || $piece->timeOf($this->starts[$piece->first]) < $theirFirst) {
+            return false;
+        }
+        $theirs = [];
+        for ($line = $next->first; $line <= $next->last; $line++) {
+            $theirs[] = $next->timeOf($this->starts[$line]);
+        }
+        sort($theirs);
+        $shared = 0;
+        for ($line = $piece->first; $line <= $piece->last; $line++) {
+            if (self::hasNear($theirs, $piece->timeOf($this->starts[$line]), SpeechAligner::SHARED_LINE_MS)) {
+                $shared++;
+            }
+        }
+
+        return $shared >= SpeechAligner::SHARED_STRETCH_SHARE * ($piece->last - $piece->first + 1);
+    }
+
+    /**
+     * Whether one of the sorted times lies within `$reach` of a time.
+     *
+     * @param list<float> $sorted
+     */
+    private static function hasNear(array $sorted, float $at, int $reach): bool
+    {
+        $low = 0;
+        $high = count($sorted);
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($sorted[$middle] < $at - $reach) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low < count($sorted) && $sorted[$low] <= $at + $reach;
     }
 
     /**

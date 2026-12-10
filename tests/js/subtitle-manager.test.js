@@ -451,6 +451,28 @@ describe('the Edit Subtitles modal', () => {
         expect(body.options.offset_ms).toBe(2000);
     });
 
+    it('draws the chosen video size into step 2 before it enters the page, so the choice is never missing', async () => {
+        const step = `<div data-step-part="header"><div class="sm-vl-size"><div class="segmented-control">
+                <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.video-size" data-size="hidden">Hidden</button>
+                <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.video-size" data-size="small">Small</button>
+            </div></div></div>
+            <div data-step-part="body"><div class="sm-vl" data-step-layout></div></div>`;
+        post.mockImplementation(() => Promise.resolve(new Response(step)));
+        const modal = mountModal({opened: '1-a', openSpeed: 'none'});
+        /** @type {MutationRecord[]} */
+        const records = [];
+        const observer = new MutationObserver((found) => records.push(...found));
+        observer.observe(modal, {subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-pressed', 'class']});
+
+        await vi.waitFor(() => expect(modal.querySelector('[data-size="hidden"]')?.getAttribute('aria-pressed')).toBe('true'));
+        await Promise.resolve();
+        observer.disconnect();
+
+        const chosen = /** @type {HTMLElement} */ (modal.querySelector('[data-size="hidden"]'));
+        const repainted = records.filter((record) => record.target === chosen && (record.attributeName === 'aria-pressed' ? record.oldValue === 'false' : !String(record.oldValue).includes('is-active')));
+        expect(repainted).toEqual([]);
+    });
+
     it('opens on the tree when no speed is named', async () => {
         mountModal({opened: '1-a'});
         await Promise.resolve();

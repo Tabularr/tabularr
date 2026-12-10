@@ -11,7 +11,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 /**
  * One kept check of a subtitle against the speech: its subject, the audio track and the speeds a
  * person asked for, whether a person asked, and what it found, which is
- * {@see SpeechCheck::waiting()} while Read Speech Profiles has not run it, with the video's path
+ * {@see SpeechCheck::waiting()} while Read Audio for Subtitle Checks has not run it, with the video's path
  * while the video is in the library.
  */
 final readonly class SpeechCheckRow

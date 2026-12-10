@@ -262,7 +262,7 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
     }
 
     /**
-     * Check New Subtitles Against the Speech saves the option chosen on the step, and an option
+     * Check New Subtitles Against the Audio saves the option chosen on the step, and an option
      * the menu does not offer keeps the value the setting has.
      */
     public function testTheSpeechCheckSavesAChoiceItOffersAndKeepsItsValueForOneItDoesNot(): void

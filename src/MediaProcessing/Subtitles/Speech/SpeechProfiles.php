@@ -16,7 +16,7 @@ use App\Core\Utils\ResultHandler;
  * The way any code asks for a video's speech profile and reads it once it is kept.
  *
  * An ask reads nothing itself, because a read takes the whole video file from its drive, from
- * about ten seconds to a few minutes for a film. It notes the file, and Read Speech Profiles,
+ * about ten seconds to a few minutes for a film. It notes the file, and Read Audio for Subtitle Checks,
  * which the background runner starts while an ask waits and no library scan runs, reads it in
  * the background. {@see profile()} then gives the profile back for as long as the file is
  * unchanged and the profile is kept, which Keep Speech Profiles decides.
@@ -34,7 +34,7 @@ class SpeechProfiles
     /**
      * Asks for the speech profile of this media file, for a subtitle in this language, from the
      * audio track a person chose when one did. It answers false when a kept profile already
-     * answers the ask, and true when the file waits for Read Speech Profiles.
+     * answers the ask, and true when the file waits for Read Audio for Subtitle Checks.
      *
      * @param string|null $subtitleLanguage The subtitle's language, as a code or a name, which chooses the track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the file's audio tracks.

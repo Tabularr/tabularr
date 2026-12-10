@@ -17,7 +17,7 @@ use App\Core\Utils\RowCast;
 
 /**
  * Keeps the videos whose speech profile something asked for in
- * `runtime.media_file_owed_speech_profiles`, which Read Speech Profiles reads one at a time,
+ * `runtime.media_file_owed_speech_profiles`, which Read Audio for Subtitle Checks reads one at a time,
  * the latest ask first.
  *
  * An ask that is read leaves, and one that cannot be read stays with the reason, so the video is

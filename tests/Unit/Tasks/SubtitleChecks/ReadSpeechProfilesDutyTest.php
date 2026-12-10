@@ -20,7 +20,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
- * The duty starts Read Speech Profiles while a video's speech profile is asked for, never while a
+ * The duty starts Read Audio for Subtitle Checks while a video's speech profile is asked for, never while a
  * library scan runs or waits and never beside a run of it, and does not start run after run for
  * asks that no run settles.
  */

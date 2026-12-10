@@ -127,7 +127,7 @@ final readonly class SubtitleStepPresenter
         }
 
         // Basic Sync with no offset and no speed, or with values out of range, changes nothing, and
-        // so does Sync to Speech on one subtitle its check refused or found in sync. A panel names
+        // so does Sync to Audio on one subtitle its check refused or found in sync. A panel names
         // its own footer note for that in `idleNote`.
         $syncIdle = $action === SubtitleApplyAction::Sync && ($panel['noChange'] ?? false) === true;
         $applyCount = $syncIdle ? 0 : array_sum(array_map(

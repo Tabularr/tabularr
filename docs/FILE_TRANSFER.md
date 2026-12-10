@@ -430,7 +430,10 @@ nothing else could tell them apart. The edge hash costs two reads of 64 KB on su
 and a stamp in a Staged Files entry keeps it as `source_edges`. A Linux CIFS client read about
 740 KB ahead for those two reads, 0.31 s a stamp at 20 Mbit/s and 3 s at 2 Mbit/s, measured on
 Debian 13 on 2026-12-03, so a check that compares only the size, the modified time, or whether the
-file is there reads `FileStamp::ofWithoutEdges()`, which skips them. A staged output's own columns
+file is there reads `FileStamp::ofWithoutEdges()`, which skips them. A check of a file another
+computer may just have deleted or replaced reads `FileStamp::ofOpened()`, which opens the file and
+stamps the open handle, because a network mount answers `stat()` from its attribute cache and an
+open from the server. A staged output's own columns
 hold only the original's size and modified time, so where the original's mount numbers no files
 that last, the original's edge hash rides on the output's entries that replace it, as their
 `source_edges`, and Accept Staged Output compares it there too. The output is kept beside the original under a name of its

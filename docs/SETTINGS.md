@@ -327,7 +327,7 @@ same thing. The Settings view keeps its `<strong>` label literal, because the se
 reads it from the source, and `FeatureSettingsAgreeTest` holds it equal to the feature's label.
 A switch that posts nothing is off, as an unchecked box posts nothing, and a languages field
 that posts nothing keeps its stored value. A setting with `FeatureControl::Choice`, such as
-Check New Subtitles Against the Speech, draws a menu of its `choices`, and a save keeps the stored
+Check New Subtitles Against the Audio, draws a menu of its `choices`, and a save keeps the stored
 value when the post names no choice it has. Its `warning`, when it has one, shows under the row
 as a warning callout on the step and on the Settings page alike. The save reads each name through
 `Request::getInputParam()`, because PHP turns each dot of a multipart field name into an

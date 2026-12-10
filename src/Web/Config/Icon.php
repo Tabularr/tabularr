@@ -1254,7 +1254,7 @@ enum Icon: string
     /** Ask a subtitle manager to sync a subtitle with the sound of its video: Ask Bazarr to Sync. */
     case SubtitleAskSync = 'subtitle-ask-sync';
 
-    /** What a check against the speech of the video found, on an alert of New Subtitles, and the buttons Check Speech and Sync to Speech. */
+    /** What a check against the speech of the video found, on an alert of New Subtitles, and the buttons Check Against Audio and Sync to Audio. */
     case SubtitleSpeech = 'subtitle-speech';
 
     /** A subtitle whose measures ask for no look, in the Alerts column. */

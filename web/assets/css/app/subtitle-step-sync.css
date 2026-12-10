@@ -1,4 +1,4 @@
-/* Edit Subtitles, step 2's Basic Sync and Sync to Speech panels: the offset and speed, what the
+/* Edit Subtitles, step 2's Basic Sync and Sync to Audio panels: the offset and speed, what the
    check against the speech found with its strip and parts, and the cue list with each cue's time
    before and after. The file bar is subtitle-step.css's, and the video's size and place are
    subtitle-step-layout.css's. */
@@ -99,7 +99,7 @@
     color: var(--text-muted);
 }
 
-/* Sync to Speech: what the check found, its figures, the strip, and the parts, above the cues,
+/* Sync to Audio: what the check found, its figures, the strip, and the parts, above the cues,
    inset from the panel's edges so nothing touches them. */
 .sm-speech-summary {
     display: flex;

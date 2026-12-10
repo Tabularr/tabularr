@@ -32,7 +32,7 @@ import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
 import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
-import {paintLayout, resetLayout} from "app/subtitle-step-layout";
+import {paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
@@ -70,7 +70,7 @@ import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
 
 /**
- * The Sync to Speech module once a step has shown its panel, or null before. The step loads it
+ * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
  * with `import()`, because the Media page does not fetch it before it runs.
  *
  * @type {typeof import("app/subtitle-step-speech") | null}
@@ -464,6 +464,10 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
+    // The switches arrive chosen, because a choice marked once they are in the page leaves a
+    // frame in which neither switch shows one.
+    paintSizes(template.content, videoSize(root));
+    speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */

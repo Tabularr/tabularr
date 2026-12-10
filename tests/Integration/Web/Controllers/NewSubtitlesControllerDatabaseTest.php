@@ -347,6 +347,20 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertNull($this->column(self::FRENCH, 'checked_at'));
     }
 
+    /**
+     * The rows the page asks for again, such as those whose requests to the subtitle manager
+     * ended, are drawn in their places, and a row no longer listed, such as one whose subtitle
+     * Bazarr deleted, leaves the page.
+     */
+    public function testRowsAskedForAgainTakeARowNoLongerListedOffThePage(): void
+    {
+        $this->db->exec('DELETE FROM media_new_subtitles WHERE id = ' . self::FRENCH);
+
+        $response = $this->controller()->rows(new Request('GET', '/partials/new-subtitles/rows', ['ids' => [(string) self::ENGLISH, (string) self::FRENCH]]));
+
+        $this->assertHtml($response, 200, ['id="new-subtitle-' . self::ENGLISH . '" data-new-subtitle-row', '<div id="new-subtitle-' . self::FRENCH . '" hx-swap-oob="delete"></div>']);
+    }
+
     public function testAnActionOnNoSubtitleIsRefusedWithWhatToDo(): void
     {
         $controller = $this->controller();

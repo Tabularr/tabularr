@@ -72,6 +72,23 @@ describe("new-subtitles", () => {
             expect(line.getAttribute("data-subtitle-requests")).toBe("8 9");
         });
 
+        it("draws again in place the rows whose requests the run ended, also while the list holds a selection", () => {
+            notice("4 5");
+            document.getElementById("new-subtitles")?.insertAdjacentHTML("beforeend",
+                '<div class="ns-row" data-new-subtitle-row data-id="11" data-subtitle-request="4"><input type="checkbox" class="ns-select" value="11" checked></div>'
+                + '<div class="ns-row" data-new-subtitle-row data-id="12" data-subtitle-request="5"></div>'
+                + '<div class="ns-row" data-new-subtitle-row data-id="13" data-subtitle-request="9"></div>'
+                + '<div class="ns-row" data-new-subtitle-row data-id="14"></div>');
+            const htmx = {ajax: vi.fn(() => Promise.resolve())};
+            /** @type {any} */ (window).htmx = htmx;
+
+            drawRequestsEnded({id: "e5", requests: [4, 5], message: "Lab Bazarr did not answer.", done: false});
+
+            expect(htmx.ajax).toHaveBeenCalledOnce();
+            expect(htmx.ajax.mock.calls[0].slice(0, 2)).toEqual(["GET", "/partials/new-subtitles/rows"]);
+            expect(htmx.ajax.mock.calls[0][2]).toMatchObject({swap: "none", values: {"ids[]": ["11", "12"]}});
+        });
+
         it("writes a run that ended before its line was drawn into the line once it is drawn", () => {
             drawRequestsEnded({id: "e4", requests: [7], message: "Lab Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.", done: false});
             const line = notice("7");
