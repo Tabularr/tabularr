@@ -531,9 +531,13 @@ final class LibraryScanSystemTaskTest extends TestCase
     /**
      * A connection a step of the scan could not read, or a lane left out because the connection
      * monitor holds it, leads the closing line once, by its name and with why, and the run
-     * completes with errors. What the scan filled in is untouched.
+     * completes with errors. What the scan filled in is untouched. A plain scan leaves what it
+     * could not read for a later scan, which asks again about what no source answered, but a run
+     * that refreshes, such as Get Latest from Jellyfin or Scan & Update, leaves it as it was,
+     * because a later plain scan refreshes nothing.
      */
-    public function testAConnectionTheScanCouldNotReadLeadsItsClosingLine(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('scansAndTheirWords')]
+    public function testAConnectionTheScanCouldNotReadLeadsItsClosingLine(string $gates, string $lead): void
     {
         $sonarr = new \App\Connections\Registry\Connection('sonarr_lab', 'Lab Sonarr', 'sonarr', true, '192.168.1.201', 8989, false, '', 'k', '');
         $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
@@ -549,7 +553,7 @@ final class LibraryScanSystemTaskTest extends TestCase
             return Result::successWithObject(self::createStub(ScanStats::class));
         });
 
-        $result = $this->createTask(scanner: $scanner, runWatch: $watch)->execute(new TaskExecutionContext(0, TaskKeys::scan('scan'), ['run_all' => true], [], null), self::createStub(TaskProgressReporter::class));
+        $result = $this->createTask(scanner: $scanner, runWatch: $watch)->execute(new TaskExecutionContext(0, TaskKeys::scan('scan'), ['run_all' => true, 'scan_gates' => $gates], [], null), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($result->isSuccess());
         $summary = $result->getValue();
@@ -557,10 +561,19 @@ final class LibraryScanSystemTaskTest extends TestCase
         // A connection that stops answering in one lane may have answered another lane and the
         // scan's earlier steps, so the line says what happens to what it did not give rather than
         // that nothing was read from it.
-        self::assertStringStartsWith('Lab Sonarr did not answer, so a later scan of the same folders reads what this scan could not read from it. Nothing is accepting connections at 192.168.1.201:8989. ', $summary->terminalMessage());
+        self::assertStringStartsWith('Lab Sonarr did not answer, so ' . $lead . ' Nothing is accepting connections at 192.168.1.201:8989. ', $summary->terminalMessage());
         self::assertSame($summary->terminalMessage(), $result->getMessage());
         self::assertSame(\App\Tasks\Execution\Models\JobLifecycle::CompletedWithErrors, $summary->terminalLifecycle());
         self::assertNull($watch->notRead(), 'The run ends with the scan.');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function scansAndTheirWords(): iterable
+    {
+        yield 'a plain scan' => ['scan', 'a later scan of the same folders reads what this scan could not read from it.'];
+        yield 'Get Latest from Jellyfin' => ['force-populate-jellyfin', 'what this run could not read from it stays as it was.'];
+        yield 'Get Latest from Media Managers' => ['force-populate-servarr', 'what this run could not read from it stays as it was.'];
+        yield 'Scan & Update' => ['scan-and-update', 'what this run could not read from it stays as it was.'];
     }
 
     /** @return LibraryScanner&Stub */

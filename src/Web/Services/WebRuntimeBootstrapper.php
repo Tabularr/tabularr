@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Auth\RecoveryAccountInstaller;
+use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
-use App\Config\AppDataRoot;
 use App\Core\AppVersion;
 use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Events\EventRecorder;

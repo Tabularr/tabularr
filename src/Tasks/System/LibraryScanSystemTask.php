@@ -64,6 +64,16 @@ class LibraryScanSystemTask implements ExecutableTask
     /** {@see NOT_READ_ONE} for several connections. */
     private const string NOT_READ_MANY = 'a later scan of the same folders reads what this scan could not read from them';
 
+    /**
+     * What a run that does more than a plain scan does about a connection it could not read, such
+     * as Get Latest from Jellyfin or Scan & Update. A later plain scan refreshes nothing, so what
+     * the run could not refresh or fetch stays as it was rather than waiting for that scan.
+     */
+    private const string NOT_REFRESHED_ONE = 'what this run could not read from it stays as it was';
+
+    /** {@see NOT_REFRESHED_ONE} for several connections. */
+    private const string NOT_REFRESHED_MANY = 'what this run could not read from them stays as it was';
+
     public function __construct(
         private readonly LibraryRepository               $libraryRepository,
         private readonly LibraryScanner                  $libraryScanner,
@@ -122,7 +132,8 @@ class LibraryScanSystemTask implements ExecutableTask
         $this->runWatch?->begin();
         try {
             $result = $this->scanAndSettle($context, $reporter);
-            $lead = $this->runWatch?->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) ?? '';
+            $plain = ScanGates::scan()->covers(ScanGates::fromString($this->presetOf($context->getConfig(), $context->getTaskKey())));
+            $lead = $this->runWatch?->sentences($plain ? self::NOT_READ_ONE : self::NOT_REFRESHED_ONE, $plain ? self::NOT_READ_MANY : self::NOT_REFRESHED_MANY) ?? '';
         } finally {
             $this->runWatch?->end();
         }
@@ -533,14 +544,23 @@ class LibraryScanSystemTask implements ExecutableTask
      */
     private function resolveScanGates(array $config, string $taskKey): ScanGates
     {
-        $raw = is_string($config['scan_gates'] ?? null) ? trim($config['scan_gates']) : '';
-        if ($raw === '') {
-            $raw = $this->taskRegistry->get($taskKey)?->getScanPreset() ?? 'scan';
-        }
+        $raw = $this->presetOf($config, $taskKey);
         // Read MediaInfo in Library Scans decides here too, and not only in the scanner, because
         // the checklist shown before the scan reports is planned from these gates.
         $gates = $this->mediaInfoSwitch->apply(ScanGates::fromString($raw));
         $this->logger->debug('resolveScanGates: taskKey="' . $taskKey . '" raw="' . $raw . '"; reconcileFiles=' . ($gates->reconcileFiles ? '1' : '0') . ' popMI=' . ($gates->populateMediaInfo ? '1' : '0') . ' forcePopMI=' . ($gates->forcePopulateMediaInfo ? '1' : '0') . ' popSrv=' . ($gates->populateServarr ? '1' : '0') . ' forcePopSrv=' . ($gates->forcePopulateServarr ? '1' : '0') . ' forceMediaServers=' . implode(',', $gates->forcedMediaServers), LogCategory::forClass(self::class));
         return $gates;
+    }
+
+    /**
+     * The name of the scan preset the run follows: the one its options name, else its task's.
+     *
+     * @param array<string, mixed> $config
+     */
+    private function presetOf(array $config, string $taskKey): string
+    {
+        $raw = is_string($config['scan_gates'] ?? null) ? trim($config['scan_gates']) : '';
+
+        return $raw !== '' ? $raw : ($this->taskRegistry->get($taskKey)?->getScanPreset() ?? 'scan');
     }
 }

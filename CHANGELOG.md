@@ -2234,7 +2234,9 @@ All notable changes to this project are documented here. The format follows
   run asks nothing more, because it did not answer earlier or the connection monitor holds it
   unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
   a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to
-  Rescan says "not rescanned" where it said "blocked".
+  Rescan says "not rescanned" where it said "blocked". A run that completes says it the same way, as
+  "Completed: of 18 files, 14 were checked and 4 were not rescanned.", and so does a run started
+  from the command line, which said "blocked".
 - **Tasks — A step that failed says failed, never nothing to do.** Save Watch History's row for a
   server that did not answer or was left out said "nothing to do" beside "The watch history was not
   saved". A step whose work was not done says "failed" with a red mark, in Save Watch History,
@@ -2245,7 +2247,9 @@ All notable changes to this project are documented here. The format follows
   done. The bar, and the Progress bar of the task's dialog, take the color of Completed with errors.
 - **Tasks — A library scan whose connection stopped answering partway no longer says nothing was
   read from it.** Another lane, or an earlier step of the scan, may have read from it, so the line
-  says a later scan of the same folders reads what this scan could not.
+  says a later scan of the same folders reads what this scan could not. Get Latest from Jellyfin,
+  Get Latest from Media Managers, Scan & Update, and the other runs that do more than a plain scan
+  say that what they could not read stays as it was, because a later plain scan refreshes nothing.
 - **Tasks — Show Custom Format Score and Find Upgradable Format Score write one warning for each
   connection.** When Sonarr or Radarr leaves titles unread, the run writes one row on the Events
   page for each connection, which says how many titles and why, such as "The custom format scores of

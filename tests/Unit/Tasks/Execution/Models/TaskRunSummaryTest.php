@@ -686,7 +686,15 @@ final class TaskRunSummaryTest extends TestCase
         self::assertTrue(TaskRunSummary::isFailureCountSentence($failing->terminalMessage()));
 
         $completed = new TaskRunSummary(total: 3, evaluated: 1, failed: 0, skipped: 2, changed: 1, blockedSkipped: 2)->inWords($words);
-        self::assertSame('Completed: 1 checked, 1 changed, 2 left as they were of 3.', $completed->terminalMessage());
+        self::assertSame('Completed: of 3 series and movies, 1 was checked, 1 changed, and 2 were left as they were.', $completed->terminalMessage());
+
+        // A run that left every row as it was says so alone, with no "0 checked" before it.
+        $untouched = new TaskRunSummary(total: 961, evaluated: 0, failed: 0, skipped: 961, changed: 0, blockedSkipped: 961)->inWords($words);
+        self::assertSame('Completed: of 961 series and movies, 961 were left as they were.', $untouched->terminalMessage());
+
+        // A task that names only what happened to its blocked rows still counts files.
+        $rescan = new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4)->inWords(new TaskResultWording(blocked: 'not rescanned'));
+        self::assertSame('Completed: of 18 files, 14 were checked and 4 were not rescanned.', $rescan->terminalMessage());
 
         $plain = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
         self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $plain->inWords(new TaskResultWording())->terminalMessage());

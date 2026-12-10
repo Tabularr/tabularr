@@ -490,10 +490,15 @@ final readonly class TaskRunSummary implements TaskOutcome
 
     /**
      * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase of the completed
-     * message.
+     * message. A task that names its rows or what happened to its blocked rows counts them in
+     * those words, as "of 961 series and movies, 961 were left as they were", because a phrase
+     * such as "left as they were" cannot stand before "of 961".
      */
     private function describeBreakdown(): string
     {
+        if ($this->words->row !== '' || $this->words->blocked !== '') {
+            return $this->describeBreakdownInWords();
+        }
         $parts = [CountFormatter::format($this->checked()) . ' checked'];
         if ($this->changed > 0) {
             $parts[] = CountFormatter::format($this->changed) . ' changed';
@@ -515,6 +520,34 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
 
         return implode(', ', $parts) . ' of ' . CountFormatter::format($this->total);
+    }
+
+    /**
+     * The completed message's counts in the task's own words, led by the rows they are counted
+     * of, as "of 18 files, 14 were checked and 4 were not rescanned". A run that checked nothing
+     * leaves out "0 were checked" when another clause says what happened.
+     */
+    private function describeBreakdownInWords(): string
+    {
+        $clauses = [];
+        if ($this->checked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
+        }
+        foreach ($this->effectClauses() as $clause) {
+            $clauses[] = $clause;
+        }
+        if ($this->plainlySkipped() > 0) {
+            $reasons = $this->skipReasons();
+            $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+        }
+        if ($this->blocked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was ' . $this->words->blockedWords(), 'were ' . $this->words->blockedWords()) . $this->blockedReasons();
+        }
+        if ($clauses === []) {
+            $clauses[] = CountFormatter::withNoun(0, 'was checked', 'were checked');
+        }
+
+        return 'of ' . $this->words->rowsCounted($this->total) . ', ' . ListWords::joined($clauses);
     }
 
     /**
