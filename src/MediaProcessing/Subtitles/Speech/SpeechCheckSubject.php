@@ -11,9 +11,9 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
  * One subtitle a check against the speech is about: a subtitle file beside a video, or a text
  * track inside it, as it is now.
  *
- * Its {@see key()} holds the file's size and modified time, or the video's for a track, so a
- * subtitle or a video that changed is a new subject and is checked again rather than shown with
- * what its old version held.
+ * Its {@see key()} holds the video's size and modified time, and a file's own too, so a subtitle
+ * or a video that changed is a new subject and is checked again rather than shown with what its
+ * old version held.
  */
 final readonly class SpeechCheckSubject
 {
@@ -64,6 +64,6 @@ final readonly class SpeechCheckSubject
     {
         return $this->filePath === null
             ? 'track:' . $this->videoId . ':' . SubtitleComparisonRequest::trackKeyOf($this->uniqueId, $this->streamOrder ?? -1) . '|' . $this->videoStamp
-            : 'file:' . $this->filePath . '|' . $this->fileStamp;
+            : 'file:' . $this->filePath . '|' . $this->fileStamp . '|' . $this->videoStamp;
     }
 }
