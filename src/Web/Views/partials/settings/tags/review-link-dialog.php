@@ -42,7 +42,7 @@ foreach ($tags as $tag) {
 }
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--lg" role="dialog" aria-modal="true" aria-labelledby="ttag-link-title">
+    <div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="ttag-link-title">
         <div class="modal-header">
             <?= ModalChrome::titleHtml(($connection === null ? '' : ServiceMark::html($connection->type, 'sm')) . ($row === null ? 'Link to a tag here' : 'Link ' . ViewEscape::name($row->remoteName)), id: 'ttag-link-title') ?>
             <?= ModalChrome::help(HelpDialog::LinkTag, $helpTopics ?? null) ?>
@@ -57,7 +57,7 @@ foreach ($tags as $tag) {
                 <input type="hidden" name="action" value="import">
                 <input type="hidden" name="rows[]" value="<?= ViewEscape::escape($connection->connectionId . ':' . $row->remoteKey) ?>">
                 <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">
-                <div class="modal-body modal-form-grid modal-form-grid--described">
+                <div class="modal-body modal-form-grid modal-form-grid--described modal-form-grid--balanced">
                     <div class="modal-form-row">
                         <div class="modal-form-key">
                             <label class="modal-form-label" for="ttag-link-tag-input">Tag Here</label>
