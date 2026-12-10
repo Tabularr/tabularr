@@ -33,7 +33,7 @@ vi.mock("app/task-picker", async (importOriginal) => ({
 
 const {GridStore} = await import("../../web/assets/js/app/grid-store.js");
 const {gridFileRowElement, gridFolderRowElement, gridRowElement} = await import("app/grid-row-element");
-const {dismissContextMenu, wireContextMenuEvents, wireCtxDialogHtmxEvents} = await import("app/context-menus");
+const {dismissContextMenu, dismissCtxDialog, wireContextMenuEvents, wireCtxDialogHtmxEvents} = await import("app/context-menus");
 const {clearAll} = await import("app/selection-model");
 const {clearRowFocus, getFocusedKey} = await import("app/row-focus");
 const {appState} = await import("app/state");
@@ -177,6 +177,37 @@ describe("a copy of a grid row", () => {
 });
 
 describe("a right-click on the grid", () => {
+    it("gives the focus back to the row after a dialog its menu opened closes", async () => {
+        document.body.insertAdjacentHTML("beforeend", '<main tabindex="-1"><div class="media-grid-body">'
+            + '<div class="media-grid-mirror" tabindex="0" role="grid"></div><canvas></canvas></div></main>');
+        grid.canvas = document.querySelector("canvas");
+        const mirror = /** @type {HTMLElement} */ (document.querySelector(".media-grid-mirror"));
+        // The press of a right-click focuses the main area, which has a tabindex of -1.
+        /** @type {HTMLElement} */ (document.querySelector("main")).focus();
+        const anchor = /** @type {HTMLElement} */ (document.getElementById("ctx-dialog-anchor"));
+        /** @type {any} */ (window).htmx = {
+            // The answer arrives after the click, once the menu has closed.
+            ajax: vi.fn(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                anchor.innerHTML = '<div class="modal-backdrop"><div class="modal-content" role="dialog" tabindex="-1">Delete</div></div>';
+                anchor.dispatchEvent(new CustomEvent("htmx:afterSwap", {bubbles: true}));
+                /** @type {HTMLElement} */ (anchor.querySelector(".modal-content")).focus();
+            }),
+        };
+
+        rightClick(file(7), "file.filename");
+        /** @type {HTMLElement} */ (menu().querySelector('[data-action="trash"]')).click();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+
+        expect(/** @type {any} */ (window).htmx.ajax).toHaveBeenCalled();
+        expect(document.activeElement?.closest("#ctx-dialog-anchor")).not.toBeNull();
+
+        dismissCtxDialog();
+
+        expect(document.activeElement).toBe(mirror);
+        expect(getFocusedKey()).toBe("7");
+    });
+
     it("opens the file's menu at the pointer and focuses its row", () => {
         const {event, taken} = rightClick(file(7), "file.filename");
 

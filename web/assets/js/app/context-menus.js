@@ -51,6 +51,7 @@ import {closePreviewModal, isPreviewableExtension, openCliViewerModal, openInter
 import {focusRowKey} from "app/row-focus";
 import {gridFileRowElement, gridFolderRowElement, gridRowElement, rowElementFocusKey} from "app/grid-row-element";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
+import {gridMirror} from "app/grid-mirror";
 import {copyRows} from "app/copy-rows";
 import {pendRemoval, pendRename} from "app/grid-pending";
 import {showRowMenuKeys} from "app/row-menu-keys";
@@ -548,6 +549,13 @@ function bindGridRowMenus(grid) {
     // crumbs included, opens the menu of the folder the row shows, so ".../Show/Season 01"
     // never acts on Show.
     grid.on("contextmenu", (detail) => {
+        // A right-click's press focuses the page's main area rather than the table, so the
+        // table's focus goes back to its mirror first. The menu, and a dialog it opens, give
+        // the focus back to what had it, which is then the row.
+        const mirror = gridMirror(grid);
+        if (mirror !== null && document.activeElement !== mirror) {
+            mirror.focus({preventScroll: true});
+        }
         const row = gridRowElement(grid, detail.row, {cells: true});
         const cell = detail.columnKey === null || detail.columnKey === "__select"
             ? null
