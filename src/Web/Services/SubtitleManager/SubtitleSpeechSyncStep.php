@@ -341,6 +341,20 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
+     * How much of the video the cues spread over, before the sync. Cues that run past the end of a
+     * shorter cut of the video spread over the whole video, because a share above 100% means nothing
+     * to a person.
+     */
+    private static function spread(float $coverage): string
+    {
+        if ($coverage <= 0.0) {
+            return '';
+        }
+
+        return $coverage >= 0.995 ? ', over the whole video' : ', over ' . SpeechCheckWords::percent($coverage) . ' of the video';
+    }
+
+    /**
      * The figures behind what the check found, for the short list under its sentence. A check
      * that stopped before it lined the cues up, such as one with too few spoken lines, measured
      * no coverage and no clearness, so neither is shown.
@@ -357,7 +371,7 @@ final readonly class SubtitleSpeechSyncStep
             return $facts;
         }
         $facts[] = ['label' => 'Spoken Lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
-            . ($check->coverage > 0.0 ? ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video' : '')];
+            . self::spread($check->coverage)];
         if ($check->ratio > 0.0) {
             $facts[] = ['label' => 'Best Place for the Lines', 'value' => self::asGood($check->ratio) . ' as the next best place, and Tabularr needs ' . self::times($check->requiredRatio)];
         }

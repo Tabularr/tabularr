@@ -29,6 +29,16 @@ final class SubtitleSpeechSyncStepTest extends TestCase
         self::assertSame('3.8 times as good as the next best place, and Tabularr needs 1.4 times', $facts[2]['value']);
     }
 
+    /** A subtitle whose cues run longer than a shorter cut of its video covers the whole video, never more of it. */
+    public function testCuesThatRunPastTheEndOfTheVideoCoverTheWholeVideo(): void
+    {
+        $alignment = SpeechAlignment::lined(524, [SubtitleSyncPart::everyLine(1.0, -2_700)], [3.2], 481, 1.02, 3.2, 1.3, [SubtitleSpeed::None], 1.0, 1.0, -2_700, 1.0);
+
+        $facts = SubtitleSpeechSyncStep::facts(self::checkOf($alignment));
+
+        self::assertSame('481 of 524, over the whole video', $facts[1]['value']);
+    }
+
     /** Sync waits for the check of the subtitle shown to have an answer, which a person judges before anything is written. */
     public function testSyncWaitsUntilTheCheckHasAnAnswerThatChangesSomething(): void
     {
