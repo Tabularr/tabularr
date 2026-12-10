@@ -31,7 +31,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * file's best shift is no change.
  *
  * The method, each threshold, and the measurements behind them are the private design of
- * Subtitle Sync to Speech. A two-hour film of 1,600 lines takes about two seconds and under
+ * Subtitle Sync to Audio. A two-hour film of 1,600 lines takes about two seconds and under
  * 40 MB.
  */
 final class SpeechAligner
@@ -75,6 +75,16 @@ final class SpeechAligner
      * because no cut or ad break returns to the shift before it and a chance peak does.
      */
     public const float BLIP_PIECE_RATIO = 3.0;
+
+    /**
+     * The share of the lines of a disc's first piece that must start near the lines of the next
+     * piece for the first piece to need {@see BLIP_PIECE_RATIO}, because two runs of one subtitle
+     * never share a stretch of the video, and a chance peak can put an opening there.
+     */
+    public const float SHARED_STRETCH_SHARE = 0.5;
+
+    /** How close to a line of the next piece a line must start to share its stretch, in ms. */
+    public const int SHARED_LINE_MS = 5_000;
 
     /** The ratio a window needs to be sure, and a piece made from an unsure end window needs to stay. */
     public const float SURE_RATIO = 1.5;

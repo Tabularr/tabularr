@@ -13,8 +13,8 @@ use App\Tasks\Execution\TaskRunOptions;
  * The sync options both sync tasks declare, and the change they resolve to.
  *
  * Edit Subtitles' Basic Sync sends the same keys, so a preset and a preview mean the same for
- * a file and a track. The Sync Method chooses between those keys and Against the Speech, which
- * Edit Subtitles' Sync to Speech sends with the audio track a person chose, and which finds each
+ * a file and a track. The Sync Method chooses between those keys and Against the Audio, which
+ * Edit Subtitles' Sync to Audio sends with the audio track a person chose, and which finds each
  * subtitle's change by listening to its video instead.
  */
 final class SubtitleSyncTaskOption
@@ -23,7 +23,7 @@ final class SubtitleSyncTaskOption
 
     public const string AUDIO_TRACK = 'speech_audio_track';
 
-    /** Which speeds a check against the speech tries besides no change. */
+    /** Which speeds a check against the audio tries besides no change. */
     public const string SPEEDS = 'speech_speeds';
 
     /** The changes to and from 25 frames a second, which the aligner tries unless a person chooses. */
@@ -43,7 +43,7 @@ final class SubtitleSyncTaskOption
     /** Moves every cue by the offset and the speed. */
     public const string METHOD_OFFSET = 'offset';
 
-    /** Lines each subtitle up with the speech of its video. */
+    /** Lines each subtitle up with the audio of its video. */
     public const string METHOD_SPEECH = 'speech';
 
     public const string DEFAULT_METHOD = self::METHOD_OFFSET;
@@ -74,16 +74,16 @@ final class SubtitleSyncTaskOption
 
     public const array FIELDS = [
         ['key' => self::METHOD, 'type' => 'select', 'label' => 'Sync Method', 'heading' => 'Sync',
-            'description' => 'Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.',
+            'description' => 'Against the Audio lines each subtitle up with the audio of its video and leaves a subtitle the audio does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.',
             'options' => [
                 ['value' => self::METHOD_OFFSET, 'label' => 'Offset and Speed'],
-                ['value' => self::METHOD_SPEECH, 'label' => 'Against the Speech'],
+                ['value' => self::METHOD_SPEECH, 'label' => 'Against the Audio'],
             ]],
         ['key' => self::AUDIO_TRACK, 'type' => 'select', 'label' => 'Audio Track', 'heading' => 'Sync',
-            'description' => 'With Against the Speech, the audio track to listen to. Original Language listens to the track in the film\'s original language, and Track 1 is the first audio track of the video.',
+            'description' => 'With Against the Audio, the audio track to listen to. Original Language listens to the track in the film\'s original language, and Track 1 is the first audio track of the video.',
             'options' => self::AUDIO_TRACK_OPTIONS],
         ['key' => self::SPEEDS, 'type' => 'select', 'label' => 'Speeds to Try', 'heading' => 'Sync',
-            'description' => 'With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.',
+            'description' => 'With Against the Audio, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.',
             'options' => [
                 ['value' => self::SPEEDS_PAL, 'label' => 'Changes to and from 25 fps'],
                 ['value' => self::SPEEDS_ALL, 'label' => 'Every Frame Rate Change'],
@@ -130,7 +130,7 @@ final class SubtitleSyncTaskOption
         ['value' => '16', 'label' => 'Track 16'],
     ];
 
-    /** Whether the run syncs each subtitle against the speech of its video. */
+    /** Whether the run syncs each subtitle against the audio of its video. */
     public static function againstTheSpeech(TaskRunOptions $options): bool
     {
         return $options->get(self::METHOD, self::DEFAULT_METHOD) === self::METHOD_SPEECH;
@@ -146,7 +146,7 @@ final class SubtitleSyncTaskOption
     }
 
     /**
-     * The speeds a check against the speech tries for this Speeds to Try value, or null for the
+     * The speeds a check against the audio tries for this Speeds to Try value, or null for the
      * aligner's own, which are the changes to and from 25 frames a second.
      *
      * @return list<SubtitleSpeed>|null
@@ -169,7 +169,7 @@ final class SubtitleSyncTaskOption
     }
 
     /**
-     * The speeds the run tries against the speech, or null for the aligner's own.
+     * The speeds the run tries against the audio, or null for the aligner's own.
      *
      * @return list<SubtitleSpeed>|null
      */

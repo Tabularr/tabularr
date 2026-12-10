@@ -849,10 +849,11 @@ function showArrivals() {
 }
 
 /**
- * Draws the rows a mark or Ignore made elsewhere named again, each in its place, and puts the
- * check marks of the list back once they are drawn.
+ * Draws these rows again, each in its place, and puts the check marks of the list back once they
+ * are drawn: the rows a mark or Ignore made elsewhere named, and the rows whose requests to the
+ * subtitle manager ended.
  *
- * Each row reads "Checked just now" or "Ignored just now", but it is not a row this tab marked,
+ * A marked row reads "Checked just now" or "Ignored just now", but it is not a row this tab marked,
  * which {@see redrawWhenIdle} keeps in view by drawing the list no more. Its `data-just-marked` is
  * taken off once it is drawn, so the list still draws the subtitles that arrive later, and the
  * row then leaves a list of the subtitles that wait, as it would after a reload.
@@ -1342,6 +1343,10 @@ function writeEnded(line) {
  * failed or were left out. The run can end before the answer that draws the line arrives, so the
  * line is written when it is drawn too.
  *
+ * The rows that wait for those requests are drawn again in their places at the same time, so each
+ * says how its own request ended when the line does, even while the list holds a selection and is
+ * not drawn again, and a row whose subtitle the request deleted leaves the list.
+ *
  * @param {unknown} detail the `subtitle-requests-ended` event's data
  */
 export function drawRequestsEnded(detail) {
@@ -1357,6 +1362,11 @@ export function drawRequestsEnded(detail) {
         endedRuns.delete(String(endedRuns.keys().next().value));
     }
     writeEnded(document.getElementById("new-subtitles-notice"));
+    const ended = new Set(key.split(" "));
+    const rows = Array.from(page()?.querySelectorAll("[data-new-subtitle-row][data-subtitle-request]") ?? [])
+        .filter((row) => ended.has(String(/** @type {HTMLElement} */ (row).dataset.subtitleRequest)))
+        .map((row) => String(/** @type {HTMLElement} */ (row).dataset.id));
+    drawMarkedRows(rows);
 }
 
 document.addEventListener("subtitle-requests-ended", (event) => drawRequestsEnded(/** @type {CustomEvent} */ (event).detail));

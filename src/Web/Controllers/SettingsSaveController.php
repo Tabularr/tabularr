@@ -705,7 +705,7 @@ final class SettingsSaveController
         }
         if ($page === SettingsPage::Scanning && isset($fields[SpeechCheckSetting::KEY])
             && SpeechCheckSetting::tryFrom($request->getStringInput(SpeechCheckSetting::KEY)) === null) {
-            return 'Check New Subtitles Against the Speech is not a recognized option.';
+            return 'Check New Subtitles Against the Audio is not a recognized option.';
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.hard_link_policy'])
             && HardLinkPolicy::tryFrom($request->getStringInput('tasks.hard_link_policy')) === null) {

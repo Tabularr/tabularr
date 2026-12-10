@@ -181,7 +181,7 @@ final class SpeechChecksTest extends TestCase
     }
 
     /**
-     * A person who opens Sync to Speech on a subtitle whose check a setting asked for makes that
+     * A person who opens Sync to Audio on a subtitle whose check a setting asked for makes that
      * check theirs, so New Subtitles being turned off never drops the read a person waits for.
      */
     public function testAPersonWhoOpensAWaitingSettingCheckMakesItTheirs(): void
@@ -220,6 +220,26 @@ final class SpeechChecksTest extends TestCase
 
         $check = $this->checks->forPerson($subject, null, [SubtitleSpeed::None]);
         self::assertSame(['none'], $check->speedsTried);
+        self::assertSame(SpeechCheckKind::Late, $check->kind());
+    }
+
+    /**
+     * A person who goes back to the speeds Tabularr tries by default, after a check that tried
+     * only No Change, waits for a check that tries them, because the answer of No Change alone
+     * would show under a choice that names more speeds.
+     */
+    public function testAPersonWhoGoesBackToTheDefaultSpeedsGetsACheckThatTriesThem(): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null, [SubtitleSpeed::None])->kind());
+        $this->keepProgram();
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+        self::assertSame(['none'], $this->checks->forPerson($subject, null, [SubtitleSpeed::None])->speedsTried);
+
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null)->kind());
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+        $check = $this->checks->forPerson($subject, null);
+        self::assertCount(count(SpeechAligner::speedsFor()), $check->speedsTried);
         self::assertSame(SpeechCheckKind::Late, $check->kind());
     }
 
@@ -295,7 +315,7 @@ final class SpeechChecksTest extends TestCase
         self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue());
 
         self::assertSame(SpeechCheckKind::NotRead, $this->checks->known([$subject])[$subject->key()]->check->kind());
-        self::assertSame('', $this->checks->owedState()->getValue(), 'Nothing waits, so Read Speech Profiles is not started again and again.');
+        self::assertSame('', $this->checks->owedState()->getValue(), 'Nothing waits, so Read Audio for Subtitle Checks is not started again and again.');
     }
 
     /** A check whose video's profile is neither kept nor asked for asks for it again, so it never waits for nothing. */

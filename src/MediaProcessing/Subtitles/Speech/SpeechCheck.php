@@ -15,10 +15,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 /**
  * What a check of one subtitle against the speech of its video found, as it is kept: the parts
  * of the change {@see \App\MediaProcessing\Subtitles\Timing\SpeechAligner} found, or why it
- * refused, with the figures the Sync to Speech step shows, the audio track it listened to, and
+ * refused, with the figures the Sync to Audio step shows, the audio track it listened to, and
  * {@see kind()}, which New Subtitles names in its alert.
  *
- * A check that waits for Read Speech Profiles holds nothing but that it waits. A check whose
+ * A check that waits for Read Audio for Subtitle Checks holds nothing but that it waits. A check whose
  * profile could not be read, as for a video whose audio is only a dub, holds the reason the
  * profile read gave.
  */
@@ -67,7 +67,7 @@ final readonly class SpeechCheck
         public string $checkedAt,
     ) {}
 
-    /** A check that waits for Read Speech Profiles. */
+    /** A check that waits for Read Audio for Subtitle Checks. */
     public static function waiting(): self
     {
         return new self(true, null, null, [], [], 0, 0, 0.0, 0.0, 0.0, 0, 1.0, false, [], [], null, '', '', '', 0, 0, '');
@@ -183,7 +183,7 @@ final readonly class SpeechCheck
         return $this->parts[0]->offsetMs ?? 0;
     }
 
-    /** The change Sync to Speech writes, or null when there is none. */
+    /** The change Sync to Audio writes, or null when there is none. */
     public function change(): ?SubtitleSyncChange
     {
         if ($this->parts === [] || !$this->kind()->hasChange()) {

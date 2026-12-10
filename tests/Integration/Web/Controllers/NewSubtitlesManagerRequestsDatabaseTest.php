@@ -144,6 +144,24 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
     }
 
+    /**
+     * The row that waits for the request names the connection the run asks, as the line above the
+     * list does, and not the type of subtitle manager.
+     */
+    public function testAWaitingRowNamesTheConnectionTheLineAboveTheListNames(): void
+    {
+        $this->replaceService(ConnectionRegistry::class, StubConnectionRegistry::of([new Connection('bazarr', 'Lab Bazarr', 'bazarr', true, 'localhost', 6767, false, '', 'key', '')]));
+        $this->listBazarrFile(self::lines(0));
+
+        $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
+
+        self::assertStringContainsString('Tabularr is asking Lab Bazarr to delete and blacklist 1 subtitle', $answer->getBody());
+        self::assertStringContainsString('Waiting for Lab Bazarr to delete and blacklist this subtitle and to search for another.', $this->row($answer->getBody()));
+        $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
+        self::assertNotNull($request);
+        self::assertStringContainsString(' data-subtitle-request="' . $request->id . '"', $this->row($answer->getBody()), 'The page draws the row again when the run that sends its request ends.');
+    }
+
     public function testAskingWritesAWaitingRequestStartsTheTaskAndDrawsTheRowWaiting(): void
     {
         $this->listBazarrFile(self::lines(0));

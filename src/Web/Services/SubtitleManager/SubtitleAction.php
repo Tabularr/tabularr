@@ -34,7 +34,7 @@ enum SubtitleAction: string
             self::Clean => 'Clean',
             self::Fix => 'Fix',
             self::Sync => 'Basic Sync',
-            self::SpeechSync => 'Sync to Speech',
+            self::SpeechSync => 'Sync to Audio',
             self::Convert => 'Convert',
             self::Cover => 'Cover Burned-in Subtitles',
             self::Extract => 'Extract',

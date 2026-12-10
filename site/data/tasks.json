@@ -9155,8 +9155,8 @@
             "skips": []
         },
         "55d2172f": {
-            "label": "Read Speech Profiles",
-            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "label": "Read Audio for Subtitle Checks",
+            "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -13727,7 +13727,7 @@
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
-            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the audio of the video.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -13819,11 +13819,11 @@
                     "key": "sync_method",
                     "label": "Sync Method",
                     "type": "select",
-                    "description": "Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
+                    "description": "Against the Audio lines each subtitle up with the audio of its video and leaves a subtitle the audio does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
                     "default": "offset",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech",
+                        "Against the Audio",
                         "Offset and Speed"
                     ],
                     "choices": [
@@ -13833,7 +13833,7 @@
                         },
                         {
                             "value": "speech",
-                            "label": "Against the Speech"
+                            "label": "Against the Audio"
                         }
                     ]
                 },
@@ -13841,12 +13841,12 @@
                     "key": "speech_audio_track",
                     "label": "Audio Track",
                     "type": "select",
-                    "description": "With Against the Speech, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
+                    "description": "With Against the Audio, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
                     "default": "0",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech",
                         "Original Language",
+                        "Against the Audio",
                         "Track 1"
                     ],
                     "choices": [
@@ -13924,13 +13924,13 @@
                     "key": "speech_speeds",
                     "label": "Speeds to Try",
                     "type": "select",
-                    "description": "With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
+                    "description": "With Against the Audio, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
                     "default": "pal",
                     "heading": "Sync",
                     "names": [
                         "Changes to and from 25 fps",
                         "Every Frame Rate Change",
-                        "Against the Speech",
+                        "Against the Audio",
                         "23.976 to 24",
                         "24 to 23.976"
                     ],
@@ -14094,8 +14094,8 @@
                     "when": "No selected SRT track holds a cue time, as an empty track does."
                 },
                 {
-                    "reason": "No track synced to the speech",
-                    "when": "The *Sync Method* is Against the Speech, and no selected track lines up clearly with the speech, has enough spoken lines, or needs a change. The details list each track with its reason."
+                    "reason": "No track synced to the audio",
+                    "when": "The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -18988,7 +18988,7 @@
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
-            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.",
+            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the audio of its video.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -19029,11 +19029,11 @@
                     "key": "sync_method",
                     "label": "Sync Method",
                     "type": "select",
-                    "description": "Against the Speech lines each subtitle up with the speech of its video and leaves a subtitle the speech does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
+                    "description": "Against the Audio lines each subtitle up with the audio of its video and leaves a subtitle the audio does not line up clearly as it was. Offset and Speed moves every cue by the offset and the speed below.",
                     "default": "offset",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech",
+                        "Against the Audio",
                         "Offset and Speed"
                     ],
                     "choices": [
@@ -19043,7 +19043,7 @@
                         },
                         {
                             "value": "speech",
-                            "label": "Against the Speech"
+                            "label": "Against the Audio"
                         }
                     ]
                 },
@@ -19051,12 +19051,12 @@
                     "key": "speech_audio_track",
                     "label": "Audio Track",
                     "type": "select",
-                    "description": "With Against the Speech, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
+                    "description": "With Against the Audio, the audio track to listen to. Original Language listens to the track in the film's original language, and Track 1 is the first audio track of the video.",
                     "default": "0",
                     "heading": "Sync",
                     "names": [
-                        "Against the Speech",
                         "Original Language",
+                        "Against the Audio",
                         "Track 1"
                     ],
                     "choices": [
@@ -19134,13 +19134,13 @@
                     "key": "speech_speeds",
                     "label": "Speeds to Try",
                     "type": "select",
-                    "description": "With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
+                    "description": "With Against the Audio, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.",
                     "default": "pal",
                     "heading": "Sync",
                     "names": [
                         "Changes to and from 25 fps",
                         "Every Frame Rate Change",
-                        "Against the Speech",
+                        "Against the Audio",
                         "23.976 to 24",
                         "24 to 23.976"
                     ],
@@ -19290,20 +19290,20 @@
                     "when": "The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says."
                 },
                 {
-                    "reason": "Not synced to the speech, because {reason}",
-                    "when": "The *Sync Method* is Against the Speech, and the speech does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
+                    "reason": "Not synced to the audio, because {reason}",
+                    "when": "The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film's original language. The file is left as it was."
                 },
                 {
-                    "reason": "Already in sync with the speech",
-                    "when": "The *Sync Method* is Against the Speech, and the lines already start with the speech."
+                    "reason": "Already in sync with the audio",
+                    "when": "The *Sync Method* is Against the Audio, and the lines already start with the speech."
                 },
                 {
                     "reason": "No video to listen to",
-                    "when": "The *Sync Method* is Against the Speech, and Tabularr holds no video for the subtitle file to listen to."
+                    "when": "The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to."
                 },
                 {
-                    "reason": "The read of the speech was stopped",
-                    "when": "The *Sync Method* is Against the Speech, and the run was stopped, or a library scan started, while Tabularr read the speech of the video."
+                    "reason": "The read of the audio was stopped",
+                    "when": "The *Sync Method* is Against the Audio, and the run was stopped, or a library scan started, while Tabularr read the audio of the video."
                 },
                 {
                     "reason": "Not named by the plan",

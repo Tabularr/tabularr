@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web\Controllers;
 
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
@@ -17,7 +18,7 @@ use Tests\Support\Subtitles\FixedSubtitleComparisons;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
- * Check Speech on a row of New Subtitles, through the page's own requests: which rows offer it,
+ * Check Against Audio on a row of New Subtitles, through the page's own requests: which rows offer it,
  * the link to the setting beside it, and the row that waits for the check once a person asks.
  */
 final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
@@ -38,22 +39,42 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         ]);
     }
 
-    /** A row whose timing comparison could not say offers Check Speech, which waits for the check once clicked. */
+    /** A row whose timing comparison could not say offers Check Against Audio, which waits for the check once clicked. */
     public function testCheckSpeechAsksForTheCheckAndTheRowWaitsForIt(): void
     {
         $this->answer(self::unsure(), 'asked');
         $row = $this->readRow();
 
         self::assertStringContainsString('data-row-action="check-speech"', $row);
-        self::assertStringNotContainsString('Checking the speech', $row);
+        self::assertStringNotContainsString('Checking against the audio', $row);
 
         $response = $this->controller()->checkSpeech(new Request('POST', '/ui/new-subtitles/check-speech', body: ['ids' => [(string) self::ROW]]));
 
-        self::assertStringContainsString('Checking the speech', $response->getBody());
+        self::assertStringContainsString('Checking against the audio', $response->getBody());
         self::assertStringContainsString('data-speech-wait', $response->getBody(), 'The page draws the row again when its check ends.');
         self::assertStringNotContainsString('data-row-action="check-speech"', $response->getBody());
         self::assertSame(1, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 1'));
+    }
+
+    /**
+     * A row whose subtitle manager's history is not read yet keeps its check against the speech,
+     * because the row that says the history is owed is the same row with that one fact added.
+     */
+    public function testARowWaitingForItsHistoryKeepsItsSpeechCheck(): void
+    {
+        $this->answer(self::unsure(), 'asked');
+        $this->db->exec("UPDATE media_new_subtitles SET source_kind = 'bazarr' WHERE id = " . self::ROW);
+        $reader = $this->createStub(SubtitleDownloadReader::class);
+        $reader->method('hasReader')->willReturn(true);
+        $this->replaceService(SubtitleDownloadReader::class, $reader);
+        $this->controller()->checkSpeech(new Request('POST', '/ui/new-subtitles/check-speech', body: ['ids' => [(string) self::ROW]]));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('data-download-owed', $row, 'The row waits for its history.');
+        self::assertStringContainsString('Checking against the audio', $row);
+        self::assertStringContainsString('data-speech-wait', $row);
     }
 
     /** While the setting is not For Every New Subtitle, a row whose timing looks off links to it. */
@@ -61,7 +82,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
     {
         $this->answer(self::unsure(), 'off');
 
-        self::assertStringContainsString('Always Check Speech', $this->readRow());
+        self::assertStringContainsString('Always Check Against Audio', $this->readRow());
     }
 
     public function testARowWithNothingToCompareWithDoesNotLookOff(): void
@@ -71,7 +92,7 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringContainsString('data-row-action="check-speech"', $row);
-        self::assertStringNotContainsString('Always Check Speech', $row);
+        self::assertStringNotContainsString('Always Check Against Audio', $row);
     }
 
     /** For Every New Subtitle asks for the check by itself, so the row waits for it with no button. */
@@ -81,13 +102,13 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->readRow();
 
-        self::assertStringContainsString('Checking the speech', $row);
+        self::assertStringContainsString('Checking against the audio', $row);
         self::assertSame(0, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
     }
 
     /**
      * A subtitle Bazarr downloaded is checked while Check Subtitles from Bazarr Against the
-     * Speech is on, even when Check New Subtitles Against the Speech is Off, and is left alone
+     * Speech is on, even when Check New Subtitles Against the Audio is Off, and is left alone
      * while it is off. A row that some other source listed is never asked for here.
      */
     public function testBazarrsSubtitleIsCheckedByItsOwnSetting(): void

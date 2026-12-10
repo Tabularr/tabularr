@@ -49,8 +49,8 @@ use App\Tasks\TrackSelection\TrackTaskOption;
 /**
  * Retime Subtitle Files for the SRT tracks inside a video: each track is extracted, retimed
  * and put back in its own position with its own properties in one rewrite. With the Sync Method
- * Against the Speech each track is lined up with the speech of the video instead, and a track the
- * speech does not line up clearly is left as it was, with the reason in the report. An embedded
+ * Against the Audio each track is lined up with the audio of the video instead, and a track the
+ * audio does not line up clearly is left as it was, with the reason in the report. An embedded
  * track is synced only when a person runs the task on it, because a track inside a video nearly
  * always matches it.
  *
@@ -64,7 +64,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    description: 'Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.',
+    description: 'Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the audio of the video.',
     changeVerb: 'synced',
     icon: 'fa-hourglass-half',
     category: 'subtitles',
@@ -107,8 +107,8 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'No selected SRT track holds a cue time, as an empty track does.')]
     private const string NO_TIMING = 'No cue timing';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and no selected track lines up clearly with the speech, has enough spoken lines, or needs a change. The details list each track with its reason.')]
-    private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the speech';
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and no selected track lines up clearly with the audio, has enough spoken lines, or needs a change. The details list each track with its reason.')]
+    private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the audio';
 
     public function __construct(
         Config $config,

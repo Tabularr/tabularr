@@ -67,7 +67,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 21, 'Subtitle timing comparisons (runtime database): ok.'],
             ['running', 26, 'Speech profiles no longer kept (runtime database): ok.'],
-            ['running', 31, 'Checks against the speech no longer kept (runtime database): ok.'],
+            ['running', 31, 'Checks against the audio no longer kept (runtime database): ok.'],
             ['running', 36, 'Stored counts nothing counted again (runtime database): ok.'],
             ['running', 42, 'Task metadata (main database): jobs done'],
             ['running', 47, 'Log files: logs done'],
@@ -97,7 +97,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
         self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
-        self::assertSame(['Checks against the speech no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
+        self::assertSame(['Checks against the audio no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
         self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
         // A step whose work failed says failed, never that it had nothing to do.
         self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[7], 0, 2));
@@ -392,7 +392,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old checks against the speech.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old checks against the audio.', $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */

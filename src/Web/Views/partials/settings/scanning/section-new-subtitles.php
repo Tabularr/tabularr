@@ -130,7 +130,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <?php $speechSetting = $feature(SpeechCheckSetting::KEY); ?>
         <div class="settings-row settings-row--align-start" data-setting-key="speech_sync.new_subtitles">
             <div class="settings-row-key">
-                <strong>Check New Subtitles Against the Speech</strong>
+                <strong>Check New Subtitles Against the Audio</strong>
                 <span class="settings-row-desc"><?= ViewEscape::escape($speechSetting->description) ?></span>
                 <?= Callout::html(ViewEscape::escape($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
             </div>
@@ -139,15 +139,15 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
                     'name' => 'speech_sync.new_subtitles',
                     'options' => $speechSetting->choices,
                     'value' => SpeechCheckSetting::fromSetting($val(SpeechCheckSetting::KEY) ?? $def(SpeechCheckSetting::KEY))->value,
-                    'ariaLabel' => 'Check New Subtitles Against the Speech',
+                    'ariaLabel' => 'Check New Subtitles Against the Audio',
                 ]) ?>"></div>
             </div>
         </div>
 
         <div class="settings-row" data-setting-key="speech_sync.bazarr_check">
             <div class="settings-row-key">
-                <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Speech</strong>
-                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while <?= OptionName::html('List New Subtitles') ?> is on.</span>
+                <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Audio</strong>
+                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the audio of its video as soon as it arrives, whatever the setting above says, while <?= OptionName::html('List New Subtitles') ?> is on.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('speech_sync.bazarr_check', $switchOn('speech_sync.bazarr_check')) ?>
@@ -156,8 +156,8 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row" data-setting-key="speech_sync.bazarr_write">
             <div class="settings-row-key">
-                <strong id="setting-title-speech-sync-bazarr-write">Sync Subtitles from Bazarr to the Speech</strong>
-                <span class="settings-row-desc">Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it.</span>
+                <strong id="setting-title-speech-sync-bazarr-write">Sync Subtitles from Bazarr to the Audio</strong>
+                <span class="settings-row-desc">Syncs a subtitle from Bazarr to the audio when the check lines it up clearly, before anyone looks at it.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('speech_sync.bazarr_write', $switchOn('speech_sync.bazarr_write')) ?>
@@ -167,7 +167,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row"<?= $adv('speech_profiles.keep_days') ?> data-setting-key="speech_profiles.keep_days">
             <div class="settings-row-key">
                 <strong>Keep Speech Profiles</strong>
-                <span class="settings-row-desc">Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing.</span>
+                <span class="settings-row-desc">Keeps the speech profile that Tabularr read from the audio of a video for this many days after a check last used it, so the next check of that video reads nothing.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

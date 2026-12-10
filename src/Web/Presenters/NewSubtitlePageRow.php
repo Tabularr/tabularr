@@ -40,8 +40,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * a row whose last read no subtitle manager answered, as a UTC datetime, or null. `speech` is what
  * the check of the subtitle against the speech of its video found, or null when none was asked
  * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
- * kept, so the row offers Check Speech, and `speechHint` says that the row also says that the
- * check can run by itself, because Check New Subtitles Against the Speech is not For Every New
+ * kept, so the row offers Check Against Audio, and `speechHint` says that the row also says that the
+ * check can run by itself, because Check New Subtitles Against the Audio is not For Every New
  * Subtitle.
  */
 final readonly class NewSubtitlePageRow
@@ -78,20 +78,36 @@ final readonly class NewSubtitlePageRow
         public ?SpeechCheck $speech = null,
         public bool $offersSpeechCheck = false,
         public bool $speechHint = false,
+        public string $managerConnection = '',
     ) {}
 
     public function withJustMarked(): self
     {
-        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease, $this->videoNamedByFile, $this->labelWaitUrl, $this->speech, $this->offersSpeechCheck, $this->speechHint);
+        return clone($this, ['justMarked' => true]);
     }
 
-    /** Whether the row says that the check against the speech waits for Read Speech Profiles. */
+    /**
+     * The row that says the subtitle manager's history for its subtitle is not read yet, and when
+     * Tabularr asks again after a read that failed, with every other field kept.
+     */
+    public function withDownloadOwed(?string $againAt): self
+    {
+        return clone($this, ['downloadOwed' => true, 'downloadAgainAt' => $againAt]);
+    }
+
+    /** The row whose request on its way names the connection the run that sends it asks. */
+    public function withManagerConnection(string $name): self
+    {
+        return clone($this, ['managerConnection' => $name]);
+    }
+
+    /** Whether the row says that the check against the speech waits for Read Audio for Subtitle Checks. */
     public function speechWaits(): bool
     {
         return $this->speech?->kind() === SpeechCheckKind::Waiting;
     }
 
-    /** Whether the row offers Sync to Speech: a waiting row whose check against the speech found a change. */
+    /** Whether the row offers Sync to Audio: a waiting row whose check against the speech found a change. */
     public function offersSpeechSync(): bool
     {
         return $this->isWaiting() && $this->speech !== null && $this->speech->kind()->hasChange();
@@ -182,7 +198,7 @@ final readonly class NewSubtitlePageRow
         if ($request === null) {
             return '';
         }
-        $manager = $this->managerName();
+        $manager = $this->managerConnection !== '' ? $this->managerConnection : $this->managerName();
 
         return match (true) {
             $request->waits() && $request->action === SubtitleManagerRequestAction::Reject => 'Waiting for ' . $manager . ' to delete and blacklist this subtitle and to search for another.',

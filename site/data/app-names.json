@@ -848,7 +848,7 @@
         "speech_profiles.keep_days": {
             "label": "Keep Speech Profiles",
             "page": "Settings.Scanning",
-            "description": "Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing."
+            "description": "Keeps the speech profile that Tabularr read from the audio of a video for this many days after a check last used it, so the next check of that video reads nothing."
         },
         "speech_profiles.max_mb": {
             "label": "Most Space for Speech Profiles",
@@ -856,17 +856,17 @@
             "description": "Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video."
         },
         "speech_sync.bazarr_check": {
-            "label": "Check Subtitles from Bazarr Against the Speech",
+            "label": "Check Subtitles from Bazarr Against the Audio",
             "page": "Settings.Scanning",
-            "description": "Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
+            "description": "Checks each subtitle that Bazarr downloads against the audio of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
         },
         "speech_sync.bazarr_write": {
-            "label": "Sync Subtitles from Bazarr to the Speech",
+            "label": "Sync Subtitles from Bazarr to the Audio",
             "page": "Settings.Scanning",
-            "description": "Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it."
+            "description": "Syncs a subtitle from Bazarr to the audio when the check lines it up clearly, before anyone looks at it."
         },
         "speech_sync.new_subtitles": {
-            "label": "Check New Subtitles Against the Speech",
+            "label": "Check New Subtitles Against the Audio",
             "page": "Settings.Scanning",
             "description": ""
         },
@@ -1758,8 +1758,8 @@
             "icon": "fa-route"
         },
         "55d2172f": {
-            "label": "Read Speech Profiles",
-            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "label": "Read Audio for Subtitle Checks",
+            "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
             "icon": "fa-wave-square"
         },
         "56b77da5": {
@@ -1994,7 +1994,7 @@
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
-            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the audio of the video.",
             "icon": "fa-hourglass-half"
         },
         "b4631100": {
@@ -2139,7 +2139,7 @@
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
-            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.",
+            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the audio of its video.",
             "icon": "fa-stopwatch"
         },
         "e6079b05": {
@@ -3282,8 +3282,8 @@
         "Change Task",
         "Changed from the defaults",
         "Check Again",
+        "Check Against Audio",
         "Check Now",
-        "Check Speech",
         "Check Subtitle Content",
         "Check from {}",
         "Checked",
@@ -3909,7 +3909,7 @@
         "Show",
         "Skip",
         "Skipped",
-        "Sync to Speech",
+        "Sync to Audio",
         "Task",
         "Title",
         "UPPERCASE",

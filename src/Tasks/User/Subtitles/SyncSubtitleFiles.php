@@ -47,9 +47,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
 /**
  * Moves and stretches the cue times of subtitle files beside their videos, the Basic Sync of
  * Edit Subtitles, archiving each original before an in-place edit. With the Sync Method Against
- * the Speech it lines each file up with the speech of its video instead, the Sync to Speech of
+ * the Audio it lines each file up with the audio of its video instead, the Sync to Audio of
  * Edit Subtitles, which reads the video's speech profile first when none is kept, and leaves a
- * file the speech does not line up clearly as it was, with the reason in its report.
+ * file the audio does not line up clearly as it was, with the reason in its report.
  *
  * {@see SubtitleRetimer} changes the times alone, so the file keeps its text, styling,
  * encoding and line endings.
@@ -61,7 +61,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    description: 'Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.',
+    description: 'Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the audio of its video.',
     changeVerb: 'synced',
     icon: 'fa-stopwatch',
     category: 'subtitles',
@@ -91,17 +91,17 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says.')]
     private const string NO_TIMING = 'No cue timing';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the speech does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was.')]
-    private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the speech, because {reason}';
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was.')]
+    private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the audio, because {reason}';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the lines already start with the speech.')]
-    private const string IN_SYNC_WITH_SPEECH = 'Already in sync with the speech';
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the lines already start with the speech.')]
+    private const string IN_SYNC_WITH_SPEECH = 'Already in sync with the audio';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and Tabularr holds no video for the subtitle file to listen to.')]
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to.')]
     private const string NO_VIDEO = 'No video to listen to';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Speech, and the run was stopped, or a library scan started, while Tabularr read the speech of the video.')]
-    private const string SPEECH_READ_STOPPED = 'The read of the speech was stopped';
+    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.')]
+    private const string SPEECH_READ_STOPPED = 'The read of the audio was stopped';
 
     public function __construct(
         Config $config,
@@ -214,7 +214,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     }
 
     /**
-     * The change that lines this file up with the speech of its video, or the result that leaves
+     * The change that lines this file up with the audio of its video, or the result that leaves
      * the file as it was: a skip with the reason, or a no-op for a read the run stopped.
      *
      * @return SubtitleSyncChange|Result<mixed>
@@ -243,7 +243,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return ItemResult::unchanged(TaskSkip::of(self::SPEECH_READ_STOPPED));
         }
         if ($checked->isFailure()) {
-            return Result::dependencyFailure('Could not listen to the speech of the video')->withCause($checked);
+            return Result::dependencyFailure('Could not listen to the audio of the video')->withCause($checked);
         }
         $check = $checked->getValue();
         if ($check->kind() === SpeechCheckKind::InSync) {

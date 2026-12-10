@@ -157,7 +157,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Requests Plex made of the metadata provider (runtime database)', 'did' => 'old Plex provider requests', 'run' => fn(): Result => $this->plexProviderRequests->prune()],
             ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
             ['label' => 'Speech profiles no longer kept (runtime database)', 'did' => 'old speech profiles', 'run' => fn(): Result => $this->speechProfiles->prune(time())],
-            ['label' => 'Checks against the speech no longer kept (runtime database)', 'did' => 'old checks against the speech', 'run' => fn(): Result => $this->speechChecks->prune(time())],
+            ['label' => 'Checks against the audio no longer kept (runtime database)', 'did' => 'old checks against the audio', 'run' => fn(): Result => $this->speechChecks->prune(time())],
             ['label' => 'Stored counts nothing counted again (runtime database)', 'did' => 'old stored counts', 'run' => fn(): Result => $this->sharedCounts->prune(time())],
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
             ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],

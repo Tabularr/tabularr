@@ -81,7 +81,7 @@ class SpeechProfileReader
             return Result::noOp('The speech profile read of ' . LogText::path($path) . ' was stopped.', LogLevel::Info)->withCategory(self::category());
         }
         if ($ran->isFailure()) {
-            return Result::commandFailure('FFmpeg could not read the speech of ' . LogText::path($path) . '.')->withCause($ran)->withCategory(self::category());
+            return Result::commandFailure('FFmpeg could not read the audio of ' . LogText::path($path) . '.')->withCause($ran)->withCategory(self::category());
         }
         $encoded = SpeechProfileEncoder::encode($power)->log($this->resultHandler, __METHOD__);
         if ($encoded->isFailure()) {
