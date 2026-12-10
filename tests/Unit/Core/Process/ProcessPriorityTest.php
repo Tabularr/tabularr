@@ -144,6 +144,9 @@ final class ProcessPriorityTest extends TestCase
         try {
             $pid = (int) proc_get_status($process)['pid'];
             self::setClass($pid, 'Idle');
+            if (self::classOf($pid) !== 'Idle') {
+                self::markTestSkipped('A job object holds this test run at one priority class, so a child cannot be set to idle.');
+            }
 
             self::assertTrue((new WindowsPriority())->lower($pid));
             self::assertSame('Idle', self::classOf($pid));
