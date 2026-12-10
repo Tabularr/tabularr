@@ -185,6 +185,40 @@ class SpeechCheckStore
     }
 
     /**
+     * Takes away every waiting check that a setting asked for and no person did, with the speech
+     * profile asks of the videos that only such checks wait for, and answers how many checks it
+     * took away. Read Speech Profiles calls it while New Subtitles is off, so an ask made before
+     * New Subtitles was turned off reads nothing. A profile ask of a video that no check waits
+     * for came from a person, such as the Sync to Speech step, and stays.
+     *
+     * @return Result<int>
+     */
+    public function dropSettingAsks(): Result
+    {
+        $owed = $this->runner->execute(
+            'DELETE FROM runtime.media_file_owed_speech_profiles
+              WHERE refused_kind IS NULL
+                AND media_file_id IN (SELECT media_file_id FROM runtime.cache_speech_checks
+                                       WHERE checked_at IS NULL
+                                       GROUP BY media_file_id
+                                      HAVING MAX(asked_by_person) = 0)',
+            [],
+            'Take away the speech profile asks only a setting made',
+            self::category(),
+        );
+        if ($owed->isFailure()) {
+            return $owed;
+        }
+
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_speech_checks WHERE checked_at IS NULL AND asked_by_person = 0',
+            [],
+            'Take away the checks against the speech only a setting asked for',
+            self::category(),
+        );
+    }
+
+    /**
      * Takes away the checks asked for before this time, and every check whose video is gone.
      *
      * @return Result<int>

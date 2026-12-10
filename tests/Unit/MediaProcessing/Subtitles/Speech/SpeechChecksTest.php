@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
@@ -52,6 +53,7 @@ final class SpeechChecksTest extends TestCase
     private SpeechProfileAsks $asks;
     private string $dir;
     private string $setting = 'every';
+    private bool $newSubtitlesOn = true;
 
     protected function setUp(): void
     {
@@ -65,6 +67,7 @@ final class SpeechChecksTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturnCallback(static fn(string $key): int => $key === 'speech_profiles.keep_days' ? 90 : 1024);
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $key === SpeechCheckSetting::KEY ? $this->setting : '');
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === SubtitleChecks::ENABLED_SETTING ? $this->newSubtitlesOn : false);
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
         $this->profileStore = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
@@ -139,6 +142,40 @@ final class SpeechChecksTest extends TestCase
             self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::Unsure)->getValue());
         }
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+    }
+
+    /** While New Subtitles is off nothing asks by itself, whatever the speech settings say. */
+    public function testNothingIsAskedByItselfWhileNewSubtitlesIsOff(): void
+    {
+        $this->newSubtitlesOn = false;
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+
+        self::assertFalse($this->checks->askForNewSubtitle($subject, SubtitleComparisonStatus::NoReference)->getValue());
+        self::assertFalse($this->checks->askUnlessKept($subject)->getValue(), 'Neither the Bazarr hook nor a timing reference asks.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
+
+        self::assertTrue($this->checks->ask($subject)->getValue(), 'A person still asks.');
+    }
+
+    /**
+     * An ask a setting made before New Subtitles was turned off goes with the profile ask it made,
+     * and a person's ask stays, with the profile ask of a video no check waits for.
+     */
+    public function testDroppingSettingAsksKeepsWhatAPersonAsked(): void
+    {
+        $this->db->exec("INSERT INTO media_files (id, file_path, file_size, file_mtime) VALUES (8, '/media/other.mkv', 1000, 1700000000), (9, '/media/third.mkv', 1000, 1700000000)");
+        $bySetting = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertTrue($this->checks->askUnlessKept($bySetting)->getValue());
+        $byPerson = new SpeechCheckSubject(8, '1000:1700000000', 'en', $this->dir . '/other.en.srt', '10:1700000000');
+        self::assertTrue($this->checks->ask($byPerson)->getValue());
+        self::assertTrue($this->asks->ask(9, 'en', null)->isSuccess());
+
+        self::assertSame(1, $this->checks->dropSettingAsks()->getValue());
+
+        self::assertSame([], $this->checks->known([$bySetting]));
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$byPerson])[$byPerson->key()]->check->kind());
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7'));
+        self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id IN (8, 9)'));
     }
 
     public function testARunChecksASubtitleOnceItsProfileIsKept(): void

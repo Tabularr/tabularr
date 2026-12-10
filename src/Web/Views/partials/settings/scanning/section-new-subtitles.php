@@ -147,7 +147,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row" data-setting-key="speech_sync.bazarr_check">
             <div class="settings-row-key">
                 <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Speech</strong>
-                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says.</span>
+                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('speech_sync.bazarr_check', $switchOn('speech_sync.bazarr_check')) ?>

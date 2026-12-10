@@ -247,8 +247,8 @@ readonly class NewSubtitlesPage
 
     /**
      * Asks for a check against the speech of the subtitle file Bazarr just downloaded, when
-     * Check Subtitles from Bazarr Against the Speech is on, whatever Check New Subtitles Against
-     * the Speech says. A file with no row of Bazarr's is left as it is.
+     * Check Subtitles from Bazarr Against the Speech and List New Subtitles are on, whatever
+     * Check New Subtitles Against the Speech says. A file with no row of Bazarr's is left as it is.
      *
      * @return Result<int> How many were asked.
      */

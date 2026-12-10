@@ -109,7 +109,12 @@ All notable changes to this project are documented here. The format follows
 - **Settings — Check New Subtitles Against the Speech.** It chooses when a new subtitle is checked:
   For Every New Subtitle, which is the default, When Asked, or Off. A check reads the whole video
   file once, so Tabularr checks one video at a time and never during a library scan. The setting is
-  on the Scanning page and on the Features step of Setup.
+  on the Scanning page and on the Features step of Setup. While List New Subtitles is off, Tabularr
+  checks nothing by itself, whatever this setting and the Bazarr setting say.
+- **Performance — The speech of a video is read at low priority.** FFmpeg reads the speech under
+  `nice` 10 on Linux and macOS, and under `ionice` best-effort level 7 on Linux when it is
+  installed, and at below normal priority on Windows, so the read gives way to playback and to
+  everything else on the machine.
 - **Settings — Subtitles from Bazarr can be checked and synced to the speech.** Check Subtitles from
   Bazarr Against the Speech, on by default, checks each subtitle Bazarr downloads. Sync Subtitles
   from Bazarr to the Speech, off by default, syncs one the check lines up clearly before anyone

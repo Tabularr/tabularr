@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
@@ -52,6 +53,27 @@ class SpeechChecks
         private readonly LoggerInterface $logger,
     ) {}
 
+    /**
+     * Whether New Subtitles is on. While it is off nothing asks for a check by itself, whatever
+     * Check New Subtitles Against the Speech and Check Subtitles from Bazarr Against the Speech
+     * say, and only a person's ask reads a video.
+     */
+    public function asksByItself(): bool
+    {
+        return $this->config->settingBool(SubtitleChecks::ENABLED_SETTING);
+    }
+
+    /**
+     * Takes away the waiting checks that a setting asked for, with the speech profile asks that
+     * only they made, for Read Speech Profiles while New Subtitles is off.
+     *
+     * @return Result<int> How many checks it took away.
+     */
+    public function dropSettingAsks(): Result
+    {
+        return $this->store->dropSettingAsks()->log($this->resultHandler, __METHOD__);
+    }
+
     /** Check New Subtitles Against the Speech. */
     public function setting(): SpeechCheckSetting
     {
@@ -84,7 +106,7 @@ class SpeechChecks
      */
     public function askForNewSubtitle(SpeechCheckSubject $subject, SubtitleComparisonStatus $timing): Result
     {
-        if ($this->setting() !== SpeechCheckSetting::EveryNewSubtitle
+        if (!$this->asksByItself() || $this->setting() !== SpeechCheckSetting::EveryNewSubtitle
             || !in_array($timing, [SubtitleComparisonStatus::NoReference, SubtitleComparisonStatus::Unsure], true)) {
             return Result::successWithBool(false, '', LogLevel::Debug);
         }
@@ -94,12 +116,16 @@ class SpeechChecks
 
     /**
      * Asks for a check of this subtitle unless one is kept or waits, as the Bazarr trigger and a
-     * timing check that wants its reference checked do.
+     * timing check that wants its reference checked do. It asks nothing while New Subtitles is
+     * off, because no person asked.
      *
      * @return Result<bool> Whether it asked.
      */
     public function askUnlessKept(SpeechCheckSubject $subject): Result
     {
+        if (!$this->asksByItself()) {
+            return Result::successWithBool(false, '', LogLevel::Debug);
+        }
         $asked = $this->store->ask($subject, null, false, onlyNew: true)->log($this->resultHandler, __METHOD__);
         if ($asked->isFailure() || $asked->getValue() === false) {
             return $asked;

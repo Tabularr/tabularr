@@ -212,7 +212,7 @@ enum Feature: string
                 new FeatureSetting(
                     SpeechCheckSetting::KEY,
                     'Check New Subtitles Against the Speech',
-                    'Checks a new subtitle against the speech of its video when its timing check found no other subtitle to compare with or could not say. Tabularr checks one video at a time, never during a library scan, and changes nothing until you click Sync.',
+                    'Checks a new subtitle against the speech of its video when its timing check found no other subtitle to compare with or could not say. Tabularr checks one video at a time, never during a library scan, and changes nothing until you click Sync. While List New Subtitles is off, Tabularr checks nothing by itself, whatever this setting says.',
                     FeatureControl::Choice,
                     'Checks a new subtitle against the speech of its video when its timing check could not say.',
                     choices: array_map(static fn(SpeechCheckSetting $choice): array => ['value' => $choice->value, 'label' => $choice->label(), 'description' => $choice->description()], SpeechCheckSetting::cases()),

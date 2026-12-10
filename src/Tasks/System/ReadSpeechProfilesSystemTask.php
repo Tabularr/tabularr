@@ -42,7 +42,8 @@ use Override;
  * while a library scan runs or waits: a scan that starts ends the read under way, whose ask
  * waits for the next run, and the next run goes on after the scan. A cancel ends the read under
  * way the same way. After a run that read a profile, the profiles past Keep Speech Profiles'
- * size go, the least recently used first.
+ * size go, the least recently used first. While New Subtitles is off a run first takes away the
+ * asks that only a setting made, so it reads only what a person asked for.
  */
 final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 {
@@ -71,6 +72,10 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
     {
         if ($this->runOptions->isDryRun()) {
             return Result::dryRunNoOp('Read Speech Profiles reads nothing during a dry run.');
+        }
+        if (!$this->checks->asksByItself()) {
+            // An ask a setting made before New Subtitles was turned off reads nothing.
+            $this->checks->dropSettingAsks()->log($this->resultHandler, __METHOD__);
         }
         $owed = $this->asks->owedCount()->log($this->resultHandler, __METHOD__);
         $total = $owed->isSuccess() ? $owed->getValue() : 0;
