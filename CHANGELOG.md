@@ -2205,6 +2205,8 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — Metadata Matches names the provider to turn on.** The links under Compare Providers and Title
+  Matching read "Turn on TMDB and TVDB" and "Turn on TMDB" on the Connections page of Settings.
 - **UI — The Filter Preset Builder's column box ends a shortened source in an ellipsis in Firefox.**
   Firefox no longer clips a source such as File to a few letters that run into the column's name.
 - **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
