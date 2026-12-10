@@ -151,7 +151,8 @@ class TaskHandler
         // Whether the caller has finished writing the paths it names. Only the endpoints
         // whose contract says so set it, as the API's jobs and hooks do. It is a derived fact
         // rather than a request field, so no caller can post its way past the mtime probe.
-        // Absent means false, which is the behavior of every internal launch.
+        // Absent means false, which is the behavior of every internal launch except the sync
+        // that BazarrSpeechSync starts, because that sync follows from Bazarr's own hook.
         $writerHandover = Cast::toBool($input['writer_handover'] ?? false);
         $scheduleId = isset($input['schedule_id']) ? Cast::toInt($input['schedule_id']) : null;
         // The run a retry repeats, which only TaskLifecycleService sets. No controller copies

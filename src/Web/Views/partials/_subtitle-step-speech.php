@@ -29,7 +29,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string|null $cspNonce
  */
 
-/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}>, rows: list<array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: array<string, mixed>, result: array<string, mixed>|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}>, rows: list<array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: array<string, mixed>, result: array<string, mixed>|null} $panel */
 $ready = $panel['state'] === 'ready';
 $nonce = ViewEscape::escape(Cast::toString($cspNonce ?? ''));
 $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $row['removed']));
@@ -37,6 +37,12 @@ $trackCombo = ViewEscape::jsonAttribute([
     'name' => 'speech_audio_track',
     'options' => $panel['audioTracks'],
     'value' => $panel['audioTrack'],
+    'className' => 'sm-speech-track-combo',
+]);
+$speedCombo = ViewEscape::jsonAttribute([
+    'name' => 'speech_speeds',
+    'options' => $panel['speedOptions'],
+    'value' => $panel['speedChoice'],
     'className' => 'sm-speech-track-combo',
 ]);
 $strip = $panel['strip'];
@@ -150,7 +156,7 @@ $strip = $panel['strip'];
                                 <th scope="col">In the Video</th>
                                 <th scope="col">Moves</th>
                                 <th scope="col">Speed</th>
-                                <th scope="col">Clearer Than the Next</th>
+                                <th scope="col"><span data-tooltip="How much better the lines fit the speech where the sync puts them than at the next best place">Best Place</span></th>
                                 <th scope="col"><span class="sr-only">Check</span></th>
                             </tr>
                         </thead>
@@ -219,6 +225,10 @@ $strip = $panel['strip'];
                 <div class="sm-sync-setting">
                     <span class="sm-sync-label">Audio Track</span>
                     <div class="sm-speech-track" aria-label="Audio Track" data-combo="<?= $trackCombo ?>" data-action-change="subtitles.speech-track"></div>
+                </div>
+                <div class="sm-sync-setting">
+                    <span class="sm-sync-label">Speeds to Try</span>
+                    <div class="sm-speech-track" aria-label="Speeds to Try" data-combo="<?= $speedCombo ?>" data-action-change="subtitles.speech-speeds"></div>
                 </div>
                 <?php if ($panel['speeds'] !== ''): ?>
                     <div class="sm-sync-setting">

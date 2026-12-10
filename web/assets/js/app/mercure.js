@@ -488,6 +488,15 @@ function initMercureHook() {
         }
     });
 
+    // The run that sent requests to the subtitle manager ended. app/new-subtitles writes what
+    // happened into the line New Subtitles showed when they were asked.
+    listen(EV.SUBTITLE_REQUESTS_ENDED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("subtitle-requests-ended", {bubbles: true, detail: data}));
+        }
+    });
+
     listen(EV.TITLE_TAGS_CHANGED, (event) => {
         const data = parseSseData(event);
         if (data) {

@@ -23,6 +23,23 @@ final class SubtitleSyncTaskOption
 
     public const string AUDIO_TRACK = 'speech_audio_track';
 
+    /** Which speeds a check against the speech tries besides no change. */
+    public const string SPEEDS = 'speech_speeds';
+
+    /** The changes to and from 25 frames a second, which the aligner tries unless a person chooses. */
+    public const string SPEEDS_PAL = 'pal';
+
+    /** No change only. */
+    public const string SPEEDS_NONE = 'none';
+
+    /** Every change between 23.976, 24, and 25 frames a second. */
+    public const string SPEEDS_ALL = 'all';
+
+    public const string DEFAULT_SPEEDS = self::SPEEDS_PAL;
+
+    /** How many audio tracks the Audio Track menu lists by their place. */
+    public const int AUDIO_TRACK_CHOICES = 16;
+
     /** Moves every cue by the offset and the speed. */
     public const string METHOD_OFFSET = 'offset';
 
@@ -32,7 +49,7 @@ final class SubtitleSyncTaskOption
     public const string DEFAULT_METHOD = self::METHOD_OFFSET;
 
     /** No audio track is chosen, so the film's original language chooses it. */
-    public const int DEFAULT_AUDIO_TRACK = 0;
+    public const string DEFAULT_AUDIO_TRACK = '0';
 
     public const string OFFSET = 'offset_ms';
 
@@ -49,6 +66,7 @@ final class SubtitleSyncTaskOption
     public const array DEFAULTS = [
         self::METHOD => self::DEFAULT_METHOD,
         self::AUDIO_TRACK => self::DEFAULT_AUDIO_TRACK,
+        self::SPEEDS => self::DEFAULT_SPEEDS,
         self::OFFSET => self::DEFAULT_OFFSET,
         self::SPEED => self::DEFAULT_SPEED,
         self::FACTOR => self::DEFAULT_FACTOR,
@@ -61,8 +79,16 @@ final class SubtitleSyncTaskOption
                 ['value' => self::METHOD_OFFSET, 'label' => 'Offset and Speed'],
                 ['value' => self::METHOD_SPEECH, 'label' => 'Against the Speech'],
             ]],
-        ['key' => self::AUDIO_TRACK, 'type' => 'number', 'label' => 'Audio Track', 'heading' => 'Sync', 'min' => 0, 'max' => 99,
-            'description' => 'With Against the Speech, the audio track to listen to, counted from 1 among the video\'s audio tracks. 0 listens to the track in the film\'s original language.'],
+        ['key' => self::AUDIO_TRACK, 'type' => 'select', 'label' => 'Audio Track', 'heading' => 'Sync',
+            'description' => 'With Against the Speech, the audio track to listen to. Original Language listens to the track in the film\'s original language, and Track 1 is the first audio track of the video.',
+            'options' => self::AUDIO_TRACK_OPTIONS],
+        ['key' => self::SPEEDS, 'type' => 'select', 'label' => 'Speeds to Try', 'heading' => 'Sync',
+            'description' => 'With Against the Speech, the speed changes the check tries besides no change. Changes to and from 25 fps tries a subtitle timed for a 25 fps video on a 23.976 or 24 fps video, and the other way. Every Frame Rate Change also tries 23.976 to 24 and 24 to 23.976.',
+            'options' => [
+                ['value' => self::SPEEDS_PAL, 'label' => 'Changes to and from 25 fps'],
+                ['value' => self::SPEEDS_ALL, 'label' => 'Every Frame Rate Change'],
+                ['value' => self::SPEEDS_NONE, 'label' => 'No Change Only'],
+            ]],
         ['key' => self::OFFSET, 'type' => 'number', 'label' => 'Subtitle Time Offset', 'unit' => 'ms', 'heading' => 'Sync',
             'min' => -SubtitleSyncChange::MAX_OFFSET_MS, 'max' => SubtitleSyncChange::MAX_OFFSET_MS,
             'description' => 'Every cue moves by this many milliseconds. A negative offset shows the subtitles earlier, and a cue that would end before the video starts is removed.'],
@@ -83,6 +109,27 @@ final class SubtitleSyncTaskOption
             'description' => 'With the Custom speed, every time is multiplied by this factor before the offset. 1.0427 makes the subtitle 4.27% longer.'],
     ];
 
+    /** The Audio Track menu: the track in the film's original language, then the tracks by their place. */
+    private const array AUDIO_TRACK_OPTIONS = [
+        ['value' => '0', 'label' => 'Original Language'],
+        ['value' => '1', 'label' => 'Track 1'],
+        ['value' => '2', 'label' => 'Track 2'],
+        ['value' => '3', 'label' => 'Track 3'],
+        ['value' => '4', 'label' => 'Track 4'],
+        ['value' => '5', 'label' => 'Track 5'],
+        ['value' => '6', 'label' => 'Track 6'],
+        ['value' => '7', 'label' => 'Track 7'],
+        ['value' => '8', 'label' => 'Track 8'],
+        ['value' => '9', 'label' => 'Track 9'],
+        ['value' => '10', 'label' => 'Track 10'],
+        ['value' => '11', 'label' => 'Track 11'],
+        ['value' => '12', 'label' => 'Track 12'],
+        ['value' => '13', 'label' => 'Track 13'],
+        ['value' => '14', 'label' => 'Track 14'],
+        ['value' => '15', 'label' => 'Track 15'],
+        ['value' => '16', 'label' => 'Track 16'],
+    ];
+
     /** Whether the run syncs each subtitle against the speech of its video. */
     public static function againstTheSpeech(TaskRunOptions $options): bool
     {
@@ -96,6 +143,39 @@ final class SubtitleSyncTaskOption
         $number = is_numeric($track) ? (int) $track : 0;
 
         return $number > 0 ? $number - 1 : null;
+    }
+
+    /**
+     * The speeds a check against the speech tries for this Speeds to Try value, or null for the
+     * aligner's own, which are the changes to and from 25 frames a second.
+     *
+     * @return list<SubtitleSpeed>|null
+     */
+    public static function speedsOf(mixed $value): ?array
+    {
+        return match ($value) {
+            self::SPEEDS_NONE => [SubtitleSpeed::None],
+            self::SPEEDS_ALL => [
+                SubtitleSpeed::None,
+                SubtitleSpeed::PalToFilm,
+                SubtitleSpeed::FilmToPal,
+                SubtitleSpeed::PalToCinema,
+                SubtitleSpeed::CinemaToPal,
+                SubtitleSpeed::CinemaToFilm,
+                SubtitleSpeed::FilmToCinema,
+            ],
+            default => null,
+        };
+    }
+
+    /**
+     * The speeds the run tries against the speech, or null for the aligner's own.
+     *
+     * @return list<SubtitleSpeed>|null
+     */
+    public static function speeds(TaskRunOptions $options): ?array
+    {
+        return self::speedsOf($options->get(self::SPEEDS, self::DEFAULT_SPEEDS));
     }
 
     /**

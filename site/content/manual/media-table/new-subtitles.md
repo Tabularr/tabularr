@@ -131,7 +131,7 @@ An alert that no step fixes, such as *Not read yet*, *No cues*, *File replaced*,
 | Alert | Means |
 |---|---|
 | Stops at 79% | The last line ends at 79% of the video's length, well before the video does, which a subtitle for another release often does. A forced subtitle, or a track of signs and songs, shows only some lines, so it may end early and never raises this alert, and a subtitle with so few lines that it may be forced shows *May be forced* in its place |
-| May be forced | Nothing marks the subtitle as forced, but it has so few spoken lines that it may be a forced subtitle, which shows only signs and the dialogue in another language. Tabularr compares its lines with another subtitle of the same video in its language, inside the video or beside it, and when there is none, with the length of the video. The tooltip says what it counted. Pressing it opens *Label* in *Edit Subtitles*, where you mark the subtitle as forced |
+| May be forced | Nothing marks the subtitle as forced, but it has so few spoken lines that it may be a forced subtitle, which shows only signs and the dialogue in another language. Tabularr compares its lines with another subtitle of the same video in its language, inside the video or beside it, and when there is none, with the length of the video. The tooltip says what it counted. Pressing it opens *Label* in *Edit Subtitles*, where you mark the subtitle as forced. Beside it, the row says nothing more about the subtitle's few lines, such as *Too few lines* |
 | Lines missing 4 min | The subtitle has no lines for a minute or more in a part of the video where another subtitle of the same video in its language has many, so it may be missing the dialogue of that part. The label adds up those parts, and the tooltip names the longest of them with their times and the other subtitle. The part after the last line never counts, because the credits run there |
 | Starts after video | The first line shows up after the video has ended |
 | Runs 1.4 s late | Another subtitle of the same video starts its lines 1.4 seconds before this one does, and the tooltip names that subtitle, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) describes. Pressing it opens *Edit Subtitles* on *Basic Sync* with that offset filled in |
@@ -215,7 +215,21 @@ Tabularr keeps each answer until the video changes, until the subtitle file it w
 
 ## Checking against the speech
 
-When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's *Speech* alert then says what it found, such as "Runs 3 s late against the speech". {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as Speech 2.7 s late. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+
+| Alert | What the check found |
+|---|---|
+| Speech 2.7 s late | The lines start 2.7 seconds after the speech. Speech 2.7 s early is the same the other way |
+| Speed 25 to 23.976 | The subtitle was timed for a copy of the video at another frame rate |
+| Speech drifts 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
+| Speech in 3 parts | The video was cut differently, so the lines need 3 different shifts, as after an ad break |
+| Scene not in video | The subtitle has lines of a scene the video lacks |
+| Speech unclear | The speech does not line the subtitle up clearly enough to change it, and the tooltip says why, such as that the subtitle covers too little of the video |
+| Too few lines | The subtitle has too few spoken lines to check |
+| Only a dub | The video has no audio track in the film's original language |
+| Speech not read | Tabularr has no speech to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
+
+A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The speech alert stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
 
 - *Check Speech* on a row asks for a check of that subtitle, and the row says *Checking the speech* until the check ends.
 - *Sync to Speech* on a row with a *Speech* alert opens the [Sync to Speech](edit-subtitles.md#sync-to-speech) step, which shows what the check found and writes it when you click *Sync*.

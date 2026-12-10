@@ -237,7 +237,7 @@ final class NewSubtitlesController
         if ($request->getBoolInput('strip')) {
             return Response::html($asked->isFailure()
                 ? InlineStatus::error(ReaderMessage::of($asked))
-                : $this->strip->html($ids[0], $asked->getValue()))->withHeader('HX-Trigger', self::CHANGED_EVENT);
+                : $this->strip->html($ids[0], $asked->getValue()['message']))->withHeader('HX-Trigger', self::CHANGED_EVENT);
         }
         if ($asked->isFailure()) {
             return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', [
@@ -250,7 +250,8 @@ final class NewSubtitlesController
         return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', [
             'rows' => $this->page->rowsByIds($ids),
             'unread' => 0,
-            'notice' => InlineStatus::html($asked->getValue(), StatusTone::Success),
+            'notice' => InlineStatus::html($asked->getValue()['message'], StatusTone::Info),
+            'requests' => $asked->getValue()['requests'],
         ]))->withHeader('HX-Trigger', self::CHANGED_EVENT);
     }
 

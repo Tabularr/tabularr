@@ -9,6 +9,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueList;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use Closure;
 
 /**
@@ -35,11 +36,12 @@ class SpeechSync
      * @param string|null $subtitleLanguage The subtitle's language, which chooses the audio track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
      * @param Closure(): bool $shouldStop Asked while FFmpeg reads; a yes ends the read.
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, as a person chose them, or null for the aligner's own.
      * @return Result<SpeechCheck>
      */
-    public function check(int $videoId, CueList $cues, ?string $subtitleLanguage, ?int $audioStream, Closure $shouldStop): Result
+    public function check(int $videoId, CueList $cues, ?string $subtitleLanguage, ?int $audioStream, Closure $shouldStop, ?array $speeds = null): Result
     {
-        $kept = $this->checks->checkCues($videoId, $cues, $audioStream)->log($this->resultHandler, __METHOD__);
+        $kept = $this->checks->checkCues($videoId, $cues, $audioStream, $speeds)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return $kept;
         }
@@ -68,7 +70,7 @@ class SpeechSync
         if ($done->outcome !== SpeechProfileRead::READ) {
             return Result::successWithObject(SpeechCheck::profileRefused($done->refusal ?? SpeechProfileRefusal::ReadFailed, DbClock::now()), '', LogLevel::Debug);
         }
-        $checked = $this->checks->checkCues($videoId, $cues, $audioStream)->log($this->resultHandler, __METHOD__);
+        $checked = $this->checks->checkCues($videoId, $cues, $audioStream, $speeds)->log($this->resultHandler, __METHOD__);
         if ($checked->isFailure()) {
             return $checked;
         }

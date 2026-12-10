@@ -126,6 +126,12 @@ final readonly class SubtitleComparison
         return $this->status === SubtitleComparisonStatus::Unsure;
     }
 
+    /** Whether the comparison did not run because one of the two subtitles has too few spoken lines. */
+    public function hadTooFewLines(): bool
+    {
+        return $this->status === SubtitleComparisonStatus::Unsure && $this->match?->method === null;
+    }
+
     /**
      * Whether a row shows the comparison at all, which it does unless the video had nothing to
      * compare the subtitle with.
@@ -146,7 +152,7 @@ final readonly class SubtitleComparison
             SubtitleComparisonStatus::Pending => 'Timing check waiting',
             SubtitleComparisonStatus::Waiting => 'Timing check running',
             SubtitleComparisonStatus::NoReference => '',
-            SubtitleComparisonStatus::Unsure => $this->match?->method === null ? 'Too few lines' : 'Timing unclear',
+            SubtitleComparisonStatus::Unsure => $this->hadTooFewLines() ? 'Too few lines' : 'Timing unclear',
             SubtitleComparisonStatus::Found => $this->foundLabel(),
         };
     }

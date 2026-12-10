@@ -154,9 +154,10 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $row = $this->row($answer->getBody());
         self::assertStringContainsString('Waiting for Bazarr to delete and blacklist this subtitle and to search for another.', $row);
         self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $row, 'A row whose request is on its way offers no second one.');
-        self::assertStringContainsString('Bazarr is asked to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
+        self::assertStringContainsString('Tabularr is asking Bazarr to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
         $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
         self::assertNotNull($request);
+        self::assertStringContainsString('id="new-subtitles-notice" class="ns-notice" aria-live="polite" hx-swap-oob="outerHTML" data-subtitle-requests="' . $request->id . '"', $answer->getBody(), 'The line waits for the run that sends the request.');
         self::assertSame([SubtitleManagerRequestAction::Reject, SubtitleManagerRequestState::Waiting, 4], [$request->action, $request->state, $request->mediaFileId]);
         self::assertCount(1, $this->launches);
         self::assertSame([AskSubtitleManagerSystemTask::OPTION_REQUESTS => (string) $request->id], $this->launches[0]['options'] ?? null);

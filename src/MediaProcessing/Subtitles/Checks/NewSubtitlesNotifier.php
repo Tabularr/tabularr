@@ -11,6 +11,7 @@ use App\Realtime\Mercure\Events\NewSubtitlesReadEvent;
 use App\Realtime\Mercure\Events\SubtitleArrivedEvent;
 use App\Realtime\Mercure\Events\SubtitleDownloadsReadEvent;
 use App\Realtime\Mercure\Events\SubtitleRequestFailedEvent;
+use App\Realtime\Mercure\Events\SubtitleRequestsEndedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 
@@ -120,6 +121,18 @@ class NewSubtitlesNotifier
     public function requestFailed(string $sentence): void
     {
         $this->publisher->publishEvent(MercureTopics::tasks(), new SubtitleRequestFailedEvent(bin2hex(random_bytes(8)), $sentence))
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Tells every open page that the run that sent these requests ended, with the sentence that
+     * says what happened, so the line New Subtitles showed when they were asked says it.
+     *
+     * @param list<int> $requests
+     */
+    public function requestsEnded(array $requests, string $sentence, bool $done): void
+    {
+        $this->publisher->publishEvent(MercureTopics::tasks(), new SubtitleRequestsEndedEvent(bin2hex(random_bytes(8)), $requests, $sentence, $done))
             ->log($this->resultHandler, __METHOD__);
     }
 }
