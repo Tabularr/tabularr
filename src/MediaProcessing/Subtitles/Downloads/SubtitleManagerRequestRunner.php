@@ -466,14 +466,30 @@ class SubtitleManagerRequestRunner
         }
     }
 
-    /** Whether the file at the path is still the one the stamp was taken of, so no other file took its name. */
+    /**
+     * Whether the file at the path is still the one the stamp was taken of, so no other file took
+     * its name. The subtitle manager deletes or replaces the file from another computer, often
+     * over a network mount, whose `stat()` can still answer with the file it cached, so the file
+     * is opened to ask.
+     */
     private function isStill(string $path, ?FileStamp $chosen): bool
     {
-        return $chosen === null ? $this->fileExists($path) : $chosen->matches(FileStamp::of($path));
+        return $chosen === null ? $this->fileExists($path) : $chosen->matches(FileStamp::ofOpened($path));
     }
 
+    /**
+     * Whether a file is at the path, asked by opening it, as {@see isStill()} says why. A file
+     * that is there but cannot be opened is asked with `is_file()`, which the failed open made
+     * the mount look up again.
+     */
     private function fileExists(string $path): bool
     {
-        return is_file(WindowsLongPath::forPhp($path));
+        if (FileStamp::ofOpened($path) !== null) {
+            return true;
+        }
+        $phpPath = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $phpPath);
+
+        return is_file($phpPath);
     }
 }

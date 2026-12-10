@@ -129,6 +129,29 @@ final readonly class FileStamp
     }
 
     /**
+     * The stamp of the regular file at `$path` read through an open of it, or null when it cannot
+     * be opened, for the question whether another program deleted or replaced the file a moment
+     * ago. An NFS client answers `stat()` from its attribute cache for up to a minute after
+     * another client deleted or replaced the file, but asks the server when the file is opened,
+     * for its close-to-open consistency, and a Windows share answers an open handle from the
+     * server too. A file this process cannot read also reads as null.
+     *
+     * @param MountTable $mounts The mount table, which a test points at a fixture.
+     */
+    public static function ofOpened(string $path, MountTable $mounts = new MountTable()): ?self
+    {
+        $handle = @fopen(WindowsLongPath::forPhp($path), 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        try {
+            return self::ofHandle($handle, $mounts);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
      * Whether the inode numbers of the mount that holds `$path` last as long as the file, which
      * every mount does but one of {@see CLIENT_NUMBERED_TYPES} without `serverino` and a FUSE
      * mount of {@see FUSE_TYPE}. A path that no line of the table covers, as on Windows, keeps its
