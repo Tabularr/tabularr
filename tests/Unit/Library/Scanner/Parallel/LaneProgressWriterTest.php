@@ -121,6 +121,26 @@ final class LaneProgressWriterTest extends TestCase
         self::assertSame([], $summary['servers'], 'a lane that reads no media server carries no reads');
     }
 
+    /**
+     * The connections a lane could not read ride on its summary in the form the scan's process
+     * reads back, and a lane that read every connection writes none.
+     */
+    public function testTheSummaryCarriesTheConnectionsTheLaneCouldNotRead(): void
+    {
+        $notRead = new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter());
+        $notRead->failedAt('Lab Radarr', '192.168.1.201:7878', \App\Connections\Registry\ConnectionFailure::Refused, 'API key');
+        $writer = new LaneProgressWriter($this->file, ScanPhases::of('radarr'), new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)));
+        $writer->summary([], true, notRead: $notRead->toArray());
+        $writer->summary([], true, notRead: (new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter()))->toArray());
+
+        $events = $this->events();
+        $readBack = new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter());
+        $readBack->absorb($events[0]['notRead'] ?? null);
+        self::assertSame($notRead->sentences('nothing was read from it', 'nothing was read from them'), $readBack->sentences('nothing was read from it', 'nothing was read from them'));
+        self::assertNotSame('', $readBack->sentences('it', 'them'));
+        self::assertArrayNotHasKey('notRead', $events[1]);
+    }
+
     public function testAMediaServerLanesSummaryCarriesWhatItsPassRead(): void
     {
         $writer = new LaneProgressWriter($this->file, ScanPhases::of('radarr'), new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)));

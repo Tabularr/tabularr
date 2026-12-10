@@ -40,6 +40,25 @@ final class TaskRunSummaryTest extends TestCase
         $this->assertSame(12, $summary->scopeFileCount);
     }
 
+    /**
+     * A run that could not read a connection it tells about its changes leads its line with the
+     * sentence that names the connection, as a task that is no batch does, and ends Completed with
+     * errors, though every file was done. The event sentence leads with it too, once.
+     */
+    public function testTheConnectionsTheRunCouldNotReadLeadAndTheRunCompletesWithErrors(): void
+    {
+        $lead = 'Lab Sonarr did not answer, so it was not asked to rescan the files. Nothing is accepting connections at 192.168.1.200:8989.';
+        $state = new ProcessState();
+        $state->setClosingLead($lead);
+        self::assertSame($lead, TaskRunSummary::fromProcessState($state)->closingLead);
+        $summary = new TaskRunSummary(total: 2, evaluated: 2, failed: 0, skipped: 0, changed: 2, closingLead: $lead);
+
+        self::assertSame(JobLifecycle::CompletedWithErrors, $summary->terminalLifecycle());
+        self::assertTrue($summary->notable());
+        self::assertStringStartsWith('Lab Sonarr did not answer, so it was not asked to rescan the files. Nothing is accepting connections at 192.168.1.200:8989. Completed: ', $summary->terminalMessage());
+        self::assertSame(1, substr_count($summary->withClosingSentence('Renamed 2 files.')->terminalMessage(), 'Lab Sonarr'));
+    }
+
     public function testTerminalLifecycleCompletedWhenNoFailures(): void
     {
         $summary = new TaskRunSummary(total: 5, evaluated: 5, failed: 0, skipped: 0, changed: 2);

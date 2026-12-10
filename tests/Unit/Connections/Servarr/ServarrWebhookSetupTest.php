@@ -24,6 +24,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class ServarrWebhookSetupTest extends TestCase
 {
+    private ?SpyLogger $logger = null;
+
     /** @var list<array{method: string, url: string, body: mixed, headers: array<mixed>, options: array<mixed>}> */
     private array $sent = [];
 
@@ -324,6 +326,36 @@ final class ServarrWebhookSetupTest extends TestCase
         self::assertSame('Tabularr could not ask Sonarr to save the webhook, because it did not answer.', $installed->getMessage());
     }
 
+    /**
+     * A request the app did not answer writes the one line every connection's failed request
+     * writes, naming the connection, the request, and why, and the HTTP client writes none beside it.
+     */
+    public function testARequestTheAppDidNotAnswerWritesOneLineThatNamesTheConnection(): void
+    {
+        $this->answers['GET /notification'] = ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Failed to connect to sonarr.test port 8989: Connection refused', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => ''];
+
+        $found = $this->webhookSetup()->installedUrl($this->sonarr(), 'Tabularr');
+
+        self::assertTrue($found->isFailure());
+        $logFailure = array_map(static fn(array $sent): mixed => $sent['options']['log_failure'] ?? true, $this->sent);
+        self::assertSame(array_fill(0, count($logFailure), false), $logFailure);
+        $lines = $this->logger?->messagesAt(\App\Core\Models\LogLevel::Notice) ?? [];
+        self::assertCount(1, $lines);
+        self::assertSame('Sonarr did not answer at sonarr.test:8989; nothing is accepting connections there. GET http://sonarr.test:8989/api/v3/notification: Failed to connect to sonarr.test port 8989: Connection refused', $lines[0]);
+    }
+
+    /** An answer that refused the request writes the line once, and the message the page shows stays a sentence. */
+    public function testARefusedRequestWritesOneLine(): void
+    {
+        $this->answer('GET', '/notification', 401, '');
+
+        self::assertTrue($this->webhookSetup()->installedUrl($this->sonarr(), 'Tabularr')->isFailure());
+
+        $lines = $this->logger?->messagesAt(\App\Core\Models\LogLevel::Notice) ?? [];
+        self::assertCount(1, $lines);
+        self::assertSame('Sonarr at sonarr.test:8989 refused the API key. GET http://sonarr.test:8989/api/v3/notification: HTTP 401', $lines[0]);
+    }
+
     public function testInstalledUrlReadsTheWebhookOfThatName(): void
     {
         $this->answer('GET', '/notification', 200, '[{"id":9,"name":"Tabularr","implementation":"Webhook","fields":[{"name":"url","value":"http://a:7676/hooks/triggers/2/x"}]}]');
@@ -413,7 +445,7 @@ final class ServarrWebhookSetupTest extends TestCase
             self::fail('Nothing answers ' . $method . ' ' . $url);
         });
 
-        return new ServarrWebhookSetup(new ServarrConnectionContextFactory($registry), $http, new SpyLogger());
+        return new ServarrWebhookSetup(new ServarrConnectionContextFactory($registry), $http, $this->logger ??= new SpyLogger());
     }
 
     private function answer(string $method, string $suffix, int $status, string $body): void

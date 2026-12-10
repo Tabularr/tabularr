@@ -24,10 +24,11 @@ class LaneSupervisorFactory
         private readonly LoggerInterface $logger,
         private readonly ProviderLaneStateRepository $states,
         private readonly ResultHandler $resultHandler,
+        private readonly ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
     ) {}
 
     public function create(): LaneSupervisor
     {
-        return new LaneSupervisor($this->monotonicClock, $this->config, $this->logger, $this->states, $this->resultHandler);
+        return new LaneSupervisor($this->monotonicClock, $this->config, $this->logger, $this->states, $this->resultHandler, $this->runWatch);
     }
 }

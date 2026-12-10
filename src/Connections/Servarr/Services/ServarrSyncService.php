@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Services;
 use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
@@ -186,6 +187,11 @@ class ServarrSyncService implements MediaManagerScanSync
         private readonly AbsoluteEpisodeLinks    $absoluteLinks,
         private readonly ServarrHistoryLookup    $historyLookup,
         ?HostPlatform $hostPlatform = null,
+        /**
+         * The open run's watch, which a scan holds. Optional for the tests, and the container
+         * names it, because PHP-DI skips an optional parameter.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {
         $this->hostPlatform = $hostPlatform ?? HostPlatform::current();
     }
@@ -816,6 +822,13 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             if ($context === null || $titleId < 1) {
                 $discounted++;
+                continue;
+            }
+            // A manager that did not answer earlier in the run, or that the connection monitor
+            // holds unavailable, is asked nothing, and the run's closing line names it once. Its
+            // titles keep what they hold, and the next scan that may ask it reads them.
+            if ($this->runWatch !== null && !$this->runWatch->mayAsk($context->getConnectionKey())) {
+                $stats->incrementSkipped();
                 continue;
             }
 

@@ -7,6 +7,7 @@ namespace App\Connections\Plex\MetadataLocks;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -45,7 +46,7 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
     {
         $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
 
-        return $identity->isFailure() ? self::translate($identity) : $identity;
+        return $identity->isFailure() ? self::translate($connection, $identity) : $identity;
     }
 
     #[Override]
@@ -55,7 +56,7 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
         foreach (array_chunk(self::keys($remoteIds), SettingsRegistry::METADATA_LOCK_BATCH_SIZE) as $chunk) {
             $pages = $this->pages($connection, $baseUrl, $chunk);
             if ($pages->isFailure()) {
-                return self::translate($pages);
+                return self::translate($connection, $pages);
             }
             foreach ($pages->getValue() as $key => $page) {
                 $item = self::item((string) $key, $page);
@@ -86,7 +87,7 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
                 $locked,
             );
             if ($set->isFailure()) {
-                return self::translate($set);
+                return self::translate($connection, $set);
             }
         }
 
@@ -199,12 +200,14 @@ final class PlexMetadataLocks implements MediaServerMetadataLocks
     }
 
     /**
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
+     *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
-    private static function translate(Result $result): Result
+    private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
     }
 }

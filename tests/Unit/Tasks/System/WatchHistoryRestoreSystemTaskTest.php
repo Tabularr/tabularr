@@ -278,11 +278,14 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             $report->add(new WatchRestoreLine('1', 'Robin', 'Some Show', new WatchState(true, 1), new WatchState(), $action, $problem));
         }
         $report->addUnread(new UnreadWatchAccount('Sam', 'Gone.', '2', true));
+        $report->addUnread(new UnreadWatchAccount('Kim', 'Another reason.', '3', true));
+        $report->addUnread(new UnreadWatchAccount('Lee', 'Gone.', '4', true));
 
+        // The accounts that were not restored for one reason are named in one sentence, with why.
         self::assertSame(
             'Restored 1 mark for 1 account. 1 mark is already so. 1 mark was played since the save and left alone. 1 mark was left alone, because the server holds more. '
             . '1 mark was left alone, because the change would reach a library the save does not hold. 1 mark was left out, because its file was not found or holds another episode. '
-            . '1 mark was not changed, because the server did not take it. Sam was not restored. Gone.',
+            . '1 mark was not changed, because the server did not take it. Sam and Lee were not restored. Gone. Kim was not restored. Another reason.',
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
         self::assertSame('Nothing would change.', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));

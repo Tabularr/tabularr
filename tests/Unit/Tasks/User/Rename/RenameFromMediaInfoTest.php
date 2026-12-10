@@ -334,8 +334,9 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertFalse($outcome->hasEffect());
         self::assertInstanceOf(FileReport::class, $outcome->report);
-        // The name does not match MediaInfo, so the headline says what kept it.
-        self::assertSame('The name keeps the quality Sonarr or Radarr holds', $outcome->report->summary);
+        // The name does not match MediaInfo, so the headline says what kept it, by the name of the
+        // connection that holds the file.
+        self::assertSame('The name keeps the quality Lab Sonarr holds', $outcome->report->summary);
         self::assertContains(self::KEPT, $this->detailTexts($outcome->report));
     }
 
@@ -361,7 +362,7 @@ final class RenameFromMediaInfoTest extends TestCase
     {
         $qualities = self::createStub(RenamedFileQualities::class);
         $qualities->method('kindFor')->willReturn(\App\Config\Model\MediaKind::Series);
-        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $held, self::KEPT, null));
+        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $held, self::KEPT, null, 'Lab Sonarr'));
         $qualities->method('plan')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, 'WEBDL-1080p', "Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Turn it on under Sonarr Permissions in Settings → Connections.", null));
 
         return $qualities;

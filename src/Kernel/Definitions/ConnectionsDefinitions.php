@@ -120,6 +120,34 @@ final class ConnectionsDefinitions
                     self::resolve($container, \App\MetadataProvider\MetadataProviderConnectionPurge::class),
                 ),
             ),
+            // A failed Plex or Jellyfin request names the connection at the address it asked, and
+            // PHP-DI skips the optional parameter the tests leave out, so production binds it here.
+            \App\Connections\Plex\Clients\PlexApiClient::class => autowire()
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            \App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient::class => autowire()
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            \App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor::class => autowire()
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            // The Plex metadata provider setup and the media managers' cover read write the one line
+            // of a failed request themselves, which takes the logger and the names they leave optional.
+            \App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class => autowire()
+                ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class))
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            \App\Connections\Servarr\Cover\ServarrCoverClient::class => autowire()
+                ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class))
+                ->constructorParameter('names', get(\App\Connections\Registry\ConnectionNameAt::class)),
+            // A run over files asks a media manager that did not answer, or that the connection
+            // monitor holds unavailable, nothing more, and names it once. The watch is one for the
+            // process, and each of these takes it as an optional parameter PHP-DI skips.
+            \App\Connections\Registry\ConnectionRunWatch::class => autowire(),
+            \App\Connections\Servarr\Clients\ServarrFetchFailureTracker::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Updates\ServarrProcessor::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // PHP-DI skips optional parameters, so production binds the live settings.
             TdarrQueueProbe::class   => autowire()
                 ->constructorParameter('config', get(Config::class)),

@@ -43,7 +43,9 @@
 }
 
 /* A name too long for its cell shortens its source first, and then the start of the column, so
-   its end is the last part to go. */
+   its end is the last part to go. The source keeps the width of one letter and the ellipsis,
+   because Firefox draws no ellipsis in a narrower box and clips the source to a few letters that
+   run into the column's name. */
 .columns-picker-trigger-source,
 .columns-picker-trigger-field {
     overflow: hidden;
@@ -53,7 +55,7 @@
 
 .columns-picker-trigger-source {
     flex: 0 10000 auto;
-    min-width: 0;
+    min-width: 1.5em;
     margin-right: var(--space-1);
 }
 

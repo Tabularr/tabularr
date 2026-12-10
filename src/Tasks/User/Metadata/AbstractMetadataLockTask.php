@@ -21,6 +21,7 @@ use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
@@ -42,7 +43,7 @@ use App\Tasks\Results\TaskResultRepository;
  * What the two lock tasks share: one row for each series or movie, which stands for its chosen files,
  * and the reasons.
  */
-abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface, LeadsWithConnectionsNotReadInterface
 {
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
@@ -82,6 +83,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     private ?MetadataLockRun $run = null;
 
+    /** Whether a series or movie of this run could not be finished already. */
+    private bool $failedBefore = false;
+
     /** @var array<string, list<string>> the chosen files, by title folder */
     private array $chosen = [];
 
@@ -119,6 +123,16 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     /** The durable note a file's history keeps of it. */
     abstract protected function fact(string $fields): MetadataChangeFact;
 
+    /**
+     * The sentence that names the media servers the run could not read, a server that did not answer
+     * or one the connection monitor holds unavailable, which the run asked nothing more, or ''.
+     */
+    #[\Override]
+    public function connectionsNotReadLead(): string
+    {
+        return $this->run?->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were') ?? '';
+    }
+
     #[\Override]
     public function getDefaultBatchMode(): string
     {
@@ -131,6 +145,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     {
         $this->run = null;
         $this->chosen = [];
+        $this->failedBefore = false;
         $first = [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
@@ -168,11 +183,27 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
 
         return match ($result->kind) {
-            LockResultKind::Failed  => Result::commandFailure('The series or movie could not be finished')->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))->withCategory(LogCategory::forClass(self::class)),
+            LockResultKind::Failed  => $this->failed($result),
             LockResultKind::Refused => $this->refused($result),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
             LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
         };
+    }
+
+    /**
+     * A series or movie the run could not finish. The run's message names the server and why once,
+     * so only the first such series is an error row, and the rest are in the task log.
+     *
+     * @return Result<never>
+     */
+    private function failed(LockResult $result): Result
+    {
+        $level = $this->failedBefore ? LogLevel::Debug : LogLevel::Error;
+        $this->failedBefore = true;
+
+        return Result::commandFailure('The series or movie could not be finished', $level)
+            ->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

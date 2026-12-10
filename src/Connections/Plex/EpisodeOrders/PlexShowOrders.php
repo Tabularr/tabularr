@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -50,7 +51,7 @@ final class PlexShowOrders implements MediaServerShowOrders
     {
         $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
 
-        return $identity->isFailure() ? self::translate($identity) : $identity;
+        return $identity->isFailure() ? self::translate($connection, $identity) : $identity;
     }
 
     #[Override]
@@ -59,7 +60,7 @@ final class PlexShowOrders implements MediaServerShowOrders
         $keys = array_values(array_unique(array_filter(array_map(Cast::toInt(...), $remoteIds), static fn(int $key): bool => $key > 0)));
         $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $keys, includePreferences: true);
         if ($named->isFailure()) {
-            return self::translate($named);
+            return self::translate($connection, $named);
         }
         $found = [];
         foreach ($keys as $key) {
@@ -70,12 +71,12 @@ final class PlexShowOrders implements MediaServerShowOrders
         foreach (array_unique(array_map(static fn(array $item): string => Cast::toString($item['guid'] ?? ''), $found)) as $guid) {
             $others = $this->plex->getKeysOfGuid($baseUrl, $connection->apiKey, $guid);
             if ($others->isFailure()) {
-                return self::translate($others);
+                return self::translate($connection, $others);
             }
             $missing = array_values(array_diff($others->getValue(), array_keys($found)));
             $more = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $missing, includePreferences: true);
             if ($more->isFailure()) {
-                return self::translate($more);
+                return self::translate($connection, $more);
             }
             $found += $more->getValue();
         }
@@ -89,7 +90,7 @@ final class PlexShowOrders implements MediaServerShowOrders
             if (!isset($orders[$library])) {
                 $order = $this->plex->getSectionOrder($baseUrl, $connection->apiKey, $library);
                 if ($order->isFailure()) {
-                    return self::translate($order);
+                    return self::translate($connection, $order);
                 }
                 $orders[$library] = $order->getValue();
             }
@@ -107,7 +108,7 @@ final class PlexShowOrders implements MediaServerShowOrders
         foreach (array_chunk($keys, SettingsRegistry::PLEX_METADATA_BATCH_SIZE) as $chunk) {
             $named = $this->plex->getMetadataBatch($baseUrl, $connection->apiKey, $chunk, includePreferences: true);
             if ($named->isFailure()) {
-                return self::translate($named);
+                return self::translate($connection, $named);
             }
             foreach ($named->getValue() as $key => $item) {
                 $found[(string) $key] = self::fingerprint($item);
@@ -125,7 +126,7 @@ final class PlexShowOrders implements MediaServerShowOrders
         do {
             $page = $this->plex->getAllLeaves($baseUrl, $connection->apiKey, Cast::toInt($show->remoteId), $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE);
             if ($page->isFailure()) {
-                return self::translate($page);
+                return self::translate($connection, $page);
             }
             $rows = $page->getValue()['items'];
             foreach ($rows as $row) {
@@ -134,7 +135,7 @@ final class PlexShowOrders implements MediaServerShowOrders
             $start += count($rows);
             $total = $page->getValue()['total'];
             if ($rows === [] && $total !== null && $start < $total) {
-                return Result::dependencyFailure('Plex stopped in the middle of a list.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(self::label($connection) . ' stopped in the middle of a list.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
         } while (PlexApiClient::hasMore($total, $start, count($rows), SettingsRegistry::PLEX_SYNC_PAGE_SIZE));
 
@@ -146,7 +147,7 @@ final class PlexShowOrders implements MediaServerShowOrders
     {
         $identity = $this->plex->getIdentity($baseUrl, $connection->apiKey);
         if ($identity->isFailure()) {
-            return self::translate($identity);
+            return self::translate($connection, $identity);
         }
         $seasons = $this->metadata->children($connection->apiKey, $identity->getValue(), $show->metadataId(), $orderId);
         if ($seasons->isFailure()) {
@@ -173,11 +174,11 @@ final class PlexShowOrders implements MediaServerShowOrders
     public function setOrder(Connection $connection, string $baseUrl, ServerShow $show, string $orderId): Result
     {
         if (!$show->offers($orderId)) {
-            return Result::invalidArgumentFailure('Plex does not offer this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(self::label($connection) . ' does not offer this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $set = $this->plex->putShowOrder($baseUrl, $connection->apiKey, $show->remoteId, $orderId);
 
-        return $set->isFailure() ? self::translate($set) : Result::success('', LogLevel::Debug);
+        return $set->isFailure() ? self::translate($connection, $set) : Result::success('', LogLevel::Debug);
     }
 
     #[Override]
@@ -185,7 +186,7 @@ final class PlexShowOrders implements MediaServerShowOrders
     {
         $asked = $this->plex->putRefresh($baseUrl, $connection->apiKey, $show->remoteId);
 
-        return $asked->isFailure() ? self::translate($asked) : Result::success('', LogLevel::Debug);
+        return $asked->isFailure() ? self::translate($connection, $asked) : Result::success('', LogLevel::Debug);
     }
 
     /** @param array<array-key, mixed> $item */
@@ -285,13 +286,21 @@ final class PlexShowOrders implements MediaServerShowOrders
         );
     }
 
+    /** The name the person gave the connection, which every sentence of the reader names it by. */
+    private static function label(Connection $connection): string
+    {
+        return $connection->name !== '' ? $connection->name : $connection->id;
+    }
+
     /**
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
+     *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
-    private static function translate(Result $result): Result
+    private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
     }
 }

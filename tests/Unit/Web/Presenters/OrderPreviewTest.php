@@ -313,6 +313,37 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
+     * 491-REVIEW-OWNER-BATCH m491e item 1: the summary over the list counts a file two libraries
+     * hold once, so it agrees with the filters, which count one library, and libraries that hold
+     * files of their own say which library each count covers.
+     */
+    public function testTheSummaryCountsAFileTwoLibrariesHoldOnce(): void
+    {
+        $first = self::show('900', '1');
+        $second = self::show('901', '2');
+        $file = static function (string $id, string $path, string $holds, string $now, string $then): PlannedEpisode {
+            $planned = self::planned($id, $holds, $now, $then);
+
+            return new PlannedEpisode(new ServerEpisode($id, 1, (int) $id, $planned->now->guid, $planned->now->title, $planned->now->date, $planned->now->ids, [$path]), $planned->held, $planned->then, [$id]);
+        };
+        $badges = static fn(OrderPreview $preview): array => array_column($preview->badges(), 'text');
+        $same = new EpisodeOrderPlan(7, [$first, $second], 'tvdbDvd', [
+            '900' => [$file('1', '/tv/Show/S01E01.mkv', 'A', 'A', 'A'), $file('2', '/tv/Show/S01E02.mkv', 'B', 'X', 'B'), $file('3', '/tv/Show/S01E03.mkv', 'C', 'X', 'C')],
+            '901' => [$file('11', '/tv/Show/S01E01.mkv', 'A', 'A', 'A'), $file('12', '/tv/Show/S01E02.mkv', 'B', 'X', 'B'), $file('13', '/tv/Show/S01E03.mkv', 'C', 'X', 'C')],
+        ]);
+        $preview = new OrderPreview(7, 'Some Show', $same->shows, 'tvdbDvd', '', $same);
+        self::assertSame(['1 stays right', '2 become right'], $badges($preview));
+        self::assertSame(['900' => 3, '901' => 3], $preview->filterCounts()['']);
+        self::assertSame('All 3 right', $preview->episodesLine()['text'] ?? null);
+
+        $apart = new EpisodeOrderPlan(7, [$first, $second], 'tvdbDvd', [
+            '900' => [$file('1', '/tv/Show/S01E01.mkv', 'A', 'A', 'A'), $file('2', '/tv/Show/S01E02.mkv', 'B', 'X', 'B')],
+            '901' => [$file('11', '/kids/Show/S01E01.mkv', 'A', 'X', 'A')],
+        ]);
+        self::assertSame(['1 stays right in Library 1', '1 becomes right in Library 1', '1 becomes right in Library 2'], $badges(new OrderPreview(7, 'Some Show', $apart->shows, 'tvdbDvd', '', $apart)));
+    }
+
+    /**
      * The preview of series 900 on the order the server shows it in now, with these files.
      *
      * @param list<PlannedEpisode> $episodes

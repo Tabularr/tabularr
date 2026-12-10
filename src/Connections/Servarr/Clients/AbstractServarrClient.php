@@ -154,6 +154,7 @@ abstract class AbstractServarrClient
         $detail = UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, ['X-Api-Key: ' . $context->getApiKey()]);
         $this->logger->log($level, $failure->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), $detail), $this->clientCategory());
         $this->fetchFailures->recordFailure();
+        $this->fetchFailures->connectionFailed($context, $failure);
 
         return $failure;
     }
@@ -171,6 +172,7 @@ abstract class AbstractServarrClient
     {
         $failure = ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable;
         $detail ??= UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, ['X-Api-Key: ' . $context->getApiKey()]);
+        $this->fetchFailures->connectionFailed($context, $failure);
 
         return [$failure, $failure->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), $detail)];
     }
@@ -231,6 +233,9 @@ abstract class AbstractServarrClient
         $decoded = [];
         foreach ($urls as $index => $url) {
             $response = $responses[$index] ?? null;
+            if ($response === null) {
+                $this->fetchFailures->connectionFailed($context, ConnectionFailure::NoAnswer);
+            }
             $decoded[$index] = $response === null
                 ? $this->recordBatchFailure(ConnectionFailure::NoAnswer->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), 'no response'), $trackFailures)
                 : $this->decodeBatchResponse($response, $trackFailures, $context, $url, $lists);
@@ -252,6 +257,7 @@ abstract class AbstractServarrClient
     {
         if (!$response['ok']) {
             $failure = ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable;
+            $this->fetchFailures->connectionFailed($context, $failure);
 
             return $this->recordBatchFailure(
                 $failure->requestLine($this->labelOf($context), 'GET', UrlRedactor::redact($url), UrlRedactor::redactHttpMessage($response['error'] ?? ('HTTP ' . $response['status']), $url, ['X-Api-Key: ' . $context->getApiKey()])),
@@ -442,6 +448,7 @@ abstract class AbstractServarrClient
             $detail = $response['status'] > 0
                 ? trim('HTTP ' . $response['status'] . ' ' . self::firstLine($response['body'], $url, $headers))
                 : UrlRedactor::redactHttpMessage($response['error'] ?? '', $url, $headers);
+            $this->fetchFailures->connectionFailed($context, $failure);
 
             return Result::commandFailure($failure->requestLine($this->labelOf($context), $method, UrlRedactor::redact($url), $detail))
                 ->withFailureReason($failure)

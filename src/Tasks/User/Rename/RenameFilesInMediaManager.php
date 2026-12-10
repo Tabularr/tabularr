@@ -7,6 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
@@ -26,12 +27,14 @@ use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its files were not renamed', many: 'their files were not renamed')]
 #[Task(
     key: 'cff71ed8',
     label: 'Rename Files in Media Manager',

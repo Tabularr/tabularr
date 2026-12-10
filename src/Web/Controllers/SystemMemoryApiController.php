@@ -95,15 +95,24 @@ class SystemMemoryApiController
 
         $result = $this->memoryReclaimer->reclaim();
         $this->workerActivity->markReleased();
+        // The release gives back the caches, but most of an idle worker's memory goes back to the
+        // operating system only when its script ends, so a worker past the idle window restarts
+        // once this answer is sent. A release a person asked for answers with what it freed and
+        // keeps the worker, because the person may be using the app.
+        $restarts = $threshold !== null && FrankenPhpRuntime::isWorkerMode();
+        if ($restarts) {
+            $this->workerActivity->askRestart();
+        }
 
         $this->logger->debug(sprintf(
-            'Idle release on worker %s after %.0fs idle: freed %s (%s → %s, trim=%s).',
+            'Idle release on worker %s after %.0fs idle: freed %s (%s → %s, trim=%s)%s.',
             $workerId,
             $idleSeconds,
             $this->byteFormatter->format($result->freedBytes()),
             $result->beforeBytes === null ? 'unknown' : $this->byteFormatter->format($result->beforeBytes),
             $result->afterBytes === null ? 'unknown' : $this->byteFormatter->format($result->afterBytes),
             $result->allocatorTrimmed === null ? 'unavailable: ' . ($result->trimGap->value ?? 'unknown') : ($result->allocatorTrimmed ? 'released' : 'nothing-to-release'),
+            $restarts ? ', and the worker restarts to give back the rest' : '',
         ), LogCategory::forClass(self::class));
 
         return ApiResponder::ok([
@@ -117,6 +126,7 @@ class SystemMemoryApiController
             'after_bytes'       => $result->afterBytes,
             'allocator_trimmed' => $result->allocatorTrimmed,
             'allocator_trim_gap' => $result->trimGap?->value,
+            'restarts'          => $restarts,
             // This tells the caller whether fanning out to further workers means
             // anything. Without worker mode the process dies with the request, so there is
             // one worker and nothing accumulates in it.

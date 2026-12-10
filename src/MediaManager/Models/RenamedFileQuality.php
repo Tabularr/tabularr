@@ -16,6 +16,8 @@ final readonly class RenamedFileQuality
      * @param string $from the quality the media manager holds for the file now
      * @param string $to the quality the file's new name carries
      * @param string|null $refusal why the quality is not set, or null when it can be
+     * @param string $connection the name the person gave the connection that holds the file, or ''
+     *     when it is not known
      */
     public function __construct(
         public int $mediaFileId,
@@ -24,6 +26,7 @@ final readonly class RenamedFileQuality
         public string $to,
         public ?string $refusal,
         public ?MediaManagerReleaseSelection $selection,
+        public string $connection = '',
     ) {}
 
     public function settable(): bool

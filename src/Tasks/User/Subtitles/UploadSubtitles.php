@@ -7,6 +7,7 @@ namespace App\Tasks\User\Subtitles;
 use App\Config\Config;
 use App\Config\LibraryPathSpelling;
 use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TempDirectoryNames;
@@ -50,6 +51,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\TaskPlanRegistry;
@@ -57,6 +59,7 @@ use App\Tasks\Plans\UploadSubtitleEntry;
 use App\Tasks\Plans\UploadSubtitlesPlan;
 
 /** Installs complete received subtitles beside their matched videos. */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key: '8dd9d4f9',
     label: 'Upload Subtitles',

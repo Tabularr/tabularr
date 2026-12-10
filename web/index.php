@@ -256,7 +256,13 @@ if (FrankenPhpRuntime::extensionAvailable()) {
         // handler, then returns true to keep looping or false to shut down. The empty
         // while body is intentional — the work happens inside the call.
         while (frankenphp_handle_request($workerHandler)) {
-            // Work happens inside the frankenphp_handle_request() call.
+            // Work happens inside the frankenphp_handle_request() call. A worker the idle release
+            // asked to restart ends its loop once that answer is sent, and FrankenPHP starts this
+            // script again, so the memory the worker held goes back to the operating system. A
+            // request that arrives meanwhile waits in FrankenPHP's queue for a worker.
+            if ($kernel->workerRestartAsked()) {
+                break;
+            }
         }
         $servedAsWorker = true;
         $kernel->flushEventsBeforeExit();

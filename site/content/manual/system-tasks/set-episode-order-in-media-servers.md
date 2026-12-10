@@ -99,6 +99,8 @@ Putting marks back needs *Allow Writing Watch History* on the Plex connection. W
 
 Plex keeps a single order for a series across the whole server. Setting it in one library sets it in the other too, and the dialog names both, each on a line of its own in the *Libraries* column, where a long name is shortened and its whole name shows when you point at it. The two libraries share watched marks, and the marks in the second one sit on the wrong episodes until Plex has refreshed the series there, so the task asks for that refresh, and the reads after 1, 5, and 15 minutes see it end. A file Plex matched to nothing has separate marks in each library. Once the order matches it, both libraries show the same mark.
 
+The counts above the list count each file once when both libraries hold it, as two libraries over one folder do, so they match the filters, which count the library chosen under *Library*. Libraries that hold files of their own are counted apart, and each count names its library, such as "4 stay right in Series KIDS".
+
 ### Undo
 
 *Episode: Set in Media Servers*, under *Episode Matching* on {page:ReviewMatches}, lists each series whose order Tabularr set, with the server it was set on in the *Server* column and what happened to its watched marks. *Undo…* sets the previous order back on that server, saving the marks first and restoring them afterwards. A series whose order someone changed on that server since then shows "Changed in" and the server's name, such as "Changed in Living Room since", and cannot be undone, and *Undo All…* leaves it alone.
@@ -162,6 +164,10 @@ Nothing overrides it. It has no schedule and no setting of its own, so the choic
 ### Plex lists only some of TMDB's orders
 
 Plex adds them when it refreshes a series. When Plex lists no TMDB order for a series but TMDB's own, the dialog says so, and its *Refresh in Plex* button asks Plex to refresh the series. An order Plex does not offer is never sent, because Plex would accept it and then match none of the episodes.
+
+### A server that does not answer
+
+The dialog and the run name the connection, with the address and why, such as "Lab Jellyfin did not answer, so Tabularr could not read the series there. Nothing is accepting connections at 192.168.1.20:8096." A server the connection monitor already found unavailable is not asked, and the dialog says since when.
 
 ### Accounts that cannot be put back
 

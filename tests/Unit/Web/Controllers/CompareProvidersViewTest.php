@@ -320,7 +320,8 @@ final class CompareProvidersViewTest extends TestCase
         $body = $this->area(['available' => false], ['view' => 'compare-titles'], compare: false);
 
         self::assertStringContainsString('<span class="option-name">Compare Providers</span> needs both TMDB and TVDB turned on.', $body);
-        self::assertStringContainsString('on on the Connections page of Settings</a>', $body);
+        self::assertStringContainsString('TMDB and TVDB on the Connections page of Settings</a>', $body);
+        self::assertStringNotContainsString('on on the Connections', $body);
     }
 
     public function testTheOverviewCardCountsBothSidesAndOpensCompareProviders(): void

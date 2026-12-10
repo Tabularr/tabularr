@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
 
@@ -19,6 +20,10 @@ use App\Core\Utils\ListWords;
  *
  * A connection the connection monitor already holds unavailable is left out rather than asked,
  * and its sentence says so, since when, and the reason the monitor's latest check gave.
+ *
+ * A run that reads several accounts of a server, such as Save Watch History, adds an account the
+ * server answered about and could not give, and the same sentence names it beside the
+ * connections, as "Kid on Lab Plex", with its reason after theirs.
  */
 final class ConnectionsNotRead
 {
@@ -27,6 +32,9 @@ final class ConnectionsNotRead
 
     /** @var array<string, ConnectionOutage> by name */
     private array $leftOut = [];
+
+    /** @var array<string, array{server: string, account: string, reason: string}> by "account on server" */
+    private array $accounts = [];
 
     public function __construct(private readonly DateFormatter $dates) {}
 
@@ -68,9 +76,37 @@ final class ConnectionsNotRead
         $this->leftOut[$name] = $outage;
     }
 
+    /**
+     * Adds an account of a server that answered, which the server could not give, with the sentence
+     * that says why. An account already added keeps its first reason.
+     */
+    public function accountNotRead(Connection $server, string $account, string $reason): void
+    {
+        $server = self::nameOf($server);
+        $this->accounts[$account . ' on ' . $server] ??= ['server' => $server, 'account' => $account, 'reason' => trim($reason)];
+    }
+
     public function isEmpty(): bool
     {
-        return $this->failed === [] && $this->leftOut === [];
+        return $this->failed === [] && $this->leftOut === [] && $this->accounts === [];
+    }
+
+    /**
+     * The sentence a row of the run that names the connection gives it, without the address the
+     * run's leading sentence gives, such as "Lab Jellyfin did not answer." or "Lab Emby has been
+     * unavailable since 2026-12-10 07:02:02.", or '' for a connection the run read.
+     */
+    public function briefly(string $name): string
+    {
+        if (isset($this->leftOut[$name])) {
+            return sprintf('%s has been unavailable since %s.', $name, $this->dates->absolute($this->leftOut[$name]->since));
+        }
+        if (!isset($this->failed[$name])) {
+            return '';
+        }
+        $failed = $this->failed[$name];
+
+        return $failed['failure'] !== null ? $failed['failure']->brief($name, $failed['credential']) : sprintf('%s could not be read.', $name);
     }
 
     /** How many connections the run could not read, failed and left out together. */
@@ -114,18 +150,45 @@ final class ConnectionsNotRead
      */
     public function sentences(string $one, string $many): string
     {
-        if ($this->failed === []) {
+        if ($this->failed === [] && $this->accounts === []) {
             return $this->leftOutSentences($one, $many);
         }
-        $names = $this->names();
+        $names = [...array_map(strval(...), array_keys($this->failed)), ...array_map(strval(...), array_keys($this->accounts)), ...array_map(strval(...), array_keys($this->leftOut))];
         $lead = sprintf(
             '%s %s, so %s.',
             ListWords::joined($names),
-            $this->leftOut === [] && $this->noneAnswered() ? 'did not answer' : 'could not be read',
+            $this->leftOut === [] && $this->accounts === [] && $this->noneAnswered() ? 'did not answer' : 'could not be read',
             count($names) === 1 ? $one : $many,
         );
 
-        return trim($lead . ' ' . $this->failedReasons() . ' ' . $this->leftOutSentences(null, null));
+        $reasons = [$this->failed === [] ? '' : $this->failedReasons(), $this->accountReasons(), $this->leftOutSentences(null, null)];
+
+        return implode(' ', [$lead, ...array_filter($reasons, static fn(string $reason): bool => $reason !== '')]);
+    }
+
+    /**
+     * Why each account could not be read: the reason alone when the run could not read only accounts
+     * and for one reason, which the leading sentence then names, else the accounts of each reason
+     * before it, as "Kid on Lab Plex: The server has no such account that can be read."
+     */
+    private function accountReasons(): string
+    {
+        $byReason = [];
+        foreach ($this->accounts as $label => $account) {
+            $byReason[$account['reason']][] = (string) $label;
+        }
+        if ($byReason === []) {
+            return '';
+        }
+        if (count($byReason) === 1 && $this->failed === [] && $this->leftOut === []) {
+            return (string) array_key_first($byReason);
+        }
+        $sentences = [];
+        foreach ($byReason as $reason => $labels) {
+            $sentences[] = ListWords::joined($labels) . ': ' . $reason;
+        }
+
+        return implode(' ', $sentences);
     }
 
     /** Whether every failed request reached nothing, rather than an answer Tabularr could not use. */
@@ -195,6 +258,55 @@ final class ConnectionsNotRead
         $reasons = array_filter(array_map(static fn(ConnectionOutage $outage): string => ConnectionOutage::reason($outage->failure), $this->leftOut));
 
         return trim($lead . ' ' . implode(' ', $reasons));
+    }
+
+    /**
+     * The connections the run could not read, as plain values a scan's lane writes in its closing
+     * summary, which {@see absorb()} reads in the scan's own process. The accounts are left out,
+     * because no lane reads them.
+     *
+     * @return array{failed: array<string, array{address: string, failure: ?string, credential: string}>, leftOut: array<string, array{since: string, failure: string}>}
+     */
+    public function toArray(): array
+    {
+        $failed = [];
+        foreach ($this->failed as $name => $entry) {
+            $failed[(string) $name] = ['address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential']];
+        }
+        $leftOut = [];
+        foreach ($this->leftOut as $name => $outage) {
+            $leftOut[(string) $name] = ['since' => $outage->since, 'failure' => $outage->failure];
+        }
+
+        return ['failed' => $failed, 'leftOut' => $leftOut];
+    }
+
+    /**
+     * Adds the connections another run could not read, from {@see toArray()}'s values, keeping
+     * each connection this run already added as it is. Anything that is not such a value is passed
+     * over, because it comes from a file another process wrote.
+     */
+    public function absorb(mixed $saved): void
+    {
+        if (!is_array($saved)) {
+            return;
+        }
+        foreach (is_array($saved['failed'] ?? null) ? $saved['failed'] : [] as $name => $entry) {
+            if (is_array($entry)) {
+                $this->failedAt(
+                    (string) $name,
+                    Cast::toString($entry['address'] ?? ''),
+                    ConnectionFailure::tryFrom(Cast::toString($entry['failure'] ?? '')),
+                    Cast::toString($entry['credential'] ?? 'API key'),
+                );
+            }
+        }
+        foreach (is_array($saved['leftOut'] ?? null) ? $saved['leftOut'] : [] as $name => $entry) {
+            $name = (string) $name;
+            if (is_array($entry) && !isset($this->failed[$name]) && !isset($this->leftOut[$name])) {
+                $this->leftOut[$name] = new ConnectionOutage(Cast::toString($entry['since'] ?? ''), Cast::toString($entry['failure'] ?? ''));
+            }
+        }
     }
 
     private static function nameOf(Connection $connection): string

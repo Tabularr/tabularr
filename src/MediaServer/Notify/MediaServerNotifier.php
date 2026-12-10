@@ -12,6 +12,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
@@ -94,6 +95,12 @@ class MediaServerNotifier
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
         private readonly ServerKeyReader $serverKeys,
+        /**
+         * The open run's watch, so a run tells no server it may not ask: one that did not answer
+         * earlier in the run, or that the connection monitor holds unavailable. The run's message
+         * names it once. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /** Starts holding what the run's changes owe at its end, and forgets what an earlier run left. */
@@ -944,6 +951,9 @@ class MediaServerNotifier
             return false;
         }
 
+        if ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id)) {
+            return false;
+        }
         $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
         $pacingKey = $keys->of($connection, $baseUrl);
         $built = $client->requests($connection, $baseUrl, $updates);

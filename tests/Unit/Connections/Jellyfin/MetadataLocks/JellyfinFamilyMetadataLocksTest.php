@@ -93,7 +93,7 @@ final class JellyfinFamilyMetadataLocksTest extends TestCase
         $set = $this->locks()->set($this->connection('emby'), self::BASE, '', LockItemKind::Episode, ['218242'], [LockField::Title], true);
 
         self::assertFailed($set);
-        self::assertSame('Emby did not answer.', $set->getMessage());
+        self::assertSame('Emby answered with an error of its own.', $set->getMessage(), 'A refused post is an answer, so the line says so rather than that the server was silent.');
     }
 
     public function testARequestThatNamesNoItemIsNeverSent(): void

@@ -488,10 +488,11 @@ export function initIconPicker(config) {
                         const spec = iconifySpec(icon.prefix, icon.name);
                         const url = iconifySvgUrl(icon.prefix, icon.name);
                         const preview = `<span class="style-deco-icon" style="mask-image:url(${escapeHtml(url)})" aria-hidden="true"></span>`;
-                        return resultButton(spec, spec, preview);
+                        return resultButton(spec, spec, preview, true);
                     }).join("") + "</div>" + (found.hasMore
                         ? '<div class="icon-picker-result-hint">More results are available. Refine your search.</div>'
                         : "");
+                showLoadedCells(results);
             } catch (error) {
                 if (error?.name !== "AbortError" && results) {
                     results.innerHTML = emptyLineHtml("Icon search unavailable. " + (error?.message || "Network error"), {error: true});
@@ -500,11 +501,38 @@ export function initIconPicker(config) {
         }, ICONIFY_DEBOUNCE_MS);
     }
 
-    /** @param {string} spec @param {string} label @param {string} preview @returns {string} */
-    function resultButton(spec, label, preview) {
+    /**
+     * @param {string} spec @param {string} label @param {string} preview
+     * @param {boolean} [waits] whether the cell stays hidden until `showLoadedCells` has its icon
+     * @returns {string}
+     */
+    function resultButton(spec, label, preview, waits = false) {
         return '<button type="button" class="icon-search-item" data-spec="'
-            + escapeHtml(spec) + '" data-tooltip="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '">'
+            + escapeHtml(spec) + '" data-tooltip="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '"'
+            + (waits ? " hidden data-icon-waits" : "") + ">"
             + '<span class="icon-search-item-icon">' + preview + "</span></button>";
+    }
+
+    /**
+     * Shows each icon library cell once its icon has loaded, and takes away the cell of an icon
+     * that fails, because a CSS mask draws nothing and says nothing while its image is missing,
+     * which left blank cells in the grid. The image the probe loads is the one the mask draws,
+     * so the mask finds it loaded.
+     *
+     * @param {HTMLElement} root
+     */
+    function showLoadedCells(root) {
+        root.querySelectorAll("[data-icon-waits]").forEach((cell) => {
+            const mask = cell.querySelector(".style-deco-icon");
+            const url = mask instanceof HTMLElement ? mask.style.maskImage.replace(/^url\(["']?|["']?\)$/g, "") : "";
+            const probe = new Image();
+            probe.onload = () => {
+                cell.removeAttribute("data-icon-waits");
+                /** @type {HTMLElement} */ (cell).hidden = false;
+            };
+            probe.onerror = () => cell.remove();
+            probe.src = url;
+        });
     }
 
     /** @param {string} label @param {string} buttons @returns {string} */
@@ -587,7 +615,7 @@ export function initIconPicker(config) {
             || (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Enter")) {
             return;
         }
-        const items = Array.from(panel?.querySelectorAll(".icon-search-item") || []);
+        const items = Array.from(panel?.querySelectorAll(".icon-search-item:not([hidden])") || []);
         if (items.length === 0) {
             return;
         }

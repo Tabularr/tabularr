@@ -6,6 +6,7 @@ namespace App\Library\Scanner\Parallel;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileRead;
 use App\Core\Files\FolderListing;
 use App\Core\Files\PhpErrorMessage;
@@ -163,6 +164,11 @@ final class LaneSupervisor
         private readonly LoggerInterface $logger,
         private readonly ?ProviderLaneStateRepository $states = null,
         private readonly ?ResultHandler $resultHandler = null,
+        /**
+         * The scan's run watch, which takes the connections each lane could not read from its
+         * summary, so the scan's closing line names them.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /**
@@ -991,6 +997,7 @@ final class LaneSupervisor
             $child['mergeTitleIds'] = Cast::toPositiveIntList($event['merge'] ?? null);
             $child['changedRows'] = ChangedRows::fromArray($event['changed'] ?? null);
             $child['serverReads'] = LaneServerReads::fromArray($event['servers'] ?? null);
+            $this->runWatch?->notRead()?->absorb($event['notRead'] ?? null);
             $child['waveTwo'] = array_values(array_filter(
                 array_map(WaveTwoPassResult::fromSaved(...), is_array($event['waveTwo'] ?? null) ? $event['waveTwo'] : []),
                 static fn(?WaveTwoPassResult $result): bool => $result !== null,

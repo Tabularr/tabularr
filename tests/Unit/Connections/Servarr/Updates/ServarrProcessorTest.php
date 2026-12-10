@@ -106,7 +106,7 @@ final class ServarrProcessorTest extends TestCase
         self::assertNull($this->build()->languageIds(self::TITLE_PATH));
     }
 
-    private function build(?LoggerInterface $logger = null, ?ServarrTitleResolver $resolver = null, ?ServarrTitleHolder $holder = null): ServarrProcessor
+    private function build(?LoggerInterface $logger = null, ?ServarrTitleResolver $resolver = null, ?ServarrTitleHolder $holder = null, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null): ServarrProcessor
     {
         return new ServarrProcessor(
             $logger ?? self::createStub(LoggerInterface::class),
@@ -124,7 +124,89 @@ final class ServarrProcessorTest extends TestCase
             $holder ?? $this->titleHolder,
             $this->owedPaths,
             $this->languageClient,
+            $runWatch,
         );
+    }
+
+    /**
+     * A run watch over a Radarr connection named Lab Radarr, which the connection monitor holds
+     * unavailable when `$held`.
+     */
+    private function runWatch(bool $held): \App\Connections\Registry\ConnectionRunWatch
+    {
+        $connection = new \App\Connections\Registry\Connection('radarr_lab', 'Lab Radarr', 'radarr', true, '192.168.1.201', 7878, false, '', 'k', '');
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(static fn(string $key): ?\App\Connections\Registry\Connection => $key === 'radarr_lab' ? $connection : null);
+        $outages = $held ? ['radarr_lab' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 16:46:39', '')] : [];
+
+        return new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class), $outages),
+            $registry,
+        );
+    }
+
+    public function testARunAsksARadarrTheMonitorHoldsNothingAndTheTitleSaysWhy(): void
+    {
+        $this->context = new ServarrContext($this->context->getMeta(), self::TITLE_PATH, 'http://host', 'k', 7, 'Lab Radarr', scanRequests: \App\Connections\Registry\ScanRequests::All, connectionKey: 'radarr_lab');
+        $this->contextProcessor->method('create')->willReturn($this->context);
+        $this->titleResolver->expects(self::never())->method('resolve');
+        $this->commandProcessor->expects(self::never())->method('sendRescanCommand');
+        $watch = $this->runWatch(held: true);
+        $watch->begin();
+        $processor = $this->build(runWatch: $watch);
+
+        self::assertFalse($processor->rescan(self::TITLE_PATH));
+        $resolved = $processor->resolveTitle(self::TITLE_PATH);
+
+        self::assertTrue($resolved->isFailure());
+        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $resolved->getMessage());
+        self::assertStringStartsWith('Lab Radarr was left out because it has been unavailable since 2026-12-10 16:46:39, so it was not told about the changes.', $watch->sentences());
+    }
+
+    /** The reads the file tasks make of a held Radarr ask nothing, and a write says why in its title's line. */
+    public function testARunReadsNothingFromARadarrTheMonitorHolds(): void
+    {
+        $this->context = new ServarrContext($this->context->getMeta(), self::TITLE_PATH, 'http://host', 'k', 7, 'Lab Radarr', scanRequests: \App\Connections\Registry\ScanRequests::All, connectionKey: 'radarr_lab');
+        $this->contextProcessor->method('create')->willReturn($this->context);
+        $this->titleResolver->expects(self::never())->method('resolve');
+        $this->filesClient->expects(self::never())->method('getFiles');
+        $this->tagProcessor->expects(self::never())->method('addTag');
+        $watch = $this->runWatch(held: true);
+        $watch->begin();
+        $processor = $this->build(runWatch: $watch);
+
+        self::assertNull($processor->getEpisodeFilesCustomFormatScores(self::TITLE_PATH));
+        self::assertNull($processor->getFilesByTitlePath(self::TITLE_PATH));
+        self::assertNull($processor->languageIds(self::TITLE_PATH));
+        $known = $processor->getKnownFilePathsByTitlePath(self::TITLE_PATH);
+        self::assertTrue($known->isFailure());
+        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $known->getMessage());
+        $tagged = $processor->addTag(self::TITLE_PATH, 'web-dl');
+        self::assertTrue($tagged->isFailure());
+        self::assertSame(\App\Core\Models\LogLevel::Debug, $tagged->getLogLevel(), 'The closing line names the connection, so no title adds an Events row.');
+        self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $tagged->getMessage());
+    }
+
+    public function testARunAsksARadarrThatDidNotAnswerNothingMore(): void
+    {
+        $this->context = new ServarrContext($this->context->getMeta(), self::TITLE_PATH, 'http://host', 'k', 7, 'Lab Radarr', scanRequests: \App\Connections\Registry\ScanRequests::All, connectionKey: 'radarr_lab');
+        $this->withResolvedItem(88);
+        $watch = $this->runWatch(held: false);
+        $watch->begin();
+        // The client tells the watch through the shared tracker when the command is refused.
+        $tracker = new \App\Connections\Servarr\Clients\ServarrFetchFailureTracker($watch);
+        $this->commandProcessor->expects(self::once())->method('sendRescanCommand')->willReturnCallback(function () use ($tracker): bool {
+            $tracker->connectionFailed($this->context, \App\Connections\Registry\ConnectionFailure::Refused);
+
+            return false;
+        });
+        $processor = $this->build(runWatch: $watch);
+
+        self::assertFalse($processor->rescan(self::TITLE_PATH));
+        self::assertFalse($processor->rescan(self::TITLE_PATH), 'The second title asks nothing.');
+        self::assertSame('Lab Radarr did not answer, so it was not told about the changes. Nothing is accepting connections at 192.168.1.201:7878.', $watch->sentences());
+
+        $watch->end();
     }
 
     /** Wire the happy-path guard chain: context resolves, item id resolves. */

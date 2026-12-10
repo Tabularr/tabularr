@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -58,7 +60,11 @@ class SetEpisodeOrderPreview
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
         private readonly ShowRefresh $refresher,
+        private readonly ?ConnectionReach $reach = null,
     ) {}
+
+    /** What the dialog's read did about a server it could not read. */
+    private const string NOT_READ = 'Tabularr could not read the series there';
 
     /**
      * The connections whose servers hold one of these series.
@@ -154,6 +160,12 @@ class SetEpisodeOrderPreview
             $byTitle[$target->titleId] = $target;
         }
         $round = new SetEpisodeOrderRound($rowId->getValue(), time());
+        // A server the connection monitor holds unavailable is asked nothing, and each series says
+        // so, since when, and why.
+        $notRead = $this->reach?->notRead();
+        if ($notRead !== null && $this->reach?->heldUnavailable($connection, $notRead) === true) {
+            $round->notRead = $notRead->sentences(self::NOT_READ, self::NOT_READ);
+        }
         $previews = [];
         foreach ($wishes as $titleId => $wish) {
             $target = $byTitle[$titleId] ?? null;
@@ -164,6 +176,10 @@ class SetEpisodeOrderPreview
             $kept = $fresh ? null : $this->kept->find($round->rowId, $titleId)->log($this->resultHandler, __METHOD__);
             $keptRead = $kept !== null && $kept->isSuccess() ? $kept->getValue() : null;
             if ($keptOnly && $keptRead === null) {
+                continue;
+            }
+            if ($round->notRead !== '' && $keptRead === null) {
+                $previews[$titleId] = Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, $round->notRead, null, server: $server->typeLabel()), '', LogLevel::Debug);
                 continue;
             }
             $one = $this->readOne($round, $server, $target, $wish, $keptRead, $keptOnly);
@@ -301,7 +317,7 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null, server: $plain->typeLabel()), '', LogLevel::Debug);
+            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel()), '', LogLevel::Debug);
         }
         $orderId = null;
         $problem = '';
@@ -344,6 +360,26 @@ class SetEpisodeOrderPreview
         return Result::successWithObject($preview, '', LogLevel::Debug);
     }
 
+    /**
+     * What a series whose read failed says. A read the server did not answer, or answered with a
+     * refusal, names the connection and why, as Look for New Orders does, and the round asks the
+     * server nothing more. Any other failure is the read's own.
+     *
+     * @param Result<mixed> $shows
+     */
+    private function notReadOf(SetEpisodeOrderRound $round, OrderServer $server, Result $shows): string
+    {
+        $failure = ConnectionFailure::of($shows);
+        if ($failure === null || $this->reach === null) {
+            return ReaderMessage::of($shows);
+        }
+        $notRead = $this->reach->notRead();
+        $notRead->failed($server->connection, $failure);
+        $round->notRead = $notRead->sentences(self::NOT_READ, self::NOT_READ);
+
+        return $round->notRead;
+    }
+
     /** The server's own id, asked once a round, '' when it did not answer. */
     private function serverId(SetEpisodeOrderRound $round, OrderServer $server): string
     {
@@ -365,7 +401,7 @@ class SetEpisodeOrderPreview
     {
         $id = $this->serverId($round, $server);
         if ($id === '') {
-            return Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure(LogText::name($server->connection->name) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $adopted = $this->changes->adopt($round->rowId, $id)->log($this->resultHandler, __METHOD__);
         $change = $adopted->isFailure() ? $adopted : $this->changes->find($round->rowId, $id, $guid);

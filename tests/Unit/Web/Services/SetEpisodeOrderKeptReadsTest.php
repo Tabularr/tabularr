@@ -244,6 +244,37 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
     }
 
+    /**
+     * The dialog's read of a series on a server that did not answer names the connection and why,
+     * as Look for New Orders does from the same dialog, rather than only the type.
+     */
+    public function testAServerThatDidNotAnswerIsNamedWithWhy(): void
+    {
+        $this->orders->away = true;
+        $this->orders->awayAs = \App\Connections\Registry\ConnectionFailure::Refused;
+
+        self::assertSame(
+            'Plex did not answer, so Tabularr could not read the series there. Nothing is accepting connections at 127.0.0.1:32400.',
+            $this->read('order:tvdbDvd')->problem,
+        );
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and the dialog says since when and why. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->outages = ['plex-1' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+        $this->orders->away = true;
+        $this->orders->awayAs = \App\Connections\Registry\ConnectionFailure::TimedOut;
+
+        $preview = $this->read('order:tvdbDvd');
+
+        self::assertSame([], $this->orders->reads);
+        self::assertSame(
+            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so Tabularr could not read the series there. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            $preview->problem,
+        );
+    }
+
     private function read(string $wish): OrderPreview
     {
         $read = $this->service()->read($this->plex(), 1, OrderWish::of($wish));

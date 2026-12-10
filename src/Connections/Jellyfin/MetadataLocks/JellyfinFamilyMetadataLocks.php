@@ -7,6 +7,7 @@ namespace App\Connections\Jellyfin\MetadataLocks;
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -231,12 +232,14 @@ final class JellyfinFamilyMetadataLocks implements MediaServerMetadataLocks
     }
 
     /**
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
+     *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
     private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure(($connection->type === 'emby' ? 'Emby' : 'Jellyfin') . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
     }
 }

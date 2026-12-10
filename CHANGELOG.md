@@ -39,6 +39,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — A script task can mark itself as reading connections.** `ReadsConnections` joins the
+  script tasks' public set, so a script task that reads Sonarr or Radarr through
+  `MediaManagerFiles` opens its message, as the built-in tasks do, with one sentence that names
+  each media manager it could not read, with why.
 - **UI — New Subtitles says May be forced on a subtitle with so few lines that it may be a
   forced subtitle nobody marked as one.** Tabularr compares its spoken lines with another subtitle
   of the same video in its language, and when there is none, with the length of the video, and the
@@ -508,7 +512,8 @@ All notable changes to this project are documented here. The format follows
   File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
   of the renamed file never changes the quality, and the dry run says the quality stays and why,
   naming the connection where the permission can be turned on. A file whose only change would be
-  its quality is left alone with "The name keeps the quality Sonarr or Radarr holds".
+  its quality is left alone with a heading that names the connection, such as "The name keeps the
+  quality Sonarr 4K holds".
 - **Tasks — Save Watch History, Restore Watch History, and Put Watch Back name each media
   server they could not read.** The run's message names the servers with why, once, and the run
   ends Completed with errors. A server the connection monitor holds unavailable is left out and
@@ -592,8 +597,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
-  which Tabularr releases after it sits idle. The setting's description, the manual's General
-  page, and the More web workers guide say so.
+  most of which goes back to the system when the worker restarts after Tabularr sits idle. The
+  setting's description, the manual's General page, and the More web workers guide say so.
 
 - **UI — Shipped column templates head their columns in whole words.** `SE` is Season and Episode,
   a `#` over a track count is Audio Tracks or Subtitle Tracks, `V:ID`, `V:Format`, and `V:Title` are
@@ -2208,6 +2213,40 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
   row whose check came back Audio sync unclear, Too few lines, Only a dub, or Audio not read showed
+- **Connections — A library scan and Get Latest name each connection they could not read.** Library
+  Scan, Scan & Update, and Get Latest from Media Managers, TheTVDB, TMDB, or a media server open
+  their message with one sentence that names each Sonarr, Radarr, Lidarr, provider, or media
+  server that did not answer, or that the connection monitor holds unavailable, by its own name and
+  with why, and the run ends Completed with errors. A connection that did not answer is asked
+  nothing more in the same scan, and what the scan fills in is unchanged. Get Recent Changes from
+  Managers and Servers no longer asks a media manager it left out for the titles owed a read.
+- **Tasks — Set Episode Order in Media Servers and Lock Titles and Summaries in Media Servers name
+  the server and why.** The Set Episode Order dialog and both tasks name the connection, such as
+  "Lab Jellyfin did not answer at 192.168.1.20:8096", and ask a server the connection monitor
+  holds unavailable nothing, where the dialog said only "Jellyfin did not answer." The lock task
+  no longer writes an Events row for each series a held server left as it was.
+- **Tasks — A run over files asks a media manager that did not answer nothing more.** The 17 file
+  tasks that tell Sonarr, Radarr, or Lidarr about the files they changed, Ask Media Managers to
+  Rescan, Find Untracked Episode Files, Find Upgradable Format Score, Show Custom Format Score,
+  Add Release Group Tags, Add Streaming Service Tags, Update Media Manager File Languages, and
+  Title Folder Report stop asking a media manager once it did not answer, leave out one the
+  connection monitor holds unavailable, and name it once, with why, at the start of their message.
+  The two format score tasks name the connection on each title that could not be read and write
+  one warning in Events for each connection, where they wrote "The media manager" for every title.
+- **Connections — The media manager webhook setup, the cover read, the Plex metadata provider
+  setup, and the scan's root folder read write one line in Events for a failed request.** The line
+  names the connection, the request, and why, where they wrote the HTTP client's notice or nothing.
+- **Tasks — Save Watch History, Restore Watch History, and Put Watch Back name the connection on
+  each row.** A row says, for example, "The watch history was not saved, because Lab Jellyfin did
+  not answer." rather than "Not saved: The server did not answer", an account that could
+  not be read on a server that answered is named in the same sentence as the servers with why, and
+  the Events row names the connection rather than its type.
+- **Tasks — Rename from MediaInfo's dry run names the connection that keeps a file's quality.** The
+  heading of a file whose quality stays reads "The name keeps the quality Lab Sonarr holds" rather
+  than naming Sonarr or Radarr together.
+
+- **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
+  row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
   the green check, which says nothing asks for a look, though the check confirmed nothing.
 - **Processing — A check against the audio you ask for is never dropped.** Opening Sync to Audio
   on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the
@@ -2264,6 +2303,22 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — Set Episode Order counts a file two Plex libraries hold once.** Its summary said 8 stay right
+  and 20 become right for a series of 14 files in two libraries over one folder, and libraries that
+  hold files of their own now say which library each count covers.
+- **UI — A segmented control changes its chosen item at once.** The fade between the two colors
+  showed Set Episode Order's Shown as Wrong for a moment as dark text on teal.
+- **UI — Custom Color stands apart from the swatches above it in every title tag dialog.** The New
+  Group dialog put the button right under the swatches of Same in Every Theme.
+- **UI — The Icon library tab leaves no blank cells.** A cell shows once its icon has loaded, and an
+  icon that cannot be fetched has no cell.
+- **UI — Set Episode Order says which episode list a Jellyfin or Emby order lacks, and what to do.**
+  It names the order of TMDB or TVDB that Tabularr has no list of and asks to turn that provider on
+  when it is off, or to choose another order, or says that TMDB has more than one order of that kind.
+- **UI — Metadata Matches names the provider to turn on.** The links under Compare Providers and Title
+  Matching read "Turn on TMDB and TVDB" and "Turn on TMDB" on the Connections page of Settings.
+- **UI — The Filter Preset Builder's column box ends a shortened source in an ellipsis in Firefox.**
+  Firefox no longer clips a source such as File to a few letters that run into the column's name.
 - **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
   longer stands apart from the words around it with a wide gap on each side.
 - **UI — An Episode Matching card names only the media servers its season table and Compare
@@ -2298,10 +2353,13 @@ All notable changes to this project are documented here. The format follows
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media
   Managers runs.
-- **Settings — Web Workers says a worker's memory stays until Tabularr restarts.** It said the
-  memory was released after Tabularr sat idle. On Linux, four workers that had grown by 78 MB gave
-  back 10 MB, so the setting, the manual, and the More web workers guide now say to count about
-  100 MB for each added worker.
+- **Settings — An idle web worker gives its memory back to the system.** When Tabularr has gone the
+  time set in Idle Timeout without a page or an action, each web worker now restarts, where it only
+  cleared its caches and kept most of the memory: on Linux, four workers that had grown by 78 MB
+  gave back 10 MB, and four that grew by 73 MB now give back 56 MB in the Debian package and 57 MB
+  in the Docker image. A page that loads during the restart is answered, and
+  nothing a page needs is lost. Idle Memory Release, Idle Timeout, Web Workers, the manual, and the
+  More web workers guide say so.
 - **Connections — A connection a firewall drops is said to have run out of time.** Settings →
   Connections, Events, and a task's message said the server "accepted the connection and sent
   nothing back" when the connection was never made, which sent a person looking at a stuck service

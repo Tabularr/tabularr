@@ -27,6 +27,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -43,6 +44,7 @@ use App\Tasks\Logging\BatchLogPresenter;
  * holds, the report and the Tracked File column name it, because the untracked file is then a
  * copy an upgrade left behind rather than an episode Sonarr has lost.
  */
+#[ReadsConnections(through: [MediaManagerFiles::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Finder,
     key          : '15b5854f',
