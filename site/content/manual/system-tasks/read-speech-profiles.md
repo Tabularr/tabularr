@@ -33,7 +33,7 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 3. It keeps each profile in Tabularr's runtime database, about 255 KB for each hour of audio, with the time the read took.
 4. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
 
-It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one. FFmpeg runs at low priority, so the read gives way to playback and to everything else on the computer: on Linux and macOS at a niceness of 10, on Linux also at the lowest best-effort disk priority when `ionice` is installed, and on Windows at below normal priority.
+It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one. FFmpeg runs at low priority, so the read gives way to playback and to everything else on the computer: on Linux and macOS at a niceness of 10, on Linux also at the lowest best-effort disk priority when `ionice` is installed, and on Windows at below normal priority. A Tabularr that already runs lower keeps FFmpeg as low as itself, so a niceness above 10, the idle disk priority, or the idle priority of Windows is never raised.
 
 <!-- fold How long does a read take? -->
 On a disk inside the computer, a read takes from about 10 to 30 seconds for each hour of audio, and about two minutes for each hour of a Dolby TrueHD track, the lossless sound of a Blu-ray copy, because decoding TrueHD is slow. So a two-hour film takes from about half a minute to about four minutes. A file on a network share can take longer, because FFmpeg reads the whole file: a 17 GB film on a share that reads 20 MB a second takes about 14 minutes. On a small computer with two cores reading over the network from a NAS, a 28-minute episode took 9 seconds and a 2-hour 14-minute film a minute, and the read used about one core of the two.
@@ -57,7 +57,7 @@ FFmpeg, and the video on a drive Tabularr can read. *Run Task* does not offer it
 
 <!-- task:skips 55d2172f -->
 
-A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan, in which case the next scan reads the file first. Each of these is kept with its reason and not read again until a sync asks again.
+A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan or while it was read, in which case the next scan reads the file first, and nothing read from the changed file is kept. Each of these is kept with its reason and not read again until a sync asks again.
 
 ## What overrides it
 

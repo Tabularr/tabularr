@@ -43,6 +43,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
@@ -91,6 +92,20 @@ final class SyncSubtitlesTest extends TestCase
             self::assertContains(SubtitleSyncTaskOption::OFFSET, $keys);
             self::assertContains(SubtitleSyncTaskOption::SPEED, $keys);
             self::assertContains(SubtitleSyncTaskOption::FACTOR, $keys);
+        }
+    }
+
+    public function testTheDefaultsOfBothTasksAreChoicesOfTheirMenus(): void
+    {
+        $registry = new TaskRegistry();
+        foreach ([SyncSubtitleFiles::class, SyncEmbeddedSubtitles::class] as $class) {
+            $task = $registry->forClass($class);
+            self::assertNotNull($task);
+            $defaults = array_intersect_key($task->getDefaultOptions(), [SubtitleSyncTaskOption::AUDIO_TRACK => true, SubtitleSyncTaskOption::SPEEDS => true]);
+            self::assertCount(2, $defaults);
+            $check = (new TaskPresetOptionsValidator())->check($defaults, $task);
+
+            self::assertTrue($check->isValid(), implode("\n", $check->problems));
         }
     }
 

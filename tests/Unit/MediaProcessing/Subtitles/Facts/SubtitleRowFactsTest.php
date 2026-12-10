@@ -199,6 +199,19 @@ final class SubtitleRowFactsTest extends TestCase
         ], $facts[SubtitleRowFacts::FORCED_KIND]);
     }
 
+    /**
+     * A subtitle that may be forced has too few lines for the timing comparison too, which May be
+     * forced already says, so the row shows no second note that the comparison found too few lines.
+     */
+    public function testAComparisonWithTooFewLinesAddsNoNoteBesideMayBeForced(): void
+    {
+        $comparison = SubtitleComparison::of(SubtitleTimingMatch::tooFewLines(14, 477), 'the English subtitle inside the video', 'track:text:order:2', 5)->withLines(new SubtitleLineCounts(14, 477));
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison)->facts());
+
+        self::assertArrayHasKey(SubtitleRowFacts::FORCED_KIND, $facts);
+        self::assertArrayNotHasKey(SubtitleRowFacts::COMPARE_KIND, $facts, 'No Too few lines beside May be forced.');
+    }
+
     /** A subtitle whose few lines spread over the whole video says it too, where the length alone said nothing. */
     public function testFewLinesOverTheWholeVideoMayBeForcedWithNoOtherSubtitle(): void
     {

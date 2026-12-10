@@ -104,7 +104,8 @@ final class VobSubCutterTest extends TestCase
     /**
      * Each picture of the index is a line. Three parts move their pictures by their own offsets,
      * the delay is added into the times, and the pictures between the parts are taken out of the
-     * index and their packs out of the `.sub` file.
+     * index and their packs out of the `.sub` file. The last part's factor of 2 doubles how long its
+     * picture shows, from 87 ticks to 174, which is the length the fixture writes for 1,980 ms.
      */
     public function testAChangeInThreePartsMovesEachPictureByItsPart(): void
     {
@@ -124,8 +125,29 @@ final class VobSubCutterTest extends TestCase
             self::HEADER . "id: en, index: 0\r\n"
             . "timestamp: 00:00:02:000, filepos: 000000000\r\ntimestamp: 00:00:04:000, filepos: 000000800\r\n"
             . "timestamp: 00:00:10:000, filepos: 000001000\r\n",
-            substr($sub, 0, 0x800) . substr($sub, 0x1000, 0x800) . substr($sub, 0x2000),
+            substr($sub, 0, 0x800) . substr($sub, 0x1000, 0x800) . self::picture(0x20, 1_980),
         ], $retimed);
+    }
+
+    /**
+     * A part's factor changes how long each of its pictures shows as well as when, in the stop
+     * command of the picture's own bytes, also when those bytes are carried in two packs, and a
+     * part with no factor keeps its pictures' bytes as they are.
+     */
+    public function testAPartsFactorScalesHowLongEachOfItsPicturesShows(): void
+    {
+        [$firstHalf, $secondHalf] = self::splitPicture(0x20, 2_048);
+        $sub = self::picture(0x20, 1_024) . self::picture(0x20, 1_024) . $firstHalf . $secondHalf;
+        $idx = "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\ntimestamp: 00:00:10:000, filepos: 000000800\ntimestamp: 00:00:20:000, filepos: 000001000\n";
+
+        [$retimedIdx, $retimedSub] = $this->retime($idx, $sub, [
+            SubtitleSyncPart::range(1, 1, 1.0, 0),
+            SubtitleSyncPart::range(2, null, 2.0, -5_000),
+        ]);
+        [$expectedFirstHalf, $expectedSecondHalf] = self::splitPicture(0x20, 4_096);
+
+        self::assertSame("id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\ntimestamp: 00:00:15:000, filepos: 000000800\ntimestamp: 00:00:35:000, filepos: 000001000\n", $retimedIdx);
+        self::assertSame(self::picture(0x20, 1_024) . self::picture(0x20, 2_048) . $expectedFirstHalf . $expectedSecondHalf, $retimedSub);
     }
 
     /** A picture moved before the start is kept at zero while it is still on screen then, and left out when it is not. */

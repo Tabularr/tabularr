@@ -17,8 +17,9 @@ use Closure;
 /**
  * Reads the speech profile of the video one ask names and keeps it.
  *
- * The file must be the one the last library scan recorded, by its size and modified time, so a
- * profile is never kept for a file the store would not give it back for. The audio track comes
+ * The file must be the one the last library scan recorded, by its size and modified time, before
+ * the read and after it, so a profile is never kept for a file the store would not give it back
+ * for, nor for a file replaced while FFmpeg read it. The audio track comes
  * from {@see SpeechTrackChooser} with the film's original language from
  * {@see SpeechOriginalLanguage}. A file it cannot read keeps its ask with the reason, and a read
  * that is stopped leaves the ask as it was, for the next run. Each read's time is kept with the
@@ -50,11 +51,7 @@ class SpeechProfileFileRead
             return $done->isFailure() ? $done : Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::GONE), '', LogLevel::Debug);
         }
         $path = $ask->filePath;
-        clearstatcache(true, WindowsLongPath::forPhp($path));
-        if (!is_file(WindowsLongPath::forPhp($path))
-            || filesize(WindowsLongPath::forPhp($path)) !== $ask->fileSize
-            || filemtime(WindowsLongPath::forPhp($path)) !== $ask->fileMtime
-        ) {
+        if (!self::isAsScanned($ask, $path)) {
             return $this->refuse($ask, SpeechProfileRefusal::FileChanged);
         }
 
@@ -81,6 +78,11 @@ class SpeechProfileFileRead
         if ($profile->isFailure()) {
             return $this->refuse($ask, SpeechProfileRefusal::ReadFailed);
         }
+        if (!self::isAsScanned($ask, $path)) {
+            // The file was replaced or edited while FFmpeg read it, so the speech read may be of
+            // the old file, the new one, or both, and the next scan records the new file.
+            return $this->refuse($ask, SpeechProfileRefusal::FileChanged);
+        }
         $read = $profile->getValue();
         $readMs = (int) round(($this->clock->now() - $started) * 1000);
         $this->logger->debug(sprintf(
@@ -106,6 +108,21 @@ class SpeechProfileFileRead
         }
 
         return Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::READ, null, $readMs, $read->seconds()), '', LogLevel::Debug);
+    }
+
+    /**
+     * Whether the file is still the one the last library scan recorded, by its size and modified
+     * time, which it reads from the drive each time.
+     *
+     * @phpstan-impure
+     */
+    private static function isAsScanned(SpeechProfileAsk $ask, string $path): bool
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+
+        return is_file(WindowsLongPath::forPhp($path))
+            && filesize(WindowsLongPath::forPhp($path)) === $ask->fileSize
+            && filemtime(WindowsLongPath::forPhp($path)) === $ask->fileMtime;
     }
 
     /**

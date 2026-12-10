@@ -224,6 +224,21 @@ final class SpeechAlignerTest extends TestCase
         self::assertEqualsWithDelta(25 / 24, $alignment->parts[0]->factor, 0.0005);
     }
 
+    /**
+     * A person who chose the speeds the check tries gets those and no others, with no change
+     * always among them, and a caller that names none gets the aligner's own.
+     */
+    public function testTriesOnlyTheSpeedsAPersonChose(): void
+    {
+        [$lines, , $profile] = self::broken('pal');
+
+        $without = (new SpeechAligner())->align($profile, self::cues($lines), [SubtitleSpeed::FilmToCinema]);
+
+        self::assertSame([SubtitleSpeed::None, SubtitleSpeed::FilmToCinema], $without->speedsTried);
+        self::assertTrue($without->isRefused() || abs($without->parts[0]->factor - 25 / 24) > 0.0005, 'The PAL speed was not tried, so it was not found.');
+        self::assertSame(SpeechAligner::speedsFor(), (new SpeechAligner())->align($profile, self::cues(array_slice($lines, 0, 10)))->speedsTried);
+    }
+
     public function testTakesOutTheLinesOfTheSceneTheVideoLacks(): void
     {
         [$lines, $truth, $profile] = self::broken('cut');

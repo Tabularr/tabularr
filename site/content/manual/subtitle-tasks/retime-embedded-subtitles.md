@@ -23,7 +23,7 @@ For each selected SRT track, the task:
 
 The text of every cue stays as it was.
 
-With the *Sync Method* *Against the Speech*, each track is lined up with the speech of the video instead, and a track the speech does not line up clearly stays as it was, with the reason in the run's list.
+With the *Sync Method* *Against the Speech*, each track is lined up with the speech of the video instead, and a track the speech does not line up clearly stays as it was, with the reason in the run's list. With it, *Audio Track* chooses the track to listen to, *Original Language* by default for the track in the film's original language, or a track by its position, such as *Track 2* for the second audio track of the video, and *Speeds to Try* chooses which frame rate changes the check tries, *Changes to and from 25 fps* by default.
 
 ## How it works
 

@@ -25,6 +25,7 @@ function drawPanel({hasAfter = true, strip = ''} = {}) {
         <button class="part" data-action="subtitles.speech-seek" data-seek-ms="12000" data-view="after">Check</button>
         <table><tbody><tr class="cue" data-action="subtitles.speech-seek" data-now-ms="4000" data-after-ms="1000"><td>1</td></tr></tbody></table>
         <button class="track" data-action="subtitles.speech-track" data-track="2">Use the Spanish Audio Track</button>
+        <div class="speeds" data-action-change="subtitles.speech-speeds"><input name="speech_speeds" value="pal"></div>
         <div data-step-player></div>
         <script type="application/json" data-speech-source>${JSON.stringify(NOW)}</script>
         ${hasAfter ? `<script type="application/json" data-speech-after>${JSON.stringify(AFTER)}</script>` : ''}
@@ -112,6 +113,23 @@ describe('subtitle-step-speech', () => {
 
         expect(stepOptions()).toMatchObject({speech_audio_track: 2});
         expect(rendered).toHaveBeenCalled();
+        document.removeEventListener(STEP_RENDER_EVENT, rendered);
+    });
+
+    it('asks for step 2 again with the speeds a person chose, and leaves the default out', () => {
+        const root = drawPanel();
+        const rendered = vi.fn();
+        document.addEventListener(STEP_RENDER_EVENT, rendered);
+        const input = /** @type {HTMLInputElement} */ (root.querySelector('input[name="speech_speeds"]'));
+
+        input.value = 'all';
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(stepOptions()).toMatchObject({speech_speeds: 'all'});
+        expect(rendered).toHaveBeenCalledTimes(1);
+
+        input.value = 'pal';
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(stepOptions()).not.toHaveProperty('speech_speeds');
         document.removeEventListener(STEP_RENDER_EVENT, rendered);
     });
 

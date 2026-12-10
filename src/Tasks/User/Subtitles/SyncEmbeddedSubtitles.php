@@ -214,7 +214,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
             $planned,
             function (SubtitleTrack $track, string $text) use ($change, $speech, $videoId, &$retimings, &$changes): Result {
                 if ($speech) {
-                    $found = $this->speechTrack->change($videoId, $track->getLanguage(), $text, SubtitleSyncTaskOption::audioStream($this->taskOptions));
+                    $found = $this->speechTrack->change($videoId, $track->getLanguage(), $text, SubtitleSyncTaskOption::audioStream($this->taskOptions), SubtitleSyncTaskOption::speeds($this->taskOptions));
                     if (!$found instanceof SubtitleSyncChange) {
                         return $found;
                     }

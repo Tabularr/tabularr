@@ -218,6 +218,49 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
     }
 
+    /**
+     * A file replaced while FFmpeg reads it keeps no profile, because the speech read may hold the
+     * old file, the new one, or a mix of both, and the next scan records the new file.
+     */
+    public function testAFileReplacedDuringItsReadKeepsNoProfile(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->duringRead = function (string $path): void {
+            file_put_contents($path, 'the video that replaced the one the scan saw, longer');
+            clearstatcache();
+        };
+
+        $this->runTask();
+
+        self::assertSame(['1.mkv'], $this->read);
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
+        self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+    }
+
+    /**
+     * An ask made again from another audio track in the second the read of the first ask began
+     * stays when that read ends, so the track a person chose is read in its turn.
+     */
+    public function testAnAskFromAnotherTrackMadeInTheSecondOfAReadStays(): void
+    {
+        $this->video(1, [
+            ['codec_name' => 'eac3', 'channels' => 6, 'channel_layout' => '5.1(side)', 'tags' => ['language' => 'eng']],
+            ['codec_name' => 'aac', 'channels' => 2, 'channel_layout' => 'stereo', 'tags' => ['language' => 'eng', 'title' => 'Second']],
+        ]);
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->duringRead = function (): void {
+            if ($this->read !== []) {
+                return;
+            }
+            self::assertTrue($this->asks->ask(1, 'en', 1)->isSuccess());
+            $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET asked_at = '2026-12-09 10:00:00'");
+        };
+
+        $this->runTask();
+
+        self::assertSame(1, (int) $this->db->querySingle('SELECT audio_stream FROM runtime.cache_speech_profiles WHERE media_file_id = 1'), 'The ask that stayed is read in the same run.');
+    }
+
     public function testADryRunReadsNothing(): void
     {
         $this->askAt(1, '2026-12-09 10:00:00');

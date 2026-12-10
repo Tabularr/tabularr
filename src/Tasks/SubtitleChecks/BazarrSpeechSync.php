@@ -27,6 +27,11 @@ use App\Tasks\User\Subtitles\SyncSubtitleFiles;
  * and syncs from Edit Subtitles. The sync is Retime Subtitle Files with the method Against the
  * Speech, so it reads the check again from the kept profile, leaves a file it does not line up
  * clearly as it was, and keeps the history and the report every run keeps.
+ *
+ * The launch says that the writer handed the file over, as the hook from Bazarr that listed the
+ * subtitle does, because the sync follows from that hook. Without it the file use check finds a
+ * file Bazarr wrote seconds before and defers it, and nothing runs the sync again. The check
+ * still defers a file written after the launch, because that write is not Bazarr's.
  */
 final readonly class BazarrSpeechSync
 {
@@ -66,6 +71,7 @@ final readonly class BazarrSpeechSync
             'task_key' => $this->registry->keyFor(SyncSubtitleFiles::class),
             'target_paths' => $paths,
             'trigger_source' => Trigger::SOURCE_BAZARR,
+            'writer_handover' => true,
             'options' => [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH],
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {

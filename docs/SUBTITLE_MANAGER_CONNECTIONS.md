@@ -191,7 +191,11 @@ provider, so a blacklist entry keeps nothing from being downloaded again, and it
 to Sync without Delete and Blacklist. `NewSubtitleRequests` writes one
 row per subtitle into `runtime.media_subtitle_requests` and starts the system task Ask the
 Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The task hands the
-rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker.
+rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The
+page's line above the list says that Tabularr is asking, by the name of the connection the run
+asks, and carries the request IDs in `data-subtitle-requests`. When the run ends, it publishes
+`subtitle.requests.ended` with those IDs and what happened, the request's own sentence for one
+request and how many did what was asked for several, and the line says that instead.
 
 | Column | What it holds |
 |---|---|
@@ -223,7 +227,9 @@ rows to `SubtitleManagerRequestRunner`, which sends them one after another from 
 - A request that ends as failed also calls `NewSubtitlesNotifier::requestFailed()`, which
   publishes `subtitle.request.failed` with the sentence, and `app/subtitle-request-toast` raises
   one error toast for it on every open page, because the request can end a minute after the
-  button was pressed. The row shows the sentence no longer as text: it shows the Danger alert
+  button was pressed. A subtitle manager that was not reached or refused the API key is worded
+  by `ConnectionFailure::sentence()`, as the Test button words it, because the failure's own
+  message ends with the request the client sent, which the client's line on the Events page keeps. The row shows the sentence no longer as text: it shows the Danger alert
   Not blacklisted or Not synced, which `NewSubtitlePageRow::requestFailedLabel()` names, with
   the sentence as its tooltip.
 - A failed request the subtitle manager declined is counted apart: its history no longer lists the
