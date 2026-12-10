@@ -1109,9 +1109,11 @@ function drawList(root, afterDrawn = null) {
     if (!filters() || !htmx) {
         return;
     }
-    // The line an action wrote above the list stays until the next action replaces it.
+    // The line an action wrote above the list stays until the next action replaces it, with the
+    // requests it waits for, so it still says how they ended when they end after the drawing.
     const line = notice();
     const kept = line && !line.hasAttribute("data-select-all-line") ? line.innerHTML : "";
+    const keptRequests = kept === "" ? "" : String(line?.dataset.subtitleRequests || "");
     if (afterDrawn === null && redraw.drawing && Date.now() - redraw.since < REDRAW_PATIENCE_MS) {
         redraw.again = true;
         return;
@@ -1134,6 +1136,10 @@ function drawList(root, afterDrawn = null) {
         const drawnLine = notice();
         if (kept !== "" && markRun.jobId === "" && markRun.ended === "" && drawnLine && drawnLine.innerHTML.trim() === "") {
             drawnLine.innerHTML = kept;
+            if (keptRequests !== "") {
+                drawnLine.dataset.subtitleRequests = keptRequests;
+                writeEnded(drawnLine);
+            }
         }
         afterDrawn?.();
         followMarkRun();

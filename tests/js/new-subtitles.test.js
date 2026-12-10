@@ -460,6 +460,37 @@ describe("new-subtitles", () => {
             await vi.waitFor(() => expect(document.getElementById("new-subtitles-notice")?.textContent).toBe("17 subtitles are ignored, and New Subtitles lists them on Ignored."));
         });
 
+        it("keeps the requests a line waits for when the list is drawn again, so the line still says how they ended", async () => {
+            const {htmx} = listPage(1);
+            const root = /** @type {HTMLElement} */ (document.getElementById("new-subtitles"));
+            root.insertAdjacentHTML("beforeend", '<div id="new-subtitles-notice" data-subtitle-requests="31"><div class="inline-status">Tabularr is asking Lab Bazarr to delete and blacklist 1 subtitle and to search for another.</div></div>');
+            htmx.ajax.mockImplementation(() => {
+                /** @type {HTMLElement} */ (document.getElementById("new-subtitles-notice")).outerHTML = '<div id="new-subtitles-notice"></div>';
+                return Promise.resolve();
+            });
+
+            await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 249}}));
+            await vi.waitFor(() => expect(document.getElementById("new-subtitles-notice")?.textContent).toContain("Tabularr is asking Lab Bazarr"));
+            drawRequestsEnded({id: "e5", requests: [31], message: "Lab Bazarr blacklisted the subtitle but did not delete its file, so the file is still beside the video.", done: false});
+
+            expect(document.getElementById("new-subtitles-notice")?.textContent).toBe("Lab Bazarr blacklisted the subtitle but did not delete its file, so the file is still beside the video.");
+        });
+
+        it("says how the requests ended when they end while the list is being drawn again", async () => {
+            const {htmx} = listPage(1);
+            const root = /** @type {HTMLElement} */ (document.getElementById("new-subtitles"));
+            root.insertAdjacentHTML("beforeend", '<div id="new-subtitles-notice" data-subtitle-requests="32"><div class="inline-status">Tabularr is asking Lab Bazarr to sync 1 subtitle with the sound of its video, which takes about a minute.</div></div>');
+            htmx.ajax.mockImplementation(() => {
+                /** @type {HTMLElement} */ (document.getElementById("new-subtitles-notice")).outerHTML = '<div id="new-subtitles-notice"></div>';
+                drawRequestsEnded({id: "e6", requests: [32], message: "Lab Bazarr synced the subtitle.", done: true});
+                return Promise.resolve();
+            });
+
+            await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 249}}));
+
+            await vi.waitFor(() => expect(document.getElementById("new-subtitles-notice")?.textContent).toBe("Lab Bazarr synced the subtitle."));
+        });
+
         describe("subtitles that arrive while the list is held", () => {
             /** A list drawn at noon whose row 1 is checked, so a change does not draw it again. */
             const heldList = () => {
