@@ -45,7 +45,7 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 final readonly class SubtitleContentFactsReader
 {
     /** Raise this when what the facts hold or how they are worked out changes, so every kept answer is read again. */
-    public const int VERSION = 10;
+    public const int VERSION = 11;
 
     /** The formats the cleaner works on, by the extension the clean preview takes. */
     private const array CLEANED_AS = ['srt' => 'srt', 'ass' => 'ass', 'ssa' => 'ass'];

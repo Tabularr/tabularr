@@ -322,6 +322,13 @@ which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 a
 `runtime.db`. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Speech" describes it.
 
+`cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
+Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `sibling_lines`,
+each -1 when not counted, and `line_gaps`, a JSON list of the stretches without lines, each
+`[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, where a kept row
+reads as not counted until the row is compared again, which happens because its rules key differs from the current one.
+SUBTITLE_MANAGER.md "What a row says about its subtitle" says what New Subtitles reads from them.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main

@@ -11,6 +11,8 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -37,7 +39,8 @@ final class NewSubtitleAlertKindTest extends TestCase
 
     /**
      * A kind added later takes the next free bit, so the sets of kinds kept before it was added
-     * still mean what they meant, while the menu lists Speech after Timing.
+     * still mean what they meant, while the menu lists Speech, May Be Forced, and Lines Missing
+     * after Timing.
      */
     public function testEachKindKeepsTheBitItWasGiven(): void
     {
@@ -46,7 +49,7 @@ final class NewSubtitleAlertKindTest extends TestCase
             $bits[$kind->value] = $kind->bit();
         }
 
-        self::assertSame(['reads_as' => 1, 'ads' => 2, 'text_errors' => 4, 'long_lines' => 8, 'timing' => 16, 'speech' => 512, 'no_language_tag' => 32, 'video_changed' => 64, 'not_read' => 128, 'no_alerts' => 256], $bits);
+        self::assertSame(['reads_as' => 1, 'ads' => 2, 'text_errors' => 4, 'long_lines' => 8, 'timing' => 16, 'speech' => 512, 'may_be_forced' => 1024, 'lines_missing' => 2048, 'no_language_tag' => 32, 'video_changed' => 64, 'not_read' => 128, 'no_alerts' => 256], $bits);
     }
 
     public function testASpeechCheckThatFoundAChangeIsSpeech(): void
@@ -88,6 +91,8 @@ final class NewSubtitleAlertKindTest extends TestCase
             'a comparison that runs late' => [NewSubtitleReason::New, $compared(self::comparison(4_000)), [NewSubtitleAlertKind::Timing]],
             'a comparison that lines up' => [NewSubtitleReason::New, $compared(self::comparison(0)), [NewSubtitleAlertKind::NoAlerts]],
             'a comparison that waits' => [NewSubtitleReason::New, $compared(SubtitleComparison::pending()), [NewSubtitleAlertKind::NotRead]],
+            'few lines that may be forced, in place of where they stop' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 600_000, 0, '', ''), self::EPISODE_MS, 23.976, comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420))), [NewSubtitleAlertKind::MayBeForced]],
+            'a stretch without lines' => [NewSubtitleReason::New, $compared(self::comparison(0)->withLines(new SubtitleLineCounts(380, 420, [new SubtitleLineGap(600_000, 720_000, 31)]))), [NewSubtitleAlertKind::LinesMissing]],
             'no cues' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), self::EPISODE_MS, 23.976), [NewSubtitleAlertKind::NotRead]],
             'cues unreadable' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, null, '', 'The parser could not read it.'), self::EPISODE_MS, 23.976), [NewSubtitleAlertKind::NotRead]],
             'no video length' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''), null, null), [NewSubtitleAlertKind::NotRead]],
@@ -121,7 +126,7 @@ final class NewSubtitleAlertKindTest extends TestCase
     public function testTheMenuNamesTheKindsInTheirOrder(): void
     {
         self::assertSame(
-            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'Speech', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
+            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'Speech', 'May Be Forced', 'Lines Missing', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
             array_map(static fn(NewSubtitleAlertKind $kind): string => $kind->label(), NewSubtitleAlertKind::cases()),
         );
     }

@@ -13,7 +13,7 @@ use App\Core\Database\Migration\RuntimeSteps\R105RenamedTaskHandles;
 use App\Core\Database\Migration\RuntimeSteps\R106OrderFollowUps;
 use App\Core\Database\Migration\RuntimeSteps\R107SpeechProfiles;
 use App\Core\Database\Migration\RuntimeSteps\R108SpeechChecks;
-use App\Core\Database\Migration\RuntimeSteps\R110TemporaryEpisodeTitlesHandle;
+use App\Core\Database\Migration\RuntimeSteps\R109SubtitleLineCounts;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
@@ -104,6 +104,7 @@ use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\Migration\RuntimeSteps\R98KeptFlatOrders;
 use App\Core\Database\Migration\RuntimeSteps\R99MediaManagerReadPaces;
+use App\Core\Database\Migration\RuntimeSteps\R110TemporaryEpisodeTitlesHandle;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -245,6 +246,7 @@ final class RuntimeSchemaMigrator
             new R106OrderFollowUps(),
             new R107SpeechProfiles(),
             new R108SpeechChecks(),
+            new R109SubtitleLineCounts(),
             new R110TemporaryEpisodeTitlesHandle(),
         ];
     }

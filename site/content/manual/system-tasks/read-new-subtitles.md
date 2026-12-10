@@ -55,7 +55,7 @@ It changes no file and no check, so there is nothing to undo.
 
 <!-- task:skips ea79ef4f -->
 
-A subtitle it read already is not read again until it is listed again, such as when its file changes or a checked subtitle waits again. A subtitle whose file is gone, and one of a language the page does not list, are left as they are.
+A subtitle it read already is not read again until it is listed again, such as when its file changes or a checked subtitle waits again. An update of Tabularr that changes how the alerts are worked out makes it read every listed subtitle again, so the new alerts reach the rows it read before. A subtitle whose file is gone, and one of a language the page does not list, are left as they are.
 
 ## What overrides it
 

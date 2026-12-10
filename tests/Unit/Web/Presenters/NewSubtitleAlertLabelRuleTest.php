@@ -9,6 +9,9 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineGaps;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingFit;
@@ -31,7 +34,7 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
     private const int MAX_WORDS = 3;
 
     /** A number with its unit, or the pair of frame rates of a speed, reads as one word of a label. */
-    private const string AMOUNT = '/\d[\d.,]*(?:%| (?:s|min)\b)?(?: \d+ s\b)?(?: to \d[\d.]*)?/';
+    private const string AMOUNT = '/\d[\d.,]*(?:%| (?:s|min|h)\b)?(?: \d+ s\b)?(?: to \d[\d.]*)?/';
 
     public function testEveryAlertLabelFollowsTheRule(): void
     {
@@ -55,7 +58,7 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
     /** The rule's own examples pass, and a label of the kind the rule replaced fails on its length. */
     public function testTheRuleCountsANumberWithItsUnitAsOneWord(): void
     {
-        foreach (['Ends 3 s late', 'Ends 9 min 59 s late', 'Speed 23.976 to 25', 'Stops at 79%', 'Runs 1.4 s early'] as $label) {
+        foreach (['Ends 3 s late', 'Ends 9 min 59 s late', 'Speed 23.976 to 25', 'Stops at 79%', 'Runs 1.4 s early', 'Lines missing 1.7 h'] as $label) {
             self::assertLessThanOrEqual(self::MAX_WORDS, count(preg_split('/\s+/', (string) preg_replace(self::AMOUNT, 'N', $label)) ?: []), $label);
         }
         self::assertGreaterThan(self::MAX_CHARACTERS, mb_strlen('Nothing to compare the timing with'));
@@ -111,6 +114,20 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
         for ($offset = 100; $offset <= $hour * 3; $offset = (int) ($offset * 1.07) + 13) {
             foreach ([$offset, -$offset] as $signed) {
                 $labels[SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, $signed, SubtitleSpeed::None, 300, 320, 330, 0.9), $reference, 'k', 5)->label()] = [];
+            }
+        }
+
+        // A subtitle that may be forced, and stretches without lines from a minute to hours, alone and together.
+        $found = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::None, 300, 320, 330, 0.9), $reference, 'k', 5);
+        $counted = static fn(SubtitleLineCounts $lines): array => SubtitleRowFacts::describe(new SubtitleContentFacts(400, 1_000, $hour * 2, 0, '', ''), $hour * 2, 23.976, comparison: $found->withLines($lines))->facts();
+        foreach ([...$counted(new SubtitleLineCounts(5, 900)), ...$counted(new SubtitleLineCounts(5, null))] as $fact) {
+            $labels[$fact['label']] = [];
+        }
+        for ($length = SubtitleLineGaps::MIN_GAP_MS; $length <= $hour * 6; $length = (int) ($length * 1.13) + 7) {
+            foreach ([[new SubtitleLineGap(0, $length, 20)], [new SubtitleLineGap(0, $length, 20), new SubtitleLineGap($length + 9_000, $length * 2 + 9_000, 25)]] as $gaps) {
+                foreach ($counted(new SubtitleLineCounts(900, 920, $gaps)) as $fact) {
+                    $labels[$fact['label']] = [];
+                }
             }
         }
 

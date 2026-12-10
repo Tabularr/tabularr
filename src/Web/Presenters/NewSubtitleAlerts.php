@@ -28,8 +28,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * {@see NewSubtitleRowText}'s own words, and every label follows CODING_STANDARDS "Alert labels".
  *
  * Each alert names the step of Edit Subtitles that fixes what it found, through {@see stepOf()}:
- * Basic Sync for the timing, Label for the language, Clean for ads, and Fix for long lines and text
- * errors. An alert that no step fixes, such as Not read yet or File replaced, names none.
+ * Basic Sync for the timing, Label for the language and for a subtitle that may be forced, Clean
+ * for ads, and Fix for long lines and text errors. An alert that no step fixes, such as Not read
+ * yet, File replaced, or Lines missing, names none.
  *
  * What a check against the speech of the video found is one more alert, marked with a wave, which
  * opens Sync to Speech: a change to write in the warning color, and a check that could not line
@@ -103,7 +104,8 @@ final readonly class NewSubtitleAlerts
             SubtitleRowFacts::CLEAN_KIND => SubtitleAction::Clean,
             SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::LongLines->value,
             SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::TextErrors->value => SubtitleAction::Fix,
-            SubtitleRowFacts::LANGUAGE_KIND => SubtitleAction::Label,
+            SubtitleRowFacts::LANGUAGE_KIND,
+            SubtitleRowFacts::FORCED_KIND => SubtitleAction::Label,
             SubtitleRowFacts::COMPARE_KIND,
             SubtitleTimingKind::EndsAfterVideo->value,
             SubtitleTimingKind::StartsAfterVideo->value,
