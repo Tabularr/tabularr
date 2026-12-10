@@ -148,7 +148,7 @@ the Show Advanced rule. A piece shared across the app is a component of
 | `.settings-action-status` | The status line under a lone action button in a stacked value column, such as Show Hidden Tips Again's. It lines up with the button's end and takes no room while it is empty. |
 | `.settings-row-desc--warn` | A description line that carries a warning, in the warning color. |
 | `.caveat-icon` | The warning icon before one sentence of a description. `base.css` owns it, and a task option's `warning` draws it too. |
-| `.settings-rail`, `.settings-rail-title` | The rail `$shellRail()` renders. Each link is a `section-nav-item`, and `app/settings-rail` marks the active one. |
+| `.settings-rail`, `.settings-rail-title` | The rail `$shellRail()` renders. Each link is a `section-nav-item`, and `app/settings-rail` marks the active one, the first shown section whose bottom is still under the reading line just below the header, so the mark follows the scroll into the next section as soon as the one above has scrolled away, the last section and those Show Advanced shows included. |
 | `.settings-rail-group` | A small heading over the rail links whose section entry sets the same `group`. A `section-nav-sep` ends the run when an entry with no group follows. |
 | `.settings-in-browser`, `.settings-in-desktop` | What a section's tag or rail heading reads in a browser, and in the desktop app. `$sectionHead()` and `$shellRail()` render both when the section's entry sets `shellTag` or `shellGroup`. |
 | `.settings-advanced-toggle` | The Show Advanced switch, first in `.settings-action-bar-actions` on every page that has one. |
