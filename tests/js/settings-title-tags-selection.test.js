@@ -385,6 +385,28 @@ describe("title tag selection", () => {
         });
     }
 
+    it("drags the checked rows as a live update drew them again, and never a checked row of another page", () => {
+        render("all", ["1", "2", "3"]);
+        initTitleTagSelection();
+        click(box("1"));
+        click(box("3"));
+
+        // A live update draws the same rows again, and the checked ones stay checked and drag together.
+        render("all", ["1", "2", "3"]);
+        expect(checked()).toEqual(["1", "3"]);
+        expect(drag(document.querySelector('tr[data-tag-id="3"] [data-ttag-drag]')).moved).toEqual([["text/plain", "1,3"]]);
+
+        // One that drops a checked row leaves it out of the drag.
+        render("all", ["1", "2"]);
+        expect(drag(document.querySelector('tr[data-tag-id="1"] [data-ttag-drag]')).moved).toEqual([["text/plain", "1"]]);
+
+        // The next page shows none of the checked rows, so its row drags alone.
+        click(box("2"));
+        render("all", ["4", "5", "6"]);
+        expect(checked()).toEqual([]);
+        expect(drag(document.querySelector('tr[data-tag-id="5"] [data-ttag-drag]')).moved).toEqual([["text/plain", "5"]]);
+    });
+
     it("drags a connection's Imported row as its tag, and the checked rows as their tags, never as the links", () => {
         renderLinks([["10", "1"], ["11", "2"], ["12", "3"]]);
         initTitleTagSelection();
