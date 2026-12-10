@@ -129,6 +129,30 @@ class SubtitleChecks
         return Result::successWithBool($videos->getValue() !== [], 'Looked for the video of a subtitle.', LogLevel::Debug)->withCategory(self::category());
     }
 
+    /**
+     * The video this subtitle file belongs to, as New Subtitles links them, or null when its media
+     * item holds no live video, which a sync against the speech listens to.
+     *
+     * @return Result<int|null>
+     */
+    public function videoOfSubtitle(int $subtitleFileId): Result
+    {
+        $file = $this->subtitleFile($subtitleFileId);
+        if ($file->isFailure()) {
+            return $file;
+        }
+        $subtitle = $file->getValue();
+        if ($subtitle === null) {
+            return Result::successWithNullableInt(null, 'The file is no live subtitle.', LogLevel::Debug);
+        }
+        $video = $this->videoOf($subtitle);
+        if ($video->isFailure()) {
+            return $video;
+        }
+
+        return Result::successWithNullableInt($video->getValue()?->id, 'Looked for the video of a subtitle.', LogLevel::Debug);
+    }
+
     /** The settings of the New Subtitles section on the Scanning settings page, read now. */
     public function settings(): NewSubtitleSettings
     {

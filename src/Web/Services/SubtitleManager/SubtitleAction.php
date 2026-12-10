@@ -19,6 +19,7 @@ enum SubtitleAction: string
     case Clean = 'clean';
     case Fix = 'fix';
     case Sync = 'sync';
+    case SpeechSync = 'speech';
     case Convert = 'convert';
     case Cover = 'cover';
     case Extract = 'extract';
@@ -33,6 +34,7 @@ enum SubtitleAction: string
             self::Clean => 'Clean',
             self::Fix => 'Fix',
             self::Sync => 'Basic Sync',
+            self::SpeechSync => 'Sync to Speech',
             self::Convert => 'Convert',
             self::Cover => 'Cover Burned-in Subtitles',
             self::Extract => 'Extract',
@@ -53,6 +55,7 @@ enum SubtitleAction: string
             self::Clean => '<i class="fa-solid fa-broom" aria-hidden="true"></i>',
             self::Fix => Icon::SubtitleFix->html(),
             self::Sync => '<i class="fa-solid fa-stopwatch" aria-hidden="true"></i>',
+            self::SpeechSync => Icon::SubtitleSpeech->html(),
             self::Convert => Icon::SubtitleConvert->html(),
             self::Cover => '<i class="fa-solid fa-paint-roller" aria-hidden="true"></i>',
             self::Extract => Icon::SubtitleExtract->html(),
@@ -77,14 +80,14 @@ enum SubtitleAction: string
     public function hasStep(): bool
     {
         return match ($this) {
-            self::Label, self::Clean, self::Fix, self::Sync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash => true,
+            self::Label, self::Clean, self::Fix, self::Sync, self::SpeechSync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash => true,
         };
     }
 
     /** Whether the action sits in the bar's More menu rather than on its own button. */
     public function inMoreMenu(): bool
     {
-        return in_array($this, [self::Sync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash], true);
+        return in_array($this, [self::Sync, self::SpeechSync, self::Convert, self::Cover, self::Extract, self::Embed, self::Trash], true);
     }
 
     /** The verb that finishes "can't be …", for the reason a button is disabled. */
@@ -94,7 +97,7 @@ enum SubtitleAction: string
             self::Label => 'labeled',
             self::Clean => 'cleaned',
             self::Fix => 'fixed',
-            self::Sync => 'synced',
+            self::Sync, self::SpeechSync => 'synced',
             self::Convert => 'converted',
             self::Cover => 'covered',
             self::Extract => 'extracted',

@@ -50,6 +50,31 @@ final readonly class SpeechProfile
         return $this->length() / self::VALUES_PER_SECOND;
     }
 
+    /**
+     * The bytes as {@see \App\MediaProcessing\Subtitles\Timing\SpeechAligner} reads them, where 0
+     * is the loudest and a larger byte is quieter, which is this profile's scale turned over.
+     */
+    public function forAligner(): string
+    {
+        return self::turned($this->bytes);
+    }
+
+    /**
+     * Profile bytes on the other of the two scales: a byte b becomes 255 - b, so the kept scale,
+     * where 255 is the loudest, becomes the aligner's, where 0 is, and back.
+     */
+    public static function turned(string $bytes): string
+    {
+        $from = '';
+        $to = '';
+        for ($b = 0; $b <= self::LOUDEST; $b++) {
+            $from .= chr($b);
+            $to .= chr(self::LOUDEST - $b);
+        }
+
+        return strtr($bytes, $from, $to);
+    }
+
     /** The power at hundredth `$at` in decibels, which the loudest byte holds as {@see $topDb}. */
     public function decibelsAt(int $at): float
     {

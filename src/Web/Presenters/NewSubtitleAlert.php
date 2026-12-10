@@ -21,6 +21,7 @@ final readonly class NewSubtitleAlert
     /**
      * @param int|null $offsetMs the Basic Sync offset the button fills in, in milliseconds, or null
      * @param SubtitleAction|null $step the step of Edit Subtitles that fixes what the alert found, or null when none does
+     * @param bool $speech whether a check against the speech of the video found it, which the alert marks with a wave
      */
     public function __construct(
         public string $label,
@@ -29,6 +30,7 @@ final readonly class NewSubtitleAlert
         public ?SubtitleSpeed $speed = null,
         public ?int $offsetMs = null,
         public ?SubtitleAction $step = null,
+        public bool $speech = false,
     ) {}
 
     /** The sentence a click on the alert ends its tooltip with, which names the step it opens, or empty when no step fixes it. */

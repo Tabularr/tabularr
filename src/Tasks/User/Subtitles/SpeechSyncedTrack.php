@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechSync;
+use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\Tasks\Execution\TaskDeadline;
+
+/**
+ * The change that lines one SRT track of a video up with the speech of the video, for Retime
+ * Embedded Subtitles with the Sync Method Against the Speech. A track it leaves as it was gets a
+ * no-op whose message is the reason, which the video's report lists under the track.
+ */
+final readonly class SpeechSyncedTrack
+{
+    public function __construct(
+        private SpeechSync $speechSync,
+        private CueListLoader $cueLoader,
+        private TaskDeadline $deadline,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * @param int|null $videoId The video's media file, or null when Tabularr holds no row for it.
+     * @param string $language The track's language, which chooses the audio track when the film's original language is not known.
+     * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
+     * @return SubtitleSyncChange|Result<mixed>
+     */
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream): SubtitleSyncChange|Result
+    {
+        if ($videoId === null) {
+            return Result::noOp('Not synced to the speech, because Tabularr holds no row for the video', LogLevel::Verbose);
+        }
+        $cues = $this->cueLoader->fromText($text, 'srt', 'track.srt')->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            return Result::noOp(SubtitleRetimer::NO_TIMING, LogLevel::Verbose);
+        }
+        $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked())
+            ->log($this->resultHandler, __METHOD__);
+        if ($checked->isNoOp()) {
+            return Result::noOp('Not synced to the speech, because the read of the speech was stopped', LogLevel::Verbose);
+        }
+        if ($checked->isFailure()) {
+            return Result::dependencyFailure('Could not listen to the speech of the video')->withCause($checked);
+        }
+        $check = $checked->getValue();
+        if ($check->kind() === SpeechCheckKind::InSync) {
+            return Result::noOp('Already in sync with the speech', LogLevel::Verbose);
+        }
+
+        return $check->change() ?? Result::noOp('Not synced to the speech, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose);
+    }
+}

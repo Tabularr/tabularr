@@ -1254,6 +1254,9 @@ enum Icon: string
     /** Ask a subtitle manager to sync a subtitle with the sound of its video: Ask Bazarr to Sync. */
     case SubtitleAskSync = 'subtitle-ask-sync';
 
+    /** What a check against the speech of the video found, on an alert of New Subtitles, and the buttons Check Speech and Sync to Speech. */
+    case SubtitleSpeech = 'subtitle-speech';
+
     /** A subtitle whose measures ask for no look, in the Alerts column. */
     case SubtitleNothingToSay = 'subtitle-nothing-to-say';
 
@@ -1808,6 +1811,7 @@ enum Icon: string
             self::SubtitleBasicSync => 'fa-gauge-high',
             self::SubtitleBlacklist => 'fa-thumbs-down',
             self::SubtitleAskSync   => 'fa-wave-square',
+            self::SubtitleSpeech    => 'fa-wave-square',
             self::SubtitleNothingToSay => 'fa-circle-check',
             self::SubtitleFromBazarr => 'fa-cloud-arrow-down',
             self::SubtitleDownloadWaiting => 'fa-hourglass-half',

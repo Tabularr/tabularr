@@ -11,6 +11,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\MediaTable\Presets\MediaControlRegistry;
 use App\MediaTable\Presets\UiPreset;
@@ -90,6 +91,7 @@ final readonly class SettingsValueLabels
             'security_network_access' => self::caseLabels(NetworkAccess::cases()),
             'server.listen' => self::caseLabels(ListenScope::cases()),
             DetailedMediaInfoMode::SETTING => self::caseLabels(DetailedMediaInfoMode::cases()),
+            SpeechCheckSetting::KEY => self::caseLabels(SpeechCheckSetting::cases()),
             'security_certificate_validation' => self::CERTIFICATE_VALIDATION,
             'general.theme' => $this->themeDiscovery->discover() ?: self::FALLBACK_THEMES,
             'metadata.provider_language' => self::choiceLabels($this->providerLocales->languageChoice('')['options']),
@@ -148,7 +150,7 @@ final readonly class SettingsValueLabels
     }
 
     /**
-     * @param list<AuthMethod>|list<AuthRequirement>|list<NetworkAccess>|list<ListenScope>|list<DetailedMediaInfoMode> $cases
+     * @param list<AuthMethod>|list<AuthRequirement>|list<NetworkAccess>|list<ListenScope>|list<DetailedMediaInfoMode>|list<SpeechCheckSetting> $cases
      * @return array<string, string>
      */
     private static function caseLabels(array $cases): array

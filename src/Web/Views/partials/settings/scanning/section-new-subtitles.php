@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Web\Config\Feature;
 use App\Web\Config\FeatureSetting;
 use App\Web\Config\Icon;
 use App\Web\Controllers\NewSubtitlesSettingsController;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LanguageListField;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\ValueCatalogs\CatalogEntry;
 
@@ -27,6 +31,8 @@ use App\Web\ValueCatalogs\CatalogEntry;
  * @var callable(mixed): bool $isBool Whether a stored value reads as on.
  * @var callable(string, bool): string $toggle Renders a settings switch.
  * @var callable(string, string=): string $sectionHead Renders a section header from `$shellSections`.
+ * @var callable(string ...): string $adv Marks a row advanced (' data-advanced' or '').
+ * @var callable(string, string, string=): (int|string) $bound A key's lower or upper bound.
  * @var list<array{id: int, name: string}> $newSubtitleLibraries The libraries List Existing Subtitles offers.
  * @var list<CatalogEntry> $newSubtitleLanguages The languages Languages to List offers.
  */
@@ -118,6 +124,73 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
                         <?= Icon::ListExistingSubtitles->html() ?> List Existing Subtitles
                     </button>
                 <?php endif; ?>
+            </div>
+        </div>
+
+        <?php $speechSetting = $feature(SpeechCheckSetting::KEY); ?>
+        <div class="settings-row settings-row--align-start" data-setting-key="speech_sync.new_subtitles">
+            <div class="settings-row-key">
+                <strong>Check New Subtitles Against the Speech</strong>
+                <span class="settings-row-desc"><?= ViewEscape::escape($speechSetting->description) ?></span>
+                <?= Callout::html(ViewEscape::escape($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
+            </div>
+            <div class="settings-row-value">
+                <div data-combo="<?= ViewEscape::jsonAttribute([
+                    'name' => 'speech_sync.new_subtitles',
+                    'options' => $speechSetting->choices,
+                    'value' => SpeechCheckSetting::fromSetting($val(SpeechCheckSetting::KEY) ?? $def(SpeechCheckSetting::KEY))->value,
+                    'ariaLabel' => 'Check New Subtitles Against the Speech',
+                ]) ?>"></div>
+            </div>
+        </div>
+
+        <div class="settings-row" data-setting-key="speech_sync.bazarr_check">
+            <div class="settings-row-key">
+                <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Speech</strong>
+                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while <?= OptionName::html('List New Subtitles') ?> is on.</span>
+            </div>
+            <div class="settings-row-value">
+                <?= $toggle('speech_sync.bazarr_check', $switchOn('speech_sync.bazarr_check')) ?>
+            </div>
+        </div>
+
+        <div class="settings-row" data-setting-key="speech_sync.bazarr_write">
+            <div class="settings-row-key">
+                <strong id="setting-title-speech-sync-bazarr-write">Sync Subtitles from Bazarr to the Speech</strong>
+                <span class="settings-row-desc">Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it.</span>
+            </div>
+            <div class="settings-row-value">
+                <?= $toggle('speech_sync.bazarr_write', $switchOn('speech_sync.bazarr_write')) ?>
+            </div>
+        </div>
+
+        <div class="settings-row"<?= $adv('speech_profiles.keep_days') ?> data-setting-key="speech_profiles.keep_days">
+            <div class="settings-row-key">
+                <strong>Keep Speech Profiles</strong>
+                <span class="settings-row-desc">Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing.</span>
+            </div>
+            <div class="settings-row-value">
+                <div class="control-affix control-affix--with-unit">
+                    <input type="number" class="control" name="speech_profiles.keep_days" aria-label="Keep Speech Profiles"
+                           min="<?= $bound('speech_profiles.keep_days', 'min') ?>" max="<?= $bound('speech_profiles.keep_days', 'max') ?>"
+                           value="<?= ViewEscape::escape($val('speech_profiles.keep_days') ?? $def('speech_profiles.keep_days')) ?>">
+                    <?= SettingsUnitChip::html('days') ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-row"<?= $adv('speech_profiles.max_mb') ?> data-setting-key="speech_profiles.max_mb">
+            <div class="settings-row-key">
+                <strong>Most Space for Speech Profiles</strong>
+                <span class="settings-row-desc">Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video.</span>
+            </div>
+            <div class="settings-row-value">
+                <div class="control-affix control-affix--with-unit">
+                    <input type="number" class="control" name="speech_profiles.max_mb" aria-label="Most Space for Speech Profiles"
+                           min="<?= $bound('speech_profiles.max_mb', 'min') ?>" max="<?= $bound('speech_profiles.max_mb', 'max') ?>"
+                           value="<?= ViewEscape::escape($val('speech_profiles.max_mb') ?? $def('speech_profiles.max_mb')) ?>">
+                    <?= SettingsUnitChip::html('MB') ?>
+                </div>
             </div>
         </div>
 

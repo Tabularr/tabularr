@@ -165,6 +165,23 @@ class SubtitleComparisonRepository
     }
 
     /**
+     * Deletes the comparisons of one video's subtitles that used this reference, which a check of
+     * the reference against the speech asks for when it ends, so each is compared again with what
+     * the check found.
+     *
+     * @return Result<int> how many comparisons it deleted
+     */
+    public function deleteWithReference(int $videoId, string $referenceKey): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE video_file_id = :video AND reference_key = :reference',
+            [':video' => [$videoId, SQLITE3_INTEGER], ':reference' => [$referenceKey, SQLITE3_TEXT]],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Deletes the comparisons made more than {@see KEEP_DAYS} days before `$now`, which Prune
      * History and Logs asks for, because a file Basic Sync changes adds a row for each of its
      * stamps. A deleted comparison a row still needs is made again the next time the row shows.

@@ -224,6 +224,47 @@ describe('subtitle-preview', () => {
         expect(players[0].setSubtitles).toHaveBeenCalledWith([{kind: 'ass', text: '1\n00:00:01,000 --> 00:00:02,000\nTide\n'}]);
     });
 
+    it('keeps Follow video as the person left it when the next column of the same video takes the player', async () => {
+        const first = column();
+        mountColumn(first);
+        await settle();
+        const follow = /** @type {HTMLInputElement} */ (first.querySelector('.follow'));
+        follow.checked = false;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        first.remove();
+        await settle();
+        const second = column({source: 'embedded:12:uid:9', kind: 'ass'});
+        mountColumn(second);
+        await settle();
+        const scroller = /** @type {HTMLElement} */ (second.querySelector('.sp-cues-scroll'));
+        Object.defineProperty(scroller, 'clientHeight', {value: 10});
+        const cue = /** @type {HTMLElement} */ (second.querySelectorAll('tbody tr')[1]);
+        Object.defineProperty(cue, 'offsetTop', {value: 300});
+        players[0].tick(3.5);
+
+        expect(/** @type {HTMLInputElement} */ (second.querySelector('.follow')).checked).toBe(false);
+        expect(cue.classList.contains('is-playing')).toBe(true);
+        expect(scroller.scrollTop).toBe(0);
+    });
+
+    it('follows the video in a column of another video, whatever the last column was left at', async () => {
+        const first = column();
+        mountColumn(first);
+        await settle();
+        const follow = /** @type {HTMLInputElement} */ (first.querySelector('.follow'));
+        follow.checked = false;
+        follow.dispatchEvent(new Event('change', {bubbles: true}));
+
+        first.remove();
+        await settle();
+        const other = column({videoId: 13});
+        mountColumn(other);
+        await settle();
+
+        expect(/** @type {HTMLInputElement} */ (other.querySelector('.follow')).checked).toBe(true);
+    });
+
     it('starts on the audio in the language of the subtitle and follows the next subtitle to its own language', async () => {
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
             ok: true,

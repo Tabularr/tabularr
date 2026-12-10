@@ -94,6 +94,9 @@ final class TriggerHookControllerTest extends TestCase
     /** @var list<string> the subtitle paths the hook reported to New Subtitles */
     private array $reported = [];
 
+    /** @var list<int> the media files the hook asked a check against the speech for */
+    private array $speechAsked = [];
+
     protected function setUp(): void
     {
         $this->logger = new \Tests\Support\Logging\SpyLogger();
@@ -142,6 +145,7 @@ final class TriggerHookControllerTest extends TestCase
             $this->checkCode,
             \Tests\Support\Web\TriggerCallerReaderFactory::create(self::createStub(\App\Config\Config::class)),
             $this->bazarrArrivals(),
+            $this->newSubtitles(),
         );
     }
 
@@ -1006,6 +1010,7 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame(['add'], array_column($this->receipts, 'event'));
         self::assertSame([1], array_column($this->receipts, 'paths'));
         self::assertSame([$subtitle], $this->reported, 'A subtitle written over a file Tabularr holds is reported at once.');
+        self::assertSame([77], $this->speechAsked, 'The subtitle that now waits is asked a check against the speech, which the setting decides.');
     }
 
     /** A task whose include_extensions names containers reads the video beside the new subtitle. */
@@ -1062,6 +1067,7 @@ final class TriggerHookControllerTest extends TestCase
         ));
 
         self::assertSame([], $this->reported, 'A subtitle that is not on disk is not reported.');
+        self::assertSame([], $this->speechAsked, 'A subtitle that is not on disk is not checked against the speech.');
     }
 
     /**
@@ -1577,13 +1583,26 @@ final class TriggerHookControllerTest extends TestCase
     private function bazarrArrivals(): \App\Tasks\SubtitleChecks\BazarrSubtitleArrivals
     {
         $arrivals = self::createStub(\App\Tasks\SubtitleChecks\BazarrSubtitleArrivals::class);
-        $arrivals->method('written')->willReturnCallback(function (string $path): bool {
+        $arrivals->method('waitingFile')->willReturnCallback(function (string $path): int {
             $this->reported[] = $path;
 
-            return true;
+            return 77;
         });
 
         return $arrivals;
+    }
+
+    /** New Subtitles, which records each media file the hook asks a check against the speech for. */
+    private function newSubtitles(): \App\Web\Services\NewSubtitlesPage
+    {
+        $page = self::createStub(\App\Web\Services\NewSubtitlesPage::class);
+        $page->method('askSpeechForBazarr')->willReturnCallback(function (int $mediaFileId): Result {
+            $this->speechAsked[] = $mediaFileId;
+
+            return Result::successWithInt(1);
+        });
+
+        return $page;
     }
 
     /** The controller over another trigger repository, for a test that asserts how it is read. */
@@ -1611,6 +1630,7 @@ final class TriggerHookControllerTest extends TestCase
             $this->checkCode,
             \Tests\Support\Web\TriggerCallerReaderFactory::create(self::createStub(\App\Config\Config::class)),
             $this->bazarrArrivals(),
+            $this->newSubtitles(),
         );
     }
 

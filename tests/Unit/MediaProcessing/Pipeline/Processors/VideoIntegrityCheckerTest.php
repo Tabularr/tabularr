@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Process\ProcessPriority;
 use App\Core\Process\ToolAvailability;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
@@ -237,7 +238,7 @@ final class VideoIntegrityCheckerTest extends TestCase
             }
 
             #[\Override]
-            public function runWatched(CommandLine $command, ?int $timeoutSeconds, \Closure $onOutput, \Closure $shouldStop, ?array $environment = null): Result
+            public function runWatched(CommandLine $command, ?int $timeoutSeconds, \Closure $onOutput, \Closure $shouldStop, ?array $environment = null, ProcessPriority $priority = ProcessPriority::Normal): Result
             {
                 $this->decodes++;
 

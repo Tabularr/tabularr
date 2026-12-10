@@ -313,6 +313,15 @@ read yet, with the reason it refused one, such as a video whose audio is only du
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
 that finds no profile asks for it again.
 
+`cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the speech of its
+video found, one row for each subtitle as it is now. Its key names the subtitle with its video's size
+and modification time, and a subtitle file with its own too, so a subtitle or a video that changed is
+checked again under a new key. A row waits while `checked_at` is empty, and `result_json` then holds
+the answer that `SpeechCheck` reads. `new_subtitle_id` names the row of New Subtitles that asked,
+which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 adds it to an existing
+`runtime.db`. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
+"Sync to Speech" describes it.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main

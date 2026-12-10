@@ -118,6 +118,7 @@ class CommandRunner
         private readonly TempPathProvider $tempPaths,
         private readonly CommandDeadline $deadline,
         private readonly DirectoryWriteProbe $writeProbe = new DirectoryWriteProbe(),
+        private readonly WindowsPriority $windowsPriority = new WindowsPriority(),
     ) {}
 
     /**
@@ -365,6 +366,8 @@ class CommandRunner
      * @param \Closure(string, string): void $onOutput stdout and stderr since the last call
      * @param \Closure(): bool $shouldStop
      * @param array<string, string>|null $environment
+     * @param ProcessPriority $priority How much of the machine the command may take, so a long read
+     *     in the background can give way to playback.
      * @return Result<null>
      */
     public function runWatched(
@@ -373,8 +376,9 @@ class CommandRunner
         \Closure $onOutput,
         \Closure $shouldStop,
         ?array $environment = null,
+        ProcessPriority $priority = ProcessPriority::Normal,
     ): Result {
-        return $this->runUnderDeadline($command, $timeoutSeconds, $onOutput, $shouldStop, $environment, null);
+        return $this->runUnderDeadline($command, $timeoutSeconds, $onOutput, $shouldStop, $environment, null, priority: $priority);
     }
 
     /**
@@ -395,6 +399,7 @@ class CommandRunner
         ?array $environment,
         ?int $maxOutputBytes,
         bool $logDebug = true,
+        ProcessPriority $priority = ProcessPriority::Normal,
     ): Result {
         $secondsLeft = $this->deadline->secondsLeft();
         if ($secondsLeft !== null && $secondsLeft <= 0.0) {
@@ -451,6 +456,7 @@ class CommandRunner
             $onOutput,
             $shouldStop,
             $maxOutputBytes,
+            $priority,
         );
 
         $this->returnCode = $returnCode;
@@ -664,15 +670,16 @@ class CommandRunner
      *
      * @return non-empty-list<string>
      */
-    private static function posixSpawnArgv(CommandLine $command): array
+    private static function posixSpawnArgv(CommandLine $command, ProcessPriority $priority = ProcessPriority::Normal): array
     {
         $argv = $command->spawnArgv(false);
 
         $tool = $command->tool();
+        $words = $priority->shellWords(HostPlatform::current());
 
         return $tool === null
-            ? ProcessUtils::argvWithFdCleanup($argv)
-            : ProcessUtils::mediaToolArgv($argv, $tool === ExternalTool::MediaInfo ? MediaToolMemory::limitBytes() : null);
+            ? ProcessUtils::argvWithFdCleanup($argv, $words)
+            : ProcessUtils::mediaToolArgv($argv, $tool === ExternalTool::MediaInfo ? MediaToolMemory::limitBytes() : null, $words);
     }
 
     /**
@@ -775,12 +782,13 @@ class CommandRunner
         ?\Closure $onOutput,
         ?\Closure $shouldStop,
         ?int $maxOutputBytes,
+        ProcessPriority $priority = ProcessPriority::Normal,
     ): array {
         if (HostPlatform::current()->isWindows()) {
-            return $this->executeOverRedirectFiles($command, $timeoutSeconds, $environment, $onOutput, $shouldStop, $maxOutputBytes);
+            return $this->executeOverRedirectFiles($command, $timeoutSeconds, $environment, $onOutput, $shouldStop, $maxOutputBytes, $priority);
         }
 
-        return $this->executeWithTimeoutOverPipes($command, $timeoutSeconds, $environment, $onOutput, $shouldStop, $maxOutputBytes);
+        return $this->executeWithTimeoutOverPipes($command, $timeoutSeconds, $environment, $onOutput, $shouldStop, $maxOutputBytes, $priority);
     }
 
     /**
@@ -801,6 +809,7 @@ class CommandRunner
         ?\Closure $onOutput,
         ?\Closure $shouldStop,
         ?int $maxOutputBytes,
+        ProcessPriority $priority = ProcessPriority::Normal,
     ): array {
         $environment = $this->resolveEnvironment($environment);
 
@@ -814,7 +823,7 @@ class CommandRunner
         // refusal arrives as a PHP warning, and a warning printed into the response is not
         // a Result.
         error_clear_last();
-        $process = @proc_open(self::posixSpawnArgv($command), $descriptors, $pipes, null, $environment, self::PROC_OPTIONS);
+        $process = @proc_open(self::posixSpawnArgv($command, $priority), $descriptors, $pipes, null, $environment, self::PROC_OPTIONS);
         if (!is_resource($process)) {
             return [1, $this->spawnFailureMessage($command), false, false, ''];
         }
@@ -939,6 +948,7 @@ class CommandRunner
         ?\Closure $onOutput,
         ?\Closure $shouldStop,
         ?int $maxOutputBytes,
+        ProcessPriority $priority = ProcessPriority::Normal,
     ): array {
         $environment = $this->resolveEnvironment($environment);
 
@@ -983,6 +993,9 @@ class CommandRunner
             }
 
             return [1, $this->spawnFailureMessage($command, $refusal), false, false, ''];
+        }
+        if ($priority === ProcessPriority::Low) {
+            $this->windowsPriority->lower((int) proc_get_status($process)['pid']);
         }
 
         fclose($pipes[0]);
