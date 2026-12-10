@@ -67,6 +67,16 @@ class SpeechProfiles
     }
 
     /**
+     * Whether an ask for this media file's profile waits to be read.
+     *
+     * @return Result<bool>
+     */
+    public function waits(int $mediaFileId): Result
+    {
+        return $this->asks->waits($mediaFileId);
+    }
+
+    /**
      * Why the last ask for this media file's profile could not be read, such as a file with only
      * dubs, or null when it was read, still waits, or was never made.
      *

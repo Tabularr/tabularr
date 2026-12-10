@@ -227,8 +227,10 @@ final class SpeechAligner
      * Lines a cue list up with a speech profile.
      *
      * @param string $profile One byte for each hundredth of a second, as {@see SpeechSignals} reads it.
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, as a person chose them, or null for
+     *     {@see speedsFor()}. No change is always tried, and Custom never is, because it has no factor of its own.
      */
-    public function align(string $profile, CueList $cues): SpeechAlignment
+    public function align(string $profile, CueList $cues, ?array $speeds = null): SpeechAlignment
     {
         $starts = [];
         $ends = [];
@@ -246,7 +248,7 @@ final class SpeechAligner
         }
         $lineCount = $cues->count();
         $spoken = count($starts);
-        $speeds = self::speedsFor();
+        $speeds = $speeds === null ? self::speedsFor() : self::chosen($speeds);
         if ($spoken < self::MIN_SPOKEN_LINES) {
             return SpeechAlignment::refused($lineCount, SpeechRefusal::TooFewLines, $spoken, 0.0, 0.0, self::ONE_PIECE_RATIO, $speeds, 0.0, 0.0, 0, 1.0);
         }
@@ -309,6 +311,24 @@ final class SpeechAligner
             SubtitleSpeed::PalToCinema,
             SubtitleSpeed::CinemaToPal,
         ];
+    }
+
+    /**
+     * The speeds a person chose, with no change first, each once, and without Custom.
+     *
+     * @param list<SubtitleSpeed> $speeds
+     * @return non-empty-list<SubtitleSpeed>
+     */
+    public static function chosen(array $speeds): array
+    {
+        $chosen = [SubtitleSpeed::None];
+        foreach ($speeds as $speed) {
+            if ($speed !== SubtitleSpeed::Custom && !in_array($speed, $chosen, true)) {
+                $chosen[] = $speed;
+            }
+        }
+
+        return $chosen;
     }
 
     /**

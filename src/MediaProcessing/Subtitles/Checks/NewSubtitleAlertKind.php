@@ -41,7 +41,7 @@ enum NewSubtitleAlertKind: string
     /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
     case Timing = 'timing';
 
-    /** A check against the speech of the video found that the lines need a sync. */
+    /** A check against the speech of the video found that the lines need a sync, or could not line them up. */
     case Speech = 'speech';
 
     /** The subtitle names no language, and its text reads as one. */
@@ -96,7 +96,7 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
-            self::Speech => 'Subtitles whose lines a check against the speech of the video found out of sync.',
+            self::Speech => 'Subtitles that a check against the speech of the video found out of sync or could not line up.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
             self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
             self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',
@@ -115,7 +115,8 @@ enum NewSubtitleAlertKind: string
      * Tabularr has not measured yet, such as a timing comparison that waits for a video's tracks,
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
      * look, which is when the row draws the green check. A check against the speech that found
-     * the lines out of sync is Speech.
+     * the lines out of sync is Speech, and so is one that could not line them up, which confirmed
+     * nothing and so takes the green check away.
      */
     public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
@@ -131,7 +132,7 @@ enum NewSubtitleAlertKind: string
             }
         }
 
-        if ($speech !== null && $speech->kind()->hasChange()) {
+        if ($speech !== null && $speech->kind()->asksForALook()) {
             $mask |= self::Speech->bit();
             $quiet = false;
         }

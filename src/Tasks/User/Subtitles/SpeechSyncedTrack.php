@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechSync;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Execution\TaskDeadline;
 
@@ -33,9 +34,10 @@ final readonly class SpeechSyncedTrack
      * @param int|null $videoId The video's media file, or null when Tabularr holds no row for it.
      * @param string $language The track's language, which chooses the audio track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, or null for the aligner's own.
      * @return SubtitleSyncChange|Result<mixed>
      */
-    public function change(?int $videoId, string $language, string $text, ?int $audioStream): SubtitleSyncChange|Result
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null): SubtitleSyncChange|Result
     {
         if ($videoId === null) {
             return Result::noOp('Not synced to the speech, because Tabularr holds no row for the video', LogLevel::Verbose);
@@ -44,7 +46,7 @@ final readonly class SpeechSyncedTrack
         if ($cues->isFailure()) {
             return Result::noOp(SubtitleRetimer::NO_TIMING, LogLevel::Verbose);
         }
-        $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked())
+        $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked(), $speeds)
             ->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
             return Result::noOp('Not synced to the speech, because the read of the speech was stopped', LogLevel::Verbose);

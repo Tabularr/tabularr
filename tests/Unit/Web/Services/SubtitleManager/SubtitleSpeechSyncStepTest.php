@@ -24,9 +24,21 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         $facts = SubtitleSpeechSyncStep::facts(self::checkOf($alignment));
 
-        self::assertSame(['Audio', 'Spoken Lines', 'Clearer Than the Next'], array_column($facts, 'label'));
+        self::assertSame(['Audio', 'Spoken Lines', 'Best Place for the Lines'], array_column($facts, 'label'));
         self::assertSame('76 of 76, over 74% of the video', $facts[1]['value']);
-        self::assertSame('3.8 times, 1.4 times needed', $facts[2]['value']);
+        self::assertSame('3.8 times as good as the next best place, and Tabularr needs 1.4 times', $facts[2]['value']);
+    }
+
+    /** Sync waits for the check of the subtitle shown to have an answer, which a person judges before anything is written. */
+    public function testSyncWaitsUntilTheCheckHasAnAnswerThatChangesSomething(): void
+    {
+        self::assertTrue(SubtitleSpeechSyncStep::footer('waiting', false, 1)['noChange']);
+        self::assertSame('Sync waits for the check against the speech.', SubtitleSpeechSyncStep::footer('waiting', false, 1)['idleNote']);
+        self::assertTrue(SubtitleSpeechSyncStep::footer('waiting', false, 3)['noChange'], 'Not while the subtitle shown waits, whatever the others found.');
+        self::assertTrue(SubtitleSpeechSyncStep::footer('pending', true, 1)['noChange']);
+        self::assertTrue(SubtitleSpeechSyncStep::footer('ready', false, 1)['noChange'], 'A check that changes nothing leaves Sync with nothing to do.');
+        self::assertFalse(SubtitleSpeechSyncStep::footer('ready', true, 1)['noChange']);
+        self::assertFalse(SubtitleSpeechSyncStep::footer('ready', false, 2)['noChange'], 'With several subtitles Sync runs for the others.');
     }
 
     public function testACheckWithTooFewLinesShowsNoFigureItNeverMeasured(): void

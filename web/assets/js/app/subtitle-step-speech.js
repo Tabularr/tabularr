@@ -5,7 +5,7 @@
  *
  * The server draws everything the check found. This module only feeds the step video the text
  * the switch names, which is the subtitle after the sync until a person picks Now, and asks for
- * step 2 again with another audio track. A refusal's Ask Bazarr to Sync shows while the strip of
+ * step 2 again with another audio track or other speeds to try. A refusal's Ask Bazarr to Sync shows while the strip of
  * New Subtitles under the dialog offers it, and presses the strip's own button, so the ask has one
  * route and the strip shows how it ended.
  */
@@ -15,6 +15,7 @@ import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {requestStepRender, setOption} from "app/subtitle-step-table";
 
 export const AUDIO_TRACK = "speech_audio_track";
+export const SPEEDS = "speech_speeds";
 
 /** @type {"now" | "after"} */
 let view = "after";
@@ -133,6 +134,12 @@ registerActions({
         const value = element.dataset.track ?? (input instanceof HTMLInputElement ? input.value : "0");
         const track = Math.max(0, Math.trunc(Number(value || 0)));
         setOption(AUDIO_TRACK, track === 0 ? undefined : track);
+        requestStepRender();
+    },
+    "subtitles.speech-speeds": (element) => {
+        const input = element.querySelector("input[name=\"speech_speeds\"]");
+        const value = input instanceof HTMLInputElement ? input.value : "";
+        setOption(SPEEDS, value === "" || value === "pal" ? undefined : value);
         requestStepRender();
     },
 });

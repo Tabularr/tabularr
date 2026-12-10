@@ -252,15 +252,18 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
     }
 
-    /** A check the aligner refused is a note, so the row keeps its green check and opens Sync to Speech, which says why. */
-    public function testARefusedSpeechCheckIsANoteThatKeepsTheGreenCheck(): void
+    /**
+     * A check the aligner refused is a note that opens Sync to Speech, which says why, and the row
+     * shows no green check, because a check that could not line the lines up confirmed nothing.
+     */
+    public function testARefusedSpeechCheckIsANoteThatTakesTheGreenCheckAway(): void
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
 
         self::assertSame([['Speech unclear', 'The speech does not line the subtitle up clearly.', BadgeTone::Neutral, null]], self::shown($alerts));
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
-        self::assertTrue($alerts->isQuiet());
-        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask($alerts->kinds));
+        self::assertFalse($alerts->isQuiet());
+        self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
     }
 
     public function testASubtitleInSyncWithTheSpeechSaysSoInTheCheck(): void

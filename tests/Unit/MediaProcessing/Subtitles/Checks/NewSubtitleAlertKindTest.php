@@ -49,12 +49,13 @@ final class NewSubtitleAlertKindTest extends TestCase
         self::assertSame(['reads_as' => 1, 'ads' => 2, 'text_errors' => 4, 'long_lines' => 8, 'timing' => 16, 'speech' => 512, 'no_language_tag' => 32, 'video_changed' => 64, 'not_read' => 128, 'no_alerts' => 256], $bits);
     }
 
-    public function testASpeechCheckThatFoundAChangeIsSpeech(): void
+    public function testASpeechCheckThatFoundAChangeOrConfirmedNothingIsSpeech(): void
     {
         $fits = self::facts(2_522_000, 0);
 
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::late(3_000))));
-        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::refused())));
+        self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::refused())), 'A check that could not line the lines up confirmed nothing, so the row is no green check.');
+        self::assertSame([NewSubtitleAlertKind::NoAlerts], NewSubtitleAlertKind::fromMask(NewSubtitleAlertKind::maskOf(NewSubtitleReason::New, $fits, SpeechCheckExamples::late(40))), 'A check in sync keeps the green check.');
     }
 
     /** @return array<string, array{NewSubtitleReason, SubtitleRowFacts, list<NewSubtitleAlertKind>}> */

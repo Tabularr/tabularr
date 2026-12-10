@@ -56,7 +56,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -112,6 +112,8 @@ final readonly class SubtitleSpeechSyncStep
         $options['fields'] = [];
         $chosen = Cast::toInt($request->options[SubtitleSyncTaskOption::AUDIO_TRACK] ?? 0);
         $audioStream = $chosen > 0 ? $chosen - 1 : null;
+        $speedChoice = Cast::toString($request->options[SubtitleSyncTaskOption::SPEEDS] ?? SubtitleSyncTaskOption::DEFAULT_SPEEDS);
+        $speeds = SubtitleSyncTaskOption::speedsOf($speedChoice);
 
         $focus = in_array($focus, $keys, true) ? $focus : ($keys[0] ?? '');
         $source = $focus === '' ? null : $inventory->find($focus);
@@ -148,9 +150,10 @@ final readonly class SubtitleSpeechSyncStep
             'audioTrack' => (string) $chosen,
             'otherTrack' => null,
             'speeds' => '',
+            'speedOptions' => self::speedOptions(),
+            'speedChoice' => $speeds === null ? SubtitleSyncTaskOption::DEFAULT_SPEEDS : $speedChoice,
             'options' => $options,
-            'noChange' => false,
-            'idleNote' => 'Nothing changes.',
+            ...self::footer('empty', false, count($keys)),
             'result' => null,
         ];
         if ($source === null || $video === null) {
@@ -163,12 +166,12 @@ final readonly class SubtitleSpeechSyncStep
 
             return ['panel' => $panel, 'results' => [], 'focus' => $focus];
         }
-        $check = $this->checkOf($subject, $audioStream);
-        if ($check === null || $check->kind() === SpeechCheckKind::Waiting) {
+        $check = $this->checks->forPerson($subject, $audioStream, $speeds);
+        if ($check->kind() === SpeechCheckKind::Waiting) {
             $panel['state'] = 'waiting';
             $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::speechChecks($video->videoId)]);
 
-            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+            return ['panel' => [...$panel, ...self::footer('waiting', false, $panel['total'])], 'results' => [], 'focus' => $focus];
         }
 
         $kind = $check->kind();
@@ -197,7 +200,7 @@ final readonly class SubtitleSpeechSyncStep
                 $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::embeddedText($video->videoId)]);
             }
 
-            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+            return ['panel' => [...$panel, ...self::footer($panel['state'], $change !== null, $panel['total'])], 'results' => [], 'focus' => $focus];
         }
         $panel['state'] = 'ready';
         $panel['rows'] = $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss());
@@ -207,9 +210,7 @@ final readonly class SubtitleSpeechSyncStep
         $panel['source'] = ['kind' => $panel['playerKind'], 'text' => $preview->sourceText];
         $panel['after'] = $preview->retiming === null ? null : ['kind' => $panel['playerKind'], 'text' => $preview->retiming->text];
         $panel['strip'] = $this->strip($video->videoId, $check, $panel['rows']);
-        // One subtitle with no change to write leaves Sync with nothing to do. With several, Sync
-        // still runs for the others, and the task skips each one its own check refuses.
-        $panel['noChange'] = $change === null && $panel['total'] === 1;
+        $panel = [...$panel, ...self::footer('ready', $change !== null, $panel['total'])];
         if ($change !== null && $preview->retiming !== null) {
             $chips = [['text' => CountFormatter::withNoun($preview->retiming->kept(), 'cue moved', 'cues moved'), 'kind' => 'neutral']];
             $out = count($preview->retiming->takenOut) + $preview->retiming->dropped;
@@ -228,18 +229,39 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
-     * The kept check of the subject from this audio track, or null when it waits. A check from
-     * another track, or none, is asked for now, because a person opened the step.
+     * Whether Sync has nothing to do, and the footer's note when it has not. Sync waits for the
+     * check of the subtitle shown to have an answer, because a person judges the answer before
+     * anything is written. One subtitle whose answer changes nothing leaves Sync with nothing to
+     * do, and with several Sync still runs for the others, whose task skips each one its own
+     * check refuses.
+     *
+     * @param string $state The panel's state: empty, waiting, pending, failed, or ready.
+     * @return array{noChange: bool, idleNote: string}
      */
-    private function checkOf(SpeechCheckSubject $subject, ?int $audioStream): ?SpeechCheck
+    public static function footer(string $state, bool $hasChange, int $total): array
     {
-        $kept = $this->checks->known([$subject])[$subject->key()] ?? null;
-        if ($kept !== null && ($audioStream === null || $kept->audioStream === $audioStream)) {
-            return $kept->check;
-        }
-        $this->checks->ask($subject, $audioStream)->log($this->resultHandler, __METHOD__);
+        return match (true) {
+            $state === 'waiting' => ['noChange' => true, 'idleNote' => 'Sync waits for the check against the speech.'],
+            $state === 'pending' => ['noChange' => true, 'idleNote' => 'Sync waits for the subtitle to be read.'],
+            $state !== 'ready' => ['noChange' => true, 'idleNote' => 'Nothing changes.'],
+            default => ['noChange' => !$hasChange && $total === 1, 'idleNote' => 'Nothing changes.'],
+        };
+    }
 
-        return null;
+    /**
+     * The Speeds to Try menu of the step, as the task option offers it.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private static function speedOptions(): array
+    {
+        foreach (SubtitleSyncTaskOption::FIELDS as $field) {
+            if ($field['key'] === SubtitleSyncTaskOption::SPEEDS) {
+                return array_map(static fn(array $option): array => ['value' => Cast::toString($option['value']), 'label' => Cast::toString($option['label'])], $field['options'] ?? []);
+            }
+        }
+
+        return [];
     }
 
     /** The subject of a check of this subtitle, or null for one whose cues cannot be read. */
@@ -337,7 +359,7 @@ final readonly class SubtitleSpeechSyncStep
         $facts[] = ['label' => 'Spoken Lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
             . ($check->coverage > 0.0 ? ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video' : '')];
         if ($check->ratio > 0.0) {
-            $facts[] = ['label' => 'Clearer Than the Next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
+            $facts[] = ['label' => 'Best Place for the Lines', 'value' => self::asGood($check->ratio) . ' as the next best place, and Tabularr needs ' . self::times($check->requiredRatio)];
         }
 
         return $facts;
@@ -347,6 +369,12 @@ final readonly class SubtitleSpeechSyncStep
     private static function times(float $ratio): string
     {
         return rtrim(rtrim(number_format($ratio, 1, '.', ''), '0'), '.') . ' times';
+    }
+
+    /** A ratio as "4.6 times as good", how much better the best place fits than the next best. */
+    private static function asGood(float $ratio): string
+    {
+        return self::times($ratio) . ' as good';
     }
 
     /**
@@ -367,7 +395,7 @@ final readonly class SubtitleSpeechSyncStep
                 'at' => '',
                 'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
-                'clearer' => isset($check->partRatios[$i]) ? self::times($check->partRatios[$i]) : '',
+                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next' : '',
                 'seekMs' => 0,
             ];
         }
