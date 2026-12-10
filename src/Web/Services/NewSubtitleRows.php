@@ -158,7 +158,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             $offers = $asks && SubtitleManagerOffer::offers($listing, $download);
             $speechCheck = isset($subjects[$listing->id]) ? ($speechChecks[$subjects[$listing->id]->key()] ?? null) : null;
             $row = $this->row($listing, $context, $known, $ignoredAt[$listing->id] ?? null, $trackReads, $comparison, $request?->videoId, $download, $managerRequests[$listing->id] ?? null, $offers, $offers ? SubtitleManagerRequestAccess::refusal($this->writePolicy, $listing->filePath) : '', $speechCheck, $speechSetting);
-            $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? self::owingDownload($row, $downloads['againAt'][$listing->id] ?? null) : $row;
+            $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? $row->withDownloadOwed($downloads['againAt'][$listing->id] ?? null) : $row;
         }
 
         return $rows;
@@ -197,11 +197,6 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $againAt = $owedIds === [] ? null : $this->downloads->askedAgainAt($owedIds)->log($this->resultHandler, __METHOD__);
 
         return ['known' => $known->getValue(), 'owed' => $owedIds, 'againAt' => $againAt !== null && $againAt->isSuccess() ? $againAt->getValue() : []];
-    }
-
-    private static function owingDownload(NewSubtitlePageRow $row, ?string $againAt): NewSubtitlePageRow
-    {
-        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt, $row->videoFileName, $row->videoEdition, $row->videoRelease, $row->videoNamedByFile, $row->labelWaitUrl);
     }
 
     /**

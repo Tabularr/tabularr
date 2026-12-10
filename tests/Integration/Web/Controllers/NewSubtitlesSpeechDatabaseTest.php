@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web\Controllers;
 
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
@@ -54,6 +55,26 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
         self::assertStringNotContainsString('data-row-action="check-speech"', $response->getBody());
         self::assertSame(1, (int) $this->db->querySingle('SELECT asked_by_person FROM runtime.cache_speech_checks WHERE new_subtitle_id = ' . self::ROW));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 1'));
+    }
+
+    /**
+     * A row whose subtitle manager's history is not read yet keeps its check against the speech,
+     * because the row that says the history is owed is the same row with that one fact added.
+     */
+    public function testARowWaitingForItsHistoryKeepsItsSpeechCheck(): void
+    {
+        $this->answer(self::unsure(), 'asked');
+        $this->db->exec("UPDATE media_new_subtitles SET source_kind = 'bazarr' WHERE id = " . self::ROW);
+        $reader = $this->createStub(SubtitleDownloadReader::class);
+        $reader->method('hasReader')->willReturn(true);
+        $this->replaceService(SubtitleDownloadReader::class, $reader);
+        $this->controller()->checkSpeech(new Request('POST', '/ui/new-subtitles/check-speech', body: ['ids' => [(string) self::ROW]]));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('data-download-owed', $row, 'The row waits for its history.');
+        self::assertStringContainsString('Checking the speech', $row);
+        self::assertStringContainsString('data-speech-wait', $row);
     }
 
     /** While the setting is not For Every New Subtitle, a row whose timing looks off links to it. */
