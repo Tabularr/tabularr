@@ -3,6 +3,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {loadOnce} from './support/load-once.js';
 
 import {installTaskKeys, TASK_KEYS} from './support/task-keys-fixture.js';
 
@@ -179,6 +180,12 @@ function deletionAnswer() {
 
 /** The window listeners of the module under test, which each reset of the modules would leave behind. */
 const windowListeners = [];
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(async () => {
+    await import('app/confirm');
+    await import('app/settings-connections');
+});
 
 beforeEach(async () => {
     const addListener = window.addEventListener.bind(window);

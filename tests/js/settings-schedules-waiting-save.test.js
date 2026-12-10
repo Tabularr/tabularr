@@ -6,7 +6,7 @@
  * Mirrors: web/assets/js/app/settings-schedules.js
  */
 
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {installRealHtmx, sent, unanswered} from "./support/real-htmx.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -21,37 +21,38 @@ async function answerAll() {
     }
 }
 
+/** @type {typeof import("app/settings-schedules")} */
+let page;
+
+// The page is set up once, here rather than in a beforeAll, because loading htmx and the page's
+// modules cold took longer than a hook's time limit while two whole suites ran at once. The file
+// never loads its modules again, so it waits for them here, where loading has no time limit.
+installRealHtmx();
+// The attributes schedules.php and schedule-modal.php write; SchedulesListSyncTest pins them.
+document.body.innerHTML = `<button id="add-schedule-btn"></button>
+    <div id="schedules-list" class="settings-schedules-list" data-schedule-list="user" data-live-morph
+         hx-get="/settings/schedules/list" hx-trigger="schedule-list-refresh" hx-swap="innerHTML"
+         hx-sync="this:queue all"><p>rows</p></div>
+    <div id="schedule-modal" hidden><div class="modal-content">
+        <button id="close-schedule-modal"></button><button id="cancel-schedule-modal" type="button"></button>
+        <span id="schedule-modal-title"></span><span id="schedule-modal-message"></span>
+        <form id="schedule-form" hx-post="/settings/schedules/save" hx-target="#schedules-list" hx-swap="innerHTML"
+              hx-sync="#schedules-list:queue all">
+            <input type="hidden" id="schedule-edit-id" name="id" value="0">
+            <input type="hidden" id="schedule-task-key" name="task_key" value="">
+            <input type="text" id="schedule-name" name="schedule_name">
+            <input type="text" id="schedule-target-paths" name="target_paths">
+            <input type="number" id="schedule-interval-value" name="interval_value">
+            <input type="time" id="schedule-anchor-time" name="anchor_time">
+            <input type="checkbox" id="schedule-enabled"><input type="hidden" id="schedule-enabled-hidden" name="enabled">
+            <button id="save-schedule-btn" type="submit">Save</button>
+        </form>
+    </div></div>`;
+window.htmx.process(document.body);
+page = await import("app/settings-schedules");
+page.initSchedulesPage();
+
 describe("the Schedules page while a request waits in the list's queue", () => {
-    /** @type {typeof import("app/settings-schedules")} */
-    let page;
-
-    beforeAll(async () => {
-        installRealHtmx();
-        // The attributes schedules.php and schedule-modal.php write; SchedulesListSyncTest pins them.
-        document.body.innerHTML = `<button id="add-schedule-btn"></button>
-            <div id="schedules-list" class="settings-schedules-list" data-schedule-list="user" data-live-morph
-                 hx-get="/settings/schedules/list" hx-trigger="schedule-list-refresh" hx-swap="innerHTML"
-                 hx-sync="this:queue all"><p>rows</p></div>
-            <div id="schedule-modal" hidden><div class="modal-content">
-                <button id="close-schedule-modal"></button><button id="cancel-schedule-modal" type="button"></button>
-                <span id="schedule-modal-title"></span><span id="schedule-modal-message"></span>
-                <form id="schedule-form" hx-post="/settings/schedules/save" hx-target="#schedules-list" hx-swap="innerHTML"
-                      hx-sync="#schedules-list:queue all">
-                    <input type="hidden" id="schedule-edit-id" name="id" value="0">
-                    <input type="hidden" id="schedule-task-key" name="task_key" value="">
-                    <input type="text" id="schedule-name" name="schedule_name">
-                    <input type="text" id="schedule-target-paths" name="target_paths">
-                    <input type="number" id="schedule-interval-value" name="interval_value">
-                    <input type="time" id="schedule-anchor-time" name="anchor_time">
-                    <input type="checkbox" id="schedule-enabled"><input type="hidden" id="schedule-enabled-hidden" name="enabled">
-                    <button id="save-schedule-btn" type="submit">Save</button>
-                </form>
-            </div></div>`;
-        window.htmx.process(document.body);
-        page = await import("app/settings-schedules");
-        page.initSchedulesPage();
-    });
-
     beforeEach(async () => {
         await answerAll();
         sent.length = 0;
