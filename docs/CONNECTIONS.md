@@ -215,7 +215,7 @@ A task that reads a connection carries `#[ReadsConnections]`, with `through:` na
 holds the run's `ConnectionsNotRead` when the task hands the reading to it. `TasksThatReadConnectionsTest`
 fails for a marked task that does not go through `ConnectionsNotRead`, for a task that does and is
 not marked, and for a task whose constructor reaches a connection's client and is neither marked nor
-listed there, waiting with its OPEN_PICKS row or reading no connection with why.
+listed there, waiting with the row of work that moves it, or reading no connection with why.
 
 A failed request writes one line, which becomes one row on the Events page. The client passes
 `log_failure => false` to `HttpClient`, so the transfer logs nothing of its own, and words the line

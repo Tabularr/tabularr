@@ -93,7 +93,7 @@ has a default, so no call site can push an update the user did not choose.
 | Change | Servarr action |
 |---|---|
 | A title folder moved or renamed | `ServarrProcessor::syncTitleFolderPath()`. Sonarr and Radarr take the new path with `moveFiles=false`, because the files are already there, then rescan. Lidarr rescans both ends. |
-| A file or a folder below a title, renamed, moved, or changed in place | `ServarrProcessor::rescan()` of the new location. When the path belongs to a title Tabularr holds, the rescan is waited for and that title is read again through `ServarrSyncService::syncChangedTitles()`, so Release Info shows the new file id and quality at once. |
+| A file or a folder below a title, renamed, moved, or changed in place | `ServarrProcessor::rescan()` of the new location. When the path belongs to a title Tabularr holds, the rescan is waited for and that title is read again through `ServarrSyncService::syncChangedTitles()`, so Release Info shows the new file ID and quality at once. |
 | A copy | A rescan of the destination. The source is untouched. |
 
 A plain rescan cannot follow a title folder move, because Servarr looks only inside the

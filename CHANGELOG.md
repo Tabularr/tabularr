@@ -2139,7 +2139,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Connections — Release Info shows the new file id and quality right after a rename.** Once
+- **Connections — Release Info shows the new file ID and quality right after a rename.** Once
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media
   Managers runs.

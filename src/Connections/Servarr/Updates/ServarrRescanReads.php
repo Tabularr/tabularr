@@ -8,8 +8,8 @@ namespace App\Connections\Servarr\Updates;
  * The titles a Sonarr or Radarr rescan read after the app changed or renamed their files, which
  * {@see ServarrSyncCoordinator} reads again once every rescan has ended.
  *
- * A file Sonarr or Radarr reads again under a new name gets a new file id, and its quality is
- * read again from the name, so Release Info would show the old id and quality until Get Latest
+ * A file Sonarr or Radarr reads again under a new name gets a new file ID, and its quality is
+ * read again from the name, so Release Info would show the old ID and quality until Get Latest
  * from Media Managers ran. Each title is held once, by its connection type.
  */
 final class ServarrRescanReads

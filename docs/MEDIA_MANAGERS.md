@@ -496,7 +496,7 @@ its new path on this host too, as `RemoteRenameWait` sees it.
 
 After a run renamed, moved, or changed files inside a Sonarr or Radarr title, `ServarrSyncCoordinator`
 waits for that title's rescan and then reads the title again, in one `ServarrSyncService` pass per
-type through `ServarrRescanReads`. The rescan gives a renamed file a new file id and reads its
+type through `ServarrRescanReads`. The rescan gives a renamed file a new file ID and reads its
 quality from the new name, so Release Info shows both at once rather than after the next Get Latest
 from Media Managers. A path no title holds, a title folder move, a copy, and a delete are rescanned
 without a wait.

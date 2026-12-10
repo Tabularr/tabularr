@@ -26,7 +26,7 @@ use App\MediaManager\TitleMoveWatch;
  *
  * A Sonarr or Radarr rescan after a file was renamed, moved, or changed in place is waited for,
  * and each title it read is then read again in one pass of {@see ServarrSyncService}, because the
- * rescan gives a renamed file a new id and reads its quality from the new name. Release Info then
+ * rescan gives a renamed file a new ID and reads its quality from the new name. Release Info then
  * shows them at once rather than after the next Get Latest from Media Managers.
  *
  * Every call is wrapped so a Servarr hiccup such as a hub that is down or a bad API key

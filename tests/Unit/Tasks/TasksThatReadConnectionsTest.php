@@ -18,7 +18,7 @@ use ReflectionUnionType;
  *
  * A task reaches a connection through services several layers down, so the test walks each
  * task's constructor, and the constructors of what it injects, to a connection's client, and a
- * task it reaches one from must be marked, waiting with its OPEN_PICKS row, or listed with why it
+ * task it reaches one from must be marked, waiting with the row of work that moves it, or listed with why it
  * reads no connection. The walk stops at {@see \App\Tasks\Execution\TaskHandler} and at a
  * launcher, which start another task rather than read anything, and it cannot follow a list of
  * services the container hands in, so a task can read a connection the walk does not see. The
@@ -28,7 +28,7 @@ final class TasksThatReadConnectionsTest extends TestCase
 {
     /**
      * The tasks that read a connection and do not go through ConnectionsNotRead yet, each with the
-     * OPEN_PICKS row that moves it. A task moved leaves this list for the marker.
+     * row of work that moves it. A task moved leaves this list for the marker.
      */
     private const array WAITING = [
         \App\Tasks\System\LibraryScanSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 1: the scan\'s closing line and its saved state',
