@@ -47,7 +47,7 @@ use Override;
 final readonly class TaskRunSummary implements TaskOutcome
 {
     /** The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`. */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ files? failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
 
     /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
     private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
@@ -91,7 +91,18 @@ final readonly class TaskRunSummary implements TaskOutcome
          * line, so the part of it the Tasks row shows before it is cut names them.
          */
         public string $closingLead = '',
+        /**
+         * The task's own words for what a row stands for and what happened to a blocked row, so a
+         * task whose rows are titles counts "961 series and movies" and says "left as they were".
+         */
+        public TaskResultWording $words = new TaskResultWording(),
     ) {}
+
+    /** The same run, counted in the task's own words. */
+    public function inWords(TaskResultWording $words): self
+    {
+        return clone($this, ['words' => $words]);
+    }
 
     /**
      * The same run, led by the sentence that names the connections it could not read, after any
@@ -459,7 +470,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     private function failureSentence(): string
     {
-        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), CountFormatter::withNoun($this->total, 'file', 'files'))];
+        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), $this->words->rowsCounted($this->total))];
         if ($this->checked() > 0) {
             $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
         }
@@ -471,7 +482,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
         }
         if ($this->blocked() > 0) {
-            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was blocked', 'were blocked') . $this->blockedReasons();
+            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was ' . $this->words->blockedWords(), 'were ' . $this->words->blockedWords()) . $this->blockedReasons();
         }
 
         return ListWords::joined($clauses) . '.';
@@ -500,7 +511,7 @@ final readonly class TaskRunSummary implements TaskOutcome
                 : sprintf('%s skipped (%s)', CountFormatter::format($this->plainlySkipped()), $reasons);
         }
         if ($this->blocked() > 0) {
-            $parts[] = CountFormatter::format($this->blocked()) . ' blocked' . $this->blockedReasons();
+            $parts[] = CountFormatter::format($this->blocked()) . ' ' . $this->words->blockedWords() . $this->blockedReasons();
         }
 
         return implode(', ', $parts) . ' of ' . CountFormatter::format($this->total);

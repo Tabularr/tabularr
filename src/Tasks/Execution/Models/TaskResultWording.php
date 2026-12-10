@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Models;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Display words for a task's result sentence and its results view. The engine counters stay
@@ -61,8 +62,25 @@ final readonly class TaskResultWording
      */
     public const string WORD_NOUNS = 'nouns';
 
+    /**
+     * What one row of a run stands for, such as "series or movie", for a task that gives a row to
+     * each title rather than to each file, so its closing line counts "961 series and movies"
+     * rather than files. Any profile may declare it, with its plural, `rows`.
+     */
+    public const string WORD_ROW = 'row';
+
+    /** The plural of `row`, such as "series and movies". */
+    public const string WORD_ROWS = 'rows';
+
+    /**
+     * What happened to a row the run counts as blocked, in words a person understands, such as
+     * "left as they were" or "not rescanned", which the closing line and the Task Dashboard use in
+     * place of "blocked". Any profile may declare it.
+     */
+    public const string WORD_BLOCKED = 'blocked';
+
     /** Every key a task may declare in `resultWords`, which a stored run and a definition array carry back. */
-    public const array DECLARED_KEYS = [self::WORD_MATCH, self::WORD_RELATED, self::WORD_NOT_MATCH, self::WORD_NONE, self::WORD_NOUN, self::WORD_NOUNS];
+    public const array DECLARED_KEYS = [self::WORD_MATCH, self::WORD_RELATED, self::WORD_NOT_MATCH, self::WORD_NONE, self::WORD_NOUN, self::WORD_NOUNS, self::WORD_ROW, self::WORD_ROWS, self::WORD_BLOCKED];
 
     public function __construct(
         public string $processed = self::DEFAULT_PROCESSED,
@@ -73,7 +91,22 @@ final readonly class TaskResultWording
         public string $none = '',
         public string $noun = '',
         public string $nouns = '',
+        public string $row = '',
+        public string $rows = '',
+        public string $blocked = '',
     ) {}
+
+    /** A count of the run's rows, as "961 series and movies", or as "961 files" for a task that declares no row. */
+    public function rowsCounted(int $count): string
+    {
+        return CountFormatter::withNoun($count, $this->row !== '' ? $this->row : 'file', $this->rows !== '' ? $this->rows : ($this->row !== '' ? $this->row . 's' : 'files'));
+    }
+
+    /** What happened to the run's blocked rows, as "left as they were", or "blocked" for a task that declares nothing. */
+    public function blockedWords(): string
+    {
+        return $this->blocked !== '' ? $this->blocked : 'blocked';
+    }
 
     /**
      * A count in the task's own noun, as "1 skip" or "3 skips", or '' for a task that declares
@@ -123,9 +156,12 @@ final readonly class TaskResultWording
 
         $noun = trim($resultWords[self::WORD_NOUN] ?? '');
         $nouns = trim($resultWords[self::WORD_NOUNS] ?? '');
+        $row = trim($resultWords[self::WORD_ROW] ?? '');
+        $rows = trim($resultWords[self::WORD_ROWS] ?? '');
+        $blocked = trim($resultWords[self::WORD_BLOCKED] ?? '');
         if ($profile !== TaskResultProfile::Finder) {
             $changed = trim($changeVerb);
-            return new self($processed, $changed !== '' ? $changed : self::defaultChangeVerb($profile), noun: $noun, nouns: $nouns);
+            return new self($processed, $changed !== '' ? $changed : self::defaultChangeVerb($profile), noun: $noun, nouns: $nouns, row: $row, rows: $rows, blocked: $blocked);
         }
 
         $match = self::word($resultWords, self::WORD_MATCH, self::DEFAULT_MATCH);
@@ -140,6 +176,9 @@ final readonly class TaskResultWording
             self::inSentence(self::word($resultWords, self::WORD_NONE, 'none ' . $changed)),
             $noun,
             $nouns,
+            $row,
+            $rows,
+            $blocked,
         );
     }
 
@@ -191,7 +230,10 @@ final readonly class TaskResultWording
         return $this->resultWords()
             + ($this->none !== '' && $this->none !== 'none ' . $this->changed ? [self::WORD_NONE => $this->none] : [])
             + ($this->noun !== '' ? [self::WORD_NOUN => $this->noun] : [])
-            + ($this->nouns !== '' ? [self::WORD_NOUNS => $this->nouns] : []);
+            + ($this->nouns !== '' ? [self::WORD_NOUNS => $this->nouns] : [])
+            + ($this->row !== '' ? [self::WORD_ROW => $this->row] : [])
+            + ($this->rows !== '' ? [self::WORD_ROWS => $this->rows] : [])
+            + ($this->blocked !== '' ? [self::WORD_BLOCKED => $this->blocked] : []);
     }
 
     /** @return array{match: string, related: string, not_match: string} */

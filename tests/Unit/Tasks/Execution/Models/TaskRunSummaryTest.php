@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Models;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -669,6 +670,26 @@ final class TaskRunSummaryTest extends TestCase
 
         $failing = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
         self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $failing->terminalMessage());
+    }
+
+    /**
+     * A task whose rows are titles counts its rows in its own words, and says what happened to its
+     * blocked rows in its own words, so Lock Titles and Summaries in Media Servers reads "4 of 961
+     * series and movies failed and 957 were left as they were." rather than files that were blocked.
+     */
+    public function testATaskCountsItsRowsAndItsBlockedRowsInItsOwnWords(): void
+    {
+        $words = new TaskResultWording(row: 'series or movie', rows: 'series and movies', blocked: 'left as they were');
+
+        $failing = new TaskRunSummary(total: 961, evaluated: 0, failed: 4, skipped: 957, changed: 0, blockedSkipped: 957)->inWords($words);
+        self::assertSame('4 of 961 series and movies failed and 957 were left as they were.', $failing->terminalMessage());
+        self::assertTrue(TaskRunSummary::isFailureCountSentence($failing->terminalMessage()));
+
+        $completed = new TaskRunSummary(total: 3, evaluated: 1, failed: 0, skipped: 2, changed: 1, blockedSkipped: 2)->inWords($words);
+        self::assertSame('Completed: 1 checked, 1 changed, 2 left as they were of 3.', $completed->terminalMessage());
+
+        $plain = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
+        self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $plain->inWords(new TaskResultWording())->terminalMessage());
     }
 
     /** The rest of a run goes on, and its counts say how many files each policy kept. */

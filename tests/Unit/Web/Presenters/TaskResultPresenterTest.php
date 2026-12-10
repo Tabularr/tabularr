@@ -457,6 +457,15 @@ final class TaskResultPresenterTest extends TestCase
         self::assertSame('Nothing checked; 2 blocked', $summary(TaskResultProfile::Mutation, 0, 0, 2, blocked: new BlockedFileCounts(2)));
     }
 
+    /** A task names what happened to its blocked rows in its own words, as Ask Connections to Rescan's "not rescanned". */
+    public function testATaskNamesItsBlockedRowsInItsOwnWords(): void
+    {
+        $words = TaskResultWording::forProfile(TaskResultProfile::Inspection, resultWords: [TaskResultWording::WORD_BLOCKED => 'not rescanned']);
+
+        self::assertSame('Nothing checked; 18 not rescanned', $this->presenter->summary(TaskResultProfile::Inspection, 'completed', 18, 0, 0, 18, 0, 0, 0, $words, 0, 0, new BlockedFileCounts(18)));
+        self::assertSame('4 failed; 957 left as they were', $this->presenter->summary(TaskResultProfile::Metadata, 'completed', 961, 0, 4, 957, 0, 0, 0, TaskResultWording::forProfile(TaskResultProfile::Metadata, 'locked', resultWords: [TaskResultWording::WORD_BLOCKED => 'left as they were']), 0, 0, new BlockedFileCounts(957)));
+    }
+
     public function testBlockedAndStagedFilesHaveBadgesOfTheirOwn(): void
     {
         $finder = TaskResultWording::forProfile(TaskResultProfile::Finder);

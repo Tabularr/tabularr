@@ -995,7 +995,9 @@ final class BatchTaskAdapterTest extends TestCase
         }
 
         $this->assertTrue($result->isSuccess(), 'execute() message: ' . $result->getMessage());
-        $this->assertSame($summary, $result->getValue());
+        // The finalizer's counts, in the task's own words for its rows and its blocked rows.
+        $this->assertEquals($summary->inWords($result->getValue()->words), $result->getValue());
+        $this->assertSame($summary->total, $result->getValue()->total);
     }
 
     /** Plan entries supply discovery paths and the per-file registry. */

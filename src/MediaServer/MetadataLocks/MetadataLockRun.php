@@ -99,7 +99,7 @@ class MetadataLockRun
     {
         $found = $this->found($paths);
         if ($found->isFailure()) {
-            return LockResult::failed($found);
+            return self::notAsked($found) ?? LockResult::failed($found);
         }
         ['servers' => $servers, 'targets' => $targets] = $found->getValue();
         if ($servers === []) {
@@ -195,7 +195,7 @@ class MetadataLockRun
         $found = $this->found($options->undoOf === null ? $paths : []);
         $shows = $found->isFailure() ? $found : $this->targets->showsOfTitle($titlePath, $this->servers->types())->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return LockResult::failed($shows);
+            return self::notAsked($shows) ?? LockResult::failed($shows);
         }
         ['servers' => $servers, 'targets' => $targets] = $found->getValue();
         $showIds = [];
@@ -298,7 +298,11 @@ class MetadataLockRun
         foreach ($read->getValue() as $target) {
             $opened = $this->open($target->connectionKey, $target->connectionId);
             if ($opened->isFailure()) {
-                return $opened;
+                // A server the run asks nothing more leaves the series as it was, which is no
+                // failure of the series, and the run's message names the server once.
+                return $opened->getFailureReason() === LockRefusal::NotAsked
+                    ? $opened->withCause(Result::dependencyFailure($this->servers->nameOf($target->connectionKey), LogLevel::Debug))
+                    : $opened;
             }
             if ($opened->getValue() !== null) {
                 $servers[$target->connectionKey] = $opened->getValue();
@@ -307,6 +311,22 @@ class MetadataLockRun
         }
 
         return Result::successWithArray(['servers' => $servers, 'targets' => $targets], '', LogLevel::Debug);
+    }
+
+    /**
+     * The series left as it was because a server that holds it is asked nothing more in the run,
+     * with the sentence that says why and the server's name, which {@see found()} carries as the
+     * failure's cause, or null for any other failure.
+     *
+     * @param Result<mixed> $failure
+     */
+    private static function notAsked(Result $failure): ?LockResult
+    {
+        if ($failure->getFailureReason() !== LockRefusal::NotAsked) {
+            return null;
+        }
+
+        return LockResult::refused(LockRefusal::NotAsked, [$failure->getMessage()], $failure->getCause()?->getMessage() ?? '');
     }
 
     /** @return Result<LockServer|null> */
