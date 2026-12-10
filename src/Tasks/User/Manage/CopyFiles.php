@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -26,6 +27,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\CopyPlan;
@@ -45,6 +47,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
  *
  * @return Result<ProcessOutcome>
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key                : '24498c2a',
     label              : 'Copy Files',

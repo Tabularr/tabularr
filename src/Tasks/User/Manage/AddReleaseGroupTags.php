@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
+use App\Tasks\Contracts\ReadsConnections;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Models\Result;
@@ -14,6 +16,7 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskOptionRequirements;
 
 /** @return Result<null> */
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not tagged', many: 'their titles were not tagged')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Metadata,
     changeVerb   : 'tagged',

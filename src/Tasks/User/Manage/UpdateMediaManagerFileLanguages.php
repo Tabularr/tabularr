@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
+use App\Tasks\Contracts\ReadsConnections;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
@@ -42,6 +44,7 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its file languages were not updated', many: 'their file languages were not updated')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Metadata,
     changeVerb   : 'updated',

@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -41,6 +42,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionValidator;
@@ -74,6 +76,7 @@ use App\Tasks\System\TitleWait;
  * A whole library path costs one request per connection and is not waited on. See
  * docs/MEDIA_MANAGERS.md "Rescan and rename".
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'it was not asked to rescan', many: 'they were not asked to rescan')]
 #[Task(
     resultProfile: TaskResultProfile::Inspection,
     key          : 'eb7dd9e5',
@@ -185,6 +188,12 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         private readonly TaskDeadline       $deadline,
         private readonly RunWait            $runWait,
         private readonly DateFormatterFactory $dateFormatters,
+        /**
+         * The run's watch over the media managers, which the closing line names a manager from
+         * when it did not answer or the connection monitor holds it unavailable. Optional for the
+         * tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -722,10 +731,16 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
 
             return;
         }
+        // The closing line leads with a manager the run does not ask, and why, once.
+        if (!$this->mayAsk($connection)) {
+            return;
+        }
 
         $move = $rescan->runningMove($connection)->log($this->resultHandler, __METHOD__);
         if (!$move->isSuccess()) {
-            $this->notAsked[] = $name . ' could not be asked: ' . $move->getMessage();
+            if ($this->mayAsk($connection)) {
+                $this->notAsked[] = $name . ' could not be asked: ' . $move->getMessage();
+            }
 
             return;
         }
@@ -737,11 +752,25 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
 
         $sent = $rescan->rescanLibrary($connection)->log($this->resultHandler, __METHOD__);
         if (!$sent->isSuccess()) {
-            $this->notAsked[] = $name . ' could not be asked: ' . $sent->getMessage();
+            if ($this->mayAsk($connection)) {
+                $this->notAsked[] = $name . ' could not be asked: ' . $sent->getMessage();
+            }
 
             return;
         }
         $this->asked[] = $name;
+    }
+
+    /**
+     * Whether the run may ask the media manager: not one that did not answer earlier in the run or
+     * that the connection monitor holds unavailable, which the closing line names instead. A
+     * request that fails changes the answer, so it is read again after each request.
+     *
+     * @phpstan-impure
+     */
+    private function mayAsk(Connection $connection): bool
+    {
+        return $this->runWatch?->mayAsk($connection->id) ?? true;
     }
 
     /** Whether the run's filters take part of the files, so a whole path is not what it asks about. */

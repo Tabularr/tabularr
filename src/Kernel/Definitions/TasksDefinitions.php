@@ -154,6 +154,10 @@ final class TasksDefinitions
                 ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class)),
             SyncTitleTagsSystemTask::class                => autowire(),
+            // Ask Connections to Rescan asks no media manager the run watch holds back, and PHP-DI
+            // skips the optional parameter the tests leave out.
+            \App\Tasks\User\Manage\AskConnectionsToRescan::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // The port the scan and the media server Sync task start a connection's tag sync through.
             \App\Library\TitleTags\Sync\TagSyncTrigger::class => get(\App\Tasks\System\TitleTagSyncLauncher::class),
             // The port a scan asks Sonarr or Radarr to rescan a title with a file it did not list through.

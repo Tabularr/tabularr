@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
+use App\Connections\Registry\ConnectionRunWatch;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaServer\Sync\MediaServerAppChangeReads;
@@ -27,6 +28,12 @@ class LibraryChangeBroadcaster
         private readonly MediaManagerChangeSink $mediaManagers,
         private readonly MediaServerNotifier $mediaServerNotifier,
         private readonly MediaServerAppChangeReads $appChangeReads,
+        /**
+         * Keeps the media managers the run could not tell about its changes, which its closing line
+         * names. Optional for the tests that build the broadcaster without one, and the container
+         * names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /** @param (Closure(bool, string): void)|null $observer Told when an update starts and ends, and its path. */
@@ -39,6 +46,19 @@ class LibraryChangeBroadcaster
     public function beginRun(): void
     {
         $this->mediaServerNotifier->beginRun();
+        $this->runWatch?->begin();
+    }
+
+    /**
+     * The sentences that lead the open run's closing line for the media managers it could not tell
+     * about its changes, as {@see \App\Connections\Registry\ConnectionsNotRead} words them, such
+     * as "Lab Sonarr did not answer, so it was not told about the changes." and why, or '' when
+     * every one it asked answered. A task that reads the managers rather than changing files says
+     * what it did instead, such as "its titles were not read" and "their titles were not read".
+     */
+    public function connectionsNotTold(string $one = '', string $many = ''): string
+    {
+        return $this->runWatch?->sentences($one, $many) ?? '';
     }
 
     /**
@@ -62,7 +82,11 @@ class LibraryChangeBroadcaster
     public function endRun(): void
     {
         $path = $this->mediaServerNotifier->pathOwedAtRunEnd();
-        $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun());
+        try {
+            $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun());
+        } finally {
+            $this->runWatch?->end();
+        }
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Tasks\Contracts\ReadsConnections;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
@@ -50,6 +52,7 @@ use App\Tasks\Logging\BatchLogPresenter;
  * anything. One row stands for each title: the title's first file carries its values, and the
  * rest of its files are counted as checked.
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: TaskResultProfile::Finder,
     resultWords  : ['match' => 'Differs', 'not_match' => 'Matches', 'noun' => 'differing folder', 'nouns' => 'differing folders'],

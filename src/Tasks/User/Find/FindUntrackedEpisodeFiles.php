@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Find;
 
+use App\Tasks\Contracts\ReadsConnections;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
@@ -43,6 +45,7 @@ use App\Tasks\Logging\BatchLogPresenter;
  * holds, the report and the Tracked File column name it, because the untracked file is then a
  * copy an upgrade left behind rather than an episode Sonarr has lost.
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Finder,
     key          : '15b5854f',

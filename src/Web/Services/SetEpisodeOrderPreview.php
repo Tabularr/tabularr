@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Connections\Registry\Connection;
-use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;

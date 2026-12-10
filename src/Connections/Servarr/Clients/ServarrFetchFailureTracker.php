@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Clients;
 
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionRunWatch;
+use App\Connections\Servarr\Models\ServarrContext;
+
 /**
  * Run-wide counter of Servarr fetches that failed on transport, HTTP status, JSON or
  * shape. It is the Servarr analog of
@@ -29,10 +33,17 @@ namespace App\Connections\Servarr\Clients;
  * The counter is monotonic and never reset. Only deltas are ever read, so a long-lived
  * FrankenPHP worker accumulating counts across requests is harmless, and one shared
  * instance across all clients is what the bracketing needs.
+ *
+ * Every client also tells the tracker the kind of each failed request, which it hands to the
+ * {@see ConnectionRunWatch} of the run over files that is open, if any, so the run asks a
+ * connection that did not answer nothing more and its closing line names it.
  */
 class ServarrFetchFailureTracker
 {
     private int $failures = 0;
+
+    /** The run watch is optional for the tests that build a client without one, and the container names it. */
+    public function __construct(private readonly ?ConnectionRunWatch $runWatch = null) {}
 
     /** Records one failed fetch. Called by {@see AbstractServarrClient::getJsonArray()}. */
     public function recordFailure(): void
@@ -47,5 +58,11 @@ class ServarrFetchFailureTracker
     public function count(): int
     {
         return $this->failures;
+    }
+
+    /** Tells the open run, if any, that a request to the context's connection failed this way. */
+    public function connectionFailed(ServarrContext $context, ConnectionFailure $failure): void
+    {
+        $this->runWatch?->failed($context->getConnectionKey(), $failure);
     }
 }

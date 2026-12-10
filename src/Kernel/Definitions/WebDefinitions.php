@@ -93,6 +93,10 @@ final class WebDefinitions
     {
         return [
             \App\Web\Query\TransientCountMemo::class => autowire(),
+            // The Set Episode Order dialog asks no server the connection monitor holds unavailable,
+            // and PHP-DI skips the optional reach the tests leave out, so it is named here.
+            \App\Web\Services\SetEpisodeOrderPreview::class => autowire()
+                ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             \App\Web\Query\FolderCountLock::class => static fn(): \App\Web\Query\FolderCountLock => \App\Web\Query\FolderCountLock::atDefaultPath(),
             // The shared sets take their locks in a folder of their own, so a request that holds a
             // Folder view's or a Flat view's lock never waits on its own lock file for a set.

@@ -15,6 +15,32 @@ use PHPUnit\Framework\TestCase;
 
 final class LibraryChangeBroadcasterTest extends TestCase
 {
+    /**
+     * A run's closing line leads with the media managers it could not tell about its changes, and
+     * the next run starts with every one asked again.
+     */
+    public function testTheRunNamesTheMediaManagersItCouldNotTell(): void
+    {
+        $connection = new \App\Connections\Registry\Connection('sonarr_lab', 'Lab Sonarr', 'sonarr', true, '192.168.1.201', 8989, false, '', 'k', '');
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturn($connection);
+        $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class)),
+            $registry,
+        );
+        $broadcaster = new LibraryChangeBroadcaster(self::createStub(MediaManagerChangeSink::class), self::createStub(MediaServerNotifier::class), self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class), $watch);
+
+        $broadcaster->beginRun();
+        $watch->failed('sonarr_lab', \App\Connections\Registry\ConnectionFailure::TimedOut);
+        $told = $broadcaster->connectionsNotTold();
+        $broadcaster->endRun();
+
+        self::assertStringStartsWith('Lab Sonarr did not answer, so it was not told about the changes.', $told);
+        $broadcaster->beginRun();
+        self::assertSame('', $broadcaster->connectionsNotTold());
+        self::assertTrue($watch->mayAsk('sonarr_lab'));
+    }
+
     /** The media manager half goes through the port, with the flag the caller gave. */
     public function testAMoveReachesTheMediaManagerPortWithItsFlag(): void
     {

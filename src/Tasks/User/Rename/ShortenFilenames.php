@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Rename;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileNameTitleKind;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FittedFileName;
@@ -43,6 +44,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -50,6 +52,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Manage\MovedAlong;
 
 /** @return Result<ProcessOutcome> */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key          : '180674e4',
     label        : 'Shorten Long Paths for Windows',

@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -14,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaManager\TrashUnmonitorCoordinator;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -23,7 +25,14 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRunOptions;
 use Override;
 
-/** Broadcasts a restored file's arrival and restores the monitoring its trash recorded. */
+/**
+ * Broadcasts a restored file's arrival and restores the monitoring its trash recorded.
+ *
+ * The broadcast is one run of {@see LibraryChangeBroadcaster}, so a media manager that did not
+ * answer, or that the connection monitor holds unavailable, is named first in the message, with
+ * why, and the task ends Completed with errors.
+ */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 final class FinishRestoresSystemTask implements ExecutableTask
 {
     public function __construct(
@@ -75,14 +84,20 @@ final class FinishRestoresSystemTask implements ExecutableTask
             return Result::successWithObject(new SystemTaskOutcome($message, false), $message);
         }
 
-        $this->broadcaster->afterCopy([$file->filePath], true);
-        $monitored = $this->unmonitor->afterRestore($file->id, $file->filePath)->log($this->resultHandler, __METHOD__);
+        $this->broadcaster->beginRun();
+        try {
+            $this->broadcaster->afterCopy([$file->filePath], true);
+            $monitored = $this->unmonitor->afterRestore($file->id, $file->filePath)->log($this->resultHandler, __METHOD__);
+            $notTold = $this->broadcaster->connectionsNotTold();
+        } finally {
+            $this->broadcaster->endRun();
+        }
         if ($monitored->isFailure()) {
             return $monitored;
         }
 
-        $message = 'Restore updates finished.';
-        return Result::successWithObject(new SystemTaskOutcome($message, true), $message, LogLevel::Verbose);
+        $message = trim($notTold . ' Restore updates finished.');
+        return Result::successWithObject(new SystemTaskOutcome($message, true, $notTold !== ''), $message, LogLevel::Verbose);
     }
 
     /** Reads the declared file identity that also distinguishes queued completions at one path. */

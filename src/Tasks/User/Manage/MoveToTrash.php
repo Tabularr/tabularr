@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -27,6 +28,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRunOptions;
@@ -42,6 +44,7 @@ use App\Tasks\Execution\TaskRunOptions;
  *
  * @return Result<null>
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key          : 'cb0081ea',
     label        : 'Move to Trash',

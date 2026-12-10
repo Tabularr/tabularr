@@ -255,13 +255,19 @@ class BatchProcessor
             if ($this->processorInterface instanceof ClosingNoteInterface) {
                 $this->processState->setClosingNote($this->processorInterface->closingNote());
             }
-            if ($this->processorInterface instanceof LeadsWithConnectionsNotReadInterface) {
-                $this->processState->setClosingLead($this->processorInterface->connectionsNotReadLead());
-            }
 
             $perfMark = PerfTrace::mark();
             $groupTracker->flushLibraryGroupCompletions();
             PerfTrace::add('run_teardown', $perfMark);
+
+            // The lead is read after the group completions, which tell the media managers about
+            // the titles the run finished, so a manager that did not answer them is named too.
+            $lead = $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface
+                ? $this->processorInterface->connectionsNotReadLead()
+                : '';
+            $marks = (new \ReflectionClass($this->processorInterface))->getAttributes(\App\Tasks\Contracts\ReadsConnections::class);
+            $consequence = $marks === [] ? null : $marks[0]->newInstance();
+            $this->processState->setClosingLead(trim($lead . ' ' . $this->libraryChangeBroadcaster->connectionsNotTold($consequence->one ?? '', $consequence->many ?? '')));
 
             $this->reporter->displayScriptEnd($codeStart);
 

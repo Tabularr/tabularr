@@ -6,10 +6,10 @@ namespace App\MediaServer\MetadataLocks;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
-use App\Connections\Registry\ConnectionsNotRead;
-use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;

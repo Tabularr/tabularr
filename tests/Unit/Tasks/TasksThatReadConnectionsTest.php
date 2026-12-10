@@ -32,30 +32,6 @@ final class TasksThatReadConnectionsTest extends TestCase
      */
     private const array WAITING = [
         \App\Tasks\System\LibraryScanSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 1: the scan\'s closing line and its saved state',
-        \App\Tasks\System\FinishRestoresSystemTask::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\AskConnectionsToRescan::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\CopyFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\DeleteTitle::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\ImportFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\MoveFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\MoveToTrash::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\RenameFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Manage\UploadFiles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\RenameFilesInMediaManager::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\RenameFromTemplate::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\RenameTemporaryEpisodeNames::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\RenameToEpisodeOrder::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\ShortenFilenames::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Rename\SyncTitleFolderName::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Subtitles\RenameSubtitles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Subtitles\UploadSubtitles::class => '482-CONNECTION-DOWN-MESSAGES-EVERY-TASK 4: telling Sonarr, Radarr, or Lidarr about a change',
-        \App\Tasks\User\Find\FindUntrackedEpisodeFiles::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Find\FindUpgradableFormatScore::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Find\ShowCustomFormatScore::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Manage\AddReleaseGroupTags::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Manage\AddStreamingServiceTags::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Manage\UpdateMediaManagerFileLanguages::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
-        \App\Tasks\User\Rename\TitleFolderReport::class => '490-REVIEW-CONNECTIONS-AND-RESTART 2: a task that reads Sonarr, Radarr, or Lidarr itself',
     ];
 
     /**
