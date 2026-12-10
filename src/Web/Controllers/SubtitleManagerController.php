@@ -22,6 +22,7 @@ use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\Callout;
@@ -39,10 +40,9 @@ use App\Web\Services\SubtitleManager\SubtitleCoverStep;
 use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
 use App\Web\Services\SubtitleManager\SubtitleFixStep;
 use App\Web\Services\SubtitleManager\SubtitleManagerScope;
-use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
+use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleSyncStep;
-use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 use App\Web\Services\SubtitleManager\SubtitleTreeService;
 use App\Web\Services\SubtitleManager\SubtitleUploadStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleViewState;
@@ -287,18 +287,18 @@ final class SubtitleManagerController
         $answers = $this->askConnectionsOptions->resolveWithRename($videoPaths);
 
         $presented = $this->stepPresenter->present(
-                $action,
-                $routing,
-                $inventory->getValue(),
-                array_map(static fn($selection): string => $selection->key, $all->selections),
-                $excluded,
-                Cast::toNonEmptyStringList($body['selected'] ?? []),
-                $nameChanges,
-                $speech !== null ? $speech['panel'] : $actionPanel['panel'] ?? $filePanel,
-                $speech !== null ? $speech['results'] : $actionPanel['results'] ?? [],
-                $speech !== null ? $speech['focus'] : $actionPanel['focus'] ?? '',
-                $previewRefused,
-                $this->stagedOutputNote->noun($action, $routing->routes),
+            $action,
+            $routing,
+            $inventory->getValue(),
+            array_map(static fn($selection): string => $selection->key, $all->selections),
+            $excluded,
+            Cast::toNonEmptyStringList($body['selected'] ?? []),
+            $nameChanges,
+            $speech !== null ? $speech['panel'] : $actionPanel['panel'] ?? $filePanel,
+            $speech !== null ? $speech['results'] : $actionPanel['results'] ?? [],
+            $speech !== null ? $speech['focus'] : $actionPanel['focus'] ?? '',
+            $previewRefused,
+            $this->stagedOutputNote->noun($action, $routing->routes),
         );
         if ($stepAction === SubtitleAction::SpeechSync) {
             $presented['action'] = $stepAction->value;

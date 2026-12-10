@@ -91,7 +91,7 @@ final class SpeechCheckWords
             SpeechCheckKind::Drift => 'Stretches the lines, so the last one moves ' . self::long($check->driftMs()) . '.',
             SpeechCheckKind::Cut => 'Takes out ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => self::inParts($check),
-            SpeechCheckKind::InSync => 'The lines already start with the speech, so Sync changes nothing.',
+            SpeechCheckKind::InSync => 'The lines already start with the speech.',
             default => ucfirst(self::reason($check)) . '.',
         };
     }

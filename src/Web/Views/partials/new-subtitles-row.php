@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\LanguageFlags;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
-use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;

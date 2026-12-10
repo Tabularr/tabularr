@@ -122,7 +122,7 @@ $lane = static function (array $spans, int $length, string $class): string {
                     <?= Callout::html(ViewEscape::escape($panel['coversOnlyPart']), CalloutTone::Warning, small: true, tag: 'p', bodyTag: '') ?>
                 <?php endif; ?>
                 <?php if ($panel['takenOut'] !== ''): ?>
-                    <p class="sm-speech-taken-out"><?= Icon::SubtitleCueDropped->html() ?> <span><?= ViewEscape::escape($panel['takenOut']) ?></span></p>
+                    <p class="sm-speech-taken-out" data-tooltip="The video lacks the scene of these lines, so they have no speech to line up with"><?= Icon::SubtitleCueDropped->html() ?> <span><?= ViewEscape::escape($panel['takenOut']) ?></span></p>
                 <?php endif; ?>
                 <?php if ($panel['facts'] !== []): ?>
                     <dl class="sm-speech-facts">

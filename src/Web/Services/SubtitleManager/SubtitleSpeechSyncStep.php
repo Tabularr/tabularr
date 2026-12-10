@@ -185,7 +185,7 @@ final readonly class SubtitleSpeechSyncStep
             $panel['found'] = SpeechCheckWords::found($check);
             $panel['coversOnlyPart'] = $check->coversOnlyPart ? 'The subtitle covers only ' . SpeechCheckWords::percent($check->coverage) . ' of the video, so it may belong to another cut.' : '';
             $panel['takenOut'] = $check->removedLines === [] ? '' : self::linesInWords($check->removedLines)
-                . (count($check->removedLines) === 1 ? ' is taken out, because the video lacks its scene.' : ' are taken out, because the video lacks their scene.');
+                . (count($check->removedLines) === 1 ? ' is taken out.' : ' are taken out.');
             $panel['parts'] = count($check->parts) > 1 ? self::parts($check) : [];
         }
 

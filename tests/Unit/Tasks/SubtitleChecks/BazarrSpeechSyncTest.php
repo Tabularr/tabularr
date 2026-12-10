@@ -93,7 +93,21 @@ final class BazarrSpeechSyncTest extends TestCase
     private function listings(): array
     {
         $listing = static fn(int $id, NewSubtitleSource $source): NewSubtitleListing => new NewSubtitleListing(
-            $id, 40, null, 'a.en.srt', '/m/a.en.srt', $source, NewSubtitleReason::New, '2026-12-09 10:00:00', null, 3, 'Film', 2012, 'movie', null, null,
+            $id,
+            40,
+            null,
+            'a.en.srt',
+            '/m/a.en.srt',
+            $source,
+            NewSubtitleReason::New,
+            '2026-12-09 10:00:00',
+            null,
+            3,
+            'Film',
+            2012,
+            'movie',
+            null,
+            null,
         );
 
         return [1 => $listing(1, NewSubtitleSource::Bazarr), 2 => $listing(2, NewSubtitleSource::Scan)];
