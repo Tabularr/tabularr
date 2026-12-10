@@ -197,7 +197,7 @@ final class ServarrSyncServiceTest extends TestCase
         self::assertSame(2, $stats->getSkipped());
         self::assertSame(0, $stats->getFailed());
         self::assertSame(
-            'Lab Radarr was left out because it has been unavailable since 2026-12-10 16:46:39, so nothing was read from it. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.',
+            'Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.',
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

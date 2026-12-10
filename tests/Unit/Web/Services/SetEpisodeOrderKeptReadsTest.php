@@ -270,7 +270,7 @@ final class SetEpisodeOrderKeptReadsTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([], $this->orders->reads);
         self::assertSame(
-            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so Tabularr could not read the series there. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            'Plex was left out, so Tabularr could not read the series there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
             $preview->problem,
         );
     }

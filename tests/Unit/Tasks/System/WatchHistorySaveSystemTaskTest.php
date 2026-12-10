@@ -121,7 +121,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertSame([], $this->server->reads);
         self::assertSame(
-            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so its watch history was not saved. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            'Plex was left out, so its watch history was not saved, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
             $result->getMessage(),
         );
     }

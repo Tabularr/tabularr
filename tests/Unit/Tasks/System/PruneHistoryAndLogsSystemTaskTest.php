@@ -552,7 +552,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its filename layout was not refreshed. '
+                'Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. '
                 . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
                 . 'Prune History and Logs found nothing to clean up.',
             ],
