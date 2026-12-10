@@ -127,7 +127,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
          role="dialog" aria-modal="true" aria-labelledby="ttag-rule-modal-title">
         <div class="modal-header">
             <div class="modal-header__main">
-                <?= ModalChrome::title('New Rule', Icon::AutomaticRule, 'ttag-rule-modal-title') ?>
+                <?= ModalChrome::title('New Auto Tagging Rule', Icon::AutomaticRule, 'ttag-rule-modal-title') ?>
             </div>
             <div class="modal-header__actions">
                 <?= ModalChrome::help(HelpDialog::TagRule, $helpTopics ?? null) ?>
@@ -259,7 +259,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
                         Preview Matches
                     </button>
                 </div>
-                <?php // Preview Matches shows the rule's dry run here, as a rule's row shows it under the row.?>
+                <?php // Preview Matches shows the rule's dry run here, the same dry run Preview in a rule's menu opens in a dialog.?>
                 <div class="ttag-rule-preview-row" hidden>
                     <div id="ttag-rule-preview" class="ttag-row-slot" aria-live="polite"></div>
                 </div>
@@ -300,7 +300,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
 <div id="ttag-policy-modal" class="modal-backdrop" hidden>
     <div class="modal-content modal-size--sm" role="dialog" aria-modal="true" aria-labelledby="ttag-policy-modal-title">
         <div class="modal-header">
-            <?= ModalChrome::title('New Policy', id: 'ttag-policy-modal-title') ?>
+            <?= ModalChrome::title('New Safety Policy', id: 'ttag-policy-modal-title') ?>
             <?= ModalChrome::help(HelpDialog::TagPolicy, $helpTopics ?? null) ?>
             <?= ModalChrome::close(attributes: ['data-ttag-close' => true]) ?>
         </div>

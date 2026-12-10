@@ -203,7 +203,7 @@ final class TitleTagPartialsTest extends TestCase
         self::assertSame(['edit', 'export', 'delete'], array_column($this->menuOptions($html), 'value'));
     }
 
-    public function testARuleRowCarriesItsSwitchModeTitlesAndPreviewSlot(): void
+    public function testARuleRowCarriesItsSwitchModeAndTitles(): void
     {
         $html = $this->renderDefinitionPane('rules', [self::assertSucceeded(TagViewDefinitionRow::fromRow([
             'id' => 3,
@@ -225,7 +225,6 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringContainsString('hx-post="/ui/tags/rules/3/enabled"', $html);
         self::assertStringContainsString('{&quot;enabled&quot;:&quot;0&quot;}', $html, 'an enabled rule\'s switch turns it off');
         self::assertStringContainsString('role="switch" aria-label="Anime titles" checked', $html);
-        self::assertStringContainsString('id="title-tag-rule-preview-3"', $html);
         self::assertSame(['edit', 'preview', 'run', 'delete'], array_column($this->menuOptions($html), 'value'));
     }
 
@@ -271,20 +270,16 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringContainsString('It is off, so nothing runs it until it is on.', $off);
     }
 
-    /**
-     * A rule's preview reads as part of its row: the row under it carries the rule's own
-     * class, leaves the name column empty, and starts the preview under the tags.
-     */
-    public function testARulesPreviewSitsInItsRowUnderTheTags(): void
+    /** A rule's preview opens in its own dialog, so the table holds the rules' rows and no row under them. */
+    public function testTheRulesTableHoldsNoPreviewRow(): void
     {
         $html = $this->renderDefinitionPane('rules', [self::assertSucceeded(TagViewDefinitionRow::fromRow([
             'id' => 3, 'kind' => 'rule', 'name' => 'New', 'enabled' => 0, 'config_json' => '{}', 'stats_json' => '{}',
         ], [$this->tagRowArray()]))]);
 
-        self::assertMatchesRegularExpression(
-            '#<tr class="data-table__detail data-table__detail--inline" hidden><td></td><td colspan="5" class="ttag-row-slot" id="title-tag-rule-preview-3"></td></tr>#',
-            $html,
-        );
+        self::assertSame(1, substr_count($html, '<tr class="ttag-row'), 'one row per rule');
+        self::assertStringNotContainsString('data-table__detail', $html);
+        self::assertStringNotContainsString('title-tag-rule-preview', $html);
     }
 
     /** A failed run reads as a failure with its reason, not as a count of zero. */

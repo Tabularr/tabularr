@@ -87,6 +87,7 @@ enum HelpDialog: string
     case TagGroup = 'tag-group';
     case TagPolicy = 'tag-policy';
     case TagRule = 'tag-rule';
+    case TagRulePreview = 'tag-rule-preview';
     case TagStarters = 'tag-starters';
     case TagSync = 'tag-sync';
     case TagSyncError = 'tag-sync-error';
@@ -201,8 +202,9 @@ enum HelpDialog: string
             self::TagAppearance => 'Set Appearance',
             self::TagEditor => 'Edit Tag',
             self::TagGroup => 'Edit Group',
-            self::TagPolicy => 'New Policy',
-            self::TagRule => 'New Rule',
+            self::TagPolicy => 'New Safety Policy',
+            self::TagRule => 'New Auto Tagging Rule',
+            self::TagRulePreview => 'Rule Preview',
             self::TagStarters => 'Starter Rules',
             self::TagSync => 'Sync Settings',
             self::TagSyncError => 'Tag Sync',

@@ -38,9 +38,6 @@ use App\Web\Presenters\TagSetPlanWords;
  */
 final readonly class TitleTagSetController
 {
-    /** The header naming the rules an import added, whose previews the Auto Tagging pane opens. */
-    public const string ADDED_HEADER = TitleTagStarterController::ADDED_HEADER;
-
     public function __construct(
         private IncludedTagSets $included,
         private TagSetFileReader $reader,
@@ -97,7 +94,9 @@ final readonly class TitleTagSetController
      * POST /ui/tags/sets/import, with the set's text in `set_json` and the choice for each taken
      * name in `choices_json`.
      *
-     * It answers with the Auto Tagging pane, whose rows open the previews of the rules it added.
+     * It answers with the Auto Tagging pane, whose notice says that Preview in a rule's menu
+     * shows what each added rule would tag, because a set adds several and the page opens no
+     * preview dialog of its own.
      */
     public function import(Request $request): Response
     {
@@ -110,10 +109,7 @@ final readonly class TitleTagSetController
             return $this->refuse(ReaderMessage::of($added));
         }
         $this->mercurePublisher->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
-        $ruleIds = $added->getValue()->ruleIds;
-        $answer = $this->pane->answer($request, $added->getValue()->sentence(), true);
-
-        return $ruleIds === [] ? $answer : $answer->withHeader(self::ADDED_HEADER, implode(',', $ruleIds));
+        return $this->pane->answer($request, $added->getValue()->sentence(), true);
     }
 
     /**
