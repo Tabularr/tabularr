@@ -10,6 +10,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {loadOnce} from "./support/load-once.js";
 
 vi.mock("app/toast", () => ({toast: {error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn()}}));
 vi.mock("app/confirm", () => ({confirmDialog: vi.fn()}));
@@ -83,6 +84,12 @@ function fireAfterRequest(target, outcome) {
 function restoreButton() {
     return document.querySelector("[data-trash-restore]");
 }
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(async () => {
+    await import("app/settings-trash");
+    await import("app/toast");
+});
 
 describe("settings-trash restore feedback", () => {
     function selectionPage(ids, restored = []) {

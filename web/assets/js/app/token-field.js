@@ -515,6 +515,9 @@ export function createTokenField(host, options = {}) {
         input.setAttribute("aria-label", `Edit ${label.textContent}`);
         input.style.width = `${Math.max(2, Math.min(input.value.length + 1, 24))}ch`;
         chip.classList.add("is-editing");
+        // A drag in the text selects it, as in any text field, rather than moving the chip. The
+        // chip is drawn again when the edit ends, and draggable again then.
+        chip.draggable = false;
         label.replaceWith(input);
         input.focus();
         let finished = false;
@@ -553,6 +556,11 @@ export function createTokenField(host, options = {}) {
         const remove = target?.closest(".token-field-remove");
         const chip = target?.closest(".token-field-token");
         if (!(chip instanceof HTMLElement) || !host.contains(chip) || chip.dataset.tokenFieldFixed) {
+            return;
+        }
+        // A click in the text being edited places the cursor there, as in any text field, so the
+        // focus stays in it and the edit goes on. Only a click outside it ends the edit.
+        if (target?.closest(".token-field-edit")) {
             return;
         }
         if (remove) {

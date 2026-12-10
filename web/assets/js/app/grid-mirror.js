@@ -19,6 +19,17 @@ import {getFocusedKey, onFocusKeyChange} from "app/row-focus";
 let installed = false;
 let mirrors = 0;
 
+/**
+ * The grid's mirror, which holds the table's keyboard focus, or null before it is built.
+ *
+ * @param {{canvas?: Element}} grid
+ * @returns {HTMLElement|null}
+ */
+export function gridMirror(grid) {
+    const before = grid.canvas?.previousElementSibling;
+    return before instanceof HTMLElement && before.classList.contains("media-grid-mirror") ? before : null;
+}
+
 /** Builds the mirror for every canvas grid the page builds. */
 export function installGridMirror() {
     if (installed) {

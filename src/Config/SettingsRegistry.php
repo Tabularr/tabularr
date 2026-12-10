@@ -143,6 +143,9 @@ final class SettingsRegistry
         // The setup steps the person saved in Setup, by step name. A step's rail mark needs it.
         // See SetupSavedSteps.
         'setup.saved_steps' => ['type' => 'json', 'category' => 'ui', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
+        // The permissions a connection added later starts with, as setup's Choices for Every
+        // Connection saved them last. See ConnectionStartingPermissions.
+        'connections.starting_permissions' => ['type' => 'json', 'category' => 'ui', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
         'path_nav_favorites' => ['type' => 'json', 'category' => 'path_nav', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
         'path_nav_recent_paths' => ['type' => 'json', 'category' => 'path_nav', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
         'path_nav_tag_pins' => ['type' => 'json', 'category' => 'path_nav', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],

@@ -175,8 +175,9 @@ export function isFontAwesomeSolidIcon(name) {
 }
 
 /**
- * Searches Recommended by each icon's name, label, own keywords, and category, and through
- * the shared synonyms.
+ * Searches Recommended by each icon's name, label, own keywords, the search terms Font Awesome
+ * publishes for it, and category, and through the shared synonyms, ranked as All icons ranks
+ * them, so a word finds among Recommended's icons what it finds among them in All icons.
  *
  * The icons that match keep Recommended's order within a rank, so a category still reads in
  * its curated order.
@@ -194,11 +195,32 @@ export function searchRecommendedIcons(query) {
 /** @type {WeakMap<FontAwesomeChoice, import("app/font-awesome-icons").IconSearchFields>} */
 const recommendedFieldCache = new WeakMap();
 
+/** @type {Map<string, readonly string[]> | null} */
+let catalogTermsByName = null;
+
+/**
+ * The search terms Font Awesome publishes for an icon, found by its name or one of its aliases.
+ *
+ * @param {string} name
+ * @returns {readonly string[]}
+ */
+function catalogTermsOf(name) {
+    if (catalogTermsByName === null) {
+        catalogTermsByName = new Map();
+        for (const entry of FONT_AWESOME_SOLID_CATALOG) {
+            for (const each of [entry.name, ...entry.aliases]) {
+                catalogTermsByName.set(each, entry.terms ?? []);
+            }
+        }
+    }
+    return catalogTermsByName.get(name) ?? [];
+}
+
 /** @param {FontAwesomeChoice} choice */
 function recommendedFields(choice) {
     let fields = recommendedFieldCache.get(choice);
     if (!fields) {
-        fields = iconSearchFields([choice.name, choice.label], [choice.keywords], choice.category);
+        fields = iconSearchFields([choice.name, choice.label], [choice.keywords, ...catalogTermsOf(choice.name)], choice.category);
         recommendedFieldCache.set(choice, fields);
     }
     return fields;

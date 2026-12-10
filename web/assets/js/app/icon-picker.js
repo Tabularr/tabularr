@@ -61,12 +61,12 @@ const ICONIFY_PREVIEWS_UNAVAILABLE =
 /**
  * The sentence above Icon library results that a word's synonyms added to.
  *
- * @param {string} query
+ * @param {string} word the typed word, without the collection prefix that narrows the search
  * @param {string[]} synonyms
  * @returns {string}
  */
-function iconifySynonymsHint(query, synonyms) {
-    return "Few icons match “" + query.trim() + "”, so the icons that match "
+function iconifySynonymsHint(word, synonyms) {
+    return "Few icons match “" + word + "”, so the icons that match "
         + new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(synonyms)
         + " follow them.";
 }
@@ -481,7 +481,7 @@ export function initIconPicker(config) {
                     ? '<div class="icon-picker-result-hint">' + ICONIFY_PREVIEWS_UNAVAILABLE + "</div>"
                     : "")
                     + (found.synonyms.length > 0
-                        ? '<div class="icon-picker-result-hint">' + escapeHtml(iconifySynonymsHint(query, found.synonyms)) + "</div>"
+                        ? '<div class="icon-picker-result-hint">' + escapeHtml(iconifySynonymsHint(found.word, found.synonyms)) + "</div>"
                         : "")
                     + '<div class="icon-picker-grid" role="group" aria-label="Icon library results">'
                     + found.icons.map(function (icon) {

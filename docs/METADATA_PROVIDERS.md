@@ -1369,9 +1369,8 @@ own. Only the Aired row keeps names and dates.
   offers the Set of each media server that holds the show, from the panels of the show's Episode
   Matching card (`EpisodeCompareServer`), so it offers Set in Plex, Set in Jellyfin, and Set in Emby
   in the card's states, and each opens Set Episode Order in Media Servers on its server, which
-  reads the show again where the server says it changed. A Set from `/ui/title/{id}/set-episode-order/direct`
-  keeps what it read through `MediaServerTitleRepository::recordShownOrder()`. Nothing sets an
-  order on a media server.
+  reads the show again where the server says it changed. Nothing in
+  Compare Episodes sets an order on a media server.
 - The 180 days reach the orders of both providers, because TVDB's rows take the rules TMDB's terms
   set, as [How long provider data is kept](#how-long-provider-data-is-kept) says.
 

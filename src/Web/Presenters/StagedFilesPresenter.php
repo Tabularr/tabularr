@@ -248,7 +248,7 @@ final class StagedFilesPresenter
             ],
             'outputs'      => $outputs,
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
-            'subtitlesTrashedWhole' => $parts > 1 ? StagedChangesPresenter::subtitlesTrashedWhole($row) : [],
+            'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
             // The reason of a row recorded before its install says the run stopped, which is not
             // true while the run is still installing.
@@ -423,6 +423,28 @@ final class StagedFilesPresenter
         }
 
         return [...$listed, ...$unclaimed];
+    }
+
+    /**
+     * The subtitle files that go to the trash whole, without those the Needs a look line at the top
+     * of Outputs already names, so the panel says it once. The line names them as the split wrote
+     * it, "The subtitle file A cannot be cut", or "The subtitle files A, B, and C cannot be cut",
+     * so a file counts as named only where a whole entry of that list is its file name, and a file
+     * whose file name merely ends like a named one keeps its sentence.
+     *
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private static function notNamedIn(array $names, ?string $reason): array
+    {
+        if ($reason === null || $reason === '') {
+            return $names;
+        }
+
+        return array_values(array_filter($names, static fn(string $name): bool => preg_match(
+            '~(?:\bfiles? |, | and )' . preg_quote($name, '~') . '(?=,| and | cannot be cut)~u',
+            $reason,
+        ) !== 1));
     }
 
     /**

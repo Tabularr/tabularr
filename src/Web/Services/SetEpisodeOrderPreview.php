@@ -12,7 +12,6 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
-use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -29,9 +28,7 @@ use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
-use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\EpisodeOrders\ShowRefresh;
-use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
@@ -61,7 +58,6 @@ class SetEpisodeOrderPreview
         private readonly MonotonicClock $clock,
         private readonly LoggerInterface $logger,
         private readonly ShowRefresh $refresher,
-        private readonly MediaServerTitleRepository $titles,
     ) {}
 
     /**
@@ -77,19 +73,6 @@ class SetEpisodeOrderPreview
         $held = $keys !== null && $keys->isSuccess() ? $keys->getValue() : [];
 
         return array_values(array_filter($this->servers->connections(), static fn(Connection $connection): bool => in_array($connection->id, $held, true)));
-    }
-
-    /**
-     * The connections among {@see connections()} whose server shows another order's episodes from
-     * its metadata service, which is Plex, and which Compare Episodes' Set in Plex sets. Jellyfin and
-     * Emby number the episodes from the files, so the orders Compare Episodes counts are not theirs.
-     *
-     * @param list<int> $titleIds
-     * @return list<Connection>
-     */
-    public function plexConnections(array $titleIds): array
-    {
-        return array_values(array_filter($this->connections($titleIds), fn(Connection $connection): bool => $this->servers->create($connection)?->orders->numbersEpisodesByFile() === false));
     }
 
     /**
@@ -143,33 +126,6 @@ class SetEpisodeOrderPreview
         $read = $this->readMany($connection, [$titleId => $wish]);
 
         return $read->isFailure() ? $read : $read->getValue()[$titleId];
-    }
-
-    /**
-     * One series in the order asked for, read from Plex now and never from a kept read, for Set
-     * in Plex in Compare Episodes, which acts on the order Plex shows the series in when it is
-     * pressed. A person can change the order in Plex itself, which neither a kept read nor the
-     * last sync knows of. The order each show is in is kept as the order Plex shows, with the
-     * time it was read, so Compare Episodes names it from then on.
-     *
-     * @return Result<OrderPreview>
-     */
-    public function readNow(Connection $connection, int $titleId, OrderWish $wish): Result
-    {
-        $read = $this->readMany($connection, [$titleId => $wish], fresh: true);
-        if ($read->isFailure()) {
-            return $read;
-        }
-        $one = $read->getValue()[$titleId] ?? Result::dependencyFailure('Plex did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
-        if ($one->isSuccess() && $rowId->isSuccess()) {
-            $now = DbClock::now();
-            foreach ($one->getValue()->shows as $show) {
-                $this->titles->recordShownOrder($rowId->getValue(), $show->remoteId, ShowOrder::shownColumns($show->orderId, $show->orders), $now)->log($this->resultHandler, __METHOD__);
-            }
-        }
-
-        return $one;
     }
 
     /**

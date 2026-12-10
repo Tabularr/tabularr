@@ -480,7 +480,7 @@ function selectFilterPreset(id) {
 
 // Path and library have their own controls and do not contribute to this label.
 const NON_PRESET_FILTER_KEYS = ["q", "temp_filters", "task_results", "work_folder"];
-const NON_PRESET_FILTER_LABELS = ["Search", "Temporary filters", "Task results", "Work folder"];
+const NON_PRESET_FILTER_LABELS = ["Search", "Temporary Filters", "Task Results", "Work Folder"];
 
 /** Returns each active source with the value its filter chip displays. */
 function nonPresetFilterSources() {
@@ -497,7 +497,7 @@ function nonPresetFilterSources() {
             value = taskResultsChips().map((chip) => chip.value).join("; ") || `Job #${raw}`;
         } else if (key === "work_folder") {
             value = document.querySelector(".toolbar-scope-chip-label")?.textContent?.trim()
-                .replace(/^Work folder: /, "") || `Folder #${raw}`;
+                .replace(/^Work folder: /i, "") || `Folder #${raw}`;
         }
         return [{label: NON_PRESET_FILTER_LABELS[index], value}];
     });

@@ -175,8 +175,9 @@ function iconifyQueryParts(query) {
  * again for up to {@link ICONIFY_SYNONYM_SEARCHES} of the synonyms Tabularr keeps for the
  * word, one after another and within the same collection prefix. The word's own icons come
  * first and each synonym's new icons follow, up to `limit` in all. `synonyms` names the
- * synonyms that added an icon, so the picker can say why those icons are there. The
- * searches stop at a catalog that stopped answering, and keep what was found.
+ * synonyms that added an icon, and `word` the typed word without its collection prefix, so
+ * the picker can say why those icons are there. The searches stop at a catalog that stopped
+ * answering or a synonym search that failed, and keep what was found.
  *
  * @param {string} query
  * @param {AbortSignal} signal
@@ -187,6 +188,7 @@ function iconifyQueryParts(query) {
  *     prefixOnly: string,
  *     unreachable: boolean,
  *     synonyms: string[],
+ *     word: string,
  * }>}
  */
 export async function searchIconifyWithSynonyms(query, signal, limit = 256) {
@@ -194,7 +196,7 @@ export async function searchIconifyWithSynonyms(query, signal, limit = 256) {
     const {applicationPrefix, searchText} = iconifyQueryParts(query);
     const words = searchText.split(/\s+/).filter(Boolean);
     if (found.prefixOnly || found.unreachable || found.icons.length >= ICONIFY_FEW_ICONS || words.length !== 1) {
-        return {...found, synonyms: []};
+        return {...found, synonyms: [], word: ""};
     }
 
     const icons = found.icons.slice();
@@ -204,7 +206,17 @@ export async function searchIconifyWithSynonyms(query, signal, limit = 256) {
         if (icons.length >= limit) {
             break;
         }
-        const more = await searchIconify(applicationPrefix + synonym, signal, limit);
+        let more;
+        try {
+            more = await searchIconify(applicationPrefix + synonym, signal, limit);
+        } catch (error) {
+            // A search a newer one replaced ends the whole search, and any other failure ends
+            // only the synonyms, so the icons found so far are still shown.
+            if (error?.name === "AbortError" || signal?.aborted) {
+                throw error;
+            }
+            break;
+        }
         if (more.unreachable) {
             break;
         }
@@ -222,5 +234,5 @@ export async function searchIconifyWithSynonyms(query, signal, limit = 256) {
         }
     }
 
-    return {icons, hasMore: found.hasMore, prefixOnly: "", unreachable: false, synonyms};
+    return {icons, hasMore: found.hasMore, prefixOnly: "", unreachable: false, synonyms, word: words[0]};
 }

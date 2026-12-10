@@ -316,7 +316,7 @@ CODING_STANDARDS "Task options — three tiers, one owner".
 | Task | Long Name Handling |
 |---|---|
 | [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
-| [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
+| [Rename Temporary Episode Titles](../site/content/manual/rename-tasks/rename-temporary-episode-titles.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
 | Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | None. It always fits Windows paths to its Maximum Path Length, at whole words, and a file that cannot fit fails with the folder to shorten, unless Shorten the Title Folder is on and Sonarr or Radarr can move the title folder to a name that fits |

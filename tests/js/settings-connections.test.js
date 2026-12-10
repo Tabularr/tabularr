@@ -3,6 +3,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {loadOnce} from './support/load-once.js';
 
 import {installTaskKeys, TASK_KEYS} from './support/task-keys-fixture.js';
 
@@ -179,6 +180,12 @@ function deletionAnswer() {
 
 /** The window listeners of the module under test, which each reset of the modules would leave behind. */
 const windowListeners = [];
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(async () => {
+    await import('app/confirm');
+    await import('app/settings-connections');
+});
 
 beforeEach(async () => {
     const addListener = window.addEventListener.bind(window);
@@ -1269,6 +1276,25 @@ describe('what the app may change in the service', () => {
         expect(row().hidden).toBe(false);
         expect(boxes().map(box => box.disabled)).toEqual([false, false]);
         expect(boxes()[1].checked).toBe(false);
+    });
+
+    it('checks on a new media server the permissions setup saved for every connection, and checks none of them on an edit', () => {
+        const before = dialogDataNow();
+        setDialogData({...before, startingChanges: ['watch_history']});
+        try {
+            document.getElementById('add-connection-btn').click();
+            chooseType('plex');
+            expect(boxes()[1].checked).toBe(true);
+
+            const name = document.querySelector('.connection-row-name');
+            name.dataset.connType = 'plex';
+            name.dataset.connAllowedChanges = '';
+            name.click();
+            expect(boxes()[1].checked, 'an edit shows what the connection holds').toBe(false);
+            delete name.dataset.connAllowedChanges;
+        } finally {
+            setDialogData(before);
+        }
     });
 
     it('offers a service that takes no change nothing, and posts nothing for it', () => {
