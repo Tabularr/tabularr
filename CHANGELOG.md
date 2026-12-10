@@ -505,6 +505,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — Merge into Another Tag, Link, and Set Appearance in Title Tags are 640 pixels wide.** Each
   holds one to three fields, so it is as wide as the group dialog, and each description shares its
   row with its field. The other large dialogs keep 900 pixels, because what they hold fills them.
+- **UI — Set Episode Order's strip over the list is one panel.** It names the server's library, gives
+  Order Now its order's whole name with *The library's default* on the line under it, and points
+  with an arrow from Order Now to New Order.
 
 - **Settings — Web Workers says when a worker uses its memory.** A new worker uses little memory
   until it answers pages, and up to about 100 MB once it has answered pages of a large library,
