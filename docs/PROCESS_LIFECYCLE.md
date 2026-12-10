@@ -879,7 +879,9 @@ two processes.
    caches go back. A request that arrives meanwhile waits for a free worker and is answered,
    and nothing a page needs lives only in a worker: the Mercure hub runs in Caddy, a session is
    a file in the session folder `WebKernel` sets, and the settings are read again from
-   `VersionedCache`. A worker that
+   `VersionedCache`. The restarted worker boots again inside the same launch, so the
+   "Tabularr started" row on the Events page is written once for each launch, by the first
+   worker that claims it through `LaunchLatch`, and a restart writes none. A worker that
    has served nothing since it started counts as released, so the restarted worker refuses the
    next probes and is not restarted again until it serves a page. A person's own Release
    Cached Memory restarts nothing. Measured on a Debian 13 guest with 2,148 files and four

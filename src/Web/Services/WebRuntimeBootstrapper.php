@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Auth\RecoveryAccountInstaller;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\AppDataRoot;
 use App\Core\AppVersion;
 use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Events\EventRecorder;
@@ -15,6 +16,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Files\WritePolicy;
 use App\Core\Health\SystemHealthService;
 use App\Core\Lifecycle\InstallShape;
+use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\ErrorVisibility;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
@@ -58,6 +60,9 @@ class WebRuntimeBootstrapper
     /** Where the last booted version is kept, so a change becomes an AppUpdated event. */
     private const string LAST_SEEN_VERSION_KEY = 'app.last_seen_version';
 
+    /** The launch latch key of the "Tabularr started" row, which one worker of a launch claims. */
+    private const string STARTED_LATCH_KEY = 'app-started';
+
     public function __construct(
         private readonly ResultHandler                 $resultHandler,
         private readonly Logger                        $logger,
@@ -98,6 +103,8 @@ class WebRuntimeBootstrapper
         private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
         private readonly MonotonicClock                $clock = new SystemMonotonicClock(),
+        /** One "Tabularr started" row for each launch, which the container builds over the data root's runtime folder. */
+        private readonly ?LaunchLatch                  $launches = null,
     ) {}
 
     /**
@@ -168,19 +175,25 @@ class WebRuntimeBootstrapper
     /**
      * "The application started", and "it started as a different version than last time".
      *
-     * Worker mode boots each worker separately, so every restart lands here once per
-     * worker. {@see EventType::AppStarted} coalesces, which turns that back into one row.
-     * The version comparison is not part of that, because the stored value moves on the
-     * first worker and the later ones see no change and say nothing.
+     * Worker mode boots each worker separately, and a worker boots again when the idle memory
+     * release restarts it, inside the same launch. So the first worker of a launch records the
+     * start, through {@see LaunchLatch}, and a worker that boots later in the launch records
+     * nothing, because Tabularr did not start then. A run with no launch id, such as `php -S`,
+     * records each boot, and {@see EventType::AppStarted} coalesces those into one row. The
+     * version comparison is not part of that, because the stored value moves on the first
+     * worker and the later ones see no change and say nothing.
      */
     private function recordStartupEvents(): void
     {
 
         $version = AppVersion::full();
-        $this->eventRecorder->record(
-            EventType::AppStarted,
-            $version === '' ? 'Tabularr started.' : sprintf('Tabularr started (version %s).', $version),
-        );
+        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches');
+        if ($launches->claim(self::STARTED_LATCH_KEY)) {
+            $this->eventRecorder->record(
+                EventType::AppStarted,
+                $version === '' ? 'Tabularr started.' : sprintf('Tabularr started (version %s).', $version),
+            );
+        }
 
         if ($version === '') {
             return;
