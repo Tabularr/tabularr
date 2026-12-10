@@ -319,11 +319,13 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
-     * The figures behind what the check found, for the short list under its sentence.
+     * The figures behind what the check found, for the short list under its sentence. A check
+     * that stopped before it lined the cues up, such as one with too few spoken lines, measured
+     * no coverage and no clearness, so neither is shown.
      *
      * @return list<SpeechFact>
      */
-    private static function facts(SpeechCheck $check): array
+    public static function facts(SpeechCheck $check): array
     {
         $facts = [];
         if ($check->audioLanguage !== '' || $check->audioLayout !== '') {
@@ -332,8 +334,11 @@ final readonly class SubtitleSpeechSyncStep
         if ($check->profileRefusal !== null) {
             return $facts;
         }
-        $facts[] = ['label' => 'Spoken lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount) . ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video'];
-        $facts[] = ['label' => 'Clearer than the next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
+        $facts[] = ['label' => 'Spoken lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
+            . ($check->coverage > 0.0 ? ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video' : '')];
+        if ($check->ratio > 0.0) {
+            $facts[] = ['label' => 'Clearer than the next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
+        }
 
         return $facts;
     }
