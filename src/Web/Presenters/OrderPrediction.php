@@ -41,10 +41,10 @@ final class OrderPrediction
         if ($plan === null) {
             return 'Tabularr could not read what ' . $server . ' lists in this order.' . ($preview->problem !== '' ? ' ' . $preview->problem : '');
         }
-        $all = $plan->all();
-        $total = count($all);
-        $right = count(array_filter($all, static fn(PlannedEpisode $episode): bool => in_array($episode->result, [OrderResult::StaysRight, OrderResult::BecomesRight], true)));
-        $wrong = count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
+        // Each file once, and a file two libraries show apart is right only where both show it right.
+        $total = $plan->files();
+        $right = $total - $plan->files(static fn(PlannedEpisode $episode): bool => !in_array($episode->result, [OrderResult::StaysRight, OrderResult::BecomesRight], true));
+        $wrong = $plan->notRight();
         $unknown = $total - $right - $wrong;
 
         return $server . ' would show ' . match (true) {

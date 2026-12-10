@@ -508,26 +508,32 @@ final class EpisodeOrderRunner
         return Result::successWithObject(OrderShown::of($server->typeLabel(), $planned, $episodes), '', LogLevel::Debug);
     }
 
-    /** What a plan does to the files, in one sentence. */
+    /**
+     * What a plan does to the files, in one sentence, each file once, or a sentence for each library
+     * that holds files of its own, which names it.
+     */
     public static function countsText(EpisodeOrderPlan $plan): string
     {
-        $counts = $plan->counts();
-        $parts = [];
-        foreach ([
-            [OrderResult::StaysRight, 'stays right', 'stay right'],
-            [OrderResult::BecomesRight, 'becomes right', 'become right'],
-            [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong'],
-            [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched'],
-            [OrderResult::StaysWrong, 'stays wrong', 'stay wrong'],
-            [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched'],
-            [OrderResult::Unknown, 'is not known', 'are not known'],
-        ] as [$result, $one, $many]) {
-            $count = $counts[$result->value] ?? 0;
-            if ($count > 0) {
-                $parts[] = CountFormatter::withNoun($count, $one, $many);
+        $sentences = [];
+        foreach ($plan->countsByLibrary() as $library => $counts) {
+            $parts = [];
+            foreach ([
+                [OrderResult::StaysRight, 'stays right', 'stay right'],
+                [OrderResult::BecomesRight, 'becomes right', 'become right'],
+                [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong'],
+                [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched'],
+                [OrderResult::StaysWrong, 'stays wrong', 'stay wrong'],
+                [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched'],
+                [OrderResult::Unknown, 'is not known', 'are not known'],
+            ] as [$result, $one, $many]) {
+                $count = $counts[$result->value] ?? 0;
+                if ($count > 0) {
+                    $parts[] = CountFormatter::withNoun($count, $one, $many);
+                }
             }
+            $sentences[] = ($library === '' ? '' : 'In ' . $library . ', ') . implode(', ', $parts) . '.';
         }
 
-        return implode(', ', $parts) . '.';
+        return implode(' ', $sentences);
     }
 }

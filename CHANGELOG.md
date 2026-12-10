@@ -2205,6 +2205,9 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — Set Episode Order counts a file two Plex libraries hold once.** Its summary said 8 stay right
+  and 20 become right for a series of 14 files in two libraries over one folder, and libraries that
+  hold files of their own now say which library each count covers.
 - **UI — Custom Color stands apart from the swatches above it in every title tag dialog.** The New
   Group dialog put the button right under the swatches of Same in Every Theme.
 - **UI — The Icon library tab leaves no blank cells.** A cell shows once its icon has loaded, and an
