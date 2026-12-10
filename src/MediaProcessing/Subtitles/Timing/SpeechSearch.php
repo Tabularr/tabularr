@@ -11,13 +11,19 @@ namespace App\MediaProcessing\Subtitles\Timing;
  *
  * The steps run in order. The whole file is searched for one shift and speed, and a steady drift
  * is folded into the speed. The subtitle is split into windows of about six minutes, and each
- * window's search proposes its best shifts. The pieces are then chosen line by line among those
- * shifts, where moving from one shift to another costs {@see SpeechAligner::SWITCH_COST} less a
+ * window's search proposes its best shifts, with the clear best shift of each two minutes within
+ * it, so a stretch between two ad breaks close together has a shift of its own. When the
+ * subtitle spans more of the video than the video holds, the windows are searched near no change
+ * too. The pieces are then chosen line by line among those shifts, where moving from one shift to another costs {@see SpeechAligner::SWITCH_COST} less a
  * bonus for the pause before the line, so a join falls at the pause that scores best. Where the
  * second of two pieces moves earlier than the first, the subtitle holds time the video lacks, and
  * the lines that would land on the second piece are taken out. Every piece is searched again on
- * its own lines and goes back into a neighbor when it is not clear enough, and the pieces left are
- * set to the hundredth of a second and given a drift of their own when one fits.
+ * its own lines and goes back into a neighbor when it is not clear enough, unless it stands far
+ * above chance, and the pieces left are set to the hundredth of a second and given a drift of
+ * their own when one fits. A second disc that lands inside the first while its lines score in
+ * place is taken for lines listed out of order, and the search runs again on the lines in time
+ * order. A subtitle the windows refuse is lined up as one piece when the whole file's best
+ * stands far above chance and a window agrees with it.
  *
  * Lines are counted from zero among the spoken lines, and {@see parts()} turns them into
  * positions in the cue list at the end.
@@ -48,16 +54,24 @@ final readonly class SpeechSearch
         $spoken = count($this->starts);
         $durationMs = $this->signals->durationMs();
         $whole = $this->wholeFile($speeds);
-        $windows = $this->windows($breaks, $whole);
+        $windows = $this->windows($breaks, $whole, $coverage > 1.0);
         $sureShare = $this->sureShare($windows, $whole, $durationMs);
         $pieces = $this->pieces($windows, $whole, $breaks);
         [$pieces, $failed] = $this->checkPieces($pieces, $breaks);
         $pieces = $this->mergeAgreeing($pieces, $breaks);
+        if ($this->discsOverlap($pieces, $breaks, $whole['offsetMs'])) {
+            return $this->inTimeOrder()->answer($lineCount, [], $coverage, $speeds);
+        }
         $agreeShare = $this->agreeShare($windows, $pieces, $whole, $durationMs);
 
         $refusal = null;
         if ($sureShare < SpeechAligner::MIN_SURE_SHARE && $whole['ratio'] < SpeechAligner::STRONG_RATIO) {
             $refusal = SpeechRefusal::NoPiecesAgree;
+        }
+        if ($refusal !== null && $failed === null && count($pieces) > 1 && min(array_map(static fn(SpeechPiece $piece): float => $piece->standout, $pieces)) >= SpeechAligner::STANDOUT) {
+            // Pieces that each stand far above chance agree on the video, though the windows,
+            // which straddle the joins, are not sure on their own.
+            $refusal = null;
         }
         if ($failed !== null && (count($pieces) === 1 || $refusal === null)) {
             $refusal = SpeechRefusal::NotClearlyBest;
@@ -77,6 +91,16 @@ final readonly class SpeechSearch
 
             return SpeechAlignment::lined($lineCount, $parts, $partRatios, $spoken, $coverage, $whole['ratio'], SpeechAligner::UNCHANGED_RATIO, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
+        if ($refusal !== null && $this->standsOut($whole, $windows)) {
+            // The whole file's best change stands so far above chance, and a window agrees with
+            // it so closely, that no other video's subtitle has done so, though a rival a few
+            // seconds away scores nearly as well, as in dense dialogue where every shift of a
+            // second or two still covers speech.
+            $pieces = [new SpeechPiece(0, max(0, $spoken - 1), $whole['offsetMs'], $whole['factor'], $whole['ratio'])];
+            $refusal = null;
+            $ratio = $whole['ratio'];
+            $required = 1.0;
+        }
         if ($refusal !== null) {
             return SpeechAlignment::refused($lineCount, $refusal, $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
@@ -87,7 +111,7 @@ final readonly class SpeechSearch
             $fine = $this->fineShift($piece->first, $piece->last, $piece->factor, $piece->offsetMs, SpeechAligner::FINE_WINDOW_MS);
             $tuned[] = $this->drift($piece->withChange($piece->factor, $fine));
         }
-        if ($this->isNearlyNoChange($tuned)) {
+        if ($this->isNearlyNoChange($tuned) || (count($tuned) === 1 && $tuned[0]->factor === 1.0 && $this->bestIsNoChange($whole) && abs($tuned[0]->offsetMs - $whole['offsetMs']) > SpeechAligner::FINE_LEAP_MS)) {
             $tuned = [new SpeechPiece(0, max(0, $spoken - 1), 0, 1.0, $whole['ratio'])];
         }
         $kept = $this->trimOutside($tuned, $durationMs);
@@ -103,18 +127,18 @@ final readonly class SpeechSearch
      * replace it, and then a steady drift folded into the speed when the file's stretches agree on one.
      *
      * @param list<SubtitleSpeed> $speeds
-     * @return array{offsetMs: int, factor: float, ratio: float, score: float}
+     * @return array{offsetMs: int, factor: float, ratio: float, score: float, standout: float}
      */
     private function wholeFile(array $speeds): array
     {
         $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, SpeechSignals::COARSE_MS);
         $last = count($this->starts) - 1;
-        $best = ['offsetMs' => 0, 'factor' => 1.0, 'ratio' => 0.0, 'score' => -INF];
+        $best = ['offsetMs' => 0, 'factor' => 1.0, 'ratio' => 0.0, 'score' => -INF, 'standout' => 0.0];
         foreach ($speeds as $speed) {
             $factor = $speed->factor(1.0);
             $found = $this->search(0, $last, $factor, -$reach, $reach);
             if ($best['score'] === -INF || $found['score'] > $best['score'] * ($speed === SubtitleSpeed::None ? 1.0 : 1.02)) {
-                $best = ['offsetMs' => $found['offsetMs'], 'factor' => $factor, 'ratio' => $found['ratio'], 'score' => $found['score']];
+                $best = ['offsetMs' => $found['offsetMs'], 'factor' => $factor, 'ratio' => $found['ratio'], 'score' => $found['score'], 'standout' => $found['standout']];
             }
         }
         $best = $this->longerThanVideo($best, $speeds);
@@ -129,7 +153,7 @@ final readonly class SpeechSearch
             return $best;
         }
 
-        return ['offsetMs' => $drifted['offsetMs'], 'factor' => $factor, 'ratio' => $drifted['ratio'], 'score' => $drifted['score']];
+        return ['offsetMs' => $drifted['offsetMs'], 'factor' => $factor, 'ratio' => $drifted['ratio'], 'score' => $drifted['score'], 'standout' => $drifted['standout']];
     }
 
     /**
@@ -140,9 +164,9 @@ final readonly class SpeechSearch
      * chance when half its lines miss the video, and the best of them again at a tenth of a
      * second.
      *
-     * @param array{offsetMs: int, factor: float, ratio: float, score: float} $best
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $best
      * @param list<SubtitleSpeed> $speeds
-     * @return array{offsetMs: int, factor: float, ratio: float, score: float}
+     * @return array{offsetMs: int, factor: float, ratio: float, score: float, standout: float}
      */
     private function longerThanVideo(array $best, array $speeds): array
     {
@@ -163,13 +187,12 @@ final readonly class SpeechSearch
             // keeps every line over the video each line lands on some speech, which scores more
             // than half the lines landing on the right speech.
             if ($found['ratio'] > max($kept['ratio'], SpeechAligner::ONE_PIECE_RATIO)) {
-                $kept = ['offsetMs' => $found['offsetMs'], 'factor' => $factor, 'ratio' => $found['ratio'], 'score' => $found['score']];
+                $kept = ['offsetMs' => $found['offsetMs'], 'factor' => $factor, 'ratio' => $found['ratio'], 'score' => $found['score'], 'standout' => $found['standout']];
             }
         }
 
         return $kept;
     }
-
 
     /**
      * The slope of a drift the whole file's stretches agree on, or null when they agree on none:
@@ -211,10 +234,10 @@ final readonly class SpeechSearch
      * search, which the pieces are chosen among.
      *
      * @param list<int> $breaks
-     * @param array{offsetMs: int, factor: float, ratio: float, score: float} $whole
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      * @return list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}>
      */
-    private function windows(array $breaks, array $whole): array
+    private function windows(array $breaks, array $whole, bool $spansMore): array
     {
         $count = count($this->starts);
         $discStart = array_flip($breaks);
@@ -229,8 +252,11 @@ final readonly class SpeechSearch
             while ($end + 1 < $count && !isset($discStart[$end + 1]) && $this->starts[$end + 1] - $this->starts[$start] < SpeechAligner::WINDOW_MS) {
                 $end++;
             }
-            $low = min($whole['offsetMs'], $prior) - $reach;
-            $high = max($whole['offsetMs'], $prior) + $reach;
+            // A subtitle that spans more of the video than the video holds, as one with ad breaks
+            // does, starts near no change and ends near the whole file's shift, which is where
+            // its longest stretch lies, so its windows are searched near no change too.
+            $low = min($whole['offsetMs'], $prior, $spansMore ? 0 : $prior) - $reach;
+            $high = max($whole['offsetMs'], $prior, $spansMore ? 0 : $prior) + $reach;
             if (isset($discStart[$start]) && $lastEnd !== null) {
                 $guess = $lastEnd - (int) round($this->starts[$start] * $factor);
                 $low = min($low, $guess - 60_000);
@@ -251,12 +277,61 @@ final readonly class SpeechSearch
     }
 
     /**
+     * Whether a disc's first piece lands more than {@see SpeechAligner::DISC_OVERLAP_MS} before
+     * the end of the piece before it, and its lines score at their listed times, under the whole
+     * file's change, at least {@see SpeechAligner::IN_PLACE_SHARE} as far over the median as at
+     * their own best shift. A second disc does neither, because its lines follow the first disc's
+     * and their listed times fall in the first disc's half of the video. Lines listed after the
+     * others, as the lyrics of an opening song can be after the dialogue, do both, and are
+     * searched again in the order they are spoken.
+     *
+     * @param non-empty-list<SpeechPiece> $pieces
+     * @param list<int> $breaks
+     */
+    private function discsOverlap(array $pieces, array $breaks, int $wholeOffsetMs): bool
+    {
+        $discStart = array_flip($breaks);
+        $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, SpeechSignals::COARSE_MS);
+        foreach ($pieces as $i => $piece) {
+            if ($i === 0 || !isset($discStart[$piece->first])) {
+                continue;
+            }
+            $before = $pieces[$i - 1];
+            if ($piece->timeOf($this->starts[$piece->first]) >= $before->timeOf($this->ends[$before->last]) - SpeechAligner::DISC_OVERLAP_MS) {
+                continue;
+            }
+            $center = intdiv($piece->offsetMs, SpeechSignals::COARSE_MS);
+            $own = $this->search($piece->first, $piece->last, $piece->factor, $center - $reach, $center + $reach);
+            $listed = $this->piecesScore($piece->first, $piece->last, $piece->withChange($piece->factor, $wholeOffsetMs));
+            if ($listed - $own['median'] >= SpeechAligner::IN_PLACE_SHARE * ($own['score'] - $own['median'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The same search with the spoken lines sorted by their start, so no disc break is left. */
+    private function inTimeOrder(): self
+    {
+        $order = array_keys($this->starts);
+        usort($order, fn(int $a, int $b): int => [$this->starts[$a], $a] <=> [$this->starts[$b], $b]);
+
+        return new self(
+            $this->signals,
+            array_map(fn(int $i): int => $this->starts[$i], $order),
+            array_map(fn(int $i): int => $this->ends[$i], $order),
+            array_map(fn(int $i): int => $this->positions[$i], $order),
+        );
+    }
+
+    /**
      * The share of the windows that are sure, counting only the windows the whole file's change
      * puts mostly inside the video, because a window of lines the video does not hold has no
      * speech to be sure of.
      *
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
-     * @param array{offsetMs: int, factor: float, ratio: float, score: float} $whole
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      */
     private function sureShare(array $windows, array $whole, int $durationMs): float
     {
@@ -284,7 +359,7 @@ final readonly class SpeechSearch
      * line is found in one pass, and each run of lines on one shift is a piece.
      *
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
-     * @param array{offsetMs: int, factor: float, ratio: float, score: float} $whole
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      * @param list<int> $breaks
      * @return non-empty-list<SpeechPiece>
      */
@@ -297,6 +372,9 @@ final readonly class SpeechSearch
             foreach ($window['peaks'] as $peak) {
                 $shifts[] = $peak;
             }
+        }
+        foreach ($this->shortPeaks($windows, $factor, $breaks) as $peak) {
+            $shifts[] = $peak;
         }
         $shifts = self::distinct($shifts, intdiv(SpeechAligner::SAME_SHIFT_MS, $unit));
         $count = count($this->starts);
@@ -360,6 +438,48 @@ final readonly class SpeechSearch
     }
 
     /**
+     * The best shifts of short windows of {@see SpeechAligner::SHORT_WINDOW_MS} of lines, each
+     * searched within {@see SpeechAligner::MAX_SHIFT_MS} of the shift of the long window that
+     * holds it and of the last clear short window's shift in its disc, which follows a run of ad
+     * breaks further than one long window reaches, and kept only when clearly best, because a stretch between two ad breaks close
+     * together is shorter than a long window and has no peak of its own there.
+     *
+     * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
+     * @param list<int> $breaks
+     * @return list<int> Lags in coarse units.
+     */
+    private function shortPeaks(array $windows, float $factor, array $breaks): array
+    {
+        $discStart = array_flip($breaks);
+        $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, SpeechSignals::COARSE_MS);
+        $peaks = [];
+        $prior = null;
+        foreach ($windows as $window) {
+            $center = intdiv($window['offsetMs'], SpeechSignals::COARSE_MS);
+            if (isset($discStart[$window['a']])) {
+                $prior = null;
+            }
+            $start = $window['a'];
+            while ($start <= $window['b']) {
+                $end = $start;
+                while ($end + 1 <= $window['b'] && !isset($discStart[$end + 1]) && $this->starts[$end + 1] - $this->starts[$start] < SpeechAligner::SHORT_WINDOW_MS) {
+                    $end++;
+                }
+                if ($end - $start >= SpeechAligner::SURE_WINDOW_LINES) {
+                    $found = $this->search($start, $end, $factor, min($center, $prior ?? $center) - $reach, max($center, $prior ?? $center) + $reach);
+                    if ($found['ratio'] >= SpeechAligner::SURE_RATIO) {
+                        $prior = intdiv($found['offsetMs'], SpeechSignals::COARSE_MS);
+                        $peaks[] = $prior;
+                    }
+                }
+                $start = $end + 1;
+            }
+        }
+
+        return $peaks;
+    }
+
+    /**
      * Every piece searched again on its own lines within {@see SpeechAligner::MAX_SHIFT_MS} of its
      * shift. A piece of fewer than {@see SpeechAligner::MIN_PIECE_LINES} lines first goes into a
      * neighbor without a search, because it is too short to place on its own. Then the least
@@ -391,7 +511,7 @@ final readonly class SpeechSearch
                     $searched[$key] = $this->search($piece->first, $piece->last, $piece->factor, $center - $reach, $center + $reach);
                 }
                 $found[] = $searched[$key];
-                $checked[] = $piece->withShift($searched[$key]['offsetMs'], $searched[$key]['ratio']);
+                $checked[] = $piece->withShift($searched[$key]['offsetMs'], $searched[$key]['ratio'], $searched[$key]['standout']);
             }
             $pieces = $checked;
             foreach ($pieces as $i => $piece) {
@@ -401,6 +521,12 @@ final readonly class SpeechSearch
                     default => $required,
                 };
                 $short = $found[$i]['ratio'] / $need;
+                if ($need !== SpeechAligner::BLIP_PIECE_RATIO && $found[$i]['standout'] >= SpeechAligner::PIECE_STANDOUT) {
+                    // A piece that stands far above chance is clear though a rival a few
+                    // seconds away scores nearly as well, but a piece that leaves its two
+                    // neighbors' shift and returns to it still needs its ratio.
+                    $short = max($short, 1.0);
+                }
                 if (count($pieces) > 1) {
                     $short = min($short, $this->separation($pieces, $i, $found[$i], $discStart) / SpeechAligner::MIN_SEPARATION);
                 }
@@ -479,7 +605,7 @@ final readonly class SpeechSearch
      * A disc break between two pieces keeps them apart, which counts as 1.
      *
      * @param non-empty-list<SpeechPiece> $pieces
-     * @param array{offsetMs: int, ratio: float, score: float, median: float} $found
+     * @param array{offsetMs: int, ratio: float, score: float, median: float, standout: float} $found
      * @param array<int, int> $discStart
      */
     private function separation(array $pieces, int $i, array $found, array $discStart): float
@@ -570,7 +696,7 @@ final readonly class SpeechSearch
      *
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
      * @param non-empty-list<SpeechPiece> $pieces
-     * @param array{offsetMs: int, factor: float, ratio: float, score: float} $whole
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      */
     private function agreeShare(array $windows, array $pieces, array $whole, int $durationMs): float
     {
@@ -764,6 +890,31 @@ final readonly class SpeechSearch
     }
 
     /**
+     * Whether the whole file's best change stands at least {@see SpeechAligner::STANDOUT} spreads
+     * above the scores of the shifts far from it, and at least one window of
+     * {@see SpeechAligner::SURE_WINDOW_LINES} lines finds its own best shift within
+     * {@see SpeechAligner::STANDOUT_AGREE_MS} of it. Another video's subtitle stands at most about
+     * four spreads above chance where a window agrees with it, because its best is the largest of
+     * many chance scores.
+     *
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
+     * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
+     */
+    private function standsOut(array $whole, array $windows): bool
+    {
+        if ($whole['standout'] < SpeechAligner::STANDOUT) {
+            return false;
+        }
+        foreach ($windows as $window) {
+            if ($window['b'] - $window['a'] >= SpeechAligner::SURE_WINDOW_LINES && abs($window['offsetMs'] - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether the whole file's best shift is no change, within {@see SpeechAligner::UNCHANGED_MS}
      * at no speed change and with at least {@see SpeechAligner::UNCHANGED_RATIO}. Another video's
      * subtitle lands its best shift that near no change too rarely to be taken for a right one.
@@ -884,12 +1035,11 @@ final readonly class SpeechSearch
         return [$parts, $ratios];
     }
 
-
     /**
      * The best coarse shift of the lines `$a` to `$b` at a factor, between the lags `$low` and
      * `$high` in coarse units, with its score, its ratio, and the median score of the lags.
      *
-     * @return array{offsetMs: int, ratio: float, score: float, median: float}
+     * @return array{offsetMs: int, ratio: float, score: float, median: float, standout: float}
      */
     private function search(int $a, int $b, float $factor, int $low, int $high): array
     {
@@ -916,11 +1066,13 @@ final readonly class SpeechSearch
     }
 
     /**
-     * The best lag of a list of scores in milliseconds, its score, and the ratio of the best score
-     * less the median over the best score at least {@see SpeechAligner::RIVAL_MS} away less the median.
+     * The best lag of a list of scores in milliseconds, its score, the ratio of the best score
+     * less the median over the best score at least {@see SpeechAligner::RIVAL_MS} away less the
+     * median, and the standout, how many spreads the best score stands above the mean of the
+     * scores more than {@see SpeechAligner::CHANCE_MS} from it.
      *
      * @param array<int, float> $scores Keyed by the lag in units of `$unitMs`.
-     * @return array{offsetMs: int, ratio: float, score: float, median: float}
+     * @return array{offsetMs: int, ratio: float, score: float, median: float, standout: float}
      */
     private static function judge(array $scores, int $unitMs): array
     {
@@ -939,7 +1091,27 @@ final readonly class SpeechSearch
         }
         $ratio = $rival === null || $rival - $median <= 1e-9 ? SpeechAligner::RATIO_CAP : min(SpeechAligner::RATIO_CAP, ($top - $median) / ($rival - $median));
 
-        return ['offsetMs' => $best * $unitMs, 'ratio' => $ratio, 'score' => $top, 'median' => $median];
+        // How far the best stands above the scores of the lags far from it, in their own spread,
+        // which chance alone keeps low however broad the best's own peak is.
+        $chance = intdiv(SpeechAligner::CHANCE_MS, $unitMs);
+        $sum = 0.0;
+        $squares = 0.0;
+        $count = 0;
+        foreach ($scores as $lag => $score) {
+            if (abs($lag - $best) > $chance) {
+                $sum += $score;
+                $squares += $score * $score;
+                $count++;
+            }
+        }
+        $standout = 0.0;
+        if ($count > 1) {
+            $mean = $sum / $count;
+            $spread = sqrt(max(0.0, $squares / $count - $mean * $mean));
+            $standout = $spread <= 1e-9 ? SpeechAligner::RATIO_CAP : min(SpeechAligner::RATIO_CAP, ($top - $mean) / $spread);
+        }
+
+        return ['offsetMs' => $best * $unitMs, 'ratio' => $ratio, 'score' => $top, 'median' => $median, 'standout' => $standout];
     }
 
     /**
@@ -1105,12 +1277,22 @@ final readonly class SpeechSearch
         return [$slope, $rests[intdiv($count, 2)]];
     }
 
-    /** A factor snapped to the speed 1001/1000 or 1000/1001 from `$base` when it lies within a tenth of that step. */
+    /**
+     * A factor snapped to the speed 1001/1000 or 1000/1001 from `$base`, or from any speed
+     * {@see SpeechAligner::speedsFor()} tries, when it lies within a tenth of that step, because
+     * a piece's base may itself be a drift that missed the step.
+     */
     private static function snapFactor(float $base, float $factor): float
     {
-        foreach ([1001 / 1000, 1000 / 1001] as $known) {
-            if (abs($factor / $base - $known) < 0.00015) {
-                return $base * $known;
+        $nominals = [$base];
+        foreach (SpeechAligner::speedsFor() as $speed) {
+            $nominals[] = $speed->factor(1.0);
+        }
+        foreach ($nominals as $nominal) {
+            foreach ([1001 / 1000, 1000 / 1001] as $known) {
+                if (abs($factor / $nominal - $known) < 0.00015) {
+                    return $nominal * $known;
+                }
             }
         }
 
