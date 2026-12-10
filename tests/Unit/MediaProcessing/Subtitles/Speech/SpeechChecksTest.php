@@ -224,6 +224,26 @@ final class SpeechChecksTest extends TestCase
     }
 
     /**
+     * A person who goes back to the speeds Tabularr tries by default, after a check that tried
+     * only No Change, waits for a check that tries them, because the answer of No Change alone
+     * would show under a choice that names more speeds.
+     */
+    public function testAPersonWhoGoesBackToTheDefaultSpeedsGetsACheckThatTriesThem(): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null, [SubtitleSpeed::None])->kind());
+        $this->keepProgram();
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+        self::assertSame(['none'], $this->checks->forPerson($subject, null, [SubtitleSpeed::None])->speedsTried);
+
+        self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null)->kind());
+        self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
+        $check = $this->checks->forPerson($subject, null);
+        self::assertCount(count(SpeechAligner::speedsFor()), $check->speedsTried);
+        self::assertSame(SpeechCheckKind::Late, $check->kind());
+    }
+
+    /**
      * A check asked again from another audio track in the second its first ask was taken waits
      * for its own answer, so the answer from the first track is never kept as the answer to it.
      */

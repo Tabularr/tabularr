@@ -126,7 +126,9 @@ class SpeechChecks
 
     /**
      * Whether a kept check answers an ask from this audio track and these speeds. A check that
-     * waits answers by what it was asked, and one that ran by what it tried.
+     * waits answers by what it was asked, and one that ran by what it tried. No speeds named
+     * means the speeds Tabularr tries by default, so a check that tried only No Change does not
+     * answer a person who went back to them.
      *
      * @param list<SubtitleSpeed>|null $speeds
      */
@@ -135,10 +137,7 @@ class SpeechChecks
         if ($audioStream !== null && $kept->audioStream !== $audioStream) {
             return false;
         }
-        if ($speeds === null) {
-            return true;
-        }
-        $wanted = array_map(static fn(SubtitleSpeed $speed): string => $speed->value, SpeechAligner::chosen($speeds));
+        $wanted = array_map(static fn(SubtitleSpeed $speed): string => $speed->value, $speeds === null ? SpeechAligner::speedsFor() : SpeechAligner::chosen($speeds));
         $tried = $kept->check->kind() === SpeechCheckKind::Waiting
             ? array_map(static fn(SubtitleSpeed $speed): string => $speed->value, $kept->speeds === null ? SpeechAligner::speedsFor() : SpeechAligner::chosen($kept->speeds))
             : $kept->check->speedsTried;
