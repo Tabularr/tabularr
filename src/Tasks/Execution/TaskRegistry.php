@@ -332,8 +332,8 @@ class TaskRegistry implements TaskLabels
      * after a first scan, and a place it held would be one fewer for every task a person starts
      * in that time. Read New Subtitles reads the subtitles the New Subtitles page lists, a few
      * seconds after each arrives, and a run that waited behind a long task would leave the page
-     * without its alerts for as long as that task runs. Read Speech Profiles reads one video at a
-     * time for a subtitle sync a person may be waiting on, and a run that waited behind a long
+     * without its alerts for as long as that task runs. Read Audio for Subtitle Checks reads one
+     * video at a time for a subtitle sync a person may be waiting on, and a run that waited behind a long
      * task would leave the sync waiting as long.
      *
      * @return list<string>
@@ -1475,14 +1475,14 @@ class TaskRegistry implements TaskLabels
             schedulable: Schedulable::StartedByTabularr,
         );
 
-        // The read of the speech of each video whose profile a subtitle sync asked for, which
+        // The read of the audio of each video whose profile a subtitle check asked for, which
         // the background runner's ReadSpeechProfilesDuty starts while an ask waits, so it never
         // shows in Run Task.
         $definitions[] = new TaskDefinition(
             '55d2172f',
             \App\Tasks\System\ReadSpeechProfilesSystemTask::class,
-            'Read Speech Profiles',
-            'The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.',
+            'Read Audio for Subtitle Checks',
+            'The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.',
             false,
             false,
             1,

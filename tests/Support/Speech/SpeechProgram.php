@@ -34,7 +34,7 @@ final class SpeechProgram
     }
 
     /**
-     * The same profile as Read Speech Profiles keeps it in a {@see SpeechProfile}, where 255 is
+     * The same profile as Read Audio for Subtitle Checks keeps it in a {@see SpeechProfile}, where 255 is
      * the loudest, so a test that stores it goes through the turn the app makes before it aligns.
      */
     public static function keptProfile(): string

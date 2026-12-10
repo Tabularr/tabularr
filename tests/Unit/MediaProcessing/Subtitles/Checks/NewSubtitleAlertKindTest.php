@@ -127,7 +127,7 @@ final class NewSubtitleAlertKindTest extends TestCase
     public function testTheMenuNamesTheKindsInTheirOrder(): void
     {
         self::assertSame(
-            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'Speech', 'May Be Forced', 'Lines Missing', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
+            ['Reads as Another Language', 'Ads Found', 'Text Errors', 'Long Lines', 'Timing', 'Audio Sync', 'May Be Forced', 'Lines Missing', 'No Language Tag', 'Video Changed', 'Not Read', 'No Alerts'],
             array_map(static fn(NewSubtitleAlertKind $kind): string => $kind->label(), NewSubtitleAlertKind::cases()),
         );
     }

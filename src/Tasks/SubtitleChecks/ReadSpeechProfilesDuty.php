@@ -18,7 +18,7 @@ use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use Override;
 
 /**
- * Starts Read Speech Profiles from the background runner while a video's speech profile is
+ * Starts Read Audio for Subtitle Checks from the background runner while a video's speech profile is
  * asked for or a check of a subtitle against the speech waits, so a profile is read and a check
  * runs in a queued task and never on a page load, a preview, or a scan.
  *

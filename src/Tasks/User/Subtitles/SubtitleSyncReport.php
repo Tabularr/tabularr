@@ -14,7 +14,7 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 
 /**
  * Words the change both sync tasks made, the cues it moved, removed, and cut short, the lines a
- * sync against the speech took out because the video lacks their scene, and the tracks of a
+ * sync against the audio took out because the video lacks their scene, and the tracks of a
  * video it left as they were, each under its reason.
  */
 final class SubtitleSyncReport
@@ -22,11 +22,11 @@ final class SubtitleSyncReport
     /**
      * @param list<SubtitleRetiming> $retimings
      * @param list<array{track: SubtitleTrackSummary, reason: string}> $left
-     * @param bool $speech Whether the change was found against the speech.
+     * @param bool $speech Whether the change was found against the audio.
      */
     public static function of(SubtitleSyncChange $change, array $retimings, bool $dryRun, array $left = [], bool $speech = false): FileReport
     {
-        $report = FileReport::summary(($dryRun ? 'Would sync' : 'Synced') . ($speech ? ' to the speech: ' : ': ') . $change->describe());
+        $report = FileReport::summary(($dryRun ? 'Would sync' : 'Synced') . ($speech ? ' to the audio: ' : ': ') . $change->describe());
         $cues = $dropped = $clamped = $takenOut = 0;
         foreach ($retimings as $retiming) {
             $cues += $retiming->cues;

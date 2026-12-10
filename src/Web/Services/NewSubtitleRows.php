@@ -86,9 +86,9 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  *
  * Each row also shows what a check of its subtitle against the speech of the video found, which
  * {@see SpeechChecks} keeps. {@see self::readMissing()} asks for that check when the setting
- * Check New Subtitles Against the Speech is For Every New Subtitle and the timing comparison had
+ * Check New Subtitles Against the Audio is For Every New Subtitle and the timing comparison had
  * no other subtitle to compare with or was not sure, and {@see self::askSpeech()} asks for it
- * when a person clicks Check Speech. Read Speech Profiles runs the check in the background, never
+ * when a person clicks Check Against Audio. Read Audio for Subtitle Checks runs the check in the background, never
  * inside a page request.
  *
  * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null, edition: string|null, quality: string|null, resolution: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
@@ -293,7 +293,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 $compared[$request->key()] = $comparison;
             }
         }
-        // A check against the speech is only asked for here. Read Speech Profiles reads the
+        // A check against the speech is only asked for here. Read Audio for Subtitle Checks reads the
         // video's speech later, one file at a time and never while a library scan runs.
         foreach ($requests as $listingId => $request) {
             $timing = ($compared[$request->key()] ?? $kept[$request->key()] ?? null)?->status;
@@ -343,7 +343,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         foreach (self::speechSubjects($this->comparisonRequests($listings, $this->context($listings))) as $subject) {
             $result = ($byPerson ? $this->speech->ask($subject) : $this->speech->askUnlessKept($subject))->log($this->resultHandler, __METHOD__);
             if ($result->isFailure()) {
-                return Result::databaseFailure('Could not ask for a check against the speech')->withCause($result);
+                return Result::databaseFailure('Could not ask for a check against the audio')->withCause($result);
             }
             $asked++;
         }
@@ -562,7 +562,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
         $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could
-        // not say, or had nothing to compare with. Such a row offers Check Speech until a check is kept.
+        // not say, or had nothing to compare with. Such a row offers Check Against Audio until a check is kept.
         $timingInQuestion = $comparedVideo !== null && $speech === null
             && (($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0
                 || in_array($comparison?->status, [SubtitleComparisonStatus::Unsure, SubtitleComparisonStatus::NoReference], true));

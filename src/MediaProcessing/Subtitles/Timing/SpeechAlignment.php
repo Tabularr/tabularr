@@ -15,9 +15,9 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * because it belongs to a scene the video lacks or lands outside the video, and
  * {@see removedLines()} lists them by number. A refusal holds no parts. A subtitle that spans only
  * part of the video, such as one disc of two, is lined up when its shift is clearly best, and
- * {@see coversOnlyPart()} says so, for the note the Sync to Speech step shows.
+ * {@see coversOnlyPart()} says so, for the note the Sync to Audio step shows.
  *
- * The figures are the ones the refusal callout and the Sync to Speech step show: `spokenLines`,
+ * The figures are the ones the refusal callout and the Sync to Audio step show: `spokenLines`,
  * the lines left after sound descriptions and lyrics are taken out; `coverage`, the share of the
  * video the spoken lines span, disc by disc, before any change; `ratio`, how clearly the deciding
  * search's best shift beats the best one at least two seconds away, against `requiredRatio`;

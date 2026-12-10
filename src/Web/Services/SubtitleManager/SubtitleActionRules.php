@@ -51,7 +51,7 @@ final class SubtitleActionRules
 
     public const string SYNC_FORMAT = 'Basic Sync reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
-    public const string SPEECH_SYNC_FORMAT = 'Sync to Speech reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
+    public const string SPEECH_SYNC_FORMAT = 'Sync to Audio reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
     public const string CONVERT_EMBEDDED_SRT = 'An embedded SRT track has no other format to convert to.';
 

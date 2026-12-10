@@ -56,7 +56,7 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Read Speech Profiles reads the asked videos one at a time, the latest ask first, keeps each
+ * Read Audio for Subtitle Checks reads the asked videos one at a time, the latest ask first, keeps each
  * profile with its read time, and reads nothing while a library scan runs: a scan that starts
  * between two videos ends the run there, and one that starts during a read ends FFmpeg, and the
  * asks it did not read wait for the next run. FFmpeg is a stand-in here, and the files are real
@@ -111,7 +111,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $message = $this->runTask();
 
-        self::assertSame('Read the speech of 3 videos.', $message);
+        self::assertSame('Read the audio of 3 videos.', $message);
         self::assertSame(['3.mkv', '2.mkv', '1.mkv'], $this->read);
         self::assertSame(3, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
@@ -135,7 +135,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Read the speech of 1 video. Checked 1 subtitle against the speech.', $outcome->message);
+        self::assertSame('Read the audio of 1 video. Checked 1 subtitle against the audio.', $outcome->message);
         self::assertSame(SpeechCheckKind::TooFewLines, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'One line is too few to line up.');
         self::assertSame([['/subtitles/speech/1', SpeechCheckedEvent::class]], array_map(static fn(array $sent): array => [$sent[0], $sent[1]::class], $this->published));
     }
@@ -150,7 +150,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $message = $this->runTask();
 
-        self::assertSame('Paused for a library scan after reading the speech of 1 video. The next run goes on after the scan.', $message);
+        self::assertSame('Paused for a library scan after reading the audio of 1 video. The next run goes on after the scan.', $message);
         self::assertSame(['2.mkv'], $this->read);
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The other ask waits for the next run.');
     }
@@ -176,7 +176,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             return false;
         });
 
-        self::assertSame('Paused for a library scan before reading the speech of any video. The next run goes on after the scan.', $message);
+        self::assertSame('Paused for a library scan before reading the audio of any video. The next run goes on after the scan.', $message);
         self::assertLessThanOrEqual(3, $stopsAsked, 'The scan is noticed within two seconds of the read.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The ask waits for the next run.');
@@ -187,7 +187,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->askAt(1, '2026-12-09 10:00:00');
         $this->scanning = true;
 
-        self::assertSame('Paused for a library scan before reading the speech of any video. The next run goes on after the scan.', $this->runTask());
+        self::assertSame('Paused for a library scan before reading the audio of any video. The next run goes on after the scan.', $this->runTask());
         self::assertSame([], $this->read);
     }
 
@@ -200,10 +200,10 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, original_language, original_language_code) VALUES (1, 'Japanese', 'ja')");
         $this->askAt(1, '2026-12-09 10:00:00');
 
-        self::assertSame('Tabularr could not read the speech of 1 video, such as a video whose audio is only dubbed.', $this->runTask());
+        self::assertSame('Tabularr could not read the audio of 1 video, such as a video whose audio is only dubbed.', $this->runTask());
         self::assertSame([], $this->read);
         self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
-        self::assertSame('No video was waiting for its speech to be read.', $this->runTask());
+        self::assertSame('No video was waiting for its audio to be read.', $this->runTask());
     }
 
     /** A file that changed on its drive since the last scan is left for the scan, so no profile is kept for the wrong file. */

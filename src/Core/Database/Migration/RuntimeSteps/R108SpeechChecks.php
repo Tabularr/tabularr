@@ -26,7 +26,7 @@ final class R108SpeechChecks implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Keeping what each check of a subtitle against the speech found';
+        return 'Keeping what each check of a subtitle against the audio found';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result

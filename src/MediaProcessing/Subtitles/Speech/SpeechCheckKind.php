@@ -10,7 +10,7 @@ namespace App\MediaProcessing\Subtitles\Speech;
  */
 enum SpeechCheckKind: string
 {
-    /** The check waits for Read Speech Profiles. */
+    /** The check waits for Read Audio for Subtitle Checks. */
     case Waiting = 'waiting';
 
     /** The lines start with the speech, so nothing moves. */
@@ -52,7 +52,7 @@ enum SpeechCheckKind: string
         return $this !== self::InSync && $this !== self::Waiting;
     }
 
-    /** Whether the check found a change that Sync to Speech writes. */
+    /** Whether the check found a change that Sync to Audio writes. */
     public function hasChange(): bool
     {
         return in_array($this, [self::Late, self::Early, self::Speed, self::Drift, self::Cut, self::Parts], true);

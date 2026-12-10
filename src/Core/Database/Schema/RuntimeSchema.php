@@ -1793,7 +1793,7 @@ final class RuntimeSchema
     /**
      * `runtime.cache_speech_profiles`, the speech profile of each video read for a subtitle sync,
      * and `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for
-     * and Read Speech Profiles has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
+     * and Read Audio for Subtitle Checks has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
      * and {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
      *
      * A profile holds while the file's row keeps `file_size` and `file_mtime`, so a replaced or

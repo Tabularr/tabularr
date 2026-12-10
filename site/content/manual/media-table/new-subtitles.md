@@ -171,6 +171,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Text Errors* | *Text errors* |
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
+| *Audio Sync* | Audio 2.7 s late, Audio in 3 parts, *Audio sync unclear*, or another alert of the [check against the audio](#checking-against-the-audio) |
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
@@ -213,31 +214,31 @@ The last two are notes beside the green check rather than alerts, because they s
 
 Tabularr keeps each answer until the video changes, until the subtitle file it was compared with changes, such as when a sync moves it, or until the subtitle itself changes, even when another program rewrote it and no scan has seen it yet. In that last case, the row says *Not read yet* for a moment, and Tabularr reads the subtitle's new text before it shows the timing and the language again. The row is then compared again, and it names the other subtitle as it is now. An answer that the timing is unclear, or that the video had nothing to compare it with, is asked again an hour later, so a subtitle file that arrives beside the video in the meantime is used.
 
-## Checking against the speech
+## Checking against the audio
 
-When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as Speech 2.7 s late. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
+When the timing check finds no other subtitle to compare with, or says *Timing unclear*, Tabularr can listen to the video instead. It compares when people speak with when the subtitle's lines show, so it needs no speech recognition, and the row's alert then says what it found, such as Audio 2.7 s late. {setting:speech_sync.new_subtitles} chooses when this happens: *For Every New Subtitle* checks each such subtitle by itself, and *When Asked* waits for you.
 
 | Alert | What the check found |
 |---|---|
-| Speech 2.7 s late | The lines start 2.7 seconds after the speech. Speech 2.7 s early is the same the other way |
+| Audio 2.7 s late | The lines start 2.7 seconds after the speech. Audio 2.7 s early is the same the other way |
 | Speed 25 to 23.976 | The subtitle was timed for a copy of the video at another frame rate |
-| Speech drifts 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
-| Speech in 3 parts | The video was cut differently, so the lines need 3 different shifts, as after an ad break |
+| Audio drifts 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
+| Audio in 3 parts | The video was cut differently, so the lines need 3 different shifts, as after an ad break |
 | Scene not in video | The subtitle has lines of a scene the video lacks |
-| Speech unclear | The speech does not line the subtitle up clearly enough to change it, and the tooltip says why, such as that the subtitle covers too little of the video |
+| Audio sync unclear | The audio does not line the subtitle up clearly enough to change it, and the tooltip says why, such as that the subtitle covers too little of the video |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
-| Speech not read | Tabularr has no speech to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
+| Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
 
-A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The speech alert stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
+A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The alert of this check stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
 
-- *Check Speech* on a row asks for a check of that subtitle, and the row says *Checking the speech* until the check ends.
-- *Sync to Speech* on a row with a *Speech* alert opens the [Sync to Speech](edit-subtitles.md#sync-to-speech) step, which shows what the check found and writes it when you click *Sync*.
-- *Always Check Speech* links to the setting on a row whose timing looks wrong while the setting is *Off* or *When Asked*.
+- *Check Against Audio* on a row asks for a check of that subtitle, and the row says *Checking against the audio* until the check ends.
+- *Sync to Audio* on a row with an alert of this check opens the [Sync to Audio](edit-subtitles.md#sync-to-audio) step, which shows what the check found and writes it when you click *Sync*.
+- *Always Check Against Audio* links to the setting on a row whose timing looks wrong while the setting is *Off* or *When Asked*.
 
 A check reads the whole video file once, so Tabularr checks one video at a time, never during a library scan, and keeps what it read for {setting:speech_profiles.keep_days} days. It changes no file by itself, except a subtitle from Bazarr while {setting:speech_sync.bazarr_write} is on.
 
-While the setting is *For Every New Subtitle*, a text track inside the video is used for the timing check only after the speech found it in sync, so a track that is off itself never makes a new subtitle look wrong.
+While the setting is *For Every New Subtitle*, a text track inside the video is used for the timing check only after the check against the audio found it in sync, so a track that is off itself never makes a new subtitle look wrong.
 
 ## Checking a subtitle
 

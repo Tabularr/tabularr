@@ -308,19 +308,19 @@ byte for each hundredth of a second, the power of the speech band in half-decibe
 loudest level in `top_db`. `SpeechProfileStore` gives a row back only while the file's size and time
 still match, and Prune History and Logs drops the rows no sync used for `speech_profiles.keep_days`
 and then the ones used longest ago until all of them fit in `speech_profiles.max_mb`.
-`media_file_owed_speech_profiles` holds the videos a sync asked for that Read Speech Profiles has not
+`media_file_owed_speech_profiles` holds the videos a sync asked for that Read Audio for Subtitle Checks has not
 read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
 that finds no profile asks for it again.
 
-`cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the speech of its
+`cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
 video found, one row for each subtitle as it is now. Its key names the subtitle with its video's size
 and modification time, and a subtitle file with its own too, so a subtitle or a video that changed is
 checked again under a new key. A row waits while `checked_at` is empty, and `result_json` then holds
 the answer that `SpeechCheck` reads. `new_subtitle_id` names the row of New Subtitles that asked,
 which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 adds it to an existing
 `runtime.db`. It is safe to empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
-"Sync to Speech" describes it.
+"Sync to Audio" describes it.
 
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
 Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `sibling_lines`,

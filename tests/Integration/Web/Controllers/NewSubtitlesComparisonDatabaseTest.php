@@ -339,7 +339,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Runs 1.4 s late', $row);
-        self::assertStringContainsString('Checking the speech', $row);
+        self::assertStringContainsString('Checking against the audio', $row);
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NULL AND stream_order = 2'));
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks WHERE subtitle_path IS NOT NULL'));
     }
@@ -364,7 +364,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringNotContainsString('Runs 1.4 s late', $row);
-        self::assertStringContainsString('Checking the speech', $row, 'The subtitle is checked against the speech instead.');
+        self::assertStringContainsString('Checking against the audio', $row, 'The subtitle is checked against the speech instead.');
     }
 
     /**
@@ -478,7 +478,7 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         return $lines;
     }
 
-    /** Keeps a check of track 2 of the episode against the speech, as Read Speech Profiles keeps one. */
+    /** Keeps a check of track 2 of the episode against the speech, as Read Audio for Subtitle Checks keeps one. */
     private function keepTrackCheck(SpeechCheck $check): void
     {
         $size = RowCast::int($this->db->querySingle('SELECT file_size FROM media_files WHERE id = 1'));

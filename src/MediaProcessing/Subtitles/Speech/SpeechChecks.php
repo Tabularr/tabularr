@@ -28,11 +28,11 @@ use Closure;
  * kept checks found, and runs the checks that wait once their video's speech profile is kept.
  *
  * An ask reads nothing. It keeps the subtitle as waiting and asks {@see SpeechProfiles} for the
- * video's profile, and Read Speech Profiles reads the profile and then runs the check, so a
+ * video's profile, and Read Audio for Subtitle Checks reads the profile and then runs the check, so a
  * check never reads a video on a page load, a preview, or a scan. A check only finds a change,
  * and nothing is written until a person syncs, a task runs, or the setting for Bazarr allows it.
  *
- * Check New Subtitles Against the Speech decides when New Subtitles asks by itself, which
+ * Check New Subtitles Against the Audio decides when New Subtitles asks by itself, which
  * {@see askForNewSubtitle()} follows: For Every New Subtitle asks for each new subtitle whose
  * timing check found no other subtitle to compare with or said Timing unclear, because a timing
  * check that lined the subtitle up with another subtitle of the same video needs no profile.
@@ -56,7 +56,7 @@ class SpeechChecks
 
     /**
      * Whether New Subtitles is on. While it is off nothing asks for a check by itself, whatever
-     * Check New Subtitles Against the Speech and Check Subtitles from Bazarr Against the Speech
+     * Check New Subtitles Against the Audio and Check Subtitles from Bazarr Against the Audio
      * say, and only a person's ask reads a video.
      */
     public function asksByItself(): bool
@@ -66,7 +66,7 @@ class SpeechChecks
 
     /**
      * Takes away the waiting checks that a setting asked for, with the speech profile asks that
-     * only they made, for Read Speech Profiles while New Subtitles is off.
+     * only they made, for Read Audio for Subtitle Checks while New Subtitles is off.
      *
      * @return Result<int> How many checks it took away.
      */
@@ -75,7 +75,7 @@ class SpeechChecks
         return $this->store->dropSettingAsks()->log($this->resultHandler, __METHOD__);
     }
 
-    /** Check New Subtitles Against the Speech. */
+    /** Check New Subtitles Against the Audio. */
     public function setting(): SpeechCheckSetting
     {
         return SpeechCheckSetting::fromSetting($this->config->settingString(SpeechCheckSetting::KEY));
@@ -97,11 +97,11 @@ class SpeechChecks
         }
         $profile = $this->profiles->ask($subject->videoId, $subject->languageCode === '' ? null : $subject->languageCode, $audioStream)->log($this->resultHandler, __METHOD__);
 
-        return $profile->isFailure() ? $profile : Result::successWithBool(true, 'Asked for a check of a subtitle against the speech.', LogLevel::Debug);
+        return $profile->isFailure() ? $profile : Result::successWithBool(true, 'Asked for a check of a subtitle against the audio.', LogLevel::Debug);
     }
 
     /**
-     * The check a person who opened Sync to Speech sees: the kept one when it was asked from this
+     * The check a person who opened Sync to Audio sees: the kept one when it was asked from this
      * audio track and these speeds, or a new ask of them, which waits. A check that waits on a
      * setting's ask becomes the person's, so turning New Subtitles off never drops a read that a
      * person waits for.
@@ -148,7 +148,7 @@ class SpeechChecks
     }
 
     /**
-     * Asks for a check of a new subtitle when Check New Subtitles Against the Speech is For Every
+     * Asks for a check of a new subtitle when Check New Subtitles Against the Audio is For Every
      * New Subtitle and its timing check found no other subtitle to compare with or said Timing
      * unclear. A subtitle checked or waiting already is left as it is.
      *
@@ -240,7 +240,7 @@ class SpeechChecks
             $settled[] = new SpeechCheckRow($row->key, $row->subject, $row->audioStream, $row->askedByPerson, $row->askedAt, $check, $row->videoPath);
         }
 
-        return Result::successWithArray($settled, 'Ran ' . count($settled) . ' check(s) against the speech.', LogLevel::Debug);
+        return Result::successWithArray($settled, 'Ran ' . count($settled) . ' check(s) against the audio.', LogLevel::Debug);
     }
 
     /**
@@ -339,7 +339,7 @@ class SpeechChecks
         if ($subject->filePath !== null) {
             $cues = $this->cueLoader->fromPath($subject->filePath);
             if ($cues->isFailure()) {
-                $this->logger->verbose('Could not read the cues of ' . LogText::path($subject->filePath) . ' to check them against the speech: ' . $cues->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->verbose('Could not read the cues of ' . LogText::path($subject->filePath) . ' to check them against the audio: ' . $cues->getMessage(), LogCategory::forClass(self::class));
 
                 return null;
             }

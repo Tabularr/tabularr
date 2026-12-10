@@ -33,7 +33,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * yet, File replaced, or Lines missing, names none.
  *
  * What a check against the speech of the video found is one more alert, marked with a wave, which
- * opens Sync to Speech: a change to write in the warning color, and a check that could not line
+ * opens Sync to Audio: a change to write in the warning color, and a check that could not line
  * the lines up as a note in the neutral color, which takes the green check away, because such a
  * check confirmed nothing. It stands after the timing alerts and before the others, in the order
  * the Alerts filter lists the kinds. A subtitle the speech found in sync says so in the check's

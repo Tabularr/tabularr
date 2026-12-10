@@ -434,7 +434,7 @@ function waitForExtraction(root) {
     }
     const videoId = Number(pending.dataset.videoId || 0);
     addMercureTopicsFromUrl(PENDING_TOPIC_KEY, pending.dataset.mercureUrl);
-    // A panel names the event it waits for, such as Sync to Speech's check against the speech,
+    // A panel names the event it waits for, such as Sync to Audio's check against the speech,
     // and every other panel waits for the extraction of the video's subtitles.
     const events = window.mediaUiBootstrap?.mercure?.events || {};
     const eventName = pending.dataset.pendingEvent === "SPEECH_CHECKED"

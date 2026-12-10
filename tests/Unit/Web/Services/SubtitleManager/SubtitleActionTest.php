@@ -13,7 +13,7 @@ final class SubtitleActionTest extends TestCase
     {
         self::assertSame(['name', 'clean', 'fix', 'sync', 'speech', 'convert', 'cover', 'extract', 'embed', 'trash'], array_map(static fn(SubtitleAction $action): string => $action->value, SubtitleAction::cases()));
         self::assertSame(
-            ['Label', 'Clean', 'Fix', 'Basic Sync', 'Sync to Speech', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
+            ['Label', 'Clean', 'Fix', 'Basic Sync', 'Sync to Audio', 'Convert', 'Cover Burned-in Subtitles', 'Extract', 'Embed into the Video', 'Move to Trash'],
             array_map(static fn(SubtitleAction $action): string => $action->label(), SubtitleAction::cases()),
         );
     }

@@ -355,7 +355,7 @@ final class TaskRegistryTest extends TestCase
             // Read New Subtitles, which the background runner starts once a subtitle is listed.
             // Out of pickerSystemKeys(): a person never needs to start it.
             TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
-            // Read Speech Profiles, which the background runner starts while a subtitle sync asks
+            // Read Audio for Subtitle Checks, which the background runner starts while a subtitle sync asks
             // for a video's speech. Out of pickerSystemKeys(): a person never needs to start it.
             TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
             TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class),
