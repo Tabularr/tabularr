@@ -16,6 +16,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Release\ReleaseFacts;
 use App\MediaManager\MediaManagerReleaseEditor;
@@ -56,6 +57,27 @@ final class RenamedFileQualitiesTest extends TestCase
         self::assertFalse($plan->settable());
         self::assertStringContainsString('Allow Changing File Qualities is off', (string) $plan->refusal);
         self::assertFalse($this->qualities($editor, allowed: false)->set($plan)->isSuccess());
+    }
+
+    /**
+     * With the permission off the file name keeps the quality Sonarr holds, and the sentence says
+     * so and why, without asking Sonarr. With it on, the name may follow MediaInfo.
+     */
+    public function testWithThePermissionOffTheNameKeepsTheQualitySonarrHolds(): void
+    {
+        $editor = $this->createMock(MediaManagerReleaseEditor::class);
+        $editor->expects(self::never())->method('inspect');
+
+        $kept = $this->qualities($editor, allowed: false)->kept(self::FILE, 'HDTV-720p');
+
+        self::assertNotNull($kept);
+        self::assertSame(['Sonarr', 'HDTV-720p', 'HDTV-720p'], [$kept->service, $kept->from, $kept->to]);
+        self::assertSame(
+            "The quality stays HDTV-720p in the file name, as Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Sonarr connection, and Sonarr reads the quality from the file name when it reads the renamed file again. Turn it on under Sonarr Permissions in " . SettingsPath::Connections->value . '.',
+            $kept->refusal,
+        );
+        self::assertNull($this->qualities($editor)->kept(self::FILE));
+        self::assertNull($this->qualities($editor, allowed: false)->kept(null));
     }
 
     /** A quality Sonarr holds already, by any spelling of its case, is no plan. */
