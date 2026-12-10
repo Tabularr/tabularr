@@ -1842,8 +1842,8 @@ final class RuntimeSchema
     /**
      * `runtime.cache_speech_checks`, what a check of one subtitle against the speech of its video
      * found, one row for each subtitle as it is now. `subject_key` names the subtitle with its
-     * file's size and modified time, or a track with its video's, so a subtitle that changed is
-     * checked again under a new key. `media_file_id` is the video, `subtitle_path` the subtitle
+     * video's size and modified time, and a file with its own too, so a subtitle or a video that
+     * changed is checked again under a new key. `media_file_id` is the video, `subtitle_path` the subtitle
      * file, or null for a track with its `stream_order` and `unique_id`, and `audio_stream` the
      * audio track a person chose, or null when the language chooses it. `new_subtitle_id` is the
      * row of New Subtitles that asked, whose alerts are drawn again when the check ends, and
