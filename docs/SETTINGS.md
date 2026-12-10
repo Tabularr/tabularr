@@ -306,8 +306,8 @@ that a connection's own dialog gives, once for each media server that would miss
 
 Setup's Features step saves through `POST /setup/features/save` the settings of each feature
 that some people want and others do not, which `App\Web\Config\Feature` lists: New Subtitles
-with `new_subtitles.enabled`, `new_subtitles.languages`, and `new_subtitles.list_no_language`,
-Title Matching with `metadata.match_titles`, Wrong Match
+with `new_subtitles.enabled`, `new_subtitles.languages`, `new_subtitles.list_no_language`, and
+`speech_sync.new_subtitles`, Title Matching with `metadata.match_titles`, Wrong Match
 in Media Server with `episode_guard.another_episode` and `episode_guard.not_matched`, and Online
 Presets with `ui.online_presets`, which is off until a person turns it on because it is the one
 setting that lets Tabularr ask presets.tabularr.com for anything by itself. List Embedded
@@ -326,7 +326,10 @@ the description, and the control come from the feature's `FeatureSetting`, so bo
 same thing. The Settings view keeps its `<strong>` label literal, because the settings search
 reads it from the source, and `FeatureSettingsAgreeTest` holds it equal to the feature's label.
 A switch that posts nothing is off, as an unchecked box posts nothing, and a languages field
-that posts nothing keeps its stored value. The save reads each name through
+that posts nothing keeps its stored value. A setting with `FeatureControl::Choice`, such as
+Check New Subtitles Against the Speech, draws a menu of its `choices`, and a save keeps the stored
+value when the post names no choice it has. Its `warning`, when it has one, shows under the row
+as a warning callout on the step and on the Settings page alike. The save reads each name through
 `Request::getInputParam()`, because PHP turns each dot of a multipart field name into an
 underscore. `TopbarCounts::alerts()` asks `FeatureSwitches` and drops the alert page of a feature
 that is off from `AppDestination::alertPages()`, so the top bar and its More Pages menu show no link
