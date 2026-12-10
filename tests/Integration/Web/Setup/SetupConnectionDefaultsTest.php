@@ -438,6 +438,27 @@ final class SetupConnectionDefaultsTest extends SettingsControllerFixture
         self::assertStringContainsString('"startingChanges":["watch_history","episode_orders","library_agents","metadata_locks"]', $data, 'The dialog checks these on a new connection.');
     }
 
+    /**
+     * An install whose step was saved before the section kept its choices: a server added now starts
+     * with each permission every server that offers it holds, which the switch shows, so the switch
+     * still reads On, and a permission the servers differ on starts off.
+     */
+    public function testAServerAddedBeforeTheChoicesWereKeptStartsWithWhatTheSwitchesShow(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['allowed_changes' => ['watch_history', 'library_agents', 'episode_orders']]),
+            self::row('jellyfin', 'jellyfin', ['allowed_changes' => ['watch_history']]),
+        ]);
+
+        $this->add('emby', 'Emby', 'emby');
+
+        self::assertSame(['watch_history'], $this->service(ConnectionRegistry::class)->getConnection('emby')?->toArray()['allowed_changes'] ?? null);
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+        self::assertTrue(self::changeRow($rows, ConnectionChange::WatchHistory)['shared']);
+        self::assertTrue(self::changeRow($rows, ConnectionChange::LibraryAgents)['shared'], 'Only Plex offers it.');
+        self::assertNull(self::changeRow($rows, ConnectionChange::EpisodeOrders)['shared'], 'The servers differed before Emby came.');
+    }
+
     public function testTheScanChoiceWarnsWhenAServerWouldMissChanges(): void
     {
         $this->connect([

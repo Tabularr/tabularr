@@ -492,7 +492,8 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Choices for Every Connection are the starting permissions of a server added
   later.** A Jellyfin, Emby, or Plex added after the Connections step is saved, in setup or on the
   Connections page, starts with the permissions the step's switches hold, so the switches read On
-  or Off again rather than Differs by connection.
+  or Off again rather than Differs by connection. On an install whose step was saved before, a new
+  server starts with each permission every server that offers it has on.
 - **Tasks — Rename Temporary Episode Names is now Rename Temporary Episode Titles.** The task, its
   manual page, and the links to it use the new name, and the old manual address leads to the new
   page. A saved run, preset, schedule, or trigger of the task keeps working, and a preset or trigger
