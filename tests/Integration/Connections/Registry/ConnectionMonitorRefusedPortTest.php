@@ -16,6 +16,7 @@ use App\Core\Http\TlsVerificationPolicy;
 use App\Core\Models\Result;
 use App\Core\Net\PortHolder;
 use App\Core\Utils\SystemMonotonicClock;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ConnectionPorts;
 use Tests\Support\Connections\SpyServiceVersionObserver;
@@ -51,6 +52,30 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * Every type the monitor checks at an address of the person's own says the same, because each
+     * type's test is a request of its own, and one that set a shorter limit of its own would read
+     * the refusal as a request that ran out of time. TMDB and TVDB are left out, because their
+     * addresses are the services' own.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function typesAtAnAddressOfTheirOwn(): iterable
+    {
+        foreach (['sonarr' => 'Sonarr', 'radarr' => 'Radarr', 'lidarr' => 'Lidarr', 'plex' => 'Plex', 'jellyfin' => 'Jellyfin', 'emby' => 'Emby', 'bazarr' => 'Bazarr', 'tdarr' => 'Tdarr', 'unmanic' => 'Unmanic', 'fileflows' => 'FileFlows'] as $type => $name) {
+            yield $type => [$type, $name . ' at home'];
+        }
+    }
+
+    #[DataProvider('typesAtAnAddressOfTheirOwn')]
+    public function testEveryTypeTheMonitorChecksSaysNothingIsAcceptingConnectionsAtAClosedPort(string $type, string $name): void
+    {
+        $port = self::closedPort();
+        $connection = new Connection($type . '_main', $name, $type, true, '127.0.0.1', $port, false, '', 'a-key', '');
+
+        self::assertSame([$name . ' did not answer at 127.0.0.1:' . $port . '; nothing is accepting connections there.'], $this->failuresOf($connection));
+    }
+
     public function testTheMonitorSaysNothingIsAcceptingConnectionsAtAClosedPort(): void
     {
         $closed = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
@@ -84,6 +109,47 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
 
         self::assertTrue($checked->isSuccess(), $checked->getMessage());
         self::assertSame(['Sonarr did not answer at 127.0.0.1:' . $port . '; nothing is accepting connections there.'], $failures);
+    }
+
+    private static function closedPort(): int
+    {
+        $closed = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        self::assertIsResource($closed, $errstr ?? '');
+        $name = (string) stream_socket_get_name($closed, false);
+        fclose($closed);
+
+        return (int) substr($name, (int) strrpos($name, ':') + 1);
+    }
+
+    /**
+     * The reason each of the monitor's checks of the connection recorded.
+     *
+     * @return list<string|null>
+     */
+    private function failuresOf(Connection $connection): array
+    {
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturn([$connection]);
+        $failures = [];
+        $ledger = self::createStub(ConnectionHealthLedger::class);
+        $ledger->method('pruneExcept')->willReturn(Result::successWithInt(0));
+        $ledger->method('observe')->willReturnCallback(static function (string $id, string $fingerprint, ?string $failure) use (&$failures): Result {
+            $failures[] = $failure;
+
+            return Result::successWithObject(ConnectionHealthTransition::None);
+        });
+        $duty = new ConnectionMonitoringDuty(
+            new SystemMonotonicClock(),
+            $registry,
+            ConnectionPorts::probe($this->client(), new SpyLogger()),
+            $ledger,
+            self::createStub(EventRecorder::class),
+            new SpyServiceVersionObserver(),
+        );
+        $checked = $duty->check($connection);
+        self::assertTrue($checked->isSuccess(), $checked->getMessage());
+
+        return $failures;
     }
 
     private function client(): HttpClient

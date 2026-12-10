@@ -34,6 +34,21 @@ final readonly class ConnectionHttp
     ) {}
 
     /**
+     * The name a test's failure sentence gives the connection: its own name, or the type's label
+     * when it has none yet, such as a connection a person tests before naming it. The sentence is
+     * the reason the connection monitor keeps too, which a task's message quotes after naming the
+     * connection, so two connections of one type, such as Sonarr and Sonarr 4K, are told apart.
+     *
+     * @param array<string, mixed> $connection
+     */
+    public static function nameOf(array $connection, string $type): string
+    {
+        $name = trim(Cast::toString($connection['name'] ?? ''));
+
+        return $name !== '' ? $name : ConnectionTypeCatalog::label($type);
+    }
+
+    /**
      * The base URL the raw fields of a connection form describe: the type's fixed base URL, else
      * the address, or '' when the address is blank.
      *

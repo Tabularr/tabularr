@@ -62,7 +62,7 @@ final readonly class ServarrConnectionTester implements ConnectionTester
 
         $failure = ConnectionHttp::testFailure(
             $response->getValue(),
-            $label,
+            ConnectionHttp::nameOf($connection, $type),
             $baseUrl,
             $apiKey !== '',
             '%s requires authentication but no API key was provided (HTTP %d).',
