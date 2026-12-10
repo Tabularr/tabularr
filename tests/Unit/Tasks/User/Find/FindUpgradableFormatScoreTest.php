@@ -233,8 +233,8 @@ final class FindUpgradableFormatScoreTest extends TestCase
         yield 'no matching formats' => [0, 100, 1, true, 'No custom format matches, under the target of 100', false, ''];
         yield 'matching formats' => [40, 100, 1, true, 'Score 40, 60 under the target of 100', true, ''];
         yield 'negative score' => [-40, 200, 1, true, 'Score -40, 240 under the target of 200', true, ''];
-        yield 'missing title scores' => [null, 100, 1, false, 'The media manager returned no custom format scores for this title', false, 'scores'];
-        yield 'missing quality profile' => [null, 100, 1, false, 'The media manager returned no quality profile for this title', false, 'profile'];
+        yield 'missing title scores' => [null, 100, 1, false, 'The custom format scores of this title could not be read', false, 'scores'];
+        yield 'missing quality profile' => [null, 100, 1, false, 'The quality profile of this title could not be read from Main', false, 'profile'];
         yield 'upgrades disabled' => [null, 100, 1, false, "The title's quality profile does not allow upgrades", false, 'disabled'];
     }
 
@@ -256,7 +256,7 @@ final class FindUpgradableFormatScoreTest extends TestCase
             self::assertSame($preparation === 'disabled' ? ItemResolution::Skipped : ItemResolution::Failed, $outcome->resolution);
             self::assertSame([false, false, false], [$outcome->changed, $outcome->matched, $outcome->wouldChange]);
             self::assertSame($summary, $outcome->report?->summary);
-            self::assertSame($preparation === 'scores' ? ['Main did not answer series 47.'] : [], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
+            self::assertSame($preparation === 'scores' ? ["They come from Main.\nMain did not answer series 47."] : [], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
             self::assertFalse($batch->shouldContinueBatch());
             return;
         }

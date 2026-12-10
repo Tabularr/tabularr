@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Contracts;
 
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\ScriptTaskApi;
 
 /**
  * Marks a task that reads one or more connections, such as Sonarr, Plex, Bazarr, or TMDB.
@@ -18,6 +19,7 @@ use App\Connections\Registry\ConnectionsNotRead;
  * there with why, so a new task that reads a connection cannot skip the rule unseen.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
+#[ScriptTaskApi("The runner names the connections the run could not read, in the words the mark gives.")]
 final readonly class ReadsConnections
 {
     /**

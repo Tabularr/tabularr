@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Find;
 
-use App\Tasks\Contracts\ReadsConnections;
-use App\Connections\Registry\ConnectionRunWatch;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
@@ -29,6 +27,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -38,7 +37,7 @@ use App\Tasks\Facts\MediaManagerFiles;
 use App\Tasks\Logging\BatchLogPresenter;
 
 /** @return Result<ProcessOutcome> */
-#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not read', many: 'their titles were not read')]
+#[ReadsConnections(through: [MediaManagerFiles::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Finder,
     resultWords  : ['match' => 'Upgradable', 'not_match' => 'At target'],
@@ -111,6 +110,16 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
 
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
+    private const string SCORES_NOT_READ = 'The custom format scores of this title could not be read';
+    private const string SCORES_COME_FROM = 'They come from %s.';
+    private const string PROFILE_NOT_READ = 'The quality profile of this title could not be read from %s';
+
+    /**
+     * The media manager connections this run could not read a title's scores from, by name.
+     *
+     * @var array<string, true>
+     */
+    private array $failedManagers = [];
 
     #[SkipReason(when: 'The title is a copy in another root folder, and Sonarr or Radarr holds its series or movie at the other folder. Its answer follows the reason.', blocked: true)]
     public const string HELD_ELSEWHERE = '{manager} holds this title at another folder';
@@ -140,6 +149,24 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         return BatchMode::TITLE;
     }
 
+    /** Each run starts with no connection that failed a title, because a run's options are set before its discovery. */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        $this->failedManagers = [];
+
+        return parent::prepareDiscovery();
+    }
+
+    /** A warning for the first title a media manager could not answer for in this run, and debug for the rest. */
+    private function failureLevel(string $manager): LogLevel
+    {
+        $first = !isset($this->failedManagers[$manager]);
+        $this->failedManagers[$manager] = true;
+
+        return $first ? LogLevel::Warning : LogLevel::Debug;
+    }
+
     #[\Override]
     public function beforeBatch(BatchContext $batch): void
     {
@@ -157,7 +184,8 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
 
         // A library with no media manager has no scores to read, so its files are not
         // compared rather than failed.
-        if ($this->mediaManagerFiles->managerName($titlePath) === null) {
+        $manager = $this->mediaManagerFiles->managerName($titlePath);
+        if ($manager === null) {
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_MEDIA_MANAGER)));
             }
@@ -171,7 +199,6 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
             // its item at the other folder. Asking for its files tells that apart from a failure.
             $known = $this->mediaManagerFiles->knownFilePaths($titlePath);
             if ($this->mediaManagerFiles->heldElsewhere($known)) {
-                $manager = $this->mediaManagerFiles->managerName($titlePath);
                 foreach ($taskRunFiles as $mi) {
                     $batch->setOutcome($mi, ProcessOutcome::skipped()->withReport(
                         TaskSkip::of(self::HELD_ELSEWHERE, manager: $manager)->withDetail(FileReportDetail::output($known->getMessage())),
@@ -180,7 +207,9 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
                 $batch->stopBatch();
                 return;
             }
-            $failure = Result::commandFailure('The media manager returned no custom format scores for this title', LogLevel::Warning);
+            // Only the run's first such title of a connection writes a warning, because the
+            // run's message names a connection that did not answer once.
+            $failure = Result::commandFailure(self::SCORES_NOT_READ . "\n" . sprintf(self::SCORES_COME_FROM, $manager), $this->failureLevel($manager));
             if (!$known->isSuccess()) {
                 $failure = $failure->withCause($known);
             }
@@ -195,7 +224,7 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         $qualityProfile = $this->mediaManagerFiles->qualityCutoff($titlePath);
         if ($qualityProfile === null) {
             foreach ($taskRunFiles as $mi) {
-                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary('The media manager returned no quality profile for this title')));
+                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary(sprintf(self::PROFILE_NOT_READ, $manager))));
             }
             $batch->stopBatch();
             return;

@@ -846,7 +846,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertSame(0, $this->plex->identified);
         self::assertSame(LockResultKind::Failed, $locked->kind);
         self::assertSame('Plex has been unavailable since 2026-12-10 09:00:00.', $locked->failure?->getMessage());
-        self::assertSame(\App\Core\Models\LogLevel::Debug, $locked->failure?->getLogLevel(), 'The run\'s message names the held server once, so a series writes no row of its own.');
+        self::assertSame(\App\Core\Models\LogLevel::Debug, $locked->failure->getLogLevel(), 'The run\'s message names the held server once, so a series writes no row of its own.');
         self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
     }
 
