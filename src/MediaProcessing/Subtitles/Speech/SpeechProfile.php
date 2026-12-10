@@ -65,18 +65,14 @@ final readonly class SpeechProfile
      */
     public static function turned(string $bytes): string
     {
-        static $map = null;
-        if ($map === null) {
-            $from = '';
-            $to = '';
-            for ($b = 0; $b <= self::LOUDEST; $b++) {
-                $from .= chr($b);
-                $to .= chr(self::LOUDEST - $b);
-            }
-            $map = [$from, $to];
+        $from = '';
+        $to = '';
+        for ($b = 0; $b <= self::LOUDEST; $b++) {
+            $from .= chr($b);
+            $to .= chr(self::LOUDEST - $b);
         }
 
-        return strtr($bytes, $map[0], $map[1]);
+        return strtr($bytes, $from, $to);
     }
 
     /** The power at hundredth `$at` in decibels, which the loudest byte holds as {@see $topDb}. */
