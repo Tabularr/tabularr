@@ -99,8 +99,10 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
         self::assertSame(['Checks against the speech no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
         self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[7], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[7][2]);
+        // A step whose work failed says failed, never that it had nothing to do.
+        self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[7], 0, 2));
+        self::assertStringEndsWith('.', $rows->rows()[7][2]);
+        self::assertStringNotContainsString('Failed: ', $rows->rows()[7][2]);
         self::assertSame(['Log files', 'skipped', ''], $rows->rows()[8], 'A step with nothing to clean up says so.');
         self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[17]);
     }

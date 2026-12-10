@@ -57,7 +57,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
 
         $this->server->silent = ['1', '2'];
         self::assertTrue($this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter())->isFailure());
-        self::assertSame([['Plex', 'skipped', 'No account of Plex could be read, so nothing was saved.']], $rows->rows());
+        self::assertSame([['Plex', 'failed', 'No account of Plex could be read, so nothing was saved.']], $rows->rows());
     }
 
     public function testAScheduledRunSaysSoAndOlderSavesGo(): void
@@ -106,7 +106,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame('Plex did not answer, so its watch history was not saved. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
         self::assertSame([], $this->saves());
         // The server's row says what happened in a whole sentence that names the connection.
-        self::assertSame([['Plex', 'skipped', 'The watch history was not saved, because Plex did not answer.']], $rows->rows());
+        self::assertSame([['Plex', 'failed', 'The watch history was not saved, because Plex did not answer.']], $rows->rows());
     }
 
     /** A server the connection monitor holds unavailable is asked nothing, and the message says since when and why. */
@@ -116,7 +116,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         $rows = StageRows::watch();
 
         $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
-        self::assertSame([['Plex', 'skipped', 'The watch history was not saved, because Plex has been unavailable since 2026-12-10 09:00:00.']], $rows->rows());
+        self::assertSame([['Plex', 'failed', 'The watch history was not saved, because Plex has been unavailable since 2026-12-10 09:00:00.']], $rows->rows());
 
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertSame([], $this->server->reads);

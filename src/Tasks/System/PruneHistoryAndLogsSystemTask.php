@@ -200,12 +200,12 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
 
             if ($result->isFailure()) {
                 $failures[] = $step['label'] . ' failed: ' . rtrim(self::summarize($result), '.') . '.';
-                $stages->leftOut('Failed: ' . rtrim(self::summarize($result), '.'));
+                $stages->failed(rtrim(self::summarize($result), '.') . '.');
                 $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
                 continue;
             }
             if ($step['label'] === 'Filename layouts' && !$notRead->isEmpty()) {
-                $stages->leftOut('Not refreshed: ' . ListWords::joined($notRead->names()) . ' could not be read');
+                $stages->failed('The filename layouts of ' . ListWords::joined($notRead->names()) . ' were not refreshed, because ' . (count($notRead->names()) === 1 ? 'it' : 'they') . ' could not be read.');
                 $reporter->emit('running', $percent, $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY), null, 'warning');
                 continue;
             }

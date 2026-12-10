@@ -331,6 +331,6 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
     /** @param Result<mixed> $result */
     private static function endStep(StepStages $steps, Result $result): void
     {
-        $result->isFailure() ? $steps->leftOut('Failed: ' . ReaderMessage::of($result)) : $steps->done();
+        $result->isFailure() ? $steps->failed(ReaderMessage::of($result)) : $steps->done();
     }
 }

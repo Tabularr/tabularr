@@ -88,6 +88,8 @@ function iconFor(state) {
             return iconClasses("status-success");
         case "skipped":
             return "fa-solid fa-circle-minus";
+        case "failed":
+            return iconClasses("status-failed");
         default:
             return "fa-regular fa-circle";
     }
@@ -114,6 +116,8 @@ function wordFor(state) {
             return "done";
         case "skipped":
             return "nothing to do";
+        case "failed":
+            return "failed";
         default:
             return over ? "not reached" : "waiting";
     }
@@ -374,7 +378,7 @@ export function applyStageSnapshot(payload) {
         }
 
         const state = String(raw.state || "pending");
-        ["pending", "active", "done", "skipped"].forEach((known) => row.classList.remove(`is-${known}`));
+        ["pending", "active", "done", "skipped", "failed"].forEach((known) => row.classList.remove(`is-${known}`));
         row.classList.add(`is-${state}`);
 
         const icon = row.querySelector("[data-stage-icon]");
