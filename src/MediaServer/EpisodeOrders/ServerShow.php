@@ -134,10 +134,11 @@ final readonly class ServerShow
     }
 
     /**
-     * Whether the server marks the order the show is in as one it no longer offers: the order
-     * given, or its own or its library's when none is given.
+     * Whether the server marks the order the show is in Deprecated, as Plex marks TheTVDB's orders,
+     * which it still lists and can be set to but gets no new data for: the order given, or its own
+     * or its library's when none is given.
      */
-    public function stoppedOffering(?string $orderId = null): bool
+    public function markedDeprecated(?string $orderId = null): bool
     {
         $id = $this->effectiveOrderId($orderId);
 

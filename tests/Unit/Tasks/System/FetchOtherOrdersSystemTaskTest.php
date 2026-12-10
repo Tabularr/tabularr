@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
@@ -19,6 +20,7 @@ use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FetchOtherOrdersSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
@@ -39,6 +41,9 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
     /** @var list<string> the progress lines */
     private array $lines = [];
 
+    /** @var list<string> what the run wrote of the run an update owed */
+    private array $owedWrites = [];
+
     public function testItPagesThroughEveryProviderAndSaysWhatItFetched(): void
     {
         $pages = [
@@ -54,6 +59,28 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         self::assertSame('Tabularr fetched the episode orders of 4 series from TMDB and TVDB, in 15 requests.', $ran->getMessage(), 'A series both providers answered for counts once.');
         self::assertSame(['Asking TMDB for the orders of 2 of 2 series…', 'Asking TVDB for the orders of 3 of 3 series…'], $this->lines);
         self::assertInstanceOf(SystemTaskOutcome::class, $ran->getValue());
+    }
+
+    /**
+     * m496a: a run that reaches its end settles the run an update owed, so the task is not started
+     * by itself again, and a run its time limit stopped leaves it owed, so the next run fetches the
+     * rest.
+     */
+    public function testARunThatReachesItsEndSettlesTheRunAnUpdateOwedAndOneTheLimitStoppedDoesNot(): void
+    {
+        $pages = ['tmdb 0' => ['last' => 40, 'series' => 2, 'fetched' => [20, 40], 'requests' => 6, 'stopped' => false, 'failure' => null]];
+
+        self::assertTrue($this->runTask($pages, ['tmdb' => 2])->isSuccess());
+        self::assertSame(['0'], $this->owedWrites, 'The run reached its end.');
+
+        $this->owedWrites = [];
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(60);
+        $clock->advance(61);
+        $stopped = $this->runTask($pages, ['tmdb' => 2], deadline: $deadline);
+        self::assertTrue($stopped->isFailure(), 'The time limit stopped the run.');
+        self::assertSame([], $this->owedWrites, 'The run stays owed, so the next one fetches the rest.');
     }
 
     public function testARunWithNothingMissingSaysSo(): void
@@ -153,8 +180,14 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
      * @param array<string, int> $missing
      * @return Result<mixed>
      */
-    private function runTask(array $pages, array $missing, ?ConnectionReach $reach = null): Result
+    private function runTask(array $pages, array $missing, ?ConnectionReach $reach = null, ?TaskDeadline $deadline = null): Result
     {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('upsertRaw')->willReturnCallback(function (string $key, string $value): Result {
+            $this->owedWrites[] = $value;
+
+            return Result::successWithBool(true);
+        });
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('available')->willReturn(true);
         $fetch->method('availableFor')->willReturn(true);
@@ -174,9 +207,10 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         });
         $task = new FetchOtherOrdersSystemTask(
             $fetch,
-            new TaskDeadline(new SettableMonotonicClock()),
+            $deadline ?? new TaskDeadline(new SettableMonotonicClock()),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $reach ?? ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class)),
+            new FetchOtherOrdersOwed($settings),
         );
 
         return $task->execute(new TaskExecutionContext(9, TaskKeys::of(FetchOtherOrdersSystemTask::class), [], [], null), $reporter);

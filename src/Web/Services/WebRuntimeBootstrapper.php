@@ -34,6 +34,7 @@ use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskCatalogTable;
 use App\Tasks\Execution\TaskPresetBuiltInSync;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FindTrashFoldersLauncher;
 use App\Updates\UpdateService;
 use App\Web\Config\PresetMenuDescriptions;
@@ -90,6 +91,7 @@ class WebRuntimeBootstrapper
         private readonly HelpPages                     $helpPages,
         private readonly TopbarCounts                  $topbarCounts,
         private readonly FindTrashFoldersLauncher          $findTrashFolders,
+        private readonly FetchOtherOrdersOwed              $fetchOtherOrders,
         private readonly RecoveryAccountInstaller      $recoveryAccount,
         private readonly LoopbackRelay                 $loopbackRelay,
         private readonly StarterPresetSeeder           $starterPresets,
@@ -221,6 +223,8 @@ class WebRuntimeBootstrapper
             // A trash copy with no recorded volume is never read as gone, so the copies an
             // older version trashed get their volume now rather than at the next Clean Up Tabularr Data.
             $this->findTrashFolders->launchIfOwed()->log($this->resultHandler, __METHOD__);
+            // A version whose scans fetched only the aired order of most series leaves the rest for one run of Fetch Other Orders.
+            $this->fetchOtherOrders->markAfterUpdate($lastSeen)->log($this->resultHandler, __METHOD__);
         }
     }
 

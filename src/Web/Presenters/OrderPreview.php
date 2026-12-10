@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
@@ -25,8 +26,11 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
  */
 final readonly class OrderPreview
 {
-    /** What Order Now and the New Order menu say of an order Plex marks as no longer offered. */
-    public const string STOPPED = 'Plex stopped offering it';
+    /**
+     * What Order Now says under an order Plex marks Deprecated, which Plex still offers but gets no
+     * new data for, in the words the In Plex column of a season table uses.
+     */
+    public const string DEPRECATED_NOTE = EpisodeOrderLine::NO_LONGER_UPDATED;
 
     /**
      * @param list<ServerShow> $shows The series in each library, none when Plex did not answer.
@@ -38,6 +42,8 @@ final readonly class OrderPreview
      * @param int|null $readAt When Plex was asked about the series, as a Unix time, null when it did not answer.
      * @param bool $kept Whether the answer is a kept read of an earlier open rather than Plex's answer now.
      * @param string $server The type of the media server the series is read from, such as Plex or Jellyfin, which the dialog names.
+     * @param bool $goesOn Whether a provider says the series goes on, so new episodes still come, which says whether an order
+     *                     Plex gets no new data for costs the series anything.
      */
     public function __construct(
         public int $titleId,
@@ -51,7 +57,22 @@ final readonly class OrderPreview
         public ?int $readAt = null,
         public bool $kept = false,
         public string $server = 'Plex',
+        public bool $goesOn = false,
     ) {}
+
+    /**
+     * What the order chosen costs the series where Plex marks it Deprecated and the series has not
+     * ended: Plex gets no new data from TVDB, so new episodes do not reach Plex in that order. '' for
+     * every other order and for a series that ended.
+     */
+    public function deprecatedCost(DateFormatter $dates): string
+    {
+        $show = $this->shows[0] ?? null;
+
+        return $show !== null && $this->goesOn && $this->orderId !== null && $show->markedDeprecated($this->orderId)
+            ? EpisodeOrderLine::tvdbContinuingCost($dates)
+            : '';
+    }
 
     /** Whether the read is older than {@see SettingsRegistry::EPISODE_ORDER_READ_STALE_SECONDS}, so the dialog marks it. */
     public function isStale(int $now): bool
@@ -101,8 +122,8 @@ final readonly class OrderPreview
     /**
      * The orders to choose from, Library Default last on a server that has a library order. Jellyfin
      * and Emby list their Aired order under the empty ID, which on Plex is Library Default, so there
-     * Aired stands in its place. An order Plex stopped offering says so with the words Order Now says
-     * it with, so the menu and the columns agree.
+     * Aired stands in its place. Each order has the name the server lists it by, so an order Plex
+     * marks Deprecated says so as it does in Plex.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -111,7 +132,7 @@ final readonly class OrderPreview
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
             // Jellyfin and Emby list Aired under the empty ID, which a wish names as the library's order.
-            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
+            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->name, 'selected' => $order->id === $this->orderId];
         }
         if (!$this->listsUnset()) {
             $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];

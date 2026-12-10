@@ -29,12 +29,18 @@ final class ShowOrderTest extends TestCase
         self::assertSame('The Movie Database (Aired)', ShowOrder::libraryOrderName('tmdbAiring', $list));
     }
 
-    /** A list a scan kept with Plex's mark in an order's name names the library's order without it. */
-    public function testALibrarysOrderKeptWithPlexsMarkIsNamedWithoutIt(): void
+    /**
+     * Tabularr shows an order Plex marks Deprecated by Plex's own name, mark included, whether the
+     * list kept the name with the mark or kept the name without it and the mark as a flag, as a
+     * list kept before 496-PLEX-TVDB-ORDERS-STAY-SETTABLE did.
+     */
+    public function testAnOrderPlexMarksDeprecatedKeepsPlexsName(): void
     {
-        self::assertSame('TheTVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"tvdbAiring","name":"Deprecated - TheTVDB (Aired)","tmdb":""}]'));
-        self::assertEquals(new ShowOrder('tvdbDvd', 'TheTVDB (DVD)', '', true), ShowOrder::of('tvdbDvd', "Deprecated \u{2013} TheTVDB (DVD)"));
-        self::assertEquals(new ShowOrder('tvdbDvd', 'tvdbDvd', '', true), ShowOrder::of('tvdbDvd', 'Deprecated - '));
+        self::assertSame('Deprecated - TheTVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"tvdbAiring","name":"Deprecated - TheTVDB (Aired)","tmdb":""}]'));
+        self::assertSame('Deprecated - TheTVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"tvdbAiring","name":"TheTVDB (Aired)","tmdb":"","stopped":true}]'));
+        self::assertEquals(new ShowOrder('tvdbDvd', 'Deprecated - TheTVDB (DVD)', '', true), ShowOrder::of('tvdbDvd', "Deprecated \u{2013} TheTVDB (DVD)"));
+        self::assertEquals(new ShowOrder('tvdbDvd', 'Deprecated - tvdbDvd', '', true), ShowOrder::of('tvdbDvd', 'Deprecated - '));
+        self::assertEquals(new ShowOrder('tvdbDvd', 'Deprecated - TheTVDB (DVD)', '', true), ShowOrder::of('tvdbDvd', 'TheTVDB (DVD)', stopped: true));
     }
 
     public function testAnOrderTheShowLeavesOutHasTabularrsName(): void

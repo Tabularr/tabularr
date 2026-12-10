@@ -287,28 +287,24 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * TheTVDB's In Plex cell says Offered until the day Plex stops offering TheTVDB's orders and No
-     * longer offered from that day on, as short as a TMDB order's, and its tooltip names the day.
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: Plex still lists TheTVDB's orders, so the In Plex cell of
+     * one it lists says No longer updated whatever the day, the owner's words, and Not offered where
+     * Plex lists it no longer, and its tooltip says since when and why.
      */
-    public function testTheTvdbCellSaysPlexStoppedOfferingItOnceTheDayHasCome(): void
+    public function testTheTvdbCellSaysNoLongerUpdatedWhilePlexListsTheOrder(): void
     {
+        $listed = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $gone = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), false, EpisodeOrderLine::NOT_OFFERED);
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], [$listed, $gone])->seasonTable()['rows'];
+
+        self::assertSame(['', 'No longer updated', 'Not offered'], array_column($rows, 'inPlex'));
+        self::assertNotSame('', $rows[1]['wish'], 'An order Plex lists opens Set Episode Order in Plex.');
+        self::assertSame('', $rows[2]['wish'], 'An order Plex does not list opens nothing.');
+
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
-
-        self::assertSame('Until 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-02'));
-        self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-03'));
-        self::assertSame('Offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-02'));
-        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-05'));
-        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2027-01-10'));
-        self::assertSame("Plex stopped offering TVDB's orders on 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-05'));
-        self::assertSame("Plex offers TVDB's orders until 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-02'));
-        if (class_exists(\IntlDateFormatter::class)) {
-            self::assertSame('Plex stopped offering it on Dec 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'), '2026-12-05'));
-        }
-        self::assertSame('Plex stopped offering it on December 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC'), '2027-01-10'));
-
-        // The warning of Set Episode Order in Plex follows the same day.
-        self::assertSame('Plex offers TVDB data until 2026-12-03, and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-02'));
-        self::assertSame('Plex stopped offering TVDB data on 2026-12-03, and said that the TVDB data a series already has stays. What Plex does with a pinned series since then has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-05'));
+        self::assertSame('Plex still offers this order but has gotten no new data from TVDB since 2026-12-03, so episodes added and changes made at TVDB after that day do not reach Plex in this order.', EpisodeOrderLine::tvdbInPlexTooltip($dates));
+        self::assertStringContainsString('since December 3, 2026,', EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC')));
+        self::assertSame('Plex has gotten no new data from TVDB since 2026-12-03. What a series already has stays, but episodes added and changes made at TVDB after that day do not reach a series pinned to TVDB\'s order.', EpisodeOrderLine::tvdbDataWarning($dates));
     }
 
     /**

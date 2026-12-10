@@ -83,7 +83,7 @@ $subject = match (true) {
 $about = match (true) {
     $mode === SetEpisodeOrderController::PIN => ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.',
     // The help for several series stands at the top, over the list it is about.
-    $several                                 => ' A series whose order ' . $serverType . ' no longer offers when the task runs is left out.',
+    $several                                 => ' A series whose order ' . $serverType . ' no longer lists when the task runs is left out.',
     default                                  => '',
 };
 // For one series the Media Server menu and the refusal stand in the strip over the list, which series.php draws.

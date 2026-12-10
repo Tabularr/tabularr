@@ -63,6 +63,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FindTrashFoldersLauncher;
 use App\Tasks\TrackEdit\Recipe\V2\TrackCustomRuleParser;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
@@ -293,6 +294,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $this->bootCalls[] = ['claim', $key, $expected, $value];
             return $this->versionClaim ?? Result::successWithBool(true);
         });
+        $settings->method('upsertRaw')->willReturnCallback(function (string $key, string $value): Result {
+            $this->bootCalls[] = ['write', $key, $value];
+            return Result::successWithBool(true);
+        });
         // An existing install has no starter presets marker.
         $starterMarker = self::createStub(AppSettingsRepository::class);
         $starterMarker->method('getByKey')->willReturn(Result::successWithArray([]));
@@ -408,6 +413,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             new HelpPages(sys_get_temp_dir() . '/no-help-pages-' . bin2hex(random_bytes(4))),
             $this->topbarCounts,
             new FindTrashFoldersLauncher($trashLedger, $taskHandler, new TaskRegistry(), $resultHandler),
+            new FetchOtherOrdersOwed($settings),
             new RecoveryAccountInstaller(RecoveryAccount::in($this->runtimeDir), $users),
             new LoopbackRelay(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => ['bootbox']), $this->config, false),
             new StarterPresetSeeder(
@@ -514,6 +520,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
         yield 'first install' => ['', false, false, true, false];
         yield 'version unchanged' => ['current', false, false, true, false];
         yield 'upgrade won' => ['0.0.1-beta', false, false, true, true];
+        yield 'upgrade from a version whose scans fetched every order' => [FetchOtherOrdersOwed::FIRST_FULL_SCAN_VERSION, false, false, true, true];
         yield 'upgrade claimed by another worker' => ['0.0.1-beta', false, false, false, false];
         yield 'version read fails' => ['0.0.1-beta', true, false, true, false];
         yield 'version claim fails' => ['0.0.1-beta', false, true, true, false];
@@ -541,6 +548,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
         if ($updated) {
             // The first start after an upgrade records the volume of each trash copy that has none.
             $calls[] = ['launch', (new TaskRegistry())->keyFor(\App\Tasks\System\FindTrashFoldersSystemTask::class)];
+            // m496a: an update from a version whose scans did not fetch every episode order owes one run of Fetch Other Orders.
+            if (FetchOtherOrdersOwed::owedAfter($lastSeen)) {
+                $calls[] = ['write', FetchOtherOrdersOwed::KEY, '1'];
+            }
         }
         self::assertSame($calls, $this->bootCalls);
         $events = [[EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())]];

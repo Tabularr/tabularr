@@ -7,11 +7,13 @@ namespace App\Web\Services;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\AppVersion;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\TitlePage;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
@@ -28,6 +30,7 @@ use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MediaServer\MediaServerService;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchState;
@@ -101,6 +104,7 @@ class EpisodeOrderReview
         private readonly EpisodeOrderChain $chain,
         private readonly TaskRegistry $tasks,
         private readonly PlexmatchRepository $plexmatch,
+        private readonly MediaRowEnricher $links,
     ) {}
 
     /**
@@ -462,7 +466,7 @@ class EpisodeOrderReview
      * logged and the card is drawn without it.
      *
      * @param non-empty-list<int> $ids
-     * @return array{0: Result<array<int, list<string>>>, 1: Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>, 2: Result<array<int, array<string, ResolvedEpisodeOrder>>>}
+     * @return array{0: Result<array<int, list<string>>>, 1: Result<array<int, array{manager?: array{service: string, order: string, name: string, connectionId?: int, slug?: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key?: string, remoteId?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>, 2: Result<array<int, array<string, ResolvedEpisodeOrder>>>}
      */
     private function appsOf(array $ids, string $tmdb): array
     {
@@ -1031,7 +1035,7 @@ class EpisodeOrderReview
      * @param string $managedBy The media manager that names the series' files, '' for none.
      * @param array{episode: NextEpisode, servers: list<string>}|null $nextEpisode The next episode to warn of, or null.
      * @param list<string> $withoutEpisodeNumber The paths of the series' files whose names hold no episode number.
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string}>} $apps
+     * @param array{manager?: array{service: string, order: string, name: string, connectionId?: int, slug?: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, remoteId?: string}>} $apps
      *        The orders the media manager and the media servers number or show the series in.
      * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider Tabularr is to fetch the series in now, by provider type.
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
@@ -1097,7 +1101,7 @@ class EpisodeOrderReview
      *
      * @param array<string, mixed> $row
      * @param list<EpisodeOrderLine> $lines
-     * @param array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>} $apps
+     * @param array{manager?: array{service: string, order: string, name: string, connectionId?: int, slug?: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, remoteId?: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>} $apps
      * @param string $source Where Tabularr's order came from, in {@see EpisodeOrderSource::tag()}'s words, or ''.
      * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider the chain resolves now, by provider type, which a person's choice waits for.
      * @param string $managedBy The media manager that names the series' files, '' for none.
@@ -1108,7 +1112,7 @@ class EpisodeOrderReview
         $users = [];
         $tabularr = $this->tabularrUser($row, $lines, $wanted, $apps['tabularr'] ?? [], $source, $managedBy);
         if ($tabularr !== null) {
-            $users[] = $tabularr;
+            $users[] = $tabularr->withLink(TitlePage::path(RowCast::int($row['id'] ?? null), RowCast::string($row['title'] ?? null)), AppVersion::NAME);
         }
         $manager = $apps['manager'] ?? null;
         $managed = $manager === null ? null : EpisodeOrder::fromMediaManager($manager['order']);
@@ -1119,7 +1123,9 @@ class EpisodeOrderReview
             $type = ConnectionTypes::find($manager['service']);
             $label = $type->label ?? $manager['service'];
             $name = $tvdb !== null ? $lines[$tvdb]->name() : self::providerLabel($this->service(ExternalIdScheme::Tvdb)) . ' ' . ($manager['name'] !== '' ? $manager['name'] : $managed->label());
-            $users[] = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb);
+            $link = $this->links->buildMediaManagerLink($manager['connectionId'] ?? null, $manager['slug'] ?? '', null);
+            $user = new EpisodeOrderUser($type->logo ?? '', $label, $label . ' numbers the files of this series in ' . $name . ', the episode order the series has in ' . $label . self::rowless($tvdb) . '.', $tvdb);
+            $users[] = $link['available'] && $link['in_use'] ? $user->withLink($link['url'], $label) : $user;
         }
         $servers = $apps['servers'] ?? [];
         usort($servers, static fn(array $a, array $b): int => [strtolower($a['name']), $a['connectionId']] <=> [strtolower($b['name']), $b['connectionId']]);
@@ -1128,15 +1134,30 @@ class EpisodeOrderReview
             $name = $server['name'] !== '' ? $server['name'] : $type->label ?? $server['service'];
             $orders = $this->showOrders->forType($server['service']);
             if ($orders !== null && !$orders->numbersEpisodesByFile()) {
-                $users[] = $this->asPlex($this->plexUser($server, $name, $type->logo ?? '', $lines), $server, $lines);
+                $users[] = $this->serverLink($this->asPlex($this->plexUser($server, $name, $type->logo ?? '', $lines), $server, $lines), $server, $name);
                 continue;
             }
             [$rows, $wishes, $read] = $this->displayLists($server, $lines);
             $user = self::displayMove($server, $name, $type->logo ?? '', $lines, $wishes) ?? self::displayOrderUser($server, $name, $type->logo ?? '', $lines, $wishes);
-            $users[] = $user->asServer(EpisodeOrderUser::DISPLAY_ORDER, $server['connectionId'], $type->label ?? $server['service'], $rows, $read, wishes: $wishes, connectionKey: $server['key'] ?? '');
+            $users[] = $this->serverLink($user->asServer(EpisodeOrderUser::DISPLAY_ORDER, $server['connectionId'], $type->label ?? $server['service'], $rows, $read, wishes: $wishes, connectionKey: $server['key'] ?? ''), $server, $name);
         }
 
         return $users;
+    }
+
+    /**
+     * A media server's icon with the address of the server's page of the series, which the Used By
+     * column links it to, as Media Server Matching's Open in does, or the icon as it is where the
+     * server has no web address, is off, or holds no id of the series.
+     *
+     * @param array{connectionId: int, service: string, remoteId?: string} $server
+     */
+    private function serverLink(EpisodeOrderUser $user, array $server, string $name): EpisodeOrderUser
+    {
+        $service = MediaServerService::tryFrom($server['service']);
+        $link = $service === null ? null : $this->links->buildMediaServerLink($service, $server['connectionId'], $server['remoteId'] ?? '');
+
+        return $link !== null && $link['available'] && $link['in_use'] ? $user->withLink($link['url'], $name) : $user;
     }
 
     /**
@@ -1350,7 +1371,7 @@ class EpisodeOrderReview
      * knows before it reads Plex, so its spinner stands on the order Plex shows now. Null when no
      * run moves the server.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, remoteId?: string, run?: array{status: string, wish: string, error: string}} $server
      * @param list<EpisodeOrderLine> $lines
      * @param string $shown The id of the order Plex shows now, '' where it is not known.
      * @param int|null $index The row of that order.
@@ -1465,7 +1486,7 @@ class EpisodeOrderReview
      * stands for, such as the order from before, has no row, so the icon stays where it is. Null
      * when no run moves the server.
      *
-     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, run?: array{status: string, wish: string, error: string}} $server
+     * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, remoteId?: string, run?: array{status: string, wish: string, error: string}} $server
      * @param list<EpisodeOrderLine> $lines
      * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
      */
@@ -1567,6 +1588,7 @@ class EpisodeOrderReview
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         $tvdb = $this->service(ExternalIdScheme::Tvdb);
         $offered = $this->offers($row);
+        $listedIds = self::listedIds($row);
         $inUse = [RowCast::string($row['episode_order'] ?? null), RowCast::string($row['episode_order_name'] ?? null)];
         $request = RowCast::string($row['episode_order_request'] ?? null);
         $inUseId = str_starts_with($request, 'id:') && RowCast::int($row['episode_order_fell_back'] ?? null) === 0 ? substr($request, 3) : '';
@@ -1594,10 +1616,10 @@ class EpisodeOrderReview
             }
             $used = $order->order === $tvdbOrder && ($tvdbName === '' || strcasecmp($order->label(), $tvdbName) === 0)
                 && !array_any($tvdbLines, static fn(EpisodeOrderLine $line): bool => $line->inUse);
-            $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $order->label(), $order->value(), $order->seasons, $order->score, $used);
+            $tvdbLines[] = new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $order->label(), $order->value(), $order->seasons, $order->score, $used, self::tvdbOfferedText($listedIds, $order->order));
         }
         if (!self::holdsRowOrder($tvdbLines, $tvdbOrder) && RowCast::nullableInt($row['tvdb_at_number'] ?? null) !== null) {
-            array_unshift($tvdbLines, new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $tvdbName !== '' ? $tvdbName : $tvdbOrder->label(), $tvdbOrder->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true));
+            array_unshift($tvdbLines, new EpisodeOrderLine($tvdb, self::providerLabel($tvdb), $tvdbName !== '' ? $tvdbName : $tvdbOrder->label(), $tvdbOrder->value . ':', $listed[$tvdb] ?? [], self::storedScore($row, 'tvdb_'), true, self::tvdbOfferedText($listedIds, $tvdbOrder)));
         }
 
         return [...$lines, ...$tvdbLines];
@@ -1654,6 +1676,49 @@ class EpisodeOrderReview
         }
 
         return $offers;
+    }
+
+    /**
+     * The ids of every order the series' media server lists, TVDB's included, or null when none
+     * lists any.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, true>|null
+     */
+    private static function listedIds(array $row): ?array
+    {
+        $json = RowCast::nullableString($row['remote_episode_orders_json'] ?? null);
+        if ($json === null) {
+            return null;
+        }
+        $ids = [];
+        foreach (Json::decodeArrayOrEmpty($json) as $order) {
+            if (is_array($order) && is_string($order['id'] ?? null) && $order['id'] !== '') {
+                $ids[$order['id']] = true;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Whether Plex lists one of TVDB's orders for the series, which decides alone whether Tabularr can
+     * set it there: Offered where the list names Plex's id of it, Not offered where the list names
+     * others, and '' where Tabularr holds no list. A show Plex has not refreshed names TVDB's aired
+     * order by its library's id, `aired`.
+     *
+     * @param array<string, true>|null $ids
+     */
+    private static function tvdbOfferedText(?array $ids, EpisodeOrder $order): string
+    {
+        $id = ServerShow::orderIdOf(ExternalIdScheme::Tvdb, $order);
+        $aliases = array_keys(ShowOrder::LIBRARY_ORDERS, $id, true);
+
+        return match (true) {
+            $ids === null || $ids === [] || $id === ''                                   => '',
+            isset($ids[$id]) || array_any($aliases, static fn(string $alias): bool => isset($ids[$alias])) => EpisodeOrderLine::OFFERED,
+            default                                                                       => EpisodeOrderLine::NOT_OFFERED,
+        };
     }
 
     /** @param array<string, true>|null $offers */

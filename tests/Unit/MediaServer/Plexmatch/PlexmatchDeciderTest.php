@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Plexmatch;
 
-use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchDecision;
 use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchPlace;
@@ -119,25 +118,32 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertNull($this->decide()->refusal, 'Plex gets no new episode of TheTVDB, so the next one would not fit.');
 
         $this->exec("UPDATE media_title_details SET status = 'ended'");
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide('2026-12-02')->refusal);
+        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide()->refusal);
 
         $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'thetvdb'");
-        self::assertNull($this->decide('2026-12-02')->refusal, 'The files fit another order of TheTVDB than the listed one.');
+        self::assertNull($this->decide()->refusal, 'The files fit another order of TheTVDB than the listed one.');
     }
 
-    public function testTheTvdbsOrderStopsCountingOnTheDayPlexStoppedOfferingIt(): void
+    /**
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: Plex still lists TheTVDB's orders, named Deprecated, and
+     * Tabularr sets every order Plex lists, so a TheTVDB order Plex lists counts as one that fixes
+     * the files whatever the day, and only Plex's list decides it: once Plex lists it no longer, the
+     * series gets its hints.
+     */
+    public function testATheTvdbOrderPlexListsCountsWhateverTheDayUntilPlexListsItNoLonger(): void
     {
-        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
+        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'Deprecated - TheTVDB (Aired)', 'tmdb' => ''];
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
             VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("UPDATE media_title_details SET status = 'ended'");
 
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide('2026-12-02')->refusal);
-        self::assertNull($this->decide(ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY)->refusal, 'Tabularr cannot set a TVDB order in Plex from that day on, so the hints are what fixes the files.');
-        self::assertNull($this->decide()->refusal, 'Today is past the day.');
+        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide()->refusal, 'Plex lists the order, so setting it fixes the files and no .plexmatch is written.');
+
+        array_pop($this->plex->orders);
+        self::assertNull($this->decide()->refusal, 'Plex lists it no longer, so the hints are what fixes the files.');
     }
 
-    public function testTheTvdbsOrderPlexShowsTheSeriesInStillFitsAfterTheDay(): void
+    public function testTheTvdbsOrderPlexShowsTheSeriesInFitsWhereItHasEveryFile(): void
     {
         $this->plex->order = 'tvdbAiring';
         $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
@@ -145,7 +151,7 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
             VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("UPDATE media_title_details SET status = 'ended'");
 
-        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide('2026-12-08')->refusal, 'Plex already shows every file right, so the series needs no file.');
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'Plex already shows every file right, so the series needs no file.');
     }
 
     public function testASeriesInTheTvdbsOrderGetsNone(): void
@@ -210,11 +216,11 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         return $series;
     }
 
-    private function decide(?string $today = null): PlexmatchDecision
+    private function decide(): PlexmatchDecision
     {
         $places = self::assertSucceeded($this->places()->of(1))['places'];
 
-        return self::assertSucceeded($this->decider()->decide($this->series(), $places, $today));
+        return self::assertSucceeded($this->decider()->decide($this->series(), $places));
     }
 
     /** @return list<string> */
