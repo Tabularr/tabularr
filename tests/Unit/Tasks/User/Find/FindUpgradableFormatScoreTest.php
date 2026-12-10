@@ -256,7 +256,7 @@ final class FindUpgradableFormatScoreTest extends TestCase
             self::assertSame($preparation === 'disabled' ? ItemResolution::Skipped : ItemResolution::Failed, $outcome->resolution);
             self::assertSame([false, false, false], [$outcome->changed, $outcome->matched, $outcome->wouldChange]);
             self::assertSame($summary, $outcome->report?->summary);
-            self::assertSame($preparation === 'scores' ? ["They come from Main.\nMain did not answer series 47."] : [], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
+            self::assertSame($preparation === 'scores' ? ['Main did not answer series 47.'] : [], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
             self::assertFalse($batch->shouldContinueBatch());
             return;
         }

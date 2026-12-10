@@ -111,7 +111,8 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
     private const string SCORES_NOT_READ = 'The custom format scores of this title could not be read';
-    private const string SCORES_COME_FROM = 'They come from %s.';
+    private const string ANSWER_WITHOUT_SCORES = 'The answer held no custom format scores.';
+    private const string NO_SCORES_FROM = '%s listed the files of this title without them.';
     private const string PROFILE_NOT_READ = 'The quality profile of this title could not be read from %s';
 
     /**
@@ -209,10 +210,11 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
             }
             // Only the run's first such title of a connection writes a warning, because the
             // run's message names a connection that did not answer once.
-            $failure = Result::commandFailure(self::SCORES_NOT_READ . "\n" . sprintf(self::SCORES_COME_FROM, $manager), $this->failureLevel($manager));
-            if (!$known->isSuccess()) {
-                $failure = $failure->withCause($known);
-            }
+            // The cause names the connection: a failed answer names it with why, and an answer
+            // that came back without scores is named here.
+            $failure = Result::commandFailure(self::SCORES_NOT_READ, $this->failureLevel($manager))->withCause(
+                $known->isSuccess() ? Result::dependencyFailure(self::ANSWER_WITHOUT_SCORES . "\n" . sprintf(self::NO_SCORES_FROM, $manager)) : $known,
+            );
             $this->resultHandler->log($failure, __METHOD__);
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::failure($failure)));

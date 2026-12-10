@@ -126,6 +126,25 @@ final class FormatScoreBatchPreparationTest extends TestCase
         }
     }
 
+    /** A media manager that listed the title's files but gave no scores is named in the cause. */
+    #[DataProvider('scoreTasks')]
+    public function testAnAnswerWithoutScoresNamesTheConnection(bool $upgrade): void
+    {
+        $paths = self::createStub(TitlePathResolver::class);
+        $paths->method('getTitlePath')->willReturn('/library/Alpha');
+        $servarr = self::createStub(ServarrProcessor::class);
+        $servarr->method('getEpisodeFilesCustomFormatScores')->willReturn(null);
+        $servarr->method('getKnownFilePathsByTitlePath')->willReturn(Result::successWithArray(['a.mkv']));
+        $file = new TaskRunFile('/library/Alpha/a.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task($upgrade, $paths, $servarr)->beforeBatch($batch);
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame('The custom format scores of this title could not be read', $report?->summary);
+        self::assertSame(["The answer held no custom format scores.\nMain listed the files of this title without them."], array_map(static fn($detail): string => $detail->text, $report->details));
+    }
+
     /**
      * On guest 1134 on 2026-12-10, Show Custom Format Score run while the connection monitor held
      * Lab Sonarr and Lab Radarr wrote a warning for every title, each saying "The media manager",

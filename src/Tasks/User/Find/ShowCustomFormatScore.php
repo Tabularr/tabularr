@@ -69,7 +69,8 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
     private const string SCORES_NOT_READ = 'The custom format scores of this title could not be read';
-    private const string SCORES_COME_FROM = 'They come from %s.';
+    private const string ANSWER_WITHOUT_SCORES = 'The answer held no custom format scores.';
+    private const string NO_SCORES_FROM = '%s listed the files of this title without them.';
 
     /**
      * The media manager connections this run could not read a title's scores from, by name.
@@ -156,20 +157,20 @@ class ShowCustomFormatScore extends AbstractBatchProcessor
 
     /**
      * The failure each file of the title reports when the scores could not be read. The first
-     * line names the media manager connection, so the monitor groups every such title by it, and
-     * the answer's message follows. Only the run's first such title of a connection writes a
-     * warning, because the run's message names a connection that did not answer once, and the
-     * rest go to the task log.
+     * line is fixed so the monitor groups every such title, and the cause names the media manager
+     * connection. Only the run's first such title of a connection writes a warning, because the
+     * run's message names a connection that did not answer once, and the rest go to the task log.
      *
      * @param Result<list<string>> $known
      * @return Result<never>
      */
     private function noScores(Result $known, string $manager): Result
     {
-        $failure = Result::commandFailure(self::SCORES_NOT_READ . "\n" . sprintf(self::SCORES_COME_FROM, $manager), $this->failureLevel($manager));
-        if (!$known->isSuccess()) {
-            $failure = $failure->withCause($known);
-        }
+        // The cause names the connection: a failed answer names it with why, and an answer
+        // that came back without scores is named here.
+        $failure = Result::commandFailure(self::SCORES_NOT_READ, $this->failureLevel($manager))->withCause(
+            $known->isSuccess() ? Result::dependencyFailure(self::ANSWER_WITHOUT_SCORES . "\n" . sprintf(self::NO_SCORES_FROM, $manager)) : $known,
+        );
 
         return $failure->log($this->resultHandler, __METHOD__);
     }
