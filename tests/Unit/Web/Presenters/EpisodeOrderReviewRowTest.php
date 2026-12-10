@@ -287,8 +287,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: Plex still lists TheTVDB's orders, so the In Plex cell of
-     * one it lists says No longer updated whatever the day, the owner's words, and Not offered where
+     * Plex still lists TheTVDB's orders, so the In Plex cell of
+     * one it lists says No longer updated whatever the day, and Not offered where
      * Plex lists it no longer, and its tooltip says since when and why.
      */
     public function testTheTvdbCellSaysNoLongerUpdatedWhilePlexListsTheOrder(): void

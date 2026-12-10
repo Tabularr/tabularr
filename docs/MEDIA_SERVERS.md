@@ -1240,6 +1240,14 @@ while another step shows, so Back keeps its scroll and every check and choice.
   made through another library.
 - Only an ID of the show's own list, read right before the request, is sent. Plex stores any text and
   unmatches every episode by one it does not offer.
+- Every order of that list can be set, the ones Plex names Deprecated included. Plex signed in to
+  plex.tv names TheTVDB's orders "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", because it
+  gets no new data from TheTVDB since December 3, 2026, and still offers them and sets a series to them.
+  `ShowOrder::of()` keeps Plex's name with the mark and sets `stopped`, so the dialog shows the order
+  by Plex's name, Order Now says No longer updated under it, and choosing it for a series whose
+  provider says it goes on shows `EpisodeOrderLine::tvdbContinuingCost()`. Nothing decides by a date:
+  an order Plex removes or lists under another ID leaves the list at the next read and is no longer
+  sent.
 - Plex keeps an order by GUID for the whole server, so the plan covers every library that holds the GUID,
   synced by the app or not. Plex refreshes the item the request named. The runner asks for the others.
 - A Plex server ignores `episodeOrder` on its own routes. `PlexMetadataClient` asks
@@ -1468,11 +1476,10 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
   `showOrdering` where the series sets none. A line holds the number of that order.
 - A series whose files fit the order in use, or another order Plex lists, gets none. The stored
   orders and their scores decide, so a listed order the app has not counted gives none either.
-- TheTVDB's Aired order counts as one that fits only for a series that ended. Plex gets no more of
-  TheTVDB's episodes, so the next one of a continuing series would not fit. Another order of TheTVDB
-  that Plex lists counts only before `ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY`, December 3, 2026,
-  because from that day on Tabularr sets none of them in Plex, so such a series gets its hints, and the
-  Episode Matching card offers them for the same reason.
+- Every order Plex lists counts, TheTVDB's included, because Tabularr sets in Plex every order Plex
+  lists, whatever the day. TheTVDB's Aired order counts as one that fits only for a series that
+  ended. Plex gets no new episodes from TheTVDB, so the next one of a continuing series would not
+  fit. The Episode Matching card counts the same way, through `EpisodeOrderReaches::plexmatchFacts()`.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger

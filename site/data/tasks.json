@@ -2213,7 +2213,7 @@
                 },
                 {
                     "reason": "Plex lists {order}, which has every file at its own episode number",
-                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended, because Plex gets no new episodes from TVDB, so the next episode of a series that goes on would not fit it."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
@@ -10855,7 +10855,7 @@
                 },
                 {
                     "reason": "Plex lists {order}, which has every file at its own episode number",
-                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended."
+                    "when": "Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB's order counts only for a series that ended, because Plex gets no new episodes from TVDB, so the next episode of a series that goes on would not fit it."
                 },
                 {
                     "reason": "Plex shows the series in {order}, which is not an order of TMDB's",
