@@ -89,6 +89,86 @@ final class ConnectionsNotReadTest extends TestCase
         );
     }
 
+    /**
+     * The connection monitor may hold a connection unavailable while a run still works, after
+     * the run asked it and it did not answer. The run asked it, so it is named once, as a
+     * connection that did not answer, and never a second time as one left out.
+     */
+    public function testAConnectionThatFailedAndIsThenHeldInTheSameRunIsNamedOnce(): void
+    {
+        $notRead = self::notRead();
+        $sonarr = self::connection('Sonarr', 'sonarr', 8989);
+        $notRead->failed($sonarr, ConnectionFailure::Refused);
+        $notRead->leftOut($sonarr, new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.'));
+
+        self::assertSame(['Sonarr'], $notRead->names());
+        self::assertSame(1, $notRead->count());
+        self::assertSame(
+            'Sonarr did not answer, so its recent changes are read again on the next run. Nothing is accepting connections at 127.0.0.1:8989.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
+    /** A connection left out and then failing on a later request keeps its first state, left out. */
+    public function testAConnectionLeftOutAndThenFailingKeepsBeingLeftOut(): void
+    {
+        $notRead = self::notRead();
+        $sonarr = self::connection('Sonarr', 'sonarr', 8989);
+        $notRead->leftOut($sonarr, new ConnectionOutage('2026-12-09 15:14:00', ''));
+        $notRead->failed($sonarr, ConnectionFailure::Refused);
+
+        self::assertSame(['Sonarr'], $notRead->names());
+        self::assertTrue($notRead->wasLeftOut('Sonarr'));
+    }
+
+    /**
+     * Two services that refused their credentials share one reason only when they send the same
+     * kind of credential, because Plex sends a token and Sonarr an API key, and one sentence
+     * naming a token for both would be wrong for Sonarr.
+     */
+    public function testRefusedCredentialsOfDifferentKindsEachSayTheirOwn(): void
+    {
+        $notRead = self::notRead();
+        $notRead->failed(self::connection('Plex', 'plex', 32400), ConnectionFailure::CredentialRefused);
+        $notRead->failed(self::connection('Sonarr', 'sonarr', 8989), ConnectionFailure::CredentialRefused);
+
+        self::assertSame(
+            'Plex and Sonarr could not be read, so their recent changes are read again on the next run. '
+            . 'Plex at 127.0.0.1:32400 refused the token. Sonarr at 127.0.0.1:8989 refused the API key.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
+    /** Services that send different credentials still share one reason when nothing accepted their connections. */
+    public function testRefusedPortsOfServicesWithDifferentCredentialsShareOneReason(): void
+    {
+        $notRead = self::notRead();
+        $notRead->failed(self::connection('Plex', 'plex', 32400), ConnectionFailure::Refused);
+        $notRead->failed(self::connection('Sonarr', 'sonarr', 8989), ConnectionFailure::Refused);
+
+        self::assertSame(
+            'Plex and Sonarr did not answer, so their recent changes are read again on the next run. '
+            . 'Nothing is accepting connections at 127.0.0.1:32400 or 127.0.0.1:8989.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
+    /** A request that failed with no kind next to a connection held unavailable says both, the unknown first. */
+    public function testAFailureOfNoKindNextToAHeldConnection(): void
+    {
+        $notRead = self::notRead();
+        $notRead->failed(self::connection('Radarr', 'radarr', 7878), null);
+        $notRead->leftOut(self::connection('Sonarr', 'sonarr', 8989), new ConnectionOutage('2026-12-09 15:14:00', 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.'));
+
+        self::assertSame(
+            'Radarr and Sonarr could not be read, so their recent changes are read again on the next run. '
+            . 'The request to Radarr at 127.0.0.1:7878 failed. '
+            . 'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00. '
+            . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
     public function testEveryConnectionReadSaysNothing(): void
     {
         self::assertSame('', self::notRead()->sentences(self::ONE, self::MANY));

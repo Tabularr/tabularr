@@ -85,6 +85,44 @@ class RenamedFileQualities
     }
 
     /**
+     * The quality the Sonarr or Radarr that holds the file keeps for it while its connection does
+     * not allow changing file qualities, or null when the file's name may follow MediaInfo: no
+     * such media manager holds the file, or its connection allows the change. The new file name
+     * then keeps this quality, because the media manager reads the quality from the name when it
+     * reads the renamed file again, so a name with another quality would change it although the
+     * permission is off. `from` and `to` are both the held quality, and `refusal` is the sentence
+     * that says the quality stays in the file name and why, with `$named` as the quality when the
+     * media manager names none.
+     */
+    public function kept(?int $mediaFileId, string $named = ''): ?RenamedFileQuality
+    {
+        $record = $mediaFileId === null ? null : $this->satellites->findFileByMediaFileId($mediaFileId);
+        if ($mediaFileId === null || $record === null || !self::takesQualities($record->service)) {
+            return null;
+        }
+        $identity = $this->connections->resolveById($record->connectionId)->log($this->resultHandler, __METHOD__);
+        $connection = $identity->isSuccess() && $identity->getValue() !== null
+            ? $this->registry->getConnection($identity->getValue()['config_key'])
+            : null;
+        if ($connection === null || $connection->allows(ConnectionChange::FileQualities)) {
+            return null;
+        }
+        $held = trim((string) $record->qualityName);
+        $service = ConnectionTypeCatalog::label($record->service);
+        $quality = $held !== '' ? $held : $named;
+        $why = sprintf(
+            '%s in the file name, as %s holds it, because %s, and %s reads the quality from the file name when it reads the renamed file again. %s',
+            $quality !== '' ? 'The quality stays ' . $quality : 'The quality stays as it is',
+            $service,
+            ConnectionChange::FileQualities->offIn($connection),
+            $service,
+            ConnectionChange::FileQualities->turnOnIn($connection),
+        );
+
+        return new RenamedFileQuality($mediaFileId, $service, $held, $held, $why, null);
+    }
+
+    /**
      * What giving the file at `$path`, before it is renamed, the quality `$quality` would do in its
      * media manager, or null when no Sonarr or Radarr holds the file or it holds that quality
      * already. A connection whose permission is off is not asked, and the answer says so.

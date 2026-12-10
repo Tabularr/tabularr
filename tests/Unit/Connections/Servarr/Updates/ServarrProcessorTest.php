@@ -603,6 +603,46 @@ final class ServarrProcessorTest extends TestCase
         yield 'command' => ['command'];
     }
 
+    /**
+     * With reads, a Sonarr or Radarr rescan of a file a title holds is waited for, and the title
+     * is held to be read again only once the rescan ended.
+     *
+     * @param Result<mixed> $waited
+     * @param array<string, list<string>> $held
+     */
+    #[DataProvider('waitedRescans')]
+    public function testARescanWithReadsWaitsAndHoldsTheTitleOfTheFile(Result $waited, array $held): void
+    {
+        $this->withResolvedItem(55);
+        $this->mediaRepository->expects(self::once())->method('findTitlePathOf')->with(self::TITLE_PATH . '/Movie.mkv')->willReturn(Result::successWithString(self::TITLE_PATH));
+        $this->commandProcessor->expects(self::never())->method('sendRescanCommand');
+        $this->commandProcessor->expects(self::once())->method('rescanAndWait')->with($this->context, 55)->willReturn($waited);
+        $reads = new \App\Connections\Servarr\Updates\ServarrRescanReads();
+
+        self::assertSame($held !== [], $this->build()->rescan(self::TITLE_PATH . '/Movie.mkv', $reads));
+        self::assertSame($held, $reads->byType());
+    }
+
+    /** @return iterable<string, array{Result<mixed>, array<string, list<string>>}> */
+    public static function waitedRescans(): iterable
+    {
+        yield 'ended' => [Result::success(), ['radarr' => [self::TITLE_PATH]]];
+        yield 'no answer' => [Result::runtimeFailure('still running'), []];
+    }
+
+    /** A path no title holds is rescanned as before, with nothing to read again. */
+    public function testARescanWithReadsOfAPathNoTitleHoldsIsSentWithoutAWait(): void
+    {
+        $this->withResolvedItem(55);
+        $this->mediaRepository->method('findTitlePathOf')->willReturn(Result::success());
+        $this->commandProcessor->expects(self::never())->method('rescanAndWait');
+        $this->commandProcessor->expects(self::once())->method('sendRescanCommand')->willReturn(true);
+        $reads = new \App\Connections\Servarr\Updates\ServarrRescanReads();
+
+        self::assertTrue($this->build()->rescan('/elsewhere/Extras', $reads));
+        self::assertSame([], $reads->byType());
+    }
+
     #[DataProvider('lidarrRescanOutcomes')]
     public function testRescanReturnsLidarrOutcome(bool $sent): void
     {

@@ -25,6 +25,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaServer\ProviderSetup\ProviderRequestLog;
 use App\MetadataProvider\MetadataProviderExpiry;
 use App\MetadataProvider\MetadataProviderImageExpiry;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -96,6 +97,7 @@ use Override;
  *
  * The `maintenance` schedule triggers it.
  */
+#[ReadsConnections]
 class PruneHistoryAndLogsSystemTask implements ExecutableTask
 {
     /** What the run did about one media manager whose layout it could not read, and about several. */

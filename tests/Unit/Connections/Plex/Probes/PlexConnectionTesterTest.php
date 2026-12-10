@@ -28,8 +28,8 @@ final class PlexConnectionTesterTest extends TestCase
 
         self::assertSame(
             [['plex'], 'Connected to Plex 1.41.6, with 2 libraries.', '1.41.6.9685-d301f511a', [
-                ['get', 'http://fixture.invalid:32400/library/sections', ['Accept: application/json', 'X-Plex-Token: token'], []],
-                ['get', 'http://fixture.invalid:32400/identity', ['Accept: application/json'], []],
+                ['get', 'http://fixture.invalid:32400/library/sections', ['Accept: application/json', 'X-Plex-Token: token'], ['log_failure' => false]],
+                ['get', 'http://fixture.invalid:32400/identity', ['Accept: application/json'], ['log_failure' => false]],
             ]],
             [$tester->types(), $result->getValue()->message, $result->getValue()->version, $fixture->requests],
         );

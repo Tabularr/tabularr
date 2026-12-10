@@ -235,7 +235,7 @@ final class JellyfinQuickConnectTest extends TestCase
         $leftover = $this->quickConnect($unread)->createKey(self::request(), 'session-token');
 
         self::assertSame([true, true], [$noKey->isFailure(), $leftover->isFailure()]);
-        self::assertStringContainsString('could not be reached', $noKey->getMessage());
+        self::assertStringContainsString('did not answer at', $noKey->getMessage());
         self::assertStringContainsString('Delete the newest Tabularr key', $leftover->getMessage());
     }
 

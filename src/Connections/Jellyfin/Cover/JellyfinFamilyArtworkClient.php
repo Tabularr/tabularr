@@ -6,7 +6,10 @@ namespace App\Connections\Jellyfin\Cover;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Http\HttpClient;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
@@ -44,6 +47,7 @@ final readonly class JellyfinFamilyArtworkClient
 
     public function __construct(
         private HttpClient $httpClient,
+        private LoggerInterface $logger,
     ) {}
 
     /**
@@ -75,6 +79,7 @@ final readonly class JellyfinFamilyArtworkClient
             'timeout'         => SettingsRegistry::PLEX_ARTWORK_FETCH_TIMEOUT_SECONDS,
             'follow_location' => true,
             'max_bytes'       => SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
+            'log_failure'     => false,
         ]);
 
         $diagnostics?->record($response['status'], $response['body'], $response['content_type']);
@@ -84,6 +89,10 @@ final readonly class JellyfinFamilyArtworkClient
             return CoverImage::unchanged($held);
         }
         if ($response['status'] < 200 || $response['status'] >= 300) {
+            // The client serves Jellyfin and Emby alike and is not told which, so the line names
+            // the media server by its address. A 404 is an image the server does not have.
+            ConnectionFailure::logFor($this->logger, $response, 'The media server', 'GET', $url, JellyfinFamilyAuth::headers($token), LogCategory::forClass(self::class), 'API key', [404]);
+
             return null;
         }
 

@@ -22,6 +22,7 @@ use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -46,6 +47,7 @@ use Throwable;
  * It walks every in-scope library regardless of watermark, and the gate applies to the library
  * scanner's gap-fill pass alone. See docs/MEDIA_SERVERS.md "How the app reads a server".
  */
+#[ReadsConnections]
 final class MediaServerSyncSystemTask implements ExecutableTask
 {
     public function __construct(

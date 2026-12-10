@@ -36,7 +36,7 @@ final class JellyfinFamilyCastPhotoSourceTest extends TestCase
 
             return ['ok' => true, 'status' => 200, 'body' => TinyImages::jpeg(), 'error' => null, 'content_type' => 'image/jpeg', 'headers' => []];
         });
-        $source = new JellyfinFamilyCastPhotoSource(self::registry(), $http);
+        $source = new JellyfinFamilyCastPhotoSource(self::registry(), $http, new \Tests\Support\Logging\SpyLogger());
 
         $photo = $source->fetchPhoto('jellyfin://jellyfin_main/Items/p1/Images/Primary?tag=abc', [self::connection('jellyfin_other', 'jellyfin'), self::connection('jellyfin_main', 'jellyfin')]);
 
@@ -56,7 +56,7 @@ final class JellyfinFamilyCastPhotoSourceTest extends TestCase
     {
         $http = $this->createMock(HttpClient::class);
         $http->expects(self::never())->method('get');
-        $source = new JellyfinFamilyCastPhotoSource(self::registry(), $http);
+        $source = new JellyfinFamilyCastPhotoSource(self::registry(), $http, new \Tests\Support\Logging\SpyLogger());
         $connections = [self::connection('jellyfin_main', 'jellyfin')];
 
         foreach ([

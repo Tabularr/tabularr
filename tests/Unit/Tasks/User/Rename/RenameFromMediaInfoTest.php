@@ -293,6 +293,80 @@ final class RenameFromMediaInfoTest extends TestCase
         }
     }
 
+    /**
+     * With Allow Changing File Qualities off in the Sonarr that holds the file, the new file name
+     * keeps the quality Sonarr holds, because Sonarr reads the quality from the name when it
+     * imports the renamed file, so its rescan would change the quality the permission keeps.
+     * The rest of the name still follows MediaInfo, and the report says the quality stays and why.
+     */
+    public function testWithTheQualityPermissionOffTheNameKeepsTheQualitySonarrHolds(): void
+    {
+        $this->fileQualities = $this->keptQualities('WEBDL-720p');
+
+        $result = $this->rename(
+            "/library/Series/Foster's Home (2004) - S01E07 - [WEBDL-720p][x264] - Dinner.mkv",
+            format: 'hevc',
+            resolution: null,
+            mediainfo: Result::successWithObject(SizedMediaInfoRecords::withSize(1920, 1080, 23.976)),
+        );
+
+        $report = $this->wouldChangeReport($result);
+        self::assertSame("Foster's Home (2004) - S01E07 - [WEBDL-720p][x265] - Dinner.mkv", basename($this->proposedName()));
+        self::assertSame(['Video codec x265'], array_column($report->details[0]->items, 'text'));
+        self::assertContains(self::KEPT, $this->detailTexts($report));
+    }
+
+    /** A name whose only change would be the quality stays as it is, and the report says why. */
+    public function testWithTheQualityPermissionOffANameThatWouldOnlyChangeItsQualityStays(): void
+    {
+        $this->fileQualities = $this->keptQualities('WEBDL-720p');
+
+        $result = $this->rename(
+            "/library/Series/Foster's Home (2004) - S01E07 - [WEBDL-720p][x265] - Dinner.mkv",
+            format: 'hevc',
+            resolution: null,
+            mediainfo: Result::successWithObject(SizedMediaInfoRecords::withSize(1920, 1080, 23.976)),
+        );
+
+        self::assertSame('', $this->proposedName());
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertFalse($outcome->hasEffect());
+        self::assertInstanceOf(FileReport::class, $outcome->report);
+        // The name does not match MediaInfo, so the headline says what kept it.
+        self::assertSame('The name keeps the quality Sonarr or Radarr holds', $outcome->report->summary);
+        self::assertContains(self::KEPT, $this->detailTexts($outcome->report));
+    }
+
+    /** A bare resolution tag is a quality Sonarr reads too, so it stays with the permission off. */
+    public function testWithTheQualityPermissionOffABareResolutionTagStays(): void
+    {
+        $this->fileQualities = $this->keptQualities('HDTV-720p');
+
+        $result = $this->rename(
+            '/library/Series/Show - S01E01 [x264][720p] - Title.mkv',
+            format: 'hevc',
+            resolution: '1080p',
+        );
+
+        $this->wouldChangeReport($result);
+        self::assertSame('Show - S01E01 [x265][720p] - Title.mkv', basename($this->proposedName()));
+    }
+
+    private const string KEPT = "The quality stays WEBDL-720p in the file name, as Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Sonarr reads the quality from the file name when it reads the renamed file again. Turn it on under Sonarr Permissions in Settings → Connections.";
+
+    /** Qualities for a file the Sonarr connection holds at `$held` with its quality permission off. */
+    private function keptQualities(string $held): RenamedFileQualities
+    {
+        $qualities = self::createStub(RenamedFileQualities::class);
+        $qualities->method('kindFor')->willReturn(\App\Config\Model\MediaKind::Series);
+        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $held, self::KEPT, null));
+        $qualities->method('plan')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, 'WEBDL-1080p', "Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Turn it on under Sonarr Permissions in Settings → Connections.", null));
+
+        return $qualities;
+    }
+
     /** A file in neither a Sonarr nor a Radarr library keeps its quality name. */
     public function testAQualityNameOutsideSonarrAndRadarrIsLeftAlone(): void
     {

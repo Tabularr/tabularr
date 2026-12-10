@@ -148,7 +148,7 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     {
         $this->reads[] = 'accounts';
         if ($this->away) {
-            return Result::dependencyFailure('The server is away.');
+            return Result::dependencyFailure('Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')->withFailureReason(\App\Connections\Registry\ConnectionFailure::Refused);
         }
         $accounts = [];
         foreach ($this->names as $id => $name) {

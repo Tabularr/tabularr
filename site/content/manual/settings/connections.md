@@ -130,7 +130,7 @@ The permissions of a media server, Sonarr, or Radarr, under a heading such as Pl
 | *Allow Setting Episode Orders* | Plex, Jellyfin, or Emby | {task:79e7bc1a} sets which order a series follows, which Jellyfin and Emby call its "Display order". |
 | *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
-| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. |
+| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. While it is off, the new file name keeps the quality Sonarr or Radarr holds. |
 
 A task refused for want of one says which permission is off in which connection.
 
@@ -156,7 +156,7 @@ A mapping turns a path the other app uses into the path Tabularr opens. You need
 
 ### A connection shows Unavailable
 
-Tabularr checks each enabled connection in the background, and one that stops answering is marked *Unavailable* and named on {page:Settings.Status}. Syncs and updates that need it fail until it answers again, and the mark clears by itself once it does. Changing its address or key clears the mark right away.
+Tabularr checks each enabled connection in the background, and one that stops answering, or that has not answered once since it was added, is marked *Unavailable* after two failed checks in a row and named on {page:Settings.Status}. Until it answers again, tasks that read it send it nothing and say in their message that it was left out, and the mark clears by itself once it answers. Changing its address or key clears the mark right away.
 
 ### Titles match nothing in Plex, Jellyfin, or Emby
 

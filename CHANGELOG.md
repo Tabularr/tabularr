@@ -486,6 +486,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A connection that has never answered is held unavailable too.** After the same
+  two failed checks in a row that hold a connection that answered before, Settings → Connections
+  shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
+  timeout until it answers.
+- **Tasks — Rename from MediaInfo keeps the quality Sonarr or Radarr holds while Allow Changing
+  File Qualities is off.** The new name carries the quality the media manager holds, so its rescan
+  of the renamed file never changes the quality, and the dry run says the quality stays and why,
+  naming the connection where the permission can be turned on. A file whose only change would be
+  its quality is left alone with "The name keeps the quality Sonarr or Radarr holds".
+- **Tasks — Save Watch History, Restore Watch History, and Put Watch Back name each media
+  server they could not read.** The run's message names the servers with why, once, and the run
+  ends Completed with errors. A server the connection monitor holds unavailable is left out and
+  sent nothing, and the message says since when.
 - **Processing — The subtitle sync to speech refuses fewer subtitles it can line up.** A subtitle
   whose lines are each a little early or late, so that no stretch of a few minutes is sure of its
   shift, is lined up when the shift of the whole file stands far above every shift far from it,
@@ -2211,6 +2224,27 @@ All notable changes to this project are documented here. The format follows
   no longer moved through the table.
 - **Docs — Shorten Long Paths for Windows says folder name and file name.** Its option text and
   manual page said a bare name.
+- **Connections — Release Info shows the new file ID and quality right after a rename.** Once
+  Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
+  reads that title again, so Release Info no longer shows the old file until Get Latest from Media
+  Managers runs.
+- **Settings — Web Workers says a worker's memory stays until Tabularr restarts.** It said the
+  memory was released after Tabularr sat idle. On Linux, four workers that had grown by 78 MB gave
+  back 10 MB, so the setting, the manual, and the More web workers guide now say to count about
+  100 MB for each added worker.
+- **Connections — A connection a firewall drops is said to have run out of time.** Settings →
+  Connections, Events, and a task's message said the server "accepted the connection and sent
+  nothing back" when the connection was never made, which sent a person looking at a stuck service
+  rather than at the network between the two.
+- **Connections — A connection that does not answer is named by its own name.** Test Connection
+  and the connection monitor's reason say, for example, "Sonarr 4K did not answer at
+  192.168.1.20:8989" rather than naming only the type.
+- **Connections — One failed request to a media server writes one line in Events.** Artwork, cast
+  photos, Plex's metadata and account requests, and Plex's clock write the sentence, the request,
+  and the transfer's own words in one line, where a failure wrote two.
+- **Tasks — Ask the Subtitle Manager says a held subtitle manager was left out for every
+  request to it.** A subtitle manager that failed and then was held is named once, and two
+  connections refused for different credentials each get their own sentence.
 - **UI — Follow Video stays off in the review of a subtitle when you move to the next
   track of the same video.** It turned on again when the next column took the video's player.
 
