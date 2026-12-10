@@ -397,7 +397,7 @@ final readonly class SubtitleSpeechSyncStep
      *
      * @return list<SpeechPart>
      */
-    private static function parts(SpeechCheck $check): array
+    public static function parts(SpeechCheck $check): array
     {
         $parts = [];
         foreach ($check->parts as $i => $part) {
@@ -409,7 +409,7 @@ final readonly class SubtitleSpeechSyncStep
                 'at' => '',
                 'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
-                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next' : '',
+                'clearer' => isset($check->partRatios[$i]) ? self::asGood($check->partRatios[$i]) . ' as the next best place' : '',
                 'seekMs' => 0,
             ];
         }
