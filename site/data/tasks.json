@@ -14107,8 +14107,8 @@
             "skips": []
         },
         "b5c1ca5e": {
-            "label": "Rename Temporary Episode Names",
-            "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
+            "label": "Rename Temporary Episode Titles",
+            "description": "Episode files whose file names hold a placeholder episode title, such as TBA, are renamed to the file name Sonarr now suggests.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -14243,8 +14243,8 @@
                     "when": "Sonarr or Radarr cannot give its rename preview for the title, or a file's size differs from the one it stores, so its names may be stale. The cause follows the reason."
                 },
                 {
-                    "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "reason": "The file name has no temporary episode title",
+                    "when": "Rename Temporary Episode Titles only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
@@ -16248,8 +16248,8 @@
                     "when": "Sonarr or Radarr cannot give its rename preview for the title, or a file's size differs from the one it stores, so its names may be stale. The cause follows the reason."
                 },
                 {
-                    "reason": "The name has no temporary episode title",
-                    "when": "Rename Temporary Episode Names only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
+                    "reason": "The file name has no temporary episode title",
+                    "when": "Rename Temporary Episode Titles only: the file name carries none of the *Placeholder Episode Titles* as a word of its own."
                 },
                 {
                     "reason": "No media manager owns this title",
