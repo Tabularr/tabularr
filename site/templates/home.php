@@ -143,16 +143,16 @@ $releases = $view->releases;
         </div>
         <div class="row-split">
             <div class="copy">
-                <h3>Set the episode order in Plex</h3>
-                <p>Set Episode Order in Plex lists each episode file beside the episode Plex shows for it now and the one it will show in the order you choose, so you see what changes before Plex does. No file on your disks changes.</p>
+                <h3>Set episode orders in media servers</h3>
+                <p>Set Episode Order in Media Servers sets the episode order of a series in Plex, Jellyfin, and Emby. It lists each episode file beside the episode the server shows for it now and the one it will show in the order you choose, so you see what changes before the server does. No file on your disks changes.</p>
                 <ul>
                     <li>Open it from an order's name on a series' Episode Matching card</li>
                     <li>Each file says whether it stays right, becomes right, or becomes wrong</li>
                     <li>It says when watch history would move to another episode</li>
-                    <li>Plex sets the order only once Allow Setting Episode Orders is on for its connection</li>
+                    <li>A media server's order is set only once Allow Setting Episode Orders is on for its connection</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Batman: The Brave and the Bold, with each file beside the episode Plex shows now and the one it will show in TMDB Aired') ?>
+            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Media Servers on a Plex server for Batman: The Brave and the Bold, with each file beside the episode Plex shows now and the one it will show in TMDB Aired') ?>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">
