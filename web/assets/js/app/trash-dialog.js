@@ -8,7 +8,15 @@
  */
 
 import {registerActions} from "app/actions";
+import {postJson} from "app/csrf";
+import {formFieldsAsJson} from "app/htmx-json-body";
 import {setOptionOff} from "app/option-reason";
+
+/** How long the open dialog waits after the last live row change before it reads its selection again. */
+export const TRASH_REREAD_DELAY_MS = 1000;
+
+/** The event app/row-mutation sends on document.body when a live update adds, replaces or removes rows. */
+export const ROWS_CHANGED_EVENT = "media-rows-changed";
 
 /** @typedef {"files"|"folders"|"titles"} TrashMode */
 
@@ -98,6 +106,179 @@ function onRemovalChange(removal) {
         confirm.checked = false;
     }
     syncTitlesSubmit(form);
+}
+
+/** @type {ReturnType<typeof setTimeout>|undefined} */
+let rereadTimer;
+let rereadRound = 0;
+
+/**
+ * Reads the open Delete dialog again once live row changes have stopped for
+ * {@link TRASH_REREAD_DELAY_MS}, so its counts, folder coverage and file lists say what is true
+ * now rather than what was true when it opened.
+ */
+export function scheduleTrashDialogReread() {
+    if (!document.querySelector("#ctx-dialog-anchor form[data-trash-dialog]")) {
+        return;
+    }
+    clearTimeout(rereadTimer);
+    rereadTimer = setTimeout(() => void rereadTrashDialog(), TRASH_REREAD_DELAY_MS);
+}
+
+/**
+ * Asks the server for the dialog of the same selection, filters and mode, and puts its content
+ * in place of the open one's, keeping the mode, the checks, the open lists, the scroll and the
+ * focus. A dialog that is posting, has closed, or reads the same is left alone, and so is one
+ * whose read fails, which keeps what it showed.
+ *
+ * @returns {Promise<void>}
+ */
+export async function rereadTrashDialog() {
+    const form = document.querySelector("#ctx-dialog-anchor form[data-trash-dialog]");
+    const dialog = form?.closest(".modal-content");
+    if (!(form instanceof HTMLFormElement) || !(dialog instanceof HTMLElement) || form.classList.contains("htmx-request")) {
+        return;
+    }
+    const round = ++rereadRound;
+    const url = new URL(form.getAttribute("hx-post") || "/partials/ctx-dialog/trash", window.location.origin);
+    const params = new URLSearchParams(url.search);
+    form.querySelectorAll('input[type="hidden"]').forEach((input) => {
+        const name = /** @type {HTMLInputElement} */ (input).name;
+        if (["files[]", "folders[]", "titles[]", "title_locked", "files_locked"].includes(name)) {
+            params.append(name, /** @type {HTMLInputElement} */ (input).value);
+        }
+    });
+    const modeInput = form.querySelector('input[name="operation_mode"]');
+    if (modeInput instanceof HTMLInputElement && modeInput.value !== "") {
+        params.set("mode", modeInput.value);
+    }
+    let html;
+    try {
+        const response = await postJson(url.pathname + "/open", formFieldsAsJson(params.entries()));
+        if (!response.ok) {
+            return;
+        }
+        html = await response.text();
+    } catch {
+        return;
+    }
+    if (round !== rereadRound || !form.isConnected || form.classList.contains("htmx-request")) {
+        return;
+    }
+    const fresh = new DOMParser().parseFromString(html, "text/html").querySelector(".modal-content");
+    const freshForm = fresh?.querySelector("form[data-trash-dialog]");
+    if (!fresh || !freshForm || readsTheSame(form, freshForm)) {
+        return;
+    }
+    const kept = keptState(form, dialog);
+    dialog.replaceChildren(...Array.from(fresh.childNodes, (node) => document.importNode(node, true)));
+    const swapped = dialog.querySelector("form[data-trash-dialog]");
+    if (swapped instanceof HTMLFormElement) {
+        restoreState(swapped, dialog, kept);
+    }
+    window.htmx?.process(dialog);
+}
+
+/**
+ * Whether two renders of the dialog say the same: the same text and the same selection hashes.
+ *
+ * @param {Element} open @param {Element} fresh
+ */
+function readsTheSame(open, fresh) {
+    const hashes = (/** @type {Element} */ form) => Array.from(form.querySelectorAll('input[name$="_hash"]'), (input) => /** @type {HTMLInputElement} */ (input).value).join("|");
+    const text = (/** @type {Element|null} */ element) => (element?.textContent || "").replace(/\s+/g, " ").trim();
+    return hashes(open) === hashes(fresh) && text(open.closest(".modal-content")) === text(fresh.closest(".modal-content"));
+}
+
+/**
+ * @typedef {{mode: string, checked: Map<string, boolean>, open: boolean[], scroll: number,
+ *     focus: string, titlesHash: string}} KeptState
+ */
+
+/**
+ * What the person set in the open dialog.
+ *
+ * @param {HTMLFormElement} form @param {HTMLElement} dialog
+ * @returns {KeptState}
+ */
+function keptState(form, dialog) {
+    /** @type {Map<string, boolean>} */
+    const checked = new Map();
+    form.querySelectorAll('input[type="checkbox"][name]').forEach((input) => {
+        const box = /** @type {HTMLInputElement} */ (input);
+        checked.set(boxKey(box), box.checked);
+    });
+    const active = document.activeElement;
+    return {
+        mode: String(/** @type {HTMLInputElement|null} */ (form.querySelector('input[name="operation_mode"]'))?.value || ""),
+        checked,
+        open: Array.from(form.querySelectorAll("details"), (details) => /** @type {HTMLDetailsElement} */ (details).open),
+        scroll: form.querySelector(".modal-body")?.scrollTop ?? 0,
+        focus: active instanceof HTMLElement && dialog.contains(active) ? focusKey(active) : "",
+        titlesHash: String(/** @type {HTMLInputElement|null} */ (form.querySelector('input[name="titles_hash"]'))?.value || ""),
+    };
+}
+
+/**
+ * Puts what the person set back on the fresh dialog. Confirm Removal is kept only while the
+ * titles are the ones it was given to, as a refused post's re-render does.
+ *
+ * @param {HTMLFormElement} form @param {HTMLElement} dialog @param {KeptState} kept
+ */
+function restoreState(form, dialog, kept) {
+    if (kept.mode !== "") {
+        applyTrashMode(form, kept.mode);
+    }
+    const titlesHash = String(/** @type {HTMLInputElement|null} */ (form.querySelector('input[name="titles_hash"]'))?.value || "");
+    /** @param {HTMLInputElement} box */
+    const restore = (box) => {
+        const was = kept.checked.get(boxKey(box));
+        if (was !== undefined && !box.disabled) {
+            box.checked = was;
+        }
+    };
+    const boxes = Array.from(form.querySelectorAll('input[type="checkbox"][name]'), (input) => /** @type {HTMLInputElement} */ (input));
+    boxes.filter((box) => !box.matches("[data-trash-exclusion], [data-trash-confirm]")).forEach(restore);
+    const removal = form.querySelector("input[data-trash-removal]");
+    if (removal instanceof HTMLInputElement) {
+        onRemovalChange(removal);
+    }
+    boxes.filter((box) => box.matches("[data-trash-exclusion]")).forEach(restore);
+    if (titlesHash === kept.titlesHash) {
+        boxes.filter((box) => box.matches("[data-trash-confirm]")).forEach(restore);
+    }
+    syncTitlesSubmit(form);
+    form.querySelectorAll("details").forEach((details, index) => {
+        if (index < kept.open.length) {
+            /** @type {HTMLDetailsElement} */ (details).open = kept.open[index];
+        }
+    });
+    const body = form.querySelector(".modal-body");
+    if (body) {
+        body.scrollTop = kept.scroll;
+    }
+    if (kept.focus !== "") {
+        const target = Array.from(dialog.querySelectorAll("input, button, select, textarea, summary, [tabindex]"))
+            .find((element) => element instanceof HTMLElement && focusKey(element) === kept.focus);
+        (target instanceof HTMLElement ? target : dialog).focus({preventScroll: true});
+    }
+}
+
+/** A checkbox's place: its mode's fieldset, its name and its value. @param {HTMLInputElement} box */
+function boxKey(box) {
+    return (box.closest("fieldset[data-trash-mode]")?.getAttribute("data-trash-mode") || "") + "|" + box.name + "|" + box.value;
+}
+
+/** What tells a focused control from the others when the dialog is drawn again. @param {HTMLElement} element */
+function focusKey(element) {
+    const fieldset = element.closest("fieldset[data-trash-mode]")?.getAttribute("data-trash-mode") || "";
+    const name = element.getAttribute("name") || element.getAttribute("data-operation-mode")
+        || element.getAttribute("data-trash-mode-for") || element.getAttribute("data-action") || "";
+    return element.tagName + "|" + fieldset + "|" + name + "|" + (element.getAttribute("value") || "");
+}
+
+if (typeof document !== "undefined") {
+    document.addEventListener(ROWS_CHANGED_EVENT, scheduleTrashDialogReread);
 }
 
 registerActions({

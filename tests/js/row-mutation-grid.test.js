@@ -84,6 +84,15 @@ afterEach(() => {
 });
 
 describe("live updates on the grid", () => {
+    it("tells an open dialog that counts files that rows changed, with or without a grid", () => {
+        const heard = vi.fn();
+        document.addEventListener("media-rows-changed", heard);
+        handleRowMutation({action: "remove", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        document.removeEventListener("media-rows-changed", heard);
+
+        expect(heard).toHaveBeenCalledTimes(1);
+    });
+
     it("fetches a changed row on screen, swaps it in and flashes it", async () => {
         grid = fakeGrid(100, 20);
         vi.mocked(requestJson).mockResolvedValue(answer(1003));
