@@ -209,10 +209,9 @@ class OrderTargetRepository
             }
         }
 
-        $orderName = LogText::name($order->name);
         if ($severalGroups) {
             return Result::dependencyFailure(
-                'TMDB has more than one ' . $orderName . ' order for this series, so Tabularr cannot tell which of them ' . $label . ' shows. Choose another order.',
+                'TMDB has more than one ' . LogText::name($order->name) . ' order for this series, so Tabularr cannot tell which of them ' . $label . ' shows. Choose another order.',
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -223,7 +222,7 @@ class OrderTargetRepository
         };
 
         return Result::dependencyFailure(
-            'Tabularr has no list of the episodes in ' . $provider . ' ' . $orderName . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.'
+            'Tabularr has no list of the episodes in ' . $provider . ' ' . LogText::name($order->name) . ' order for this series, so it cannot tell which episode ' . $label . ' shows for each file in that order.'
                 . " The Fetch Other Orders button on the series' card, under Episode Matching on the Metadata Matches page, asks TMDB and TVDB for it.",
             LogLevel::Notice,
         )->withCategory(LogCategory::forClass(self::class));
