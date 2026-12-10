@@ -78,6 +78,7 @@ final readonly class NewSubtitlePageRow
         public ?SpeechCheck $speech = null,
         public bool $offersSpeechCheck = false,
         public bool $speechHint = false,
+        public string $managerConnection = '',
     ) {}
 
     public function withJustMarked(): self
@@ -92,6 +93,12 @@ final readonly class NewSubtitlePageRow
     public function withDownloadOwed(?string $againAt): self
     {
         return clone($this, ['downloadOwed' => true, 'downloadAgainAt' => $againAt]);
+    }
+
+    /** The row whose request on its way names the connection the run that sends it asks. */
+    public function withManagerConnection(string $name): self
+    {
+        return clone($this, ['managerConnection' => $name]);
     }
 
     /** Whether the row says that the check against the speech waits for Read Speech Profiles. */
@@ -191,7 +198,7 @@ final readonly class NewSubtitlePageRow
         if ($request === null) {
             return '';
         }
-        $manager = $this->managerName();
+        $manager = $this->managerConnection !== '' ? $this->managerConnection : $this->managerName();
 
         return match (true) {
             $request->waits() && $request->action === SubtitleManagerRequestAction::Reject => 'Waiting for ' . $manager . ' to delete and blacklist this subtitle and to search for another.',

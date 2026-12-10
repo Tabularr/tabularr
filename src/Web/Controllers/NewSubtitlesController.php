@@ -316,8 +316,9 @@ final class NewSubtitlesController
             return Response::html('');
         }
         $rows = array_map(static fn(NewSubtitlePageRow $row): NewSubtitlePageRow => $row->isWaiting() ? $row : $row->withJustMarked(), $this->page->rowsByIds($ids));
+        $drawn = array_map(static fn(NewSubtitlePageRow $row): int => $row->listing->id, $rows);
 
-        return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', ['rows' => $rows, 'unread' => 0, 'withNotice' => false]));
+        return Response::html($this->viewRenderer->render('partials/new-subtitles-marked.php', ['rows' => $rows, 'unread' => 0, 'withNotice' => false, 'gone' => array_values(array_diff($ids, $drawn))]));
     }
 
     /**

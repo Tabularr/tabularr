@@ -22,6 +22,8 @@ use App\Web\Presenters\ViewEscape;
  *     rows a mark elsewhere named leave as it is.
  * @param list<int>                $requests The requests to the subtitle manager the status line
  *     waits for, whose run's end the page writes into it, or none.
+ * @param list<int>                $gone The rows asked for that are no longer listed, such as
+ *     one whose subtitle Bazarr deleted, which leave the page.
  */
 
 /** @var list<NewSubtitlePageRow> $rows */
@@ -32,6 +34,9 @@ $requests = is_array($requests ?? null) ? array_map(Cast::toInt(...), $requests)
 foreach ($rows as $pageRow) {
     $oob = true;
     require __DIR__ . '/new-subtitles-row.php';
+}
+foreach (is_array($gone ?? null) ? array_map(Cast::toInt(...), $gone) : [] as $goneId) {
+    echo '<div id="new-subtitle-' . ViewEscape::escape($goneId) . '" hx-swap-oob="delete"></div>';
 }
 if (!$withNotice) {
     return;

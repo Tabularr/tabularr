@@ -158,6 +158,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             $offers = $asks && SubtitleManagerOffer::offers($listing, $download);
             $speechCheck = isset($subjects[$listing->id]) ? ($speechChecks[$subjects[$listing->id]->key()] ?? null) : null;
             $row = $this->row($listing, $context, $known, $ignoredAt[$listing->id] ?? null, $trackReads, $comparison, $request?->videoId, $download, $managerRequests[$listing->id] ?? null, $offers, $offers ? SubtitleManagerRequestAccess::refusal($this->writePolicy, $listing->filePath) : '', $speechCheck, $speechSetting);
+            if (($managerRequests[$listing->id] ?? null)?->waits() ?? false) {
+                $row = $row->withManagerConnection($this->askedConnection($listing->id));
+            }
             $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? $row->withDownloadOwed($downloads['againAt'][$listing->id] ?? null) : $row;
         }
 
@@ -197,6 +200,18 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $againAt = $owedIds === [] ? null : $this->downloads->askedAgainAt($owedIds)->log($this->resultHandler, __METHOD__);
 
         return ['known' => $known->getValue(), 'owed' => $owedIds, 'againAt' => $againAt !== null && $againAt->isSuccess() ? $againAt->getValue() : []];
+    }
+
+    /**
+     * The name of the connection the run that sends a row's request asks, as the line above the
+     * list names it, or '' when none can be read, and the row then names the type of manager.
+     */
+    private function askedConnection(int $rowId): string
+    {
+        $target = $this->downloadReader->targetOf($rowId)->log($this->resultHandler, __METHOD__);
+        $found = $target->isSuccess() ? $target->getValue() : [];
+
+        return $found === [] ? '' : $found['connection']->name;
     }
 
     /**
