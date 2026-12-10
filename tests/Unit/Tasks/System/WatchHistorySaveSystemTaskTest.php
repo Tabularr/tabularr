@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\AppDataRoot;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionOutage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
@@ -87,6 +88,36 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertStringContainsString('Sam could not be read. ', $result->getMessage());
         self::assertStringNotContainsString('Alex', $result->getMessage());
+    }
+
+    /**
+     * A server that did not answer is named first, once, with why, and the run ends Completed
+     * with errors, because the task did its work and one server could not be read.
+     */
+    public function testAServerThatDidNotAnswerLeadsTheMessageAndTheRunCompletesWithErrors(): void
+    {
+        $this->server->away = true;
+
+        $result = $this->saveWith();
+
+        self::assertSame('completed_with_errors', self::statusOf($result));
+        self::assertSame('Plex did not answer, so its watch history was not saved. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
+        self::assertSame([], $this->saves());
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and the message says since when and why. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+
+        $result = $this->saveWith();
+
+        self::assertSame('completed_with_errors', self::statusOf($result));
+        self::assertSame([], $this->server->reads);
+        self::assertSame(
+            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so its watch history was not saved. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            $result->getMessage(),
+        );
     }
 
     public function testAServerThatIsGoneIsRefusedBeforeAnythingIsSaved(): void
@@ -193,7 +224,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
 
     private function task(TaskDeadline $deadline): WatchHistorySaveSystemTask
     {
-        return new WatchHistorySaveSystemTask($this->servers(), $this->saver(), new WatchHistoryStore($this->logger), $deadline, new ResultHandler($this->logger));
+        return new WatchHistorySaveSystemTask($this->servers(), $this->saver(), new WatchHistoryStore($this->logger), $deadline, new ResultHandler($this->logger), $this->reach());
     }
 
     /** @return list<WatchHistorySave> */

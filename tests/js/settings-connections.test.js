@@ -948,6 +948,24 @@ describe('Test-connection button', () => {
         expect(payload.type).toBe('sonarr');
         expect(payload._csrf).toBeUndefined();
     });
+
+    /**
+     * A connection that does not answer is named in the sentence the test returns, as the
+     * connection monitor names it, so the dialog sends the name it holds. Without it the
+     * server could name only the type, "Sonarr did not answer at ...".
+     */
+    it('sends the display name, so the answer names the connection', async () => {
+        document.getElementById('add-connection-btn').click();
+        chooseType('sonarr');
+        document.getElementById('connection-name').value = 'Sonarr 4K';
+        fetch.mockClear();
+
+        document.getElementById('test-connection-btn').click();
+        await Promise.resolve();
+
+        const call = fetch.mock.calls.find(([url]) => url === '/settings/connections/test');
+        expect(JSON.parse(call[1].body).name).toBe('Sonarr 4K');
+    });
 });
 
 // Delete action (moved out of the edit modal into the card menu)

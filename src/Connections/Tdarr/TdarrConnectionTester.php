@@ -49,7 +49,7 @@ final readonly class TdarrConnectionTester implements ConnectionTester
         if ($status->isFailure()) {
             return $status;
         }
-        $statusFailure = ConnectionHttp::testFailure($status->getValue(), 'Tdarr', $baseUrl, $apiKey !== '', self::MISSING_KEY);
+        $statusFailure = ConnectionHttp::testFailure($status->getValue(), ConnectionHttp::nameOf($connection, $type), $baseUrl, $apiKey !== '', self::MISSING_KEY);
         if ($statusFailure !== null) {
             return $statusFailure;
         }
@@ -59,7 +59,7 @@ final readonly class TdarrConnectionTester implements ConnectionTester
         if ($queue->isFailure()) {
             return $queue;
         }
-        $queueFailure = ConnectionHttp::testFailure($queue->getValue(), 'Tdarr', $baseUrl, $apiKey !== '', self::MISSING_KEY);
+        $queueFailure = ConnectionHttp::testFailure($queue->getValue(), ConnectionHttp::nameOf($connection, $type), $baseUrl, $apiKey !== '', self::MISSING_KEY);
         if ($queueFailure !== null) {
             return $queueFailure;
         }

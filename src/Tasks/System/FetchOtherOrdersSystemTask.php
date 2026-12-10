@@ -15,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -37,6 +38,7 @@ use Override;
  * leads the message, through {@see \App\Connections\Registry\ConnectionsNotRead}, and one the
  * connection monitor holds unavailable is not asked. Either leaves the run completed with errors.
  */
+#[ReadsConnections]
 final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
 {
     /** The series one page reads, whose records and orders each go out in one call. */

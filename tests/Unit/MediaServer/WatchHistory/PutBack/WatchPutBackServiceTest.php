@@ -7,6 +7,8 @@ namespace Tests\Unit\MediaServer\WatchHistory\PutBack;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\Notify\MediaServerNotifier;
@@ -305,6 +307,43 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertTrue($this->server->states['1']['5105']->watched);
     }
 
+    /**
+     * A server that does not answer for the whole wait is one the run could not read: it is named
+     * once in the sentence that leads the task's message, with why, rather than in a problem of its
+     * own, and what it owes is tried again.
+     */
+    public function testAServerThatNeverAnswersIsNamedAsNotReadAndTriedAgain(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->away = true;
+        $notRead = $this->reach()->notRead();
+
+        $outcome = $this->putBack(notRead: $notRead);
+
+        self::assertSame([[], true], [$outcome->problems, $outcome->again]);
+        self::assertSame('Plex did not answer, so its watch history was not put back. Nothing is accepting connections at 127.0.0.1:32400.', $notRead->sentences('its watch history was not put back', 'their watch history was not put back'));
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and what it owes is tried again. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothingAndTriedAgain(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+        $this->server->reads = [];
+        $notRead = $this->reach()->notRead();
+
+        $outcome = $this->putBack(notRead: $notRead);
+
+        self::assertSame([[], true, []], [$outcome->problems, $outcome->again, $this->server->reads]);
+        self::assertSame(['Plex'], $notRead->names());
+    }
+
     /** A paused connection's series ids are the earlier server's: nothing is renamed, and an owed put back waits and writes nothing. */
     public function testAPausedConnectionTakesNoRenameAndNoPutBack(): void
     {
@@ -574,7 +613,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
      * @param (\Closure(): bool)|null $stop
      * @phpstan-impure
      */
-    private function putBack(?\Closure $pause = null, ?\Closure $stop = null, bool $moved = false): WatchPutBackOutcome
+    private function putBack(?\Closure $pause = null, ?\Closure $stop = null, bool $moved = false, ?ConnectionsNotRead $notRead = null): WatchPutBackOutcome
     {
         foreach (glob($this->directory() . '/*.ledger') ?: [] as $path) {
             // The show is not on this disk, so the last rename is written a second time, which changes nothing.
@@ -585,7 +624,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertCount(1, $ledgers);
         $put = $this->service()->putBack($ledgers[0], 41, $stop ?? static fn(): bool => false, static fn(string $what): null => null, $pause ?? function (): void {
             $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
-        });
+        }, $notRead ?? $this->reach()->notRead());
         self::assertTrue($put->isSuccess());
 
         return $put->getValue();
@@ -621,6 +660,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
             $this->logger,
             new ResultHandler($this->logger),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
+            $this->reach(),
         );
     }
 

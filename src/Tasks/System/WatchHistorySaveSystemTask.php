@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -19,6 +21,7 @@ use App\MediaServer\WatchHistory\WatchHistorySave;
 use App\MediaServer\WatchHistory\WatchHistorySaver;
 use App\MediaServer\WatchHistory\WatchHistoryServers;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -34,6 +37,7 @@ use Override;
  *
  * What it logs is counts and account names. Who watched what is in the save alone.
  */
+#[ReadsConnections]
 final readonly class WatchHistorySaveSystemTask implements ExecutableTask
 {
     /** The connections to save, by row id. Empty saves every media server. */
@@ -48,12 +52,17 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
     /** How many saves of everything stay on disk for each server. 0 keeps all. */
     public const string OPTION_KEEP = 'keep';
 
+    /** What the run did about one server it could not read, and about several. */
+    private const string NOT_READ_ONE = 'its watch history was not saved';
+    private const string NOT_READ_MANY = 'their watch history was not saved';
+
     public function __construct(
         private WatchHistoryServers $servers,
         private WatchHistorySaver $saver,
         private WatchHistoryStore $store,
         private TaskDeadline $deadline,
         private ResultHandler $resultHandler,
+        private ConnectionReach $reach,
     ) {}
 
     /** @return Result<null> */
@@ -85,6 +94,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
         $steps = StepStages::declare(array_map(static fn(Connection $connection): string => $connection->name, $servers->getValue()), $reporter);
         $counted = ['saves' => 0, 'accounts' => 0, 'marks' => 0, 'deleted' => 0];
         $stop = fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
+        $notRead = $this->reach->notRead();
         foreach ($servers->getValue() as $index => $connection) {
             $stopped = $this->deadline->runLimitFailure();
             if ($stopped !== null) {
@@ -92,6 +102,12 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             }
             if ($reporter->isCancelRequested()) {
                 break;
+            }
+            // A server the connection monitor holds unavailable is asked nothing, because no
+            // request can succeed, and the message says since when and why.
+            if ($this->reach->heldUnavailable($connection, $notRead)) {
+                $steps->leftOut('Left out: unavailable');
+                continue;
             }
             $saved = $this->saver->save(
                 $connection,
@@ -106,7 +122,13 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
                 $stop,
             )->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {
-                $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
+                // A server that did not answer is named once in the sentence that leads the message.
+                $failure = ConnectionFailure::of($saved);
+                if ($failure !== null) {
+                    $notRead->failed($connection, $failure);
+                } else {
+                    $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
+                }
                 $steps->leftOut('Not saved: ' . rtrim(ReaderMessage::of($saved), '.'));
                 continue;
             }
@@ -126,12 +148,18 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             $steps->advance(count($saved->getValue()->accounts), count($saved->getValue()->accounts));
             $steps->done(self::note($saved->getValue()));
         }
-        if ($sentences === [] && $problems !== []) {
+        if ($sentences === [] && $problems !== [] && $notRead->isEmpty()) {
             return Result::dependencyFailure(implode(' ', $problems))->withCategory(LogCategory::forClass(self::class));
         }
-        $message = $sentences === [] ? 'Nothing was saved.' : implode(' ', [...$sentences, ...$problems]);
+        // The servers that did not answer lead, so the part of the line the Tasks row shows
+        // before it is cut names them, and the run ends Completed with errors.
+        $lead = $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
+        $message = trim($lead . ' ' . implode(' ', [...$sentences, ...$problems]));
+        if ($message === '') {
+            $message = 'Nothing was saved.';
+        }
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== []), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== [] || !$notRead->isEmpty()), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function sentence(WatchHistorySave $save): string

@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\AppDataRoot;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionOutage;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -20,6 +21,7 @@ use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;
@@ -64,6 +66,41 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $this->allowed = [ConnectionChange::WatchHistory];
         self::assertSame('Restored 2 marks for 2 accounts.', $this->done([]));
         self::assertSame(['Robin 5101', 'Sam 5102'], $this->server->writes);
+    }
+
+    /** A server that did not answer is named first, once, with why, and the run ends Completed with errors. */
+    public function testAServerThatDidNotAnswerLeadsTheMessageAndTheRunCompletesWithErrors(): void
+    {
+        $this->allowed = [ConnectionChange::WatchHistory];
+        $this->server->away = true;
+
+        $result = $this->restoreWith([]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertInstanceOf(SystemTaskOutcome::class, $result->getValue());
+        self::assertSame('completed_with_errors', $result->getValue()->terminalStatus());
+        self::assertSame('Plex did not answer, so its watch history was not restored. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
+        self::assertSame([], $this->server->writes);
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, not even its libraries' agents. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->allowed = [ConnectionChange::WatchHistory];
+        $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+        $this->server->reads = [];
+        $this->providerPrimaryFailure = 'The agents were read.';
+
+        $result = $this->restoreWith([]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertInstanceOf(SystemTaskOutcome::class, $result->getValue());
+        self::assertSame('completed_with_errors', $result->getValue()->terminalStatus());
+        self::assertSame([], $this->server->reads);
+        self::assertSame(
+            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so its watch history was not restored. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            $result->getMessage(),
+        );
     }
 
     public function testADryRunNeedsNoPermissionAndLeavesWhatItFoundWithTheSave(): void
@@ -258,7 +295,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
      */
     private function restoreWith(array $options, ?StageRows $rows = null): Result
     {
-        $task = new WatchHistoryRestoreSystemTask($this->servers(), new WatchHistoryStore($this->logger), $this->restorer(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->providerPrimary());
+        $task = new WatchHistoryRestoreSystemTask($this->servers(), new WatchHistoryStore($this->logger), $this->restorer(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->providerPrimary(), $this->reach());
         $context = new TaskExecutionContext(9, TaskKeys::of(WatchHistoryRestoreSystemTask::class), $options + ['save' => $this->save->name], [], null);
 
         return $task->execute($context, $rows?->reporter() ?? self::createStub(TaskProgressReporter::class));

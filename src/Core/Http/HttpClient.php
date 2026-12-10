@@ -129,13 +129,31 @@ class HttpClient
     }
 
     /**
-     * Whether the transfer reached the point of sending its request, which means the server was
-     * connected to, so a time limit that ran out afterwards ran out while the server prepared or
-     * sent its answer.
+     * Whether the server was connected to, so a time limit that ran out afterwards ran out while
+     * the server prepared or sent its answer.
      */
     protected function connectedOf(\CurlHandle $handle): bool
     {
-        return (int) curl_getinfo($handle, CURLINFO_PRETRANSFER_TIME_T) > 0;
+        return self::connectedFrom(curl_getinfo($handle));
+    }
+
+    /**
+     * Whether a transfer's details, as `curl_getinfo()` gives them, show the server was connected
+     * to: libcurl timed the connection, or names the address it connected to.
+     *
+     * The time before the transfer is no sign of it. libcurl 8.23 counts the time it spent trying
+     * to connect there, so a connection a firewall dropped until the 3 s connect limit showed
+     * 3,001,204 microseconds of it on a Debian guest, and was taken for a server that accepted the
+     * connection and sent nothing back.
+     *
+     * @param array<string, mixed> $info
+     */
+    public static function connectedFrom(array $info): bool
+    {
+        $time = $info['connect_time_us'] ?? 0;
+        $ip = $info['primary_ip'] ?? '';
+
+        return (is_int($time) && $time > 0) || (is_string($ip) && $ip !== '');
     }
 
     /**

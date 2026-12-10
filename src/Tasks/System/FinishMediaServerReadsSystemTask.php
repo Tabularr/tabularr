@@ -11,6 +11,7 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerOwedReadRunner;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -22,6 +23,7 @@ use Override;
  * Delegates pending media-server reads to their scoped runner, and reads again each series whose
  * new episode order a media server did not show yet when Set Episode Order set it.
  */
+#[ReadsConnections]
 final class FinishMediaServerReadsSystemTask implements ExecutableTask
 {
     public function __construct(

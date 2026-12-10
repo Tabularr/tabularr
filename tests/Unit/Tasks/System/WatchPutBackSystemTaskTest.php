@@ -92,7 +92,7 @@ final class WatchPutBackSystemTaskTest extends TestCase
         $handler = new ResultHandler(FileTransferFactory::silentLogger());
         $reporter = self::createStub(TaskProgressReporter::class);
         $reporter->method('isCancelRequested')->willReturn($canceled);
-        $task = new WatchPutBackSystemTask($this->ledgers(), $service, new TaskDeadline(new SettableMonotonicClock()), $handler);
+        $task = new WatchPutBackSystemTask($this->ledgers(), $service, new TaskDeadline(new SettableMonotonicClock()), $handler, \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class)));
         $context = new TaskExecutionContext(9, TaskKeys::of(WatchPutBackSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, $reporter);

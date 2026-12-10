@@ -313,11 +313,13 @@ class SubtitleManagerRequestRunner
      */
     private function unsent(Connection $connection, ConnectionsNotRead $notRead): ?string
     {
+        // A subtitle manager left out for an earlier request is still the one the monitor holds,
+        // so its later requests say so too, rather than that it did not answer, which it was never asked.
+        if ($notRead->wasLeftOut($connection->name) || !$notRead->has($connection->name) && $this->reach->heldUnavailable($connection, $notRead)) {
+            return $connection->name . ' was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+        }
         if ($notRead->has($connection->name)) {
             return $connection->name . ' did not answer an earlier request of this run, so Tabularr did not send this one.';
-        }
-        if ($this->reach->heldUnavailable($connection, $notRead)) {
-            return $connection->name . ' was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
         }
 
         return null;

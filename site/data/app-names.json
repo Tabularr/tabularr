@@ -838,7 +838,7 @@
         "server.worker_count": {
             "label": "Web Workers",
             "page": "Settings.General",
-            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, which Tabularr releases after it sits idle. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
+            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that stays until Tabularr restarts. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
         },
         "skip_hidden": {
             "label": "Skip Hidden Paths",

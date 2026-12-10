@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Plex\WatchHistory;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\AppVersion;
 use App\Core\Http\HttpClient;
@@ -118,6 +119,8 @@ class PlexAccountClient
             ], [
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
+                // A failed answer's Result is its one line, so the HTTP client writes none.
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             return Result::dependencyFailure(
@@ -129,11 +132,11 @@ class PlexAccountClient
             // Asking again changes nothing, where the other failures may be gone by then.
             return Result::invalidArgumentFailure('plex.tv lists a server\'s users to its owner alone, and this connection\'s token is not that account\'s.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        if ($response['status'] === 0) {
-            return self::failure('plex.tv could not be reached.');
-        }
         if ($response['status'] < 200 || $response['status'] >= 300) {
-            return self::failure(sprintf('plex.tv did not list the users of this server and answered HTTP %d.', $response['status']));
+            // The one line names plex.tv, its address, and why, and is a dependency failure as
+            // every other failure here is, which the caller may ask again.
+            return ConnectionFailure::resultFor($response, 'plex.tv', 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token')
+                ?? self::failure(sprintf('plex.tv did not list the users of this server and answered HTTP %d.', $response['status']));
         }
 
         return Result::successWithString($response['body'], '', LogLevel::Debug);

@@ -52,7 +52,7 @@ final readonly class TmdbConnectionTester implements ConnectionTester
         if ($credential->isProjectKey && ConnectionHttp::isAuthRefusal($response['status'])) {
             return self::failure(sprintf('TMDB refused the key this build carries (HTTP %d). Enter a key of your own.', $response['status']));
         }
-        $failure = ConnectionHttp::testFailure($response, 'TMDB', $this->address->baseUrl(), true, self::MISSING_KEY);
+        $failure = ConnectionHttp::testFailure($response, ConnectionHttp::nameOf($connection, $type), $this->address->baseUrl(), true, self::MISSING_KEY);
         if ($failure !== null) {
             return $failure;
         }

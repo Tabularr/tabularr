@@ -138,7 +138,7 @@ final class ConnectionRootFolderProbeTest extends TestCase
         $client = $this->createMock(HttpClient::class);
         $client->expects(self::once())->method('getEach')->with(
             [['url' => $plex[1], 'headers' => $plex[2]], ['url' => $sonarr[1], 'headers' => $sonarr[2]]],
-            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS],
+            ['connect_timeout' => 2, 'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS, 'log_failure' => false],
         )->willReturn([
             Fixture::response('{"MediaContainer":{"Directory":[{"Location":[{"path":"/media/Movies"}]}]}}'),
             Fixture::response('', 0, 'Operation timed out'),
@@ -199,6 +199,8 @@ final class ConnectionRootFolderProbeTest extends TestCase
         return ['get', 'https://fixture.invalid/base' . $path, $headers, [
             'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_CONNECT_TIMEOUT_SECONDS,
             'timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+            // The dialog shows the answer, so the HTTP client writes no line of its own.
+            'log_failure' => false,
         ]];
     }
 }

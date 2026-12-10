@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\RecentChanges\RecentChangesSync;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -24,6 +25,7 @@ use Override;
  * reporter's spacing. A run that stops fails, so the worker names the time
  * limit, or records the Stop, as it ends the run, and the scans waiting behind it start.
  */
+#[ReadsConnections(through: [\App\Library\RecentChanges\RecentChangesSync::class])]
 final class RecentChangesSyncSystemTask implements ExecutableTask
 {
     public function __construct(
