@@ -316,10 +316,11 @@ class SubtitleComparisonService
             $match = $comparison->match;
             if ($comparison->status === SubtitleComparisonStatus::Found && $match !== null && $comparison->referenceKey === $this->key($source)) {
                 $factor = $match->speed->factor(1.0);
+                // A cue of only music notes is no dialogue the subtitle can miss.
                 $moved = array_map(static fn(array $line): array => [
                     'start' => (int) round(($line['start'] - $match->offsetMs) / $factor),
                     'end' => (int) round(($line['end'] - $match->offsetMs) / $factor),
-                ], $theirs);
+                ], array_values(array_filter($theirs, static fn(array $line): bool => !DialogueCues::isLoneNotes($line['text']))));
                 $gaps = SubtitleLineGaps::find($lines, $moved);
             }
         }
