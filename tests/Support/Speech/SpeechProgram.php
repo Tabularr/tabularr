@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\Speech;
 
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
+
 /**
  * The open films of tests/Fixtures/SpeechSync played one after another, as a speech profile and
  * as one SubRip subtitle of all three, which a test moves or stretches to make a subtitle that
@@ -22,10 +24,22 @@ final class SpeechProgram
 
     private static ?string $profile = null;
 
-    /** The program's speech profile, one byte for each hundredth of a second. */
+    /**
+     * The program's speech profile as the aligner reads it, one byte for each hundredth of a
+     * second, each the steps under the loudest level, so 0 is the loudest.
+     */
     public static function profile(): string
     {
         return self::$profile ??= (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'program.profile.zlib'));
+    }
+
+    /**
+     * The same profile as Read Speech Profiles keeps it in a {@see SpeechProfile}, where 255 is
+     * the loudest, so a test that stores it goes through the turn the app makes before it aligns.
+     */
+    public static function keptProfile(): string
+    {
+        return SpeechProfile::turned(self::profile());
     }
 
     /**

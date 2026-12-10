@@ -192,7 +192,7 @@ final class SpeechChecksTest extends TestCase
     private function keepProgram(): void
     {
         $track = new SpeechAudioTrack(1, 'aac', 2, 'stereo', 'en', '');
-        $saved = $this->profileStore->save(7, 1000, 1700000000, new SpeechProfile(SpeechProgram::profile(), -20.0, $track, SpeechChannel::Downmix), new SpeechTrackChoice($track, SpeechTrackReason::SubtitleLanguage, null, null), 3_000);
+        $saved = $this->profileStore->save(7, 1000, 1700000000, new SpeechProfile(SpeechProgram::keptProfile(), -20.0, $track, SpeechChannel::Downmix), new SpeechTrackChoice($track, SpeechTrackReason::SubtitleLanguage, null, null), 3_000);
         self::assertTrue($saved->isSuccess());
         $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
     }

@@ -216,7 +216,7 @@ class SpeechChecks
 
     private function align(SpeechProfile $profile, CueList $cues): SpeechCheck
     {
-        $alignment = $this->aligner->align($profile->bytes, $cues);
+        $alignment = $this->aligner->align($profile->forAligner(), $cues);
         $last = 0;
         foreach ($cues->cues as $cue) {
             $last = max($last, $cue->startMs);
