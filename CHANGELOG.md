@@ -2205,6 +2205,8 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — Set Episode Order names a file Jellyfin or Emby shows as no episode by its file name's number.**
   The File column, the CSV, and the list of files that wait read S01E09 where they read S00E00.
+- **UI — The Filter Preset Builder's column box ends a shortened source in an ellipsis in Firefox.**
+  Firefox no longer clips a source such as File to a few letters that run into the column's name.
 - **UI — The Edit submenu's Title in Sonarr row reads as one phrase.** The connection's name no
   longer stands apart from the words around it with a wide gap on each side.
 - **UI — An Episode Matching card names only the media servers its season table and Compare
