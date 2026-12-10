@@ -39,6 +39,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — New Subtitles says May be forced on a subtitle with so few lines that it may be a
+  forced subtitle nobody marked as one.** Tabularr compares its spoken lines with another subtitle
+  of the same video in its language, and when there is none, with the length of the video, and the
+  alert takes the place of Stops at, which pointed the wrong way for such a subtitle. Its tooltip
+  says what was counted, and pressing it opens Label in Edit Subtitles, where you mark the subtitle
+  as forced. The Alerts filter lists it as May Be Forced.
+- **UI — New Subtitles says Lines missing on a subtitle with no lines for a minute or more where
+  another subtitle of the same video in its language has many.** The label adds up how long those
+  parts last, and the tooltip names the longest of them with their times. The part after the last
+  line never counts. The Alerts filter lists it as Lines Missing. Read New Subtitles reads every
+  listed subtitle again after the update, so the rows it read before get both new alerts.
 - **UI — The New Group and Edit Group dialogs on the Title Tags page show what the group will look
   like.** A Preview row shows the group as the list of groups on the left of the page shows it,
   with its icon or color and its number of tags, beside the chip of a tag that follows the group's
