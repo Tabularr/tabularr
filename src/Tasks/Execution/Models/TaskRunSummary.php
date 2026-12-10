@@ -427,6 +427,20 @@ final readonly class TaskRunSummary implements TaskOutcome
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
     }
 
+    /**
+     * The run's counts in the task's own words, as "of 961 series and movies, 961 were left as
+     * they were.", for a task that names its rows or what happened to the rows it left alone, or
+     * null for a task that counts plain files. The Events page puts it after the task's name.
+     */
+    public function countedInWords(): ?string
+    {
+        if ($this->words->row === '' && $this->words->blocked === '') {
+            return null;
+        }
+
+        return $this->noted($this->failed > 0 ? $this->failureSentence() : $this->describeBreakdownInWords() . '.');
+    }
+
     private function noted(string $sentence): string
     {
         return $this->closingNote === '' ? $sentence : $sentence . ' ' . $this->closingNote;

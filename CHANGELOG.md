@@ -2239,7 +2239,8 @@ All notable changes to this project are documented here. The format follows
   a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to
   Rescan says "not rescanned" where it said "blocked". A run that completes says it the same way, as
   "Completed: of 18 files, 14 were checked and 4 were not rescanned.", and so does a run started
-  from the command line, which said "blocked".
+  from the command line, which said "blocked", and the run's row on the Events page, which said "0
+  files were checked; no changes were needed".
 - **Tasks — A step that failed says failed, never nothing to do.** Save Watch History's row for a
   server that did not answer or was left out said "nothing to do" beside "The watch history was not
   saved". A step whose work was not done says "failed" with a red mark, in Save Watch History,
