@@ -49,6 +49,8 @@ final class NewSubtitlesExistingRowTest extends TestCase
             'def' => static fn(string $key): string => '1',
             'isBool' => static fn(mixed $value): bool => $value === '1',
             'toggle' => static fn(string $key, bool $on): string => '<input name="' . $key . '">',
+            'adv' => static fn(string ...$keys): string => '',
+            'bound' => static fn(string $key, string $side, string $fallback = ''): string => '1',
             'sectionHead' => static fn(string $id, string $actions = ''): string => '<header></header>',
             'newSubtitleLibraries' => $libraries,
             'newSubtitleLanguages' => [],
