@@ -37,14 +37,14 @@ $color = TitleTagService::isValidColor($color) ? $color : '';
 $actions = ['keep' => 'Keep Current', 'set' => 'Choose', 'group' => 'Follow Group', 'clear' => 'Clear'];
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
-    <div class="modal-content modal-size--lg ttag-appearance-dialog" role="dialog" aria-modal="true" aria-labelledby="ttag-appearance-title">
+    <div class="modal-content modal-size--md ttag-appearance-dialog" role="dialog" aria-modal="true" aria-labelledby="ttag-appearance-title">
         <div class="modal-header">
             <?= ModalChrome::title('Set Appearance for ' . CountFormatter::withNoun(count($tagIds), 'tag', 'tags'), id: 'ttag-appearance-title') ?>
             <?= ModalChrome::help(HelpDialog::TagAppearance, $helpTopics ?? null) ?>
             <?= ModalChrome::close(attributes: ['data-action' => 'ctx.dismiss']) ?>
         </div>
         <div class="modal-body">
-            <form id="ttag-appearance-form" class="modal-form-grid modal-form-grid--described"
+            <form id="ttag-appearance-form" class="modal-form-grid modal-form-grid--described modal-form-grid--balanced"
                   hx-post="/ui/tags/appearance" hx-target="#ttag-pane" hx-swap="outerHTML"
                   hx-include="#ttag-pane-state, #ttag-pane-search" data-on-mount="ttag-editor.mount"<?= $holdCommit ? ' data-commit-when-changed' : '' ?> method="post">
                 <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">

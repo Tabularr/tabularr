@@ -165,6 +165,21 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('Watch History</th>', $html, 'The dialog reads no account, so it has no Watch History column.');
     }
 
+    /**
+     * The strip says where the series is as the server's library, names the order it shows the
+     * series in now by its name alone, with the library's default on the line under it rather than
+     * cut from its end, and points from Order Now to New Order.
+     */
+    public function testTheStripNamesTheOrderNowAloneAndPointsToNewOrder(): void
+    {
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+
+        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__series">\s*<span class="so-plan__label">Plex Library</span>#', $html);
+        self::assertMatchesRegularExpression('#class="so-plan__cell so-plan__now">\s*<span class="so-plan__label">Order Now</span>\s*<span class="so-plan__value"[^>]*>The Movie Database \(Aired\)</span>\s*<span class="so-plan__help parts"><span>The library&\#039;s default</span></span>#', $html);
+        self::assertStringNotContainsString(', the library&#039;s default', $html, 'The value holds the name alone.');
+        self::assertMatchesRegularExpression('#</div>\s*<span class="so-plan__to" aria-hidden="true"><i class="[^"]*fa-arrow-right[^"]*"[^>]*></i></span>\s*<div class="so-plan__cell so-plan__new">#', $html);
+    }
+
     /** A dialog for one series keeps its body still, so only the list scrolls under the strip. */
     public function testTheBodyOfOneSeriesLetsOnlyItsListScroll(): void
     {
@@ -278,7 +293,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->server->mark('1', '5102', new WatchState(true, 1));
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
-        self::assertStringContainsString('The library&#039;s, The Movie Database (Aired)', $html);
+        self::assertStringContainsString('>The Movie Database (Aired)</span>', $html);
+        self::assertMatchesRegularExpression('#<span class="so-plan__help parts"><span>The library&\#039;s default</span></span>#', $html);
         $order = ComboHosts::withId($html, 'set-episode-order-new-1');
         self::assertSame('order:tvdbDvd', $order['value'] ?? null);
         self::assertSame('TheTVDB (DVD)', ComboHosts::pickedLabel($order));
@@ -440,67 +456,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['connection_ids' => [2], 'series' => ['1=best', '1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => [1], 'dry_run' => false], $this->launched[0]['options'] ?? null);
     }
 
-    /**
-     * OWNER-COMPARE-THEN-SET: Set in Plex in Compare Episodes reads the series from Plex in the order,
-     * and an order whose change can move watch marks opens Set Episode Order in Plex with the reason
-     * instead of setting it at once, so no run starts.
-     */
-    public function testSetInPlexFromCompareOpensTheDialogWhenWatchMarksCanMove(): void
-    {
-        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
-        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd', 'name' => 'TVDB DVD']));
-        $data = self::decoded($response->getBody())['data'] ?? null;
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertIsArray($data);
-        self::assertSame('Setting TVDB DVD can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.', $data['review'] ?? null);
-        self::assertSame('plex-1', $data['connection'] ?? null);
-        self::assertSame([], $this->launched);
-    }
-
-    /**
-     * PURGE-AND-ORDER-LEFTOVERS item 5: Set in Plex reads the order Plex shows the series in when it
-     * is pressed, never a read kept from an earlier open or the last sync, and keeps what it read
-     * as the order Plex shows, with the time it read it, so an order changed in Plex itself never
-     * keeps Set in Plex off or makes it act on what Plex no longer shows.
-     */
-    public function testSetInPlexFromCompareReadsTheOrderPlexShowsNowAndKeepsIt(): void
-    {
-        $this->allowed = [ConnectionChange::EpisodeOrders];
-        $this->drawRows('1=order:tmdbAiring', kept: false);
-        // Since that read, a person set the series to TMDB Aired in Plex itself.
-        $this->orders->order = 'tmdbAiring';
-        $this->orders->reads = [];
-
-        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tmdbAiring', 'name' => 'TMDB Aired']))->getBody())['data'] ?? null;
-
-        self::assertIsArray($data);
-        self::assertSame('Plex shows this series in TMDB Aired already.', $data['nothing'] ?? null);
-        self::assertContains('shows', $this->orders->reads, 'Plex was asked rather than the kept read.');
-        $row = $this->db->querySingle("SELECT remote_episode_order || '|' || remote_episode_order_name || '|' || (episode_order_read_at IS NOT NULL) FROM mediaserver_titles WHERE remote_id = '900'");
-        self::assertSame('tmdbAiring|The Movie Database (Aired)|1', $row);
-        self::assertSame([], $this->launched);
-    }
-
-    /**
-     * K2: Compare Episodes counts the orders Plex offers, so its Set in Plex sets the order on the
-     * Plex connection even when a Jellyfin connection that holds the series comes first.
-     */
-    public function testSetInPlexFromCompareSetsPlexWhenJellyfinHoldsTheSeriesToo(): void
-    {
-        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
-        $this->jellyfin = new FakeShowOrders();
-        $this->jellyfin->numbersByFile = true;
-        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
-        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', 'j900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
-
-        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd', 'name' => 'TVDB DVD']))->getBody())['data'] ?? null;
-
-        self::assertIsArray($data);
-        self::assertSame('plex-1', $data['connection'] ?? null);
-        self::assertSame([], $this->jellyfin->reads, 'Jellyfin is asked nothing.');
-    }
-
+    /** A Jellyfin connection beside the Plex one, for a test that sets `$jellyfin`. */
     #[\Override]
     protected function orderServers(): OrderServerFactory
     {
@@ -543,26 +499,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(422, $this->controller()->fetchOrders((new Request('POST', '/', [], [], []))->withRouteParams(['id' => 'x']))->getStatusCode());
     }
 
-    /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
-    public function testSetInPlexFromCompareNeedsAnOrder(): void
+    /**
+     * Compare Episodes opens Set Episode Order in Media Servers for every server and no longer sets
+     * Plex in one press, so the path that did, its decision, and the script that followed its run are
+     * gone, and nothing can reach a Set that skips the dialog.
+     */
+    public function testNoPathSetsAnOrderWithoutTheDialog(): void
     {
-        $this->allowed = [ConnectionChange::EpisodeOrders];
-        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'library']));
-
-        self::assertSame(400, $response->getStatusCode());
-        self::assertSame([], $this->launched);
-    }
-
-    /** With Episode Orders off in the connection the answer says so and opens the dialog, which shows where to turn it on. */
-    public function testSetInPlexFromCompareWithoutThePermissionSaysWhy(): void
-    {
-        $this->allowed = [];
-        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd']))->getBody())['data'] ?? null;
-
-        self::assertIsArray($data);
-        self::assertIsString($data['review'] ?? null);
-        self::assertStringContainsString('Episode Orders', (string) $data['review']);
-        self::assertSame([], $this->launched);
+        $root = dirname(__DIR__, 4);
+        $source = static fn(string $path): string => (string) file_get_contents($root . '/' . $path);
+        self::assertFileDoesNotExist($root . '/src/Web/Presenters/DirectOrderSet.php');
+        self::assertStringNotContainsString('function direct(', $source('src/Web/Controllers/SetEpisodeOrderController.php'));
+        self::assertStringNotContainsString('set-episode-order/direct', $source('src/Web/Routing/ProviderMatchRoutes.php'));
+        self::assertStringNotContainsString('function followRun', $source('web/assets/js/app/set-episode-order.js'));
+        self::assertStringNotContainsString('function readNow(', $source('src/Web/Services/SetEpisodeOrderPreview.php'));
+        self::assertStringNotContainsString('function plexConnections(', $source('src/Web/Services/SetEpisodeOrderPreview.php'));
+        self::assertStringNotContainsString('function recordShownOrder(', $source('src/MediaServer/Repositories/MediaServerTitleRepository.php'));
     }
 
     public function testSeveralSeriesShowAPageAtATimeAndCountWhatWasKept(): void

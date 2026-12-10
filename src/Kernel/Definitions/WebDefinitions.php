@@ -449,6 +449,7 @@ final class WebDefinitions
             \App\Web\Controllers\SetupLibrariesController::class => autowire(),
             \App\Web\Setup\SetupChecklist::class                 => autowire(),
             \App\Web\Setup\SetupSavedSteps::class                => autowire(),
+            \App\Web\Setup\ConnectionStartingPermissions::class  => autowire(),
             \App\Web\Setup\NewInstallLanding::class              => autowire(),
             \App\Web\Controllers\SetupConnectionsController::class => autowire(),
             \App\Web\Setup\SetupConnections::class               => autowire(),

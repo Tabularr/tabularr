@@ -162,8 +162,12 @@ final class TitleTagPageController
             $groupName = $group->isSuccess() && $group->getValue() !== null ? $group->getValue()->name : 'the group';
         }
         $changed = $result->getValue();
+        // A tag dragged onto its own group was never checked, so the answer counts the tags sent.
+        $sent = count(self::tagIds($request));
         $message = match ($changed) {
-            0 => sprintf('The selected tags were already in %s.', $groupName),
+            0 => $sent === 1
+                ? sprintf('The tag was already in %s.', $groupName)
+                : sprintf('The %s tags were already in %s.', CountFormatter::format($sent), $groupName),
             1 => sprintf('1 tag is now in %s.', $groupName),
             default => sprintf('%s tags are now in %s.', CountFormatter::format($changed), $groupName),
         };

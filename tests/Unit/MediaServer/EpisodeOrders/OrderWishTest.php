@@ -38,6 +38,12 @@ final class OrderWishTest extends TestCase
         self::assertSame('TheTVDB (Aired), the library\'s default', $show->orderNameFirst(''), 'A column that cuts it keeps the name.');
         self::assertSame('The Movie Database (Intended Order)', $show->orderNameFirst('tmdbGroup-1'));
         self::assertSame('The library\'s default', self::show('', '')->orderNameFirst(''));
+        self::assertSame('TheTVDB (Aired)', $show->orderName(''), 'A strip that has a line under the name keeps the name alone.');
+        self::assertTrue($show->namedByLibrary(''));
+        self::assertSame('The Movie Database (Intended Order)', $show->orderName('tmdbGroup-1'));
+        self::assertFalse($show->namedByLibrary('tmdbGroup-1'));
+        self::assertSame('Library Default', self::show('', '')->orderName(''), 'As the New Order menu names it.');
+        self::assertFalse(self::show('', '')->namedByLibrary(''), 'The name says it already.');
         self::assertSame('tvdbAiring', $show->effectiveOrderId());
         self::assertSame('tmdbGroup-1', $show->effectiveOrderId('tmdbGroup-1'));
         self::assertTrue($show->offers(''));

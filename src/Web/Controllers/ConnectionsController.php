@@ -94,6 +94,7 @@ final class ConnectionsController
         private readonly ProviderDetailsChange                 $detailsChange,
         private readonly SubtitleManagerFollowsRegistry        $subtitleManagerFollows,
         private readonly LibraryStatisticsCache                $libraryStatisticsCache,
+        private readonly \App\Web\Setup\ConnectionStartingPermissions $startingPermissions,
     ) {}
 
     public function connections(Request $request): Response
@@ -115,7 +116,7 @@ final class ConnectionsController
             'metadata_source_counts' => $this->providerAvailability->counts(),
             'connection_sign_ins'    => $this->signInRegistry->dialogChoices(),
             'connection_login_types' => $this->passwordSignIns->types(),
-
+            'startingChanges'        => $this->startingPermissions->onValues(),
         ];
 
         $content = $this->viewRenderer->render('pages/settings/connections.php', $payload);
@@ -288,7 +289,8 @@ final class ConnectionsController
                 'ssl'     => $ssl, 'base_url' => $baseUrl, 'web_url' => $webUrl, 'api_key' => $apiKey,
                 ...$changeOptions,
                 ...self::detailsKept($body, $type, null),
-                ...self::allowedChanges($body, $type, null),
+                // A new connection starts with the permissions setup's Choices for Every Connection saved.
+                ...self::allowedChanges($body, $type, array_map(static fn(ConnectionChange $change): string => $change->value, $this->startingPermissions->onFor($type))),
                 ...self::follows($body, $type, null),
             ];
         }

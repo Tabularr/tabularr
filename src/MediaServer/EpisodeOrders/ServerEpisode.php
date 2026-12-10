@@ -65,4 +65,23 @@ final readonly class ServerEpisode
     {
         return sprintf('S%02dE%02d', $this->season, $this->number);
     }
+
+    /**
+     * The number of the file a person reads beside it: the server's, or, where the server gives the
+     * file none, as Jellyfin and Emby do for a file they match to no episode, the season and episode
+     * in its file name, such as "S01E09". '' where neither has one, because no file is S00E00.
+     */
+    public function fileCode(): string
+    {
+        if ($this->season !== 0 || $this->number !== 0) {
+            return $this->code();
+        }
+        foreach ($this->paths as $path) {
+            if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1) {
+                return sprintf('S%02dE%02d', (int) $match[1], (int) $match[2]);
+            }
+        }
+
+        return '';
+    }
 }

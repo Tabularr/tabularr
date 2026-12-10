@@ -100,14 +100,15 @@ function errorsOf(overrides, options = {}) {
     return run({...options, manifestOverrides: overrides}).errors.join("\n");
 }
 
-// The repository check reads every stylesheet and consumer file, about 2.5 s alone, so it
-// gets more than the default 5 s while the whole suite runs on every core.
-const REPOSITORY_TIMEOUT_MS = 30_000;
+// The repository check reads every stylesheet and consumer file, about 2.5 s alone and more than
+// 30 s while two whole suites run on every core. The file reads it here, as it loads, where reading
+// has no time limit, and the test checks what it found.
+const REPOSITORY_VIOLATIONS = validateRepository(process.cwd());
 
 describe("CSS class ownership: the repository", () => {
     it("has no violation, with a manifest that validates", () => {
-        expect(validateRepository(process.cwd())).toEqual([]);
-    }, REPOSITORY_TIMEOUT_MS);
+        expect(REPOSITORY_VIOLATIONS).toEqual([]);
+    });
 });
 
 describe("CSS class ownership: class extraction", () => {

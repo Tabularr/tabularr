@@ -27,6 +27,7 @@ use App\Web\Security\PlainHttpVisitor;
 use App\Web\Services\FeatureSwitches;
 use App\Web\Services\ThemeDiscovery;
 use App\Web\Services\TopbarPagesNotifier;
+use App\Web\Setup\ConnectionStartingPermissions;
 use App\Web\Setup\SetupChecklist;
 use App\Web\Setup\SetupConnections;
 use App\Web\Setup\SetupFeaturesStep;
@@ -91,6 +92,7 @@ class SetupController
         private readonly FeatureSwitches $featureSwitches,
         private readonly SetupWebhookJobs $webhookJobs,
         private readonly SetupWebhookJobRunner $webhookJobRunner,
+        private readonly ConnectionStartingPermissions $startingPermissions,
     ) {}
 
     /** GET /setup and GET /setup/{step}. An unknown step goes to Summary. */
@@ -190,6 +192,7 @@ class SetupController
             'metadataChoices'     => $this->setupConnections->metadataChoices(),
             'connection_sign_ins' => $this->signIns->dialogChoices(),
             'connection_login_types' => $this->passwordSignIns->types(),
+            'startingChanges'     => $this->startingPermissions->onValues(),
             'connectedTypes'      => array_map(static fn(Connection $app): string => $app->type, $this->setupConnections->apps()),
         ];
     }

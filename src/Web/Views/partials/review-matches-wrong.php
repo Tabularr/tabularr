@@ -13,7 +13,6 @@ use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\MiddleCut;
-use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\ServiceMark;
@@ -72,23 +71,22 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     <?php
     $shownKind = ShownEpisodeKind::tryFrom($query->group);
     [$emptyTitle, $emptyHint] = match (true) {
-        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list every hidden file.'],
-        $hiddenFiles => ['No files are hidden.', 'Hide a file on Media Server: Wrong Episodes or Media Server: Order Pending to put it out of the way while the media server shows it wrong in the same way.'],
+        $hiddenFiles && $query->search !== '' => ['No hidden file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name.'],
+        $hiddenFiles => ['No files are hidden.', 'A file you hide in Media Server: Wrong Episodes or Media Server: Order Pending is listed here.'],
         $review['groups'] === [] => ['Shows Another Episode and Not Matched are turned off.', 'Turn one on in the Title Matching section of ' . SettingsPath::Metadata->value . ' to list its files here.'],
-        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name. Clear the search field to list the files of every series.'],
+        $query->search !== '' => ['No file of a series that matches “' . $query->search . '” is listed here.', 'The search looks in each series title, year, and folder name.'],
         $review['series'] !== '' && array_sum($review['groups']) === 0 => ['No media server shows a wrong episode of ' . $review['series'] . '.', 'Remove the filter to list the files of every series.'],
         $shownKind !== null => ['No file is listed under ' . $shownKind->label() . '.', ''],
         count($review['groups']) < count(ShownEpisodeKind::cases()) => ['No media server shows a wrong episode of the kind turned on.', 'The Title Matching section of ' . SettingsPath::Metadata->value . ' turns the other kind on.'],
-        default => ['No media server shows a wrong episode.', 'A sync holds each episode a media server shows against the one the file holds, and lists here those that differ.'],
+        default => ['No media server shows a wrong episode.', 'A file is listed here when a media server shows it as another episode than the one it holds.'],
     };
     ?>
     <?= EmptyState::html($emptyTitle, $emptyHint, icon: Icon::ReviewMatches) ?>
 <?php else: ?>
-    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
     <div class="card card--flush pm-table-card">
         <table class="data-table data-table--inset data-table--fixed pm-wrong-table">
             <colgroup><col class="pm-wrong-col--episode"><col><col class="pm-wrong-col--shows"><col class="pm-wrong-col--act"></colgroup>
-            <thead><tr><th scope="col">Episode</th><th scope="col">On Disk</th><th scope="col">The Media Server Shows</th><th scope="col" class="data-table__actions"><span class="sr-only">Open or Hide the File</span></th></tr></thead>
+            <thead><tr><th scope="col">Episode</th><th scope="col"><span tabindex="0" data-tooltip="The episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file name">On Disk</span></th><th scope="col"><span tabindex="0" data-tooltip="The episode the media server shows for the file, after the server's logo">The Media Server Shows</span></th><th scope="col" class="data-table__actions"><span class="sr-only">Open or Hide the File</span></th></tr></thead>
             <?php foreach ($runs as $run): ?>
                 <?php
                 $head = $run[0]['row'];

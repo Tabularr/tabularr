@@ -29,12 +29,12 @@ use App\Tasks\Execution\TaskRunOptions;
 
 #[Task(
     key: 'b5c1ca5e',
-    label: 'Rename Temporary Episode Names',
+    label: 'Rename Temporary Episode Titles',
     writesFiles: true,
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     renamesOnly : true,
-    description: 'Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.',
+    description: 'Episode files whose file names hold a placeholder episode title, such as TBA, are renamed to the file name Sonarr now suggests.',
     changeVerb: 'renamed',
     icon: 'fa-heading',
     category: 'rename',

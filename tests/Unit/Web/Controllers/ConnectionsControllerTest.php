@@ -148,6 +148,7 @@ final class ConnectionsControllerTest extends TestCase
             $this->detailsChange = self::createStub(\App\Web\Services\ProviderDetailsChange::class),
             new \App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry(['bazarr' => $this->bazarrFollows()]),
             $this->statisticsCache(),
+            self::createStub(\App\Web\Setup\ConnectionStartingPermissions::class),
         );
     }
 

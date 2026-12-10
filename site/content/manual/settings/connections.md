@@ -122,7 +122,7 @@ A library path keeps the connection it names, so a connection you add again work
 
 ### What each permission changes
 
-The permissions of a media server, Sonarr, or Radarr, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
+The permissions of a media server, Sonarr, or Radarr, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission. A server you add starts with the permissions *Choices for Every Connection* holds on the *Connections* step of {page:Setup}, and before that step is saved, with each permission that every server offering it has on.
 
 | Permission | Connection | What it allows |
 |---|---|---|

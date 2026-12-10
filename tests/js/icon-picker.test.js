@@ -699,7 +699,7 @@ describe("icon search by what an icon shows", () => {
     });
 
     it.each([
-        ["block", ["fa-box-archive", "fa-shield"]],
+        ["block", ["fa-shield", "fa-box-archive"]],
         ["film", ["fa-film", "fa-video", "fa-camera"]],
         ["person", ["fa-user", "fa-users", "fa-user-group", "fa-face-smile"]],
         ["warning", ["fa-triangle-exclamation"]],
@@ -719,6 +719,25 @@ describe("icon search by what an icon shows", () => {
         const person = searchTab("font-awesome-solid", "recommended", "person");
         expect(person).not.toContain("fa-envelope");
         expect(person).not.toContain("fa-bell");
+    });
+
+    it.each(["trash", "warning", "block", "person", "film"])(
+        "finds in Recommended every icon of its own that All icons finds for %s, through Font Awesome's search terms",
+        (word) => {
+            const recommended = new Set(searchTab("font-awesome-solid", "recommended", ""));
+            const inAll = searchTab("font-awesome-solid", "all", word).filter((spec) => recommended.has(spec));
+            const found = searchTab("font-awesome-solid", "recommended", word);
+            expect(found).toEqual(expect.arrayContaining(inAll));
+            if (inAll.length > 0) {
+                expect(found[0]).toBe(inAll[0]);
+            }
+        },
+    );
+
+    it("finds the bell for warning in Recommended, whose Font Awesome terms hold alert", () => {
+        const found = searchTab("font-awesome-solid", "recommended", "warning");
+        expect(found[0]).toBe("fa-triangle-exclamation");
+        expect(found).toContain("fa-bell");
     });
 
     it("shows no trash can in Recommended, because none of its icons shows one", () => {
@@ -792,5 +811,33 @@ describe("icon search by what an icon shows", () => {
         expect(specs[0]).toBe("mdi-block-helper");
         expect(specs).toContain("mdi-cube");
         expect(panel.querySelector(".icon-search-results").textContent).toContain("cube");
+    });
+
+    it("names only the typed word in the synonym row, without the collection prefix", async () => {
+        vi.useFakeTimers();
+        vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+            const address = String(url);
+            if (!address.startsWith("/ui/icons/search")) {
+                return {ok: true, headers: {get: () => null}, text: async () => "<svg></svg>"};
+            }
+            const query = new URL(address, "http://localhost").searchParams.get("query");
+            const icons = query === "block" ? ["mdi:block-helper"] : ["mdi:" + query];
+            return {ok: true, headers: {get: (name) => (name === "X-Icon-Catalog" ? "reachable" : null)}, json: async () => ({icons})};
+        });
+
+        destroy = initIconPicker({trigger, valueInput: input, profile: "style"});
+        trigger.click();
+        const panel = document.querySelector(".icon-picker-panel");
+        panel.querySelector('[data-icon-picker-tab="iconify"]').click();
+        const search = panel.querySelector(".icon-search-input-row .search-field-input");
+        search.value = "mdi-block";
+        search.dispatchEvent(new Event("input", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(300);
+        for (let turn = 0; turn < 20; turn++) {
+            await Promise.resolve();
+        }
+
+        const hint = panel.querySelector(".icon-search-results .icon-picker-result-hint")?.textContent ?? "";
+        expect(hint).toBe("Few icons match “block”, so the icons that match cube, square, ban, and stop follow them.");
     });
 });

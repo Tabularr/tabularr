@@ -658,8 +658,11 @@ class ShownEpisodeRepository
      * are counted apart, because no episode order fixes one. Each episode counts once
      * for a server that holds the series in two libraries. A server that holds only specials of a
      * series is named with no file counted, because Tabularr read it. A series no such server holds
-     * is left out. Episodes' rows read it for the series of one page, through the index on
-     * `media_entry_id`, so it reads only the episodes of those series.
+     * is left out, and so is a server that holds no series row of its own for the series that
+     * matched no other work, because the season table's column and Compare Episodes' panel of a
+     * server read that row, so the card names no server they leave out. Episodes' rows read it for
+     * the series of one page, through the index on `media_entry_id`, so it reads only the episodes of
+     * those series.
      *
      * @param list<int> $titleIds
      * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
@@ -684,6 +687,7 @@ class ShownEpisodeRepository
                JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
                JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE ' . $in->sql . '
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = c.id AND t.matched_another_work = 0)
               GROUP BY me.media_title_id, c.id, c.name, c.type
               ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
             $in->bindings + [

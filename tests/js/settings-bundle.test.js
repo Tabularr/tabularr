@@ -7,6 +7,7 @@
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {loadOnce} from './support/load-once.js';
 import {
     afterImportNote,
     applyImportScope,
@@ -39,6 +40,15 @@ function mountExportDialog(checked = ['settings', 'task_presets']) {
         </div>
     `;
 }
+
+/**
+ * The Settings bundle dialogs as the server renders them, rendered once. A PHP process for each
+ * test took most of a test's time limit when two whole suites ran at once.
+ */
+const MODALS_MARKUP = execFileSync('php', [resolve('tests/Support/Web/SettingsBundleModalsMarkup.php')], {encoding: 'utf8'});
+
+// The first test would load these modules cold inside its time limit. See support/load-once.
+await loadOnce(() => import('app/settings-bundle'));
 
 describe('selectedGroups()', () => {
     it('reads only the checked boxes', () => {
@@ -668,7 +678,7 @@ describe('the import dialog closing itself', () => {
 describe('the export dialog\'s left-out list', () => {
     /** The real dialogs, rendered by the partial, with the module's listeners bound. */
     async function mountRenderedDialogs() {
-        document.body.innerHTML = execFileSync('php', [resolve('tests/Support/Web/SettingsBundleModalsMarkup.php')], {encoding: 'utf8'});
+        document.body.innerHTML = MODALS_MARKUP;
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{"version":11}', {status: 200, headers: {'Content-Type': 'application/json'}})));
         vi.resetModules();
         const mod = await import('app/settings-bundle');
@@ -827,7 +837,7 @@ describe('the import dialog with an encrypted file', () => {
 
     /** The rendered dialogs with listeners bound, and `fetch` answering with `answer`. */
     async function mountWithAnswer(answer, status = 200) {
-        document.body.innerHTML = execFileSync('php', [resolve('tests/Support/Web/SettingsBundleModalsMarkup.php')], {encoding: 'utf8'});
+        document.body.innerHTML = MODALS_MARKUP;
         const fetchMock = vi.fn(async () => new Response(JSON.stringify(answer), {status, headers: {'Content-Type': 'application/json'}}));
         vi.stubGlobal('fetch', fetchMock);
         vi.resetModules();

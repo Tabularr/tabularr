@@ -59,6 +59,6 @@ final class PlexTheTvdbDateIsNotSaidInPassingTest extends TestCase
     {
         $view = (string) file_get_contents(self::ROOT . '/src/Web/Views/partials/review-matches-content.php');
         self::assertStringNotContainsString('Plex stops using TheTVDB', $view);
-        self::assertStringContainsString("Each season table marks where the second order chosen above differs from the first. Specials are not counted in how many episodes are at the same episode number.'", $view);
+        self::assertStringContainsString("\$orders => ['Each season table marks where the second order chosen above differs from the first.', 'Specials are not counted in how many episodes are at the same episode number.']", $view);
     }
 }
