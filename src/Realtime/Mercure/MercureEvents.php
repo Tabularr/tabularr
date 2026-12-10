@@ -71,6 +71,9 @@ final class MercureEvents
     /** A request to the subtitle manager did not end as asked, which raises a toast that says why. */
     public const string SUBTITLE_REQUEST_FAILED = 'subtitle.request.failed';
 
+    /** The run that sent requests to the subtitle manager ended, which tells New Subtitles' line what happened. */
+    public const string SUBTITLE_REQUESTS_ENDED = 'subtitle.requests.ended';
+
     /** The number of subtitles waiting on the New Subtitles page changed, or a row of it did. */
     public const string NEW_SUBTITLES_CHANGED = 'subtitles.new.changed';
 

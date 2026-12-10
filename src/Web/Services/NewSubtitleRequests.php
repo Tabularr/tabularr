@@ -12,11 +12,13 @@ use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAccess;
@@ -68,8 +70,13 @@ readonly class NewSubtitleRequests
      * Writes a waiting request of this action for each of these rows that offers it, and starts
      * the run that sends them.
      *
+     * The sentence the page shows says that Tabularr is asking, because the run that sends the
+     * requests ends later, and names the connections the run asks, as the toast of a request
+     * that fails names them. The page keeps the request ids with the line, so it says what
+     * happened when the run ends.
+     *
      * @param list<int> $newSubtitleIds
-     * @return Result<string> the sentence the page shows
+     * @return Result<array{message: string, requests: list<int>}> the sentence the page shows, and the requests it waits for
      */
     public function ask(array $newSubtitleIds, SubtitleManagerRequestAction $action): Result
     {
@@ -136,11 +143,31 @@ readonly class NewSubtitleRequests
         }
         $this->notifier->changed();
         $count = count($ids);
+        $asking = 'Tabularr is asking ' . $this->managersOf(array_keys($files), $records);
 
-        return Result::successWithString(match ($action) {
-            SubtitleManagerRequestAction::Reject => 'Bazarr is asked to delete and blacklist ' . CountFormatter::withNoun($count, 'subtitle', 'subtitles') . ' and to search for another.',
-            SubtitleManagerRequestAction::Resync => 'Bazarr is asked to sync ' . CountFormatter::withNoun($count, 'subtitle', 'subtitles') . ' with the sound of ' . ($count === 1 ? 'its video' : 'their videos') . ', which takes about a minute for each.',
-        }, 'Requests sent to the subtitle manager.', LogLevel::Info);
+        return Result::successWithArray(['message' => match ($action) {
+            SubtitleManagerRequestAction::Reject => $asking . ' to delete and blacklist ' . CountFormatter::withNoun($count, 'subtitle', 'subtitles') . ' and to search for ' . ($count === 1 ? 'another' : 'others') . '.',
+            SubtitleManagerRequestAction::Resync => $asking . ' to sync ' . CountFormatter::withNoun($count, 'subtitle', 'subtitles') . ' with the sound of ' . ($count === 1 ? 'its video' : 'their videos') . ', which takes about a minute for each.',
+        }, 'requests' => array_values($ids)], 'Requests sent to the subtitle manager.', LogLevel::Info);
+    }
+
+    /**
+     * The names of the connections the run asks about these rows, as the run picks each one, or
+     * the type of subtitle manager the history names when no connection can be read.
+     *
+     * @param list<int>                             $rowIds
+     * @param array<int, SubtitleDownloadRecord> $records
+     */
+    private function managersOf(array $rowIds, array $records): string
+    {
+        $names = [];
+        foreach ($rowIds as $rowId) {
+            $target = $this->reader->targetOf($rowId)->log($this->resultHandler, __METHOD__);
+            $found = $target->isSuccess() ? $target->getValue() : [];
+            $names[$found === [] ? SubtitleManagerOffer::managerName($records[$rowId] ?? null) : $found['connection']->name] = true;
+        }
+
+        return ListWords::joined(array_map(strval(...), array_keys($names)));
     }
 
     /**

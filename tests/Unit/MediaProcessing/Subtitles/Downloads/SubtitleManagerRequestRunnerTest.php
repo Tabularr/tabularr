@@ -93,6 +93,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
     /** @var list<string> the sentence of each toast a failed request raised */
     private array $toasts = [];
 
+    /** @var list<array{array<mixed>, string, bool}> what each run told the pages: the requests, the sentence, and whether all did what was asked */
+    private array $ended = [];
+
     /** @var list<array{int, int, SubtitleRewrite}> the rewrites recorded */
     private array $rewrites = [];
 
@@ -258,6 +261,48 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertStringStartsWith('Bazarr did not delete and blacklist the subtitle.', $this->toasts[0]);
     }
 
+    /**
+     * The sentence of a subtitle manager that did not answer is the one a person reads, as the
+     * Test button words it, and the request the client sent stays in the line the Events page
+     * shows, which the client logged.
+     */
+    public function testATimeTheManagerDidNotAnswerLeavesTheRequestLineToTheEventsPage(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there. GET http://localhost:6767/api/episodes/history?length=200: Failed to connect to localhost port 6767 after 0 ms: Could not connect to server')->withFailureReason(ConnectionFailure::Refused)];
+
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
+
+        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
+        self::assertSame($this->toasts[0], $this->request()->message);
+    }
+
+    /**
+     * When the run ends, every open page hears how the requests it sent ended, with their ids, so
+     * the line New Subtitles showed when they were asked says what happened: the request's own
+     * sentence for one request, and how many of several did what was asked, by the connection's
+     * name, otherwise.
+     */
+    public function testTheRunTellsThePagesHowItsRequestsEnded(): void
+    {
+        $one = $this->ask(SubtitleManagerRequestAction::Reject);
+        self::assertTrue($this->runner()->run($one, self::noWait(...))->isSuccess());
+        file_put_contents($this->path, self::srt(0));
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
+        ]);
+        $held = $this->ask(SubtitleManagerRequestAction::Reject, 2);
+        self::assertTrue($this->runner($reach)->run($held, self::noWait(...))->isSuccess());
+        $two = [...$this->ask(SubtitleManagerRequestAction::Resync, 3), ...$this->ask(SubtitleManagerRequestAction::Resync, 4)];
+        self::assertTrue($this->runner($reach)->run($two, self::noWait(...))->isSuccess());
+
+        self::assertSame([
+            [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
+            [$held, 'Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', false],
+            [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
+        ], $this->ended);
+    }
+
     public function testARequestThatEndedAsAskedRaisesNoToast(): void
     {
         self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
@@ -403,6 +448,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $notifier = $this->createStub(NewSubtitlesNotifier::class);
         $notifier->method('requestFailed')->willReturnCallback(function (string $sentence): void {
             $this->toasts[] = $sentence;
+        });
+        $notifier->method('requestsEnded')->willReturnCallback(function (array $requests, string $sentence, bool $done): void {
+            $this->ended[] = [$requests, $sentence, $done];
         });
 
         return new SubtitleManagerRequestRunner(

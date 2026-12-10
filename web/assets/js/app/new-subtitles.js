@@ -1289,6 +1289,71 @@ function followScan(event) {
     }
 }
 
+/* ------------------------------------------------------------------------------------------
+ * The line that says Tabularr is asking the subtitle manager, which says what happened once the
+ * run that sends the requests ends.
+ * ------------------------------------------------------------------------------------------ */
+
+/** How many ended runs are kept for a line drawn after its run ended, which a run left out at once can do. */
+const ENDED_KEPT = 20;
+
+/** @type {Map<string, {message: string, done: boolean}>} the sentence of each ended run, by its sorted request ids */
+const endedRuns = new Map();
+
+/**
+ * The sorted request ids a list names, as one key, or "" when it names none.
+ *
+ * @param {unknown[]} ids
+ * @returns {string}
+ */
+function requestsKey(ids) {
+    return ids.map(Number).filter((id) => Number.isInteger(id) && id > 0).sort((a, b) => a - b).join(" ");
+}
+
+/**
+ * Writes what happened into the line above the list when it waits for the requests of a run that
+ * ended, in the success tone when every request did what it asked and the error tone otherwise,
+ * and the line then waits for nothing. A line that waits for other requests is left as it is.
+ *
+ * @param {Element | null} line
+ */
+function writeEnded(line) {
+    if (!(line instanceof HTMLElement)) {
+        return;
+    }
+    const key = requestsKey(String(line.dataset.subtitleRequests || "").split(" "));
+    const ended = key === "" ? undefined : endedRuns.get(key);
+    if (ended === undefined) {
+        return;
+    }
+    line.removeAttribute("data-subtitle-requests");
+    line.innerHTML = inlineStatusHtml(ended.message, {tone: ended.done ? "success" : "error"});
+}
+
+/**
+ * Keeps how a run of requests to the subtitle manager ended and writes it into the line that
+ * waits for that run, so the line never keeps saying that Tabularr is asking after the requests
+ * failed or were left out. The run can end before the answer that draws the line arrives, so the
+ * line is written when it is drawn too.
+ *
+ * @param {unknown} detail the `subtitle-requests-ended` event's data
+ */
+export function drawRequestsEnded(detail) {
+    const d = detail && typeof detail === "object" ? /** @type {Record<string, unknown>} */ (detail) : {};
+    const key = requestsKey(Array.isArray(d.requests) ? d.requests : []);
+    const message = typeof d.message === "string" ? d.message.trim() : "";
+    if (key === "" || message === "") {
+        return;
+    }
+    endedRuns.delete(key);
+    endedRuns.set(key, {message, done: d.done === true});
+    if (endedRuns.size > ENDED_KEPT) {
+        endedRuns.delete(String(endedRuns.keys().next().value));
+    }
+    writeEnded(document.getElementById("new-subtitles-notice"));
+}
+
+document.addEventListener("subtitle-requests-ended", (event) => drawRequestsEnded(/** @type {CustomEvent} */ (event).detail));
 document.addEventListener("new-subtitles-changed", (event) => void followCount(/** @type {CustomEvent} */ (event)));
 // A change made while live updates were down reached nobody, so the rows and counts are read again.
 document.addEventListener("live-updates-opened", () => {
@@ -1321,6 +1386,7 @@ document.addEventListener("htmx:afterSettle", (event) => {
     if (!page()) {
         return;
     }
+    writeEnded(document.getElementById("new-subtitles-notice"));
     syncSelection();
     if (settledInTheList(event)) {
         readUnreadRows();

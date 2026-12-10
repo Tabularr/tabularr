@@ -18,7 +18,7 @@ function delegateActions() {
     }
 }
 
-const {FACTS_BATCH, REVIEW_MOST, STORAGE_KEYS, followCount, followDownloadReads, followMarkRun, openReviewOnArrival, rememberedFilters, resetFactsForTests, reviewAddress, settleLanguages, syncSelection, trashSelection} = await import("../../web/assets/js/app/new-subtitles.js");
+const {FACTS_BATCH, REVIEW_MOST, STORAGE_KEYS, drawRequestsEnded, followCount, followDownloadReads, followMarkRun, openReviewOnArrival, rememberedFilters, resetFactsForTests, reviewAddress, settleLanguages, syncSelection, trashSelection} = await import("../../web/assets/js/app/new-subtitles.js");
 const {requestJson} = await import("app/json-request");
 const {getComboboxFromElement} = await import("app/combobox");
 const {loadCtxDialog} = await import("app/context-menus");
@@ -34,6 +34,52 @@ describe("new-subtitles", () => {
     afterEach(() => {
         document.body.innerHTML = "";
         window.history.replaceState(null, "", "/");
+    });
+
+    describe("drawRequestsEnded", () => {
+        /** @param {string} requests */
+        const notice = (requests) => {
+            document.body.innerHTML = `<div id="new-subtitles"><div id="new-subtitles-notice" data-subtitle-requests="${requests}">`
+                + `<div class="inline-status inline-status--info">Tabularr is asking Lab Bazarr to delete and blacklist 2 subtitles and to search for others.</div></div></div>`;
+            return /** @type {HTMLElement} */ (document.getElementById("new-subtitles-notice"));
+        };
+
+        it("writes what happened into the line that waits for the run's requests, by the run's own sentence", () => {
+            const line = notice("4 5");
+
+            drawRequestsEnded({id: "e1", requests: [5, 4], message: "Lab Bazarr did not delete and blacklist 2 subtitles. The row of each subtitle says why.", done: false});
+
+            expect(line.textContent?.trim()).toBe("Lab Bazarr did not delete and blacklist 2 subtitles. The row of each subtitle says why.");
+            expect(line.querySelector(".inline-status--error")).not.toBeNull();
+            expect(line.hasAttribute("data-subtitle-requests")).toBe(false);
+        });
+
+        it("says a run that did what it asked in the success tone, and escapes the sentence", () => {
+            const line = notice("6");
+
+            drawRequestsEnded({id: "e2", requests: [6], message: "Lab <Bazarr> deleted the subtitle.", done: true});
+
+            expect(line.querySelector(".inline-status--success")?.textContent?.trim()).toBe("Lab <Bazarr> deleted the subtitle.");
+            expect(line.querySelector("Bazarr")).toBeNull();
+        });
+
+        it("leaves a line that waits for other requests as it is", () => {
+            const line = notice("8 9");
+
+            drawRequestsEnded({id: "e3", requests: [8], message: "Lab Bazarr deleted the subtitle.", done: true});
+
+            expect(line.textContent).toContain("Tabularr is asking Lab Bazarr");
+            expect(line.getAttribute("data-subtitle-requests")).toBe("8 9");
+        });
+
+        it("writes a run that ended before its line was drawn into the line once it is drawn", () => {
+            drawRequestsEnded({id: "e4", requests: [7], message: "Lab Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.", done: false});
+            const line = notice("7");
+
+            document.dispatchEvent(new CustomEvent("htmx:afterSettle", {detail: {target: line}}));
+
+            expect(line.textContent?.trim()).toBe("Lab Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.");
+        });
     });
 
     describe("rememberedFilters", () => {
