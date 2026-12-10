@@ -2143,6 +2143,10 @@ All notable changes to this project are documented here. The format follows
   Sonarr or Radarr has rescanned a title whose file a task renamed, moved, or changed, Tabularr
   reads that title again, so Release Info no longer shows the old file until Get Latest from Media
   Managers runs.
+- **Settings — Web Workers says a worker's memory stays until Tabularr restarts.** It said the
+  memory was released after Tabularr sat idle. On Linux, four workers that had grown by 78 MB gave
+  back 10 MB, so the setting, the manual, and the More web workers guide now say to count about
+  100 MB for each added worker.
 - **Connections — A connection a firewall drops is said to have run out of time.** Settings →
   Connections, Events, and a task's message said the server "accepted the connection and sent
   nothing back" when the connection was never made, which sent a person looking at a stuck service
