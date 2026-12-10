@@ -2405,7 +2405,7 @@ All notable changes to this project are documented here. The format follows
   time set in Idle Timeout without a page or an action, each web worker now restarts, where it only
   cleared its caches and kept most of the memory: on Linux, four workers that had grown by 78 MB
   gave back 10 MB, and four that grew by 73 MB now give back 56 MB in the Debian package and 57 MB
-  in the Docker image. A page that loads during the restart is answered, and
+  in the Docker image, and on Windows four that grew by 75 MB give back 76 MB. A page that loads during the restart is answered, and
   nothing a page needs is lost. Idle Memory Release, Idle Timeout, Web Workers, the manual, and the
   More web workers guide say so.
 - **Connections — A connection a firewall drops is said to have run out of time.** Settings →
