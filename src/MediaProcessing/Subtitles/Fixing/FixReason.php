@@ -105,11 +105,11 @@ enum FixReason: string
             self::DurationLimited => 'Limit Cue Duration',
             self::ShortCuesExtended => 'Extend Short Cues',
             self::TimingRepaired => 'Repair Timing Mistakes',
-            self::OverlapsRemoved => 'Overlap removal',
+            self::OverlapsRemoved => 'Overlap Removal',
             self::LongLinesSplit => 'Split Long Cues',
             self::LongLinesWrapped => 'Wrap Long Lines',
             self::ShortLinesUnwrapped => 'Unwrap Short Lines',
-            self::EmptyRemoved => 'Empty Line Removal',
+            self::EmptyRemoved => 'Empty Cue Removal',
         };
     }
 
