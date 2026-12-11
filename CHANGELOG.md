@@ -2556,6 +2556,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — The icon of an app under a season table opens the series in that app.** When the order an
   app uses for a series has no row in the table, the app's icon under the table is a link to the
   series there, as the icons in the Used By column are.
+- **Processing — Restyle Punctuation and Capitals adds no bracket where a brace stands in for
+  one.** A cue such as "- {Heyman] Speed." no longer gains a "[" at its start, and "{sighs) I
+  can't" no longer gains a "(", when Repair Text Errors is off, because the brace typed in the
+  bracket's place already pairs it, and Repair Text Errors is what turns that brace into the bracket.
 - **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
   narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
   the file name and writes its language in full, where it wrote the whole file name and cut English

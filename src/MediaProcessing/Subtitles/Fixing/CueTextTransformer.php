@@ -485,7 +485,9 @@ final class CueTextTransformer
      * braces, so the words after a stray brace would leave the screen. A closing italic tag with no opening tag is a mistake too,
      * but adding the opening tag turns an upright cue italic on a guess, so that restyles. A bracket, a parenthesis, a quotation mark, or a note may
      * open in one cue and close in a later one, as a quotation or a song does, so balancing
-     * those restyles. A quotation mark that pairs with another cue's, which
+     * those restyles, except where a stray brace typed in its place pairs it, as in `{Heyman]`,
+     * because the bracket is then there and only the brace's repair may change it. A quotation
+     * mark that pairs with another cue's, which
      * {@see SrtLine::quoteSpansCues()} reports, is left as it is.
      *
      * @param SrtLine $line the cue being rewritten, for echo labeling and its quotation flag
@@ -592,6 +594,9 @@ final class CueTextTransformer
                     }
                     break;
                 default:
+                    if (self::strayBracePairs($text, $openPunctuation, $closePunctuation)) {
+                        break;
+                    }
                     if (substr_count($text, $openPunctuation) > substr_count($text, $closePunctuation)) {
                         $text = $this->outputFixedCloseSymbols($text, $closePunctuation);
                     } elseif (substr_count($text, $openPunctuation) < substr_count($text, $closePunctuation)) {
@@ -606,6 +611,17 @@ final class CueTextTransformer
         $this->printer->printPregReplace($line, $origText, $text, basename(__FILE__) . ' (' . __LINE__ . ')');
 
         return $text;
+    }
+
+    /**
+     * Whether a brace typed in place of a bracket or a parenthesis pairs the one the cue leaves
+     * open or unopened, as `{Heyman]` or `(sighs}` does, so the cue needs no second bracket at its
+     * far end. A brace that an ASS tag closes, as in `{\an8}`, pairs nothing.
+     */
+    private static function strayBracePairs(string $text, string $open, string $close): bool
+    {
+        return preg_match('/\{[^{}]*' . preg_quote($close, '/') . '/u', $text) === 1
+            || preg_match('/' . preg_quote($open, '/') . '[^{}]*\}/u', $text) === 1;
     }
 
     /**
