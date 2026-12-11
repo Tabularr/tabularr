@@ -739,7 +739,8 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringNotContainsString("\r", $steps);
         self::assertStringNotContainsString('dry run', (string) file_get_contents($out . '/STEPS.md'));
         self::assertSame('The post.', file_get_contents($out . '/' . ReleasePost::FILE));
-        self::assertStringContainsString('with the title `Tabularr 0.2.0 beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
+        // The title writes the version as the release is named, as the websites do.
+        self::assertStringContainsString('with the title `Tabularr 0.2.0-beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
     }
 
     /** openSUSE's steps import the key from the host, which an empty address says is not there. */
@@ -1147,7 +1148,7 @@ final class PrepareReleaseTest extends TestCase
         $facts = ReleaseFacts::fromGit('0.2.0-beta', $git);
 
         self::assertInstanceOf(ReleaseFacts::class, $facts, is_string($facts) ? $facts : '');
-        self::assertSame([self::VERSION, self::COMMIT, 'beta', '0.2.0 beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->label(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
+        self::assertSame([self::VERSION, self::COMMIT, 'beta', 'Tabularr 0.2.0-beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->title(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
         self::assertSame(
             ['runtime-windows' => ['name' => '', 'sha256' => ''], 'runtime-macos' => ['name' => 'frankenphp-1-mac', 'sha256' => str_repeat('b', 64)], 'runtime-sources' => ['name' => 'frankenphp-1-sources.tar', 'sha256' => str_repeat('c', 64)]],
             $facts->builders,
@@ -1348,8 +1349,8 @@ final class PrepareReleaseTest extends TestCase
 
     public function testAStableReleaseAndAPatchReadAsTheyAre(): void
     {
-        self::assertSame('1.0.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->label());
-        self::assertSame('0.1.2 beta', new ReleaseFacts('0.1.2-beta', '0.1.2.1-beta', '', 'beta', '', [])->label());
+        self::assertSame('Tabularr 1.0.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->title());
+        self::assertSame('Tabularr 0.1.2-beta', new ReleaseFacts('0.1.2-beta', '0.1.2.1-beta', '', 'beta', '', [])->title());
     }
 
     public function testATarsMissingEntryIsNull(): void

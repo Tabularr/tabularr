@@ -3821,6 +3821,9 @@ changed offers to restore the backup the update made before it changed anything.
 - **Library — The messages about a library path listed twice, a media server bound to a path, and
   a path that overlaps a work folder name their paths as Show Paths As says.** With Client Paths
   they named them as the server holds them.
+- **Internal — The title of the GitHub release writes the version as the release is named.**
+  `tools/prepare-release.php` titles the release "Tabularr 0.2.0-beta", as the websites write the
+  version, where it wrote "Tabularr 0.2.0 beta".
 
 ### Security
 

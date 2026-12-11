@@ -71,15 +71,13 @@ final readonly class ReleaseFacts
     }
 
     /**
-     * The release as the title of its GitHub release writes it, such as `0.1.0 beta`. It keeps all
-     * three numbers, so a fix release such as 0.1.1 never reads like the release it fixes. The
-     * websites write the release as it is named, such as `0.1.0-beta`, instead.
+     * The title of the GitHub release, such as `Tabularr 0.2.0-beta`. It writes the version as the
+     * release is named, as the websites do, so a fix release such as 0.1.1 never reads like the
+     * release it fixes.
      */
-    public function label(): string
+    public function title(): string
     {
-        [$core, $channel] = explode('-', $this->release . '-', 3);
-
-        return trim($core . ' ' . $channel);
+        return AppVersion::NAME . ' ' . $this->release;
     }
 
     /**
@@ -2141,7 +2139,7 @@ final readonly class ReleaseWriter
     private function steps(string $upload): string
     {
         $release = $this->facts->release;
-        $title = AppVersion::NAME . ' ' . $this->facts->label();
+        $title = $this->facts->title();
         $post = ReleasePost::FILE;
         $image = AppVersion::IMAGE;
         // The packages' own spelling, which sorts a beta before its release.

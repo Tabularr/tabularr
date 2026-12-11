@@ -620,8 +620,9 @@ nothing to say leaves it out. An entry keeps the category lead every other entry
 The GitHub release's text is the release's own block of `CHANGELOG.md` and three fixed parts, so
 nothing is written a second time. `tools/prepare-release.php` writes it to `POST.md` from the tagged
 commit, with each paragraph and bullet on one line, because GitHub shows a line end as a break. The
-release is published as a normal release and not a pre-release, and its title carries the word beta
-until 1.0.
+release is published as a normal release and not a pre-release, and its title is Tabularr and the
+version as the release is named, such as `Tabularr 0.2.0-beta`, so it carries the word beta until
+1.0.
 
 | Part | Source |
 |---|---|
