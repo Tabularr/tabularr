@@ -594,7 +594,12 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
             ['config_key' => 'series'], ['config_key' => 'movies', 'paths' => [['path' => '/media/old']]],
         ]));
-        self::assertSame([400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->{$action}($this->mockRequest($body))));
+        $expected = ['ok' => false, 'error' => $error];
+        // An overlap is what the line under the Path field already says, so the refusal names the field.
+        if (str_contains($error, 'library path')) {
+            $expected['field'] = 'path';
+        }
+        self::assertSame([400, ['Content-Type' => 'application/json; charset=UTF-8'], $expected], self::jsonSnapshot($this->controller->{$action}($this->mockRequest($body))));
     }
 
     public function testUpsertLibraryKeepsItsIdWhenEdited(): void
@@ -900,7 +905,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         self::assertSame(
-            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'This path is inside "S:\\Media\\Old", which is already a library path, and one library path cannot hold another.']],
+            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'This path is inside "S:\\Media\\Old", which is already a library path, and one library path cannot hold another.', 'field' => 'path']],
             self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'movies', 'path' => 'S:/Media/Old/Child', 'media_type' => 'movie']))),
         );
     }
@@ -959,9 +964,51 @@ final class LibraryControllerEndpointsTest extends TestCase
         ], []));
 
         self::assertSame(
-            ['ok' => false, 'error' => 'The path "Z:\\Shows\\Anime" of the library "Shows" is inside "Z:\\Shows", which is already a path of the library "Foreign Shows", and one library path cannot hold another.'],
+            // The folder does not exist here, which the line under the Path field says, so the refusal names the field.
+            ['ok' => false, 'error' => 'The path "Z:\\Shows\\Anime" of the library "Shows" is inside "Z:\\Shows", which is already a path of the library "Foreign Shows", and one library path cannot hold another.', 'field' => 'path'],
             self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => 'Z:/Shows/Anime', 'media_type' => 'series'])))[2],
         );
+    }
+
+    /**
+     * A save refused for a reason the line under the Path field already says, a folder that does
+     * not exist or one that overlaps a library path, names the field, so the dialog says it once.
+     */
+    public function testARefusalThePathLineSaysNamesTheField(): void
+    {
+        $root = $this->createTemporaryDirectory('field-refused-509');
+        mkdir($root . '/Shows');
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => 'shows', 'name' => 'Shows', 'paths' => []],
+            ['config_key' => 'foreign', 'name' => 'Foreign Shows', 'paths' => [['path' => PathNormalizer::normalize($root . '/Shows')]]],
+        ]));
+        // The save refuses with a sentence about the path, as the refusal of a missing folder and of an overlap carry one.
+        $this->syncService->method('saveLibraries')->willReturnCallback(static fn(): Result => Result::invalidArgumentFailure('refused for the test')
+            ->withPathMessage(\App\Core\Models\PathMessage::of('The path "{path}" is refused for the test.', ['{path}' => $root])));
+
+        foreach (['a folder that does not exist' => $root . '/No Such Folder', 'a folder inside a path of another library' => $root . '/Shows'] as $case => $path) {
+            $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => $path, 'media_type' => 'series'])))[2];
+            self::assertIsArray($body, $case);
+            self::assertSame('path', $body['field'] ?? null, $case);
+        }
+    }
+
+    /**
+     * A save refused for a reason the line under the Path field does not say names no field, so
+     * the dialog says it, also when the folder is missing and the refusal is about something else.
+     */
+    public function testARefusalThePathLineDoesNotSayNamesNoField(): void
+    {
+        $root = $this->createTemporaryDirectory('field-not-refused-509');
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'name' => 'Shows', 'paths' => []]]));
+        $this->syncService->method('saveLibraries')->willReturn(Result::fileSystemFailure('Configuration is read only'));
+
+        foreach ([$root, $root . '/No Such Folder'] as $path) {
+            $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => $path, 'media_type' => 'series'])))[2];
+
+            self::assertIsArray($body);
+            self::assertArrayNotHasKey('field', $body, $path);
+        }
     }
 
     /** Show Paths As set to Client Paths, with `$root` mounted as `Q:` on the person's computer. */

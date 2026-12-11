@@ -968,6 +968,21 @@ class LibraryController
     }
 
     /**
+     * Whether the line under the Path field already says why a save of `$pathValue` is refused,
+     * which it does for a new or changed path whose folder does not exist and for a path that
+     * overlaps a library path, as {@see validatePath()} checks them. The refusal then names the
+     * field with `field`, and the dialog leaves its own line empty and focuses the field, so the
+     * problem is said once, beside the field it is about.
+     */
+    private function pathLineSaysIt(string $pathValue, string $origPath, string $libraryKey): bool
+    {
+        $normalized = PathNormalizer::normalize($pathValue);
+
+        return $this->overlappingLibraryPath($normalized, $origPath, $libraryKey) !== null
+            || ($normalized !== $origPath && $this->rootGuard->directoryExists($normalized) === false);
+    }
+
+    /**
      * Upsert a path within a library and return the re-rendered list partial.
      *
      * POST /settings/libraries/path/upsert
@@ -1109,6 +1124,7 @@ class LibraryController
                 return Response::json([
                     'ok'    => false,
                     'error' => LibraryPathOverlap::refusal($normalized, $existingNorm)->spelled($this->pathDisplay->display(...)),
+                    'field' => 'path',
                 ], 400);
             }
         }
@@ -1196,7 +1212,13 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertPath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
+            $refusal = ['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))];
+
+            // A refusal about a path carries the path apart from its words, which a refusal for
+            // another reason, such as a settings file that cannot be written, does not.
+            $aboutThePath = $result->getPathMessage() !== null && $this->pathLineSaysIt($pathValue, $origPath, $libraryKey);
+
+            return Response::json($aboutThePath ? $refusal + ['field' => 'path'] : $refusal, 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         $savedPath = $this->pathMetadata->stored($pathValue);

@@ -540,6 +540,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Add Library Path dialog says a missing folder or an overlapping path once.** A
+  save refused for a folder that does not exist or a path that overlaps a library path leaves the
+  line beside Save empty and puts the cursor back in the Path field, where the line under the
+  field already says why. Both lines said it before.
+
 - **Library — The line under the Path field of the Add Library Path dialog says which path holds
   which.** For a folder that overlaps a library path it shows the sentence the save refuses the
   folder with, such as This path holds "Q:\Foreign Shows", which is already a library path, and
@@ -556,7 +561,8 @@ All notable changes to this project are documented here. The format follows
   Result shows a pt-BR track as pt-BR and an es-419 track as es-419, where it showed pt and es.
 - **UI — The Preset list of the Tracks Preset Builder is as wide as the Preset list of the
   Column, Filter, and Style Preset Builders.** A long preset name is cut there as it is in the other
-  builders, and the Name field beside it shows the whole name.
+  builders, and the Name field beside it shows the whole name. The Description field takes a row
+  of its own below them, as wide as the header, so a preset's description shows whole.
 
 - **Library — The message about two overlapping library paths says which path holds which.** It
   reads, for example, This path is inside "S:\Media\Foreign Shows", which is already a library

@@ -149,11 +149,28 @@ export function settleModalFormRequest(event, formId, modalId, messageId, keepOp
     // A failure with no JSON body, which a fatal error or a proxy error page produces,
     // otherwise leaves the dialog silent and the save looks as though it never happened.
     let text = "Save failed";
+    /** @type {unknown} */
+    let body = null;
     try {
-        text = extractErrorMessage(JSON.parse(String(detail.xhr?.responseText ?? "")), text);
+        body = JSON.parse(String(detail.xhr?.responseText ?? ""));
+        text = extractErrorMessage(body, text);
     } catch {
         // The error body is not JSON, so the generic message stands.
     }
+
+    // A refusal that the line beside a field already says names that field, and a field whose
+    // line says it carries `data-field-says-refusal`, so the problem is said once: this line stays
+    // empty, the field takes the focus, and `field-refused` tells it, so its own line checks the
+    // value again. A field without the marker leaves the refusal to this line.
+    const field = body !== null && typeof body === "object" ? String(/** @type {{field?: unknown}} */ (body).field ?? "") : "";
+    const control = field === "" ? null : origin.querySelector(`[name="${CSS.escape(field)}"][data-field-says-refusal]`);
+    if (control instanceof HTMLElement) {
+        setModalMessageEl(messageEl, "", "");
+        control.focus();
+        control.dispatchEvent(new CustomEvent("field-refused"));
+        return false;
+    }
+
     setModalMessageEl(messageEl, text, "error");
     return false;
 }

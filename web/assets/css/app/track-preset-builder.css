@@ -41,29 +41,26 @@
     margin-inline-start: auto;
 }
 
-/* The description's label and field take the room the row has left. */
+/* The description's label and field take a row of their own, the header's second, because the
+   Preset list and the Name field fill the first, so the description has the whole width of the
+   header whatever the preset's name. */
 .tpb-header-field--description {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
 }
 
 /* The name is a `control--fit` field, as wide as the name it holds, and never narrower than the
    Name field of the Column, Filter, and Style Preset Builders, so a long name shows whole where the
-   row has room, as the Preset field beside it does, and the description takes what is left. It
+   row has room, while the Preset list beside it cuts the name as the other builders' lists do. It
    stops at the width of its row. A browser without `field-sizing` keeps the builders' width. */
 .tpb-name {
     min-width: var(--builder-name-width);
     max-width: 100%;
 }
 
-/* The description takes the room the header has left after the name, up to a cap 12rem larger
-   than the name's, the room the Name field gave up when it went from 28rem to the builders'
-   width. Its basis is small, because the header's fields move to a second row only when their
-   bases do not fit, and a basis as large as the cap sent the description there while it had a
-   good width beside the name. */
+/* The description takes what its label leaves of its row, to the end of the header. */
 .tpb-description {
-    flex: 1 1 12rem;
+    flex: 1 1 auto;
     min-width: 0;
-    max-width: 42rem;
 }
 
 .tpb-body {
