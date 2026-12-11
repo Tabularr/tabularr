@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags;
 
+use App\Core\Utils\ListWords;
 use App\Library\Exclusions\ExtensionListParser;
 
 /**
@@ -38,6 +39,15 @@ final class TitleTagFileScope
     public static function normalize(string $raw): string
     {
         return implode(', ', self::tokens($raw));
+    }
+
+    /**
+     * The field's extensions and groups as a sentence names them, such as "@video or @disc" or
+     * "@video, @disc, or iso", because a rule looks at a file of any of them.
+     */
+    public static function listed(string $raw): string
+    {
+        return ListWords::joined(self::tokens($raw), 'or');
     }
 
     /**

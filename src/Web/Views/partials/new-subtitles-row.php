@@ -32,13 +32,15 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * track, whose number stands before its language, shows its own title, or nothing when it has none.
  * A file and a track therefore read alike, whether or not Embedded Subtitles lists tracks.
  *
- * A waiting row has Review, Move to Trash for a file, and Checked, or Still Fits the Video
- * after its video changed from outside Tabularr. A waiting file a subtitle manager such as Bazarr
+ * A waiting row has Review, Move to Trash for a file, and Checked, or Still Fits the Video after
+ * its video changed from outside Tabularr. A waiting file a subtitle manager such as Bazarr
  * reported also has Delete and Blacklist, which asks first, and Ask Bazarr to Sync beside a timing
- * alert, while a subtitle manager connection is turned on. While such a request is on its way the
- * row says that it waits for the subtitle manager, and once a sync ended it says what the sync
- * moved, with Compare. A file whose subtitle manager's history the background has not read yet
- * says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
+ * alert, while a subtitle manager connection is turned on. A waiting row without Delete and
+ * Blacklist, such as a subtitle a scan found, keeps an empty place where it goes, which takes room
+ * only while another row of the page has the button, so Review stays in line from row to row.
+ * While a request to the subtitle manager is on its way the row says that it waits for it, and
+ * once a sync ended it says what the sync moved, with Compare. A file whose subtitle manager's
+ * history the background has not read yet says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
  * a button that opens Edit Subtitles on that step, such as Fix for Long lines, and Review marks
  * every such step in the dialog's bar. A check against the audio of the video shows as an alert
  * marked with a wave, which opens Sync to Audio, with Sync to Audio beside a change to write. A
@@ -241,6 +243,8 @@ $whenHtml = match (true) {
                             data-confirm-title="Delete and Blacklist This Subtitle?" data-confirm-variant="danger" data-confirm-ok="Delete and Blacklist"
                             data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
                 <?php endif; ?>
+            <?php else: ?>
+                <span class="ns-no-blacklist" aria-hidden="true"></span>
             <?php endif; ?>
             <?php if ($row->isTrack()): ?>
                 <span class="ns-no-trash" aria-hidden="true"></span>

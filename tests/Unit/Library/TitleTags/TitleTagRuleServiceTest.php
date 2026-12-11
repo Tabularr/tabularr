@@ -1465,7 +1465,18 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'any_file', fileExtensions: '@VIDEO, .iso');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('A title matches when any of its @video, iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
+        self::assertSame('A title matches when any of its @video or iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
+    }
+
+    /** Three or more groups and extensions read as a list, with commas and "or" before the last. */
+    public function testAPreviewJoinsThreeFileGroupsWithCommasAndOr(): void
+    {
+        $preview = $this->rules->previewConditions([
+            $this->condition('title', 'kind', 'eq', ['movie']),
+        ], 'every_file', fileExtensions: '@video, @disc, iso');
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame('A title matches when every one of its @video, @disc, or iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
     }
 
     /** A rule that cannot be read keeps its queued titles for Sync Title Tags, and the others run. */

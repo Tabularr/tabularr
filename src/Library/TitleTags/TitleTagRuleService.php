@@ -973,14 +973,14 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
 
     /**
      * What the rule asks, as a person says it when the matcher gave the conditions' words, such as
-     * "A title matches when any of its @video, @disc files matches: it has a video track whose
+     * "A title matches when any of its @video or @disc files matches: it has a video track whose
      * Width is 3840 or more.", with the files it looks at named when its File Extensions field
      * leaves some out.
      */
     private static function explain(TitleTagRule $rule, string $conditionsText): string
     {
         if ($conditionsText !== '') {
-            $files = ($rule->fileExtensions === TitleTagFileScope::EVERY_FILE ? '' : $rule->fileExtensions . ' ') . 'files';
+            $files = ($rule->fileExtensions === TitleTagFileScope::EVERY_FILE ? '' : TitleTagFileScope::listed($rule->fileExtensions) . ' ') . 'files';
             return 'A title matches when ' . match ($rule->fileMatchMode) {
                 'every_file' => 'every one of its ' . $files . ' matches',
                 'no_file' => 'none of its ' . $files . ' matches',
