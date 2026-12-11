@@ -55,7 +55,7 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
         return array_map(static fn(FileReportDetail $detail): string => $detail->text, $factory->select($tracks, $planned, $languages, $formats)->details);
     }
 
-    /** Convert Embedded ASS to SRT with cleaning on, as the staged file the owner read ran it. */
+    /** Convert Embedded ASS to SRT with cleaning on, as a staged file of that task runs it with its defaults. */
     public function testThePickedSubtitleIsNamedWithItsLanguageAndFormatAndTheRunsScope(): void
     {
         $tracks = new SubtitleTrackCollection([self::track(2, 'en', 'ass'), self::track(3, 'fr', 'ass'), self::track(4, 'en', 'sup')]);
