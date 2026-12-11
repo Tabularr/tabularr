@@ -198,8 +198,23 @@ $strip = $panel['strip'];
                         </thead>
                         <tbody>
                             <?php foreach ($panel['rows'] as $row): ?>
-<?php $keep = $row['keep'] ?? ''; $keptLine = $keep === 'kept' || $keep === 'every'; ?>
-<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?><?= $keptLine ? ' is-kept' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $row['join'] && !$keptLine ? ' data-tooltip="This cue sits at a join between two parts."' : '' ?><?= $keep === 'every' ? ' data-tooltip="Keep Every Line keeps this line, which the check would take out."' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"<?= $keep === 'no_place' ? ' data-tooltip="The video lacks the scene of this line, so it has no place between the lines around it."' : '' ?>><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><?php if ($keep === 'can_keep'): ?><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="keep" data-tooltip="Keeps this line and moves it with the lines around it">Keep</button><?php else: ?><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span><?php endif; ?></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($keep === 'kept'): ?><span class="sm-sync-take-out"><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="" data-tooltip="Takes this line out again, as the check would">Take Out</button></span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<?php
+// A kept line is marked at its number. A line of a scene the video lacks is marked as placed, and
+// its Take Out sends Remove while Keep Every Line keeps it, or clears the Keep a person chose.
+$keep = $row['keep'] ?? '';
+$keptLine = $keep === 'kept' || $keep === 'every';
+$placedLine = $keep === 'placed';
+$noPlace = 'The video lacks the scene of this line, so it has no place between the lines around it.';
+$keepChoice = !empty($panel['keepEvery']) ? '' : 'keep';
+$takeOutChoice = !empty($panel['keepEvery']) ? 'remove' : '';
+$rowTooltip = match (true) {
+    $placedLine => $noPlace . ' It is kept after the line before it, where it shows over the lines around it.',
+    $keep === 'every' => 'Keep Every Line keeps this line, which the check would take out.',
+    $row['join'] && !$keptLine => 'This cue sits at a join between two parts.',
+    default => '',
+};
+?>
+<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?><?= $keptLine ? ' is-kept' : '' ?><?= $placedLine ? ' is-placed' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $rowTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($rowTooltip) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"<?= $keep === 'can_place' ? ' data-tooltip="' . ViewEscape::escape($noPlace) . '"' : '' ?>><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><?php if ($keep === 'can_keep' || $keep === 'can_place'): ?><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $keepChoice ?>" data-tooltip="<?= $keep === 'can_place' ? 'Keeps this line after the line before it, though the video lacks its scene' : 'Keeps this line and moves it with the lines around it' ?>">Keep</button><?php else: ?><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span><?php endif; ?></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($keep === 'kept' || $placedLine): ?><span class="sm-sync-take-out"><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $placedLine ? $takeOutChoice : '' ?>" data-tooltip="<?= $placedLine ? 'Takes this line out, because the video lacks its scene' : 'Takes this line out again, as the check would' ?>">Take Out</button></span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -237,7 +252,7 @@ $strip = $panel['strip'];
                     <div class="sm-speech-track" aria-label="Speeds to Try" data-combo="<?= $speedCombo ?>" data-action-change="subtitles.speech-speeds"></div>
                 </div>
                 <?php if ($ready && $panel['after'] !== null): ?>
-                    <label class="sm-sync-setting sm-speech-keep-every" data-tooltip="Keeps the lines the check would take out, each moved with the lines around it">
+                    <label class="sm-sync-setting sm-speech-keep-every" data-tooltip="Keeps every line the check would take out, each moved with the lines around it. A line of a scene the video lacks is kept after the line before it and marked, so you can take it out with its Take Out button">
                         <span class="sm-sync-label">Keep Every Line</span>
                         <input type="checkbox" data-action-change="subtitles.speech-keep-every"<?= !empty($panel['keepEvery']) ? ' checked' : '' ?>>
                     </label>

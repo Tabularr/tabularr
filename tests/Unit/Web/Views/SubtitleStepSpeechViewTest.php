@@ -44,7 +44,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['Fairly sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//td/span[@data-tooltip]'));
     }
 
-    /** A line the check takes out offers Keep when it has a place, says why when it has none, and a kept line offers Take Out. */
+    /** A line the check takes out offers Keep, says why when it has no place, and a kept line offers Take Out. */
     public function testALineTakenOutCanBeKeptAndTakenOutAgain(): void
     {
         $html = self::render(self::panel());
@@ -53,7 +53,21 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="2"]//button[@data-action="subtitles.speech-keep"][@data-choice="keep"]'));
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="3"][contains(@class, "is-kept")]//button[@data-action="subtitles.speech-keep"][@data-choice=""]'));
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"]//span[contains(@data-tooltip, "has no place")]'));
-        self::assertCount(0, self::nodes($html, '//tr[td[1]="4"]//button'));
+        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="4"]//button[@data-choice="keep"][contains(@data-tooltip, "though the video lacks its scene")]'));
+    }
+
+    /**
+     * While Keep Every Line is on, a line of a scene the video lacks is kept and its row is marked,
+     * with a tooltip that says it had no place in the video, and its Take Out sends Remove, because
+     * the option would keep it otherwise.
+     */
+    public function testAKeptLineWithNoPlaceIsMarkedAndCanBeTakenOut(): void
+    {
+        $panel = self::panel();
+        $html = self::render([...$panel, 'keepEvery' => true, 'rows' => [$panel['rows'][0], [...$panel['rows'][2], 'n' => 4, 'keep' => 'placed']]]);
+
+        self::assertCount(1, self::nodes($html, '//tr[td[1]="4"][contains(@class, "is-placed")][contains(@data-tooltip, "has no place between the lines around it. It is kept after the line before it")]'));
+        self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="4"]//button[@data-action="subtitles.speech-keep"][@data-choice="remove"]'));
     }
 
     /** While the audio is read, the step says that the read may take a few minutes and holds the place where its progress shows. */
@@ -84,7 +98,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
             'strip' => ['lengthMs' => 20_000, 'speech' => [[1_000, 2_000]], 'now' => [[4_000, 6_000]], 'after' => [[3_500, 5_500]], 'joins' => []],
             'parts' => [['number' => 1, 'lines' => '1', 'at' => '', 'moves' => '0.5 seconds earlier', 'speed' => 'No Change', 'sure' => 'Fairly sure', 'sureReason' => 'This part fits here 2.6 times better than anywhere else.', 'seekMs' => 0]],
             'keepEvery' => false,
-            'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'no_place')],
+            'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'can_place')],
             'source' => ['kind' => 'text', 'text' => ''], 'after' => ['kind' => 'text', 'text' => ''],
             'audioTracks' => [['value' => '0', 'label' => 'Chosen by Tabularr']], 'audioTrack' => '0', 'otherTrack' => null,
             'speeds' => 'No Change', 'speedOptions' => [['value' => 'pal', 'label' => 'Changes to and from 25 fps']], 'speedChoice' => 'pal',

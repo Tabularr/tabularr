@@ -96,7 +96,7 @@ final class SubtitleSyncTaskOption
                 ['value' => self::SPEEDS_NONE, 'label' => 'No Change Only'],
             ]],
         ['key' => self::KEEP_EVERY_LINE, 'type' => 'checkbox', 'label' => 'Keep Every Line', 'heading' => 'Sync',
-            'description' => 'With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.'],
+            'description' => 'With Against the Audio, the sync takes out no line. A line the check would take out is moved with the lines around it, and a line of a scene the video does not have, which has no place between them, is kept after the line before it, where it shows for its own length over the lines around it.'],
         ['key' => self::OFFSET, 'type' => 'number', 'label' => 'Subtitle Time Offset', 'unit' => 'ms', 'heading' => 'Sync',
             'min' => -SubtitleSyncChange::MAX_OFFSET_MS, 'max' => SubtitleSyncChange::MAX_OFFSET_MS,
             'description' => 'Every cue moves by this many milliseconds. A negative offset shows the subtitles earlier, and a cue that would end before the video starts is removed.'],

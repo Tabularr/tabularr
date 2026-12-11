@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Timing;
 
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\CueListLoaderFactory;
 
 final class SubtitleRetimerTest extends TestCase
 {
@@ -418,6 +420,29 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         self::assertTrue($result->isInvalidArgumentFailure());
         self::assertSame('Line 2 would start before line 1, so the parts would put the lines out of order.', $result->getMessage());
+    }
+
+    /**
+     * Keep Every Line keeps a line of a scene the video lacks after the line before it, where it
+     * shows its whole length over the next line, and the file keeps its lines in order, so the
+     * retimer writes it rather than refuse the change or end it where the next part starts.
+     */
+    public function testALineKeptWithNoPlaceIsWrittenAfterTheLineBeforeItForItsWholeLength(): void
+    {
+        $text = "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:01:00,000 --> 00:01:03,000\nA scene the video lacks\n\n"
+            . "3\n00:01:31,000 --> 00:01:33,000\nB\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -78_000)])->getValue();
+        $kept = SpeechKeptLines::applied($change, CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues, true, []);
+
+        $result = (new SubtitleRetimer())->retime($text, 'srt', $kept);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(
+            "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:00:12,000 --> 00:00:15,000\nA scene the video lacks\n\n"
+            . "3\n00:00:13,000 --> 00:00:15,000\nB\n",
+            $result->getValue()->text,
+        );
+        self::assertSame([], $result->getValue()->takenOut);
     }
 
     /** @param list<SubtitleSyncPart> $parts */

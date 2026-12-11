@@ -8,7 +8,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {clockOf, lineAt, paintSpeech, paintViews, pointUnder, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
 import {stepPlayer, useSubtitles} from 'app/subtitle-step-player';
-import {beginStep, endStep, STEP_RENDER_EVENT, stepOptions} from 'app/subtitle-step-table';
+import {beginStep, endStep, setFocus, STEP_RENDER_EVENT, stepOptions, stepRequest} from 'app/subtitle-step-table';
 
 vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn(), useSubtitles: vi.fn(), stepPlayer: vi.fn(() => null)}));
 
@@ -158,6 +158,18 @@ describe('subtitle-step-speech', () => {
         box.checked = true;
         box.dispatchEvent(new Event('change', {bubbles: true}));
         expect(stepOptions()).toMatchObject({speech_keep_every_line: true});
+    });
+
+    it('sends a Take Out of a line Keep Every Line keeps as Remove, and its Keep clears the choice', () => {
+        const root = drawPanel();
+        setFocus('external:7:/m/a.es.srt');
+        root.insertAdjacentHTML('beforeend', '<button class="out" data-action="subtitles.speech-keep" data-line="4" data-choice="remove">Take Out</button><button class="back" data-action="subtitles.speech-keep" data-line="4" data-choice="">Keep</button>');
+
+        /** @type {HTMLElement} */ (root.querySelector('.out')).click();
+        expect(stepRequest().sources?.[0]?.line_overrides).toEqual({'line:4': 'remove'});
+
+        /** @type {HTMLElement} */ (root.querySelector('.back')).click();
+        expect(stepRequest().sources?.[0]?.line_overrides).toBeUndefined();
     });
 
     it('offers Ask Bazarr to Sync only while the strip can ask, and presses the strip\'s button', () => {

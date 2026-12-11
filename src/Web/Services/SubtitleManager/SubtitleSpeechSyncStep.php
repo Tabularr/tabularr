@@ -195,12 +195,14 @@ final readonly class SubtitleSpeechSyncStep
         }
 
         $keepEvery = SubtitleSyncTaskOption::keepsEveryLine($request->options);
-        $kept = SpeechKeptLines::linesOf(self::choicesOf($request, $focus)) ?? [];
+        $choices = self::choicesOf($request, $focus);
+        $kept = SpeechKeptLines::linesOf($choices) ?? [];
+        $out = SpeechKeptLines::takenOutOf($choices) ?? [];
         $panel['keepEvery'] = $keepEvery;
         $preview = $this->previewer->preview($video, $source, $change);
         $checked = $change;
         if ($change !== null && ($keepEvery || $kept !== []) && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
-            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept);
+            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept, $out);
             $preview = $this->previewer->preview($video, $source, $change);
         }
         if ($preview->state !== SubtitlePreviewState::Ready || $preview->cues === null) {
@@ -216,6 +218,7 @@ final readonly class SubtitleSpeechSyncStep
         $panel['rows'] = self::withKeeps(
             $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss()),
             $checked,
+            $change,
             $preview->cues->cues,
             $keepEvery,
         );
@@ -262,27 +265,30 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
-     * The rows with what a person can do about a line the check takes out: a row the check takes
-     * out and a person kept says so and can be taken out again, a row still taken out can be
-     * kept when it has a place between the lines around it, and one that has none says why. With
-     * Keep Every Line on, a row is kept by the option, so it offers no choice of its own.
+     * The rows with what a person can do about a line the check takes out. A line of a scene the
+     * video lacks, which has no place between the lines around it, is `placed` while it is kept,
+     * so its row is marked and offers Take Out. Any other kept line is `every` while Keep Every
+     * Line keeps it, with no choice of its own, and `kept` when a person kept it, which offers
+     * Take Out. A line still taken out is `can_keep`, or `can_place` when it has no place, and
+     * offers Keep.
      *
      * @param list<SpeechRow> $rows
      * @param list<Cue> $cues
      * @return list<SpeechRow>
      */
-    private static function withKeeps(array $rows, ?SubtitleSyncChange $checked, array $cues, bool $keepEvery): array
+    private static function withKeeps(array $rows, ?SubtitleSyncChange $checked, ?SubtitleSyncChange $written, array $cues, bool $keepEvery): array
     {
         if ($checked === null) {
             return $rows;
         }
-        $starts = SpeechKeptLines::starts($cues);
+        $spans = SpeechKeptLines::spans($cues);
         foreach ($rows as $i => $row) {
-            $takenOut = $checked->takesOut($row['n']);
+            $line = $row['n'];
             $rows[$i]['keep'] = match (true) {
-                !$takenOut => '',
+                !$checked->takesOut($line) => '',
+                $written?->isPlaced($line) === true && !$row['removed'] => 'placed',
                 !$row['removed'] => $keepEvery ? 'every' : 'kept',
-                $checked->keeping([$row['n']], $starts)->takesOut($row['n']) => 'no_place',
+                $checked->keeping([$line], $spans)->isPlaced($line) => 'can_place',
                 default => 'can_keep',
             };
         }

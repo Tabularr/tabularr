@@ -510,7 +510,8 @@ registerActions({
         const key = focusKey();
         const line = Math.trunc(Number(element.dataset.line || 0));
         if (key && line > 0) {
-            setChoice(key, `${KEPT_LINE}${line}`, element.dataset.choice === "keep" ? "keep" : "");
+            const choice = element.dataset.choice;
+            setChoice(key, `${KEPT_LINE}${line}`, choice === "keep" || choice === "remove" ? choice : "");
             requestStepRender();
         }
     },

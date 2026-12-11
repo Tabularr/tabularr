@@ -39,11 +39,16 @@ final readonly class SubtitleSyncChange
      *        of one part in its description.
      * @param int|null $untilMs Where a cut ends the subtitle, in its own time before the change,
      *        or null when nothing ends it. {@see window()} sets it.
+     * @param array<int, SubtitleSyncPart> $placed The kept lines that have no place between the
+     *        lines around them, each by its number with a part of its own line, which
+     *        {@see keeping()} places after the line before it. They are in no part of `$parts`, so
+     *        no join is made at them and no line of a part ends where they start.
      */
     private function __construct(
         public array $parts,
         private SubtitleSpeed $speed,
         public ?int $untilMs = null,
+        public array $placed = [],
     ) {}
 
     /**
@@ -149,36 +154,87 @@ final readonly class SubtitleSyncChange
      * The change with each of these lines kept where it would be taken out, moved by a part
      * beside it: the part of the line before it when the line lands after that line and before
      * the next part starts, and otherwise the part of the line after it when the line lands
-     * before that line and after the line before it. A line that lands out of order under both,
-     * as a line of a scene the video lacks does, has no place between its neighbors and stays
-     * taken out, because the retimer refuses lines out of order. Lines are kept in the order of
-     * the file, so a run of kept lines keeps its order.
+     * before that line and after the line before it. Lines are kept in the order of the file, so
+     * a run of kept lines keeps its order.
+     *
+     * A line that lands out of order under both neighbors, as a line of a scene the video lacks
+     * does, has no place between them, so it is placed after the line before it: it starts where
+     * that line ends, or where the line after it starts when that comes first, so the lines stay
+     * in order, and it keeps its own length, so it shows long enough to read, over the lines
+     * around it. A line with no line before it ends where the line after it starts.
+     * {@see isPlaced()} names such a line.
      *
      * @param list<int> $lines The lines to keep, numbered from 1.
-     * @param array<int, int> $startsMs Each line's start before the change, by its number.
+     * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
      */
-    public function keeping(array $lines, array $startsMs): self
+    public function keeping(array $lines, array $spansMs): self
     {
         /** @var non-empty-list<SubtitleSyncPart> $parts */
         $parts = $this->parts;
+        $startsMs = array_map(static fn(array $span): int => $span[0], $spansMs);
         $lines = array_values(array_unique($lines));
         sort($lines);
+        $noPlace = [];
         foreach ($lines as $line) {
             if (!isset($startsMs[$line]) || self::indexIn($parts, $line) !== null) {
                 continue;
             }
             [$before, $after] = self::neighbors($parts, $line, $startsMs);
             $place = self::placeOf($parts, $line, $startsMs, $before, $after);
-            if ($place !== null) {
-                $part = $parts[$place];
-                $listed = [...$part->lines, $line];
-                sort($listed);
-                $grown = new SubtitleSyncPart($listed, $part->factor, $part->offsetMs, $part->throughEnd);
-                $parts = array_map(static fn(SubtitleSyncPart $other): SubtitleSyncPart => $other === $part ? $grown : $other, $parts);
+            if ($place === null) {
+                $noPlace[] = $line;
+                continue;
             }
+            $part = $parts[$place];
+            $listed = [...$part->lines, $line];
+            sort($listed);
+            $grown = new SubtitleSyncPart($listed, $part->factor, $part->offsetMs, $part->throughEnd);
+            $parts = array_map(static fn(SubtitleSyncPart $other): SubtitleSyncPart => $other === $part ? $grown : $other, $parts);
         }
 
-        return new self($parts, $this->speed, $this->untilMs);
+        return new self($parts, $this->speed, $this->untilMs, self::placedAfter($parts, $noPlace, $spansMs, $this->placed));
+    }
+
+    /**
+     * The lines with no place between their neighbors, each with a part of its own line that
+     * puts it after the line before it and keeps its length.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param list<int> $lines In the order of the file.
+     * @param array<int, array{int, int}> $spansMs
+     * @param array<int, SubtitleSyncPart> $placed The lines placed already.
+     * @return array<int, SubtitleSyncPart>
+     */
+    private static function placedAfter(array $parts, array $lines, array $spansMs, array $placed): array
+    {
+        $startsMs = array_map(static fn(array $span): int => $span[0], $spansMs);
+        foreach ($lines as $line) {
+            [$start, $end] = $spansMs[$line];
+            $before = null;
+            for ($other = $line - 1; $other >= 1 && $before === null; $other--) {
+                $index = self::indexIn($parts, $other);
+                $part = $placed[$other] ?? ($index === null ? null : $parts[$index]);
+                $before = $part === null || !isset($spansMs[$other]) ? null : [$part->timeOf($spansMs[$other][0]), $part->timeOf($spansMs[$other][1]), $part];
+            }
+            [, $after] = self::neighbors($parts, $line, $startsMs);
+            $nextStart = $after === null ? null : $parts[$after[1]]->timeOf($startsMs[$after[0]]);
+            $factor = $before !== null ? $before[2]->factor : ($after !== null ? $parts[$after[1]]->factor : 1.0);
+            $length = max(0, (int) round(($end - $start) * $factor));
+            $at = match (true) {
+                $before !== null => max($before[0], $nextStart === null ? $before[1] : min($before[1], $nextStart)),
+                $nextStart !== null => $nextStart - $length,
+                default => $start,
+            };
+            $placed[$line] = new SubtitleSyncPart([$line], $factor, max(0, $at) - (int) round($start * $factor));
+        }
+
+        return $placed;
+    }
+
+    /** Whether this line is kept though it has no place between the lines around it, so {@see keeping()} placed it after the line before it. */
+    public function isPlaced(int $line): bool
+    {
+        return isset($this->placed[$line]);
     }
 
     /**
@@ -250,15 +306,15 @@ final readonly class SubtitleSyncChange
         return $this->coversEveryLine() && $this->parts[0]->movesNothing() && $this->untilMs === null;
     }
 
-    /** The part that moves the line with this number, or null when the line is taken out. */
+    /** The part that moves the line with this number, a placed line's own included, or null when the line is taken out. */
     public function partOf(int $line): ?SubtitleSyncPart
     {
         $index = $this->partIndexOf($line);
 
-        return $index === null ? null : $this->parts[$index];
+        return $index === null ? $this->placed[$line] ?? null : $this->parts[$index];
     }
 
-    /** The place in {@see $parts} of the part that moves this line, or null when it is taken out. */
+    /** The place in {@see $parts} of the part that moves this line, or null when it is taken out or {@see isPlaced()}. */
     public function partIndexOf(int $line): ?int
     {
         foreach ($this->parts as $index => $part) {
@@ -278,7 +334,7 @@ final readonly class SubtitleSyncChange
 
     /**
      * The numbers of the lines the change takes out of a subtitle of `$lineCount` lines, in
-     * order: every line no part covers.
+     * order: every line no part covers and {@see keeping()} did not place.
      *
      * @return list<int>
      */
@@ -286,7 +342,7 @@ final readonly class SubtitleSyncChange
     {
         $out = [];
         for ($line = 1; $line <= $lineCount; $line++) {
-            if ($this->partIndexOf($line) === null) {
+            if ($this->partOf($line) === null) {
                 $out[] = $line;
             }
         }

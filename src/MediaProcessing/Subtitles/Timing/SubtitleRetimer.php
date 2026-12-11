@@ -14,7 +14,8 @@ use App\MediaProcessing\Subtitles\CueTime;
  *
  * Each cue moves by the part of the change that covers its line, where lines are numbered from 1
  * in file order: each timing line of SRT or WebVTT, and each Dialogue or Comment event of ASS or
- * SSA. A line no part covers is taken out. Where one part ends and the next begins, a line of the
+ * SSA. A line no part covers is taken out, unless the change placed it as a kept line with no
+ * place between the lines around it, which keeps its own times. Where one part ends and the next begins, a line of the
  * earlier part that would run past the start of the later part's first line ends there, so the
  * written file never overlaps a join, and a change that would start a line before a line of an
  * earlier part is refused, because the lines would run out of order.
@@ -158,14 +159,16 @@ final class SubtitleRetimer
         foreach ($timings as $at => [, $match]) {
             $number = $at + 1;
             $part = $change->partIndexOf($number);
-            if ($part === null) {
+            if ($part === null && !$change->isPlaced($number)) {
                 $takenOut[] = $number;
                 continue;
             }
             $cue = $change->cueTimes(self::readTime($match[2]), self::readTime($match[4]), $number);
             if ($cue !== null) {
                 $times[$number] = $cue;
-                $partOf[$number] = $part;
+                if ($part !== null) {
+                    $partOf[$number] = $part;
+                }
             }
         }
         $joined = self::joined($times, $partOf);
@@ -206,16 +209,21 @@ final class SubtitleRetimer
      * The kept lines' times with every join made safe: a line of one part that would run past the
      * earliest start of a later part ends at that start. A line that would itself start there or
      * later is refused, because the parts would put the lines out of order. A change of one part
-     * has no join, so its lines keep the overlaps they had.
+     * has no join, so its lines keep the overlaps they had, and so does a line kept with no place
+     * between the lines around it, which has no part here, because
+     * {@see SubtitleSyncChange::keeping()} placed it in order and it keeps its length on purpose.
      *
      * @param array<int, array{int, int}> $times Each kept line's start and end, by its number.
-     * @param array<int, int> $partOf Each kept line's part, by its number.
+     * @param array<int, int> $partOf Each kept line's part, by its number, which a placed line has none of.
      * @return Result<array<int, array{int, int}>>
      */
     private static function joined(array $times, array $partOf): Result
     {
         $earliest = [];
         foreach ($times as $line => [$start]) {
+            if (!isset($partOf[$line])) {
+                continue;
+            }
             $part = $partOf[$line];
             if (!isset($earliest[$part]) || $start < $earliest[$part][0]) {
                 $earliest[$part] = [$start, $line];
@@ -231,6 +239,9 @@ final class SubtitleRetimer
             }
         }
         foreach ($times as $line => [$start, $end]) {
+            if (!isset($partOf[$line])) {
+                continue;
+            }
             $limit = $after[$partOf[$line]];
             if ($limit === null || $end <= $limit[0]) {
                 continue;
@@ -355,7 +366,7 @@ final class SubtitleRetimer
         foreach ($events as $at => $event) {
             $number = $at + 1;
             $part = $change->partIndexOf($number);
-            if ($part === null) {
+            if ($part === null && !$change->isPlaced($number)) {
                 $takenOut[] = $number;
                 continue;
             }
@@ -363,7 +374,9 @@ final class SubtitleRetimer
             $cue = $read === null ? null : $change->cueTimes($read['startMs'], $read['endMs'], $number, hundredths: true);
             if ($cue !== null) {
                 $times[$number] = $cue;
-                $partOf[$number] = $part;
+                if ($part !== null) {
+                    $partOf[$number] = $part;
+                }
             }
         }
         $joined = self::joined($times, $partOf);
