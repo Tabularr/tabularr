@@ -225,6 +225,15 @@ final class SpeechAligner
     public const int STANDOUT_AGREE_MS = 500;
 
     /**
+     * The share of the spoken lines that the pieces the search found must place within
+     * {@see STANDOUT_AGREE_MS} of a change taken for its standout. On the subtitle sync corpus every
+     * right answer of the standout path had at least 73% of its lines in such pieces, while seven
+     * wrong ones, subtitles with ad breaks or steps of a second or two, had 47% or fewer, because
+     * the pieces had put most of their lines somewhere else.
+     */
+    public const float STANDOUT_PIECES_SHARE = 0.5;
+
+    /**
      * How many times as well as its runner-up a window's own best shift must score for the window
      * to have a place of its own, which a change taken for its standout must not leave at chance.
      * A window of lines the speech fits nowhere scores its best barely above the runner-up.
@@ -233,7 +242,10 @@ final class SpeechAligner
 
     /**
      * How many spreads above chance a change taken for its standout must score the lines of a
-     * window whose own best shift lies elsewhere, or that window may need a place of its own.
+     * window whose own best shift lies elsewhere, or that window may need a place of its own. A
+     * sure window, whose own best shift beats its runner-up by {@see SURE_RATIO}, may need one
+     * however well the change scores it, because a step of a second or two leaves the change on
+     * the slope of the window's own peak, where it still scores well above chance.
      */
     public const float OWN_PLACE_FIT = 1.5;
 
@@ -242,7 +254,9 @@ final class SpeechAligner
      * taken for its standout for the window to need a place of its own. On the subtitle sync
      * corpus, the windows left at chance in the subtitles in parts that the standout path answered
      * wrongly stood up to about 8 spreads higher, and a window of loosely timed lines over sparse
-     * speech, which the change was right for, stood 2.9 higher.
+     * speech, which the change was right for, stood 2.9 higher. A sure window of a subtitle with
+     * steps of two seconds stood 3.4 to 5.1 higher, and the only sure window of a right answer that
+     * disagreed with it, 1.7.
      */
     public const float OWN_PLACE_GAP = 3.2;
 

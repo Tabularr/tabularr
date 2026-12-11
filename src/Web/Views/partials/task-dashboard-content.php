@@ -790,10 +790,13 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <span class="td-row-dur"><?= ViewEscape::escape($dur) ?></span>
                         </div>
                         <div class="td-row-actions">
-                            <?php if ($jobStatus === 'failed'): ?>
+                            <?php if ($jobStatus === 'failed' || ($jobStatus === 'completed_with_errors' && isset($systemTasks[$job->taskKey]))): ?>
                                 <?php
                                 // A failed run retries the whole task, and its answer is the
-                                // dashboard's own toast.
+                                // dashboard's own toast. So does a system task's run that
+                                // completed with errors, because a system task works on the
+                                // library or on series rather than on files, so it has no failed
+                                // files to retry, and its next run takes what is still left.
                                 $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks);
                                 ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="run-again"

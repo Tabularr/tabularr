@@ -113,6 +113,65 @@ final class SubtitleSpeechSyncStepTest extends TestCase
         self::assertSame('38 of 38', $facts[1]['value']);
     }
 
+    /**
+     * With Keep Every Line on, the line the step opens with counts every line Sync writes, the
+     * lines of a scene the video lacks among them, and says how many of those have no place in the
+     * video, where it said "Moves 195 lines" though 200 are written.
+     */
+    public function testTheSummaryCountsTheLinesWrittenAndTheLinesKeptWithNoPlace(): void
+    {
+        $alignment = SpeechAlignment::lined(200, [SubtitleSyncPart::range(1, 104, 1.0, -2_000), SubtitleSyncPart::range(110, null, 1.0, 30_000)], [6.1, 5.2], 190, 0.9, 5.2, 1.3, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0);
+        $check = self::checkOf($alignment);
+
+        self::assertSame('Moves 195 lines in 2 parts, from 30 seconds later to 2 seconds earlier.', SubtitleSpeechSyncStep::found($check, self::rows(200, out: [105, 106, 107, 108, 109])));
+        self::assertSame(
+            'Moves 200 lines in 2 parts, from 30 seconds later to 2 seconds earlier. 4 of them have no place in the video, so each is kept after the line before it.',
+            SubtitleSpeechSyncStep::found($check, self::rows(200, placed: [105, 106, 107, 108], every: [109])),
+        );
+        self::assertSame(
+            'Moves 197 lines in 2 parts, from 30 seconds later to 2 seconds earlier. 1 of them has no place in the video, so it is kept after the line before it.',
+            SubtitleSpeechSyncStep::found($check, self::rows(200, out: [105, 106, 107], placed: [108], every: [109])),
+        );
+    }
+
+    /** A cut whose lines Keep Every Line keeps counts the lines it still takes out, and says which it keeps. */
+    public function testTheSummaryOfACutCountsTheLinesTakenOutAndKept(): void
+    {
+        $check = self::checkOf(SpeechAlignment::lined(200, [SubtitleSyncPart::range(1, 195, 1.0, 0)], [6.1], 190, 0.9, 6.1, 1.3, [SubtitleSpeed::None], 1.0, 1.0, 0, 1.0));
+
+        self::assertSame('Takes out 5 lines of a scene the video lacks.', SubtitleSpeechSyncStep::found($check, self::rows(200, out: [196, 197, 198, 199, 200])));
+        self::assertSame(
+            'Takes out 2 lines of a scene the video lacks. It keeps 3 lines that have no place in the video, each after the line before it.',
+            SubtitleSpeechSyncStep::found($check, self::rows(200, out: [196, 197], placed: [198, 199, 200])),
+        );
+        self::assertSame('Keeps the 5 lines of a scene the video lacks, each after the line before it.', SubtitleSpeechSyncStep::found($check, self::rows(200, placed: [196, 197, 198, 199, 200])));
+    }
+
+    /**
+     * The step's rows of a subtitle of `$count` lines, with the lines the sync takes out, the lines
+     * kept with no place, and the lines Keep Every Line keeps in a part.
+     *
+     * @param list<int> $out
+     * @param list<int> $placed
+     * @param list<int> $every
+     * @return list<array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>
+     */
+    private static function rows(int $count, array $out = [], array $placed = [], array $every = []): array
+    {
+        $rows = [];
+        for ($n = 1; $n <= $count; $n++) {
+            $keep = match (true) {
+                in_array($n, $out, true) => 'can_keep',
+                in_array($n, $placed, true) => 'placed',
+                in_array($n, $every, true) => 'every',
+                default => '',
+            };
+            $rows[] = ['keep' => $keep, 'n' => $n, 'startMs' => $n * 1_000, 'endMs' => $n * 1_000 + 800, 'start' => '', 'end' => '', 'newStartMs' => null, 'newEndMs' => null, 'newStart' => '', 'newEnd' => '', 'removed' => in_array($n, $out, true), 'join' => false, 'lines' => [], 'class' => ''];
+        }
+
+        return $rows;
+    }
+
     private static function checkOf(SpeechAlignment $alignment): SpeechCheck
     {
         $profile = new SpeechProfile(str_repeat("\x80", 20_000), -10.0, new SpeechAudioTrack(1, 'aac', 2, 'stereo', 'en', ''), SpeechChannel::Downmix);

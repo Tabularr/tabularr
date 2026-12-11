@@ -43,10 +43,11 @@ each cue's text with "Line" and its number, so no one's wording of the dialogue 
 profile was read on a lab guest with the same FFmpeg filter chain as the program's, from the film's
 stereo audio downmixed to one channel at 16 kHz, and the subtitle lines up with it unchanged.
 
-`SpeechAlignerTest` also lines up two television episodes whose faults no subtitle built from the
+`SpeechAlignerTest` also lines up four television episodes whose faults no subtitle built from the
 films above reproduced: Grey's Anatomy, whose opening the aligner once placed in the wrong stretch of
-the video, and Coming From America, whose line that runs over a join of two pieces a second apart
-the aligner once took out.
+the video, Coming From America, whose line that runs over a join of two pieces a second apart
+the aligner once took out, and Looney Tunes Cartoons and Bob's Burgers, whose subtitles the aligner
+once lined up by one shift that stood out though it was right for one stretch only.
 
 | File | Episode | What it holds |
 |---|---|---|
@@ -54,6 +55,10 @@ the aligner once took out.
 | `Greys Anatomy S10E09.profile.zlib` | The same episode | The speech profile of its 43 minutes and 4 seconds |
 | `Coming From America (2024) S01E05.en.srt` | Coming From America, season 1, episode 5 | The start and end times of the 651 cues of an English subtitle in sync with the episode, each cue's text replaced by "Line" and its number |
 | `Coming From America (2024) S01E05.profile.zlib` | The same episode | The speech profile of its 41 minutes and 21 seconds |
+| `Looney Tunes Cartoons S02 with ad breaks.en.srt` | An episode of Looney Tunes Cartoons, season 2 | The start and end times of the 150 cues of an English subtitle in sync with the episode, with ad breaks of 234, 74, and 86 seconds the episode lacks added before three of them |
+| `Looney Tunes Cartoons S02 with ad breaks.profile.zlib` | The same episode | The speech profile of its 10 minutes and 1 second |
+| `Bobs Burgers S08E09.en.srt` | Bob's Burgers, season 8, episode 9 | The start and end times of the 610 cues of an English subtitle of another release of the episode, which runs up to seven seconds off its speech in steps |
+| `Bobs Burgers S08E09.profile.zlib` | The same episode | The speech profile of its 21 minutes and 35 seconds |
 
 The episodes are under copyright, so none of their files holds any of them that a person could
 watch, hear, or read. A profile holds only how loud the speech band is a hundred times a second, in
@@ -64,4 +69,9 @@ same FFmpeg filter chain from the center channel of the episode's 5.1 audio. Com
 profile was read on a lab guest with the command of `SpeechProfileCommand`, from the episode's
 stereo audio downmixed to one channel, and encoded by `SpeechProfileEncoder` as Tabularr encodes a
 profile it keeps. Every line of each counts as spoken, as every line of its original subtitle does,
-so the aligner reads each fixture as it read the original.
+so the aligner reads each fixture as it read the original. Looney Tunes Cartoons comes from the
+corpus's case `83ae3614ce1a-ad_breaks` and Bob's Burgers from its case `36d12dfd4902-ss1739126-e8`,
+each profile read as Grey's Anatomy's was from the center channel of the episode's 5.1 audio. Their
+originals hold lines that describe a sound or a song, which the aligner does not count as spoken, so
+such a line reads "[Sound]" or "♪ Song ♪" in place of "Line" and its number, which keeps the lines the
+aligner counts as spoken the same as the original's without any of its words.

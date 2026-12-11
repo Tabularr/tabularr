@@ -563,7 +563,9 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   it into the waiting state's `[data-speech-read-progress]`, as "It has read 12 of the video's 43
   minutes.", and draws nothing else.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
-  cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
+  cues. The sentence of what it found counts the lines the sync writes, from the rows the panel
+  shows, so it leaves out a line taken out and counts a line Keep Every Line keeps with no place in
+  the video, which it names apart (`SubtitleSpeechSyncStep::found()`). The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
   draws the stretches louder than the median of the kept profile, where 255 is the loudest.
 - The parts table lists each part's lines, where it starts, how far it moves, its speed, and its

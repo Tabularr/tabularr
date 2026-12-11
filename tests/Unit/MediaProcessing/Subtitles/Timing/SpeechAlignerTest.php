@@ -267,6 +267,28 @@ final class SpeechAlignerTest extends TestCase
         self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms with a ratio of ' . $alignment->ratio . '.');
     }
 
+    public function testRefusesOneShiftThatStandsOutWhereThePiecesPutMostLinesSomewhereElse(): void
+    {
+        // An episode's subtitle with three ad breaks the video lacks, of 234, 74, and 86 seconds,
+        // from the subtitle sync corpus. The whole file's best shift, right for the second stretch
+        // only, stands far above chance, which once lined every line up by it, though the one piece
+        // the search found puts the lines five minutes from it.
+        $alignment = self::fixture('Looney Tunes Cartoons S02 with ad breaks');
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms.');
+    }
+
+    public function testRefusesOneShiftThatStandsOutWhereASureStretchHasAPlaceOfItsOwn(): void
+    {
+        // Another release's subtitle of an episode, whose lines run up to seven seconds off the
+        // speech in steps, from the subtitle sync corpus. The first six minutes are sure of a place
+        // 1.7 seconds from the whole file's best shift, which still scores them well above chance
+        // on the slope of their own peak, so the shift once lined every line up by it.
+        $alignment = self::fixture('Bobs Burgers S08E09');
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms.');
+    }
+
     public function testFindsThePalSpeedAmongTheSpeedsOfTheFrameRate(): void
     {
         [$lines, , $profile] = self::broken('pal');
@@ -682,6 +704,14 @@ final class SpeechAlignerTest extends TestCase
         }
 
         return $scored === 0 ? 0.0 : $right / $scored;
+    }
+
+    /** The alignment of a fixture's subtitle with its own profile, as the corpus case it comes from. */
+    private static function fixture(string $name): SpeechAlignment
+    {
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . $name . '.profile.zlib'));
+
+        return (new SpeechAligner())->align($profile, self::cues(self::read($name . '.en.srt', 0)));
     }
 
     /**

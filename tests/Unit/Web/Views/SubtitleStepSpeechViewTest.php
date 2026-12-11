@@ -54,6 +54,11 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="3"][contains(@class, "is-kept")]//button[@data-action="subtitles.speech-keep"][@data-choice=""]'));
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"]//span[contains(@data-tooltip, "has no place")]'));
         self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="4"]//button[@data-choice="keep"][contains(@data-tooltip, "though the video lacks its scene")]'));
+        $tooltips = array_map(static fn(\DOMElement $button): string => $button->getAttribute('data-tooltip'), self::nodes($html, '//button[@data-action="subtitles.speech-keep"]'));
+        self::assertNotSame([], $tooltips);
+        foreach ($tooltips as $tooltip) {
+            self::assertStringEndsWith('.', $tooltip, 'Each Keep and Take Out tooltip is a sentence that ends with a full stop, as the step\'s other tooltips do.');
+        }
     }
 
     /**
@@ -71,6 +76,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
 
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"][contains(@class, "is-placed")][contains(@data-tooltip, "has no place between the lines around it. It is kept after the line before it")]'));
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="4"]//button[@data-action="subtitles.speech-keep"][@data-choice="remove"]'));
+        self::assertSame('Takes this line out, because the video lacks its scene.', (self::nodes($html, '//tr[td[1]="4"]//button[@data-choice="remove"]')[0] ?? null)?->getAttribute('data-tooltip'));
     }
 
     /** While the audio is read, the step says that the read may take a few minutes and holds the place where its progress shows. */

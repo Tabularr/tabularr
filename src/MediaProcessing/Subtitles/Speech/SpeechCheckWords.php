@@ -84,27 +84,40 @@ final class SpeechCheckWords
         };
     }
 
-    /** The line the Sync to Audio step opens with: what Sync writes. */
-    public static function found(SpeechCheck $check): string
+    /**
+     * The line the Sync to Audio step opens with: what Sync writes. A change in parts and a cut
+     * count the lines as Sync writes them, which `$takenOut` and `$placed` give when a person or
+     * Keep Every Line kept some of the lines the check takes out: the lines still taken out, and
+     * the kept lines that have no place in the video, which follow the line before each.
+     */
+    public static function found(SpeechCheck $check, ?int $takenOut = null, int $placed = 0): string
     {
         $part = $check->parts[0] ?? null;
+        $takenOut ??= count($check->removedLines);
 
         return match ($check->kind()) {
             SpeechCheckKind::Late, SpeechCheckKind::Early => 'Moves every line ' . self::long(abs($check->offsetMs())) . ($check->offsetMs() < 0 ? ' earlier.' : ' later.'),
             SpeechCheckKind::Speed => 'Changes the speed of every line from ' . implode(' to ', $check->speed()?->rates() ?? ['', '']) . ' frames a second'
                 . ($part !== null && abs($part->offsetMs) >= SpeechCheck::IN_SYNC_MS ? ' and moves it ' . self::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier.' : ' later.') : '.'),
             SpeechCheckKind::Drift => 'Stretches the lines, so the last one moves ' . self::long($check->driftMs()) . '.',
-            SpeechCheckKind::Cut => 'Takes out ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
-            SpeechCheckKind::Parts => self::inParts($check),
+            SpeechCheckKind::Cut => $takenOut === 0
+                ? 'Keeps the ' . CountFormatter::withNoun($placed, 'line', 'lines') . ' of a scene the video lacks, each after the line before it.'
+                : 'Takes out ' . CountFormatter::withNoun($takenOut, 'line', 'lines') . ' of a scene the video lacks.'
+                    . ($placed === 0 ? '' : ' It keeps ' . CountFormatter::withNoun($placed, 'line that has', 'lines that have') . ' no place in the video, each after the line before it.'),
+            SpeechCheckKind::Parts => self::inParts($check, $takenOut, $placed),
             SpeechCheckKind::InSync => 'The lines already start with the speech.',
             default => ucfirst(self::reason($check)) . '.',
         };
     }
 
-    /** The line of a change in parts, such as "Moves 751 lines in 5 parts, from 0.1 seconds later to 8 minutes earlier." */
-    private static function inParts(SpeechCheck $check): string
+    /**
+     * The line of a change in parts, such as "Moves 751 lines in 5 parts, from 0.1 seconds later to
+     * 8 minutes earlier.", which counts every line Sync writes, and says how many of them have no
+     * place in the video.
+     */
+    private static function inParts(SpeechCheck $check, int $takenOut, int $placed): string
     {
-        $moved = $check->lineCount - count($check->removedLines);
+        $moved = $check->lineCount - $takenOut;
         $latest = PHP_INT_MIN;
         $earliest = PHP_INT_MAX;
         foreach ($check->parts as $part) {
@@ -114,7 +127,12 @@ final class SpeechCheckWords
         $words = static fn(int $ms): string => abs($ms) < SpeechCheck::IN_SYNC_MS ? 'not moved' : self::long(abs($ms)) . ($ms < 0 ? ' earlier' : ' later');
 
         return 'Moves ' . CountFormatter::withNoun($moved, 'line', 'lines') . ' in ' . count($check->parts) . ' parts, from '
-            . $words($latest) . ' to ' . $words($earliest) . '.';
+            . $words($latest) . ' to ' . $words($earliest) . '.'
+            . match ($placed) {
+                0 => '',
+                1 => ' 1 of them has no place in the video, so it is kept after the line before it.',
+                default => ' ' . $placed . ' of them have no place in the video, so each is kept after the line before it.',
+            };
     }
 
     /**

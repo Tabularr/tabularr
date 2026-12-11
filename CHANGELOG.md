@@ -2315,6 +2315,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio refuses one shift where most lines belong elsewhere.** When no
+  part of a subtitle was sure enough to take and Sync to Audio fell back on one shift for the whole
+  file, it now refuses that shift when the parts it found put most of the lines somewhere else, or
+  when a stretch it is sure of has a place of its own, as in a subtitle with ad breaks or steps of a
+  second or two. The subtitle then stays as it was instead of having every line moved wrongly.
+- **Processing — The Sync to Audio summary counts every line it writes.** With Keep Every Line on,
+  the sentence above the parts counts the lines a sync writes, the kept ones included, and says how
+  many of them have no place in the video. It counts again when a line is taken out.
+- **UI — The Keep and Take Out tooltips end with a full stop.** In Sync to Audio, the tooltips of a
+  kept line's buttons end like the step's other tooltips.
+- **UI — The buttons of New Subtitles line up from row to row.** A row without Delete and Blacklist,
+  such as a subtitle a scan found, keeps an empty place for it, so Review, Delete, and Checked stand
+  in the same place in every row.
+- **UI — An Auto Tagging rule's sentence joins its file groups with or.** The rule's preview says
+  "any of its @video or @disc files", and lists three or more with commas and "or".
+- **Tasks — A system task that ends with errors offers Run Again.** A row of a task that works on
+  something other than files, such as Fetch Other Orders, which works on series, now offers Run Again
+  on the Task Dashboard instead of "Retry failed files".
 - **UI — A date and its time stay on one line.** The time a connection became unavailable, in a
   New Subtitles tooltip, on the Status page, and in a task's message, no longer breaks between the
   date and the time or inside the date.

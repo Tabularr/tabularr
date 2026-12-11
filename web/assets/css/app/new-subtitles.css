@@ -466,6 +466,19 @@
     width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
 }
 
+/* A waiting row without Delete and Blacklist, such as a subtitle a scan found, keeps an empty space
+   as wide as the button while another row of the page has it, which the list marks with
+   `ns-list--blacklist`, so Review and Move to Trash stay in line from row to row. */
+.ns-no-blacklist {
+    display: none;
+    flex: none;
+    width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
+}
+
+.ns-list--blacklist .ns-no-blacklist {
+    display: block;
+}
+
 /* The episode, the language, the flags, and the source share one wrapper. At a wide window it
    takes no box, so its cells are the row's columns, and below 960 pixels it is the second line. */
 .ns-facts {
