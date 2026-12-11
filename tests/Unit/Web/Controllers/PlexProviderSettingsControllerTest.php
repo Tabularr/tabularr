@@ -399,7 +399,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         $html = $this->controller()->libraries($this->get([]))->getBody();
 
         self::assertSame(3, substr_count($html, ' disabled'));
-        self::assertStringContainsString('Allow Changing Library Agents is off in Tabularr&#039;s Attic connection. Turn it on under Plex Permissions', $html);
+        self::assertStringContainsString('Allow Changing Library Agents is off in Tabularr&#039;s Attic connection. Open Attic on the Connections page of Settings, and turn on Allow Changing Library Agents under Plex Permissions.', $html);
         $response = $this->controller()->add($this->post(['connection' => 'plex-1', 'base' => 'http://192.0.2.20:7676', 'libraries' => ['2']]));
         self::assertSame([403, []], [$response->getStatusCode(), $this->added]);
     }

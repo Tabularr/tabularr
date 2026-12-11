@@ -223,6 +223,7 @@ class IdleMemoryReleaser
         $seen = [];
         $released = 0;
         $freedBytes = 0;
+        $restarting = 0;
         $errors = 0;
         $probes = 0;
         $settled = false;
@@ -254,6 +255,7 @@ class IdleMemoryReleaser
                 if ($didRelease) {
                     $released++;
                     $freedBytes += Cast::toInt($payload['freed_bytes'] ?? 0);
+                    $restarting += ($payload['restarts'] ?? false) === true ? 1 : 0;
                 }
 
                 // The serving process says it is not a worker, whatever config.json
@@ -303,6 +305,7 @@ class IdleMemoryReleaser
             $freedBytes,
             $errors,
             $probes,
+            $restarting,
         );
 
         return $this->report($outcome);
@@ -408,12 +411,18 @@ class IdleMemoryReleaser
 
         // The probe count rides along because the pair is the diagnostic. "0 of 1 worker
         // released" says nothing is happening, while "0 of 1 worker, 8 probes" says the
-        // fanout spends eight loopback requests asking one worker the same question.
+        // fanout spends eight loopback requests asking one worker the same question. The
+        // figure is what the allocator trim freed, which is nothing on Windows, so the line
+        // says so and counts the workers whose restart gives back the rest, rather than read
+        // as a release that gave back nothing.
         $message = sprintf(
-            'Idle release: %d of %d worker(s) released %s in %d probe(s).',
+            'Idle release: %d of %d worker(s) released their caches, the allocator trim freed %s%s, in %d probe(s).',
             $outcome->workersReleased,
             $outcome->workersAsked,
             $this->byteFormatter->format($outcome->freedBytes),
+            $outcome->workersRestarting > 0
+                ? sprintf(' before the restart, and %d worker(s) restart to give the rest back to the system', $outcome->workersRestarting)
+                : '',
             $outcome->probes,
         );
 

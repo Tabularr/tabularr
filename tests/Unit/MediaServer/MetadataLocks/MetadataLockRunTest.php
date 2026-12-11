@@ -14,7 +14,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\MetadataLocks\FieldLock;
 use App\MediaServer\MetadataLocks\FieldLockRepository;
 use App\MediaServer\MetadataLocks\LockedCounts;
@@ -267,7 +266,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $this->allowed = [ConnectionChange::EpisodeOrders];
 
         $shown = $this->lock(['S01E01'], dryRun: true);
-        self::assertSame([LockResultKind::Would, ["Allow Locking Metadata is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . "."]], [$shown->kind, $shown->details]);
+        self::assertSame([LockResultKind::Would, ["Allow Locking Metadata is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Locking Metadata under Plex Permissions."]], [$shown->kind, $shown->details]);
 
         $run = $this->newRun();
         $result = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
@@ -286,7 +285,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
         self::assertSame(['lock 7 episode 5101 title,summary'], $this->plex->writes, 'The second request is not sent.');
         self::assertSame('The title and summary of 1 episode are locked', $result->summary);
-        self::assertContains("The run ended early. Allow Locking Metadata is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $result->details);
+        self::assertContains("The run ended early. Allow Locking Metadata is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Locking Metadata under Plex Permissions.", $result->details);
         self::assertNotSame('', $run->ended());
         self::assertSame(['5101 episode title 41', '5101 episode summary 41'], $this->kept());
     }

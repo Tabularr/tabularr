@@ -96,7 +96,7 @@ It has no schedule of its own. You can add one on {page:Settings.Schedules}, wit
 
 ### A save that names an account it could not read
 
-The badge in the *Accounts* column says how many, and hovering over it says who and why. A friend who has not accepted your invitation is named in every save. An account that failed in this run also ends the run with a warning.
+The badge in the *Accounts* column says how many, and hovering over it says who and why. A friend who has not accepted your invitation is named in every save. An account that failed in this run also ends the run with a warning, and the server's step in the task monitor reads *done with errors*. An account deleted on the server while the run read it is named with "The server no longer has this account."
 
 An account cannot be read to the end when its list of marks changes while Tabularr reads it, such as when someone starts or finishes an episode at that moment. The list is read page by page, and a change can shift an item past the page being read. The next save reads it again.
 

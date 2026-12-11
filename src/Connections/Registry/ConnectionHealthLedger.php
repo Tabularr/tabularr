@@ -190,6 +190,39 @@ class ConnectionHealthLedger
     }
 
     /**
+     * Whether the monitor saw the connection answer after `$since`, a {@see \App\Core\Utils\DbClock}
+     * time: it holds it available, its latest probe answered, and that probe is later than
+     * `$since`. A run that met the connection down at `$since` asks it again on this answer.
+     *
+     * @return Result<bool>
+     */
+    public function answeredSince(Connection $connection, string $since): Result
+    {
+        $read = $this->runner->fetchOne(
+            'SELECT fingerprint, consecutive_failures, last_checked_at
+               FROM "runtime"."connection_health_states"
+              WHERE connection_config_key = :connection_id
+                AND status = :available',
+            [
+                ':connection_id' => [$connection->id, SQLITE3_TEXT],
+                ':available' => [self::STATUS_AVAILABLE, SQLITE3_TEXT],
+            ],
+            'connection health answer read',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue();
+        $answered = $row !== null
+            && RowCast::string($row['fingerprint'] ?? null) === self::fingerprint($connection)
+            && RowCast::int($row['consecutive_failures'] ?? null) === 0
+            && strcmp(RowCast::string($row['last_checked_at'] ?? null), $since) > 0;
+
+        return Result::successWithBool($answered, 'Connection answer read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The row of each given connection held as one of `$statuses`, without the rows that
      * describe settings the connection no longer has.
      *

@@ -28,6 +28,9 @@ final class WatchHistorySaver
 
     /** What ends a refusal for an account that can be read and was not. */
     private const string WHAT_TO_DO = 'Run this again later. If it stays so, disable or remove the account on the server, or run this without keeping watch history, and nobody\'s marks are put back.';
+    /** Why an account the server no longer lists was not read, the words the restore uses too. */
+    public const string GONE = 'The server no longer has this account.';
+
     private const string WHAT_TO_DO_FOR_ALL = 'Run this again later, or run it without keeping watch history, and nobody\'s marks are put back.';
 
     /**
@@ -117,7 +120,8 @@ final class WatchHistorySaver
         if ($serverId->isFailure()) {
             return $serverId;
         }
-        $accounts = ($listed ?? new RunWatchAccounts())->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        $listed ??= new RunWatchAccounts();
+        $accounts = $listed->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
         if ($accounts->isFailure()) {
             return $accounts;
         }
@@ -156,7 +160,7 @@ final class WatchHistorySaver
             $read = $this->read($history, $connection, $baseUrl, $account, $seriesIds, $batch[$done % self::ACCOUNTS_PER_READ] ?? null)->log($this->resultHandler, __METHOD__);
             $marks = $read->isFailure() ? $read : $this->marks($history, $connection, $baseUrl, $account, $read->getValue()['items'], $read->getValue()['series'])->log($this->resultHandler, __METHOD__);
             if ($marks->isFailure()) {
-                $unread[] = new UnreadWatchAccount($account->name, ReaderMessage::of($marks), $account->id, true);
+                $unread[] = new UnreadWatchAccount($account->name, $this->whyNotRead($history, $connection, $baseUrl, $listed, $account, $marks), $account->id, true);
                 continue;
             }
             foreach ($marks->getValue() as $mark) {
@@ -188,6 +192,21 @@ final class WatchHistorySaver
         }
 
         return $writer->finish($save);
+    }
+
+    /**
+     * Why an account's read failed, in words a person reads. The run's list of accounts may be
+     * older than the failure, so the accounts are listed again, and an account the server no
+     * longer lists is said to be gone, because a server answers a read of a deleted account
+     * with an error that names nothing, such as Jellyfin's "answered with an error of its own".
+     *
+     * @param Result<mixed> $failure
+     */
+    private function whyNotRead(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, RunWatchAccounts $listed, WatchAccount $account, Result $failure): string
+    {
+        $now = $listed->again($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+
+        return $now->isSuccess() && $now->getValue()->find($account->id) === null ? self::GONE : ReaderMessage::of($failure);
     }
 
     /**

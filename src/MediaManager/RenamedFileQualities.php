@@ -16,7 +16,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\Library\Paths\MediaTypeClassifier;
 use App\MediaInfo\ServarrQuality;
 use App\MediaManager\Models\MediaManagerReleaseChange;
@@ -98,6 +97,10 @@ class RenamedFileQualities
      * file name and why. When the media manager holds another quality than the name carries, the
      * name does not keep the held quality, so the sentence names the quality the media manager
      * holds and says it can change to the name's.
+     *
+     * A file whose only change would be its quality keeps its whole name, so the media manager does
+     * not read it again, and `nameKept` says only that: the name keeps its quality, the media
+     * manager keeps its own, and where the permission is turned on.
      */
     public function kept(?int $mediaFileId, string $named = ''): ?RenamedFileQuality
     {
@@ -123,25 +126,19 @@ class RenamedFileQualities
             ConnectionChange::FileQualities->offIn($connection),
             $connection->name,
             $differs ? sprintf(' %s holds %s, not the %s in the name, so its quality can change to %s when it reads the renamed file.', $connection->name, $held, $named, $named) : '',
-            self::turnOnIn($connection),
+            ConnectionChange::FileQualities->turnOnIn($connection),
         );
 
-        return new RenamedFileQuality($mediaFileId, $service, $held, $quality, $why, null, $connection->name);
-    }
-
-    /**
-     * The sentence that says where the permission is turned on: in the dialog of the connection
-     * that holds the file, which a person finds by the name they gave it on the Connections page.
-     */
-    private static function turnOnIn(Connection $connection): string
-    {
-        return sprintf(
-            'Open %s on the %s page of Settings, and turn on %s under %s.',
+        $nameKept = sprintf(
+            'The file keeps its name%s, and %s keeps %s, because %s. %s',
+            $named !== '' ? ', with ' . $named . ' in it' : '',
             $connection->name,
-            SettingsPath::Connections->page(),
-            ConnectionChange::FileQualities->label(),
-            ConnectionChange::heading($connection->type),
+            $held !== '' ? $held : 'its quality',
+            ConnectionChange::FileQualities->offIn($connection),
+            ConnectionChange::FileQualities->turnOnIn($connection),
         );
+
+        return new RenamedFileQuality($mediaFileId, $service, $held, $quality, $why, null, $connection->name, $nameKept);
     }
 
     /**

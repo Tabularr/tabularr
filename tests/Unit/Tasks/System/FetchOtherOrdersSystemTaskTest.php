@@ -44,6 +44,12 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
     /** @var list<string> what the run wrote of the run an update owed */
     private array $owedWrites = [];
 
+    /** @var array<string, int> the series that still wait for an answer after the run, by provider */
+    private array $awaiting = [];
+
+    /** Whether an update owes the library this run. */
+    private bool $owed = true;
+
     public function testItPagesThroughEveryProviderAndSaysWhatItFetched(): void
     {
         $pages = [
@@ -81,6 +87,39 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         $stopped = $this->runTask($pages, ['tmdb' => 2], deadline: $deadline);
         self::assertTrue($stopped->isFailure(), 'The time limit stopped the run.');
         self::assertSame([], $this->owedWrites, 'The run stays owed, so the next one fetches the rest.');
+    }
+
+    /**
+     * m498b item 1, the decision on 496's row 1, "Yes, ask again": the run an update owes
+     * settles only once every series has had an answer. A series TMDB or TVDB did not answer for
+     * keeps the run owed and is asked again by itself after a wait, the run says how many series
+     * wait for which provider, and it is Completed with errors, because its work was not all done.
+     * A run nobody owes says that a later run asks again.
+     */
+    public function testASeriesThatHadNoAnswerKeepsTheRunOwedAndIsAskedAgainAfterAWait(): void
+    {
+        $pages = ['tmdb 0' => ['last' => 40, 'series' => 2, 'fetched' => [20], 'requests' => 6, 'stopped' => false, 'failure' => null]];
+        $this->awaiting = ['tmdb' => 2, 'tvdb' => 1];
+        $ran = $this->runTask($pages, ['tmdb' => 2]);
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertNotContains('0', $this->owedWrites, 'The run stays owed.');
+        self::assertCount(1, $this->owedWrites, 'It is asked again after a wait.');
+        self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $this->owedWrites[0]);
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            ['completed_with_errors', 'Tabularr fetched the episode orders of 1 series from TMDB, in 6 requests. 2 series still wait for an answer from TMDB and 1 from TVDB, so Tabularr asks for their episode orders again by itself after a wait.'],
+            [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+
+        $this->owedWrites = [];
+        $this->owed = false;
+        $this->awaiting = ['tvdb' => 1];
+        $later = $this->runTask($pages, ['tmdb' => 2])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $later);
+        self::assertStringEndsWith('1 series still waits for an answer from TVDB, so a later run of Fetch Other Orders asks for its episode orders again.', $later->terminalMessage());
+        self::assertSame(['0'], $this->owedWrites, 'A run nobody owes owes nothing after it either.');
     }
 
     public function testARunWithNothingMissingSaysSo(): void
@@ -124,6 +163,53 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
                 . 'Nothing is accepting connections at api.themoviedb.org or api4.thetvdb.com.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
+        );
+    }
+
+    /**
+     * A provider that did not answer the run an update owed is named once, with what Tabularr does
+     * about it, which is to ask its series again by itself after a wait, and the sentence that
+     * counts the series still waiting then gives only the count. A run nobody owes says that the
+     * next run fetches them, once too.
+     */
+    public function testAProviderThatDidNotAnswerTheOwedRunIsNamedOnceWithWhatTabularrDoesAboutIt(): void
+    {
+        $pages = [
+            'tmdb 0'  => ['last' => 40, 'series' => 2, 'fetched' => [], 'requests' => 2, 'stopped' => true, 'failure' => ConnectionFailure::Refused],
+            'tvdb 0'  => ['last' => 70, 'series' => 3, 'fetched' => [40, 50, 70], 'requests' => 9, 'stopped' => false, 'failure' => null],
+            'tvdb 70' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null],
+        ];
+        $this->awaiting = ['tmdb' => 2];
+
+        $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
+        );
+
+        // A run that fetched nothing has no sentence between the two, and leaves no gap for one.
+        $outcome = $this->runTask(['tmdb 0' => $pages['tmdb 0']], ['tmdb' => 2, 'tvdb' => 0])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
+        );
+
+        $this->owed = false;
+        $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so the orders it offers are fetched on the next run. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
         );
     }
 
@@ -188,6 +274,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
 
             return Result::successWithBool(true);
         });
+        $settings->method('getByKey')->willReturnCallback(fn(string $key): Result => Result::successWithArray(['value' => $key === FetchOtherOrdersOwed::KEY && $this->owed ? '1' : '']));
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('available')->willReturn(true);
         $fetch->method('availableFor')->willReturn(true);
@@ -195,6 +282,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             ? new Connection('tmdb', 'TMDB', 'tmdb', true, 'api.themoviedb.org', 0, true, '', 'key', '')
             : new Connection('tvdb', 'TVDB', 'tvdb', true, 'api4.thetvdb.com', 0, true, '', 'key', ''));
         $fetch->method('countMissing')->willReturnCallback(static fn(ExternalIdScheme $scheme): int => $missing[$scheme->value] ?? 0);
+        $fetch->method('countAwaiting')->willReturnCallback(fn(ExternalIdScheme $scheme): int => $this->awaiting[$scheme->value] ?? 0);
         $fetch->method('fetchMissingPage')->willReturnCallback(function (ExternalIdScheme $scheme, int $after) use ($pages): Result {
             $key = $scheme->value . ' ' . $after;
             $this->asked[] = $key;

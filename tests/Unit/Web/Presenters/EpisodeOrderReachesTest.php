@@ -229,6 +229,25 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * m498b item 3: the panel of the TVDB order Plex shows the series in said Done and nothing more,
+     * while the panels of the other orders said Plex gets no new data from TVDB, so the one card
+     * where it matters carried no reminder. Done keeps what Plex shows and says the order is no
+     * longer updated, and a TMDB order Plex shows says nothing of TVDB.
+     */
+    public function testThePanelOfTheTvdbOrderPlexShowsSaysItIsNoLongerUpdated(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+        $note = 'Plex shows this series in one of TVDB\'s orders, and Plex has gotten no new data from TVDB since December 3, 2026, so episodes added and changes made at TVDB after that day do not reach Plex in it.';
+
+        $tvdb = self::named(self::row($lines, [self::tabularr(1), self::plex(2, [0, 1, 2])], $right)->reaches(2, new DateFormatter()), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::DONE, 'Plex Main shows all 10 files as the right episode.', $note], [$tvdb->state, $tvdb->fact, $tvdb->why]);
+
+        $tmdb = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1, 2])], $right)->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::DONE, ''], [$tmdb->state, $tmdb->why], 'A TMDB order Plex shows says nothing of TVDB.');
+    }
+
+    /**
      * Plex keeps the numbers of a .plexmatch Tabularr wrote after another order is set, so Set in
      * Plex says before its button that it empties those hints, and says nothing of them on the
      * order the hints hold.

@@ -33,7 +33,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged'],
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not unlocked'],
     key          : 'f716a4f8',
     label        : 'Unlock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -134,5 +134,11 @@ final class UnlockMetadataInPlex extends AbstractMetadataLockTask implements Tas
     protected function fact(string $fields): MetadataChangeFact
     {
         return MetadataChangeFact::mediaServerFieldsUnlocked($fields);
+    }
+
+    #[\Override]
+    protected function verb(): string
+    {
+        return 'unlocked';
     }
 }

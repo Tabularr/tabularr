@@ -1343,9 +1343,17 @@ own. Only the Aired row keeps names and dates.
   `WebRuntimeBootstrapper` beside the AppUpdated event. A new install records no earlier version, so
   it owes nothing. `FetchOtherOrdersCatchUpDuty` in the background runner starts the task as a
   system run with the task's own priority and time limit while the run is owed, a provider is
-  connected, no run of it is unfinished, and none ended in the last `REST_SECONDS`. A run that
-  reaches its end, whoever started it, settles the mark, and a run its time limit stopped leaves it,
-  so the next one fetches the rest.
+  connected, no run of it is unfinished, none ended in the last `REST_SECONDS`, the time in
+  `episode_orders.fetch_owed_retry_at` has passed, and `EpisodeOrderFetch::countMissing()` finds a
+  series due. A run that reaches its end, whoever started it, settles the mark when
+  `EpisodeOrderRepository::countSeriesAwaitingAnswers()` finds no series of a connected provider
+  that still waits for an answer: one whose orders were never kept, or one with an order that
+  failed fewer times than `METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT`. Otherwise it leaves the mark,
+  writes the retry time `METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS` ahead, and says how many series
+  wait for which provider. Fetch Other Orders pages a series whose failed order's wait is over as
+  well as one whose orders were never kept, and a record the provider says it does not hold marks
+  the series answered (`markRecordGone()`). A run its time limit stopped leaves the mark with no
+  wait, so the next one fetches the rest, and a run a person stopped settles it.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders
   whose `score_key` is of another map, and owes a fetch to the connection of TMDB or TVDB whose row
   of a series does not fit that provider's Aired order and whose `episode_lists_fetched_at` is empty.

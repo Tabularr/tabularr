@@ -175,7 +175,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
         $html = $this->controller()->restoreDialog(self::get($save->name))->getBody();
 
         self::assertStringContainsString('&quot;label&quot;:&quot;Some Show&quot;', $html);
-        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection. Turn&nbsp;it&nbsp;on under Plex Permissions', $html);
+        self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection. Open&nbsp;Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.', $html);
         self::assertStringNotContainsString('data-watch-allowed', $html);
         self::assertStringContainsString('data-watch-connected', $html, 'A dry run needs no permission.');
         self::assertStringContainsString('Plex takes no date', $html);

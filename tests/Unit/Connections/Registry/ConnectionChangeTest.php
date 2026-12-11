@@ -7,7 +7,6 @@ namespace Tests\Unit\Connections\Registry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionTypeCatalog;
-use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\TestCase;
 
 /** The permissions of a connection: what Tabularr may change in its service. */
@@ -32,12 +31,17 @@ final class ConnectionChangeTest extends TestCase
         self::assertSame('Sonarr Permissions', ConnectionChange::heading('sonarr'));
     }
 
+    /**
+     * A refusal names the connection and the page a person opens it on, as Rename from MediaInfo
+     * says it, rather than "Turn it on under Plex Permissions in Settings → Connections", which
+     * develop 528e928e9 said and which names no connection to open.
+     */
     public function testARefusalSaysTheConnectionsOwnPermissionIsOffAndWhereToTurnItOn(): void
     {
         $connection = new Connection('plex_main', 'Attic', 'plex', true, 'host', 32400, false, '', 'key', '');
 
         self::assertSame(
-            "Allow Setting Episode Orders is off in Tabularr's Attic connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".",
+            "Allow Setting Episode Orders is off in Tabularr's Attic connection. Open Attic on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.",
             ConnectionChange::EpisodeOrders->isOffIn($connection),
         );
     }

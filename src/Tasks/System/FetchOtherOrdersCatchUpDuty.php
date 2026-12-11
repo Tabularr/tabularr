@@ -6,9 +6,11 @@ namespace App\Tasks\System;
 
 use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -20,8 +22,10 @@ use Override;
  *
  * It starts nothing while a run of the task is unfinished or ended less than {@see REST_SECONDS}
  * ago, so a run its time limit stopped is followed by the next one a while later, and nothing
- * while neither TMDB nor TVDB is connected, because the run would have nothing to ask. The run
- * asks only the providers whose connections are on.
+ * while neither TMDB nor TVDB is connected, because the run would have nothing to ask. A run that
+ * left series without an answer sets when they are asked again, and the duty starts nothing before
+ * then, nor while no series is due, as when each that waits has a failed order whose own wait is
+ * not over. The run asks only the providers whose connections are on.
  */
 final class FetchOtherOrdersCatchUpDuty implements BackgroundDuty
 {
@@ -65,6 +69,14 @@ final class FetchOtherOrdersCatchUpDuty implements BackgroundDuty
         $this->lastTick = $this->clock->now();
         $owed = $this->owed->owed()->log($this->handler, __METHOD__);
         if ($owed->isFailure() || !$owed->getValue() || !$this->fetch->available()) {
+            return Result::noOp();
+        }
+        $retryAt = $this->owed->retryAt()->log($this->handler, __METHOD__);
+        if ($retryAt->isFailure() || ($retryAt->getValue() !== '' && DbClock::now() < $retryAt->getValue())) {
+            return Result::noOp();
+        }
+        $schemes = array_filter([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb], $this->fetch->availableFor(...));
+        if (array_sum(array_map($this->fetch->countMissing(...), $schemes)) === 0) {
             return Result::noOp();
         }
         $taskKey = $this->taskRegistry->keyFor(FetchOtherOrdersSystemTask::class);

@@ -212,8 +212,10 @@ All notable changes to this project are documented here. The format follows
   their orders too, and the task list shows the run. On a library of about 10,900 series it sends
   about 49,000 requests over about 45 minutes, so go on using Tabularr while it runs. It asks only
   the providers whose connections are on, a run that its time limit stops leaves the rest for the
-  next run until every series is done, and a new install never runs it. A series whose orders
-  Tabularr holds costs no request.
+  next run until every series is done, and a new install never runs it. A series that TMDB or TVDB
+  did not answer for keeps that run owed, its closing line says how many series wait for which
+  provider, and Tabularr asks them again by itself after a wait until every series has had an
+  answer. A series whose orders Tabularr holds costs no request.
 
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
@@ -1306,7 +1308,8 @@ All notable changes to this project are documented here. The format follows
   row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
   came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of one
   of TVDB's orders reads "No longer updated", and its tooltip says that Plex has gotten no new data
-  from TVDB since December 3, 2026. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  from TVDB since December 3, 2026. The row of the TVDB order Plex shows the series in says it too,
+  under All right or the count of wrong files, and its Plex panel says why under Done. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
   seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
   remembered, and the captions are in the normal text color with only Baseline and Compared in
   color.
@@ -2284,6 +2287,57 @@ All notable changes to this project are documented here. The format follows
   database already holds that path, and says that nothing was saved, where it said only that the
   database reported an error. The log line names them too, and the database's own reason stays in
   the log.
+- **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
+  only its connection cannot be used.** With the connection turned off or missing its address or
+  token, the panel says what the last read found, such as "Plex shows all 60 files as the right
+  episode.", where it went on to say "That series is no longer on the media server."
+- **UI — The Events page counts one new event as one.** Its button reads "1 New Event" where it
+  read "1 New Events".
+- **UI — An Events row says each fact once and leaves the request to the log file.** A row about a
+  connection that did not answer reads "Lab Jellyfin did not answer at 192.168.1.142:8096; nothing
+  is accepting connections there." where it said that Lab Jellyfin did not answer, then said it
+  again with the address, and then showed the request's method, its address, and the transfer
+  library's own words. The log file keeps all of it.
+- **Tasks — Lock and Unlock Titles and Summaries in Media Servers say one outcome in one
+  wording.** The first series or movie the run could not finish is an Events row that names it,
+  where the row said "The series or movie could not be finished." without saying which. The run's
+  message says what the run did about a server that did not answer in the words its counts use, as
+  "Lab Jellyfin did not answer, so the run locked nothing more on it.", and the counts say "not
+  locked" or "not unlocked" on the Task Dashboard, on the command line, and on the Events page,
+  where they said "left unchanged" beside a message that said every series was left as it was.
+- **Tasks — Rename from MediaInfo's dry run says only what is true for a file that keeps its
+  name.** It reads "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps
+  WEBDL-1080p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection.",
+  followed by where to turn the setting on, where it spoke of a new name the file was not given.
+- **UI — An Auto Tagging rule's conditions read as a sentence.** The rule editor, the rule's
+  Preview dialog, and Preview Matches say the conditions as a person says them, such as "it has a
+  video track whose Width is 3840 or more and whose Format is not PNG, V_MJPEG, or JPEG" and "it has
+  no subtitle track in English that is not forced", for every track choice and every comparison,
+  where they showed the builder's words and symbols.
+- **UI — The Column picker in a rule's conditions shows the whole column name.** A long name wraps
+  onto a second line in the picker at the dialog's width, where the picker cut it in the middle, and
+  the Track box beside it shows No Track whole in a narrow window, where it cut the words short.
+- **Tasks — A step that left part of its work undone is marked as a step with errors.** When Save
+  Watch History could not read one account of a server, the server's step shows the mark of a step
+  with errors and "done with errors" in the Task Monitor, where it showed a green check and
+  "done". An account the server deleted while the run read it is said to be gone, as "The server
+  no longer has this account.", where the run said the server answered with an error of its own.
+- **Connections — A message about a permission names the connection and the page.** A task or a
+  dialog that needs a permission turned on reads "Open Lab Sonarr on the Connections page of
+  Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.", where it said
+  "Turn it on under Sonarr Permissions in Settings → Connections".
+- **Connections — A file task asks Sonarr, Radarr, or Lidarr again once it answers.** A task such
+  as Rename from MediaInfo that met a media manager that did not answer stopped asking it for the
+  rest of the run. It now asks again once the connection monitor has seen the manager answer, and
+  its closing message names only the titles the manager was not told about.
+- **Diagnostics — The idle release's debug line says what its figure counts.** It reads "Idle
+  release: 4 of 4 worker(s) released their caches, the allocator trim freed 0 B before the restart,
+  and 4 worker(s) restart to give the rest back to the system", where "released 0 B" read as
+  nothing given back.
+- **Deploy — A silent Windows install from an SSH session or a remote management tool finds its
+  account.** The Desktop shape runs for the person signed in at the computer's screen, or for the
+  account running Setup as Windows names it, so an install from such a session no longer stops
+  with "WORKGROUP\lab is not an account" and needs no /LOGONUSER.
 - **Processing — Sync to Audio no longer takes out a line that runs over a join.** When two parts
   of a subtitle moved a second or so apart, a long line at the end of the first part that ran past
   the start of the second was taken out as a line of a scene the video lacks, though it was in its
@@ -2316,7 +2370,7 @@ All notable changes to this project are documented here. The format follows
   consequence rather than with the times.
 - **Tasks — Lock Titles and Summaries in Media Servers counts series and movies, and says what
   happened to those it left.** Its closing line reads "4 of 961 series and movies failed and 957
-  were left unchanged" where it counted files that "were blocked", and a series on a server the
+  were not locked" where it counted files that "were blocked", and a series on a server the
   run asks nothing more, because it did not answer earlier or the connection monitor holds it
   unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
   a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to

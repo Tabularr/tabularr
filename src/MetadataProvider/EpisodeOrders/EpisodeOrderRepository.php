@@ -33,6 +33,17 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
  */
 class EpisodeOrderRepository
 {
+    /** A series of the connection whose record the provider answered, which Fetch Other Orders may ask for. */
+    private const string OWED_SERIES = "p.connection_id = :connection_id AND mt.kind = :kind AND p.provider_id <> '' AND p.fetched_at IS NOT NULL";
+
+    /** One of the series' orders failed and is asked for again, now or after its wait. */
+    private const string FAILED_ORDER_WAITS = "EXISTS (SELECT 1 FROM metadataprovider_episode_orders o WHERE o.media_title_id = p.media_title_id AND o.connection_id = p.connection_id
+        AND o.failure IS NOT NULL AND o.failure <> '' AND o.failures < :limit_failures)";
+
+    /** One of the series' orders failed and its wait is over. */
+    private const string FAILED_ORDER_DUE = "EXISTS (SELECT 1 FROM metadataprovider_episode_orders o WHERE o.media_title_id = p.media_title_id AND o.connection_id = p.connection_id
+        AND o.failure IS NOT NULL AND o.failure <> '' AND o.failures < :limit_failures AND (o.next_try_at IS NULL OR o.next_try_at <= :now OR o.next_try_at > :farthest))";
+
     private const string COLUMNS = 'o.id, o.media_title_id, o.connection_id, o.service, o.episode_order, o.order_id, o.name, o.seasons_json,
                     o.at_number, o.at_another, o.at_special, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
 
@@ -90,24 +101,23 @@ class EpisodeOrderRepository
     }
 
     /**
-     * The series of a connection whose orders were never fetched or expired, with the provider's ID
-     * of each, a page at a time after the title `$after`, for Fetch Other Orders over the library. A
-     * series whose record the provider has not answered yet is left to the next scan.
+     * The series of a connection whose orders were never fetched or expired, or one of whose orders
+     * failed and is due to be asked again, with the provider's ID of each, a page at a time after
+     * the title `$after`, for Fetch Other Orders over the library. A series whose record the
+     * provider has not answered yet is left to the next scan.
      *
      * @return Result<array<int, string>> The provider's ID of each series, keyed by title.
      */
     public function seriesWithoutLists(int $connectionId, int $after, int $limit): Result
     {
+        /* sql-identifier: the clauses are constants of this class */
         $rows = $this->runner->fetchAll(
-            "SELECT p.media_title_id, p.provider_id FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
-              WHERE p.connection_id = :connection_id AND mt.kind = :kind AND p.provider_id <> '' AND p.fetched_at IS NOT NULL
-                AND p.episode_lists_fetched_at IS NULL AND p.media_title_id > :after
-              ORDER BY p.media_title_id LIMIT :limit",
-            [
-                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
-                ':kind'          => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
-                ':after'         => [$after, SQLITE3_INTEGER],
-                ':limit'         => [$limit, SQLITE3_INTEGER],
+            'SELECT p.media_title_id, p.provider_id FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE ' . self::OWED_SERIES . ' AND (p.episode_lists_fetched_at IS NULL OR ' . self::FAILED_ORDER_DUE . ') AND p.media_title_id > :after
+              ORDER BY p.media_title_id LIMIT :limit',
+            $this->failedOrderBindings($connectionId) + [
+                ':after' => [$after, SQLITE3_INTEGER],
+                ':limit' => [$limit, SQLITE3_INTEGER],
             ],
             'series whose orders were never fetched',
             LogCategory::forClass(self::class),
@@ -130,13 +140,73 @@ class EpisodeOrderRepository
      */
     public function countSeriesWithoutLists(int $connectionId): Result
     {
+        /* sql-identifier: the clauses are constants of this class */
         return $this->runner->fetchScalarInt(
-            "SELECT COUNT(*) FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
-              WHERE p.connection_id = :connection_id AND mt.kind = :kind AND p.provider_id <> '' AND p.fetched_at IS NOT NULL AND p.episode_lists_fetched_at IS NULL",
-            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'SELECT COUNT(*) FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE ' . self::OWED_SERIES . ' AND (p.episode_lists_fetched_at IS NULL OR ' . self::FAILED_ORDER_DUE . ')',
+            $this->failedOrderBindings($connectionId),
             'series whose orders were never fetched',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * How many series of a connection still wait for an answer from the provider: those whose
+     * orders were never kept, and those with an order that failed and is asked again, now or after
+     * its wait. An order that failed as often as Tabularr asks waits for nothing more.
+     *
+     * @return Result<int>
+     */
+    public function countSeriesAwaitingAnswers(int $connectionId): Result
+    {
+        /* sql-identifier: the clauses are constants of this class */
+        return $this->runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM metadataprovider_titles p JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE ' . self::OWED_SERIES . ' AND (p.episode_lists_fetched_at IS NULL OR ' . self::FAILED_ORDER_WAITS . ')',
+            [
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                ':kind'          => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+                ':limit_failures' => [SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT, SQLITE3_INTEGER],
+            ],
+            'series that wait for an answer',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Marks a series whose record the provider says it does not hold as answered, because there
+     * are no orders of it to fetch, so Fetch Other Orders does not ask for it again.
+     *
+     * @return Result<int> how many rows changed
+     */
+    public function markRecordGone(int $titleId, int $connectionId): Result
+    {
+        return $this->runner->execute(
+            'UPDATE metadataprovider_titles SET episode_lists_fetched_at = :now WHERE media_title_id = :media_title_id AND connection_id = :connection_id AND episode_lists_fetched_at IS NULL',
+            [':now' => [DbClock::now(), SQLITE3_TEXT], ':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'series whose record is gone',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The bindings of {@see OWED_SERIES} and {@see FAILED_ORDER_DUE}. A wait farther ahead than
+     * any a failure sets was set while the clock ran ahead, and is over, as
+     * {@see StoredEpisodeOrder::waits()} says.
+     *
+     * @return array<string, array{0: int|string, 1: int}>
+     */
+    private function failedOrderBindings(int $connectionId): array
+    {
+        $now = time();
+
+        return [
+            ':connection_id'  => [$connectionId, SQLITE3_INTEGER],
+            ':kind'           => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
+            ':limit_failures' => [SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT, SQLITE3_INTEGER],
+            ':now'            => [DbClock::fromTimestamp($now), SQLITE3_TEXT],
+            ':farthest'       => [DbClock::fromTimestamp($now + MetadataProviderOwedFetchRepository::longestWaitSeconds()), SQLITE3_TEXT],
+        ];
     }
 
     /**

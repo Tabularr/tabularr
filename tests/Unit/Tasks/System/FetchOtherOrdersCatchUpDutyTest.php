@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\System;
 use App\Config\AppSettingsRepository;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\Tasks\Execution\TaskHandler;
@@ -38,6 +39,12 @@ final class FetchOtherOrdersCatchUpDutyTest extends TestCase
     private int $active = 0;
 
     private int $recent = 0;
+
+    /** The series due to be asked, which the run would page through. */
+    private int $due = 3;
+
+    /** When the run asks again the series that had no answer, '' for no wait. */
+    private string $retryAt = '';
 
     public function testItStartsTheTaskWhileTheRunIsOwedAndRestsBetweenRuns(): void
     {
@@ -84,12 +91,35 @@ final class FetchOtherOrdersCatchUpDutyTest extends TestCase
         self::assertSame([], $this->launched);
     }
 
+    /**
+     * m498b item 1: a run that left series without an answer keeps the run owed and sets when it
+     * asks again, so the duty starts nothing before that time, and nothing while no series is due,
+     * which a failed order that still waits leaves.
+     */
+    public function testAfterARunThatLeftSeriesWaitingItStartsTheNextOnlyOnceTheirWaitIsOver(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $this->retryAt = DbClock::fromTimestamp(time() + 3600);
+        self::assertNoOp($this->duty($clock)->tick(), 'The series wait an hour.');
+
+        $this->retryAt = DbClock::fromTimestamp(time() - 60);
+        $this->due = 0;
+        self::assertNoOp($this->duty($clock)->tick(), 'Every series that waits has a failed order that waits longer.');
+        self::assertSame([], $this->launched);
+
+        $this->due = 1;
+        self::assertTrue($this->duty($clock)->tick()->isSuccess());
+        self::assertCount(1, $this->launched, 'The wait is over and a series is due.');
+    }
+
     private function duty(SettableMonotonicClock $clock): FetchOtherOrdersCatchUpDuty
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturnCallback(fn(): Result => Result::successWithArray(['value' => $this->owed]));
+        $settings->method('getByKey')->willReturnCallback(fn(string $key): Result => Result::successWithArray(['value' => $key === FetchOtherOrdersOwed::KEY ? $this->owed : $this->retryAt]));
         $fetch = self::createStub(EpisodeOrderFetch::class);
         $fetch->method('available')->willReturnCallback(fn(): bool => $this->available);
+        $fetch->method('availableFor')->willReturnCallback(fn(): bool => $this->available);
+        $fetch->method('countMissing')->willReturnCallback(fn(): int => $this->due);
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $input): Result {
             $this->launched[] = $input;

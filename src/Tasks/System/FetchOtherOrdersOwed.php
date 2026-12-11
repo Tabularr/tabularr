@@ -18,14 +18,19 @@ use App\Core\Utils\Cast;
  * only when its files did not fit the aired order, so a library it scanned holds only the aired
  * order of most series. The first start after an update from such a version marks the run owed,
  * {@see FetchOtherOrdersCatchUpDuty} starts the task while it is owed, and a run that reaches its
- * end settles it, so the task runs again after a run its time limit stopped and never after one
- * that finished. A new install records no earlier version, and its first scan fetches every
- * order, so it owes nothing.
+ * end with an answer for every series settles it. A run that left series without an answer, because
+ * TMDB or TVDB was down, did not answer in time, or was held by the connection monitor, keeps it
+ * owed and sets when the task asks them again, and a run its time limit stopped keeps it owed with
+ * no wait. A new install records no earlier version, and its first scan fetches every order, so it
+ * owes nothing.
  */
 class FetchOtherOrdersOwed
 {
     /** The `app_settings` row that holds the mark, which is no setting a person changes. */
     public const string KEY = 'episode_orders.fetch_owed';
+
+    /** The `app_settings` row that holds when the owed run asks again the series that had no answer, '' for no wait. */
+    public const string ASK_AGAIN_KEY = 'episode_orders.fetch_owed_retry_at';
 
     /**
      * The first build whose library scans fetch every episode order of each series they find,
@@ -65,6 +70,30 @@ class FetchOtherOrdersOwed
         $row = $this->settings->getByKey(self::KEY);
 
         return $row->isFailure() ? $row : Result::successWithBool(Cast::toBool($row->getValue()['value'] ?? false), '', LogLevel::Debug);
+    }
+
+    /**
+     * When the owed run asks again the series that had no answer, in the database's datetime
+     * format, or '' when it waits for nothing.
+     *
+     * @return Result<string>
+     */
+    public function retryAt(): Result
+    {
+        $row = $this->settings->getByKey(self::ASK_AGAIN_KEY);
+
+        return $row->isFailure() ? $row : Result::successWithString(Cast::toString($row->getValue()['value'] ?? ''), '', LogLevel::Debug);
+    }
+
+    /**
+     * Keeps the run owed and asks again at this time, in the database's datetime format, because
+     * the run left series without an answer.
+     *
+     * @return Result<bool> whether the row changed
+     */
+    public function askAgainAt(string $at): Result
+    {
+        return $this->settings->upsertRaw(self::ASK_AGAIN_KEY, $at);
     }
 
     /**

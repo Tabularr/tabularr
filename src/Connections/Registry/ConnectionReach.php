@@ -61,6 +61,18 @@ class ConnectionReach
     }
 
     /**
+     * Whether the monitor saw the connection answer after `$since`, a DbClock time, so a run that
+     * met it down then may ask it again. A failed read of the monitor's states says no, because
+     * the run then keeps what it knew.
+     */
+    public function answeredSince(Connection $connection, string $since): bool
+    {
+        $read = $this->healthLedger->answeredSince($connection, $since)->log($this->resultHandler, __METHOD__);
+
+        return $read->isSuccess() && $read->getValue();
+    }
+
+    /**
      * The outage of each given connection the monitor holds unavailable, by id, or none when
      * the monitor's states could not be read.
      *

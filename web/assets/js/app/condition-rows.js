@@ -136,7 +136,7 @@ export function createConditionRows(host) {
                </label>` : "";
         return `<div class="condition-comparison-cell">${switcher}
             <div class="condition-reference" data-role="comparison">${columnTriggerHtml(host.getCatalog(), wholeColumns(rule.compare_to), {
-                attributes: `data-action="open-comparison" data-rule-id="${id}"`, empty: "Choose Field", title: "Choose the field to compare with",
+                attributes: `data-action="open-comparison" data-rule-id="${id}"`, empty: "Choose Field", title: "Choose the field to compare with", wrap: true,
             })}</div>
             ${percentInput}</div>`;
     };
@@ -182,7 +182,7 @@ export function createConditionRows(host) {
                 <span class="shared-builder-row-num">${index + 1}</span>
             </div>
             <div class="condition-column" data-role="column">${columnTriggerHtml(host.getCatalog(), wholeColumns(rule), {
-                attributes: `data-action="open-column" data-rule-id="${id}"`, empty: "Choose Column", title: "Choose the column this rule checks",
+                attributes: `data-action="open-column" data-rule-id="${id}"`, empty: "Choose Column", title: "Choose the column this rule checks", wrap: true,
             })}</div>
             ${renderTrackCell(rule)}
             <div class="condition-operator-combobox${isMultiTrackSource(host.getCatalog(), rule.source) ? "" : " condition-operator-combobox--wide"}" data-rule-id="${id}" data-role="operator-combo">${restingComboboxHtml(comboboxes["operator-combo"](rule))}</div>

@@ -206,6 +206,10 @@ final class SettingsRegistry
         // the library one run of Fetch Other Orders, which FetchOtherOrdersOwed marks and the run
         // settles. The app writes it, and it has no UI.
         'episode_orders.fetch_owed' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
+        // When the owed run of Fetch Other Orders asks again the series TMDB or TVDB did not answer
+        // for, which the run writes and FetchOtherOrdersCatchUpDuty reads. The app writes it, and it
+        // has no UI.
+        'episode_orders.fetch_owed_retry_at' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         // This installation's name, which the NFO files it writes carry. InstallationId makes it
         // once, and it has no UI.
         'app.install_id' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],

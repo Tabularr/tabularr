@@ -1124,4 +1124,35 @@ final class LogonTaskDeploymentTest extends TestCase
             $this->read('deploy/windows/stop-install-processes.ps1'),
         );
     }
+
+    /**
+     * A silent install from an SSH session or a remote management tool finds the Desktop shape's
+     * account without /LOGONUSER=. Such a session has no signed-in user of its own, and on
+     * develop 528e928e9 Setup then named the account running it with USERDOMAIN in front, which
+     * an OpenSSH session on a computer outside a domain sets to "WORKGROUP", so the install
+     * stopped with "WORKGROUP\lab is not an account". Setup asks for the person signed in at
+     * the computer's own screen next, and then for the account running it as Windows names it,
+     * and never reads USERDOMAIN.
+     */
+    public function testASilentInstallFromASessionWithNoUserFindsTheAccountWithoutUserDomain(): void
+    {
+        $iss = $this->read('deploy/windows/installer/tabularr.iss');
+        preg_match('/function DefaultLogonUser\(\): String;\nbegin\n(?<body>.*?)\nend;/s', $iss, $matches);
+        $body = (string) ($matches['body'] ?? '');
+        self::assertNotSame('', $body, 'DefaultLogonUser not found in the installer script.');
+
+        self::assertStringNotContainsString("GetEnv('USERDOMAIN')", $iss);
+        $own = strpos($body, 'InteractiveSessionUser()');
+        $console = strpos($body, 'ConsoleSessionUser()');
+        $token = strpos($body, 'SetupAccountName()');
+        self::assertIsInt($own);
+        self::assertIsInt($console, 'The person at the computer\'s own screen comes after the session\'s own user.');
+        self::assertIsInt($token, 'The account running Setup is named the way Windows qualifies it.');
+        self::assertLessThan($console, $own);
+        self::assertLessThan($token, $console);
+
+        self::assertStringContainsString("external 'WTSGetActiveConsoleSessionId@kernel32.dll stdcall'", $iss);
+        self::assertStringContainsString("external 'GetUserNameExA@secur32.dll stdcall'", $iss);
+        self::assertStringContainsString('NameSamCompatible = 2;', $iss);
+    }
 }

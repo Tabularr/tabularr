@@ -223,7 +223,14 @@ A task whose reading happens in services far below it, or in other processes, ho
 did not answer or whose key was refused, through `ServarrFetchFailureTracker`, the media server and
 metadata provider passes name each connection they left out or could not read, and `mayAsk()`
 answers false for a connection that failed earlier in the run or that the monitor holds, so the
-file tasks, the rescan asks, and the scan's media manager pass ask it nothing more. Get Recent
+file tasks, the rescan asks, and the scan's media manager pass do not wait on it file by file.
+`mayAsk()` answers true again once the monitor has seen the connection answer after the run found
+it down, which `ConnectionHealthLedger::answeredSince()` reads at most every 30 seconds for each
+such connection, so a run of many hours that met a short outage tells the service about the files
+after it. A caller passes the title folder it asks about, and the closing line names the titles the
+run did not ask a connection that answered again about, as "Lab Sonarr did not answer for part of
+the run, so the run did not ask it about Alpha (2020), and asked it about the rest once it answered
+again." Get Recent
 Changes from Managers and Servers opens the watch over its own `ConnectionsNotRead`, so its reads of
 the changed and owed titles skip a media manager the run left out or could not read. A library scan's
 lanes run in processes of their own, so each lane opens a watch of its own and writes

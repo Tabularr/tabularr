@@ -38,6 +38,21 @@ final class StepStagesTest extends TestCase
         self::assertSame([['Empty', 'skipped', 'Nothing was found.'], ['Broken', 'failed', 'Lab Plex did not answer.']], $rows->rows());
     }
 
+    /**
+     * A step that finished and left part of its work undone, such as a server with one account it
+     * could not read, is a state of its own, so it never shows the check mark of a step that did
+     * all its work. On develop 528e928e9 Save Watch History showed such a step "done".
+     */
+    public function testAStepThatLeftPartOfItsWorkUndoneIsNotDone(): void
+    {
+        $rows = StageRows::watch();
+        $steps = StepStages::declare(['Lab Jellyfin', 'Lab Emby'], $rows->reporter());
+        $steps->doneWithErrors('1 account, 0 marks, 1 account not read');
+
+        self::assertSame(['Lab Jellyfin', 'partial', '1 account, 0 marks, 1 account not read'], $rows->rows()[0]);
+        self::assertSame(['Lab Emby', 'active', ''], $rows->rows()[1]);
+    }
+
     public function testTheRunningStepCountsAndTheRunHasMetrics(): void
     {
         $rows = StageRows::watch();

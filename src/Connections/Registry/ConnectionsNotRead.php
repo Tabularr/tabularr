@@ -86,6 +86,15 @@ final class ConnectionsNotRead
         $this->accounts[$account . ' on ' . $server] ??= ['server' => $server, 'account' => $account, 'reason' => trim($reason)];
     }
 
+    /**
+     * Takes back a connection the run could not read, failed or left out, because it answers
+     * again, so the leading sentence no longer names it.
+     */
+    public function answeredAgain(string $name): void
+    {
+        unset($this->failed[$name], $this->leftOut[$name]);
+    }
+
     public function isEmpty(): bool
     {
         return $this->failed === [] && $this->leftOut === [] && $this->accounts === [];
