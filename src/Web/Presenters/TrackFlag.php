@@ -45,9 +45,9 @@ enum TrackFlag: string
             self::Enabled => 'Enabled',
             self::Forced => 'Forced',
             self::Default => 'Default',
-            self::HearingImpaired => 'Hearing impaired (SDH)',
+            self::HearingImpaired => 'Hearing Impaired (SDH)',
             self::Commentary => 'Commentary',
-            self::VisualImpaired => 'Visual impaired (AD)',
+            self::VisualImpaired => 'Visually Impaired (AD)',
             self::Original => 'Original',
         };
     }

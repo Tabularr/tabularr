@@ -97,7 +97,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
     <?php endif; ?>
     <span class="sm-applies" data-step-applies><?= ViewEscape::escape($panel['applies']) ?></span>
 </div>
-<div class="sm-step-scroll">
+<div class="sm-step-scroll sm-label-rows">
     <?php if ($panel['rows'] === []): ?>
         <?= EmptyState::open(small: true, tag: 'p') ?>No subtitle is selected for this action. Check one on the left.<?= EmptyState::close('p') ?>
     <?php else: ?>
@@ -123,7 +123,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                     <td class="sm-label-language">
                         <span class="lang-field<?= $row['language']['changed'] ? ' is-modified' : '' ?>">
                             <input type="text" class="control control--sm control--bare control--fit lang-field-input" data-label-field="language"
-                                   value="<?= ViewEscape::escape($row['language']['code']) ?>" placeholder="none" size="<?= max(2, strlen($row['language']['code'])) ?>"
+                                   value="<?= ViewEscape::escape($row['language']['code']) ?>" placeholder="None" size="<?= max(2, strlen($row['language']['code'])) ?>"
                                    aria-label="Language" spellcheck="false" autocomplete="off" data-action-change="subtitles.label-field">
                             <span class="lang-field-name" aria-hidden="true"><?= ViewEscape::name($row['language']['name']) ?></span>
                             <button type="button" class="lang-field-pick" tabindex="-1" aria-label="Pick language" data-tooltip="Pick language"><i class="fa-solid fa-caret-down" aria-hidden="true"></i></button>

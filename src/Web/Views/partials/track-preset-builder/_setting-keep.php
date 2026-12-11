@@ -38,7 +38,7 @@ $checks = $isAudio
     ]
     : [
         'keep_forced' => [TrackPresetLabels::KEEP_OPTIONS['keep_forced'], ''],
-        'remove_sdh' => [TrackPresetLabels::KEEP_OPTIONS['remove_sdh'], 'An SDH track has ' . ListWords::joined($sdhWords, 'or') . ' in its title or carries the hearing impaired flag.'],
+        'remove_sdh' => [TrackPresetLabels::KEEP_OPTIONS['remove_sdh'], 'An SDH track has ' . ListWords::joined($sdhWords, 'or') . ' in its title or carries the Hearing Impaired (SDH) flag.'],
         'remove_no_language' => [TrackPresetLabels::KEEP_OPTIONS['remove_no_language'], ''],
         'one_per_language' => [TrackPresetLabels::KEEP_OPTIONS['one_per_language'], $extraTip],
     ];

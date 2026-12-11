@@ -113,7 +113,7 @@ $multiple = count($tree->videos) > 1;
     <div class="list-head list-head--sm sm-tree-head">
         <label class="checkbox-hit-area"><input type="checkbox" class="sm-check" aria-label="Select all shown subtitles" data-action-change="subtitles.check-all"><span class="checkbox-hit-area__ring"></span></label><span></span><span>Name</span>
         <span data-col="language">Language</span>
-        <span data-col="flags" data-tooltip="Hearing impaired is read from the track's flag or title, or from the file's name.">Flags</span>
+        <span data-col="flags" data-tooltip="Hearing Impaired (SDH) is read from the track's flag or title, or from the file's name.">Flags</span>
         <span data-col="format">Format</span>
         <span data-col="cues" class="sm-num">Cues</span>
         <span data-col="status" class="sm-num">Status</span>

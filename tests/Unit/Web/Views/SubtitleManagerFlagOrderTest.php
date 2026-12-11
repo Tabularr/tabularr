@@ -40,7 +40,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
         foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "is-on")]/@data-tooltip') ?: [] as $title) {
             $titles[] = $title->nodeValue;
         }
-        self::assertSame(['Forced', 'Default', 'Hearing impaired, read from the track title', TrackFlag::Commentary->title()], $titles);
+        self::assertSame(['Forced', 'Default', 'Hearing Impaired (SDH), read from the track title', TrackFlag::Commentary->title()], $titles);
     }
 
     public function testAFlagThatIsOffKeepsItsPlaceAndHasNoTitle(): void
