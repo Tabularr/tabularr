@@ -28,11 +28,42 @@ final class MisreadGreek
     /** A run of broken Greek, as the doc of the class says. */
     public const string RUN = '/(?:[ΞΟ][' . self::SECOND . ']){2,}|Ξ[\x{00A0}-\x{00BF}\x{0384}-\x{038F}\x{FFFD}]/u';
 
-    /** The characters of Windows-1253 that a run may hold, by the byte each stands for, from 0x80. */
-    private const string BYTES_80_TO_BF = "\u{20AC}\u{0081}\u{201A}\u{0192}\u{201E}\u{2026}\u{2020}\u{2021}\u{0088}\u{2030}\u{008A}\u{2039}\u{008C}\u{008D}\u{008E}\u{008F}"
-        . "\u{0090}\u{2018}\u{2019}\u{201C}\u{201D}\u{2022}\u{2013}\u{2014}\u{0098}\u{2122}\u{009A}\u{203A}\u{009C}\u{009D}\u{009E}\u{009F}"
-        . "\u{00A0}\u{0385}\u{0386}\u{00A3}\u{00A4}\u{00A5}\u{00A6}\u{00A7}\u{00A8}\u{00A9}\u{00AA}\u{00AB}\u{00AC}\u{00AD}\u{00AE}\u{2015}"
-        . "\u{00B0}\u{00B1}\u{00B2}\u{00B3}\u{0384}\u{00B5}\u{00B6}\u{00B7}\u{0388}\u{0389}\u{038A}\u{00BB}\u{038C}\u{00BD}\u{038E}\u{038F}";
+    /** The code point of each character Windows-1253 reads its bytes 0x80 to 0xBF as, in byte order. */
+    private const array BYTES_80_TO_BF = [
+        0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x0088, 0x2030, 0x008A, 0x2039, 0x008C, 0x008D, 0x008E, 0x008F,
+        0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x0098, 0x2122, 0x009A, 0x203A, 0x009C, 0x009D, 0x009E, 0x009F,
+        0x00A0, 0x0385, 0x0386, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7, 0x00A8, 0x00A9, 0x00AA, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x2015,
+        0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x0384, 0x00B5, 0x00B6, 0x00B7, 0x0388, 0x0389, 0x038A, 0x00BB, 0x038C, 0x00BD, 0x038E, 0x038F,
+    ];
+
+    /**
+     * Each character a run may hold, with the byte Windows-1253 gives it, built once.
+     *
+     * @var array<string, string>|null
+     */
+    private static ?array $bytes = null;
+
+    /**
+     * A run of {@see RUN} as the Greek it was, or as it stands when it cannot turn back, for
+     * `preg_replace_callback()`.
+     *
+     * @param array<array-key, string> $match
+     */
+    public static function repairRun(array $match): string
+    {
+        return self::repaired($match[0]) ?? $match[0];
+    }
+
+    /**
+     * Nothing for a run of {@see RUN} that cannot turn back, and the run as it stands otherwise,
+     * for `preg_replace_callback()`.
+     *
+     * @param array<array-key, string> $match
+     */
+    public static function removeLostRun(array $match): string
+    {
+        return self::repaired($match[0]) === null ? '' : $match[0];
+    }
 
     /**
      * The Greek a run was, or null when a character of it stands for no byte, or its bytes are
@@ -59,14 +90,14 @@ final class MisreadGreek
      */
     private static function byteOf(): array
     {
-        static $bytes = null;
-        if ($bytes === null) {
+        if (self::$bytes === null) {
             $bytes = ['Ξ' => "\xCE", 'Ο' => "\xCF"];
-            foreach (mb_str_split(self::BYTES_80_TO_BF) as $i => $char) {
-                $bytes[$char] = chr(0x80 + $i);
+            foreach (self::BYTES_80_TO_BF as $i => $codePoint) {
+                $bytes[(string) mb_chr($codePoint, 'UTF-8')] = chr(0x80 + $i);
             }
+            self::$bytes = $bytes;
         }
 
-        return $bytes;
+        return self::$bytes;
     }
 }

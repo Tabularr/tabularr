@@ -419,9 +419,9 @@ class SrtFile
             // Greek text that a wrong character set broke turns back into the Greek it was, and
             // only a run that cannot turn back is removed, as MisreadGreek says.
             $this->applyInitReplacements($line, $text, [
-                MisreadGreek::RUN => static fn(array $run): string => MisreadGreek::repaired($run[0]) ?? $run[0]], FixRule::BrokenGreek);
+                MisreadGreek::RUN => MisreadGreek::repairRun(...)], FixRule::BrokenGreek);
             $this->applyInitReplacements($line, $text, [
-                MisreadGreek::RUN => static fn(array $run): string => MisreadGreek::repaired($run[0]) === null ? '' : $run[0]], FixRule::UnrepairableGreek);
+                MisreadGreek::RUN => MisreadGreek::removeLostRun(...)], FixRule::UnrepairableGreek);
 
             // A space of another kind, such as the no-break space French writes before a
             // question mark, becomes a plain space.
