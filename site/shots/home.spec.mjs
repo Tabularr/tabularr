@@ -116,6 +116,46 @@ shot("sources-table", {}, async (page) => {
     return null;
 });
 
+// The Media Table on the showcase's TV Shows library with the Media Tracks column preset, scrolled
+// sideways so the audio columns sit right beside the pinned file name: each file's audio
+// formats, channels, languages, and default and forced flags, one value for each track, and how
+// many subtitle tracks it holds. The library opens on 1883, whose files hold one audio track,
+// and 1923, whose files hold two, so the cells show both. The hero shows Anime's files, so this
+// picture shows other ones. It starts below the top bar, at the table's toolbar, whose Columns
+// menu names the preset.
+shot("track-columns", {}, async (page) => {
+    await openMediaTable(page);
+    const tracks = await presetNamed(page, "column", "Media Tracks");
+    const tv = await libraryId(page, "TV Shows");
+    await openMediaTable(page, `library_ids=${tv}&column_preset_id=${tracks}`);
+    const scrolled = await page.evaluate(async () => {
+        const {getMediaGrid} = await import("app/media-grid");
+        const grid = getMediaGrid();
+        const first = grid.columns.find((column) => column.key === "audio.format");
+        if (first === undefined) {
+            return false;
+        }
+        const pinned = Math.max(0, ...grid.columns.filter((column) => column.stickyLeft !== null && column.stickyLeft !== undefined)
+            .map((column) => column.stickyLeft + column.width));
+        grid.shell.scrollLeft = first.x - pinned;
+        grid.shell.dispatchEvent(new Event("scroll"));
+
+        return true;
+    });
+    if (!scrolled) {
+        throw new Error("The Media Tracks column preset holds no audio format column.");
+    }
+    await page.mouse.move(0, 0);
+    await settle(page);
+    const main = await page.locator("main").boundingBox();
+    const viewport = page.viewportSize();
+    if (main === null || viewport === null) {
+        throw new Error("The Media Table is not on screen.");
+    }
+
+    return {clip: {x: 0, y: main.y, width: viewport.width, height: viewport.height - main.y}};
+});
+
 // The detail panel's Tracks tab.
 shot("detail-tracks", {}, async (page) => {
     const panel = await openDetail(page);
