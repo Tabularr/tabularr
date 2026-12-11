@@ -588,6 +588,9 @@ All notable changes to this project are documented here. The format follows
   is in Audio Languages to Keep.*, and a note names the codecs, formats, and channel limits that keep
   a track, Keep Forced Subtitles for a forced subtitle, and Remove Undetermined for a track with no
   language. Only a track no setting names still says that no removal option names it.
+- **UI — Remove Audio Tracks says a kept track's channels and the channel limit as two facts.** The
+  note reads *it has 6 channels, and Minimum Channels to Keep is 6*, and a mono track's note says
+  *it has 1 channel*.
 - **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
   only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
   (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr
