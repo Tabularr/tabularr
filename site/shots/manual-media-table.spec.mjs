@@ -349,16 +349,16 @@ shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) 
     return modal;
 });
 
-// Metadata Matches on Title: Potential Match, on its Series tab with a folder named only The Office, whose three
+// Metadata Matches on Title: No Match, on With Candidates and its Series tab with a folder named only The Office, whose three
 // candidates, The Office (2024), The Office (2005), and The Office (2001), share its name, so with no year to tell
 // them apart none leads by enough for Tabularr to choose and a person decides. The first candidate's details are
 // open, so the shot shows what its score is made of. The showcase build scores the candidates with the app's own
 // matcher, as a scan scores them, and the shot finds the title by its own heading, so a later run shows it too.
 shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => {
-    await open(page, "/metadata-matches/titles?view=review&type=series");
+    await open(page, "/metadata-matches/titles?view=notfound&group=candidates&type=series");
     const row = page.locator("[data-match-target]").filter({has: page.locator(".pm-row-title", {hasText: /^The Office$/})}).first();
     if (await row.count() === 0) {
-        throw new Error("The showcase holds no title under Title: Potential Match. Build it with The Office waiting there.");
+        throw new Error("The showcase holds no title with candidates under Title: No Match. Build it with The Office waiting there.");
     }
     await row.locator(".pm-candidate").first().locator("[data-action='review-matches.candidate-details']").click();
     await row.locator(".pm-candidate.is-details").first().waitFor();

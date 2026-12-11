@@ -17,7 +17,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * The reads of Metadata Matches' Wrong Episodes and Episode Matching against the real schema: a
+ * The reads of Metadata Matches' Hidden Files and Episode Matching against the real schema: a
  * page of files is the slice of the whole list a simple sort gives, and each read takes what it
  * sorts and counts by from an index rather than from the rows of `mediaserver_entries`, which lie
  * spread over the whole table and are read from the disk one by one when the database is not in
@@ -165,7 +165,7 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * Wrong Episodes picks the rows of its page from the index of marked rows alone and reads a
+     * Hidden Files picks the rows of its page from the index of marked rows alone and reads a
      * row of the table only for each of the 25 rows it shows, so a page reads a few pages of the
      * database rather than one for each marked file of a large library.
      */

@@ -152,14 +152,13 @@ $releases = $view->releases;
                 <p>When more than one title could be the right match, Metadata Matches lists the candidates side by side, with how close each one is, and waits for you to choose.</p>
                 <ul>
                     <li>Title Matching, Episode Matching, and Media Server Matching, each a step of its own</li>
-                    <li>Title: Potential Match lists the titles with close candidates</li>
-                    <li>Title: No Match lists the titles that a search by the folder's name found nothing for</li>
+                    <li>Title: No Match lists the titles Tabularr could not match by itself, with their close candidates where a search found some</li>
                 </ul>
             </div>
             <?= $shots->frameHtml('review-matches', 'Metadata Matches with a series in a folder named The Office waiting for a person to choose between its three close candidates on TMDB, and what the score of the first candidate is made of') ?>
         </div>
         <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Matching card of Slam Dunk under Episode: Order Found, an anime whose sources number its episodes differently, with how many of its files each TMDB order has at the same episode number and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
+            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Matching card of Slam Dunk under Episode: Wrong Order, an anime whose sources number its episodes differently, with how many of its files each TMDB order has at the same episode number and whether Plex offers it') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
             <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes for Batman: The Brave and the Bold, with each file beside its episode in TMDB Aired, and the three files that TMDB Aired has at a different episode number marked among the rest') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
         </div>
         <div class="row-split">

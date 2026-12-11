@@ -18,8 +18,9 @@ use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MediaServer\MediaServerService;
 
 /**
- * The Media Server Episode Matching area of Metadata Matches and the notice on a series' Order tab. Both show
- * the kinds a person has on.
+ * The files a media server shows wrong, for Media Server Matching of Metadata Matches, Hidden's list
+ * of the files a person hid, and the notice on a series' Order tab. Each shows the kinds a person
+ * has on.
  */
 class WrongEpisodeReview
 {
@@ -182,7 +183,7 @@ class WrongEpisodeReview
     }
 
     /**
-     * Lists one hidden file under Wrong Episodes or Order Pending again.
+     * Lists one hidden file under Media Server: No Match again.
      *
      * @return Result<string> The notice the page shows.
      */
@@ -252,19 +253,19 @@ class WrongEpisodeReview
     }
 
     /**
-     * Hides one file while the server shows it wrong in the same way, or every file of a series,
-     * of every kind that is on, or of `$only` when it names one, as a view of one kind lists them.
+     * Hides every file of a series a media server shows wrong, of every kind that is on, while the
+     * server shows it wrong in the same way, which Hide on the series' card under Media Server: No
+     * Match does. Hidden lists the files then, each with Unhide.
      *
      * @return Result<string> The notice the page shows.
      */
-    public function hide(?int $rowId, ?int $titleId, ?ShownEpisodeKind $only = null): Result
+    public function hide(int $titleId): Result
     {
-        $kinds = $only === null ? $this->kinds() : array_values(array_filter($this->kinds(), static fn(ShownEpisodeKind $kind): bool => $kind === $only));
-        $hidden = $this->shown->hide($kinds, $rowId, $titleId);
+        $hidden = $this->shown->hide($this->kinds(), null, $titleId);
 
         return $hidden->isFailure() ? $hidden : Result::successWithString(
             'Hidden while the media server shows it wrong in the same way.',
-            'Wrong episode hidden.',
+            'Wrong episodes hidden.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
     }

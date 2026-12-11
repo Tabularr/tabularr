@@ -24,7 +24,6 @@ use App\Core\Utils\TitleYear;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Models\ArtworkKind;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
@@ -65,7 +64,7 @@ use App\Web\Presenters\YourMatchRow;
  * Metadata Matches and the detail panel's Match block: the titles waiting with their candidates,
  * each provider's match state for one title, and the actions a person takes on them.
  *
- * Needs Review and the top bar count ask only about the providers {@see RequiredProviders}
+ * No Match and the top bar count ask only about the providers {@see RequiredProviders}
  * names for a title's kind, so changing that setting changes both at once, and they ask about
  * none while {@see MetadataProviderMatching} says matching is off. An action records
  * the decision through {@see MetadataProviderMatchDecisions} and queues a Get Latest from that
@@ -106,8 +105,11 @@ class ProviderMatchReview
      * One page of a Metadata Matches view, each title with what the files say of it and its
      * candidates, and the view's total under the query's type and search.
      *
-     * Potential Match lists the titles in review on a provider their kind needs, oldest attempt first.
-     * No Match lists the titles whose search found nothing on a provider their kind needs. Set
+     * No Match lists the titles Tabularr could not match by itself on a provider their kind needs,
+     * in two halves the query's group chooses: the titles in review there, which have candidates,
+     * oldest attempt first, and the titles whose search found nothing there, by title. Its `groups`
+     * count each half of the whole library, which its switch shows, and `elsewhere` counts the half
+     * not shown under the query's type and search, for the line that points to it. Set
      * by You lists the title matches a person decided on a usable provider, newest first. A
      * Missing view lists every title of the type that no connection of the provider holds a
      * fetched row for, by title. Hidden lists the titles a person hid that are still missing the
@@ -133,9 +135,9 @@ class ProviderMatchReview
      * the files of the whole view, which the count beside its name shows as the Matches list does.
      *
      * `absent` is the sentence that says which view the address named and why it is not there,
-     * when Potential Match is shown in its place, and '' otherwise.
+     * when No Match is shown in its place, and '' otherwise.
      *
-     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string, elsewhere?: int}>
      */
     public function page(ReviewMatchesQuery $query): Result
     {
@@ -149,7 +151,6 @@ class ProviderMatchReview
         $services = $this->services();
         $groups = [];
         $whole = 0;
-        $split = null;
         $series = '';
         if ($query->isOrders()) {
             $orders = $this->orders->counts();
@@ -158,33 +159,44 @@ class ProviderMatchReview
             }
             $groups = $orders->getValue();
         }
+        $serverHalves = [];
         if ($query->isWrong()) {
-            $splitRead = $this->orders->wrongViewSeries($query->view === ReviewMatchesQuery::WRONG_WAITING, $query->titleId);
-            if ($splitRead->isFailure()) {
-                return $splitRead;
+            $split = $this->orders->serverGroups($this->wrong->kinds());
+            if ($split->isFailure()) {
+                return $split;
             }
-            $split = $splitRead->getValue();
-            $kinds = $this->wrong->counts($query->titleId, null, $split);
-            if ($kinds->isFailure()) {
-                return $kinds;
+            $serverHalves = $split->getValue();
+            // No halves while every kind of wrong file is off, so the page says where to turn one on.
+            $groups = $this->wrong->kinds() === [] ? [] : [EpisodeOrderGroup::Switch->value => 0, EpisodeOrderGroup::Needs->value => 0];
+            foreach ($serverHalves as $titleId => $half) {
+                if ($query->titleId === null || $query->titleId === $titleId) {
+                    $groups[$half] = ($groups[$half] ?? 0) + 1;
+                }
             }
-            $groups = $kinds->getValue();
-            $whole = array_sum($groups);
+            $whole = count($serverHalves);
             if ($query->titleId !== null) {
                 $name = $this->wrong->seriesName($query->titleId);
                 if ($name->isFailure()) {
                     return $name;
                 }
                 $series = $name->getValue() !== '' ? $name->getValue() : 'A series that is gone';
-                $counted = $this->wholeWrongView($query->view === ReviewMatchesQuery::WRONG_WAITING);
-                if ($counted->isFailure()) {
-                    return $counted;
-                }
-                $whole = $counted->getValue();
             }
         }
         $search = $query->titleSearch();
         $schemes = $this->ownSchemes($services);
+        $elsewhere = null;
+        if ($query->isNotFound()) {
+            $halves = $this->noMatchGroups();
+            if ($halves->isFailure()) {
+                return $halves;
+            }
+            $groups = $halves->getValue();
+            $other = $this->viewTotal($services, $schemes, $query->withGroup($query->hasCandidates() ? ReviewMatchesQuery::NO_MATCH_NONE : ReviewMatchesQuery::NO_MATCH_CANDIDATES), [], $search);
+            if ($other->isFailure()) {
+                return $other;
+            }
+            $elsewhere = $other->getValue();
+        }
         if ($query->isHidden()) {
             $hiddenGroups = $this->hiddenGroups($services, $schemes);
             if ($hiddenGroups->isFailure()) {
@@ -193,7 +205,7 @@ class ProviderMatchReview
             $groups = $hiddenGroups->getValue();
             $whole = array_sum($groups);
         }
-        $found = $this->viewTotal($services, $schemes, $query, $groups, $split, $search);
+        $found = $this->viewTotal($services, $schemes, $query, $groups, $search);
         if ($found->isFailure()) {
             return $found;
         }
@@ -201,7 +213,7 @@ class ProviderMatchReview
         $kinds = [];
         if (!$query->isOrders() && !$query->isWrong() && !$query->isHiddenFiles()) {
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
-                $count = $this->viewTotal($services, $schemes, $query->withType($kind->value), [], null, null);
+                $count = $this->viewTotal($services, $schemes, $query->withType($kind->value), [], null);
                 if ($count->isFailure()) {
                     return $count;
                 }
@@ -215,7 +227,7 @@ class ProviderMatchReview
             'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
             'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $episodes,
             'absent' => $this->absentView($query->asked),
-        ];
+        ] + ($elsewhere === null ? [] : ['elsewhere' => $elsewhere]);
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {
             $chosen = $this->orders->chosen($query->pageSize, $offset, $search);
 
@@ -249,13 +261,11 @@ class ProviderMatchReview
                 : Result::successWithArray(['wrong' => $files->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isWrong()) {
-            $wrongKinds = $query->wrongKinds($this->wrong->kinds());
-            $wrong = $this->wrong->page($wrongKinds, $query->pageSize, $offset, $query->titleId, $search, $split);
-            $seriesFiles = $wrong->isFailure() ? $wrong : $this->wrong->seriesFiles($wrongKinds, $wrong->getValue());
+            $cards = $this->orders->serverPage($query->serverHalf(), $this->wrong->kinds(), $query->pageSize, $offset, $search, $query->titleId);
 
-            return $seriesFiles->isFailure()
-                ? $seriesFiles
-                : Result::successWithArray(['wrong' => $wrong->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return $cards->isFailure()
+                ? $cards
+                : Result::successWithArray(['orders' => $cards->getValue()['rows']] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isMoved()) {
             $pairs = $this->moved->page($query->movedKinds(), $query->pageSize, $offset, $search);
@@ -286,14 +296,14 @@ class ProviderMatchReview
         $listed = match (true) {
             $query->isHidden()     => $this->matches->hiddenPage($services, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
             $matchedIds !== null && $matched !== null => $this->matches->matchedPage($matched, $matchedIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
-            $query->isNotFound()   => $this->matches->notFoundPage($this->notFoundScope($services, $query->kinds()), $query->pageSize, $offset, $search),
+            $query->isNotFound() && !$query->hasCandidates() => $this->matches->notFoundPage($this->notFoundScope($services, $query->kinds()), $query->pageSize, $offset, $search),
             $connectionIds !== null && $missing !== null => $this->matches->missingPage($missing, $connectionIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
             default                => $this->matches->reviewPage($this->reviewScope($services, $query->kinds()), $query->pageSize, $offset, $search),
         };
         if ($listed->isFailure()) {
             return $listed;
         }
-        $rows = $this->rowsOf($listed->getValue(), $services, $missing !== null || $query->isHidden() || $query->isNotFound(), $matched !== null);
+        $rows = $this->rowsOf($listed->getValue(), $services, $missing !== null || $query->isHidden() || ($query->isNotFound() && !$query->hasCandidates()), $matched !== null);
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -306,24 +316,7 @@ class ProviderMatchReview
     }
 
     /**
-     * How many files a view of Media Server Matching lists for every series, under each kind turned
-     * on: Order Pending when `$waiting`, and Wrong Episodes when not.
-     *
-     * @return Result<int>
-     */
-    private function wholeWrongView(bool $waiting): Result
-    {
-        $split = $this->orders->wrongViewSeries($waiting, null);
-        if ($split->isFailure()) {
-            return $split;
-        }
-        $kinds = $this->wrong->counts(null, null, $split->getValue());
-
-        return $kinds->isFailure() ? $kinds : Result::successWithInt(array_sum($kinds->getValue()), 'Whole view counted.', LogLevel::Debug);
-    }
-
-    /**
-     * The sentence that says which view an address named and why it is not there, while Potential Match
+     * The sentence that says which view an address named and why it is not there, while No Match
      * is shown in its place: the Missing or the Matched view of a provider is not there while the
      * provider is turned off, and any other name is a view Metadata Matches does not have. '' for an
      * address that named no such view.
@@ -338,11 +331,11 @@ class ProviderMatchReview
             if ($type !== '' && $this->titlesRegistry->forType($type) !== null) {
                 $label = self::label($type);
 
-                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
+                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
             }
         }
 
-        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
+        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
     }
 
     /** The name of the view the query shows, as the Matches list names it. */
@@ -355,11 +348,11 @@ class ProviderMatchReview
 
     /**
      * The counts of the Title Matching area that the Metadata Matches overview and the Matches list draw, of
-     * the whole library: Potential Match, No Match by provider, each provider's Missing split by
+     * the whole library: the titles of No Match with candidates, those not found by provider, each provider's Missing split by
      * whether the title's kind needs the provider, Moved, Hidden, the movies and series of
      * the library, those that lack a match their kind needs, and each provider's Matched view.
      *
-     * Without `$full`, it reads only what can wait, for the top bar: Potential Match, No Match, Moved
+     * Without `$full`, it reads only what can wait, for the top bar: both halves of No Match, Moved
      * Titles, and, while Match Titles by Name is off, each provider's titles of a kind that needs
      * it, and every other count reads 0. Matched waits for nothing, so it is read only in full.
      *
@@ -512,16 +505,48 @@ class ProviderMatchReview
     }
 
     /**
-     * The view of Media Server Matching that lists the files of one series: Order Pending
-     * while the series waits under Episode Matching, and Wrong Episodes when it does not, or when that
-     * cannot be read. A view narrowed to one series is this view, so the page never lists a
-     * waiting series' files under the name and the count of the other view.
+     * The half of Media Server: No Match that lists one series, `switch` for Wrong Order or `needs`
+     * for No Matching Order, or '' while no media server shows a file of it wrong or the halves
+     * cannot be read. Media Server: No Match narrowed to one series opens on this half, so the page
+     * never lists the series under the name and the count of the other half.
      */
-    public function wrongViewOf(int $titleId): string
+    public function serverHalfOf(int $titleId): string
     {
-        $waiting = $this->orders->waitingSeries()->log($this->resultHandler, __METHOD__);
+        $groups = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
 
-        return $waiting->isSuccess() && in_array($titleId, $waiting->getValue(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+        return $groups->isSuccess() ? $groups->getValue()[$titleId] ?? '' : '';
+    }
+
+    /**
+     * The half No Match opens on when the address names none: the titles with candidates, unless
+     * none has candidates and a title has none, so the page opens on what it holds.
+     */
+    public function noMatchGroup(): string
+    {
+        $groups = $this->noMatchGroups()->log($this->resultHandler, __METHOD__);
+
+        return $groups->isSuccess() && ($groups->getValue()[ReviewMatchesQuery::NO_MATCH_CANDIDATES] ?? 0) === 0 && ($groups->getValue()[ReviewMatchesQuery::NO_MATCH_NONE] ?? 0) > 0
+            ? ReviewMatchesQuery::NO_MATCH_NONE
+            : ReviewMatchesQuery::NO_MATCH_CANDIDATES;
+    }
+
+    /**
+     * How many titles each half of No Match lists, of the whole library, which its switch counts,
+     * from the figures the Matches list counts them by, so the two always agree.
+     *
+     * @return Result<array{candidates: int, none: int}>
+     */
+    private function noMatchGroups(): Result
+    {
+        $figures = $this->titleFigures(false);
+        if ($figures->isFailure()) {
+            return $figures;
+        }
+
+        return Result::successWithArray([
+            ReviewMatchesQuery::NO_MATCH_CANDIDATES => $figures->getValue()['toDecide'],
+            ReviewMatchesQuery::NO_MATCH_NONE       => array_sum($figures->getValue()['notFound']),
+        ], 'Title: No Match counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -574,7 +599,7 @@ class ProviderMatchReview
         );
     }
 
-    /** Whether Match Titles by Name is on, which Potential Match says when it lists nothing because it is off. */
+    /** Whether Match Titles by Name is on, which No Match says when it lists nothing because it is off. */
     public function matchingIsOn(): bool
     {
         return $this->matching->isOn();
@@ -833,7 +858,7 @@ class ProviderMatchReview
         return Result::successWithString(
             $hidden
                 ? 'Hidden. It stays under Hidden until you unhide it.'
-                : 'Unhidden. It is listed under Title: Potential Match, Title: No Match, or Title: Missing ' . self::label($service) . ' again.',
+                : 'Unhidden. It is listed under Title: No Match or Title: Missing ' . self::label($service) . ' again.',
             $hidden ? 'Title hidden from Metadata Matches.' : 'Title unhidden in Metadata Matches.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
@@ -927,10 +952,10 @@ class ProviderMatchReview
      *
      * @param array<string, non-empty-list<int>> $services
      * @param array<string, string> $schemes Each provider type's own id scheme, as {@see self::ownSchemes()} gives it.
-     * @param array<string, int> $groups The groups of Episode Orders, or the kinds of the view of Media Server Matching.
+     * @param array<string, int> $groups The groups of Episode Orders, or the halves of Media Server: No Match.
      * @return Result<int>
      */
-    private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?ShownEpisodeSeries $split, ?TitleSearch $search): Result
+    private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?TitleSearch $search): Result
     {
         if ($query->isOrders()) {
             return $search === null
@@ -938,13 +963,13 @@ class ProviderMatchReview
                 : $this->orders->searchedCount($query->orderGroup(), $search);
         }
         if ($query->isWrong()) {
-            $kinds = $search === null ? Result::successWithArray($groups) : $this->wrong->counts($query->titleId, $search, $split);
+            $found = $search === null ? null : $this->orders->serverPage($query->serverHalf(), $this->wrong->kinds(), 0, 0, $search, $query->titleId);
 
-            return $kinds->isFailure() ? $kinds : Result::successWithInt(
-                array_sum(array_intersect_key($kinds->getValue(), $query->group === '' ? $groups : [$query->group => 0])),
-                'Wrong files counted.',
-                LogLevel::Debug,
-            );
+            return match (true) {
+                $found === null => Result::successWithInt($groups[$query->group] ?? 0, 'Half counted.', LogLevel::Debug),
+                $found->isFailure() => $found,
+                default => Result::successWithInt($found->getValue()['total'], 'Half searched.', LogLevel::Debug),
+            };
         }
         if ($query->isMoved()) {
             return Result::successWithInt($this->moved->count($query->movedKinds(), $search), 'Pairs counted.', LogLevel::Debug);
@@ -954,7 +979,7 @@ class ProviderMatchReview
         }
         $missing = $query->missingProvider();
         $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
-        if ($query->isNotFound()) {
+        if ($query->isNotFound() && !$query->hasCandidates()) {
             $counts = $this->matches->missingCounts($this->notFoundScope($services, $query->kinds()), MetadataProviderMatchRepository::ONLY_NOT_FOUND, $search);
 
             return $counts->isFailure() ? $counts : Result::successWithInt(array_sum($counts->getValue()), 'Titles not found counted.', LogLevel::Debug);
@@ -1016,7 +1041,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The kinds each usable connection is asked about in Potential Match: those its provider is needed
+     * The kinds each usable connection is asked about in No Match's half with candidates: those its provider is needed
      * for, within the kinds given.
      *
      * @param array<string, non-empty-list<int>> $services

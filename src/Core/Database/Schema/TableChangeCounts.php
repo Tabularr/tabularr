@@ -108,7 +108,7 @@ final class TableChangeCounts
         'mediamanager_volumes' => ['columns' => null, 'inserts' => false],
         'mediaserver_files' => ['columns' => null, 'inserts' => false],
         // Each walk of a library sets its times and its watermark.
-        'mediaserver_libraries' => ['columns' => ['connection_id', 'service', 'remote_library_id', 'uuid', 'title', 'library_type', 'created_at', 'reads_nfo'], 'inserts' => true, 'changed' => true],
+        'mediaserver_libraries' => ['columns' => ['connection_id', 'service', 'remote_library_id', 'uuid', 'title', 'library_type', 'created_at', 'reads_nfo', 'episode_order'], 'inserts' => true, 'changed' => true],
         'mediaserver_volumes' => ['columns' => null, 'inserts' => false],
         'metadataprovider_entry_matches' => ['columns' => null, 'inserts' => false],
         'nfo_entries' => ['columns' => null, 'inserts' => false],

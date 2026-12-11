@@ -1,6 +1,6 @@
 /**
- * Metadata Matches draws the page a person is on again in place after a Hide, a Hide All, or an
- * Unhide took rows off it, so the later rows move up into their place, and the heading's count and
+ * Metadata Matches draws the page a person is on again in place after a Hide or an Unhide took
+ * rows off it, so the later rows move up into their place, and the heading's count and
  * the pager follow. The answer of such an action swaps nothing and raises the body event
  * `review-matches-refill`, and the page is fetched again from the address that draws it without
  * moving the address bar, which `#review-matches-params` holds in `data-refill-url`. The server
@@ -18,7 +18,7 @@
  * The page the refill fetches holds the heading `#review-matches-head` with its count, so the
  * heading's own request on the count event of the same action is canceled, and so is the one on
  * the live update of that action, which names the title of the row the action was sent from. Each
- * Hide, Hide All, or Unhide then reads the page once, and a count event of any other change still
+ * Hide or Unhide then reads the page once, and a count event of any other change still
  * draws the heading again.
  *
  * A decision made in another tab names the titles it took off their views in its live update,
@@ -36,8 +36,8 @@
  * element that held the focus stays. The page keeps its scroll position and every other card stays
  * where it is, and a card moves to the view it now belongs to only when the list is loaded again.
  * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
- * holds as `view_group`. A view with no Episode Matching card, such as Wrong Episodes, is drawn
- * again in place instead.
+ * holds as `view_group`. A view with no Episode Matching card, such as the files under Hidden, is
+ * drawn again in place instead.
  *
  * Nothing remembers the order a card was open on, so every load of the list draws each card
  * closed. A browser that shows the page again from its back-forward cache shows it as it was left,
@@ -49,7 +49,7 @@ import {patchLiveRegion} from "app/live-morph";
 /** The body event that draws the Episode Matching cards of the titles it names again in place, which Set Episode Order in Media Servers raises when its run ends. */
 export const CARDS_EVENT = "episode-order-cards-redraw";
 
-/** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
+/** The body event a Hide or an Unhide that took rows off the page raises. */
 export const REFILL_EVENT = "review-matches-refill";
 
 /**
@@ -58,7 +58,7 @@ export const REFILL_EVENT = "review-matches-refill";
 
 /**
  * The title rows and cards of the page, which a patch leaves exactly as they are where they stay.
- * A series of Wrong Episodes is patched instead, because a Hide takes one file row out of it.
+ * A series of the files under Hidden is patched instead, because an Unhide takes one file row out of it.
  */
 const KEPT_ROW = "[data-match-target]";
 
@@ -415,7 +415,7 @@ let carried = null;
 
 /**
  * Whether the heading's request on a count event is one the refill already carries, and if so
- * marks that event as taken, so each Hide, Hide All, or Unhide reads the page once. A count event
+ * marks that event as taken, so each Hide or Unhide reads the page once. A count event
  * that names a title the refill's row is not, or one with no refill before it, still draws the
  * heading again.
  *

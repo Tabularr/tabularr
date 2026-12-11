@@ -105,7 +105,7 @@ function remWidths(property) {
     return widths;
 }
 
-describe("The table of Media Server Matching", () => {
+describe("The table of Hidden Files", () => {
     // The table's card measured 1,008 pixels wide in a window of 1280 pixels, with the sidebar,
     // in Chrome on Windows, whose scrollbars take room where a browser with overlay scrollbars
     // leaves the card wider.
@@ -146,12 +146,11 @@ describe("The table of Media Server Matching", () => {
         expect(remWidths("width")["pm-wrong-col--episode"]).toBeLessThan(6.5);
     });
 
-    // Open and Hide are two small icon buttons of 28 pixels with 4 between them, and the cell's
+    // Open and Unhide are two small icon buttons of 28 pixels with 4 between them, and the cell's
     // padding takes 12 on the left and the table's inset 24 on the right, so a narrower column lets
-    // the buttons run past the cell and out of line with Hide All above them.
-    it("gives the buttons room for Open and Hide, so the row's Hide ends where the series' Hide All does", () => {
+    // the buttons run past the cell.
+    it("gives the buttons room for Open and Unhide", () => {
         expect(remWidths("width")["pm-wrong-col--act"]).toBeGreaterThanOrEqual((28 + 4 + 28 + 12 + 24) / 16);
-        expect(rule(".pm-wrong-head__hide")?.["margin-left"]).toBe("auto");
     });
 
     // A table cell keeps 4px above and below its content, so the least height of the two lines makes
@@ -164,8 +163,8 @@ describe("The table of Media Server Matching", () => {
         }
     });
 
-    // A series' name has the size of a title on Potential Match, so the two areas read alike.
-    it("names each series at the size of a title on Potential Match", () => {
+    // A series' name has the size of a title on Title: No Match, so the two areas read alike.
+    it("names each series at the size of a title on Title: No Match", () => {
         expect(rule(".pm-wrong-head__name")?.["font-size"]).toBe(rule(".pm-row-title")?.["font-size"]);
     });
 

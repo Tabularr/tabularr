@@ -3264,8 +3264,8 @@ SQL;
 
     /**
      * Finds the few entries a media server shows wrong, and holds every column Metadata Matches
-     * sorts and counts them by, so Wrong Episodes picks its page from every marked row in the
-     * index's own pages rather than from rows spread over the whole table. See V285ShownEpisodeIndexes.
+     * sorts and counts them by, so Media Server: No Match and Hidden Files read every marked row from
+     * the index's own pages rather than from rows spread over the whole table. See V285ShownEpisodeIndexes.
      */
     /**
      * The indexes on the date a media server added a title, a season, or an episode, which the

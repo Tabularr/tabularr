@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The names of the areas of Metadata Matches and of their views: Title Matching, Episode Matching,
- * Media Server Matching with its views Wrong Episodes and Order Pending, and Compare
+ * Media Server Matching with its page Media Server: No Match, and Compare
  * Providers. An area holds work, not results, so its
  * name says the work. A sentence that names an area as a place links to it, and no text of
  * Tabularr, the manual, or the website keeps a retired name, because a reader looks for the name
@@ -38,7 +38,7 @@ final class MatchesAreaNamesTest extends TestCase
         $menu = MatchesMenu::of(new MatchesFigures(), MatchesOverviewModel::of(new MatchesFigures()), null);
         $servers = array_values(array_filter($menu->areas, static fn(array $area): bool => $area['area'] === MatchesArea::Servers))[0] ?? ['views' => []];
 
-        self::assertSame(['Wrong Episodes', 'Order Pending'], array_column($servers['views'], 'label'));
+        self::assertSame(['No Match'], array_column($servers['views'], 'label'));
     }
 
     /** A sentence that names an area after "under" or "in" links the name to the area, and leaves the rest as escaped text. */

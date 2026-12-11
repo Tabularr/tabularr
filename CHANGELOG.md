@@ -107,9 +107,9 @@ changed offers to restore the backup the update made before it changed anything.
   it, as well as by its name, year, and folder name. The field's placeholder says that IDs work, and
   a link whose address holds a search opens the view already searched.
 - **UI — The Order tab opens the place on Metadata Matches that lists the series.** When a series
-  waits under Episode: Order Found or Episode: No Match, or a media server shows some of its files
-  as the wrong episode, its Order tab has one button, such as *Open Episode: No Match*, that opens
-  that view with the series found by its TMDB ID.
+  waits under Episode: No Match, or a media server shows some of its files as the wrong episode, its
+  Order tab has one button, *Open Episode: No Match* or *Open Media Server: No Match*, that opens
+  the half of that page that lists the series, with the series found by its TMDB or TVDB ID.
 - **Docs — The manual says what the Order tab shows and how to search by an ID.** The episode
   orders page describes the Order tab that changes nothing, and the Metadata Matches page lists
   each kind of ID the search field takes.
@@ -558,17 +558,19 @@ changed offers to restore the backup the update made before it changed anything.
   because Metadata Matches offers each of them. An episode order of your own for one provider is
   chosen in Metadata Choices, as before.
 - **UI — Each view of Metadata Matches is named by a short term for its state.** Title Matching's
-  views are *Potential Match*, *No Match*, *Missing TMDB* and its siblings, *Moved*, *Matched TMDB*
-  and its siblings, *Set by You*, and *Hidden*. Episode Matching's are *Order Found*, *No Match*,
-  *No Episode Number*, *Missing a Match*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by
-  You*, and *Set in Media Servers*. The area Media Server Episodes is *Media Server Matching*, with
-  *Wrong Episodes* and *Order Pending*, and Compare Providers' Missing Titles is *Only on TVDB* or
-  *Only on TMDB*. Each area's page has *Show What Each View's Name Means*, which lists its terms
-  with what each one means, and the manual lists them all. Outside its own list a view is named with
-  its area's short name, such as *Title: Missing TVDB* or *Episode: Order Found*, so the Suggested
-  boxes' buttons read *Open Title: Potential Match* and the like. A series' card and its Order tab
-  name its view by the same term, and a note beside it says what the term leaves out, such as that
-  Plex does not offer the order that matches. The addresses of the views are unchanged.
+  views are *No Match*, with its halves *With Candidates* and *No Candidates*, *Missing TMDB* and
+  its siblings, *Moved*, *Matched TMDB* and its siblings, *Set by You*, and *Hidden*. Episode
+  Matching's are *No Match*, with its halves *Wrong Order* and *No Matching Order*, *No Episode
+  Number*, *Missing a Match*, *Not Fetched*, *No Episodes*, *Matched*, *Hidden*, *Set by You*, and
+  *Set in Media Servers*. The area Media Server Episodes is *Media Server Matching*, with one page,
+  *No Match*, and its halves *Wrong Order* and *No Matching Order*, and Compare Providers' Missing
+  Titles is *Only on TVDB* or *Only on TMDB*. Each area's page has *Show What Each View's Name
+  Means*, which lists its terms with what each one means, and the manual lists them all, with the
+  halves of each No Match page. Outside its own list a view is named with its area's short name,
+  such as *Title: Missing TVDB* or *Episode: Wrong Order*, so the Suggested boxes' buttons read
+  *Open Title: No Match* and the like. A series' card and its Order tab name its view by the same
+  term, and a note beside it says what the term leaves out, such as that Plex does not offer the
+  order that matches. The addresses of the views are unchanged.
 - **UI — Move to Trash, Delete Title, and Shut Down are red again.** Every menu row and button that
   removes something is red, whether or not what it removes comes back: *Move to Trash* in the Media
   table's menus, the subtitle manager, and the Delete dialog, *Trash All*, *Delete Title…*, *Shut
@@ -898,13 +900,13 @@ changed offers to restore the backup the update made before it changed anything.
   and triggers that Tabularr named after the task take the new name, a settings file exported
   before takes it when imported, and its manual page moves to
   `/manual/rename-tasks/rename-files-to-episode-order`.
-- **Performance — The counts of Media Server Episodes no longer read every media server file on a
+- **Performance — The counts of Media Server Matching no longer read every media server file on a
   database that has no statistics of its tables yet.** The counts of the files a media server shows
   as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
-  unhides count again, read only those files whatever SQLite knows of the tables. Before, a
-  database whose media server files had not been analyzed yet, as on a new install whose media
-  server is read outside a library scan until the night's maintenance, read every file of each
-  media server for each count.
+  unhides count again, read only those files whatever SQLite knows of the tables. Before, a database
+  whose media server files had not been analyzed yet, as on a new install whose media server is read
+  outside a library scan until the night's maintenance, read every file of each media server for
+  each count.
 - **Performance — A library scan's check of the files a media server has not listed yet takes
   seconds where it took minutes.** The *Unlisted files* step of a scan keys the folders a media
   server holds once and looks each changed file up among them, where it compared every file with
@@ -1340,13 +1342,15 @@ changed offers to restore the backup the update made before it changed anything.
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
-- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
-  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
-  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
-  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
-  the file's name, and the episode the media server shows, in orange, after the server's logo. The
-  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
-  buttons at the end of the row.
+- **UI — Hidden on Metadata Matches lists each file a media server shows wrong under its series.**
+  The table of the files you hid from *Media Server: No Match* names each series once, in a heading
+  row with how many of its files the list holds. Each file is one row of the same height: its
+  episode number, the episode the file holds over the file's name, and the episode the media server
+  shows, in orange, after the server's logo. The file's name gets about four times the width it had
+  at 1280 pixels, and *Open* and *Unhide* are icon buttons at the end of the row. The table no
+  longer scrolls sideways at 1280 pixels, a long series name such as "My Magic Pet Morphle (2023)"
+  stays on one line in a wide window, and a special held at the number of another episode shows its
+  own episode under On Disk.
 - **UI — The advice of a gone ID's warning on Metadata Matches is in the text color.** On *Missing
   Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
   sentence that says what happened, and the advice after it, from "Search TMDB for the title it
@@ -1370,9 +1374,9 @@ changed offers to restore the backup the update made before it changed anything.
   field for on that kind of title, such as a TVDB ID on a TMDB movie.
 - **UI — Each view of Metadata Matches keeps its own Details choice.** Turning *Details* off on one
   view leaves the others as they were, and every *Matched* view starts with *Details* on.
-- **UI — Hide, Hide All, and Unhide on Metadata Matches draw the page again in place.** The rows
-  after the one that left move up, the page stays full and scrolled where it was, and the count and
-  the pages follow. When the last row of the last page leaves, the page before it opens.
+- **UI — Hide and Unhide on Metadata Matches draw the page again in place.** The rows after the one
+  that left move up, the page stays full and scrolled where it was, and the count and the pages
+  follow. When the last row of the last page leaves, the page before it opens.
 - **Tasks — Run & Monitor shows no message that the run was queued.** The task monitor it opens
   shows the run from the start.
 - **Settings — The Development section is drawn as every other section.** It no longer carries a
@@ -1444,19 +1448,20 @@ changed offers to restore the backup the update made before it changed anything.
   TVDB's episodes stays on TMDB's order. The icon of Tabularr in a card's Used By column, the
   warning about the next episode, Next Episode at Same Number, and Rename Files to Episode Order all
   follow the order Tabularr numbers the series by, of either provider.
-- **UI — Episode Matching compares every order of TMDB and TVDB, on every media server.** A series is
-  Episode: Matched when the order Tabularr numbers it by, of TMDB or of TVDB, has every file at its
-  episode number and no media server shows a file as the wrong episode. It is in Episode: Order
-  Found when an order of either provider has every file at its number but is not set yet, and in
-  Episode: No Match only when no order of either provider has. Plex, Jellyfin, Emby, and a series
-  on no media server are judged alike, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in
-  the right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
+- **UI — Episode Matching compares every order of TMDB and TVDB, and judges only the order Tabularr
+  numbers a series by.** A series is Episode: Matched when the order Tabularr numbers it by, of TMDB
+  or of TVDB, has every file at its episode number, whatever a media server shows. Otherwise it is
+  under Episode: No Match, with a switch inside the page between Wrong Order, where another order of
+  either provider has every file, and No Matching Order, where none has. A media server no longer
+  decides where a series is listed, so Episode: Kept on TVDB is gone, and Pin to TVDB… stays in the
+  right-click menu of several series. A series matched on TVDB alone now has its card, Episode:
   Missing TMDB is now Episode: Missing a Match and holds a series with neither provider's episodes,
   and you can hide a series matched on TVDB alone. A card lists every TVDB order a scan or Fetch
   Other Orders stored, such as DVD, Absolute, and the alternate orders, beside TMDB's, Fetch Other
   TMDB Orders is now Fetch Other Orders and asks both providers, and Closest is the order of either
   provider with the most files at the same episode number. The In Plex column and every line about
-  Plex show only where a Plex server holds the series.
+  Plex show only where a Plex server holds the series. The series are grouped again once after the
+  update.
 - **UI — Set in Tabularr sets any order of TMDB or TVDB.** The Tabularr panel of an order on a
   series' card under Episode Matching offers Set in Tabularr for every order the card lists, TVDB
   Aired, DVD, Absolute, and TVDB's alternate orders included, so you can number a series the way
@@ -1465,10 +1470,10 @@ changed offers to restore the backup the update made before it changed anything.
   the order's provider the series' first source, and fetches the series' episodes from it again,
   and Undo puts back the order and the first source the series had before. Episode: Set by You
   lists TVDB's orders you set beside TMDB's.
-- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: Potential Match,
-  Title: Missing TMDB, and the top bar no longer ask about a TMDB match for every series while
-  Series Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs
-  no TMDB match. Episode Matching works while TMDB or TVDB is turned on.
+- **UI — Title Matching asks about TMDB only when Series Matching does.** Title: No Match, Title:
+  Missing TMDB, and the top bar no longer ask about a TMDB match for every series while Series
+  Matching, on the Metadata page of Settings, is TVDB alone, because Episode Matching needs no TMDB
+  match. Episode Matching works while TMDB or TVDB is turned on.
 - **Library — Tabularr names Norwegian Bokmål with its ring.** Every list, filter, and alert
   that said Norwegian Bokmal now says Norwegian Bokmål, and a subtitle or a track named Norwegian
   Bokmal, Bokmal, or Bokmål is still read as Bokmål.
@@ -1821,11 +1826,6 @@ changed offers to restore the backup the update made before it changed anything.
 - **UI — A busy button keeps its look.** Search Match, Check Again, Refresh, Try Again, and Set in
   Plex, Jellyfin, and Emby keep their color, edge, and place while they work, with a spinning icon
   and the busy cursor, rather than looking pressed in.
-- **UI — Wrong Episodes says which series it leaves out.** Its definition under What Each View's
-  Name Means on Metadata Matches says that it lists the files of a series that waits for nothing
-  under Episode Matching, and that Order Pending lists the files of a series that waits there, so
-  an Episode Matching card can count files a media server shows wrong while Wrong Episodes counts
-  none of them.
 - **Internal — A worktree's preview updates the shared database copy only with develop's schema
   steps.** On the main checkout's data root, `tools/preview-server.php` compares each schema step's
   file with develop's and refuses to start a worktree with a step develop does not have, a copy newer
@@ -1977,6 +1977,22 @@ changed offers to restore the backup the update made before it changed anything.
   of its own below them, as wide as the header, so a preset's description shows whole.
 - **Internal — The check of CHANGELOG.md refuses an entry that stops partway through a sentence.** A
   union merge left a copy of an entry that stopped after two lines, and nothing caught it.
+- **UI — Media Server Matching lists each series a media server shows wrong as its Episode Matching
+  card.** *Wrong Episodes* and *Waiting for Episode Matching* became one page, *Media Server: No
+  Match*, which judges Plex, Jellyfin, and Emby alike, each on its own, with a switch between *Wrong
+  Order*, where an order the server offers has every file, and *No Matching Order*, where none does.
+  The count in a server's column of a card opens *Set Episode Order* with the wrong files marked,
+  and *Hide* on a card hides every wrong file of the series, which *Hidden* lists with *Unhide*.
+- **UI — Title: No Match takes in To Decide.** Title Matching lists every title that Tabularr could
+  not match by itself on a provider it needs on one page, Title: No Match, with a switch between
+  With Candidates, where you choose the right one of the candidates a search found, and No
+  Candidates, where a search by the folder's name found nothing. The page opens on the half that
+  holds titles, its count and its Suggested box count both halves, and the address of To Decide
+  opens the With Candidates half.
+- **UI — The Matches menu of each area parts the pages that wait for you from the lists.** A
+  divider under Title Matching, Episode Matching, and Media Server Matching separates the pages
+  whose teal counts wait for a person from the pages below them, and Title: Moved stands above it
+  with Title: No Match.
 
 ### Fixed
 
@@ -2743,9 +2759,6 @@ changed offers to restore the backup the update made before it changed anything.
   Review, Music Browser, Playback Summary, Quality Review, Season Consistency, Storage Review, and TV Episode Browser
   give their Size column 110 pixels rather than 100, as Movie Browser does, so the last digits of a size are no
   longer cut. A TV Episode Browser preset that a new install made and nobody changed takes the new width.
-- **UI — The tables of Media Server Episodes fit a window of 1280 pixels.** Wrong Episodes and Waiting for Episode
-  Matching no longer scroll sideways at 1280 pixels, the File column is wider at 1366 pixels, so more of a long file
-  name shows, and in a wide window a long series name such as "My Magic Pet Morphle (2023)" stays on one line.
 - **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
   donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
   which are removed", and a cue that loses one line reads as before.
@@ -2907,14 +2920,13 @@ changed offers to restore the backup the update made before it changed anything.
   the two .plexmatch tasks still said the Moved Titles view and an order that fits every file. A
   test now fails on each name a view or an area no longer has, in the website and in the app's
   own text.
-- **Docs — The website names what the app shows on a page and in a picture.** The Bazarr guide
-  names the From Bazarr line of a subtitle's row, the caption of Setup's Add Library picture names
-  the Libraries step, and the home page describes its pictures as they are: The Office under
-  Title: Potential Match, four of nine new subtitles with a green check, and Slam Dunk's Episode
-  Matching card. The guide to adding a library says that Purge Scanned Data runs as a task on the
-  Tasks page, Shorten Long Paths for Windows names the Folder View of the Media Table, and the two
-  Media Server Matching rows of the Metadata settings page end their first sentence before saying
-  that they start on.
+- **Docs — The website names what the app shows on a page and in a picture.** The Bazarr guide names
+  the From Bazarr line of a subtitle's row, the caption of Setup's Add Library picture names the
+  Libraries step, and the home page describes its pictures as they are: The Office under Title: No
+  Match, four of nine new subtitles with a green check, and Slam Dunk's Episode Matching card. The
+  guide to adding a library says that Purge Scanned Data runs as a task on the Tasks page, Shorten
+  Long Paths for Windows names the Folder View of the Media Table, and the two Media Server Matching
+  rows of the Metadata settings page end their first sentence before saying that they start on.
 - **Tasks — A dry run runs for real once.** Run for Real pressed twice, from two tabs, or as the
   dry run finished could start two real runs over the same files. A dry run now runs for real
   once, a second press is refused with a sentence that says so, and the tab it came from then
@@ -3115,8 +3127,6 @@ changed offers to restore the backup the update made before it changed anything.
   busy, so a second Set cannot race the first.
 - **UI — The tooltip of an icon in a combo box shows above the box's open list.** Pointing at an
   app's icon at the right end of Compare Episodes' order box showed its tooltip behind the list.
-- **UI — Wrong Episodes names the episode a file is matched to under On Disk.** A special held at
-  the number of another episode showed that other episode's name in the On Disk column.
 - **UI — Episode Matching counts series under a card that names a server's wrong files.** The pager
   below such a card said "1–1 of 1 file" where it means one series.
 - **UI — Set Episode Order names an episode by its number when the new order lists it without a
@@ -3217,11 +3227,10 @@ changed offers to restore the backup the update made before it changed anything.
   wrong files were specials got no line on the card. The card now says how many specials the
   server shows as the wrong episode and that Fix Match in Plex, or Identify in Jellyfin and Emby,
   matches them again, and it offers no Set Episode Order for them.
-- **UI — A Hide or an Unhide on Metadata Matches reads the page once.**
-  After a Hide, a Hide All, or an Unhide, the view's heading fetched the same page the list had
-  just fetched to draw itself again, so every such action read the page twice. The list's redraw
-  now carries the heading and its count, and a change made in another tab still draws the heading
-  again.
+- **UI — A Hide or an Unhide on Metadata Matches reads the page once.** After a Hide or an Unhide,
+  the view's heading fetched the same page the list had just fetched to draw itself again, so every
+  such action read the page twice. The list's redraw now carries the heading and its count, and a
+  change made in another tab still draws the heading again.
 - **UI — Set Episode Order names Jellyfin or Emby in its waiting lines and its step two.**
   The dialog for a Jellyfin or Emby server said "Reading the series from Plex…", "Checking Plex
   for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
@@ -3295,11 +3304,10 @@ changed offers to restore the backup the update made before it changed anything.
   Jellyfin and Emby the New Order menu now shows Aired where it showed Library Default, which those
   servers do not have, and the dialog for several series names its server on *Read Again* and in its
   tooltips rather than Plex.
-- **UI — Metadata Matches keeps every other row as it was after a Hide, a Hide All, or an Unhide.**
-  The rows below move up into the place of the row that left, while each other title and card
-  keeps its open Details and the order it was opened on, and the focus moves to the same button
-  of the next row, or of the row before when none follows, so one row after another can be
-  hidden from the keyboard.
+- **UI — Metadata Matches keeps every other row as it was after a Hide or an Unhide.** The rows
+  below move up into the place of the row that left, while each other title and card keeps its open
+  Details and the order it was opened on, and the focus moves to the same button of the next row, or
+  of the row before when none follows, so one row after another can be hidden from the keyboard.
 - **Connections — A title is managed by Sonarr, Radarr, or Lidarr only while that manager holds it.**
   Once Sonarr answers that it no longer lists a series, Tabularr forgets Sonarr's hold on it, so an
   Episode Matching card offers Rename Files to Episode Order and the task renames the series,

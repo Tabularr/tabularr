@@ -13,12 +13,12 @@ use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\TableChangeCounts;
+use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
@@ -77,6 +77,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     private const string TVDB = 'thetvdb';
 
+    /** The key the test counts No Match's half with candidates by, beside No Candidates under the view's own key. */
+    private const string CANDIDATES = 'candidates';
+
     /** @var array<string, string> The required provider settings the config answers. */
     private array $required = [];
 
@@ -97,8 +100,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /** The media servers that take the provider's text, which a test sets to say a server does. */
     private ?ProviderTextServers $providerText = null;
 
-    /** @var list<int> The series with a file shown wrong that wait under Episode Matching. */
-    private array $waitingSeries = [];
+    /** @var array<int, string> The half of Media Server: No Match of each series a media server shows a file of wrong. */
+    private array $serverHalves = [];
 
     /** The log of the connection repository, which writes one line each time a connection's database id is looked up. */
     private SpyLogger $lookupLog;
@@ -216,7 +219,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     public function testTheDefaultSettingAsksTmdbAboutMoviesAndTheTvdbAboutSeries(): void
     {
         self::assertSame([
-            'review'            => [[1, self::TMDB], [5, self::TVDB]],
+            self::CANDIDATES    => [[1, self::TMDB], [5, self::TVDB]],
             'missing-themoviedb' => [[1, 'review'], [3, 'not_found'], [6, 'confirmed'], [7, 'not_found']],
             'missing-thetvdb'   => [[2, 'not_found'], [4, 'review'], [5, 'review'], [7, 'not_on_provider']],
             'hidden'            => [[1, 'review'], [5, 'review']],
@@ -226,7 +229,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /** @return iterable<string, array{string, string, int}> */
     public static function settings(): iterable
     {
-        // Potential Match and Not Found: the default has 2 and movie 3, both for both 3 and titles 2, 3 and 7, swapped 1 and titles 2 and 7, and both for movies 3 and titles 2 and 3.
+        // No Match's two halves: the default has 2 and movie 3, both for both 3 and titles 2, 3 and 7, swapped 1 and titles 2 and 7, and both for movies 3 and titles 2 and 3.
         yield 'default' => ['tmdb', 'tvdb', 3];
         yield 'both for both' => ['both', 'both', 6];
         yield 'swapped' => ['tvdb', 'tmdb', 3];
@@ -235,7 +238,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * While Match Titles by Name is off, Potential Match and Not Found list and count no title, so the
+     * While Match Titles by Name is off, No Match's two halves list and count no title, so the
      * top bar counts the titles that lack a match their kind needs in their place, and the other
      * views stay as they are.
      */
@@ -244,15 +247,15 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $before = $this->counts(ReviewMatchesQuery::ALL);
         $this->matching = false;
 
-        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::NEEDS_REVIEW))->getValue();
+        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, group: ReviewMatchesQuery::NO_MATCH_CANDIDATES))->getValue();
         $after = $this->counts(ReviewMatchesQuery::ALL);
 
         self::assertSame(4, $this->waiting(), 'Movies 1 and 3 lack TMDB, and series 5 and 7 lack TVDB.');
         self::assertSame(0, $page['total']);
         self::assertSame([], $page['rows']);
-        self::assertSame(0, $after[ReviewMatchesQuery::NEEDS_REVIEW]);
+        self::assertSame(0, $after[self::CANDIDATES]);
         self::assertSame(0, $after[ReviewMatchesQuery::NOT_FOUND], 'No search runs while matching is off, so nothing waits on Not Found.');
-        unset($before[ReviewMatchesQuery::NEEDS_REVIEW], $after[ReviewMatchesQuery::NEEDS_REVIEW], $before[ReviewMatchesQuery::NOT_FOUND], $after[ReviewMatchesQuery::NOT_FOUND]);
+        unset($before[self::CANDIDATES], $after[self::CANDIDATES], $before[ReviewMatchesQuery::NOT_FOUND], $after[ReviewMatchesQuery::NOT_FOUND]);
         self::assertSame($before, $after);
         $this->assertAgreement();
     }
@@ -276,7 +279,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $hidden = $this->listed(MediaKind::Movie, MediaKind::Series)['hidden'];
         self::assertSame([[1, 'none']], $hidden, 'An expired search and a cleared decision leave the title hidden, waiting for its next search.');
-        self::assertSame(1, $this->waiting(), 'The expiry clears only what waited in Potential Match, so movie 3 still waits under Not Found.');
+        self::assertSame(1, $this->waiting(), 'The expiry clears only what waited with candidates, so movie 3 still waits under No Candidates.');
         $this->assertAgreement();
     }
 
@@ -331,10 +334,10 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $review = $this->review();
         $all = $this->counts(ReviewMatchesQuery::ALL);
         $figures = $review->titleFigures()->getValue();
-        // While matching is off, the titles that lack a match their kind needs wait in place of Potential Match and Not Found.
+        // While matching is off, the titles that lack a match their kind needs wait in place of No Match's two halves.
         $lacking = $this->matching ? 0 : array_sum(array_column($figures['missing'], 'needed'));
-        self::assertSame($this->waiting(), $all[ReviewMatchesQuery::NEEDS_REVIEW] + $all[ReviewMatchesQuery::NOT_FOUND] + $all[ReviewMatchesQuery::MOVED] + $lacking);
-        self::assertSame([$all[ReviewMatchesQuery::NEEDS_REVIEW], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::MOVED], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['moved'], $figures['hidden']], 'The overview counts what the views list.');
+        self::assertSame($this->waiting(), $all[self::CANDIDATES] + $all[ReviewMatchesQuery::NOT_FOUND] + $all[ReviewMatchesQuery::MOVED] + $lacking);
+        self::assertSame([$all[self::CANDIDATES], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::MOVED], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['moved'], $figures['hidden']], 'The overview counts what the views list.');
         foreach ($figures['missing'] as $missing) {
             self::assertSame($all[ReviewMatchesQuery::MISSING_PREFIX . $missing['service']], $missing['count'], $missing['service'] . ': the overview counts what Missing lists.');
             self::assertSame($missing['count'], $missing['needed'] + array_sum($missing['unneeded']));
@@ -345,11 +348,11 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             self::assertSame($count, $movies[$view] + $series[$view], $view . ': the types add up to All.');
         }
         foreach ($all as $view => $count) {
-            self::assertSame(['movie' => $movies[$view], 'series' => $series[$view]], $review->page(new ReviewMatchesQuery($view, 'series', 1, 100, $review->missingProviders(), search: 'title 1'))->getValue()['kinds'], $view . ': the toggle counts each kind of the whole view, whatever the type shown and the search.');
+            self::assertSame(['movie' => $movies[$view], 'series' => $series[$view]], $review->page(self::viewQuery($view, 'series', $review->missingProviders(), 'title 1'))->getValue()['kinds'], $view . ': the toggle counts each kind of the whole view, whatever the type shown and the search.');
         }
         foreach ([ReviewMatchesQuery::ALL, 'movie', 'series'] as $type) {
             foreach ($this->counts($type) as $view => $count) {
-                $page = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue();
+                $page = $review->page(self::viewQuery($view, $type, $review->missingProviders()))->getValue();
                 self::assertSame($count, $page['total'], "$view, $type: the total is the switch's count.");
                 self::assertSame($count, count($page['rows']) + count($page['pairs']), "$view, $type: the view lists every title it counts.");
             }
@@ -361,15 +364,30 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $review = $this->review();
         $counts = [];
-        $views = [ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::NOT_FOUND];
+        $views = [self::CANDIDATES, ReviewMatchesQuery::NOT_FOUND];
         foreach ($review->missingProviders() as $service) {
             $views[] = ReviewMatchesQuery::MISSING_PREFIX . $service;
         }
         foreach ([...$views, ReviewMatchesQuery::MOVED, ReviewMatchesQuery::HIDDEN] as $view) {
-            $counts[$view] = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue()['total'];
+            $counts[$view] = $review->page(self::viewQuery($view, $type, $review->missingProviders()))->getValue()['total'];
         }
 
         return $counts;
+    }
+
+    /**
+     * The first page of a view of Title Matching by the key {@see self::counts()} gives it, with No
+     * Match's two halves under keys of their own.
+     *
+     * @param list<string> $providers
+     */
+    private static function viewQuery(string $view, string $type, array $providers, string $search = ''): ReviewMatchesQuery
+    {
+        return match ($view) {
+            self::CANDIDATES              => new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, $type, 1, 100, $providers, ReviewMatchesQuery::NO_MATCH_CANDIDATES, search: $search),
+            ReviewMatchesQuery::NOT_FOUND => new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, $type, 1, 100, $providers, ReviewMatchesQuery::NO_MATCH_NONE, search: $search),
+            default                       => new ReviewMatchesQuery($view, $type, 1, 100, $providers, search: $search),
+        };
     }
 
     /** What waits under Title Matching, as the top bar reads it. */
@@ -385,9 +403,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $review = $this->review();
         $out = [];
-        foreach (['review', 'missing-themoviedb', 'missing-thetvdb', 'hidden'] as $view) {
-            $rows = $review->page(new ReviewMatchesQuery($view, count($kinds) === 2 ? 'all' : $kinds[0]->value, 1, 100, $review->missingProviders()))->getValue()['rows'];
-            $out[$view] = array_map(static fn(ReviewMatchRow $row): array => [$row->titleId, $view === 'review' ? $row->service : $row->state], $rows);
+        foreach ([self::CANDIDATES, 'missing-themoviedb', 'missing-thetvdb', 'hidden'] as $view) {
+            $rows = $review->page(self::viewQuery($view, count($kinds) === 2 ? 'all' : $kinds[0]->value, $review->missingProviders()))->getValue()['rows'];
+            $out[$view] = array_map(static fn(ReviewMatchRow $row): array => [$row->titleId, $view === self::CANDIDATES ? $row->service : $row->state], $rows);
             usort($out[$view], static fn(array $a, array $b): int => $a <=> $b);
         }
 
@@ -726,8 +744,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('available')->willReturn($this->orderGroups !== null);
         $orders->method('counts')->willReturn(Result::successWithArray($this->orderGroups ?? []));
-        $orders->method('wrongViewSeries')->willReturn(Result::successWithNullableObject(null, ShownEpisodeSeries::class, ''));
-        $orders->method('waitingSeries')->willReturnCallback(fn(): Result => Result::successWithArray($this->waitingSeries));
+        $orders->method('serverGroups')->willReturnCallback(fn(): Result => Result::successWithArray($this->serverHalves));
+        $orders->method('serverPage')->willReturnCallback(function (EpisodeOrderGroup $half, array $kinds, int $limit, int $offset, ?TitleSearch $search = null, ?int $titleId = null): Result {
+            $this->wrongTitle = $titleId;
+
+            return Result::successWithArray(['rows' => [], 'total' => count(array_filter($this->serverHalves, static fn(string $group, int $id): bool => $group === $half->value && ($titleId === null || $id === $titleId), ARRAY_FILTER_USE_BOTH))]);
+        });
 
         return $orders;
     }
@@ -794,7 +816,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * While matching is off, no search fills Potential Match or Not Found, so what waits under Title Matching is
+     * While matching is off, no search fills No Match, so what waits under Title Matching is
      * Moved and the titles that lack a match their kind needs, and never what an earlier
      * search left. With matching on, the top bar reads no Missing count, because a search fills it.
      */
@@ -814,7 +836,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * Not Found lists the titles a provider found nothing for that need it and are not decided,
-     * and the Series Matching setting alone decides which providers Potential Match, Not Found, and
+     * and the Series Matching setting alone decides which providers both halves of No Match and
      * the top bar ask about a series, so a series needs no TMDB match while Episode Matching is on,
      * because Episode Matching compares the orders of whichever provider a series is matched on.
      */
@@ -822,14 +844,14 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         self::assertTrue($this->review()->setHidden(5, self::TMDB, false)->isSuccess());
         $before = $this->listedOf(ReviewMatchesQuery::NOT_FOUND);
-        $toDecide = $this->listed(MediaKind::Movie, MediaKind::Series)['review'];
+        $toDecide = $this->listed(MediaKind::Movie, MediaKind::Series)[self::CANDIDATES];
         $missing = $this->review()->titleFigures()->getValue()['missing'];
         $this->orderGroups = [];
 
         self::assertSame([3], $before, 'Movie 3 was not found on TMDB. Movie 2 needs no TVDB match, and series 7 is marked not on TVDB.');
         self::assertSame([[1, self::TMDB], [5, self::TVDB]], $toDecide);
         self::assertSame($before, $this->listedOf(ReviewMatchesQuery::NOT_FOUND), 'Series 7 needs no TMDB match while Episode Matching is on.');
-        self::assertSame($toDecide, $this->listed(MediaKind::Movie, MediaKind::Series)['review'], 'Series 5 waits on TVDB alone while Episode Matching is on.');
+        self::assertSame($toDecide, $this->listed(MediaKind::Movie, MediaKind::Series)[self::CANDIDATES], 'Series 5 waits on TVDB alone while Episode Matching is on.');
         self::assertSame($missing, $this->review()->titleFigures()->getValue()['missing'], 'Missing TMDB counts no series as needed while Episode Matching is on.');
         self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'series'], $this->review()->startTypes());
         $this->assertAgreement();
@@ -839,7 +861,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     private function listedOf(string $view): array
     {
         $review = $this->review();
-        $ids = array_unique(array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $review->page(new ReviewMatchesQuery($view, 'all', 1, 100, $review->missingProviders()))->getValue()['rows']));
+        $ids = array_unique(array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $review->page(self::viewQuery($view, 'all', $review->missingProviders()))->getValue()['rows']));
         sort($ids);
 
         return $ids;
@@ -855,45 +877,33 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'all'], $this->review()->startTypes());
     }
 
-    public function testWrongInMediaServerOfOneSeriesCountsAndNamesItAlone(): void
+    /**
+     * Media Server: No Match narrowed to one series counts the series alone in its halves and names
+     * it, and counts every series of the page for the count beside its name, as the Matches list does.
+     */
+    public function testMediaServerNoMatchOfOneSeriesCountsAndNamesItAlone(): void
     {
-        $page = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
-        self::assertSame(['Some Show (2024)', ['another' => 2], 2, 7], [$page['series'], $page['groups'], $page['total'], $this->wrongTitle]);
+        $this->serverHalves = [7 => 'switch', 9 => 'switch', 4 => 'needs'];
 
-        self::assertSame('A series that is gone', $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 8))->getValue()['series']);
-        self::assertSame('', $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue()['series']);
+        $page = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
+        self::assertSame(['Some Show (2024)', ['switch' => 1, 'needs' => 0], 3, 1, 7], [$page['series'], $page['groups'], $page['whole'], $page['total'], $this->wrongTitle]);
+
+        self::assertSame('A series that is gone', $this->review()->page(new ReviewMatchesQuery('wrong', group: 'needs', titleId: 8))->getValue()['series']);
+        $all = $this->review()->page(new ReviewMatchesQuery('wrong', group: 'needs'))->getValue();
+        self::assertSame(['', ['switch' => 2, 'needs' => 1], 3, 1], [$all['series'], $all['groups'], $all['whole'], $all['total']]);
         self::assertNull($this->wrongTitle);
     }
 
-    /**
-     * The files of one series are listed in one view of Media Server Matching: Order Pending
-     * while the series waits under Episode Matching, and Wrong Episodes when it does not.
-     */
-    public function testTheFilesOfOneSeriesAreListedInTheViewItsSeriesBelongsTo(): void
+    /** Each series is listed on the half of Media Server: No Match its media servers' orders put it in, and a series no server shows wrong on none. */
+    public function testEachSeriesIsListedOnTheHalfItsServersOrdersPutItIn(): void
     {
-        $this->waitingSeries = [7, 9];
+        $this->serverHalves = [7 => 'switch', 4 => 'needs'];
 
-        self::assertSame(ReviewMatchesQuery::WRONG_WAITING, $this->review()->wrongViewOf(7));
-        self::assertSame(ReviewMatchesQuery::WRONG, $this->review()->wrongViewOf(8));
+        self::assertSame(['switch', 'needs', ''], [$this->review()->serverHalfOf(7), $this->review()->serverHalfOf(4), $this->review()->serverHalfOf(8)]);
     }
 
     /**
-     * A view of Media Server Matching narrowed to one series counts the whole view for the count
-     * beside its name, as the Matches list does, and the series alone for its kind buttons.
-     */
-    public function testAViewNarrowedToOneSeriesCountsTheWholeViewForItsName(): void
-    {
-        $this->wrongKinds = ['another' => 7631];
-
-        $one = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
-        $all = $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue();
-
-        self::assertSame([['another' => 2], 7631], [$one['groups'], $one['whole']]);
-        self::assertSame([['another' => 7631], 7631], [$all['groups'], $all['whole']]);
-    }
-
-    /**
-     * An address that names a view that is not there opens Potential Match, and the page says which view
+     * An address that names a view that is not there opens No Match, and the page says which view
      * it named and why: the Missing or Matched view of a provider that is turned off says so, and
      * any other name is a view Metadata Matches does not have.
      */
@@ -901,15 +911,33 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $this->usable = [self::TMDB];
         $absent = fn(string $view): string => $this->review()->page(new ReviewMatchesQuery($view, providers: [self::TMDB]))->getValue()['absent'];
-        $unknown = 'The address names a view that Metadata Matches does not have, so Title: Potential Match is shown in its place.';
+        $unknown = 'The address names a view that Metadata Matches does not have, so Title: No Match is shown in its place.';
 
-        self::assertSame('The address names the Title: Missing TVDB view, which is not there while TVDB is turned off, so Title: Potential Match is shown in its place.', $absent('missing-thetvdb'));
-        self::assertSame('The address names the Title: Matched TVDB view, which is not there while TVDB is turned off, so Title: Potential Match is shown in its place.', $absent('matched-thetvdb'));
+        self::assertSame('The address names the Title: Missing TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.', $absent('missing-thetvdb'));
+        self::assertSame('The address names the Title: Matched TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.', $absent('matched-thetvdb'));
         self::assertSame($unknown, $absent('nothing'));
         self::assertSame($unknown, $absent('missing-plex'));
         self::assertSame($unknown, $absent('missing-nothing'));
         self::assertSame('', $absent('review'));
         self::assertSame('', $absent('missing-themoviedb'));
+    }
+
+    /**
+     * No Match counts each of its halves of the whole library for its switch, as the Matches list
+     * counts them, counts the half not on screen for the line that points to it, and opens on the
+     * half with candidates unless that half holds nothing and the other holds a title.
+     */
+    public function testNoMatchCountsEachHalfAndOpensOnTheHalfThatHoldsTitles(): void
+    {
+        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, providers: [self::TMDB, self::TVDB], group: ReviewMatchesQuery::NO_MATCH_CANDIDATES))->getValue();
+
+        self::assertSame([ReviewMatchesQuery::NO_MATCH_CANDIDATES => 2, ReviewMatchesQuery::NO_MATCH_NONE => 1], $page['groups']);
+        self::assertSame([2, 1], [$page['total'], $page['elsewhere'] ?? null], 'The half on screen lists 2 titles, and the other holds 1.');
+        self::assertSame(ReviewMatchesQuery::NO_MATCH_CANDIDATES, $this->review()->noMatchGroup());
+
+        self::assertTrue((new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory))->deleteReviewBefore('2099-01-01')->isSuccess());
+
+        self::assertSame(ReviewMatchesQuery::NO_MATCH_NONE, $this->review()->noMatchGroup(), 'No title has candidates, so the page opens on the title that has none.');
     }
 
     /** Unhide says where the title is listed again, by the names the views have. */
@@ -919,7 +947,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $notice = $this->review()->setHidden(1, self::TMDB, false)->getValue();
 
-        self::assertSame('Unhidden. It is listed under Title: Potential Match, Title: No Match, or Title: Missing TMDB again.', $notice);
+        self::assertSame('Unhidden. It is listed under Title: No Match or Title: Missing TMDB again.', $notice);
     }
 
     /** @return iterable<string, array{string}> */
@@ -956,8 +984,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         foreach ([ReviewMatchesQuery::ALL, 'movie', 'series'] as $type) {
             $views = $this->counts($type);
             foreach (array_keys($views) as $view) {
-                $whole = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue();
-                $searched = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders(), search: $text))->getValue();
+                $whole = $review->page(self::viewQuery($view, $type, $review->missingProviders()))->getValue();
+                $searched = $review->page(self::viewQuery($view, $type, $review->missingProviders(), $text))->getValue();
                 $expected = array_values(array_filter([
                     ...array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $whole['rows']),
                     ...array_map(static fn($pair): int => $pair->pair->titleId, $whole['pairs']),

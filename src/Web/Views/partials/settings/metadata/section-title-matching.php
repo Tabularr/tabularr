@@ -8,7 +8,10 @@ use App\Web\Config\AppDestination;
 use App\Web\Config\Feature;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\MatchesArea;
+use App\Web\Presenters\MatchesMenu;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
 
@@ -26,7 +29,8 @@ use App\Web\Presenters\ViewEscape;
  *
  * Each control is named by its setting and is a field of the page form, so a change waits for
  * the page's Save button. Movie Matching and Series Matching link to Metadata Matches, so the page
- * stays reachable while its top bar link is hidden.
+ * stays reachable while its top bar link is hidden, and Match Titles by Name links to Title: No
+ * Match, the page of Metadata Matches that no search fills while it is off.
  *
  * @var array<string, string> $values Stored values of the page's settings, keyed by setting.
  * @var callable(string, string=): string $sectionHead Renders a section header from `$shellSections`.
@@ -65,7 +69,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
             <div class="settings-row-key">
                 <strong>Match Titles by Name</strong>
                 <span class="settings-row-desc"><?= ViewEscape::escape($matchSetting === null ? '' : $matchSetting->description) ?></span>
-                <span class="settings-row-desc">While Match Titles by Name is off, no title waits to be decided, so the number beside <?= OptionName::html('Metadata Matches') ?> in the top bar often counts the series that wait under <?= $episodesArea->linkHtml() ?> or the files under <?= $serversArea->linkHtml() ?>, which can be far more. The overview of the <?= AppLink::html(AppDestination::ReviewMatches) ?> page says which area the number counts.</span>
+                <span class="settings-row-desc">While Match Titles by Name is off, no title waits under <a href="<?= ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NOT_FOUND)) ?>"><?= ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND)) ?></a>, so the number beside <?= OptionName::html('Metadata Matches') ?> in the top bar often counts the series that wait under <?= $episodesArea->linkHtml() ?> or the files under <?= $serversArea->linkHtml() ?>, which can be far more. The overview of the <?= AppLink::html(AppDestination::ReviewMatches) ?> page says which area the number counts.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?= ToggleSwitch::setting('metadata.match_titles', $matchTitles, ['aria-label' => 'Match Titles by Name']) ?>
@@ -115,7 +119,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
             <div class="settings-row-key">
                 <strong>Specials Shown as Another Episode</strong>
                 <span class="settings-row-desc">
-                    Lists each special that a media server shows as another episode in Media Server: Wrong Episodes on the Metadata Matches page, as Shows Another Episode lists a regular episode, and counts it on the series' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.
+                    Counts each special that a media server shows as another episode in that server's column of the series' card on the Metadata Matches page, under Media Server: No Match, as Shows Another Episode counts a regular episode. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">

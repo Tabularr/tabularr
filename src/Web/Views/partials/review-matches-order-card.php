@@ -46,7 +46,10 @@ use App\Web\Presenters\ViewEscape;
  * that held the focus, the open panels, and the page's scroll stay. A load of the list opens every
  * card closed again, and only such a load moves a card to the view it now belongs to. Until then a
  * card in the view of another group says where its series now belongs, from the group of its view,
- * which `hx-vals` carries as `view_group`. Hide and Unhide draw the card again the same way.
+ * which `hx-vals` carries as `view_group`. Hide and Unhide draw the card again the same way. On
+ * Media Server: No Match the view's group is `server-switch` or `server-needs`, the line over the
+ * title names that half, Wrong Order or No Matching Order, and Hide hides the files the media servers
+ * show wrong, which Hidden then lists, after which the page draws itself again.
  *
  * What Set in Tabularr or its Undo did is a toast beside the button that now stands in the
  * Tabularr panel, which `app/review-matches-seasons` shows and gives the focus to once the card is
@@ -73,6 +76,8 @@ $done ??= null;
 $viewGroup = isset($viewGroup) && is_string($viewGroup) ? $viewGroup : '';
 // A card drawn again after the page loaded, whose series now belongs in another stored group, stays in its place until the page is loaded again, and says so.
 $viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
+// On Media Server: No Match the line over the title names the half of the page, and Hide hides the files the media servers show wrong.
+$serverHalf = str_starts_with($viewGroup, 'server-') ? EpisodeOrderGroup::tryFrom(substr($viewGroup, strlen('server-'))) : null;
 $movedTo = !($inList ?? false) && $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
 $group = $row->group;
 // A media server's line in the callout that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
@@ -110,7 +115,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <?php endif; ?>
         </span>
         <div class="pm-row-id">
-            <p class="pm-label<?= $group->offersWays() ? ' pm-label--needs' : '' ?>"><?= ViewEscape::escape($row->label()) ?></p>
+            <p class="pm-label<?= $serverHalf !== null || $group->offersWays() ? ' pm-label--needs' : '' ?>"><?= ViewEscape::escape($serverHalf?->label() ?? $row->label()) ?></p>
             <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
             <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
             <p class="pm-row-facts">
@@ -130,7 +135,10 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                 <button type="button" class="btn btn--sm btn--holds-press" data-row-action="fetch-orders" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/fetch"
                         hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?> data-tooltip="Asks TMDB and TVDB for every other episode order of this series and counts your files in each"><?= $spinner ?> Fetch Other Orders</button>
             <?php endif; ?>
-            <?php if ($group !== EpisodeOrderGroup::Fits): ?>
+            <?php if ($serverHalf !== null): ?>
+                <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="hide-hidden" hx-post="/ui/title/<?= (int) $row->titleId ?>/wrong-episodes/hide" hx-vals='{"from":"review"}'
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML" data-tooltip="Hides the files of this series that a media server shows wrong, while it shows them so">Hide</button>
+            <?php elseif ($group !== EpisodeOrderGroup::Fits): ?>
                 <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="<?= $group === EpisodeOrderGroup::Hidden ? 'preview' : 'hide-hidden' ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/<?= $group === EpisodeOrderGroup::Hidden ? 'unhide' : 'hide' ?>" hx-vals='{"from":"review"}'
                         hx-target="closest [data-match-target]" hx-swap="outerHTML"><?= $group === EpisodeOrderGroup::Hidden ? 'Unhide' : 'Hide' ?></button>
             <?php endif; ?>

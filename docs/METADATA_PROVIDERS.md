@@ -380,13 +380,13 @@ titles in the reference library on 2026-11-17.
 step, turns the search off, which `MetadataProviderMatching` reads. While it is off,
 `MetadataProviderTitleSync` sets no pass to search, so a title that nothing anchors stays on
 the owed list and the next pass after it is turned on searches it. `ProviderMatchReview` then
-gives Title: Potential Match and Title: No Match an empty scope, so nothing waits there, and the titles that lack a
+gives both halves of Title: No Match an empty scope, so nothing waits there, and the titles that lack a
 match their kind needs wait under Title Matching in their place. The top bar shows Metadata
 Matches while any of its three areas, Title Matching, Episode Matching, and Media Server Matching, holds something,
 which `TopbarCounts::alerts()` reads. Its count is what waits in the area the overview suggests,
 the first of the three that has something waiting, and its tooltip names that area, as
 `MatchesOverview::waiting()` reads them, and the link opens the overview. Settings → Metadata says
-so in a sentence under Match Titles by Name, because that count can be thousands where Title: Potential Match
+so in a sentence under Match Titles by Name, because that count can be thousands where Title: No Match
 held a few. The wrong episode guard's two switches decide what Media Server Matching holds, so a
 change of either refreshes every open top bar as a change of Match Titles by Name does. An anchored title is fetched as
 before, a match an earlier search made is kept, and a person can still search a title by hand
@@ -524,13 +524,17 @@ in scope. A title stays without an ID only while a source that covers it has not
   `MetadataProviderMatchDecisions` refuses any other name.
 
 Metadata Matches, at `/metadata-matches`, lists the titles waiting with their candidates, posters,
-and signals. The top bar links to it while titles wait, and Settings → Metadata and the
+and signals on Title: No Match, the titles Tabularr could not match by itself on a provider they
+need, whose switch parts the titles a search found more than one candidate for, With Candidates
+(`group=candidates`, attempts in review), from those it found nothing for, No Candidates
+(`group=none`, attempts not found). The view counts both halves, and opens on the half that holds
+a title, With Candidates first. The top bar links to it while titles wait, and Settings → Metadata and the
 Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
 delete left, which the top bar counts too, and MEDIA_IDENTITY.md
 [A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
 describes them. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
-anchors stays matched. Title: Potential Match, Title: No Match, and the top bar count ask only about the providers
+anchors stays matched. Title: No Match and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
 `metadata.required_series_providers`, TMDB for a movie and TheTVDB for a series by default. Each
 setting names a provider by its ID scheme, `tmdb`, `tvdb`, or `both`, and nothing stored about a
@@ -539,7 +543,7 @@ connection of one provider holds a fetched row for, by title, with what keeps it
 decision, a failed fetch, the last attempt, or no search yet. Its Search Missing queues
 `ScanGates::searchMissingMetadataProvider()` over every library, the provider's `Missing` pass
 with no disk walk, under the provider's Get Latest task. Hide sets `hidden_at` on the
-title's choice for that provider type, which keeps the title out of Title: Potential Match, Title: No Match, that
+title's choice for that provider type, which keeps the title out of Title: No Match, that
 provider's Missing view and the count. Hidden lists every hidden title still missing its
 provider, over every provider, and Unhide clears the column. It lives on the choice, not the
 attempt, so the 180-day expiry and a fresh search leave it, and Clear Decision keeps it. Hidden
@@ -549,7 +553,7 @@ over 47,000 movies and series. The counts of Missing, Matched, Fetch Failed, and
 a needed match read the titles a provider holds a fetched row for once, as a list from the index
 of fetched rows that V293 makes, and never look each title up in `metadataprovider_titles`, which
 read a row of the table for each title, 36 to 65 ms a count on a large library and 13 to 22 ms
-after. Title: No Match's count starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
+after. The count of Title: No Match's half with no candidates starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
 movie and series a usable connection of the provider holds a fetched row for and no decision or
 gone record keeps missing, through `matchedPage()` and `matchedCount()`, with the match tools and
 the candidates a search left. Nothing in it waits, so its count is `MatchesTone::Quiet`, only the
@@ -1395,9 +1399,10 @@ own. Only the Aired row keeps names and dates.
 
 The Episode Matching area of Metadata Matches puts each series with files in one group, first rule wins.
 `EpisodeOrderGrouping` holds the rules in one query, which the stored groups and each page run, so
-the counts and the pages agree. The rules read the rows of TMDB and TheTVDB alike and judge Plex,
-Jellyfin, and Emby alike, because the area matches a series' files to episodes in whichever order
-fits them. A provider holds a series' episodes when its row was fetched and lists at least one.
+the counts and the pages agree. The rules read the rows of TMDB and TheTVDB alike, because the area
+matches a series' files to episodes in whichever order fits them, and no rule reads what a media
+server shows, which Media Server Matching judges. A provider holds a series' episodes when its row
+was fetched and lists at least one.
 
 | Group | A series |
 |---|---|
@@ -1405,20 +1410,17 @@ fits them. A provider holds a series' episodes when its row was fetched and list
 | Episode: Not Fetched | That neither provider holds episodes of, while a provider's row waits for its fetch. The row shows why the last fetch failed |
 | Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
-| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, while no media server shows a file outside the specials wrong |
-| Episode: Order Found (`Switch`) | That is not Matched, but that an order of either provider has every file of at its episode number |
-| Episode: No Match (`Needs`) | Any other |
+| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, whatever a media server shows |
+| Episode: Wrong Order (`Switch`) | That is not Matched, but that another order of either provider has every file of at its episode number |
+| Episode: No Matching Order (`Needs`) | Any other |
+
+Episode: No Match is one page that lists Wrong Order and No Matching Order, with a switch inside the
+page between the two halves, so the Matches list names it No Match and counts both.
 
 - The order Tabularr numbers a series by is the stored order of the provider row
   `MetadataProviderNumberingRow` names, TMDB's or TheTVDB's, and Matched reads that row's
-  `episodes_fit`. A media server shows a file wrong when a server whose rows Tabularr judges, as
-  `ShownEpisodeRepository::JUDGED` says, marks the file's episode with `shown_episode`, and a file
-  a person hid from Media Server Matching does not count, and neither does a special, because no
-  episode order counts a special, so no order fixes one, and a special a server shows wrong while
-  Specials Shown as Another Episode is on is listed under Wrong Episodes with its series Matched.
-  So a series whose order fits in Tabularr
-  but which a server shows in another order is in Order Found, because the order is not yet set on
-  that server, and nothing compares the order Plex is set to with the order that fits.
+  `episodes_fit`. So a series whose order fits in Tabularr but which a media server shows in
+  another order is Matched, and Media Server Matching lists it.
 - A series that ended and that Tabularr numbers by TheTVDB's order, which fits its files, is Matched
   like any other, on every media server and on none, so no group of its own keeps a series on
   TheTVDB's order. Pin to TVDB… stays in the right-click menu of several series, for a Plex library.
@@ -1441,15 +1443,15 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   chooses Automatic again and draws the page again in place.
 - What a person reads never says an order fits. It says how many files the order has at the same
   episode number, the words of Same Episode Number, the order with the most is Closest, and the
-  group whose order in Tabularr has every file there, and that every media server shows right, is Episode: Matched. The code keeps the names
+  group whose order in Tabularr has every file there is Episode: Matched. The code keeps the names
   `Fits` and `EpisodeOrderFit`.
 - A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
-  Right, and Hidden out. The overview counts Episode: Order Found and Episode: No Match as what waits in the
+  Right, and Hidden out. The overview counts Episode: No Match, both of its halves, as what waits in the
   area, and Episode: No Episode Number after them, and the top bar counts them while the overview suggests Episode
   Matching. Episode: No Episode Number, Episode: Missing a Match, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
   Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
-  order of the rules: Episode: Order Found and Episode: No Match come first.
+  order of the rules: Episode: Wrong Order and Episode: No Matching Order come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
   card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
   every file at the same episode number, or that none has and which comes closest, and whether the
@@ -1588,7 +1590,7 @@ fits them. A provider holds a series' episodes when its row was fetched and list
 ### Stored groups
 
 Sorting every series of a large library into its group reads most of the database, and the top
-bar shows the count of Episode: Order Found and Episode: No Match on every page while nothing waits under
+bar shows the count of Episode: No Match on every page while nothing waits under
 Titles. SQLite drops a connection's page cache whenever another connection commits, so while a
 scan commits, each sort read the whole file again, and where the scan had pushed the database out
 of the system's memory, a page took several seconds. The groups are therefore stored, and a page
@@ -1625,7 +1627,40 @@ reads them through an index.
   Media Server Matching. A Metadata Matches page reads its figures once and gives them to its own top
   bar, so one request reads them once.
 - A change to the rules changes what every stored group should be, so it comes with a schema step
-  that marks every series as owed.
+  that marks every series as owed. `V319EpisodeGroupsJudgeTabularrOnly` is the step that came with
+  the rule that Episode Matching judges the order in Tabularr alone.
+
+### Media Server Matching
+
+Media Server Matching judges each media server alone, Plex, Jellyfin, and Emby alike. Its one page,
+Media Server: No Match, lists each series that a server whose rows Tabularr judges, as
+`ShownEpisodeRepository::JUDGED` says, shows with a file at the wrong episode or at none, of a kind
+whose switch is on, and draws the series as its Episode Matching card, because fixing a server
+means finding the order the server should show the series in. The card's server columns count the
+wrong files, a click on a count opens Set Episode Order with those files marked, and Set in Plex,
+Jellyfin, and Emby set the order. A file a person hid does not count, and Hidden lists it with
+Unhide.
+
+- A switch inside the page parts the series in two halves, which
+  `EpisodeOrderReviewRepository::serverGroups()` works out and `SharedCounts` keeps for every
+  worker until a table it read changes. The read takes each provider's stored order through counted
+  columns alone, and `V320MediaServerLibraryOrdersCounted` counts a Plex library's order, so a
+  page of Metadata Matches reads the halves once rather than on every request.
+  A series is under Wrong Order (`switch`) when a server shows a file that is no special wrong, the
+  order the server shows the series in does not have every file at its episode number, and the
+  server offers another order that does. Every other series is under No Matching Order (`needs`):
+  the order the server shows already has every file, no order the server offers has every file,
+  only specials are shown wrong, or Tabularr holds no item of the series on that server.
+- What a server offers follows the card. Plex offers each order of its list, a TheTVDB order
+  through `ServerShow::orderIdOf()`, and shows the one its show or its library is set to.
+  Jellyfin and Emby offer the orders of `V310EpisodeOrderGroupRules::JELLYFIN_ORDERS` and
+  `EMBY_ORDERS` of the provider they read the series from, a TMDB DVD or Absolute group only while
+  TMDB has one group of that kind for the series. `MediaServerOrderAnswer` holds the rule.
+- A series under Media Server: No Match is often Matched under Episode Matching, because the order
+  in Tabularr has every file while a server shows another. A series that waits under Episode
+  Matching is set there first, so its Order tab's button opens Episode: No Match.
+- The Hide of a card on this page hides every file of the series that a server shows wrong, of each
+  kind that is on, while the server shows it so.
 
 ## Renaming to an order
 

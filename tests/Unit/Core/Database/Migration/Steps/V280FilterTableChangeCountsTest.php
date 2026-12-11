@@ -260,9 +260,10 @@ final class V280FilterTableChangeCountsTest extends TestCase
         self::assertTrue($step->apply($this->db, $ddl, $logger)->isSuccess());
 
         // V284 replaces the update triggers of the three provider tables V279 counts, V286 the
-        // update trigger of `media_files`, and V288 adds the triggers of `libraries`, so they are
-        // left out here, and the later steps' own tests compare them with a fresh database.
-        $later = ['app_table_changes_metadataprovider_titles_updated' => true, 'app_table_changes_metadataprovider_volumes_updated' => true, 'app_table_changes_metadataprovider_episode_orders_updated' => true, 'app_table_changes_media_files_updated' => true, 'app_table_changes_libraries_updated' => true, 'app_table_changes_libraries_deleted' => true];
+        // update trigger of `media_files`, V288 adds the triggers of `libraries`, and V320 replaces
+        // the update trigger of `mediaserver_libraries`, so they are left out here, and the later
+        // steps' own tests compare them with a fresh database.
+        $later = ['app_table_changes_metadataprovider_titles_updated' => true, 'app_table_changes_metadataprovider_volumes_updated' => true, 'app_table_changes_metadataprovider_episode_orders_updated' => true, 'app_table_changes_media_files_updated' => true, 'app_table_changes_libraries_updated' => true, 'app_table_changes_libraries_deleted' => true, 'app_table_changes_mediaserver_libraries_updated' => true];
         self::assertSame(array_diff_key($fresh, $later), array_diff_key($this->countObjects(), $later));
         self::assertSame($rows, $this->db->querySingle('SELECT group_concat(name || changes) FROM main.app_table_changes'), 'A second run kept the counts.');
     }

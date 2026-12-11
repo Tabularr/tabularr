@@ -51,6 +51,8 @@ final class V296LibraryEpisodeOrderTest extends TestCase
     {
         $fresh = $this->column();
         self::assertSame('TEXT', $fresh, 'A fresh database has the column.');
+        // A database of V295 counts no change to the column, which V320 adds to the update trigger, so the trigger goes with it.
+        $this->exec('DROP TRIGGER app_table_changes_mediaserver_libraries_updated');
         $this->exec('ALTER TABLE mediaserver_libraries DROP COLUMN episode_order');
         $this->exec("INSERT INTO connections (id, config_key, name, type, created_at, updated_at) VALUES (4, 'plex_main', 'Plex', 'plex', '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
         $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, created_at, updated_at)

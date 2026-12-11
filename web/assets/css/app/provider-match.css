@@ -858,7 +858,7 @@
     color: var(--text-emphasis);
 }
 
-/* The heading row of a series: its name at the size of a title on Potential Match, how many files of it
+/* The heading row of a series: its name at the size of a title on Title: No Match, how many files of it
    the view holds, and Hide All at the right edge, in line with the Hide of each row under it. */
 .data-table .pm-wrong-head > th {
     height: 52px;
@@ -898,11 +898,6 @@
     flex: none;
     color: var(--text-muted);
     font-size: var(--text-caption);
-}
-
-.pm-wrong-head__hide {
-    flex: none;
-    margin-left: auto;
 }
 
 /* A series whose last listed file was hidden keeps no heading over nothing: Hide takes the file's
@@ -1682,6 +1677,16 @@ a.pm-link:hover {
     color: inherit;
 }
 
+/* In an area, the rule that parts the views that wait for a person from the lists below them. It
+   starts where the heading's rule starts and has no heading over it, so it reads as a break inside
+   the group rather than the start of another. */
+.pm-nav__divider {
+    height: 0;
+    margin: var(--space-4) var(--space-5);
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
 .pm-nav__hidden,
 .pm-hidden-link {
     display: flex;
@@ -1717,6 +1722,16 @@ a.pm-link:hover {
 .pm-switcher__views .tabs {
     flex: 1;
     min-width: 0;
+}
+
+/* In the row of views, the rule between the views that wait for a person and the lists. */
+.pm-switcher__divider {
+    flex: none;
+    align-self: center;
+    width: 1px;
+    height: 1.25em;
+    margin: 0 var(--space-3);
+    background: var(--border-muted);
 }
 
 .pm-hidden-link {

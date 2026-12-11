@@ -7,37 +7,48 @@ namespace App\Web\Presenters;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\TitleSearch;
-use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Web\Http\Request;
 
 /**
  * What an area of Metadata Matches shows: a view, a type, a group, a search, and a page of a page size.
  *
- * The Title Matching area's views are Potential Match, No Match, Missing with a provider type, such as
- * `missing-thetvdb`, Moved, Matched with a provider type, such as `matched-themoviedb`,
- * Set by You, and Hidden. The Episode Matching area's view is Episode Orders, split in
- * groups, and the Media Server Episode Matching area's views are Wrong Episodes and Order Pending, which
- * split the files a media server shows wrong by whether their series still waits under Episode Matching.
+ * The Title Matching area's views are No Match, which a switch splits into the titles with candidates
+ * and the titles with none, Moved, Missing with a provider type, such as `missing-thetvdb`, Matched
+ * with a provider type, such as `matched-themoviedb`, Set by You, and Hidden. The Episode Matching
+ * area's view is Episode Orders, split in groups, whose No Match page is the groups Wrong Order and
+ * No Matching Order, and the Media Server Matching area's view is its No Match page, the series a
+ * media server shows a file of wrong, split into the same two halves by what each server shows,
+ * which the group holds.
  * {@see MatchesArea::ofView()} names the area of each view, and the address is that area's.
  * The type narrows the titles to movies or series, and a Missing view starts on the kinds that need
- * its provider, which the caller passes as the view's start type. The two views of Episodes on
- * Servers can be narrowed to one series. The Compare Providers area's views are Only on TVDB or TMDB,
+ * its provider, which the caller passes as the view's start type. Media Server: No Match can be
+ * narrowed to one series. The Compare Providers area's views are Only on TVDB or TMDB,
  * Unlinked Records, and Different Seasons, each for one side, what TheTVDB has and TMDB lacks or
  * the other way, and Unlinked Records can keep only the records that name another record or only
  * those that name none, which its group holds. The search narrows every view to the titles it finds by name, year, folder, or ID, and it stays when the view, the type, or the group changes, because a person who looks
  * for one title looks for it in every view. Every value lives in the query string, so a reload,
  * Back and the pager keep it, and a value the page does not offer reads as the default. A view
  * the address names that is not there, an unknown one or the Missing view of a provider that is
- * turned off, reads as Potential Match, and the query keeps the name it asked for, so the page can say
- * which view it was and why it is not there.
+ * turned off, reads as No Match, and the query keeps the name it asked for, so the page can say
+ * which view it was and why it is not there. The address of the titles with candidates from when
+ * they had a page of their own, `view=review`, opens that half of No Match, so a kept link still works.
  */
 final readonly class ReviewMatchesQuery
 {
-    /** Potential Match, the view of the titles waiting for a decision on a required provider. */
-    public const string NEEDS_REVIEW = 'review';
-
-    /** The view of the titles whose search found nothing on a required provider. */
+    /**
+     * No Match, the view of the titles Tabularr could not match by itself on a provider they need,
+     * which the area of Title Matching opens on while nothing else waits.
+     */
     public const string NOT_FOUND = 'notfound';
+
+    /** The half of No Match that lists the titles a search found more than one candidate for, undecided. */
+    public const string NO_MATCH_CANDIDATES = 'candidates';
+
+    /** The half of No Match that lists the titles a search by the folder's name found nothing for. */
+    public const string NO_MATCH_NONE = 'none';
+
+    /** The address of No Match's half with candidates from when that half was a view of its own. */
+    private const string CANDIDATES_ADDRESS = 'review';
 
     /** The prefix of a Missing view, followed by the provider type. */
     public const string MISSING_PREFIX = 'missing-';
@@ -57,11 +68,8 @@ final readonly class ReviewMatchesQuery
     /** The view of the series by the episode order that fits them. */
     public const string ORDERS = 'orders';
 
-    /** Wrong Episodes, the files a media server shows as the wrong episode in series that wait for nothing under Episode Matching. */
+    /** Media Server: No Match, the series a media server shows a file of as the wrong episode. */
     public const string WRONG = 'wrong';
-
-    /** Order Pending, the files a media server shows as the wrong episode in series that wait under Episode Matching. */
-    public const string WRONG_WAITING = 'wrong-waiting';
 
     /** Only on TVDB or TMDB of Compare Providers, the titles one site has and the other lacks. */
     public const string COMPARE_TITLES = 'compare-titles';
@@ -75,7 +83,7 @@ final readonly class ReviewMatchesQuery
     /** The group of Hidden that lists the titles a person hid. */
     public const string HIDDEN_TITLES = 'titles';
 
-    /** The group of Hidden that lists the files a person hid on Wrong Episodes or Order Pending. */
+    /** The group of Hidden that lists the files of a wrong episode a person hid. */
     public const string HIDDEN_FILES = 'files';
 
     /** The groups of Unlinked Records: the records that name another record, and those that name none. */
@@ -93,7 +101,7 @@ final readonly class ReviewMatchesQuery
     /** The CSV file of an Episode Orders group. */
     public const string ORDERS_CSV_PATH = '/ui/metadata-matches/episode-orders.csv';
 
-    /** The CSV file of Media Server Matching. */
+    /** The CSV file of the files a media server shows wrong in the series of Media Server: No Match. */
     public const string WRONG_CSV_PATH = '/ui/metadata-matches/wrong-episodes.csv';
 
     public string $view;
@@ -108,9 +116,11 @@ final readonly class ReviewMatchesQuery
     public CompareSide $side;
 
     /**
-     * The group of Episode Matching, the kind of Media Server Matching, the group of Hidden, or the
-     * group of Unlinked Records, '' in any other view. Hidden's group is '' until the page picks
-     * the one that lists something, {@see \App\Web\Services\ProviderMatchReview::hiddenGroup()}.
+     * The half of Title: No Match, the group of Episode Matching, the half of Media Server: No Match,
+     * the group of Hidden, or the group of Unlinked Records, '' in any other view. The groups of
+     * Title: No Match and of Hidden are '' until the page picks the one that lists something,
+     * {@see \App\Web\Services\ProviderMatchReview::noMatchGroup()} and
+     * {@see \App\Web\Services\ProviderMatchReview::hiddenGroup()}.
      */
     public string $group;
 
@@ -120,7 +130,7 @@ final readonly class ReviewMatchesQuery
     /** The text the search field holds, trimmed, or '' when it narrows nothing. */
     public string $search;
 
-    /** The view the address named when it is not there and Potential Match is shown in its place, or ''. */
+    /** The view the address named when it is not there and No Match is shown in its place, or ''. */
     public string $asked;
 
     /**
@@ -129,18 +139,22 @@ final readonly class ReviewMatchesQuery
      * @param array<string, string> $startTypes The type each view starts on, keyed by view, which is `all` for a view not named.
      * @param CompareSide|null $side The side of Compare Providers, or null for the side it opens on.
      */
-    public function __construct(string $view = self::NEEDS_REVIEW, string $type = '', int $page = 1, int $pageSize = SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_ROWS, array $providers = [], string $group = '', ?int $titleId = null, string $search = '', private array $startTypes = [], ?CompareSide $side = null)
+    public function __construct(string $view = self::NOT_FOUND, string $type = '', int $page = 1, int $pageSize = SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_ROWS, array $providers = [], string $group = '', ?int $titleId = null, string $search = '', private array $startTypes = [], ?CompareSide $side = null)
     {
         $this->search = TitleSearch::of($search)->text ?? '';
+        if ($view === self::CANDIDATES_ADDRESS) {
+            [$view, $group] = [self::NOT_FOUND, self::NO_MATCH_CANDIDATES];
+        }
         $missing = str_starts_with($view, self::MISSING_PREFIX) ? substr($view, strlen(self::MISSING_PREFIX)) : '';
         $matched = str_starts_with($view, self::MATCHED_PREFIX) ? substr($view, strlen(self::MATCHED_PREFIX)) : '';
         $named = $missing . $matched;
-        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::WRONG_WAITING, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NEEDS_REVIEW;
+        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NOT_FOUND;
         $this->asked = $view !== '' && $view !== $this->view ? $view : '';
         $this->side = $side ?? CompareSide::FIRST;
         $this->group = match ($this->view) {
+            self::NOT_FOUND => in_array($group, [self::NO_MATCH_CANDIDATES, self::NO_MATCH_NONE], true) ? $group : '',
             self::ORDERS => (EpisodeOrderGroup::tryFrom($group) ?? EpisodeOrderGroup::Needs)->value,
-            self::WRONG, self::WRONG_WAITING => ShownEpisodeKind::tryFrom($group)->value ?? '',
+            self::WRONG => (EpisodeOrderGroup::tryFrom($group)?->offersWays() === true ? EpisodeOrderGroup::from($group) : EpisodeOrderGroup::Switch)->value,
             self::COMPARE_RECORDS => in_array($group, self::RECORD_GROUPS, true) ? $group : '',
             self::HIDDEN => in_array($group, [self::HIDDEN_TITLES, self::HIDDEN_FILES], true) ? $group : '',
             default => '',
@@ -161,7 +175,7 @@ final readonly class ReviewMatchesQuery
      * @param array<string, string> $startTypes The type each view starts on, keyed by view.
      * @param string $view The view to show when the address names none.
      */
-    public static function fromRequest(Request $request, array $providers, array $startTypes = [], string $view = self::NEEDS_REVIEW): self
+    public static function fromRequest(Request $request, array $providers, array $startTypes = [], string $view = self::NOT_FOUND): self
     {
         return new self(
             $request->getStringQuery('view', $view),
@@ -213,7 +227,7 @@ final readonly class ReviewMatchesQuery
         return TitleSearch::of($this->search);
     }
 
-    /** The provider type of a Missing view, or null on Needs Review. */
+    /** The provider type of a Missing view, or null on any other view. */
     public function missingProvider(): ?string
     {
         return str_starts_with($this->view, self::MISSING_PREFIX) ? substr($this->view, strlen(self::MISSING_PREFIX)) : null;
@@ -249,10 +263,10 @@ final readonly class ReviewMatchesQuery
         return $this->view === self::ORDERS;
     }
 
-    /** Whether the view is one of Media Server Matching: Wrong Episodes or Order Pending. */
+    /** Whether the view is Media Server: No Match. */
     public function isWrong(): bool
     {
-        return $this->view === self::WRONG || $this->view === self::WRONG_WAITING;
+        return $this->view === self::WRONG;
     }
 
     /** Whether the view is one of Compare Providers. */
@@ -261,10 +275,19 @@ final readonly class ReviewMatchesQuery
         return in_array($this->view, [self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true);
     }
 
-    /** Whether the view is Not Found. */
+    /** Whether the view is No Match. */
     public function isNotFound(): bool
     {
         return $this->view === self::NOT_FOUND;
+    }
+
+    /**
+     * Whether No Match shows its half with candidates, which it does too while the page has not
+     * picked a half yet.
+     */
+    public function hasCandidates(): bool
+    {
+        return $this->view === self::NOT_FOUND && $this->group !== self::NO_MATCH_NONE;
     }
 
     /** The group Episode Orders shows. */
@@ -273,15 +296,10 @@ final readonly class ReviewMatchesQuery
         return EpisodeOrderGroup::tryFrom($this->group) ?? EpisodeOrderGroup::Needs;
     }
 
-    /**
-     * The kinds Media Server Matching shows, among those turned on.
-     *
-     * @param list<ShownEpisodeKind> $enabled
-     * @return list<ShownEpisodeKind>
-     */
-    public function wrongKinds(array $enabled): array
+    /** The half of Media Server: No Match shown, Wrong Order or No Matching Order. */
+    public function serverHalf(): EpisodeOrderGroup
     {
-        return array_values(array_filter($enabled, fn(ShownEpisodeKind $kind): bool => $this->group === '' || $kind->value === $this->group));
+        return EpisodeOrderGroup::tryFrom($this->group)?->offersWays() === true ? EpisodeOrderGroup::from($this->group) : EpisodeOrderGroup::Switch;
     }
 
     /** Whether the view is Moved. */
@@ -318,10 +336,14 @@ final readonly class ReviewMatchesQuery
         return new self($this->view, $type, 1, $this->pageSize, $this->providers(), $this->group, $this->titleId, '', $this->startTypes, $this->side);
     }
 
-    /** The same query with another group, and its view, type, series, search, and page as they are. */
+    /**
+     * The same query with another group, and its view, type, series, search, and page as they are.
+     * A view the address named that is not there is passed on as the view, as {@see self::withPage()}
+     * does, so No Match still says so on the half it opens on.
+     */
     public function withGroup(string $group): self
     {
-        return new self($this->view, $this->type(), $this->page, $this->pageSize, $this->providers(), $group, $this->titleId, $this->search, $this->startTypes, $this->side);
+        return new self($this->asked !== '' ? $this->asked : $this->view, $this->type(), $this->page, $this->pageSize, $this->providers(), $group, $this->titleId, $this->search, $this->startTypes, $this->side);
     }
 
     /** The same query in another view, with its type, group, series, search, and page as they are. */
@@ -332,7 +354,7 @@ final readonly class ReviewMatchesQuery
 
     /**
      * The same query on another page. A view the address named that is not there is passed on as
-     * the view, which reads as Potential Match again, so every page of Potential Match still says so.
+     * the view, which reads as No Match again, so every page of No Match still says so.
      */
     public function withPage(int $page): self
     {
@@ -380,7 +402,7 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The address of Potential Match that keeps the view the address named in place of Potential Match's own,
+     * The address of No Match that keeps the view the address named in place of No Match's own,
      * for a redirect from another area or from an old address, so the page it opens still says
      * which view was asked for. It is the view's own address when the view is there.
      */
@@ -390,21 +412,21 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The address of the CSV file of Episode Orders or of a view of Media Server Matching, with the
-     * view, the group, the one series, and the search the page shows, so the file holds the rows
-     * on screen, or null in a view that has no CSV file.
+     * The address of the CSV file of Episode Orders, or of the files a media server shows wrong in the
+     * series of Media Server: No Match, with the group, the one series, and the search the page
+     * shows, so the file holds what is on screen, or null in a view that has no CSV file.
      */
     public function csvUrl(): ?string
     {
         $path = match ($this->view) {
             self::ORDERS => self::ORDERS_CSV_PATH,
-            self::WRONG, self::WRONG_WAITING => self::WRONG_CSV_PATH,
+            self::WRONG => self::WRONG_CSV_PATH,
             default => null,
         };
         if ($path === null) {
             return null;
         }
-        $query = array_filter(['view' => $this->view === self::WRONG_WAITING ? $this->view : '', 'group' => $this->group, 'title' => (string) $this->titleId, 'q' => $this->search], static fn(string $value): bool => $value !== '');
+        $query = array_filter(['group' => $this->group, 'title' => (string) $this->titleId, 'q' => $this->search], static fn(string $value): bool => $value !== '');
 
         return $query === [] ? $path : $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
