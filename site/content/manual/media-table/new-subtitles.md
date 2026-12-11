@@ -232,6 +232,8 @@ When the timing check finds no other subtitle to compare with, or says *Timing u
 | Only a dub | The video has no audio track in the film's original language |
 | Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
 
+*No sync found*, *Too few lines*, *Only a dub*, and *Audio not read* are drawn in lighter text, because they leave nothing to do, so they do not look like the *Sync to Audio* button beside a subtitle whose check found a change. Each still opens *Sync to Audio* when you click it.
+
 A subtitle whose lines already start with the speech gets no alert, and the green check's tooltip says so. Any of the alerts above takes the green check away, because a check that found nothing it could be sure of confirmed nothing either, so you still look at the subtitle yourself. The alert of this check stands after the timing alerts, such as Stops at 79%, and before the others, such as *Lines missing*, and beside *May be forced* only an alert of a change shows, because *May be forced* already says that the subtitle has few lines.
 
 - *Check Against Audio* on a row asks for a check of that subtitle, and the row says *Checking against the audio* until the check ends. While it waits, the row shows no green check and is not under *No Alerts*, because the check may still find that the lines need a sync.

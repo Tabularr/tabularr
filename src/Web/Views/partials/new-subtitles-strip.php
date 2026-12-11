@@ -159,7 +159,7 @@ if ($offersResync && $done === '' && $refusal !== '') {
     $buttons .= '<button type="button" class="btn btn--sm"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 } elseif ($offersResync && $done === '') {
     $buttons .= '<button type="button" class="btn btn--sm" data-strip-ask="resync" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML"'
-        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute') . '">'
+        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute.') . '">'
         . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 }
 if ($offersReject && $done === '' && $refusal !== '') {
@@ -172,15 +172,15 @@ if ($offersReject && $done === '' && $refusal !== '') {
 }
 if ($waiting) {
     $then = $movesOn ? ' and show the next subtitle that waits' : ' and close Edit Subtitles, as no other subtitle waits';
-    $buttons .= '<button type="button" class="btn btn--sm" hx-post="/ui/new-subtitles/ignore" hx-vals="' . $vals('') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Take this subtitle off Waiting without checking it' : 'Take this subtitle off Waiting unchecked' . $then) . '">'
+    $buttons .= '<button type="button" class="btn btn--sm" hx-post="/ui/new-subtitles/ignore" hx-vals="' . $vals('') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML" data-tooltip="' . ViewEscape::escape(($walk === [] ? 'Take this subtitle off Waiting without checking it' : 'Take this subtitle off Waiting unchecked' . $then) . '.') . '">'
         . Icon::SubtitleIgnore->html() . ' Ignore</button>';
     if ($total > 1) {
         $buttons .= '<span class="ns-strip-left">' . ViewEscape::escape($left . ' of ' . $total . ($left === 1 ? ' still waits' : ' still wait')) . '</span>';
     }
     $check = ' hx-post="/ui/new-subtitles/check" hx-target="#new-subtitles-strip" hx-swap="outerHTML"';
     $buttons .= $stillInSync
-        ? '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('still_in_sync') . '" data-tooltip="' . ViewEscape::escape('Mark this subtitle as still fitting the changed video' . ($walk === [] ? '' : $then)) . '">' . Icon::SubtitleStillInSync->html() . ' Still Fits the Video</button>'
-        : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
+        ? '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('still_in_sync') . '" data-tooltip="' . ViewEscape::escape('Mark this subtitle as still fitting the changed video' . ($walk === [] ? '' : $then) . '.') . '">' . Icon::SubtitleStillInSync->html() . ' Still Fits the Video</button>'
+        : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape(($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '.') . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
 }
 ?>
 <div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>" data-alert-steps="<?= ViewEscape::escape(implode(' ', $steps)) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '" data-walk-alerts="' . ViewEscape::jsonAttribute($walkAlerts) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">

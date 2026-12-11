@@ -627,10 +627,24 @@ All notable changes to this project are documented here. The format follows
   corner, hover, and keyboard focus of the buttons beside it and keeps the color of its alert. A
   label that only reports, such as Timing check waiting, keeps the rounded shape of a label, so you
   can tell what you can click from what only tells you something.
-  Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
-  or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
-  keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
-  rounded shape of a label, so you can tell what you can click from what only tells you something.
+- **UI — A check against the audio that found nothing to change is drawn lighter on New
+  Subtitles.** No sync found, Too few lines, Only a dub, and Audio not read now have lighter text
+  and a lighter edge in the Alerts column, because they leave nothing to do, so they no longer look
+  like the Sync to Audio button of a subtitle whose check found a change. Each still opens Sync to
+  Audio when you click it.
+- **UI — The strip of Edit Subtitles names a step without the dialog it stands in.** In the strip,
+  the tooltips of Ads found, Long lines, Text errors, and May be forced now say "Clean removes it",
+  "Fix wraps it", "Fix repairs it", and "Label marks it as forced", where they named Edit Subtitles
+  though you are already in it, and the tooltips of Ignore and Checked end with a period. The New
+  Subtitles page keeps its own words.
+- **UI — The tooltips of the buttons on New Subtitles end with a period.** On a row, the tooltips
+  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, and Check Against Audio,
+  and in the strip of Edit Subtitles, those of Ask Bazarr to Sync and Still Fits the Video, now end
+  with a period, as the tooltips of the alerts beside them do.
+- **UI — A button that Library Access turns off says where to change it in the banner's words.**
+  Its tooltip now reads "Library Access is read only. Change it in Settings → General to allow file
+  changes.", where it said "Change it on Settings → General", while the banner above it said
+  "Change it in Settings → General."
 - **Processing — The Long lines alert on New Subtitles opens Fix with only Wrap Long Lines.** Fix
   opens with Wrap Long Lines and Keep Line Breaks on and every other option off, so its After shows
   the wrapped lines alone. Fix Options shows which options are on, and you can still change them

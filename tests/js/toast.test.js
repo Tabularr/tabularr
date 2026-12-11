@@ -476,7 +476,7 @@ describe("a toast with an action", () => {
 // A refusal by Library Access is reported by many callers, and each toast of it offers the
 // way to the switch without the caller asking.
 describe("a toast that reports a Library Access refusal", () => {
-    const refusal = "Rename Files cannot run: Library Access is read only. Change it on Settings → General to allow file changes.";
+    const refusal = "Rename Files cannot run: Library Access is read only. Change it in Settings → General to allow file changes.";
 
     it("offers the button that opens the switch", () => {
         const assign = vi.fn();

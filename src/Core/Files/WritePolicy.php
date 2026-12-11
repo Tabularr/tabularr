@@ -27,7 +27,7 @@ interface WritePolicy
      * path to ask about, such as a task launch, words the refusal the same way the path
      * verdicts do without reaching into `App\Library`.
      */
-    public const string GLOBAL_READ_ONLY_MESSAGE = 'Library Access is read only. Change it on ' . SettingsPath::General->value . ' to allow file changes.';
+    public const string GLOBAL_READ_ONLY_MESSAGE = 'Library Access is read only. Change it in ' . SettingsPath::General->value . ' to allow file changes.';
 
     /** How the sentence of a library that is read only starts, before its folder. */
     public const string LIBRARY_READ_ONLY_START = 'This library is read only: ';

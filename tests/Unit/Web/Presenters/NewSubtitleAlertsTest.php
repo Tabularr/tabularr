@@ -166,6 +166,46 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0))->alerts[0]->labelValues);
     }
 
+    /**
+     * The strip of Edit Subtitles words Long lines, Text errors, and May be forced without the
+     * dialog the person is already in, as it words Ads found, while the row of New Subtitles keeps
+     * the dialog's name. A sentence the comparison adds to the first alert stays on in the strip.
+     */
+    public function testTheStripWordsLongLinesTextErrorsAndMayBeForcedWithoutTheDialog(): void
+    {
+        $content = new SubtitleContentFacts(400, 1_000, 2_522_000, 0, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 3, 'A line that runs on and on.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 1, 'Fish and chips.'),
+        ]);
+        $byLabel = [];
+        foreach (NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976, comparison: self::comparison(0)))->alerts as $alert) {
+            $byLabel[$alert->label] = $alert;
+        }
+        $forced = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420)),
+        ))->alerts[0];
+
+        $long = $byLabel['Long lines'];
+        self::assertStringContainsString('. Fix in Edit Subtitles wraps them when Wrap Long Lines is on.', $long->sentence);
+        self::assertTrue(str_ends_with($long->sentence, ' ' . self::comparison(0)->sentence()), 'The comparison\'s sentence closes the row\'s sentence.');
+        self::assertSame(str_replace('Fix in Edit Subtitles wraps', 'Fix wraps', $long->sentence), $long->sentenceInEditSubtitles());
+        self::assertSame(
+            '1 cue holds a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix in Edit Subtitles repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            $byLabel['Text errors']->sentence,
+        );
+        self::assertSame(
+            '1 cue holds a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            $byLabel['Text errors']->sentenceInEditSubtitles(),
+        );
+        self::assertSame('May be forced', $forced->label);
+        self::assertStringContainsString('If it is one, Label in Edit Subtitles marks it as forced.', $forced->sentence);
+        self::assertSame(str_replace('Label in Edit Subtitles marks', 'Label marks', $forced->sentence), $forced->sentenceInEditSubtitles());
+        self::assertStringContainsString('If it is one, Label marks it as forced.', $forced->sentenceInEditSubtitles());
+    }
+
     /** What a further check of the content found is an info label after the cleaner's, with its count and example in the tooltip. */
     public function testAFurtherChecksFindingIsAnInfoLabel(): void
     {
