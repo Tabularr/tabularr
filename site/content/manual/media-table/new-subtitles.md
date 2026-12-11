@@ -122,8 +122,10 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 | Alert | Step it opens |
 |---|---|
 | *Ads found* | *Clean* |
-| *Long lines*, *Text errors* | *Fix* |
-| Reads as French, French, no tag, *No language tag*, or *May be forced* | *Label* |
+| *Long lines* | *Fix* |
+| *Text errors* | *Fix*, with only the options that repair text errors turned on |
+| Reads as French, French, no tag, or *No language tag* | *Label*, with the subtitle's language set to French |
+| *May be forced* | *Label*, with the subtitle's role set to *Forced* |
 | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
 An alert you can press is a button, with the corners of the buttons beside it and the color of its alert. An alert that no step fixes, such as *Not read yet*, *Timing check waiting*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label with rounded ends, and pressing it does nothing, so *Review* opens *Edit Subtitles* on the subtitle as usual.

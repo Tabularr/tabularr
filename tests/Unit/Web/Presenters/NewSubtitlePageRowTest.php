@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitlePageRow;
@@ -54,6 +55,42 @@ final class NewSubtitlePageRowTest extends TestCase
         self::assertSame(
             '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&speed=23.976_25',
             self::row(16, null, 30)->reviewUrl('23.976_25'),
+        );
+    }
+
+    /**
+     * Text errors opens Fix with only the options that repair a text error, so its address names
+     * the check, and Long lines opens Fix with its preset, so its address names none.
+     */
+    public function testTextErrorsNamesItsCheckSoFixOpensWithTheTextRepairsOnly(): void
+    {
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix&check=text_errors',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::TextErrors),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::LongLines),
+        );
+    }
+
+    /**
+     * A language alert and May be forced name the values Label's row of the subtitle opens with,
+     * and an address that opens another step names none of them.
+     */
+    public function testALabelAlertNamesTheValuesItsRowOpensWith(): void
+    {
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=name&label_language=en',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Label, labelValues: ['language' => 'en']),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=name&label_role=forced',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Label, labelValues: ['role' => 'forced']),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, labelValues: ['language' => 'en']),
         );
     }
 

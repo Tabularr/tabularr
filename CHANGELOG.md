@@ -33,6 +33,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Each change label of a row in Fix says what changed the cue.** Point at a label such as
+  *Rewritten*, *Removed*, or *Retimed*, or move to it with the Tab key, and a tooltip gives one
+  sentence for each rule that changed that cue, such as "Repair Text Errors closed an italic tag the
+  cue opened and never closed." A cue whose Before and After look the same now says why it changed.
+- **UI — Label in Edit Subtitles lists the cues of the subtitle you pick.** Under the rows, a list
+  shows the number, start time, and text of each cue of the first row, or of the row you click, so
+  you can read a subtitle before you set its language. The list changes nothing.
+- **UI — Fix writes Empty on the Before side of a cue that shows no words.** A cue that holds
+  nothing, only spaces, or only tags a player hides used to leave its Before side blank.
 - **Docs — The website's home page has a section on the tracks inside each file.** It comes before
   the section on what every service knows, and shows the Media Tracks column preset on a library of
   movies, each with its own audio formats and languages and its own subtitle languages, with the
@@ -557,6 +566,18 @@ All notable changes to this project are documented here. The format follows
   or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
   keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
   rounded shape of a label, so you can tell what you can click from what only tells you something.
+- **Processing — The Text errors alert on New Subtitles opens Fix with only the text repairs.**
+  Fix opens with Repair Text Errors and the text corrections of Subtitle Cleaning on and every
+  option that retimes, merges, splits, wraps, moves, restyles, or removes anything else off, so its
+  After shows the text repairs alone. Fix Options shows which options are on, and you can still
+  change them there. Fix opened any other way keeps its preset.
+- **UI — The language list of Label in Edit Subtitles writes each language as Edit Tracks does.**
+  An entry writes the language's code and then its name, such as "en English", where it wrote
+  "EN (English)".
+- **UI — A language alert on New Subtitles opens Label with that language set.** *English, no tag*
+  and *Reads as English* set the row's language to English, and *May be forced* sets the row's role
+  to Forced. You can still change either, and nothing is written until you apply. Label opened any
+  other way starts as before.
 - **UI — Episode Matching judges only the order Tabularr numbers a series by.** A series is
   under *Episode: Matched* when that order has every file at its episode number, whatever a media
   server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
@@ -2458,6 +2479,15 @@ All notable changes to this project are documented here. The format follows
   the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
   in their place, the selection clears, and the list is drawn again when the run ends, so a
   file the run could not move comes back. Before, the rows stayed on the page, still selected.
+- **Processing — Fix keeps every word when it repairs a brace or a tag.** Repair Text Errors closed a
+  stray `{` with a `}` at the end of the cue, which hid every word after it, so a line such as
+  "{Heyman] Speed." showed only its dash. A brace that opens no ASS tag now becomes the bracket that
+  closes it, as in "[Heyman] Speed.", or is removed with its words kept, an ASS tag left open is
+  closed right after its codes, and a repair no longer leaves a line that holds only a dialogue dash.
+- **Processing — Restyle Punctuation and Capitals keeps a line that repeats.** A cue such as "No!"
+  three times on three lines kept only one of them.
+- **UI — The Flags button of Label stands on the line of the other controls.** It sat a little above
+  the Language box, the Role buttons, and the File name box.
 - **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The
   step showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it
   into the subtitle anyway. Both tasks now leave out every line a person took out, as the step

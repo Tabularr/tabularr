@@ -10,6 +10,8 @@ use App\MediaProcessing\Subtitles\Facts\AlertSpan;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
+use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\Tasks\User\Subtitles\FixBuiltInPresets;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\FixPreviewFactory;
 
@@ -43,6 +45,51 @@ final class SubtitleFixChecksTest extends TestCase
         }
 
         return $srt;
+    }
+
+    /**
+     * Fix opened from Text errors repairs the text errors of a subtitle that also has timing
+     * mistakes and a long line, and changes nothing else, so every change of its After is a text
+     * repair. The task defaults retime the same subtitle.
+     */
+    public function testFixFromTextErrorsChangesOnlyTheTextErrors(): void
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        $preview = (new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview;
+        $text = "1\n00:00:10,000 --> 00:00:14,000\nFish &amp; chips.\n\n"
+            . "2\n00:00:12,000 --> 00:00:15,000\nThey overlap the cue before.\n\n"
+            . "3\n00:00:20,000 --> 00:00:20,100\nThis one is far too short.\n\n"
+            . "4\n00:00:30,000 --> 00:00:34,000\n" . self::LONG . "\n\n"
+            . "5\n00:00:40,000 --> 00:00:44,000\n- Who is it?\n- {Heyman] Speed.\n\n";
+
+        $standard = $preview->fromText($text, 'show.en.srt', FixBuiltInPresets::STANDARD)->getValue();
+        self::assertNotSame([], array_filter($standard['groups'], static fn($group): bool => in_array(FixReason::TimingRepaired, $group->reasons, true)));
+
+        $data = $preview->fromText($text, 'show.en.srt', SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors))->getValue();
+        $reasons = [];
+        foreach ($data['groups'] as $group) {
+            foreach ($group->reasons as $reason) {
+                $reasons[$reason->value] = $reason;
+            }
+        }
+        self::assertSame([FixReason::TextNormalized], array_values($reasons));
+        self::assertSame(
+            ['Fish & chips.', 'They overlap the cue before.', 'This one is far too short.', self::LONG, "- Who is it?\n- [Heyman] Speed."],
+            array_map(static fn($cue): string => $cue->markup, array_values($data['after']->cues)),
+        );
+        self::assertSame(
+            array_map(static fn($cue): array => [$cue->startMs, $cue->endMs], array_values($data['before']->cues)),
+            array_map(static fn($cue): array => [$cue->startMs, $cue->endMs], array_values($data['after']->cues)),
+        );
+    }
+
+    /** Only Text errors opens Fix with options of its own, and every other way into Fix keeps its preset. */
+    public function testOnlyTextErrorsNamesTheOptionsFixOpensWith(): void
+    {
+        self::assertSame([], SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines));
+        self::assertSame([], SubtitleFixChecks::fixOptionsFor(null));
+        self::assertNotSame([], SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors));
     }
 
     public function testACueWithALineLongerThanTheWrapLengthCounts(): void

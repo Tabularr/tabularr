@@ -223,6 +223,22 @@ refuses is listed under "Can't be processed" with the gate's reason.
 - Fix runs SubFixer on the cleaned text. A Before cue the clean corrected is matched by its
   corrected text, and its group names Subtitle Cleaning and is rewritten. A Before cue the
   clean removed is its own group, cleaned.
+- Every rule of SubFixer that can change a cue is a case of `Fixing\FixRule`, which names the
+  option it runs under and says in one sentence what it did. `CueTextTransformer` and `SrtFile`
+  record the rules that changed each line, `TracedCue` carries them, and `FixPreviewGroup` keeps
+  those of its own options, so the change label of a Fix row has a tooltip, `labelTooltip`, with
+  a sentence for each rule, and `FixRuleTest` holds that every rule has one. A cue whose Before and
+  After look the same, such as `<i>Yes?` whose italic tag was closed, says what changed in it.
+- A Before cue of Fix that shows no words, because it holds nothing, only spaces, or only tags a
+  player hides, writes Empty where its text would be, in the size and italics of Removed and the
+  muted color, as `CueDiffCue::$empty` marks it.
+- A repair of Repair Text Errors or a restyle never leaves fewer words on screen.
+  `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
+  that closes it, or removes it with its words kept, and closes an ASS tag left open right after
+  its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
+  `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
+  before and after each repair. Only Subtitle Cleaning, Remove Translator Notes, Remove Chinese
+  Characters, and the options whose names say they remove text may remove words.
 - Cover previews the script the task writes, and the video draws it live as the Position
   strip or a drag on the box changes the margin, font size, or padding. The option is set,
   and the preview reruns, when the change ends.
@@ -440,6 +456,12 @@ renames an external file to match.
   Plex reads neither tag, and a dropped commentary tag would give the file the name of the
   video's main subtitle.
 - An MP4 track holds every flag except original.
+- Under the rows, `SubtitleLabelCues` lists the number, start, and text of each cue of the row a
+  person picked, the first row until one is picked, read as Basic Sync reads a subtitle, so an
+  embedded track shows its extracted text and one not extracted yet waits for it. The list is
+  read only. A click on a row draws the panel again with that row as `focus`.
+- The Flags button is no labeled field, so it stands on the line of the Language box, the Role
+  buttons, and the File name box, with no label above it.
 - What a change sets that a subtitle cannot hold is left out, and one sentence per kind of
   subtitle beside Apply names it with a count, as "File names can't hold AD (2), so it is
   left out." No control is disabled for it.
@@ -1309,6 +1331,18 @@ lines. An alert with a step draws as a button, `AlertChip::opener()`, whose tool
 passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the
 subtitle, as it opens Basic Sync for `data-open-speed`. In the strip it runs `subtitles.open-step`
 on the subtitle the dialog already checked.
+
+Two alerts open their step with values of their own, and every other way into a step keeps what it
+starts with today. Text errors opens Fix with `SubtitleFixChecks::fixOptionsFor()`, Repair Text
+Errors and the text corrections of Subtitle Cleaning on and every option that retimes, merges,
+splits, wraps, moves, restyles, or removes anything else off: the row's address names
+`check=text_errors`, the dialog passes the options as `data-open-options`, and the strip's chip
+carries them as `data-step-options`. A language alert opens Label with its row's language set to
+the language the text reads as, and May be forced with its row's role set to Forced: the address
+names `label_language` or `label_role`, the dialog passes them as `data-open-label-values`, and
+the strip's chip carries them as `data-label-values`. `labelRowsOf()` of `subtitle-manager.js`
+finds the row by the strip's subtitle, which the walk names by its tree row. Nothing is written
+until Apply, and a person can still change each value.
 
 `NewSubtitleAlerts::steps()` is every step that fixes one of the row's alerts, the alert of why it
 waits again with them, in the bar's order, and `NewSubtitleStrip::fields()` passes it as `steps`,

@@ -530,6 +530,16 @@ td.sm-ep {
     position: relative;
 }
 
+/* The cues of the row a person picked, under the rows, which share the panel's height with them,
+   each scrolling in its own area. */
+.sm-label-cues {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--border-muted);
+}
+
 .sm-label-flags-panel {
     position: absolute;
     top: calc(100% + var(--space-2));

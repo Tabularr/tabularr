@@ -96,6 +96,9 @@ class SrtLine
     /** @var array<string, int> Each reason's value with the {@see FixStep} aspects it changed. */
     private array $fixAspects = [];
 
+    /** @var array<string, true> The value of each {@see FixRule} that changed the text, in the order it first did. */
+    private array $fixRules = [];
+
     /**
      * A line is born fully initialized: every declared property either has a default above
      * or is assigned here. Duplicate a line with `clone`, which copies every property, so a
@@ -168,6 +171,23 @@ class SrtLine
     }
 
     /**
+     * Records a text rule that changed the cue, with its reason.
+     *
+     * @param int $aspects A mask of {@see FixStep} aspects the rule changed.
+     */
+    public function addFixRule(FixRule $rule, int $aspects): void
+    {
+        $this->addFixReason($rule->reason(), $aspects);
+        $this->fixRules[$rule->value] = true;
+    }
+
+    /** @return list<FixRule> Each text rule that changed the cue once, in the order it first did. */
+    public function getFixRules(): array
+    {
+        return array_map(FixRule::from(...), array_keys($this->fixRules));
+    }
+
+    /**
      * Take over the provenance of a cue a merge removes, and record the merge.
      *
      * The merging plugin calls this beside its `array_splice()`, because only it knows which
@@ -181,6 +201,7 @@ class SrtLine
         foreach ($merged->fixAspects as $reason => $aspects) {
             $this->addFixReason(FixReason::from($reason), $aspects);
         }
+        $this->fixRules += $merged->fixRules;
         $this->recordChange(FixStep::STRUCTURE);
     }
 
@@ -194,19 +215,19 @@ class SrtLine
     }
 
     /**
-     * Records the reasons of the rules a formatting pass applied, each with the aspects of the
+     * Records the rules a formatting pass applied, each with its reason and the aspects of the
      * cue it changed. The pass runs inside {@see setText()}, under whatever step called it, so
      * its rewrites carry the reasons of their own rules rather than the step's.
      *
-     * @param array<string, true> $reasons The values of the reasons the pass applied.
+     * @param array<string, true> $rules The values of the {@see FixRule} cases the pass applied.
      */
-    private function recordRewrites(array $reasons, string $before, string $after): void
+    private function recordRewrites(array $rules, string $before, string $after): void
     {
         if ($before === $after) {
             return;
         }
-        foreach (array_keys($reasons) as $reason) {
-            $this->addFixReason(FixReason::from($reason), FixStep::aspectsOfText($before, $after));
+        foreach (array_keys($rules) as $rule) {
+            $this->addFixRule(FixRule::from($rule), FixStep::aspectsOfText($before, $after));
         }
     }
 
@@ -216,10 +237,10 @@ class SrtLine
         // the rewrite through it would recurse forever. Same below for the symbol pass. Each
         // rule of both passes runs under Repair Text Errors or Restyle Punctuation and Capitals.
         if ($this->config->NORMALIZE_TEXT_ENABLED || $this->config->RESTYLE_TEXT_ENABLED) {
-            $reasons = [];
+            $rules = [];
             $before = $this->text;
-            $this->text = $this->transformer->transform($this, $this->text, $this->config, $reasons);
-            $this->recordRewrites($reasons, $before, $this->text);
+            $this->text = $this->transformer->transform($this, $this->text, $this->config, $rules);
+            $this->recordRewrites($rules, $before, $this->text);
         }
 
         // generate clean text options that other Regex can use for evaluation
@@ -249,7 +270,7 @@ class SrtLine
         if (!$this->config->NORMALIZE_TEXT_ENABLED && !$this->config->RESTYLE_TEXT_ENABLED) {
             return;
         }
-        $reasons = [];
+        $rules = [];
         $before = $this->text;
         $this->text = $this->transformer->fixOpenCloseSymbols(
             $this,
@@ -257,9 +278,9 @@ class SrtLine
             $this->textCleanKeepNotes,
             $this->srtFile->realPath,
             $this->config,
-            $reasons,
+            $rules,
         );
-        $this->recordRewrites($reasons, $before, $this->text);
+        $this->recordRewrites($rules, $before, $this->text);
     }
 
     private function updateTimes(): void

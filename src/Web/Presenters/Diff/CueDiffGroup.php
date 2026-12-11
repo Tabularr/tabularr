@@ -14,7 +14,9 @@ namespace App\Web\Presenters\Diff;
  * the note line, as Clean's Kept does. `$afterMarks` puts a word under an After cue's time,
  * by its offset, as Cover's Bridged does. `$markWords` marks the words a row of one cue on
  * each side removed and added. `$markup` draws the row's cues as the file writes them, tags
- * set apart, in a diff that otherwise draws the text a viewer sees.
+ * set apart, in a diff that otherwise draws the text a viewer sees. `$labelTooltip` is the
+ * tooltip of the row's change labels, which Fix fills with a sentence for each rule that changed
+ * the row's cues.
  */
 final readonly class CueDiffGroup
 {
@@ -36,5 +38,6 @@ final readonly class CueDiffGroup
         public array $afterMarks = [],
         public bool $markWords = false,
         public bool $markup = false,
+        public string $labelTooltip = '',
     ) {}
 }

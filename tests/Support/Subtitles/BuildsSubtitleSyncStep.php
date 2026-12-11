@@ -12,14 +12,15 @@ use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Web\Services\SubtitleManager\SubtitleLabelCues;
 use App\Web\Services\SubtitleManager\SubtitleSyncPreviewer;
 use App\Web\Services\SubtitleManager\SubtitleSyncStep;
 use App\Web\Services\Subtitles\SubtitlePreviewReader;
 use Tests\Support\FileTransferFactory;
 
 /**
- * Step 2's Basic Sync panel as the container builds it, over the real retimer, cue reader and
- * task definitions, and the preview reader and library root the test gives. The timing
+ * Step 2's Basic Sync panel and Label's cue list as the container builds them, over the real
+ * retimer, cue reader and task definitions, and the preview reader and library root the test gives. The timing
  * comparison answers that there is nothing to compare with unless the test gives another.
  */
 trait BuildsSubtitleSyncStep
@@ -29,8 +30,26 @@ trait BuildsSubtitleSyncStep
     /** @param list<TaskPreset> $presets */
     private function syncStep(SubtitlePreviewReader $reader, string $libraryRoot, array $presets = [], ?SubtitleComparisonService $comparisons = null): SubtitleSyncStep
     {
+        return new SubtitleSyncStep(
+            $this->subtitleStepOptions($presets),
+            $this->syncPreviewer($reader, $libraryRoot),
+            new LanguageUtils(),
+            self::hubSettings(),
+            $comparisons ?? new FixedSubtitleComparisons(SubtitleComparison::noReference(0)),
+        );
+    }
+
+    /** The cue list of Label, which reads a subtitle as Basic Sync reads it. */
+    private function labelCues(SubtitlePreviewReader $reader, string $libraryRoot): SubtitleLabelCues
+    {
+        return new SubtitleLabelCues($this->syncPreviewer($reader, $libraryRoot), self::hubSettings());
+    }
+
+    private function syncPreviewer(SubtitlePreviewReader $reader, string $libraryRoot): SubtitleSyncPreviewer
+    {
         $logger = FileTransferFactory::silentLogger();
-        $previewer = new SubtitleSyncPreviewer(
+
+        return new SubtitleSyncPreviewer(
             $this->stepTextReader($reader, $libraryRoot),
             new SubtitleTextNormalizer($logger),
             CueListLoaderFactory::real(),
@@ -38,13 +57,10 @@ trait BuildsSubtitleSyncStep
             new ResultHandler($logger),
             $logger,
         );
+    }
 
-        return new SubtitleSyncStep(
-            $this->subtitleStepOptions($presets),
-            $previewer,
-            new LanguageUtils(),
-            new MercureSettings('http://hub.test/.well-known/mercure', null, null, false, 'http://hub.test/.well-known/mercure'),
-            $comparisons ?? new FixedSubtitleComparisons(SubtitleComparison::noReference(0)),
-        );
+    private static function hubSettings(): MercureSettings
+    {
+        return new MercureSettings('http://hub.test/.well-known/mercure', null, null, false, 'http://hub.test/.well-known/mercure');
     }
 }

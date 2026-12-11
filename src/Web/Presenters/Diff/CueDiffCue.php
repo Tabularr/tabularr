@@ -11,6 +11,8 @@ namespace App\Web\Presenters\Diff;
  * A markup cue's lines are the text as the file writes it, which the cell draws with each
  * tag set apart. `$mark` is a word drawn under the time, as Cover's Bridged. `$words` is the
  * cue's text in runs, each saying whether the other side lacks it, when the row marks words.
+ * `$empty` says the cue shows nothing a player draws, as one holding no text, only spaces, or
+ * only tags does, which the cell writes as Empty.
  */
 final readonly class CueDiffCue
 {
@@ -31,6 +33,7 @@ final readonly class CueDiffCue
         public int $endDeltaMs = 0,
         public string $mark = '',
         public array $words = [],
+        public bool $empty = false,
     ) {}
 
     /** Whether the cell draws a timing line under the time. */

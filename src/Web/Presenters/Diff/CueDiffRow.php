@@ -10,6 +10,7 @@ namespace App\Web\Presenters\Diff;
  * An unchanged row has kind `same` and the run of unchanged rows it folds into. A changed
  * row's kind is its first, which sets its tone. `$startMs` is where a player seeks for the
  * row, `$jumpMs` the middle of its first source cue, and `$top` whether that cue is raised.
+ * `$labelTooltip` is the tooltip of the change labels, or empty when they have none.
  */
 final readonly class CueDiffRow
 {
@@ -39,6 +40,7 @@ final readonly class CueDiffRow
         public int $jumpMs,
         public bool $top,
         public bool $timingOnly,
+        public string $labelTooltip = '',
     ) {}
 
     public function isChanged(): bool

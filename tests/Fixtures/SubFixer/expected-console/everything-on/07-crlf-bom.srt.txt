@@ -8,7 +8,7 @@ Processing file
 <FILE>
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:08,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:08,000   [1;30;40mIn Code: (SrtFile.php (line_break_codes))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m- Does that matter?[0;30;42m[1;37;40m[0m
                                       [1;37;40m- Does that matter?[0m
@@ -17,7 +17,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:15,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:15,000   [1;30;40mIn Code: (SrtFile.php (line_break_codes))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40mEvery line here ends with a carriage return[0;30;42m[1;37;40m[0m
                                       [1;37;40mEvery line here ends with a carriage return[0m
@@ -26,7 +26,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:29,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:29,000   [1;30;40mIn Code: (SrtFile.php (line_break_codes))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m(SIGHS)[0;30;42m[1;37;40m[0m
                                       [1;37;40m(SIGHS)[0m
@@ -35,7 +35,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:29,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:29,000   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m(SIGHS)[1;37;40m[0m
                                       [1;37;40m[SIGHS][0m
