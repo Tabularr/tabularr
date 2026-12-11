@@ -59,18 +59,22 @@ final class NewSubtitlePageRowTest extends TestCase
     }
 
     /**
-     * Text errors opens Fix with only the options that repair a text error, so its address names
-     * the check, and Long lines opens Fix with its preset, so its address names none.
+     * Text errors and Long lines each open Fix with only the options that repair what they count,
+     * so their addresses name the check, and Fix opened without a check names none.
      */
-    public function testTextErrorsNamesItsCheckSoFixOpensWithTheTextRepairsOnly(): void
+    public function testTextErrorsAndLongLinesNameTheirCheckSoFixOpensWithTheirRepairsOnly(): void
     {
         self::assertSame(
             '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix&check=text_errors',
             self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::TextErrors),
         );
         self::assertSame(
-            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix&check=long_lines',
             self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix, check: SubtitleContentCheck::LongLines),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix),
         );
     }
 

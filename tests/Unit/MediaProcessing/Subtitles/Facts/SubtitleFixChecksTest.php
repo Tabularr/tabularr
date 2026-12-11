@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\Tasks\User\Subtitles\FixBuiltInPresets;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\FixPreviewFactory;
@@ -85,11 +86,44 @@ final class SubtitleFixChecksTest extends TestCase
     }
 
     /** Only Text errors opens Fix with options of its own, and every other way into Fix keeps its preset. */
-    public function testOnlyTextErrorsNamesTheOptionsFixOpensWith(): void
+    public function testTextErrorsAndLongLinesNameTheOptionsFixOpensWith(): void
     {
-        self::assertSame([], SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines));
         self::assertSame([], SubtitleFixChecks::fixOptionsFor(null));
         self::assertNotSame([], SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors));
+        $long = SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines);
+        self::assertSame(['break_long_lines', 'keep_line_breaks'], array_keys(array_filter($long, static fn(mixed $on): bool => $on === true)));
+        self::assertSame(array_keys(SubFixerTaskOptionsMapper::TASK_DEFAULTS), array_keys($long));
+    }
+
+    /**
+     * Long lines opens Fix with Wrap Long Lines alone, so a long line is wrapped and nothing else
+     * changes: no text repair, no retiming, and no other cue.
+     */
+    public function testFixFromLongLinesOnlyWrapsTheLongLines(): void
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        $preview = (new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview;
+        $text = "1\n00:00:10,000 --> 00:00:14,000\nFish &amp; chips.\n\n"
+            . "2\n00:00:12,000 --> 00:00:15,000\nThey overlap the cue before.\n\n"
+            . "3\n00:00:30,000 --> 00:00:34,000\n" . self::LONG . "\n\n";
+
+        $data = $preview->fromText($text, 'show.en.srt', SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines))->getValue();
+        $reasons = [];
+        foreach ($data['groups'] as $group) {
+            foreach ($group->reasons as $reason) {
+                $reasons[$reason->value] = $reason;
+            }
+        }
+
+        self::assertSame([FixReason::LongLinesWrapped], array_values($reasons));
+        $after = array_map(static fn($cue): string => $cue->markup, array_values($data['after']->cues));
+        self::assertSame(['Fish &amp; chips.', 'They overlap the cue before.'], array_slice($after, 0, 2));
+        self::assertStringContainsString("\n", $after[2]);
+        self::assertSame(
+            array_map(static fn($cue): array => [$cue->startMs, $cue->endMs], array_values($data['before']->cues)),
+            array_map(static fn($cue): array => [$cue->startMs, $cue->endMs], array_values($data['after']->cues)),
+        );
     }
 
     public function testACueWithALineLongerThanTheWrapLengthCounts(): void

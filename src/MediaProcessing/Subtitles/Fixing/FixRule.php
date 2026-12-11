@@ -67,6 +67,7 @@ enum FixRule: string
     case PilcrowNote = 'pilcrow_note';
     case ChineseCharacters = 'chinese_characters';
     case BrokenGreek = 'broken_greek';
+    case UnrepairableGreek = 'unrepairable_greek';
     case OtherSpaces = 'other_spaces';
     case FullWidthBrackets = 'full_width_brackets';
     case HtmlEscapeCodes = 'html_escape_codes';
@@ -177,7 +178,8 @@ enum FixRule: string
             self::NoteBeforeGuillemet => 'wrote a music note followed by a guillemet as one note',
             self::PilcrowNote => 'wrote a pilcrow as a music note',
             self::ChineseCharacters => 'removed the Chinese characters',
-            self::BrokenGreek => 'removed Greek text that a wrong encoding broke',
+            self::BrokenGreek => 'repaired Greek text that a wrong character set broke',
+            self::UnrepairableGreek => 'removed Greek text that a wrong character set broke past repair',
             self::OtherSpaces => 'wrote a space of another kind, such as a no-break space, as a plain space',
             self::FullWidthBrackets => 'wrote full-width brackets or parentheses as plain ones',
             self::HtmlEscapeCodes => 'wrote an HTML escape code, such as &amp;, as the character it stands for',

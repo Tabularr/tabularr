@@ -62,7 +62,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ['key' => 'min_channels', 'type' => 'number', 'min' => 0, 'max' => 24, 'heading' => 'Channels', 'label' => 'Minimum Channels to Keep', 'unit' => 'channels', 'description' => 'Tracks with fewer channels are removed. 0 keeps every count.'],
         ['key' => 'max_channels', 'type' => 'number', 'min' => 0, 'max' => 24, 'heading' => 'Channels', 'label' => 'Maximum Channels to Keep', 'unit' => 'channels', 'description' => 'Tracks with more channels are removed, so 6 removes 7.1 tracks. 0 keeps every count.'],
         ['key' => 'remove_commentary', 'type' => 'checkbox', 'heading' => 'Track Types', 'label' => 'Remove Commentary Tracks', 'description' => 'Commentary audio tracks are removed.'],
-        ['key' => 'remove_audio_description', 'type' => 'checkbox', 'heading' => 'Track Types', 'label' => 'Remove Audio Description Tracks', 'description' => 'Audio tracks with the visual impaired flag are removed.'],
+        ['key' => 'remove_audio_description', 'type' => 'checkbox', 'heading' => 'Track Types', 'label' => 'Remove Audio Description Tracks', 'description' => 'Audio tracks with the Visually Impaired (AD) flag are removed.'],
         ['key' => 'remove_untagged', 'type' => 'checkbox', 'heading' => 'Track Types', 'label' => 'Remove Undetermined Audio', 'description' => 'Audio tracks with an undetermined or missing language tag are removed.'],
         [...TrackTaskOption::POSITION_FIELD, 'heading' => 'Positions', 'label' => AudioTrackRemovalSelector::POSITIONS_LABEL, 'description' => 'Only the audio tracks at these positions are removed, counting from 1, or last for the final track. With other removal choices, it narrows what they remove. Leave blank for every position.'],
     ],

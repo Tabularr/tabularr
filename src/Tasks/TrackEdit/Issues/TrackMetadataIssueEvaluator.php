@@ -294,7 +294,7 @@ final class TrackMetadataIssueEvaluator
     /** @param array<string,string> $conflicts Flag name to the state the flag is in. */
     private static function conflictMessage(string $label, string $title, array $conflicts): string
     {
-        $names = ['forced' => 'Forced', 'commentary' => 'Commentary', 'hearing_impaired' => 'Hearing impaired'];
+        $names = ['forced' => 'Forced', 'commentary' => 'Commentary', 'hearing_impaired' => 'Hearing Impaired (SDH)'];
         $flags = array_map(static fn(string $flag): string => $names[$flag] ?? $flag, array_keys($conflicts));
         if (count($flags) === 1) {
             return sprintf('%s is titled "%s", but its %s flag is %s.', $label, $title, $flags[0], reset($conflicts));

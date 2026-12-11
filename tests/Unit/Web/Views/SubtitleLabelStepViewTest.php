@@ -44,9 +44,10 @@ final class SubtitleLabelStepViewTest extends TestCase
 
         self::assertStringContainsString('class="track-flag track-flag--forced is-modified" data-tooltip="Forced: off. Was: on"', $html);
         self::assertStringContainsString('class="track-flag is-on is-modified" data-tooltip="Default: on. Was: off"', $html);
-        self::assertStringContainsString('class="track-flag" data-tooltip="Hearing impaired (SDH)"', $html);
+        self::assertStringContainsString('class="track-flag" data-tooltip="Hearing Impaired (SDH)"', $html);
         self::assertStringContainsString('aria-label="Pick language" data-tooltip="Pick language"', $html);
         self::assertStringNotContainsString('title="Pick language"', $html);
+        self::assertStringContainsString('placeholder="None"', $html, 'A subtitle with no language writes None, capitalized as the Role buttons are.');
     }
 
     /**
@@ -76,6 +77,20 @@ final class SubtitleLabelStepViewTest extends TestCase
     }
 
     /** A taken name explains each of its three choices on a line of its own. */
+    /**
+     * Label's rows take only the height they need, so its cue list starts right under them and no
+     * empty band stands between them when one subtitle is selected. The other steps keep rows that
+     * fill the step.
+     */
+    public function testTheCueListStartsRightUnderTheRows(): void
+    {
+        $view = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/_subtitle-step-name.php');
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/subtitle-step.css');
+
+        self::assertStringContainsString('<div class="sm-step-scroll sm-label-rows">', $view);
+        self::assertMatchesRegularExpression('/\.sm-label-rows \{\s*flex: 0 1 auto;/', $css);
+    }
+
     public function testATakenNameExplainsEachChoiceOnItsOwnLine(): void
     {
         $panel = [

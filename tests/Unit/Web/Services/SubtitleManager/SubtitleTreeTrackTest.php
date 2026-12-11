@@ -28,9 +28,9 @@ final class SubtitleTreeTrackTest extends TestCase
 
     public function testTheSdhTooltipSaysWhereTheMarkComesFrom(): void
     {
-        self::assertSame('Hearing impaired, read from the file name', self::track(true, '.en.sdh.srt', null, 'English')->hearingImpairedSource());
-        self::assertSame('Hearing impaired, read from the track title', self::track(false, 'English SDH', 3, 'English')->hearingImpairedSource());
-        self::assertSame('Hearing impaired, set by the track\'s flag', self::track(false, 'English', 3, 'English', true)->hearingImpairedSource());
+        self::assertSame('Hearing Impaired (SDH), read from the file name', self::track(true, '.en.sdh.srt', null, 'English')->hearingImpairedSource());
+        self::assertSame('Hearing Impaired (SDH), read from the track title', self::track(false, 'English SDH', 3, 'English')->hearingImpairedSource());
+        self::assertSame('Hearing Impaired (SDH), set by the track\'s flag', self::track(false, 'English', 3, 'English', true)->hearingImpairedSource());
     }
 
     private static function track(bool $external, string $name, ?int $number, string $languageName, bool $flag = false): SubtitleTreeTrack

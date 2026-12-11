@@ -371,8 +371,8 @@ const FLAG_NAMES = {
     default: "Default",
     forced: "Forced",
     enabled: "Enabled",
-    hearing_impaired: "Hearing Impaired",
-    visual_impaired: "Visual Impaired",
+    hearing_impaired: "Hearing Impaired (SDH)",
+    visual_impaired: "Visually Impaired (AD)",
     commentary: "Commentary",
     original: "Original",
 };

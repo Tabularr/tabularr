@@ -133,8 +133,8 @@ final class SubtitleManagerController
         // A click on an alert of New Subtitles names the step that fixes what the alert found,
         // which the dialog opens on once the tree has checked the subtitle.
         $step = SubtitleAction::tryFrom($request->getStringQuery('step'));
-        // Text errors opens Fix with only the options that repair a text error, and every other
-        // way into Fix keeps its preset.
+        // Text errors opens Fix with only the options that repair a text error, Long lines with
+        // Wrap Long Lines alone, and every other way into Fix keeps its preset.
         $stepOptions = $step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::tryFrom($request->getStringQuery('check'))) : [];
         // A detected language opens Label with the row's language set, and May be forced with its
         // role set to Forced, which nothing writes until Apply.
