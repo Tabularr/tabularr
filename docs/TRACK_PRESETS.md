@@ -655,10 +655,13 @@ and in place of the preset dialog wherever an Edit Tracks preset is created or e
 - The result panel compiles the posted form of the preset being edited, unsaved, on the
   files of Edit Tracks or on a sample file picked from the library. It shows that preset
   alone on the file's source tracks, and Edit Tracks shows the chain of presets. Opened from
-  Edit Tracks, the form carries the dialog's hand edits as `_hand_edits`, which
-  `TrackHandEdits` reads, and `TrackPresetResultPresenter` lays them over the compiled tracks
-  as `applyManualOverrides()` lays them over the preview: a track kept or removed by hand,
-  and a language, a title, or a flag set by hand, each named in the track's tip. A track kept
+  Edit Tracks, the builder is posted the files the dialog lists and its hand edits, because the hand
+  edits of a few hundred files outgrow an address, and its form carries the hand edits as
+  `_hand_edits`, which `TrackHandEdits` reads. `TrackPresetResultPresenter` lays them over the
+  compiled tracks as `applyManualOverrides()` lays them over the preview: a track kept or
+  removed by hand, and a language, a title, or a flag set by hand, each named in the track's
+  tip. A language cleared by hand is sent as the track's own, which is what Apply keeps, and a
+  file the preset skips is shown as Apply writes it once it holds a hand edit. A track kept
   by hand that the preset removes follows the kept tracks of its type. When the file's tracks
   were dragged into another order, each track carries its place in that order, and the kept
   tracks of each type follow it: a track the drag puts somewhere else than the preset does

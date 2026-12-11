@@ -972,14 +972,16 @@ class LibraryController
      * which it does for a new or changed path whose folder does not exist and for a path that
      * overlaps a library path, as {@see validatePath()} checks them. The refusal then names the
      * field with `field`, and the dialog leaves its own line empty and focuses the field, so the
-     * problem is said once, beside the field it is about.
+     * problem is said once, beside the field it is about. A missing folder the person chose Add
+     * Anyway for is one the save accepts, so a refusal of it is about something else, which the
+     * line beside Save says.
      */
-    private function pathLineSaysIt(string $pathValue, string $origPath, string $libraryKey): bool
+    private function pathLineSaysIt(string $pathValue, string $origPath, string $libraryKey, bool $addedAnyway): bool
     {
         $normalized = PathNormalizer::normalize($pathValue);
 
         return $this->overlappingLibraryPath($normalized, $origPath, $libraryKey) !== null
-            || ($normalized !== $origPath && $this->rootGuard->directoryExists($normalized) === false);
+            || (!$addedAnyway && $normalized !== $origPath && $this->rootGuard->directoryExists($normalized) === false);
     }
 
     /**
@@ -1208,7 +1210,8 @@ class LibraryController
         $storedPath = $this->pathMetadata->stored($origPath);
         $servingBefore = $this->connectionFirstFill->beforeSave();
         $readNfoBefore = $existingIdx !== null && $this->libraryRegistry->findLibraryPathForPath($origPath)?->readsNfo() === true;
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries, acknowledgedPaths: $this->acknowledgedPaths($request, $pathValue))->asAnswer()
+        $acknowledged = $this->acknowledgedPaths($request, $pathValue);
+        $result = $this->libraryConfigSyncService->saveLibraries($libraries, acknowledgedPaths: $acknowledged)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertPath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
@@ -1216,7 +1219,7 @@ class LibraryController
 
             // A refusal about a path carries the path apart from its words, which a refusal for
             // another reason, such as a settings file that cannot be written, does not.
-            $aboutThePath = $result->getPathMessage() !== null && $this->pathLineSaysIt($pathValue, $origPath, $libraryKey);
+            $aboutThePath = $result->getPathMessage() !== null && $this->pathLineSaysIt($pathValue, $origPath, $libraryKey, $acknowledged !== []);
 
             return Response::json($aboutThePath ? $refusal + ['field' => 'path'] : $refusal, 400);
         }
