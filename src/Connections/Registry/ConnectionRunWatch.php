@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
@@ -240,7 +241,7 @@ class ConnectionRunWatch
             return sprintf('%s did not answer for part of the run, and the run asked it again once it answered.', $name);
         }
         $more = count($titles) - self::NAMED;
-        $named = $more > 0 ? [...array_slice($titles, 0, self::NAMED), $more === 1 ? '1 more title' : $more . ' more titles'] : $titles;
+        $named = $more > 0 ? [...array_slice($titles, 0, self::NAMED), CountFormatter::withNoun($more, 'more title', 'more titles')] : $titles;
 
         return sprintf(
             '%s did not answer for part of the run, so the run did not ask it about %s, and asked it about the rest once it answered again.',
