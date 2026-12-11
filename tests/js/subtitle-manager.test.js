@@ -6,8 +6,8 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {getComboboxFromElement, initComboboxAuto} from 'app/combobox';
 import {installActionDelegation} from 'app/actions';
 import {dismissCtxDialog} from 'app/context-menus';
-import {labelFlagValue, refusalOf, startedNote} from 'app/subtitle-manager';
-import {beginStep, beginUploadStep, endStep, stepOptions, stepRequest, uploadValuesOf} from 'app/subtitle-step-table';
+import {labelFlagValue, labelRowsOf, refusalOf, startedNote, stepOptionsOf} from 'app/subtitle-manager';
+import {beginStep, beginUploadStep, endStep, stepOptions, stepRequest, uploadValuesOf, valuesOf} from 'app/subtitle-step-table';
 import {receivedLanguage, receivedSummary, resetTree} from 'app/subtitle-tree';
 import {KEYS, mountModal} from './support/subtitle-manager-fixture.js';
 
@@ -190,6 +190,60 @@ describe('the Edit Subtitles modal', () => {
         expect(labelFlagValue('forced', false)).toEqual(['role', 'none']);
         expect(labelFlagValue('sdh', true)).toEqual(['sdh', 'on']);
         expect(labelFlagValue('original', false)).toEqual(['original', 'off']);
+    });
+
+    it('opens Fix from a Text errors alert with only the options the alert names, and from another alert with none', async () => {
+        post.mockImplementation(() => Promise.resolve(new Response('<div data-step-part="body"></div>')));
+        const modal = mountModal();
+        chip('1-a').click();
+        const options = {normalize_text: true, clean_first: true, repair_timing: false, break_long_lines: false, cleaning_languages: []};
+        modal.insertAdjacentHTML('beforeend', `<button type="button" data-action="subtitles.open-step" data-step="fix" data-step-options='${JSON.stringify(options)}'>Text errors</button>
+            <button type="button" data-action="subtitles.open-step" data-step="fix">Long lines</button>`);
+
+        modal.querySelector('[data-step-options]').click();
+        expect(stepOptions()).toEqual(options);
+
+        modal.querySelector('[data-action="subtitles.open-step"]:not([data-step-options])').click();
+        expect(stepOptions()).toEqual({});
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('opens Label from a language alert with the strip subtitle\'s language set, and from May be forced with its role Forced', async () => {
+        post.mockImplementation(() => Promise.resolve(new Response('<div data-step-part="body"></div>')));
+        const modal = mountModal({opened: '1-a', strip: '<div id="new-subtitles-strip" data-new-subtitle-id="41"></div>'
+            + '<div hidden data-new-subtitle-walk=\'{"steps":[41],"sources":{"41":"1-a"},"checked":[]}\'></div>'});
+        modal.insertAdjacentHTML('beforeend', `<button type="button" data-action="subtitles.open-step" data-step="name" data-label-values='{"language":"en"}'>English, no tag</button>
+            <button type="button" data-action="subtitles.open-step" data-step="name" data-label-values='{"role":"forced"}'>May be forced</button>
+            <button type="button" data-action="subtitles.open-step" data-step="name">Label</button>`);
+
+        modal.querySelector('[data-label-values*="language"]').click();
+        expect(valuesOf(KEYS.external)).toMatchObject({language: 'en', role: 'keep'});
+
+        modal.querySelector('[data-label-values*="role"]').click();
+        expect(valuesOf(KEYS.external)).toMatchObject({language: '', role: 'forced'});
+
+        modal.querySelector('[data-action="subtitles.open-step"]:not([data-label-values])').click();
+        expect(valuesOf(KEYS.external)).toMatchObject({language: '', role: 'keep'});
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('names the row of the strip\'s subtitle by its key, and no row without a strip or a value', () => {
+        const root = document.createElement('div');
+        root.innerHTML = '<div id="new-subtitles-strip" data-new-subtitle-id="41"></div>'
+            + '<div data-new-subtitle-walk=\'{"steps":[41],"sources":{"41":"1-a"},"checked":[]}\'></div>'
+            + '<button data-source="1-a" data-action="subtitles.check-chip">en</button>'
+            + '<div data-source="1-a" data-key="external:1:/tv/Show/Show - S01E01.srt"></div>';
+
+        expect(labelRowsOf('{"language":"en","flag":true}', root)).toEqual({'external:1:/tv/Show/Show - S01E01.srt': {language: 'en'}});
+        expect(labelRowsOf('{}', root)).toEqual({});
+        expect(labelRowsOf('{"language":"en"}', document.createElement('div'))).toEqual({});
+    });
+
+    it('reads the options an alert opens its step with, and none from JSON that holds no object', () => {
+        expect(stepOptionsOf('{"normalize_text":true}')).toEqual({normalize_text: true});
+        expect(stepOptionsOf(undefined)).toEqual({});
+        expect(stepOptionsOf('[1]')).toEqual({});
+        expect(stepOptionsOf('not json')).toEqual({});
     });
 
     it('says an action is not available yet and changes nothing', () => {
@@ -401,8 +455,11 @@ describe('the Edit Subtitles modal', () => {
 
         modal.querySelector(`[data-step-row="${KEYS.embedded}"] td`).click();
         expect(modal.querySelector(`[data-step-row="${KEYS.embedded}"]`).classList.contains('is-selected')).toBe(true);
-        modal.querySelector('[data-action="subtitles.step-value"]').click();
+        // A picked row draws Label again, which lists that row's cues.
         await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+        expect(JSON.parse(post.mock.calls.at(-1)[1].body).focus).toBe(KEYS.embedded);
+        modal.querySelector('[data-action="subtitles.step-value"]').click();
+        await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(3));
         const body = JSON.parse(post.mock.calls.at(-1)[1].body);
         expect(body.sources.map((source) => source.name.sdh)).toEqual(['keep', 'on'], 'The control sets the selected row only.');
         expect(body.selected).toEqual([KEYS.embedded]);

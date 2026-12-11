@@ -276,8 +276,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/new-subtitles-row.php' => [
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
-            ['hx-target=#new-subtitles', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
+            ['hx-target=#new-subtitles', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
         ],

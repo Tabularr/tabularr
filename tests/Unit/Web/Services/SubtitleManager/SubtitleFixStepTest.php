@@ -12,6 +12,8 @@ use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
 use App\MediaProcessing\Subtitles\Fixing\FixPreviewGroup;
+use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\MediaProcessing\Subtitles\Fixing\FixRule;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\Realtime\Mercure\MercureSettings;
@@ -130,6 +132,48 @@ final class SubtitleFixStepTest extends TestCase
         self::assertTrue($diff->rows[0]->before[0]->top);
         self::assertSame(['Hello.'], $diff->rows[0]->after[0]->lines);
         self::assertSame(['retimed' => 1], $diff->counts);
+    }
+
+    /**
+     * A Before cue a player shows nothing of, because it holds no text, only spaces, or only tags
+     * a player hides, is Empty, so its row says why its Before is blank beside the After's
+     * Removed. A cue that shows anything, a note or a dash included, is not.
+     */
+    public function testTheFixDiffMarksABeforeCueThatShowsNothingAsEmpty(): void
+    {
+        $cue = static fn(int $n, string $text, string $markup): Cue => new Cue($n, $n * 1000, $n * 1000 + 900, $text, $markup, false, false, false);
+        $before = new CueList([$cue(1, '', ''), $cue(2, '', '   '), $cue(3, '', '{\an8}<i></i>'), $cue(4, '♪', '♪'), $cue(5, 'Hello.', 'Hello.')]);
+        $after = new CueList([$cue(5, 'Hello.', 'Hello.')]);
+        $removed = static fn(int $offset): FixPreviewGroup => new FixPreviewGroup([$offset], [], [], [FixChangeKind::Removed], true);
+
+        /** @var CueDiff $diff */
+        $diff = (new \ReflectionMethod(SubtitleFixStep::class, 'diff'))->invoke(null, [
+            'before' => $before,
+            'after' => $after,
+            'groups' => [$removed(0), $removed(1), $removed(2), $removed(3), new FixPreviewGroup([4], [0], [], [], false)],
+            'kindCounts' => ['removed' => 4],
+        ]);
+
+        self::assertSame([true, true, true, false, false], array_map(static fn($row): bool => $row->before[0]->empty, $diff->rows));
+        self::assertFalse($diff->rows[4]->after[0]->empty);
+    }
+
+    /** The change labels of a Fix row carry one sentence for each rule that changed its cues. */
+    public function testTheFixDiffSaysWhatEachRuleDidInTheLabelsTooltip(): void
+    {
+        $before = new Cue(176, 1000, 2000, 'Yes?', '<i>Yes?', true, false, false);
+        $after = new Cue(176, 1000, 2000, 'Yes?', '<i>Yes?</i>', true, false, false);
+        $group = new FixPreviewGroup([0], [0], [FixReason::TextNormalized], [FixChangeKind::Rewritten], true, [FixRule::UnclosedItalic]);
+
+        /** @var CueDiff $diff */
+        $diff = (new \ReflectionMethod(SubtitleFixStep::class, 'diff'))->invoke(null, [
+            'before' => new CueList([$before]),
+            'after' => new CueList([$after]),
+            'groups' => [$group],
+            'kindCounts' => ['rewritten' => 1],
+        ]);
+
+        self::assertSame('Repair Text Errors closed an italic tag the cue opened and never closed.', $diff->rows[0]->labelTooltip);
     }
 
     private function step(): SubtitleFixStep

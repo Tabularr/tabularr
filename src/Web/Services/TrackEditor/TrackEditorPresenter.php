@@ -147,11 +147,11 @@ final class TrackEditorPresenter
     {
         $options = [];
         foreach ($this->languageCatalog->baseLanguages() as $entry) {
-            $options[] = ['value' => $entry->value, 'label' => $entry->value . ' ' . $entry->label];
+            $options[] = ['value' => $entry->value, 'label' => LanguageCatalog::pickerLabel($entry->value, $entry->label)];
         }
         $names = $this->languageUtils->regionalTagNames();
         foreach ($this->languageCatalog->commonRegionalTags() as $entry) {
-            $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? $entry->value . ' ' . $names[$entry->value] : $entry->value];
+            $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? LanguageCatalog::pickerLabel($entry->value, $names[$entry->value]) : $entry->value];
         }
         return $options;
     }

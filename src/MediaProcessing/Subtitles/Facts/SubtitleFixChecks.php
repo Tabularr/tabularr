@@ -38,14 +38,22 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
  */
 class SubtitleFixChecks
 {
-    /** The options of Fix Subtitle Files the preview runs with, over every option turned off. */
-    private const array OPTIONS = [
-        'break_long_lines' => true,
-        'keep_line_breaks' => true,
+    /**
+     * The options that repair what Text errors counts: Repair Text Errors, and Subtitle Cleaning
+     * with Advertisements off, which leaves only its text corrections, in every language.
+     */
+    private const array TEXT_ERROR_OPTIONS = [
         'normalize_text'   => true,
         SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION => true,
         SubtitleCleaningOptions::ADVERTISEMENTS => false,
         SubFixerTaskOptionsMapper::CLEANING_LANGUAGES_OPTION => [],
+    ];
+
+    /** The options of Fix Subtitle Files the preview runs with, over every option turned off. */
+    private const array OPTIONS = [
+        'break_long_lines' => true,
+        'keep_line_breaks' => true,
+        ...self::TEXT_ERROR_OPTIONS,
     ];
 
     /** The check each reason of the fixer counts toward, by {@see FixReason}'s value. */
@@ -120,6 +128,21 @@ class SubtitleFixChecks
         }
 
         return array_values($findings);
+    }
+
+    /**
+     * The options Fix opens with from the alert of a check, which repair only what the check
+     * counts, or none when Fix opens with its preset as it does from anywhere else. Text errors
+     * opens Fix with every option of Fix Subtitle Files off except those that repair a text
+     * error, so Fix retimes, merges, splits, wraps, moves, restyles, and removes nothing else.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fixOptionsFor(?SubtitleContentCheck $check): array
+    {
+        return $check === SubtitleContentCheck::TextErrors
+            ? [...array_fill_keys(array_keys(SubFixerTaskOptionsMapper::TASK_DEFAULTS), false), ...self::TEXT_ERROR_OPTIONS]
+            : [];
     }
 
     /** The key that names one cue by its times, so that a cue of the fixer's and the same cue of the cleaner's match. */

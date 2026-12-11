@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
@@ -102,6 +103,64 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame(['Ads found'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $again->asking()));
 
         self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0))->asking());
+    }
+
+    /**
+     * Text errors opens Fix with Repair Text Errors and the text corrections of Subtitle Cleaning,
+     * and with every option that retimes, merges, splits, wraps, moves, restyles, or removes
+     * anything else off. Long lines opens Fix with its preset, as every other way into Fix does.
+     */
+    public function testTextErrorsOpensFixWithOnlyTheOptionsThatRepairATextError(): void
+    {
+        $content = new SubtitleContentFacts(400, 1_000, 2_522_000, 0, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 3, 'A line that runs on and on.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Fish &amp; chips.'),
+        ]);
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976))->alerts;
+        $byLabel = [];
+        foreach ($alerts as $alert) {
+            $byLabel[$alert->label] = $alert;
+        }
+
+        self::assertSame([], $byLabel['Long lines']->stepOptions());
+        $options = $byLabel['Text errors']->stepOptions();
+        self::assertSame(SubtitleAction::Fix, $byLabel['Text errors']->step);
+        self::assertSame(SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors), $options);
+        self::assertTrue($options['normalize_text']);
+        self::assertTrue($options['clean_first']);
+        foreach (['repair_timing', 'break_long_lines', 'merge_overlapping', 'restyle_text', 'modify_lines', 'extend_short_lines', 'move_sdh_up', 'remove_translator_notes'] as $key) {
+            self::assertFalse($options[$key], $key);
+        }
+    }
+
+    /**
+     * An alert that names the language the text reads as opens Label with the row's language set
+     * to it, and May be forced opens Label with the row's role set to Forced. Every other alert,
+     * and a language alert whose text was not told, opens its step with nothing set.
+     */
+    public function testALanguageAlertAndMayBeForcedNameTheValuesLabelOpensWith(): void
+    {
+        $language = static fn(LanguageTagVerdict $verdict, string $code): NewSubtitleAlert => NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            language: new SubtitleTextLanguage($verdict, $verdict === LanguageTagVerdict::Untagged ? '' : 'Spanish', 'English', $code),
+        ))->alerts[0];
+        $forced = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420)),
+        ))->alerts[0];
+
+        self::assertSame('English, no tag', $language(LanguageTagVerdict::Untagged, 'en')->label);
+        self::assertSame(['language' => 'en'], $language(LanguageTagVerdict::Untagged, 'en')->labelValues);
+        self::assertSame('Reads as English', $language(LanguageTagVerdict::Mislabeled, 'en')->label);
+        self::assertSame(['language' => 'en'], $language(LanguageTagVerdict::Mislabeled, 'en')->labelValues);
+        self::assertSame([], $language(LanguageTagVerdict::Untagged, '')->labelValues);
+        self::assertSame('May be forced', $forced->label);
+        self::assertSame(['role' => 'forced'], $forced->labelValues);
+        self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0))->alerts[0]->labelValues);
     }
 
     /** What a further check of the content found is an info label after the cleaner's, with its count and example in the tooltip. */

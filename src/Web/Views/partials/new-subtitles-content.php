@@ -81,11 +81,8 @@ $statusCombo = ViewEscape::jsonAttribute([
     'registryId' => 'ns-status',
 ]);
 $groups = [];
-// A row without Delete and Blacklist keeps the button's place only while another row of the page has it.
-$blacklistPlace = false;
 foreach ($subtitles['rows'] as $pageRow) {
     $groups[$pageRow->listing->groupKey()][] = $pageRow;
-    $blacklistPlace = $blacklistPlace || ($pageRow->status === NewSubtitlesView::Waiting && $pageRow->offersReject());
 }
 ?>
 <header class="ns-head" data-page-head>
@@ -201,7 +198,7 @@ foreach ($subtitles['rows'] as $pageRow) {
         icon: Icon::NewSubtitles,
     ) ?>
 <?php else: ?>
-    <div class="ns-list<?= $blacklistPlace ? ' ns-list--blacklist' : '' ?>" data-new-subtitles-list data-total="<?= ViewEscape::escape($subtitles['total']) ?>" data-selectable="<?= ViewEscape::escape($subtitles['selectable']) ?>" data-page="<?= ViewEscape::escape($subtitles['page']) ?>" data-pages="<?= ViewEscape::escape($subtitles['pages']) ?>" data-drawn-at="<?= ViewEscape::escape($subtitles['drawnAt']) ?>">
+    <div class="ns-list" data-new-subtitles-list data-total="<?= ViewEscape::escape($subtitles['total']) ?>" data-selectable="<?= ViewEscape::escape($subtitles['selectable']) ?>" data-page="<?= ViewEscape::escape($subtitles['page']) ?>" data-pages="<?= ViewEscape::escape($subtitles['pages']) ?>" data-drawn-at="<?= ViewEscape::escape($subtitles['drawnAt']) ?>">
         <div class="ns-colheads-frame<?= $selectable ? '' : ' ns-colheads-frame--plain' ?>"><div class="list-head ns-colheads">
             <span>
                 <?php if ($selectable && $subtitles['selectable'] > 0): ?>
@@ -286,16 +283,16 @@ foreach ($subtitles['rows'] as $pageRow) {
         <strong data-bulk-count aria-live="polite"></strong>
         <button type="button" class="btn" data-action="new-subtitles.clear">Clear</button>
         <span class="bulk-bar-spacer"></span>
-        <button type="button" class="btn btn--danger" data-action="new-subtitles.trash" data-bulk-trash
-                data-tracks-tooltip="Moves the selected subtitle files to the trash. A track inside a video stays in its video.">
-            <?= Icon::DeleteItem->html() ?> Move to Trash
-        </button>
         <button type="button" class="btn" data-bulk-post="/ui/new-subtitles/ignore">
             <?= Icon::SubtitleIgnore->html() ?> Ignore
         </button>
         <button type="button" class="btn" data-action="new-subtitles.review-selection"
                 data-tooltip="Open Edit Subtitles on the selected subtitles, where Checked moves on from one to the next">
             <?= Icon::SubtitleReview->html() ?> Review
+        </button>
+        <button type="button" class="btn btn--danger" data-action="new-subtitles.trash" data-bulk-trash
+                data-tracks-tooltip="Moves the selected subtitle files to the trash. A track inside a video stays in its video.">
+            <?= Icon::DeleteItem->html() ?> Move to Trash
         </button>
         <button type="button" class="btn btn--primary" data-bulk-post="/ui/new-subtitles/check">
             <?= Icon::SubtitleMarkChecked->html() ?> Mark as Checked

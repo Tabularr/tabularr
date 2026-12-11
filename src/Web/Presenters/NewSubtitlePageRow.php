@@ -10,6 +10,8 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\Web\Services\SubtitleManager\SubtitleAction;
@@ -42,7 +44,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
  * kept, so the row offers Check Against Audio, and `speechHint` says that the row also says that the
  * check can run by itself, because Check New Subtitles Against the Audio is not For Every New
- * Subtitle.
+ * Subtitle. `managerConnected` says that a subtitle manager connection is turned on, so every
+ * waiting row shows Delete and Blacklist, on or off.
  */
 final readonly class NewSubtitlePageRow
 {
@@ -79,6 +82,7 @@ final readonly class NewSubtitlePageRow
         public bool $offersSpeechCheck = false,
         public bool $speechHint = false,
         public string $managerConnection = '',
+        public bool $managerConnected = false,
     ) {}
 
     public function withJustMarked(): self
@@ -93,6 +97,44 @@ final readonly class NewSubtitlePageRow
     public function withDownloadOwed(?string $againAt): self
     {
         return clone($this, ['downloadOwed' => true, 'downloadAgainAt' => $againAt]);
+    }
+
+    /** The row of a page while a subtitle manager connection is turned on, so it shows Delete and Blacklist, on or off. */
+    public function withManagerConnected(): self
+    {
+        return clone($this, ['managerConnected' => true]);
+    }
+
+    /**
+     * Why the row's Delete and Blacklist is off, which its tooltip says, or empty while the button
+     * is on: the refusal of Library Access, a subtitle inside the video, a request on its way, an
+     * upload, a history not read yet, or a subtitle no subtitle manager downloaded.
+     */
+    public function rejectOff(): string
+    {
+        if ($this->offersReject()) {
+            return $this->refusal;
+        }
+        if ($this->listing->isTrack()) {
+            return 'No subtitle manager offers Delete and Blacklist for a subtitle inside the video';
+        }
+        if ($this->waitsForManager()) {
+            return 'Tabularr waits for ' . $this->managerName() . ' to answer the request it sent for this subtitle';
+        }
+        if ($this->download?->isUpload() ?? false) {
+            return SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED;
+        }
+        if ($this->downloadOwed) {
+            return 'No subtitle manager offers Delete and Blacklist for this subtitle yet, because Tabularr has not read the subtitle manager\'s history of it';
+        }
+
+        return 'No subtitle manager offers Delete and Blacklist for this subtitle, because no subtitle manager downloaded it';
+    }
+
+    /** Why the row's Move to Trash is off, which its tooltip says, or empty while the button is on: a subtitle inside the video has no file of its own. */
+    public function trashOff(): string
+    {
+        return $this->listing->isTrack() ? 'A subtitle inside the video is removed with Edit Tracks, because it has no file of its own to move to the trash' : '';
     }
 
     /** The row whose request on its way names the connection the run that sends it asks. */
@@ -328,10 +370,15 @@ final readonly class NewSubtitlePageRow
      * The address Review opens Edit Subtitles at: the subtitle's own video, with the subtitle
      * checked and the strip of this row, and with a Basic Sync speed and offset when they are
      * named, which open Basic Sync with them filled in, and with the step of an alert when one
-     * is named, which opens the dialog on that step. A subtitle file whose video is not known
-     * opens on its folder.
+     * is named, which opens the dialog on that step. The check of an alert that opens its step
+     * with options of its own is named too, as Text errors opens Fix with only the options that
+     * repair a text error. The values Label's row of the subtitle opens with are named too, as a
+     * detected language sets the row's language. A subtitle file whose video is not known opens on
+     * its folder.
+     *
+     * @param array<string, string> $labelValues the values of Label's row, by field, which only Label opens with
      */
-    public function reviewUrl(string $speed = '', ?int $offsetMs = null, ?SubtitleAction $step = null): string
+    public function reviewUrl(string $speed = '', ?int $offsetMs = null, ?SubtitleAction $step = null, ?SubtitleContentCheck $check = null, array $labelValues = []): string
     {
         $row = $this->listing;
         $pairs = match (true) {
@@ -342,6 +389,14 @@ final readonly class NewSubtitlePageRow
         $pairs[] = ['new_subtitle', (string) $row->id];
         if ($step !== null) {
             $pairs[] = ['step', $step->value];
+        }
+        if ($step === SubtitleAction::Fix && SubtitleFixChecks::fixOptionsFor($check) !== []) {
+            $pairs[] = ['check', $check->value ?? ''];
+        }
+        if ($step === SubtitleAction::Label) {
+            foreach ($labelValues as $field => $value) {
+                $pairs[] = ['label_' . $field, $value];
+            }
         }
         if ($speed !== '' || $offsetMs !== null) {
             $pairs[] = ['speed', $speed !== '' ? $speed : 'none'];

@@ -23,11 +23,13 @@ final readonly class SubtitleTextLanguage
     /**
      * @param string $tagged the name of the language the tag names, such as English
      * @param string $readsAs the name of the language the text reads as, such as Spanish
+     * @param string $readsAsCode the lowercase ISO 639-1 code of that language, such as es, or empty when the text was not told
      */
     public function __construct(
         public LanguageTagVerdict $verdict,
         public string $tagged,
         public string $readsAs,
+        public string $readsAsCode = '',
     ) {}
 
     /**
@@ -40,7 +42,7 @@ final readonly class SubtitleTextLanguage
     {
         $detected = $check->detection?->language;
 
-        return new self($check->verdict, $tagName($check->tag), $detected === null ? '' : $languageName($detected));
+        return new self($check->verdict, $tagName($check->tag), $detected === null ? '' : $languageName($detected), $detected === null ? '' : strtolower($detected));
     }
 
     /** Whether the row warns that the text is not in the language of its tag. */

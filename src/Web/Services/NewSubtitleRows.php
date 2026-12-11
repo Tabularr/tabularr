@@ -161,6 +161,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             if (($managerRequests[$listing->id] ?? null)?->waits() ?? false) {
                 $row = $row->withManagerConnection($this->askedConnection($listing->id));
             }
+            if ($asks) {
+                $row = $row->withManagerConnected();
+            }
             $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? $row->withDownloadOwed($downloads['againAt'][$listing->id] ?? null) : $row;
         }
 

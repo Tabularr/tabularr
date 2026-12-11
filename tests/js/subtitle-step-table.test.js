@@ -49,7 +49,17 @@ describe('step 2 of Edit Subtitles', () => {
             sources: KEYS.map((key) => ({key, name: {...NAME_DEFAULTS}})),
             excluded: [],
             selected: [],
+            focus: '',
         });
+    });
+
+    it('names the row a person picked last, whose cues Label lists', () => {
+        beginStep('name', KEYS);
+
+        selectRow('b', {}, KEYS);
+        selectRow('d', {ctrl: true}, KEYS);
+
+        expect(stepRequest().focus).toBe('d');
     });
 
     it('selects one row on a click, adds one on Ctrl-click and a range on Shift-click', () => {

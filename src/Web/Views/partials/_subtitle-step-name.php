@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
@@ -10,6 +11,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\OptionLines;
+use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Presenters\ViewEscape;
 
@@ -21,14 +23,15 @@ use App\Web\Presenters\ViewEscape;
  * bulk control whose rows hold different values shows Mixed. `app/subtitle-step-table`
  * owns row selection and each row's values, and every change draws the panel again. The
  * language fields and flags are the `lang-field` and `track-flag` components Edit Tracks
- * uses.
+ * uses. Under the rows, the cues of the row a person picked, the first row until one is picked,
+ * list each cue's number, start, and text, read only, so the text is read before it is labeled.
  *
  * @var array<string, mixed> $panel
  * @var string $labelHtml A Role button's label, which may lead with the flag's icon.
  * @var string|null $cspNonce
  */
 
-/** @var array{rows: list<array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
+/** @var array{cues?: array{focus: string, name: string, external: bool, state: string, reason: string, mercureUrl: string, videoId: int, rows: list<array{n: int, start: string, lines: list<string>, class: string}>}, rows: list<array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string, label: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
 $controls = $panel['controls'];
 $rowFlags = ['forced' => TrackFlag::Forced, 'default' => TrackFlag::Default, 'sdh' => TrackFlag::HearingImpaired, 'commentary' => TrackFlag::Commentary, 'ad' => TrackFlag::VisualImpaired, 'original' => TrackFlag::Original];
 $flagIcon = static fn(TrackFlag $flag): string => '<i class="fa-solid ' . ViewEscape::escape($flag->glyph()) . '" aria-hidden="true"></i>';
@@ -68,7 +71,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
             <?php endforeach; ?>
         </span>
     </div>
-    <details class="sm-fld sm-label-flags" data-step-keep="label-flags">
+    <details class="sm-label-flags" data-step-keep="label-flags">
         <summary class="btn btn--sm"><?= Icon::TrackProperties->html() ?> Flags <i class="fa-solid fa-caret-down" aria-hidden="true"></i></summary>
         <div class="popover sm-label-flags-panel" role="group" aria-label="Flags">
             <?php foreach (['sdh' => TrackFlag::HearingImpaired, 'commentary' => TrackFlag::Commentary, 'ad' => TrackFlag::VisualImpaired, 'original' => TrackFlag::Original] as $field => $flag): ?>
@@ -173,7 +176,47 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
             <?php endforeach; ?>
             </tbody>
         </table>
-        <template data-lang-options><?php foreach ($panel['languages'] as $language): ?><button type="button" class="menu-item lang-field-opt" data-value="<?= ViewEscape::escape($language['code']) ?>"><?= ViewEscape::escape(strtoupper($language['code']) . ' (' . $language['name'] . ')') ?></button><?php endforeach; ?></template>
+        <template data-lang-options><?php foreach ($panel['languages'] as $language): ?><button type="button" class="menu-item lang-field-opt" data-value="<?= ViewEscape::escape($language['code']) ?>"><?= ViewEscape::escape($language['label']) ?></button><?php endforeach; ?></template>
         <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-lang-names><?= ViewEscape::jsonElement($panel['languageNames']) ?></script>
     <?php endif; ?>
 </div>
+<?php $cues = $panel['cues'] ?? null; ?>
+<?php if ($cues !== null && $cues['focus'] !== ''): ?>
+    <section class="sm-label-cues" aria-label="Cues">
+        <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($cues['focus']) ?>">
+            <span class="sm-origin<?= $cues['external'] ? '' : ' sm-origin--embedded' ?>"><?= $cues['external'] ? FileIcon::forFile($cues['name']) : Icon::SubtitleEmbedded->html() ?></span>
+            <span class="sm-fname"><?= ViewEscape::name($cues['name']) ?></span>
+            <span class="sm-spacer"></span>
+            <?php if ($cues['state'] === 'ready'): ?>
+                <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::withNoun(count($cues['rows']), 'cue', 'cues')) ?></span>
+            <?php endif; ?>
+            <?php if (count($panel['rows']) > 1): ?>
+                <span class="sm-muted sm-file-pos">Click a row to show its cues.</span>
+            <?php endif; ?>
+        </div>
+        <div class="sm-step-scroll sm-label-cues-scroll">
+            <?php if ($cues['state'] === 'pending'): ?>
+                <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) $cues['videoId'], 'data-mercure-url' => $cues['mercureUrl']]) ?>
+                    <?= Spinner::html() ?>
+                    <span>The video's subtitles are being read. The cues appear when they are ready.</span>
+                    <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
+                <?= EmptyState::close() ?>
+            <?php elseif ($cues['state'] !== 'ready'): ?>
+                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($cues['reason'] !== '' ? $cues['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+            <?php elseif ($cues['rows'] === []): ?>
+                <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
+            <?php else: ?>
+                <table class="data-table data-table--sm data-table--sticky data-table--top sm-label-cue-table" data-label-cues>
+                    <thead>
+                        <tr><th scope="col" class="data-table__num">#</th><th scope="col" class="data-table__num">Start</th><th scope="col">Text</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($cues['rows'] as $cue): ?>
+                            <tr><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+        </div>
+    </section>
+<?php endif; ?>
