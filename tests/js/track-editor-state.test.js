@@ -4,13 +4,20 @@
  * Mirrors: web/assets/js/app/track-editor-state.js
  */
 import {afterEach, describe, expect, it} from "vitest";
-import {fileById} from "app/track-editor-model";
+import {fileById, writeFlag, writeKeep, writeLanguage, writeTitle} from "app/track-editor-model";
 import {
     FLAG_FIELDS,
+    applyManualOverrides,
+    clearManualState,
+    clearPresetBase,
     cycleFlagDecision,
     flagDecision,
+    handEditsByStreamOrder,
+    isHandEdited,
     isKept,
+    recordManualOverride,
     restoreSourceBaseline,
+    setPresetBase,
     settleReachesTrackList,
 } from "app/track-editor-state";
 import {drawnRow, repaintDrawn} from "app/track-editor-view";
@@ -27,6 +34,8 @@ const input = (track, field) => drawnRow(track).querySelector(`[data-field="${fi
 
 afterEach(() => {
     document.body.innerHTML = "";
+    clearManualState();
+    clearPresetBase();
 });
 
 describe("a flag's starting state", () => {
@@ -164,5 +173,105 @@ describe("isKept", () => {
 
     it.each([null, undefined])("keeps an absent track for output-position calculations: %s", (track) => {
         expect(isKept(track)).toBe(true);
+    });
+});
+
+describe("a hand edit put back", () => {
+    /** File 7 with a Spanish subtitle, uid `es`, whose flags are all off. */
+    function mountSubtitle() {
+        mountEditor([fileView({id: 7, tracks: [
+            trackView({id: 0, uid: "v", type: "video", codec: "HEVC"}),
+            trackView({id: 1, uid: "es", type: "text", codec: "ASS", language: "es", title: "Spanish", flags: Object.fromEntries(FLAG_FIELDS.map((field) => [field, "off"]))}),
+        ]})]);
+        return fileById("7").tracks[1];
+    }
+
+    /** A plan in which a preset changes the subtitle as `edit` says, or removes it when `edit` is null. @param {object|null} edit */
+    const planWith = (edit) => ({entries: [{media_file_id: 7, tracks: [
+        {uid: "v", source_stream_order: 0, language_edit: null, title_edit: {operation: "leave", value: null}, flags: {}},
+        ...(edit === null ? [] : [{uid: "es", source_stream_order: 1, language_edit: null, title_edit: {operation: "leave", value: null}, flags: {}, ...edit}]),
+    ]}]});
+
+    /** The subtitle as a plan with the hand edits laid over it holds it. @param {*} plan */
+    const subtitleIn = (plan) => applyManualOverrides(plan).entries[0].tracks.find((track) => track.uid === "es");
+
+    it("lets a preset applied afterwards remove a track whose trash was clicked twice", () => {
+        const track = mountSubtitle();
+        writeKeep(track, false);
+        recordManualOverride(track, "keep");
+        writeKeep(track, true);
+        recordManualOverride(track, "keep");
+
+        expect(isHandEdited("7")).toBe(false);
+        expect(subtitleIn(planWith(null))).toBeUndefined();
+    });
+
+    it("lets a preset applied afterwards change a flag set and cleared, a title typed and restored, and a language changed back", () => {
+        const track = mountSubtitle();
+        cycleFlagDecision(track, "default");
+        recordManualOverride(track, "default");
+        cycleFlagDecision(track, "default");
+        recordManualOverride(track, "default");
+        writeTitle(track, "Typed");
+        recordManualOverride(track, "title");
+        writeTitle(track, "Spanish");
+        recordManualOverride(track, "title");
+        writeLanguage(track, "fr");
+        recordManualOverride(track, "language");
+        writeLanguage(track, "es");
+        recordManualOverride(track, "language");
+
+        expect(isHandEdited("7")).toBe(false);
+        expect(subtitleIn(planWith({language_edit: "spa", title_edit: {operation: "set", value: "Español"}, flags: {default: "on"}}))).toMatchObject({
+            language_edit: "spa",
+            title_edit: {operation: "set", value: "Español"},
+            flags: {default: "on"},
+        });
+    });
+
+    it("keeps a track kept by hand against a preset that removes it, until it is removed again", () => {
+        const track = mountSubtitle();
+        setPresetBase(planWith(null));
+        writeKeep(track, false);
+        writeKeep(track, true);
+        recordManualOverride(track, "keep");
+
+        expect(subtitleIn(planWith(null))).toBeDefined();
+
+        writeKeep(track, false);
+        recordManualOverride(track, "keep");
+
+        expect(isHandEdited("7")).toBe(false);
+        expect(subtitleIn(planWith({}))).toBeDefined();
+    });
+
+    it("keeps a value set by hand to what the dialog opened with, where a preset changes it", () => {
+        const track = mountSubtitle();
+        setPresetBase(planWith({language_edit: "spa"}));
+        writeLanguage(track, "spa");
+        writeLanguage(track, "es");
+        recordManualOverride(track, "language");
+
+        expect(subtitleIn(planWith({language_edit: "spa"})).language_edit).toBeNull();
+    });
+
+    it("gives the Tracks Preset Builder's result the hand edits by file and stream order", () => {
+        const track = mountSubtitle();
+        writeKeep(track, false);
+        recordManualOverride(track, "keep");
+        writeTitle(track, "By hand");
+        recordManualOverride(track, "title");
+        cycleFlagDecision(track, "forced");
+        recordManualOverride(track, "forced");
+
+        expect(handEditsByStreamOrder()).toEqual({7: {1: {keep: false, title: "By hand", flags: {forced: "on"}}}});
+    });
+
+    it("drops a flag decision that shows the state the flag has without it", () => {
+        const track = mountSubtitle();
+        writeFlag(track, "forced", "off");
+        recordManualOverride(track, "forced");
+
+        expect(isHandEdited("7")).toBe(false);
     });
 });

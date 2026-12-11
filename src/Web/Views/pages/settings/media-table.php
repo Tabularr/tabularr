@@ -40,7 +40,7 @@ use App\Web\Presenters\ViewEscape;
  *     - `ui.table_styled_dividers`:         "0" | "1", styled `|` between multi-track
  *                                             cell values. Off joins the same glyph as
  *                                             plain text. Default on.
- *     - `ui.table_auto_expand_columns`:     "0" | "1", fit Auto and Fit Content columns when the table opens
+ *     - `ui.table_auto_expand_columns`:     "0" | "1", fit Auto and Fit Content columns to the rows as the table loads them
  *                                             to the widest on-screen value. Default off.
  *     - `ui.table_thin_scrollbars`:         "0" | "1", thin scrollbars in the media table.
  *     - `ui.table_grid_lines`:              "0" | "1", a line between the media table's rows.

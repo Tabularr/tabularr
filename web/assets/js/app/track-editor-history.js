@@ -14,7 +14,7 @@ import {restoreDrafts, snapshotDrafts} from "app/track-editor-drafts";
 import {hiddenHandEditsText} from "app/track-editor-filter";
 import {FLAG_FIELDS, fileById, orderTracks, supportedFiles} from "app/track-editor-model";
 import {clearTrackSelection} from "app/track-editor-selected";
-import {clearManualState, restoreManualState, snapshotManualState} from "app/track-editor-state";
+import {clearManualState, clearPresetBase, restoreManualState, snapshotManualState} from "app/track-editor-state";
 import {reorderDrawnRows} from "app/track-editor-view";
 
 const UNDO_LIMIT = 20;
@@ -264,6 +264,7 @@ function initializeEditTracksBaseline(rootEl) {
         return false;
     }
     clearManualState();
+    clearPresetBase();
     restoreDrafts(undefined);
     baselineRoot = rootEl;
     baseline = snapshotFiles(rootEl);

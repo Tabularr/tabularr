@@ -1022,14 +1022,19 @@ function fitAllColumnsToContent() {
  * Fits each Auto and Fit Content column of a new canvas grid to its header and the grid's
  * first rows, an Auto column up to its maximum, while Auto-expand Columns is on. It runs once
  * as the grid is built, before its first frame, so the columns never draw at another width
- * first, and never while the table scrolls. A width the session set by hand is kept. A list
- * grid, the tree view's, also widens its columns to each folder's rows as they arrive, and the
- * Folder view's grid widens its columns to the folder values as they arrive.
+ * first. A width the session set by hand is kept. The grid then widens its columns to each
+ * block of rows that arrives, a page the scroll reaches or a tree folder's files, because the
+ * first rows can hold none of a column's widest values, as a library that opens with music
+ * holds no subtitle tracks, and Fit Column to Content measures every row the grid holds. The
+ * Folder view's grid also widens its columns to the folder values as they arrive.
  *
  * A font that is still loading at open is measured in the font the page falls back on, and an
  * icon of a style's mark is narrower there, so a cell with a mark for each of three tracks
  * would be cut. The columns are therefore fitted once more when the fonts have loaded, as Fit
- * Column to Content would fit them then.
+ * Column to Content would fit them then. A part of a font that loads later, such as the
+ * Cyrillic letters of IBM Plex Sans, which the browser loads when a cell first shows one, widens
+ * the columns to every row the grid holds once it has loaded, after the grid has measured its
+ * cells again.
  *
  * @param {import("app/media-grid").MediaGrid} grid
  */
@@ -1039,11 +1044,13 @@ function fitColumnsAtOpen(grid) {
     }
     const started = performance.now();
     fitGridColumns(grid);
-    if (grid.listMode) {
-        grid.onRows((rows) => growColumnsToRows(grid, rows));
-    }
+    // A paged grid's block can hold only folders, whose own values Folder view shows in some
+    // columns, so every block counts, where a tree folder counts once its files are listed.
+    grid.onRows((rows) => (grid.listMode ? growColumnsToRows(grid, rows) : growColumns(grid, rows)));
     grid.onFolderValues((rows) => growColumns(grid, rows));
     const fonts = document.fonts;
+    // The grid's own listener, added when it was built, runs first and clears its measured cells.
+    fonts?.addEventListener?.("loadingdone", () => growColumns(grid, [...grid.heldRows()]), {signal: grid.signal});
     if (fonts && fonts.status !== "loaded") {
         void fonts.ready.then(() => {
             if (!grid.destroyed && autoExpandColumnsEnabled()) {
@@ -1095,7 +1102,9 @@ function fittableColumns(table) {
 }
 
 /**
- * Writes fitted widths to their columns and has the grid read its columns again.
+ * Writes fitted widths to their columns and has the grid read its columns again. Each width is
+ * also kept as the column's `data-fitted-width`, the width that shows the cells the fit measured,
+ * which updateTableWidth() never draws an Auto column narrower than.
  *
  * @param {import("app/media-grid").MediaGrid} grid
  * @param {Array<{col: HTMLElement, width: number}>} fits
@@ -1104,6 +1113,7 @@ function setFittedWidths(grid, fits) {
     for (const {col, width} of fits) {
         col.style.width = `${width}px`;
         col.dataset.adaptiveBaseWidth = String(width);
+        col.dataset.fittedWidth = String(width);
     }
     if (fits.length > 0) {
         updateTableWidth();
@@ -1113,10 +1123,10 @@ function setFittedWidths(grid, fits) {
 }
 
 /**
- * Widens a list grid's Auto and Fit Content columns to the rows a folder just listed, while
- * Auto-expand Columns is on, so the tree view's files fit as the table's first rows do. A
- * column only grows, up to its maximum, so opening a folder never narrows what is shown. It
- * reads only the rows that arrived, never while the table scrolls.
+ * Widens a tree view's Auto and Fit Content columns to the files a folder just listed, while
+ * Auto-expand Columns is on, so they fit as the table's first rows do. A column only grows, up
+ * to its maximum, so opening a folder never narrows what is shown. It reads only the rows that
+ * arrived.
  *
  * @param {import("app/media-grid").MediaGrid} grid
  * @param {import("app/grid-blocks").GridRow[]} rows
@@ -1129,9 +1139,9 @@ function growColumnsToRows(grid, rows) {
 
 /**
  * Widens a grid's Auto and Fit Content columns to the given rows while Auto-expand Columns is
- * on, a column only growing and up to its maximum: a tree folder's files as growColumnsToRows()
- * hands them, or the Folder view's folder rows whose values just arrived, because a folder's
- * value, such as its size, can be wider than every file's.
+ * on, a column only growing and up to its maximum: each block of a paged grid as it arrives, a
+ * tree folder's files as growColumnsToRows() hands them, or the Folder view's folder rows whose
+ * values just arrived, because a folder's value, such as its size, can be wider than every file's.
  *
  * @param {import("app/media-grid").MediaGrid} grid
  * @param {import("app/grid-blocks").GridRow[]} rows
@@ -1359,7 +1369,9 @@ function headingWidth(header) {
  * the width its heading needs, so the table does not scroll sideways. Where that is not enough the
  * table scrolls and the column keeps its width. A width the person set never narrows. It
  * reads the bases a fit stored and the auto columns' headings, and measures no cell. No auto column
- * draws narrower than its whole heading, the sort arrow of a sorted column included.
+ * draws narrower than its whole heading, the sort arrow of a sorted column included, or narrower
+ * than the width a fit measured for its cells, so a fitted column shows in every window what Fit
+ * Column to Content shows.
  *
  * @param {{containerWidth: number, selectWidth: number, windowWidth?: number}} [frame] layout read
  *   before any column write, which measureTableFrame explains. Omitted, it is read here, and a
@@ -1392,7 +1404,7 @@ function updateTableWidth(frame) {
         }
     });
 
-    /** @type {Array<{col: HTMLElement, base: number, scaled: number, heading: number}>} */
+    /** @type {Array<{col: HTMLElement, base: number, scaled: number, floor: number}>} */
     const autoCols = [];
     /** @type {HTMLElement[]} */ (Array.from(table.querySelectorAll("col[data-column-key]"))).forEach((col) => {
         const key = String(col.getAttribute("data-column-key") || "");
@@ -1416,8 +1428,13 @@ function updateTableWidth(frame) {
             // auto column draws narrower than its whole heading, the sort arrow of a sorted
             // column included, so a fit to the column's numbers never cuts its name.
             const heading = Math.max(headingWidth(headerByKey.get(key)), parseFloat(String(col.dataset.headerWidth || "0")) || 0);
-            const scaled = Math.max(scaleAutoWidth(px, windowWidth, parseFloat(String(col.dataset.headerWidth || "0")) || 0), heading);
-            autoCols.push({col, base: px, scaled, heading});
+            // A column a fit measured keeps the width that shows the cells it measured, as Fit
+            // Column to Content shows them, so the window narrows only the widths a fit did not
+            // measure, such as a preset's own while Auto-expand Columns is off.
+            const fitted = Math.min(px, parseFloat(String(col.dataset.fittedWidth || "0")) || 0);
+            const floor = Math.max(heading, fitted);
+            const scaled = Math.max(scaleAutoWidth(px, windowWidth, parseFloat(String(col.dataset.headerWidth || "0")) || 0), floor);
+            autoCols.push({col, base: px, scaled, floor});
             total += scaled;
             return;
         }
@@ -1438,12 +1455,13 @@ function updateTableWidth(frame) {
     }
     // Columns a little wider than the container would scroll the table sideways, so the leftmost
     // auto column, which takes the spare width in a wide window, gives that width back, down to
-    // the width its heading needs. Where that is not enough the table scrolls anyway, and the
-    // column keeps its width, because narrowing it would hide names and save no scrolling.
+    // the width its heading needs, or that its cells need where a fit measured them. Where that is
+    // not enough the table scrolls anyway, and the column keeps its width, because narrowing it
+    // would hide names and save no scrolling.
     if (autoCols.length > 0 && containerWidth > 0 && total > containerWidth) {
         const first = autoCols[0];
         const over = total - containerWidth;
-        if (first.scaled - first.heading >= over) {
+        if (first.scaled - first.floor >= over) {
             first.scaled -= over;
             total -= over;
         }

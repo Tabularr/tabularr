@@ -237,13 +237,18 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 ## Column widths
 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
-`app/table-layout` sets. A fit measures cells once: `fitColumnsAtOpen()` as a grid is built and
-`growColumnsToRows()` as a tree folder lists its files, through `MediaGrid.fitWidth()`, and each
-stores an Auto column's width as `data-adaptive-base-width`. A fit only raises that base.
+`app/table-layout` sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
+measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
+view grid loads after that, folder rows included, and `growColumnsToRows()` the files a tree folder
+lists. Each stores an Auto column's width as `data-adaptive-base-width` and the width it measured
+as `data-fitted-width`, and a fit only raises them, so Auto (up to its maximum) and Fit Content show
+what Fit Column to Content shows for the rows the grid holds, wherever the person has scrolled.
 When `document.fonts` is still loading as the grid is built, the fit at open runs again once the
 fonts are ready, because an icon font that has not loaded measures its marks narrower, so a
 column of marks, such as the Default and Forced checks of the audio tracks, would stay narrower
-than Fit Column to Content makes it.
+than Fit Column to Content makes it. A part of a font that loads later, such as the Latin Extended
+part of IBM Plex Sans the first accented name asks for, widens text the same way, so each
+`loadingdone` of `document.fonts` grows the columns again to every row the grid holds.
 
 A cell with Under Number or Above Number under its number needs the number's width, which its
 shape op carries as `fit`, and `LINED_ROOM`, 6 pixels, after it, because `drawShape()` draws such a
@@ -263,14 +268,16 @@ the stored bases without measuring. `scaleAutoWidth()` in `app/column-room` scal
 column's base by the window's inner width alone: the whole base at `FULL_WIDTH_WINDOW_PX`, 1600,
 and wider, and below it the part above `NARROW_AUTO_COLUMN_PX`, 150, shrinks in a straight line
 to a quarter at `NARROWEST_WINDOW_PX`, 720. A wider base always draws wider, and a base of 150 or
-less keeps its width. A TMDB or TheTVDB column carries `data-header-width`, the width
+less keeps its width, and no Auto column draws narrower than its `data-fitted-width`, because the
+scaling would cut the cells the fit measured. A TMDB or TheTVDB column carries `data-header-width`, the width
 `HeaderLabelWidth` reckons for the header it shows, so it never draws narrower than its whole
 header, and `MediaColumnReferenceCatalog::providerAutoWidths()` widens its default width to hold
 the "TMDB:" or "TheTVDB:" tag only while another column of its name shows. No Auto column draws
 narrower than its whole heading, which `headingWidth()` measures: the label's text, the cell's
 padding, and the sort arrow of a sorted column, beside which the label leaves exactly the arrow's
 margin and width. Where the columns leave room, the leftmost Auto column takes it. Where they are
-wider than the container by no more than that column can give, down to its heading, it gives the
+wider than the container by no more than that column can give, down to its heading or its fitted
+width, whichever is wider, it gives the
 difference back, so a window of 1,100 to 1,366 pixels shows Default without scrolling. Where they
 are wider still, the table scrolls sideways and the column keeps its width, because narrowing it
 would hide names and save no scrolling. `measureTableFrame()` takes the end gap off the container's width, so a table that fills

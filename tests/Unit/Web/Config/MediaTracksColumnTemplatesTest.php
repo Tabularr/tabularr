@@ -20,13 +20,13 @@ final class MediaTracksColumnTemplatesTest extends TestCase
     private const array MEDIA_TRACKS = [
         ['file.filename', 'Filename'], ['entry.volume_plus_entry', 'Season and Episode'], ['release.release_group', 'Group'],
         ['release.quality_name', 'Quality'], ['file.file_size', 'Size'], ['file.file_type', 'Type'],
-        ['file.file_mtime', 'Modified'], ['file.folder_name', 'Parent'], ['video.track_id', 'Video ID'],
-        ['video.format', 'Video Format'], ['video.codec_id', 'Codec'], ['general.format', 'Container'],
+        ['file.file_mtime', 'Modified'], ['file.folder_name', 'Parent'], ['video.track_id', 'ID'],
+        ['video.format', 'Video Format'], ['general.format', 'Container'],
         ['video.resolution', 'Resolution'], ['general.overall_bit_rate', 'Bitrate'], ['general.duration', 'Duration'],
-        ['general.audio_count', 'Audio Tracks'], ['audio.track_id', 'ID'], ['audio.title', 'Title'], ['audio.codec_id', 'Codec'],
+        ['general.audio_count', 'Audio Tracks'], ['audio.track_id', 'ID'], ['audio.title', 'Title'], ['audio.format', 'Format'],
         ['audio.channels', 'Channels'], ['audio.language_normalized', 'Language'], ['audio.default', 'Default'],
         ['audio.forced', 'Forced'], ['general.text_count', 'Subtitle Tracks'], ['text.track_id', 'ID'], ['text.title', 'Title'],
-        ['text.codec_id', 'Codec'], ['text.language_normalized', 'Language'], ['text.default', 'Default'],
+        ['text.format', 'Format'], ['text.language_normalized', 'Language'], ['text.default', 'Default'],
         ['text.forced', 'Forced'],
     ];
 

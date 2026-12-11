@@ -45,10 +45,13 @@ use App\Web\Services\TrackEditor\TrackPresetFormMapper;
  * @var int $nameLength
  * @var list<array{id: int, name: string}> $sampleFiles
  * @var array{id: int, name: string}|null $sampleFile
+ * @var string $handEdits The hand edits Edit Tracks holds, which every post of the form carries
+ *     so the result shows them.
  */
 
 $preset = $preset ?? null;
 $standalone = (bool) ($standalone ?? false);
+$handEdits = (string) ($handEdits ?? '');
 $name = (string) ($presetName ?? '');
 $description = (string) ($presetDescription ?? '');
 $id = $preset instanceof TaskPreset ? $preset->id : 0;
@@ -128,6 +131,9 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
         <?php require __DIR__ . '/_templates.php'; ?>
         <form id="track-preset-form" class="tpb-main" data-tpb-view="default" novalidate
               hx-post="/partials/ctx-dialog/edit-tracks/preset-builder/form" hx-trigger="change, tpb-input-pause" hx-swap="none">
+            <?php if (!$standalone): ?>
+                <input type="hidden" name="_hand_edits" value="<?= ViewEscape::escape($handEdits) ?>" data-tpb-hand-edits>
+            <?php endif; ?>
             <?php foreach (TrackPresetFormMapper::KINDS as $kind): ?>
                 <?php require __DIR__ . '/_section.php'; ?>
             <?php endforeach; ?>
