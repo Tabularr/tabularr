@@ -277,22 +277,27 @@ describe("track preset builder shell", () => {
 
         await openTrackPresetBuilder();
 
-        expect(globalThis.fetch.mock.calls[0][0]).toBe("/partials/ctx-dialog/edit-tracks/preset-builder?file_ids=11%2C13");
+        expect(globalThis.fetch.mock.calls[0][0]).toBe("/partials/ctx-dialog/edit-tracks/preset-builder");
+        expect(new URLSearchParams(String(globalThis.fetch.mock.calls[0][1]?.body)).get("file_ids")).toBe("11,13");
         expect(document.querySelector("#track-preset-selector .combobox")).not.toBeNull();
         expect(getCombobox("track-preset-selector")?.getValue()).toBe("0");
         expect(replacesEditTracks()).toBe(true);
     });
 
-    it("asks for the result with the hand edits of Edit Tracks, so it shows what Apply writes", async () => {
+    it("asks for the result with the hand edits of Edit Tracks in the request's body, so it shows what Apply writes", async () => {
         mountEditTracks();
-        vi.mocked(handEditsByStreamOrder).mockReturnValue({11: {3: {keep: true}}});
+        // A track order moved by hand on 194 files, which made an address of 58 KB, past what the server reads.
+        const edits = Object.fromEntries(Array.from({length: 194}, (_, index) => [300000 + index, Object.fromEntries(Array.from({length: 8}, (__, track) => [track, {order: 7 - track}]))]));
+        vi.mocked(handEditsByStreamOrder).mockReturnValue(edits);
         globalThis.fetch = vi.fn().mockResolvedValue({ok: true, text: async () => builderHtml(0)});
 
         await openTrackPresetBuilder();
 
         vi.mocked(handEditsByStreamOrder).mockReturnValue({});
-        const url = new URL(globalThis.fetch.mock.calls[0][0], "http://localhost");
-        expect(url.searchParams.get("hand_edits")).toBe(JSON.stringify({11: {3: {keep: true}}}));
+        const [url, request] = globalThis.fetch.mock.calls[0];
+        expect(url).toBe("/partials/ctx-dialog/edit-tracks/preset-builder");
+        expect(request?.method).toBe("POST");
+        expect(new URLSearchParams(String(request?.body)).get("hand_edits")).toBe(JSON.stringify(edits));
     });
 
     it("posts the settings form with the name, and lists a new preset once it is saved", async () => {
@@ -727,7 +732,8 @@ describe("track preset builder shell", () => {
         closeTrackPresetBuilder();
         await openTrackPresetBuilder(7);
 
-        expect(globalThis.fetch.mock.calls[1][0]).toBe("/partials/ctx-dialog/edit-tracks/preset-builder?preset_id=7&file_ids=11%2C13");
+        expect(globalThis.fetch.mock.calls[1][0]).toBe("/partials/ctx-dialog/edit-tracks/preset-builder");
+        expect(Object.fromEntries(new URLSearchParams(String(globalThis.fetch.mock.calls[1][1]?.body)))).toMatchObject({preset_id: "7", file_ids: "11,13"});
         expect(document.getElementById("track-preset-builder")?.dataset.presetId).toBe("7");
     });
 
@@ -771,7 +777,7 @@ describe("track preset builder shell", () => {
 
     it("asks before another preset takes the place of an unsaved edit kept inside Edit Tracks", async () => {
         mountEditTracks();
-        globalThis.fetch = vi.fn(async (url) => ({ok: true, text: async () => builderHtml(String(url).includes("preset_id=7") ? 7 : 42)}));
+        globalThis.fetch = vi.fn(async (url, request) => ({ok: true, text: async () => builderHtml(`${url}&${request?.body ?? ""}`.includes("preset_id=7") ? 7 : 42)}));
         await openTrackPresetBuilder(42);
         document.getElementById("track-preset-name").value = "Edited";
         closeTrackPresetBuilder();
@@ -874,7 +880,7 @@ describe("track preset builder shell", () => {
             }
             return init.method === "DELETE"
                 ? {ok: true, json: async () => ({ok: true})}
-                : {ok: true, text: async () => builderHtml(String(url).includes("43") ? 43 : 42, extra)};
+                : {ok: true, text: async () => builderHtml(`${url}&${init?.body ?? ""}`.includes("43") ? 43 : 42, extra)};
         });
         const saved = vi.fn();
         const deleted = vi.fn();

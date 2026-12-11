@@ -1036,6 +1036,27 @@ final class LibraryControllerEndpointsTest extends TestCase
         }
     }
 
+    /**
+     * A missing folder the person chose Add Anyway for is no longer what the save refuses, so a
+     * refusal about the path for another reason names no field. Named, the line beside Save stayed
+     * empty and the line under Path offered Add Anyway again, so the reason never showed.
+     */
+    public function testARefusalOfAMissingFolderAddedAnywayNamesNoField(): void
+    {
+        $missing = $this->createTemporaryDirectory('field-added-anyway-516') . '/No Such Folder';
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'name' => 'Shows', 'paths' => []]]));
+        $this->syncService->method('saveLibraries')->willReturnCallback(static fn(): Result => Result::invalidArgumentFailure('refused for the test')
+            ->withPathMessage(\App\Core\Models\PathMessage::of('Radarr holds movies, so Media Type of {path} must be Movie.', ['{path}' => $missing])));
+
+        $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest([
+            'library_config_key' => 'shows', 'path' => $missing, 'media_type' => 'series', 'allow_unreachable' => $missing,
+        ])))[2];
+
+        self::assertIsArray($body);
+        self::assertArrayNotHasKey('field', $body);
+        self::assertStringStartsWith('Radarr holds movies', Cast::toString($body['error'] ?? ''));
+    }
+
     /** Show Paths As set to Client Paths, with `$root` mounted as `Q:` on the person's computer. */
     private function showClientPathsFrom(string $root): void
     {

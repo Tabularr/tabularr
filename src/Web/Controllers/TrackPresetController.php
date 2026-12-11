@@ -69,9 +69,14 @@ final class TrackPresetController
         private readonly TrackPresetTemplates     $templates,
     ) {}
 
+    /**
+     * The builder as a dialog, opened with a GET on its own or a POST from Edit Tracks, which
+     * sends the files it lists and its hand edits in the body, because the hand edits of a few
+     * hundred files make an address longer than the server reads.
+     */
     public function builder(Request $request): Response
     {
-        $presetId = $request->getIntQuery('preset_id', 0);
+        $presetId = $request->getIntInput('preset_id', 0);
         $preset = null;
         if ($presetId > 0) {
             $result = $this->taskPresetRepository->getById($presetId)->log($this->resultHandler, __METHOD__);
@@ -92,10 +97,10 @@ final class TrackPresetController
             $preset,
             TrackPresetFormMapper::state($recipe),
             $preset instanceof TaskPreset ? $preset->presetName : '',
-            $request->getBoolQuery('standalone'),
-            $request->getStringQuery('file_ids'),
+            $request->getBoolInput('standalone'),
+            $request->getStringInput('file_ids'),
             $preset instanceof TaskPreset ? $preset->description ?? '' : '',
-            $request->getStringQuery('hand_edits'),
+            $request->getStringInput('hand_edits'),
         ));
     }
 
