@@ -90,7 +90,7 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
     }
 
     /**
-     * m498b item 1, the owner's answer on 496's row 1, "Yes, ask again": the run an update owes
+     * m498b item 1, the decision on 496's row 1, "Yes, ask again": the run an update owes
      * settles only once every series has had an answer. A series TMDB or TVDB did not answer for
      * keeps the run owed and is asked again by itself after a wait, the run says how many series
      * wait for which provider, and it is Completed with errors, because its work was not all done.
