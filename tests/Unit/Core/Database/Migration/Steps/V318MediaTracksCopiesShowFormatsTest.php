@@ -11,7 +11,7 @@ use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\Migration\Steps\V313TemplateCopiesTakeTheirFixes;
 use App\Core\Database\Migration\Steps\V314TemplateCopiesTakeTheSecondFixes;
 use App\Core\Database\Migration\Steps\V315TemplateCopiesTakeTheThirdFixes;
-use App\Core\Database\Migration\Steps\V317MediaTracksCopiesShowFormats;
+use App\Core\Database\Migration\Steps\V318MediaTracksCopiesShowFormats;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -30,7 +30,7 @@ use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * V317 gives a Media Tracks, Video Tracks, Audio Tracks, or Subtitle Tracks column preset that holds
+ * V318 gives a Media Tracks, Video Tracks, Audio Tracks, or Subtitle Tracks column preset that holds
  * exactly what an install saved from its template the template's audio and subtitle Format columns,
  * no video Codec column, and the video ID headed ID, and leaves every other preset as it is.
  *
@@ -38,12 +38,12 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps. It goes into the database through the
  * repository's own import, the path a new install and Templates take, and must come out as the import
  * stores the template this version ships. A copy of the version 0.1.0-beta shipped takes steps 314,
- * 315, and 317 and comes out the same. A copy one byte different, a renamed copy, and a starter preset
+ * 315, and 318 and comes out the same. A copy one byte different, a renamed copy, and a starter preset
  * that follows its template keep what they hold, a fresh install has nothing to rewrite, and a second
  * run changes nothing more.
  */
 #[ReadsFolders('web/assets/templates/column')]
-final class V317MediaTracksCopiesShowFormatsTest extends TestCase
+final class V318MediaTracksCopiesShowFormatsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -57,7 +57,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
     protected function setUp(): void
     {
         $config = self::createStub(Config::class);
-        $config->method('getDbDir')->willReturn($this->createTemporaryDirectory('v317-presets'));
+        $config->method('getDbDir')->willReturn($this->createTemporaryDirectory('v318-presets'));
         $main = new MainDatabase(new \App\Core\Utils\SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
         $this->db = $main->getDb();
         $runtime = self::createStub(RuntimeDatabase::class);
@@ -81,9 +81,9 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         $this->db->close();
     }
 
-    public function testItTargetsThreeHundredSeventeen(): void
+    public function testItTargetsThreeHundredEighteen(): void
     {
-        self::assertSame(317, (new V317MediaTracksCopiesShowFormats())->targetVersion());
+        self::assertSame(318, (new V318MediaTracksCopiesShowFormats())->targetVersion());
     }
 
     /**
@@ -98,7 +98,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         $this->import([['type' => 'column', 'name' => 'Media Tracks', 'config' => $then['config'], 'description' => $then['description']]]);
         $this->import([['type' => 'column', 'name' => 'Present Media Tracks', 'config' => $now['config'], 'description' => $now['description']]]);
 
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         [$config, $description] = $this->stored('column', 'Media Tracks');
         [$expected, $expectedDescription] = $this->stored('column', 'Present Media Tracks');
@@ -130,7 +130,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         $this->import([['type' => 'column', 'name' => $then['name'], 'config' => $then['config'], 'description' => $then['description']]]);
         $this->import([['type' => 'column', 'name' => 'Present ' . $now['name'], 'config' => $now['config'], 'description' => $now['description']]]);
 
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         [$config, $description] = $this->stored('column', $then['name']);
         [$expected] = $this->stored('column', 'Present ' . $now['name']);
@@ -141,7 +141,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         self::assertSame($now['description'], $description);
     }
 
-    /** A copy of the version 0.1.0-beta shipped takes steps 314, 315, and 317 and ends as today's template. */
+    /** A copy of the version 0.1.0-beta shipped takes steps 314, 315, and 318 and ends as today's template. */
     public function testACopyOfTheBetaTakesEveryStepAndEndsAsToday(): void
     {
         $then = self::atV313();
@@ -151,7 +151,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
 
         $this->apply(new V314TemplateCopiesTakeTheSecondFixes());
         $this->apply(new V315TemplateCopiesTakeTheThirdFixes());
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         self::assertSame(
             V313TemplateCopiesTakeTheirFixes::canonical('column', json_decode($this->stored('column', 'Present Media Tracks')[0], true)),
@@ -173,7 +173,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         ]);
         $before = MigrationDatabaseSnapshot::read($this->db);
 
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         self::assertSame($before, MigrationDatabaseSnapshot::read($this->db));
     }
@@ -186,7 +186,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         $this->db->exec("UPDATE ui_presets SET source_json = '{\"starter\":{\"template\":\"column/media-tracks\"}}' WHERE kind = 'column' AND name = 'Media Tracks'");
         $before = MigrationDatabaseSnapshot::read($this->db);
 
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         self::assertSame($before, MigrationDatabaseSnapshot::read($this->db));
     }
@@ -195,15 +195,15 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
     public function testAFreshInstallAndASecondRunChangeNothing(): void
     {
         $fresh = MigrationDatabaseSnapshot::read($this->db);
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
         self::assertSame($fresh, MigrationDatabaseSnapshot::read($this->db));
 
         $then = self::atV316();
         $this->import([['type' => 'column', 'name' => 'Media Tracks', 'config' => $then['config'], 'description' => $then['description']]]);
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
         $before = MigrationDatabaseSnapshot::read($this->db);
 
-        $this->apply(new V317MediaTracksCopiesShowFormats());
+        $this->apply(new V318MediaTracksCopiesShowFormats());
 
         self::assertSame($before, MigrationDatabaseSnapshot::read($this->db));
     }
@@ -223,7 +223,7 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         $db->failNext('prepare', 'UPDATE ui_presets');
         $before = MigrationDatabaseSnapshot::read($db);
 
-        $result = $this->runStep($db, new V317MediaTracksCopiesShowFormats());
+        $result = $this->runStep($db, new V318MediaTracksCopiesShowFormats());
 
         self::assertTrue($result->isFailure(), $result->getMessage());
         self::assertSame($before, MigrationDatabaseSnapshot::read($db));

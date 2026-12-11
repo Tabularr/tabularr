@@ -314,7 +314,7 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
 
     /**
      * The template this version ships: the file, or its form at v316 that
-     * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps, where step 317 changed it.
+     * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps, where step 318 changed it.
      *
      * @return array{name: string, description: string, config: array<array-key, mixed>}
      */

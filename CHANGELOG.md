@@ -2286,6 +2286,26 @@ All notable changes to this project are documented here. The format follows
 - **UI — Edit Tracks says when your edit keeps a preset from changing a track.** A notice above
   the file's tracks names each track your edit holds back and what the preset would do to it, and
   Let the Preset Change It drops those edits as one step Undo takes back.
+- **Library — Libraries save again after a path moved back into a library that had removed it.**
+  When Move to Library on the Libraries page moved a path into a library that had held the path
+  before and removed it, the library kept both records of the path, and every later save of the
+  libraries, such as adding a library, failed with "The database reported an error." A save now
+  keeps the path's current record and never revives the old one, the same when the two spell the
+  path in different letter cases.
+- **Library — Move to Library keeps one record of a path in the library it moves to.** A path moved
+  into a library that had removed it before keeps the record it brings, with its first scan and its
+  media servers, and the library's old record of the path is folded into it, so the library never
+  holds the path twice.
+- **Library — Updating folds the old record of a path that a library holds twice.** The update
+  folds each old record of a path into the current record of that path in the same library, so a
+  library that a move left with both saves again. The current record keeps its first scan, its
+  media servers, and every file under it, and it takes the old record's first scan when it had none
+  and Tabularr still holds files under the path, so the library does not wait for Start First Scan.
+- **Library — A library save that fails says which library and path it could not save.** The
+  dialog names the library, and the path when one path failed, says when the reason is that the
+  database already holds that path, and says that nothing was saved, where it said only that the
+  database reported an error. The log line names them too, and the database's own reason stays in
+  the log.
 - **Processing — Sync to Audio no longer takes out a line that runs over a join.** When two parts
   of a subtitle moved a second or so apart, a long line at the end of the first part that ran past
   the start of the second was taken out as a line of a scene the video lacks, though it was in its

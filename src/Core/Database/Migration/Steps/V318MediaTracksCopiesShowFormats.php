@@ -16,7 +16,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v316 to v317: a Media Tracks, Video Tracks, Audio Tracks, or Subtitle Tracks column preset saved
+ * v317 to v318: a Media Tracks, Video Tracks, Audio Tracks, or Subtitle Tracks column preset saved
  * from its template and never changed shows each audio and subtitle track's format where it showed
  * the track's codec ID, shows no codec column for the video track, and heads the video track's ID
  * column ID, as the templates now do. The three narrower presets follow Media Tracks' columns for
@@ -35,7 +35,7 @@ use App\Core\Utils\RowCast;
  * description the template shipped, which named the codecs and now names the formats. A starter
  * preset that follows its template is left to {@see \App\Web\Services\StarterPresetFollow}.
  */
-final class V317MediaTracksCopiesShowFormats implements MigrationStep
+final class V318MediaTracksCopiesShowFormats implements MigrationStep
 {
     /** The key in a stored source of the record a starter preset keeps. */
     private const string STARTER_KEY = 'starter';
@@ -81,7 +81,7 @@ final class V317MediaTracksCopiesShowFormats implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 317;
+        return 318;
     }
 
     public function describe(): string
