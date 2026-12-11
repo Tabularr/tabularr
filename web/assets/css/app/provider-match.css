@@ -858,7 +858,7 @@
     color: var(--text-emphasis);
 }
 
-/* The heading row of a series: its name at the size of a title on Potential Match, how many files of it
+/* The heading row of a series: its name at the size of a title on Title: No Match, how many files of it
    the view holds, and Hide All at the right edge, in line with the Hide of each row under it. */
 .data-table .pm-wrong-head > th {
     height: 52px;
