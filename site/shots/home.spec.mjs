@@ -116,34 +116,62 @@ shot("sources-table", {}, async (page) => {
     return null;
 });
 
-// The Media Table on the showcase's Anime library with the Media Tracks column preset, scrolled
-// down to Barakamon and sideways so the audio columns sit right beside the pinned file name.
-// Each Barakamon file holds an English and a Japanese audio track and three subtitle tracks,
-// Signs, which is forced, Dialogue, and Honorifics, so the cells show the audio formats,
-// channels, languages, and default and forced flags, and the subtitle formats, languages, and
-// flags, one value for each track. The hero opens Anime on 86: Eighty Six, so this picture shows
-// another show. Each column from the audio format to the subtitle Forced flag is fitted to its
-// header and the rows in the frame, except the subtitle titles, which are cut to make room,
-// and the pinned Filename column takes the room left, so every other track column shows whole.
-// It starts below the top bar, at the table's toolbar, whose Columns menu names the preset.
-shot("track-columns", {}, async (page) => {
+/**
+ * Shows or hides the Media Table's media panel with its toolbar button, which the app remembers.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {boolean} visible
+ */
+async function setMediaPanel(page, visible) {
+    if (!new URL(page.url()).pathname.startsWith("/media")) {
+        await openMediaTable(page);
+    }
+    const shown = await page.locator("#media-panel-shell").evaluate((shell) => !shell.hasAttribute("hidden"));
+    if (shown !== visible) {
+        await page.locator("#detail-shell-toggle-btn").click();
+        await settle(page);
+    }
+}
+
+// The Media Table on the showcase's Movies library with the Media Tracks column preset, at its
+// first rows and scrolled sideways so the audio columns sit right beside the pinned file name.
+// Each movie has its own layout of tracks: AAC, Opus, DTS, FLAC, AC-3, and E-AC-3 audio, one to
+// three audio tracks in English, Japanese, French, or Hindi, and up to four subtitle tracks, so
+// the cells show the audio formats, channels, languages, and default and forced flags, and the
+// subtitle titles, formats, and languages, one value for each track. The showcase's amendment
+// gives a few of these movies subtitle tracks in French, Spanish, German, and Chinese, because
+// the live library keeps only English ones. The media panel is hidden, because the Movies
+// library's Recently Added strip shows titles that no shot may show, and shown again afterwards.
+// Each column from the audio format to the subtitle language is fitted to its header and the
+// rows in the frame, except the subtitle titles, which are cut to make room, and the pinned
+// Filename column takes the room left, so every other one of these columns shows whole and the
+// subtitle Default and Forced columns lie past the frame's right edge. It starts below the top
+// bar, at the table's toolbar, whose Columns menu names the preset.
+shot("track-columns", {after: (page) => setMediaPanel(page, true)}, async (page) => {
     await openMediaTable(page);
     const tracks = await presetNamed(page, "column", "Media Tracks");
-    const anime = await libraryId(page, "Anime");
-    await openMediaTable(page, `library_ids=${anime}&column_preset_id=${tracks}`);
-    const problem = await page.evaluate(async ({first, last, show, capped}) => {
+    const movies = await libraryId(page, "Movies");
+    await openMediaTable(page, `library_ids=${movies}&column_preset_id=${tracks}`);
+    await setMediaPanel(page, false);
+    try {
+        return await trackColumnsFrame(page);
+    } catch (error) {
+        // The shot's own after step runs only once the picture is taken.
+        await setMediaPanel(page, true);
+        throw error;
+    }
+});
+
+/**
+ * Fits and scrolls the track-columns shot's table, and returns the clip below the top bar.
+ *
+ * @param {import("@playwright/test").Page} page
+ */
+async function trackColumnsFrame(page) {
+    const problem = await page.evaluate(async ({first, last, capped}) => {
         const {getMediaGrid} = await import("app/media-grid");
         const layout = await import("app/table-layout");
         const grid = getMediaGrid();
-        let top = -1;
-        for (let index = 0; index < 2000 && top < 0; index++) {
-            if (String(grid.rowAt(index)?.attrs?.filename ?? "").startsWith(show)) {
-                top = index;
-            }
-        }
-        if (top < 0) {
-            return `The Anime library holds no file whose name starts with "${show}".`;
-        }
         const keys = grid.columns.map((column) => column.key);
         const from = keys.indexOf(first);
         const to = keys.indexOf(last);
@@ -151,7 +179,7 @@ shot("track-columns", {}, async (page) => {
             return `The Media Tracks column preset holds no columns from ${first} to ${last}.`;
         }
         const rows = [];
-        for (let index = top; index < top + Math.ceil(grid.shell.clientHeight / grid.rowHeight); index++) {
+        for (let index = 0; index < Math.ceil(grid.shell.clientHeight / grid.rowHeight); index++) {
             const row = grid.rowAt(index);
             if (row) {
                 rows.push(row);
@@ -216,11 +244,10 @@ shot("track-columns", {}, async (page) => {
         const pinned = Math.max(0, ...grid.columns.filter((column) => column.stickyLeft !== null && column.stickyLeft !== undefined)
             .map((column) => column.stickyLeft + column.width));
         grid.shell.scrollLeft = start.x - pinned;
-        grid.shell.scrollTop = top * grid.rowHeight;
         grid.shell.dispatchEvent(new Event("scroll"));
 
         return null;
-    }, {first: "audio.format", last: "text.forced", show: "Barakamon (2014) - S01E01", capped: {"text.title": 150}});
+    }, {first: "audio.format", last: "text.language_normalized", capped: {"text.title": 150}});
     if (problem !== null) {
         throw new Error(problem);
     }
@@ -233,7 +260,7 @@ shot("track-columns", {}, async (page) => {
     }
 
     return {clip: {x: 0, y: main.y, width: viewport.width, height: viewport.height - main.y}};
-});
+}
 
 // The detail panel's Tracks tab.
 shot("detail-tracks", {}, async (page) => {
