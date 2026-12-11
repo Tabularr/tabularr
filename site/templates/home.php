@@ -91,7 +91,7 @@ $releases = $view->releases;
                 </ul>
                 <p><a href="/manual/media-table/columns#sources-and-fields">The columns of a file's tracks</a></p>
             </div>
-            <?= $shots->frameHtml('track-columns', 'The Media Table on an anime library with the Media Tracks column preset, showing the format, channels, language, and default and forced flags of each audio track, and the title, format, language, and default and forced flags of each subtitle track, in each file') ?>
+            <?= $shots->frameHtml('track-columns', 'The Media Table on a library of movies with the Media Tracks column preset, showing the format, channels, language, and default and forced flags of each audio track, and the title, format, and language of each subtitle track, in each file') ?>
         </div>
     </section>
 

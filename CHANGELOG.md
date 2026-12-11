@@ -34,12 +34,12 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Docs — The website's home page has a section on the tracks inside each file.** It comes before
-  the section on what every service knows, and shows the Media Tracks column preset on anime that
-  each hold an English and a Japanese audio track and three subtitle tracks, with the format,
-  channels, language, and default and forced flags of every audio track and the format, language,
-  and flags of every subtitle track. It says that Tabularr reads each file once, so a sort or a
-  filter over the whole library reads no file again, and that Edit Tracks manages what a filter
-  finds across a whole season.
+  the section on what every service knows, and shows the Media Tracks column preset on a library of
+  movies, each with its own audio formats and languages and its own subtitle languages, with the
+  format, channels, language, and default and forced flags of every audio track and the title,
+  format, and language of every subtitle track. It says that Tabularr reads each file once, so a
+  sort or a filter over the whole library reads no file again, and that Edit Tracks manages what a
+  filter finds across a whole season.
 - **UI — Each icon in the Used By column of a season table opens the series in that app.** Sonarr's
   icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
   tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
