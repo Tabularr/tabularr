@@ -540,6 +540,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
+  tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
+  whose series moved to the other half says which of the two it now belongs in. *Media Server: No
+  Match* names its halves the same way.
+- **UI — Set Order says that a media server no longer lists an order.** When Plex, Jellyfin, or
+  Emby has stopped offering the order a series was asked to show, the refusal says *Plex no longer
+  lists this order.*, with the name of the server that refused.
+- **UI — The Add Library Path dialog names the work folder a path is inside.** The line under the
+  Path field says *This path is inside the work folder "{name}" at "{path}". Remove the work folder
+  first.*, with the path written as Show Paths As says, and a save of such a path is refused at the
+  Path field.
+- **UI — The Result of the Tracks Preset Builder says when it shows your edits in Edit Tracks.** A
+  preset that changes nothing yet says *This preset changes nothing yet. The tracks below show your
+  edits in Edit Tracks.* when you edited tracks by hand, and keeps its old note when you did not.
+- **UI — The Result of the Tracks Preset Builder shows a track's whole title.** A title too long
+  for its line goes on to a second line rather than being cut, and the language and the flags stay
+  on the first.
+- **UI — Each Plex server that holds a series has its own column in the season table.** With two
+  Plex servers, the table of an Episode Matching card and of the Order tab shows *In* and the
+  server's name for each, where it showed one *In Plex* column.
 - **UI — Episode Matching judges only the order Tabularr numbers a series by.** A series is
   under *Episode: Matched* when that order has every file at its episode number, whatever a media
   server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
@@ -2437,6 +2457,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
+  Emby, the page jumped to the card's first button when the dialog closed, because the button that
+  opened it is turned off while the order is set. The page now stays where it was.
+- **UI — The icon of an app under a season table opens the series in that app.** When the order an
+  app uses for a series has no row in the table, the app's icon under the table is a link to the
+  series there, as the icons in the Used By column are.
 - **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The
   step showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it
   into the subtitle anyway. Both tasks now leave out every line a person took out, as the step

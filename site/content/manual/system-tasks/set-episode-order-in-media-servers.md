@@ -184,5 +184,5 @@ Plex takes 2 to 14 seconds per series, and Tabularr waits for each one, so a run
 ## Examples
 
 ```text title="Closing line"
-The order of 138 series is set. The watch history of 135 series is as saved. Paper Foxes (2018): 2 marks put back, 1 mark not put back. Robot Nursery (2021) was left out. Plex does not offer the order.
+The order of 138 series is set. The watch history of 135 series is as saved. Paper Foxes (2018): 2 marks put back, 1 mark not put back. Robot Nursery (2021) was left out. Plex no longer lists this order.
 ```
