@@ -728,12 +728,13 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id IN (1101, 2101, 5101, 7101)");
         $this->exec("UPDATE mediaserver_entries SET shown_episode = 'unmatched' WHERE media_entry_id = 6101");
         $this->exec("UPDATE mediaserver_entries SET shown_episode_hidden_at = '{$now}' WHERE media_entry_id = 5101");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES (2, 'plex', '7', 'Series', 'show', '{$now}', 'tmdbAiring', '{$now}', '{$now}')");
 
         $groups = $this->review()->serverGroups($kinds)->getValue();
         ksort($groups);
 
         self::assertSame([1 => 'switch', 2 => 'needs', 3 => 'switch', 4 => 'needs', 7 => 'needs'], $groups, implode(' ', [
-            'Plex offers TMDB g1, which has every file of series 1, and shows it in its library\'s order.',
+            'Plex offers TMDB g1, which has every file of series 1, and shows it in its library\'s order, TMDB Aired.',
             'Plex shows series 2 in TMDB Aired, which has every file already, so no other order it offers is the answer.',
             'Jellyfin reads series 3 from TVDB and shows it in DVD, and TVDB Aired has every file and Jellyfin offers it.',
             'Jellyfin offers none of TMDB\'s episode groups by their own ids, so TMDB g1 is no answer for series 4.',
@@ -754,13 +755,61 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tmdbGroup-g1","name":"g1","tmdb":"g1"}]');
         $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id = 1101");
+        $now = self::NOW;
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, last_walked_at, created_at, updated_at, episode_order) VALUES (2, 'plex', '7', '{$now}', '{$now}', '{$now}', 'tmdbAiring')");
 
         self::assertSame([1 => 'switch'], $this->review()->serverGroups($kinds)->getValue());
-        self::assertSame([['count_key' => 'server-order-groups:another']], $this->rows("SELECT count_key FROM runtime.cache_shared_counts WHERE count_key LIKE 'server-order-groups:%'"), 'The halves are stored for every worker.');
+        self::assertSame([['count_key' => 'server-order-groups-by-library:another']], $this->rows("SELECT count_key FROM runtime.cache_shared_counts WHERE count_key LIKE 'server-order-groups-by-library:%'"), 'The halves are stored for every worker.');
 
-        $now = self::NOW;
-        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, last_walked_at, created_at, updated_at, episode_order) VALUES (2, 'plex', '7', '{$now}', '{$now}', '{$now}', 'tmdbGroup-g1')");
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdbGroup-g1'");
         self::assertSame([1 => 'needs'], $this->review()->serverGroups($kinds)->getValue(), 'A Plex library set to TMDB g1 shows series 1 in an order that has every file already.');
+    }
+
+    /**
+     * A Plex server that holds a series in two libraries is judged by both: the series follows each
+     * library's default, and the library whose default lacks files shows those files wrong, so the
+     * series is under Wrong Order while the server offers TMDB g1, which has every file, and the card
+     * names the order of that library.
+     */
+    public function testAServerThatHoldsASeriesInTwoLibrariesIsJudgedByEach(): void
+    {
+        $now = self::NOW;
+        $kinds = [\App\Library\EpisodeGuard\ShownEpisodeKind::Another];
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $offers = '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tmdbGroup-g1","name":"The Movie Database (g1)","tmdb":"g1"}]';
+        $this->plex(1, offers: $offers);
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_orders_json, created_at, updated_at) VALUES (1, 2, 'plex', '8', 'r1-4k', '{$offers}', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES
+            (2, 'plex', '7', 'Series', 'show', '{$now}', 'tmdbGroup-g1', '{$now}', '{$now}'), (2, 'plex', '8', 'Series 4K', 'show', '{$now}', 'tmdbAiring', '{$now}', '{$now}')");
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id = 1101");
+
+        self::assertSame([1 => 'switch'], $this->review()->serverGroups($kinds)->getValue(), 'Series 4K shows the series in TMDB Aired, which lacks a file.');
+        self::assertSame('Plex shows this series in TMDB Aired, its library\'s default, because the series sets no order of its own.', $this->userOf('plex')[2] ?? null, 'The card names the library the half is judged by.');
+
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdbGroup-g1'");
+        self::assertSame([1 => 'needs'], $this->review()->serverGroups($kinds)->getValue(), 'Both libraries show TMDB g1, which has every file.');
+    }
+
+    /**
+     * A Plex show on its library's default order, whose library Tabularr has not read the order of,
+     * shows an order that is not known, so it is no reason for Wrong Order, and the card says that the
+     * order is not read yet.
+     */
+    public function testAPlexOrderNotReadYetPutsNoSeriesUnderWrongOrder(): void
+    {
+        $now = self::NOW;
+        $kinds = [\App\Library\EpisodeGuard\ShownEpisodeKind::Another];
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tmdbGroup-g1","name":"The Movie Database (g1)","tmdb":"g1"}]');
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id = 1101");
+
+        self::assertSame([1 => 'needs'], $this->review()->serverGroups($kinds)->getValue());
+        self::assertSame([null, '', 'Plex shows this series in its library\'s default order, which Tabularr has not read yet.'], $this->userOf('plex'));
+
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at) VALUES (2, 'plex', '7', 'Series', 'show', '{$now}', 'tmdbAiring', '{$now}', '{$now}')");
+        self::assertSame([1 => 'switch'], $this->review()->serverGroups($kinds)->getValue(), 'Once read, TMDB Aired lacks a file and Plex offers TMDB g1.');
     }
 
     public function testTheSeriesWhoseFilesAPickedOrderLacksAreNamed(): void
@@ -1991,6 +2040,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
                 new \App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
                 \Tests\Support\Config\FixedLibraryRegistry::of([]),
                 $providers,
+                new \App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository($this->main, $this->logger, $this->factory),
             ),
             new \App\Tasks\Execution\TaskRegistry(),
             new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory),

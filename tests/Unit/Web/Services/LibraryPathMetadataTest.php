@@ -27,6 +27,7 @@ use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\EpisodeOrderChain;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
@@ -380,7 +381,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         $choices = new TitleMetadataChoiceRepository($this->main, $this->logger, $this->factory);
         $resolver = new MetadataChoiceResolver($choices, $this->config(), new LibraryPathChoices($libraries));
         $titleChoices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
-        $chain = new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), $libraries, $providers);
+        $chain = new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), $libraries, $providers, new EpisodeOrderRepository($this->main, $this->logger, $this->factory));
         $locales = new ProviderLocaleCatalog(new LanguageCatalog(new LanguageUtils()), new CountryCatalog());
         $orders = new MetadataChoiceOrders(
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
