@@ -796,13 +796,13 @@ changed offers to restore the backup the update made before it changed anything.
   Info* and in the log. A stopped backup reads *The backup was stopped, so no backup file was
   kept.*, and a stopped support export says that it wrote no new file, where both read *Job
   canceled.*
-- **Docs — The website's pictures show Tabularr as it is now.** The pictures of the task monitor,
-  the Run Task dialog, the detail band with its Metadata Sources line, Episode Matching, the
-  Libraries page, the Help page, the preset builders, Edit Subtitles, and the others that changed
-  since the release are taken again. The home page shows The Office waiting under *Title: No Match*
-  on Metadata Matches with the details of its first candidate open, Slam Dunk's episode order card,
-  and Batman: The Brave and the Bold in Compare Episodes, and its three preset builder pictures line
-  up at one size. *Your First Hour* shows Setup's own *Add Library* dialog.
+- **Docs — The website's pictures show Tabularr as it is now.** The pictures of the Task Monitor,
+  the Run Task dialog, the detail band with its Metadata line, Episode Matching, the Libraries page,
+  the Help page, the preset builders, Edit Subtitles, and the others that changed since the release
+  are taken again. The home page shows The Office waiting under *Title: No Match* on Metadata
+  Matches with the details of its first candidate open, Slam Dunk's Episode Matching card, and
+  Batman: The Brave and the Bold in Compare Episodes, and its three preset builder pictures line up
+  at one size. The *Your first hour* guide shows Setup's own *Add Library* dialog.
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
 - **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column
   Presets…*, *Edit Filter Presets…*, and *Edit Style Presets…*, the style builder's choice is *Show
@@ -2361,9 +2361,9 @@ changed offers to restore the backup the update made before it changed anything.
   Alt+Right, and F5 still go back, go forward, and reload.
 - **UI — A group of Episode Matching lists the series it counts while Tabularr regroups many
   series.** Just after a connection was turned on or off, or during a first scan, a group counted
-  the series it held before while its list left out each series that had moved, so Episode: Wrong
-  Order could count 135 series and say that no series was in it. The list now holds the series the
-  count counts until the background runner has stored the new groups.
+  the series it held before while its list left out each series that had moved, so Episode: No Match
+  (Wrong Order) could count 135 series and say that no series was in it. The list now holds the
+  series the count counts until the background runner has stored the new groups.
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
   words, so moving the pointer to the empty space where the button appears hid it again. The whole
