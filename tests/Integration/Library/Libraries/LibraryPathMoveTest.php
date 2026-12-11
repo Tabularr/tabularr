@@ -228,12 +228,11 @@ final class LibraryPathMoveTest extends TestCase
      * A path moved into a library that retired a row of it keeps one row there, the row it
      * brought with its first scan, so the next save of that library works.
      *
-     * These are the steps that left Anime Shows Dual with two rows of one folder on 2026-12-06.
      * Movies holds two paths, a new library takes one of them with Move to Library, the path is
      * removed from the new library and added to Movies again, which gives it a new row, and Move
-     * to Library takes that row back to the new library, which still held the retired one. The
-     * next save then read the retired row for the path, revived it beside the live one, and the
-     * database refused the save.
+     * to Library takes that row back to the new library, which still holds the retired one. Were
+     * the retired row kept, the next save would read it for the path, revive it beside the live
+     * one, and the database would refuse the save.
      */
     public function testAPathMovedIntoALibraryThatRetiredItKeepsOneRowAndTheNextSaveWorks(): void
     {
@@ -274,8 +273,8 @@ final class LibraryPathMoveTest extends TestCase
     }
 
     /**
-     * A library that already holds a live row and a retired row of one path, as Anime Shows Dual
-     * did, saves, because the sync keeps the live row and never revives the retired one, whatever
+     * A library that already holds a live row and a retired row of one path, which a move left
+     * before the move folded them, saves, because the sync keeps the live row and never revives the retired one, whatever
      * order the database reads them in and in whatever letter case the retired row spells the path.
      * The save folds the retired row into the live one, which keeps the first scan either had.
      */

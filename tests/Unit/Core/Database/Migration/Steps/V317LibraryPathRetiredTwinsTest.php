@@ -39,15 +39,15 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
              CREATE TABLE library_path_media_servers (library_path_id INTEGER NOT NULL, connection_id INTEGER NOT NULL);
              CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL);
              INSERT INTO library_paths (id, library_id, path, deleted_at, first_scan_started_at) VALUES
-                 (3, 3, '/media/Series/ANIME-DUAL', '2026-12-06 13:54:41', NULL),
-                 (61, 3, '/media/Series/ANIME-DUAL', NULL, '2026-12-06 16:27:15'),
+                 (3, 3, '/media/Series/Shows', '2026-12-06 13:54:41', NULL),
+                 (61, 3, '/media/Series/Shows', NULL, '2026-12-06 16:27:15'),
                  (4, 4, '/media/Movies', '2026-11-01 00:00:00', '2026-10-01 00:00:00'),
                  (62, 4, '/media/movies', NULL, NULL),
                  (5, 5, '/media/Kids', '2026-11-01 00:00:00', '2026-10-01 00:00:00'),
                  (63, 5, '/media/Kids', NULL, NULL),
                  (6, 6, '/media/Old', '2026-11-01 00:00:00', '2026-10-01 00:00:00'),
-                 (7, 7, '/media/Series/ANIME-DUAL', '2026-11-01 00:00:00', NULL),
-                 (8, 3, '/media/Series/ANIME-DUAL-HQ', '2026-11-01 00:00:00', NULL);
+                 (7, 7, '/media/Series/Shows', '2026-11-01 00:00:00', NULL),
+                 (8, 3, '/media/Series/Shows-Extra', '2026-11-01 00:00:00', NULL);
              INSERT INTO library_path_media_servers (library_path_id, connection_id) VALUES (3, 1), (61, 1), (4, 1);
              INSERT INTO media_files (file_path) VALUES ('/media/movies/Film (2001)/Film (2001).mkv'), ('/media/Kids More/film.mkv');",
         ));
@@ -64,9 +64,9 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
         }
         self::assertSame([
             6  => [6, '/media/Old', '2026-11-01 00:00:00', '2026-10-01 00:00:00'],
-            7  => [7, '/media/Series/ANIME-DUAL', '2026-11-01 00:00:00', null],
-            8  => [3, '/media/Series/ANIME-DUAL-HQ', '2026-11-01 00:00:00', null],
-            61 => [3, '/media/Series/ANIME-DUAL', null, '2026-12-06 16:27:15'],
+            7  => [7, '/media/Series/Shows', '2026-11-01 00:00:00', null],
+            8  => [3, '/media/Series/Shows-Extra', '2026-11-01 00:00:00', null],
+            61 => [3, '/media/Series/Shows', null, '2026-12-06 16:27:15'],
             62 => [4, '/media/movies', null, '2026-10-01 00:00:00'],
             63 => [5, '/media/Kids', null, null],
         ], $rows, 'The live rows stay, a live row with files under it takes its twin\'s first scan, and the twins are gone.');
