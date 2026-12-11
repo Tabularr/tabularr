@@ -163,7 +163,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         // the series still waiting says it again only for a provider the lead does not name.
         $lead = $again ? $notRead->sentences(self::ASKED_AGAIN_ONE, self::ASKED_AGAIN_MANY) : $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
         $named = array_diff_key($waiting, $unread) === [];
-        $message = trim($lead . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []) . ' ' . self::waitingSentence($waiting, $again, $named));
+        $message = implode(' ', array_filter([$lead, self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []), self::waitingSentence($waiting, $again, $named)], static fn(string $part): bool => $part !== ''));
         $errors = $problems !== [] || !$notRead->isEmpty() || $waiting !== [];
 
         return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors), $message)

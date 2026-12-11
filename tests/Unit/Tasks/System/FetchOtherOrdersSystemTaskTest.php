@@ -191,6 +191,16 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
             $outcome->terminalMessage(),
         );
 
+        // A run that fetched nothing has no sentence between the two, and leaves no gap for one.
+        $outcome = $this->runTask(['tmdb 0' => $pages['tmdb 0']], ['tmdb' => 2, 'tvdb' => 0])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
+        );
+
         $this->owed = false;
         $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
