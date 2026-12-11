@@ -115,7 +115,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
             <div class="settings-row-key">
                 <strong>Specials Shown as Another Episode</strong>
                 <span class="settings-row-desc">
-                    Lists each special that a media server shows as another episode in Media Server: Wrong Episodes on the Metadata Matches page, as Shows Another Episode lists a regular episode, and counts it on the series' card on the Episode Matching page. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.
+                    Counts each special that a media server shows as another episode in that server's column of the series' card on the Metadata Matches page, under Media Server: No Match, as Shows Another Episode counts a regular episode. A special counts only when Tabularr is sure which special the file holds and the server's episode ID, name, and date all disagree with it. It is off unless you turn it on, because TVDB, TMDB, and the media servers often list specials differently, and while it is off Tabularr lists no special that a media server shows.
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">

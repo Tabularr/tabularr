@@ -13,12 +13,12 @@ use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\TableChangeCounts;
+use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
@@ -97,8 +97,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     /** The media servers that take the provider's text, which a test sets to say a server does. */
     private ?ProviderTextServers $providerText = null;
 
-    /** @var list<int> The series with a file shown wrong that wait under Episode Matching. */
-    private array $waitingSeries = [];
+    /** @var array<int, string> The half of Media Server: No Match of each series a media server shows a file of wrong. */
+    private array $serverHalves = [];
 
     /** The log of the connection repository, which writes one line each time a connection's database id is looked up. */
     private SpyLogger $lookupLog;
@@ -726,8 +726,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('available')->willReturn($this->orderGroups !== null);
         $orders->method('counts')->willReturn(Result::successWithArray($this->orderGroups ?? []));
-        $orders->method('wrongViewSeries')->willReturn(Result::successWithNullableObject(null, ShownEpisodeSeries::class, ''));
-        $orders->method('waitingSeries')->willReturnCallback(fn(): Result => Result::successWithArray($this->waitingSeries));
+        $orders->method('serverGroups')->willReturnCallback(fn(): Result => Result::successWithArray($this->serverHalves));
+        $orders->method('serverPage')->willReturnCallback(function (EpisodeOrderGroup $half, array $kinds, int $limit, int $offset, ?TitleSearch $search = null, ?int $titleId = null): Result {
+            $this->wrongTitle = $titleId;
+
+            return Result::successWithArray(['rows' => [], 'total' => count(array_filter($this->serverHalves, static fn(string $group, int $id): bool => $group === $half->value && ($titleId === null || $id === $titleId), ARRAY_FILTER_USE_BOTH))]);
+        });
 
         return $orders;
     }
@@ -855,41 +859,29 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'all'], $this->review()->startTypes());
     }
 
-    public function testWrongInMediaServerOfOneSeriesCountsAndNamesItAlone(): void
+    /**
+     * Media Server: No Match narrowed to one series counts the series alone in its halves and names
+     * it, and counts every series of the page for the count beside its name, as the Matches list does.
+     */
+    public function testMediaServerNoMatchOfOneSeriesCountsAndNamesItAlone(): void
     {
-        $page = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
-        self::assertSame(['Some Show (2024)', ['another' => 2], 2, 7], [$page['series'], $page['groups'], $page['total'], $this->wrongTitle]);
+        $this->serverHalves = [7 => 'switch', 9 => 'switch', 4 => 'needs'];
 
-        self::assertSame('A series that is gone', $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 8))->getValue()['series']);
-        self::assertSame('', $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue()['series']);
+        $page = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
+        self::assertSame(['Some Show (2024)', ['switch' => 1, 'needs' => 0], 3, 1, 7], [$page['series'], $page['groups'], $page['whole'], $page['total'], $this->wrongTitle]);
+
+        self::assertSame('A series that is gone', $this->review()->page(new ReviewMatchesQuery('wrong', group: 'needs', titleId: 8))->getValue()['series']);
+        $all = $this->review()->page(new ReviewMatchesQuery('wrong', group: 'needs'))->getValue();
+        self::assertSame(['', ['switch' => 2, 'needs' => 1], 3, 1], [$all['series'], $all['groups'], $all['whole'], $all['total']]);
         self::assertNull($this->wrongTitle);
     }
 
-    /**
-     * The files of one series are listed in one view of Media Server Matching: Order Pending
-     * while the series waits under Episode Matching, and Wrong Episodes when it does not.
-     */
-    public function testTheFilesOfOneSeriesAreListedInTheViewItsSeriesBelongsTo(): void
+    /** Each series is listed on the half of Media Server: No Match its media servers' orders put it in, and a series no server shows wrong on none. */
+    public function testEachSeriesIsListedOnTheHalfItsServersOrdersPutItIn(): void
     {
-        $this->waitingSeries = [7, 9];
+        $this->serverHalves = [7 => 'switch', 4 => 'needs'];
 
-        self::assertSame(ReviewMatchesQuery::WRONG_WAITING, $this->review()->wrongViewOf(7));
-        self::assertSame(ReviewMatchesQuery::WRONG, $this->review()->wrongViewOf(8));
-    }
-
-    /**
-     * A view of Media Server Matching narrowed to one series counts the whole view for the count
-     * beside its name, as the Matches list does, and the series alone for its kind buttons.
-     */
-    public function testAViewNarrowedToOneSeriesCountsTheWholeViewForItsName(): void
-    {
-        $this->wrongKinds = ['another' => 7631];
-
-        $one = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
-        $all = $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue();
-
-        self::assertSame([['another' => 2], 7631], [$one['groups'], $one['whole']]);
-        self::assertSame([['another' => 7631], 7631], [$all['groups'], $all['whole']]);
+        self::assertSame(['switch', 'needs', ''], [$this->review()->serverHalfOf(7), $this->review()->serverHalfOf(4), $this->review()->serverHalfOf(8)]);
     }
 
     /**

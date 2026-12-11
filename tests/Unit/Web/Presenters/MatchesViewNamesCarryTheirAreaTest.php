@@ -54,9 +54,9 @@ final class MatchesViewNamesCarryTheirAreaTest extends TestCase
     {
         $root = $this->createTemporaryDirectory('matches-view-names');
         mkdir($root . '/src/Web/Views', 0o777, true);
-        file_put_contents($root . '/src/Web/Views/a.php', "<?php\n// Potential Match in a comment is no text a person reads.\necho 'Choose it on Potential Match.';\necho 'Choose it on Title: Potential Match.';\n?>\n<p>Open Order Found</p>\n");
+        file_put_contents($root . '/src/Web/Views/a.php', "<?php\n// Potential Match in a comment is no text a person reads.\necho 'Choose it on Potential Match.';\necho 'Choose it on Title: Potential Match.';\n?>\n<p>Open Wrong Order</p>\n");
 
-        self::assertSame(['src/Web/Views/a.php:3 names Potential Match', 'src/Web/Views/a.php:6 names Order Found'], self::bareNames($root));
+        self::assertSame(['src/Web/Views/a.php:3 names Potential Match', 'src/Web/Views/a.php:6 names Wrong Order'], self::bareNames($root));
     }
 
     /**
@@ -111,7 +111,7 @@ final class MatchesViewNamesCarryTheirAreaTest extends TestCase
     private static function names(): array
     {
         $names = [];
-        foreach ([ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::YOURS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::WRONG_WAITING, ReviewMatchesQuery::COMPARE_RECORDS, ReviewMatchesQuery::COMPARE_SEASONS] as $view) {
+        foreach ([ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::YOURS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::COMPARE_RECORDS, ReviewMatchesQuery::COMPARE_SEASONS] as $view) {
             $names[] = MatchesViewName::label($view);
         }
         foreach (['TMDB', 'TVDB'] as $provider) {

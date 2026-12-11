@@ -45,7 +45,7 @@ final readonly class ProviderMatchesNotifier
 
     /**
      * The body event after which a view of Metadata Matches draws its page again in place, which
-     * a Hide, a Hide All, or an Unhide that took rows off the page raises, so the later rows move up.
+     * a Hide or an Unhide that took rows off the page raises, so the later rows move up.
      */
     public const string REFILL_EVENT = 'review-matches-refill';
 

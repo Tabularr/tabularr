@@ -366,7 +366,9 @@ from TVDB no longer drop the kept counts of Metadata Matches. V286 adds `file_si
 `file_mtime`, and `edge_hash` to the counted columns of `media_files`, so a view that shows a
 total size, a Duplicate Group Size filter, and the rollups of titles and volumes are kept across
 commits to other tables. A scan that finds a file changed writes its size and time in the same
-update as the rest of the file, so it moves the count once, as before.
+update as the rest of the file, so it moves the count once, as before. V320 adds `episode_order`
+to the counted columns of `mediaserver_libraries`, so the halves of Media Server: No Match, which
+read the order a Plex library shows its series in, are kept until a library's order changes.
 
 V293 adds `idx_metadataprovider_titles_fetched`, a partial index of the fetched rows of
 `metadataprovider_titles` with their connection, title, provider ID, and TheTVDB and TMDB IDs,

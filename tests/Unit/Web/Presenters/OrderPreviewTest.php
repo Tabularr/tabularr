@@ -290,7 +290,7 @@ final class OrderPreviewTest extends TestCase
         self::assertSame(2, self::shownNow($show, [$wrong, $right, $none])->shownWrongCount());
         self::assertSame(0, self::shownNow($show, [$right])->shownWrongCount());
         $counts = self::shownNow($show, [$wrong, $right, $none])->filterCounts();
-        self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Wrong Episodes filter counts the files shown wrong now.');
+        self::assertSame([['900' => 3], ['900' => 2]], [$counts[''], $counts['shown']], 'The Shown as Wrong filter counts the files shown wrong now.');
         self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbAiring', '', new EpisodeOrderPlan(7, [$show], 'tvdbAiring', ['900' => [$wrong]])))->showsOrderNow());
         self::assertFalse((new OrderPreview(7, 'Some Show', [$show], 'tvdbDvd', 'Gone.', new EpisodeOrderPlan(7, [$show], 'tvdbDvd', ['900' => [$wrong]])))->showsOrderNow(), 'A problem says why instead.');
     }

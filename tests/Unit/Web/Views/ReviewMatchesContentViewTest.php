@@ -55,13 +55,12 @@ final class ReviewMatchesContentViewTest extends TestCase
             ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'The mark above each title says why it has no TMDB match'],
             ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'The mark above each title says why it has no TVDB match'],
             ReviewMatchesQuery::MOVED => ['Moved', 'Keep as One Title moves the title to the new folder'],
-            ReviewMatchesQuery::WRONG => ['Wrong Episodes', 'A file leaves the list when the media server shows the episode it holds.'],
-            ReviewMatchesQuery::WRONG_WAITING => ['Order Pending', 'A file here often shows right once its series has the order that fits it'],
+            ReviewMatchesQuery::WRONG => ['No Match', 'Each series listed here has files that a media server shows as the wrong episode'],
             ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'A title you unhide goes back to'],
         ];
         foreach ($views as $view => [$label, $opening]) {
             // A view of Media Server Matching counts its kinds, which its page model always holds.
-            $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 3, $label, groups: str_starts_with($view, ReviewMatchesQuery::WRONG) ? ['another' => 2, 'unmatched' => 1] : []);
+            $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 3, $label, groups: $view === ReviewMatchesQuery::WRONG ? ['switch' => 2, 'needs' => 1] : []);
             $head = strpos($html, '<div class="pm-view-head" id="review-matches-head"');
             self::assertNotFalse($head, $view);
             $icon = $view === ReviewMatchesQuery::NEEDS_REVIEW ? '<i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> ' : '';
@@ -70,7 +69,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub"(?: role="note" tabindex="0" data-tooltip="[^"]+")?>' . preg_quote($opening, '~') . '~', $html, $match, PREG_OFFSET_CAPTURE), $view . ' describes itself as "' . $opening . '".');
             // No match leaves the description past every line, so the check below fails.
             $description = $match === [] ? PHP_INT_MAX : $match[0][1];
-            self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
+            self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
     }
@@ -86,8 +85,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null);
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS, search: 'star & co'), [$row], ['switch' => 133]);
 
-        self::assertStringContainsString('<h2 class="pm-view-name">Order Found <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
-        self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . htmlspecialchars(EpisodeOrderGroup::Switch->description(), ENT_QUOTES), $html);
+        self::assertStringContainsString('<h2 class="pm-view-name">No Match <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
+        self::assertStringContainsString('aria-pressed="true" data-tooltip="' . htmlspecialchars(EpisodeOrderGroup::Switch->description(), ENT_QUOTES) . '"', $html, 'The half the page shows says what it lists on its switch.');
         $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar list-toolbar--top"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
@@ -328,7 +327,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      * EPISODE-MATCHING-WRONG-FILE-DIALOG m446g: under its title every card says why the series is in
      * its group in the info callout the app uses for notes, through its component, before the season
      * table: what keeps the closest order from fitting, by kind, on a No Match card, and that TVDB
-     * lists a series in a random order where it does. An Order Found card whose order fits says
+     * lists a series in a random order where it does. A Wrong Order card whose order fits says
      * nothing of it in a callout, because its table shows the order by its count and its Closest tag
      * and Tabularr's icon on the row of the order it uses. The card says each thing once, so no other
      * line repeats it.
@@ -351,7 +350,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $found = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 10], [$fits, $closest], '', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$tabularr]);
         $html = $render($found);
         self::assertStringNotContainsString('has all 10 files at the same episode number', $html, 'No sentence says what the table shows.');
-        self::assertStringNotContainsString('data-card-reason', $html, 'An Order Found card with nothing else to say has no callout.');
+        self::assertStringNotContainsString('data-card-reason', $html, 'A Wrong Order card with nothing else to say has no callout.');
         self::assertMatchesRegularExpression('~data-season-name="TMDB Aired">.*?<small[^>]*>Closest</small>.*?<td class="pm-seasons__fit is-all">10 of 10</td>~s', $html, 'The table shows the order that fits by its count and its Closest tag.');
         self::assertMatchesRegularExpression('~data-season-name="TVDB Aired">.*?pm-users__logo--tabularr~s', $html, 'Tabularr\'s icon stands on the row of the order it uses.');
 
@@ -643,15 +642,16 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testEpisodesOnServersCountsItsWholeViewAndNamesWhereItsKindsAreTurnedOn(): void
     {
         $view = static fn(ReviewMatchesQuery $query, array $groups, int $total): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''],
             'query' => $query,
         ]);
 
-        $narrowed = $view(new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'unmatched', providers: self::PROVIDERS, search: 'star'), ['another' => 346, 'unmatched' => 254], 3);
+        $narrowed = $view(new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'needs', providers: self::PROVIDERS, search: 'star'), ['switch' => 346, 'needs' => 254], 3);
         $off = $view(new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS), [], 0);
 
-        self::assertStringContainsString('Wrong Episodes <span class="pm-view-count" id="review-matches-total">600</span>', $narrowed);
-        self::assertStringContainsString("Turn one on in the Title Matching section of Settings\u{00A0}→\u{00A0}Metadata to list its files here.", $off);
+        self::assertStringContainsString('No Match <span class="pm-view-count" id="review-matches-total">600</span>', $narrowed);
+        self::assertStringContainsString('Shows Another Episode and Not Matched are turned off.', $off);
+        self::assertStringContainsString("Turn one on in the Title Matching section of Settings\u{00A0}→\u{00A0}Metadata to list its series here.", $off);
         self::assertStringNotContainsString("Settings\u{00A0}→\u{00A0}Connections", $off);
     }
 
@@ -704,8 +704,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $emby = new ShownEpisodeRow(41, 5, 'Pokemon', 1997, 'emby', 'Emby Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', $name, null, '2026-11-24 12:00:00', $name . '.mkv');
         $plex = new ShownEpisodeRow(42, 5, 'Pokemon', 1997, 'plex', 'Plex Main', 3, '7', '703', ShownEpisodeKind::Another, 25, 43, 'The Road Most Traveled', 'Episode 43', null, '2026-11-24 12:00:00', $name . '.mkv');
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['another' => 1, 'unmatched' => 1], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
-            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS),
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['titles' => 0, 'files' => 2], 'whole' => 2, 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Hidden', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, group: ReviewMatchesQuery::HIDDEN_FILES, providers: self::PROVIDERS),
         ]);
 
         self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" data-tooltip="' . preg_quote(htmlspecialchars("Emby shows the file's name rather than an episode. Found ", ENT_QUOTES), '~') . '[^"]*">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="emby"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">No episode</span>~', $html);
@@ -713,28 +713,27 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * The table names each series once, in a heading row over its files, with how many files of
-     * it the whole view holds, read across every page, and Hide All, which hides the files of the
-     * kind the view lists. A series whose files the page's order parts has a heading over each run.
+     * The table of Hidden Files names each series once, in a heading row over its files, with how
+     * many hidden files of it the whole view holds, read across every page. A series whose files
+     * the page's order parts has a heading over each run.
      */
-    public function testEachSeriesHasAHeadingWithItsWholeCountAndHideAll(): void
+    public function testEachSeriesHasAHeadingWithItsWholeCount(): void
     {
         $row = static fn(int $id, int $titleId, string $title, int $number): ShownEpisodeRow => new ShownEpisodeRow($id, $titleId, $title, 2020, 'plex', 'Plex', 3, '7', 'r' . $id, ShownEpisodeKind::Unmatched, 1, $number, 'Episode ' . $number, '', null, '2026-11-24 12:00:00', $title . ' S01E0' . $number . '.mkv');
         $wrong = [['row' => $row(1, 5, 'Harbor Lights', 1), 'link' => ''], ['row' => $row(2, 5, 'Harbor Lights', 2), 'link' => ''], ['row' => $row(3, 6, 'Cold Water', 1), 'link' => ''], ['row' => $row(4, 5, 'Harbor Lights', 3), 'link' => '']];
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'seriesFiles' => [5 => 40, 6 => 1], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 1, 'pages' => 2, 'label' => 'Wrong Episodes', 'error' => ''],
-            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'unmatched', providers: self::PROVIDERS),
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'seriesFiles' => [5 => 40, 6 => 1], 'groups' => ['titles' => 0, 'files' => 41], 'whole' => 41, 'series' => '', 'total' => 41, 'page' => 1, 'pages' => 2, 'label' => 'Hidden', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, group: ReviewMatchesQuery::HIDDEN_FILES, providers: self::PROVIDERS),
         ]);
 
         self::assertSame(3, substr_count($html, '<tr class="pm-wrong-head">'), 'Harbor Lights, Cold Water, then Harbor Lights again.');
         self::assertSame(2, substr_count($html, '><bdi>Harbor Lights (2020)</bdi></a>'));
         self::assertSame(2, substr_count($html, '<span class="pm-wrong-head__count">40 files</span>'), 'The count is the whole view\'s, not the page\'s run.');
         self::assertStringContainsString('<span class="pm-wrong-head__count">1 file</span>', $html);
-        self::assertStringContainsString('hx-post="/ui/title/5/wrong-episodes/hide" hx-vals="' . htmlspecialchars('{"from":"review","group":"unmatched"}', ENT_QUOTES) . '"', $html);
+        self::assertStringNotContainsString('/wrong-episodes/hide"', $html, 'The files are hidden already, so a heading has no Hide All.');
         self::assertStringContainsString('<code class="code-token code-token--clip"><span class="pm-wrong-code">S01E02</span></code>', $html);
         $table = substr($html, (int) strpos($html, '<table class="data-table data-table--inset data-table--fixed pm-wrong-table">'));
         self::assertStringNotContainsString(' title="', substr($table, 0, (int) strpos($table, '</table>')), 'Every hover in the table is the tooltip of Tabularr, never a title of the browser.');
-        self::assertStringContainsString('data-tooltip="Hide every file of this series listed here"', $html);
     }
 
     /**
@@ -745,8 +744,8 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testTheParamsHoldTheAddressesThatDrawThePageAgainInPlace(): void
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'seriesFiles' => [], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 3, 'pages' => 3, 'label' => 'Wrong Episodes', 'error' => ''],
-            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, page: 3, group: 'unmatched', providers: self::PROVIDERS),
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'seriesFiles' => [], 'groups' => ['switch' => 0, 'needs' => 41], 'series' => '', 'total' => 41, 'page' => 3, 'pages' => 3, 'label' => 'No Match', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, page: 3, group: 'needs', providers: self::PROVIDERS),
         ]);
 
         self::assertMatchesRegularExpression('~<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh\?view=wrong[^"]*&amp;page=3[^"]*" data-page-url="/metadata-matches/[a-z-]+\?view=wrong[^"]*&amp;page=3~', $html);
@@ -891,18 +890,20 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
-     * as the Matches list does, and its kind buttons count the files of that series.
+     * Media Server: No Match narrowed to one series counts the whole page beside its name, as the
+     * Matches list does, and the switch counts that series on its half.
      */
     public function testAViewNarrowedToOneSeriesCountsTheWholeViewBesideItsNameAndTheSeriesOnItsKinds(): void
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 20, 'unmatched' => 0], 'whole' => 7631, 'series' => '2 Broke Girls (2011)', 'total' => 20, 'page' => 1, 'pages' => 1, 'label' => 'Order Pending', 'error' => ''],
-            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG_WAITING, providers: self::PROVIDERS, titleId: 5),
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['switch' => 0, 'needs' => 1], 'whole' => 7631, 'series' => '2 Broke Girls (2011)', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'needs', providers: self::PROVIDERS, titleId: 5),
         ]);
 
-        self::assertStringContainsString('Order Pending <span class="pm-view-count" id="review-matches-total">7,631</span>', $html);
-        self::assertMatchesRegularExpression('~>All <span class="segmented-control__count">20</span></button>~', $html);
+        self::assertStringContainsString('No Match <span class="pm-view-count" id="review-matches-total">7,631</span>', $html);
+        self::assertMatchesRegularExpression('~>No Matching Order <span class="segmented-control__count">1</span></button>~', $html);
+        self::assertStringContainsString('No media server shows a wrong episode of 2 Broke Girls (2011) under No Matching Order.', $html, 'A series whose card is not drawn says so.');
+        self::assertMatchesRegularExpression('~<p class="pm-narrowed" id="review-matches-narrowed">\s*<button type="button" class="chip" hx-get="/partials/metadata-matches\?view=wrong&amp;group=needs"[^>]*>Series: 2 Broke Girls \(2011\) <i~', $html, 'The chip of the series takes the filter off.');
     }
 
     public function testSearchMatchNamesTheSearchWherePeopleMeetIt(): void
@@ -1350,7 +1351,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             'hidden files' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_FILES, []],
             'moved' => [ReviewMatchesQuery::MOVED, '', []],
             'wrong' => [ReviewMatchesQuery::WRONG, '', []],
-            'wrong waiting' => [ReviewMatchesQuery::WRONG_WAITING, '', []],
+            'wrong needs' => [ReviewMatchesQuery::WRONG, 'needs', ['groups' => ['switch' => 0, 'needs' => 0]]],
             'yours' => [ReviewMatchesQuery::YOURS, '', []],
             'search' => [ReviewMatchesQuery::NEEDS_REVIEW, '', [], 'heat'],
         ];

@@ -35,6 +35,7 @@ final class MatchesOverviewTest extends TestCase
     public function testWhileTitlesWaitsTheTopBarCountsItWithoutReadingTheOtherAreas(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->expects(self::never())->method('counts');
         $wrong = $this->createMock(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
@@ -46,26 +47,24 @@ final class MatchesOverviewTest extends TestCase
         self::assertSame(['count' => 3, 'name' => 'Metadata Matches, 3 titles wait under Title Matching'], self::overview($titles, $orders, $wrong)->waiting());
     }
 
-    public function testTheFilesShownWrongAreSplitByWhetherTheirSeriesWaitsUnderEpisodes(): void
+    public function testMediaServerMatchingCountsTheSeriesOfEachHalfOfItsNoMatchPage(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('available')->willReturn(true);
         $orders->method('snapshot')->willReturn(Result::successWithObject(new EpisodeOrderGroupSnapshot()));
         $orders->method('counts')->willReturn(Result::successWithArray([]));
-        $orders->method('waitingSeries')->willReturn(Result::successWithArray([4, 9]));
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([4 => 'switch', 9 => 'needs', 12 => 'switch']));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(6));
         $wrong->method('servers')->willReturn(Result::successWithArray([['connectionId' => 1, 'name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]));
-        $wrong->method('counts')->willReturnCallback(static fn(?int $titleId = null, $search = null, ?ShownEpisodeSeries $series = null): Result => Result::successWithArray(
-            $series !== null && !$series->except && $series->titleIds === [4, 9] ? ['another' => 3, 'unmatched' => 1] : ['another' => 10, 'unmatched' => 5],
-        ));
+        $wrong->method('counts')->willReturn(Result::successWithArray(['another' => 10, 'unmatched' => 5]));
 
         $overview = self::overview(self::titlesWithNothingWaiting(), $orders, $wrong);
         $figures = $overview->figures()->getValue();
 
-        self::assertSame([11, 4, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->wrongShown, $figures->wrongWaiting, $figures->servers]);
+        self::assertSame([['switch' => 2, 'needs' => 1], 15, [['name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]], [$figures->serverGroups, $figures->wrongFiles, $figures->servers]);
         self::assertSame(6, $figures->hidden, 'Hidden counts the files a person hid beside the titles.');
-        self::assertSame(['count' => 11, 'name' => 'Metadata Matches, 11 files wait under Media Server Matching'], $overview->waiting());
+        self::assertSame(['count' => 3, 'name' => 'Metadata Matches, 3 series wait under Media Server Matching'], $overview->waiting());
     }
 
     /**
@@ -76,6 +75,7 @@ final class MatchesOverviewTest extends TestCase
     public function testTheFiguresCountTheMediaServersThatAreTurnedOn(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->method('available')->willReturn(false);
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
@@ -100,6 +100,7 @@ final class MatchesOverviewTest extends TestCase
     public function testTheFiguresSayWhetherAPlexConnectionIsTurnedOn(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->method('available')->willReturn(false);
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
@@ -112,11 +113,12 @@ final class MatchesOverviewTest extends TestCase
         self::assertFalse($figures(StubConnectionRegistry::of([StubConnectionRegistry::connection('plex', enabled: false)])), 'A Plex turned off is none.');
     }
 
-    public function testWhileEpisodesIsOffEveryFileShownWrongIsShownWrong(): void
+    /** Media Server Matching judges each media server alone, so it counts its series while Episode Matching is off. */
+    public function testWhileEpisodesIsOffMediaServerMatchingStillCountsItsSeries(): void
     {
-        $orders = $this->createMock(EpisodeOrderReview::class);
+        $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('available')->willReturn(false);
-        $orders->expects(self::never())->method('waitingSeries');
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([4 => 'needs']));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('servers')->willReturn(Result::successWithArray([['connectionId' => 1, 'name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]));
@@ -124,7 +126,7 @@ final class MatchesOverviewTest extends TestCase
 
         $figures = self::overview(self::titlesWithNothingWaiting(), $orders, $wrong)->figures()->getValue();
 
-        self::assertSame([false, 15, 0], [$figures->episodesOn, $figures->wrongShown, $figures->wrongWaiting]);
+        self::assertSame([false, ['switch' => 0, 'needs' => 1], 15], [$figures->episodesOn, $figures->serverGroups, $figures->wrongFiles]);
     }
 
     public function testWhileNothingWaitsTheTopBarCountsNothingAndSaysSo(): void
@@ -133,7 +135,7 @@ final class MatchesOverviewTest extends TestCase
         $orders->method('available')->willReturn(true);
         $orders->method('snapshot')->willReturn(Result::successWithObject(new EpisodeOrderGroupSnapshot()));
         $orders->method('counts')->willReturn(Result::successWithArray([]));
-        $orders->method('waitingSeries')->willReturn(Result::successWithArray([]));
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('servers')->willReturn(Result::successWithArray([]));
@@ -153,7 +155,7 @@ final class MatchesOverviewTest extends TestCase
         $orders->method('available')->willReturn(true);
         $orders->method('snapshot')->willReturn(Result::successWithObject(new EpisodeOrderGroupSnapshot()));
         $orders->method('counts')->willReturn(Result::successWithArray([]));
-        $orders->method('waitingSeries')->willReturn(Result::successWithArray([]));
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('servers')->willReturn(Result::successWithArray([]));
@@ -185,7 +187,7 @@ final class MatchesOverviewTest extends TestCase
         $orders->method('available')->willReturn(true);
         $orders->expects(self::exactly(2))->method('snapshot')->willReturn(Result::successWithObject(new EpisodeOrderGroupSnapshot()));
         $orders->method('counts')->willReturn(Result::successWithArray(['switch' => 2, 'needs' => 5, 'fits' => 900]));
-        $orders->method('waitingSeries')->willReturn(Result::successWithArray([]));
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('servers')->willReturn(Result::successWithArray([['connectionId' => 1, 'name' => 'Plex Main', 'shown' => 500, 'wrong' => 15]]));
@@ -206,6 +208,7 @@ final class MatchesOverviewTest extends TestCase
     public function testTheTopBarOfAMetadataMatchesPageCountsFromTheFiguresThePageRead(): void
     {
         $orders = $this->createMock(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->expects(self::never())->method('snapshot');
         $orders->expects(self::never())->method('counts');
         $wrong = $this->createMock(WrongEpisodeReview::class);
@@ -230,6 +233,7 @@ final class MatchesOverviewTest extends TestCase
     public function testTheRefresherReadsTheFiguresAndTheCountsTheTopBarReads(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->method('available')->willReturn(false);
         $wrong = self::createStub(WrongEpisodeReview::class);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));

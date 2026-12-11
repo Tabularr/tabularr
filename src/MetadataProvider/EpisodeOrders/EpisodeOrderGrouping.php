@@ -6,7 +6,6 @@ namespace App\MetadataProvider\EpisodeOrders;
 
 use App\Config\Model\MediaKind;
 use App\Core\Utils\Json;
-use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
@@ -17,8 +16,9 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
  * new grouping and a page of a group runs for the rows it shows. See docs/METADATA_PROVIDERS.md
  * "The Episode Matching area".
  *
- * The rules read the rows of TMDB and TVDB alike and every media server alike, because the area
- * matches a series' files to episodes in whichever order fits them, of either provider.
+ * The rules read the rows of TMDB and TVDB alike, because the area matches a series' files to
+ * episodes in whichever order fits them, of either provider, and no rule reads what a media server
+ * shows, which Media Server Matching judges.
  *
  * A change to the rules changes what every stored group should be, so it comes with a schema
  * step that marks every series as owed, and `cache_episode_order_groups` names each table and
@@ -42,20 +42,18 @@ final class EpisodeOrderGrouping
      * a Match when neither provider matched it.
      *
      * A series is Matched when the stored order of the row Tabularr numbers it by, which
-     * {@see MetadataProviderNumberingRow} names, has every file at its episode number and no media
-     * server whose rows Tabularr judges shows a file wrong, which leaves out a file a person hid
-     * from Media Server Matching and a special, because no order fixes a special. Order Found holds a series that is not Matched but that an order
-     * of either provider fits, the stored order of either row or any other order the provider
-     * offers, because that order is not yet the one Tabularr numbers by or not yet the one each
-     * media server shows. No Match holds the rest.
+     * {@see MetadataProviderNumberingRow} names, has every file at its episode number, whatever a
+     * media server shows, because the area asks only about the order Tabularr numbers the series by,
+     * and Media Server Matching asks about what each media server shows. Wrong Order, stored as
+     * `switch`, holds a series that is not Matched but that an order of either provider fits, the
+     * stored order of either row or any other order the provider offers, and No Match, stored as
+     * `needs`, holds the rest. Episode: No Match lists both, with a switch between them.
      *
-     * Every media server is judged alike, Plex, Jellyfin, and Emby, through the files it shows
-     * wrong, whatever order it shows the series in. `ms` is the first item of a server that shows a
-     * series in an order chosen from a list, such as Plex, whose types `:order_list_servers` binds
-     * as a JSON list. Jellyfin and Emby store the orders they offer too, but they take each episode's
-     * number from its file, so a card shows them in columns of their own. `library_episode_order` is
-     * the order of that item's library, which its series follow when they set none. The row of a
-     * card reads both, and no rule does.
+     * `ms` is the first item of a server that shows a series in an order chosen from a list, such
+     * as Plex, whose types `:order_list_servers` binds as a JSON list. Jellyfin and Emby store the
+     * orders they offer too, but they take each episode's number from its file, so a card shows them
+     * in columns of their own. `library_episode_order` is the order of that item's library, which its
+     * series follow when they set none. The row of a card reads both, and no rule does.
      *
      * `$where` is literal SQL over bound values, never a value.
      */
@@ -66,12 +64,6 @@ final class EpisodeOrderGrouping
         $waits = static fn(string $row, string $choice): string => '(' . $row . '.id IS NOT NULL AND ' . $row . '.episodes_fetched_at IS NULL AND ' . $choice . '.not_on_provider_at IS NULL)';
         $byTvdb = MetadataProviderNumberingRow::byTvdbSql('p', 'v');
         $numbered = 'CASE WHEN ' . $byTvdb . ' THEN v.episodes_fit ELSE p.episodes_fit END = 1';
-        // A special a server shows wrong keeps its series Matched, because no episode order counts a
-        // special, so no order fixes it, and it is listed under Wrong Episodes.
-        $shownWrong = 'EXISTS (SELECT 1 FROM media_entries wme CROSS JOIN mediaserver_entries wse ON wse.media_entry_id = wme.id AND wse.shown_episode IS NOT NULL AND wse.shown_episode_hidden_at IS NULL
-                                 JOIN connections c ON c.id = wse.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
-                                 JOIN media_volumes wmv ON wmv.id = wme.media_volume_id AND wmv.number IS NOT 0
-                                WHERE wme.media_title_id = mt.id)';
         $fits = 'o.media_title_id = mt.id AND ((o.service = :tmdb AND p.id IS NOT NULL) OR (o.service = :tvdb AND v.id IS NOT NULL))
                  AND o.at_number > 0 AND o.at_another = 0 AND o.needs_review = 0 AND o.without_match = 0';
 
@@ -90,7 +82,7 @@ final class EpisodeOrderGrouping
                            WHEN " . $none . " AND (c.not_on_provider_at IS NOT NULL OR cv.not_on_provider_at IS NOT NULL OR p.episodes_fetched_at IS NOT NULL OR v.episodes_fetched_at IS NOT NULL) THEN 'not'
                            WHEN " . $none . " THEN 'unmatched'
                            WHEN p.episodes_fit IS NULL AND v.episodes_fit IS NULL THEN 'uncounted'
-                           WHEN (" . $numbered . ') AND NOT ' . $shownWrong . " THEN 'fits'
+                           WHEN " . $numbered . " THEN 'fits'
                            WHEN p.episodes_fit = 1 OR v.episodes_fit = 1 OR EXISTS (SELECT 1 FROM metadataprovider_episode_orders o WHERE " . $fits . ") THEN 'switch'
                            ELSE 'needs'
                        END AS grp

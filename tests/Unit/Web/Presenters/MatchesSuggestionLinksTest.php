@@ -42,12 +42,17 @@ final class MatchesSuggestionLinksTest extends TestCase
             MatchesArea::Titles,
             'Title: Missing TMDB',
         ];
-        yield 'series ready to switch' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['switch' => 135]), MatchesArea::Episodes, 'Episode: Order Found'];
+        yield 'series ready to switch' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['switch' => 135]), MatchesArea::Episodes, 'Episode: No Match'];
         yield 'series that need a person' => [new MatchesFigures(missing: self::PROVIDERS, orderGroups: ['needs' => 7]), MatchesArea::Episodes, 'Episode: No Match'];
-        yield 'files shown wrong' => [
-            new MatchesFigures(missing: self::PROVIDERS, wrongShown: 9, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 9]]),
+        yield 'series a server shows in the wrong order' => [
+            new MatchesFigures(missing: self::PROVIDERS, serverGroups: ['switch' => 3], wrongFiles: 9, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 9]]),
             MatchesArea::Servers,
-            'Media Server: Wrong Episodes',
+            'Media Server: No Match',
+        ];
+        yield 'series no order a server offers matches' => [
+            new MatchesFigures(missing: self::PROVIDERS, serverGroups: ['needs' => 2], wrongFiles: 9, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 9]]),
+            MatchesArea::Servers,
+            'Media Server: No Match',
         ];
     }
 

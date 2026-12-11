@@ -6,10 +6,15 @@ namespace App\Web\Presenters;
 
 /**
  * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
- * three that wait for a person, the one a click finishes before the one that needs a choice and the
- * one that needs a file renamed, then the series that need nothing now, and last Hidden, Set by You,
- * and Set in Plex. A series in No Episode Number, Set by You, or Set in Plex is in its other group
- * too, because each of those lists something about a series rather than the state of its order.
+ * three that wait for a person, then the series that need nothing now, and last Hidden, Set by You,
+ * and Set in Media Servers. Wrong Order and No Matching Order are the two halves of one page, Episode:
+ * No Match, the series whose order in Tabularr lacks a file at its episode number, with a switch
+ * between the half where another order has every file, which a click finishes, and the half where
+ * no order has. A series in No Episode Number, Set by You, or Set in Media Servers is in its other
+ * group too, because each of those lists something about a series rather than the state of its order.
+ *
+ * Media Server: No Match uses the two halves too, Wrong Order and No Matching Order, for what each
+ * media server shows, which {@see \App\Web\Services\MediaServerOrderAnswer} decides.
  */
 enum EpisodeOrderGroup: string
 {
@@ -76,8 +81,8 @@ enum EpisodeOrderGroup: string
     public function label(): string
     {
         return match ($this) {
-            self::Switch     => 'Order Found',
-            self::Needs      => 'No Match',
+            self::Switch     => 'Wrong Order',
+            self::Needs      => 'No Matching Order',
             self::NoEpisodeNumber => 'No Episode Number',
             self::NotMatched => 'Missing a Match',
             self::NotFetched => 'Not Fetched',
@@ -92,13 +97,13 @@ enum EpisodeOrderGroup: string
     public function description(): string
     {
         return match ($this) {
-            self::Switch     => 'Each series listed here has an order, of TMDB or of TVDB, with every file at the same episode number, but Tabularr numbers it by another order, or a media server shows some of its files as the wrong episode. Click that order\'s name on a card to see what the order would do in Tabularr, on each media server, and in your files.',
+            self::Switch     => 'Each series listed here has an order, of TMDB or of TVDB, with every file at the same episode number, but Tabularr numbers it by another order. Click that order\'s name on a card to see what the order would do in Tabularr, on each media server, and in your files.',
             self::Needs      => 'Each series listed here has some files at another episode number in every order of TMDB and of TVDB. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on its provider.',
             self::NoEpisodeNumber => 'Each series listed here has a file whose name has no episode number, so Tabularr matches the file to no episode. Its card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan.',
             self::NotMatched => 'Each series listed here has no match on TMDB or on TVDB, so Tabularr holds none of its episodes. Choose its match under Title Matching, or add the series to TMDB or TVDB if neither has it.',
             self::NotFetched => 'Each series listed here is matched on TMDB or on TVDB, but its episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Title Matching lists the series so you can choose another match.',
             self::NotOnTmdb  => 'Each series listed here has no episodes on the page of its match on TMDB or on TVDB, or you marked it as not on the provider. Add the episodes on the provider, or choose Clear Decision on the Overview tab of the series.',
-            self::Fits       => 'Each series listed here has every file at the same episode number in the order Tabularr numbers it by, of TMDB or of TVDB, and no media server shows a file outside the specials as the wrong episode. Nothing needs to be done.',
+            self::Fits       => 'Each series listed here has every file at the same episode number in the order Tabularr numbers it by, of TMDB or of TVDB, so nothing needs to be done in Tabularr. What each media server shows is under Media Server Matching.',
             self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
             self::Chosen     => 'Each series listed here has an episode order that you set in Tabularr, the newest first. Undo hands the series back to the order Tabularr chooses itself.',
             self::Changed    => 'Each series listed here has an order that Tabularr set on a media server, which its row names. Undo… sets the order it had before on that server.',

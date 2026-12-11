@@ -206,7 +206,7 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * The line over the title, the term of the series' group, such as Order Found, which the
+     * The line over the title, the term of the series' group, such as Wrong Order, which the
      * legend of Episode Matching defines.
      */
     public function label(): string
@@ -257,7 +257,7 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The line over the Order tab's season table, which names the group the series is listed in
-     * on Episode Matching with the area, such as "Episode: Order Found", because the tab is outside
+     * on Episode Matching with the area, such as "Episode: Wrong Order", because the tab is outside
      * the Matches list.
      */
     public function standing(): string
@@ -266,18 +266,16 @@ final readonly class EpisodeOrderReviewRow
     }
 
     /**
-     * The page of Metadata Matches the Order tab's one button opens, with the series found by its
-     * TMDB ID, else its TheTVDB ID: Order Found or No Match while the series waits there, else
-     * the view of Media Server Matching that lists its files while a media server shows one of them
-     * as the wrong episode, which is Order Pending while the series waits in another
-     * group of Episode Matching and Wrong Episodes otherwise. A series with neither ID is named by
-     * its title id, which the views of Media Server Matching read. Null where the series needs
-     * nothing there.
+     * The No Match page the Order tab's one button opens, with the series found by its TMDB ID,
+     * else its TheTVDB ID: Episode: No Match on the series' half while the order Tabularr numbers
+     * it by does not have every file, else Media Server: No Match on the half that lists it while a
+     * media server shows one of its files as the wrong episode. A series with neither ID is named by
+     * its title id, which Media Server: No Match reads. Null where the series needs nothing there.
      *
-     * @param bool $showsWrong Whether a media server shows one of the series' files as the wrong episode.
+     * @param EpisodeOrderGroup|null $serverHalf The half of Media Server: No Match that lists the series, or null while no media server shows a file of it wrong.
      * @return array{label: string, url: string, tooltip: string}|null
      */
-    public function matchesPlace(bool $showsWrong): ?array
+    public function matchesPlace(?EpisodeOrderGroup $serverHalf): ?array
     {
         $search = match (true) {
             $this->tmdbId !== '' => 'tmdb-' . $this->tmdbId,
@@ -286,7 +284,7 @@ final readonly class EpisodeOrderReviewRow
         };
         $found = $this->tmdbId !== '' ? 'its TMDB ID' : 'its TVDB ID';
         if ($this->group->offersWays() && $search !== '') {
-            $name = MatchesViewName::group($this->group);
+            $name = MatchesViewName::noMatch(MatchesArea::Episodes);
 
             return [
                 'label'   => 'Open ' . $name,
@@ -294,16 +292,17 @@ final readonly class EpisodeOrderReviewRow
                 'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with this series found by ' . $found . ', where you choose its episode order',
             ];
         }
-        if (!$showsWrong) {
+        if ($serverHalf === null) {
             return null;
         }
-        $view = in_array($this->group, EpisodeOrderGroup::waiting(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
-        $name = MatchesViewName::qualified($view);
+        $name = MatchesViewName::noMatch(MatchesArea::Servers);
 
         return [
             'label'   => 'Open ' . $name,
-            'url'     => ($search === '' ? new ReviewMatchesQuery($view, titleId: $this->titleId) : new ReviewMatchesQuery($view, search: $search))->url(),
-            'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with the files of this series a media server shows as the wrong episode' . ($search === '' ? '' : ', found by ' . $found),
+            'url'     => ($search === ''
+                ? new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: $serverHalf->value, titleId: $this->titleId)
+                : new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: $serverHalf->value, search: $search))->url(),
+            'tooltip' => 'Opens ' . $name . ' on the Metadata Matches page, with this series' . ($search === '' ? '' : ' found by ' . $found) . ', where you find the order each media server should show it in',
         ];
     }
 

@@ -16,7 +16,7 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
-use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Web\Config\Icon;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
@@ -26,6 +26,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanel;
+use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
@@ -332,20 +333,6 @@ final class EpisodeOrderController
         return $this->act($request, fn(int $titleId): Result => $this->orders->setHidden($titleId, false));
     }
 
-    /** POST /ui/wrong-episodes/{id}/hide, hiding one file while the server shows it wrong in the same way. */
-    public function hideFile(Request $request): Response
-    {
-        $rowId = $request->getRouteId();
-        if ($rowId === null) {
-            return Response::html(self::errorLine('Invalid file.'), 400);
-        }
-        $done = $this->wrong->hide($rowId, null)->log($this->resultHandler, __METHOD__);
-
-        return $done->isFailure()
-            ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
-            : $this->matchesChanged->refill(Response::html(''));
-    }
-
     /** POST /ui/wrong-episodes/{id}/unhide, listing one hidden file under Media Server Matching again. */
     public function unhideFile(Request $request): Response
     {
@@ -361,10 +348,10 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/wrong-episodes/hide, hiding the wrong files of a series from the table of
-     * Media Server Matching: the files of the kind the view lists, `group`, or of every kind that is
-     * on when that is ''. It answers with nothing, after which the view draws its page again in
-     * place, so the later rows move up into the series' place.
+     * POST /ui/title/{id}/wrong-episodes/hide, Hide on a series' card under Media Server: No Match,
+     * hiding every file of the series a media server shows wrong, of every kind that is on, while it
+     * shows them so. Hidden then lists the files with Unhide. It answers with nothing, after which
+     * the page draws itself again in place, so the later cards move up into the series' place.
      */
     public function hideTitle(Request $request): Response
     {
@@ -372,10 +359,10 @@ final class EpisodeOrderController
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
         }
-        $done = $this->wrong->hide(null, $titleId, ShownEpisodeKind::tryFrom($request->getStringInput('group')))->log($this->resultHandler, __METHOD__);
+        $done = $this->wrong->hide($titleId)->log($this->resultHandler, __METHOD__);
 
         return $done->isFailure()
-            ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            ? Response::html(self::errorLine(ReaderMessage::of($done)), 500)
             : $this->matchesChanged->refill(Response::html(''));
     }
 
@@ -436,18 +423,22 @@ final class EpisodeOrderController
         return self::csv($rows, ContentDisposition::fileName($compared['title'] . ' - ' . $compared['provider'] . ($line === null ? '' : ' ' . $line->label), 'csv', 'episodes-' . $titleId));
     }
 
-    /** GET /ui/metadata-matches/wrong-episodes.csv, the files of a view of Media Server Matching, narrowed by the page's search. */
+    /**
+     * GET /ui/metadata-matches/wrong-episodes.csv, each file a media server shows wrong in the series
+     * of a half of Media Server: No Match, `group`, narrowed by the page's search or to one series.
+     */
     public function exportWrong(Request $request): Response
     {
-        $kind = ShownEpisodeKind::tryFrom($request->getStringQuery('group'));
-        $kinds = array_values(array_filter($this->wrong->kinds(), static fn(ShownEpisodeKind $enabled): bool => $kind === null || $enabled === $kind));
+        $half = EpisodeOrderGroup::tryFrom($request->getStringQuery('group'));
+        $half = $half?->offersWays() === true ? $half : EpisodeOrderGroup::Switch;
         $titleId = $request->getIntQuery('title') > 0 ? $request->getIntQuery('title') : null;
-        $waiting = $request->getStringQuery('view') === ReviewMatchesQuery::WRONG_WAITING;
-        $split = $this->orders->wrongViewSeries($waiting, $titleId)->log($this->resultHandler, __METHOD__);
-        if ($split->isFailure()) {
+        $kinds = $this->wrong->kinds();
+        $series = $this->orders->serverPage($half, $kinds, -1, 0, TitleSearch::of($request->getStringQuery('q')), $titleId)->log($this->resultHandler, __METHOD__);
+        if ($series->isFailure()) {
             return Response::html(self::errorLine('The files could not be read.'), 500);
         }
-        $read = $this->wrong->page($kinds, -1, 0, $titleId, TitleSearch::of($request->getStringQuery('q')), $split->getValue())->log($this->resultHandler, __METHOD__);
+        $ids = array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $series->getValue()['rows']);
+        $read = $ids === [] ? Result::successWithArray([]) : $this->wrong->page($kinds, -1, 0, series: ShownEpisodeSeries::only($ids))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Response::html(self::errorLine('The files could not be read.'), 500);
         }
@@ -456,7 +447,7 @@ final class EpisodeOrderController
             $rows[] = [$row->title, $row->year, $row->numberLabel(), $row->holds, $row->connectionName, $row->kind->label(), $row->shows, $row->showsDate, $row->since];
         }
 
-        return self::csv($rows, $waiting ? 'media-server-episodes-waiting' : 'media-server-episodes-wrong');
+        return self::csv($rows, $half === EpisodeOrderGroup::Switch ? 'media-server-wrong-order' : 'media-server-no-matching-order');
     }
 
     /**
@@ -512,11 +503,13 @@ final class EpisodeOrderController
         }
         // What the servers show wrong only adds a warning, so a failed read is logged and left out.
         $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
+        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
             'titleId' => $titleId,
             'row'     => $row->getValue(),
             'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
+            'serverHalf' => EpisodeOrderGroup::tryFrom($halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : ''),
             'dates'   => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }

@@ -900,11 +900,6 @@
     font-size: var(--text-caption);
 }
 
-.pm-wrong-head__hide {
-    flex: none;
-    margin-left: auto;
-}
-
 /* A series whose last listed file was hidden keeps no heading over nothing: Hide takes the file's
    row away, which leaves the heading the last row of its group. */
 .pm-wrong-head:last-child {

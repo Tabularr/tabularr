@@ -103,7 +103,7 @@ Jellyfin and Emby answer the task only through an administrator of the server, w
 
 The lock applies to the seasons and to the series itself as well as their episodes, for the fields *Lock Titles* and *Lock Summaries* choose. It locks only the seasons that hold the chosen episodes. A movie has no seasons, so the option changes nothing of a movie.
 
-### Skip *Media Server: Wrong Episodes*
+### Skip Wrong Episodes
 
 A lock keeps what the server shows, so a wrong title would stay wrong. [Episode orders](/manual/media-table/episode-orders) says how Tabularr knows that a file shows as another episode. The result lists the episodes it skipped. Jellyfin and Emby count an episode, a series, or a movie as matched when it holds an ID of a provider such as TVDB's.
 

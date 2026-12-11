@@ -18,7 +18,7 @@ final class EpisodeOrderListedNowTest extends TestCase
     public function testOneSeriesNamesEachViewItIsListedUnder(): void
     {
         self::assertSame('It is listed under Matched and Set in Media Servers now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits], [7]));
-        self::assertSame('It is listed under Order Found now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Switch], []));
+        self::assertSame('It is listed under Wrong Order now.', EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Switch], []));
         self::assertSame('It is listed under Set in Media Servers now.', EpisodeOrderListedNow::sentence([7 => null], [7]));
         self::assertSame('', EpisodeOrderListedNow::sentence([7 => null], []), 'A series in no view is not named.');
     }
@@ -31,7 +31,7 @@ final class EpisodeOrderListedNowTest extends TestCase
     public function testSeriesInOtherViewsAreCountedByView(): void
     {
         self::assertSame(
-            '2 series are listed under Matched and Set in Media Servers now, and 1 under No Match and Set in Media Servers.',
+            '2 series are listed under Matched and Set in Media Servers now, and 1 under No Matching Order and Set in Media Servers.',
             EpisodeOrderListedNow::sentence([7 => EpisodeOrderGroup::Fits, 8 => EpisodeOrderGroup::Needs, 9 => EpisodeOrderGroup::Fits], [7, 8, 9]),
         );
     }

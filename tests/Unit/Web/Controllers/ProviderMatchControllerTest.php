@@ -772,7 +772,7 @@ final class ProviderMatchControllerTest extends TestCase
         $wrong = $controller->page(new Request('GET', '/metadata-matches', ['view' => 'wrong']));
 
         self::assertSame([302, '/metadata-matches/episodes?view=orders&group=switch'], [$orders->getStatusCode(), $orders->getHeaders()['Location'] ?? '']);
-        self::assertSame('/metadata-matches/servers?view=wrong', $wrong->getHeaders()['Location'] ?? '');
+        self::assertSame('/metadata-matches/servers?view=wrong&group=switch', $wrong->getHeaders()['Location'] ?? '', 'Media Server: No Match opens on Wrong Order.');
     }
 
     /**
@@ -809,30 +809,29 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * A view of Media Server Matching that is narrowed to one series is the view that lists that
-     * series' files, so an address that names the other view is sent on to it, and the page never
-     * lists a waiting series' files under Wrong Episodes.
+     * Media Server: No Match narrowed to one series opens on the half that lists the series, so an
+     * address that names the other half is sent on to it, and the page never lists a series under
+     * the name and the count of the half it is not in.
      */
-    public function testAViewNarrowedToOneSeriesIsTheViewThatListsItsFiles(): void
+    public function testMediaServerNoMatchNarrowedToOneSeriesOpensOnTheHalfThatListsIt(): void
     {
         $review = self::createStub(ProviderMatchReview::class);
-        $review->method('page')->willReturn(Result::successWithArray(['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 2], 'series' => 'Some Show (2024)', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Order Pending']));
+        $review->method('page')->willReturn(Result::successWithArray(['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['switch' => 0, 'needs' => 1], 'series' => 'Some Show (2024)', 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'No Match']));
         $review->method('missingProviders')->willReturn(['themoviedb', 'thetvdb']);
-        $review->method('wrongViewOf')->willReturnCallback(static fn(int $titleId): string => $titleId === 7 ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG);
+        $review->method('serverHalfOf')->willReturnCallback(static fn(int $titleId): string => $titleId === 7 ? 'needs' : 'switch');
         $controller = $this->controller($review);
 
-        $asked = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong', 'title' => '7'], routeParams: ['area' => 'servers']));
-        $own = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong-waiting', 'title' => '7'], routeParams: ['area' => 'servers']));
-        $other = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong', 'title' => '8'], routeParams: ['area' => 'servers']));
-        $partial = $controller->content(new Request('GET', '/partials/metadata-matches', ['view' => 'wrong', 'title' => '7', 'group' => 'another']));
-        $whole = $controller->content(new Request('GET', '/partials/metadata-matches', ['view' => 'wrong-waiting']));
+        $asked = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong', 'group' => 'switch', 'title' => '7'], routeParams: ['area' => 'servers']));
+        $own = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong', 'group' => 'needs', 'title' => '7'], routeParams: ['area' => 'servers']));
+        $other = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'wrong', 'group' => 'switch', 'title' => '8'], routeParams: ['area' => 'servers']));
+        $partial = $controller->content(new Request('GET', '/partials/metadata-matches', ['view' => 'wrong', 'title' => '7', 'group' => 'switch']));
+        $whole = $controller->content(new Request('GET', '/partials/metadata-matches', ['view' => 'wrong', 'group' => 'needs']));
 
-        self::assertSame([302, '/metadata-matches/servers?view=wrong-waiting&title=7'], [$asked->getStatusCode(), $asked->getHeaders()['Location'] ?? '']);
+        self::assertSame([302, '/metadata-matches/servers?view=wrong&group=needs&title=7'], [$asked->getStatusCode(), $asked->getHeaders()['Location'] ?? '']);
         self::assertSame(200, $own->getStatusCode());
-        self::assertSame(200, $other->getStatusCode(), 'A series that does not wait stays under Wrong Episodes.');
-        self::assertSame('/metadata-matches/servers?view=wrong-waiting&group=another&title=7', $partial->getHeaders()['HX-Push-Url'] ?? '');
-        self::assertStringContainsString('so start with the series under <a class="reference-link" href="/metadata-matches/episodes">Episode Matching</a>', $partial->getBody());
-        self::assertSame('/metadata-matches/servers?view=wrong-waiting', $whole->getHeaders()['HX-Push-Url'] ?? '', 'A view of every series is the view the address names.');
+        self::assertSame(200, $other->getStatusCode(), 'A series under Wrong Order stays there.');
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs&title=7', $partial->getHeaders()['HX-Push-Url'] ?? '');
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs', $whole->getHeaders()['HX-Push-Url'] ?? '', 'A half of every series is the half the address names.');
     }
 
     /** The bare address of Compare Providers keeps the side it names. */
@@ -856,13 +855,13 @@ final class ProviderMatchControllerTest extends TestCase
     /** The overview's cards draw the Suggested box over the first area that waits, and each card's count and button. */
     public function testTheOverviewCardsSuggestTheFirstAreaThatWaits(): void
     {
-        $body = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3, wrongShown: 5, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 5]])))
+        $body = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3, serverGroups: ['switch' => 2], wrongFiles: 5, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 5]])))
             ->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
 
         self::assertStringContainsString('Decide the 3&nbsp;titles that have more than one candidate.', $body);
         self::assertStringContainsString('href="/metadata-matches/titles"', $body);
         self::assertStringContainsString('href="/metadata-matches/servers"', $body);
-        self::assertStringContainsString('Plex shows 5 of these files wrong.', $body);
+        self::assertStringContainsString('Plex shows 5 files wrong.', $body);
     }
 
     /**
@@ -940,25 +939,23 @@ final class ProviderMatchControllerTest extends TestCase
      * holds for Compare Providers, whose line names the view its side opens on.
      */
     /**
-     * Media Server Matching's Suggested line counts Wrong Episodes alone, so on Order Pending, which
-     * lists other files, it ends with a button that opens that view and names it with its area,
-     * and says the files are shown as the wrong episode or not matched, as the two tabs above the
-     * list name them.
+     * Media Server Matching's Suggested box opens Media Server: No Match on the half it counts, and
+     * both halves are that page, so neither half shows the Suggested line.
      */
-    public function testMediaServerEpisodesSuggestedLineNamesAndOpensTheViewItCounts(): void
+    public function testMediaServerMatchingsSuggestedLineOpensItsNoMatchPage(): void
     {
-        $figures = new MatchesFigures(wrongShown: 3, wrongWaiting: 803, servers: [['name' => 'Emby', 'shown' => 900, 'wrong' => 806]]);
-        $waiting = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'wrong-waiting']))->getBody();
+        $figures = new MatchesFigures(serverGroups: ['switch' => 3, 'needs' => 5], wrongFiles: 806, servers: [['name' => 'Emby', 'shown' => 900, 'wrong' => 806]]);
+        $menu = fn(string $half): string => $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
+            ->menu(new Request('GET', '/partials/metadata-matches/menu', $half === '' ? [] : ['view' => 'wrong', 'group' => $half]))->getBody();
 
         self::assertMatchesRegularExpression(
-            '~<p[^>]*id="review-matches-suggestion"[^>]*>.*Look at the 3&nbsp;files that a media server shows as the wrong episode or has not matched\.</span><a class="btn btn--sm pm-suggestion__go" href="/metadata-matches/servers\?view=wrong"[^>]*>Open Media Server: Wrong Episodes</a>~s',
-            $waiting,
+            '~Set the order that matches every file on the media servers that show the 3&nbsp;series in another order\.</span><a class="btn btn--sm pm-suggestion__go" href="/metadata-matches/servers\?view=wrong&amp;group=switch"[^>]*>Open Media Server: No Match</a>~',
+            $menu(''),
+            'The overview\'s Suggested box opens the half it counts.',
         );
-
-        $tab = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'wrong', 'group' => 'unmatched']))->getBody();
-        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $tab, 'A tab of Wrong Episodes is the view the line counts, so it shows no line.');
+        foreach (['switch', 'needs'] as $half) {
+            self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $menu($half), 'Each half of Media Server: No Match is the page the line opens, so it shows no line.');
+        }
     }
 
     public function testTheSuggestedLineIsLeftOutOnTheViewItNames(): void
