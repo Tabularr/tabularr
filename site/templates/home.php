@@ -28,7 +28,7 @@ $releases = $view->releases;
     <div class="wrap">
         <span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr <?= Html::e($releases->label) ?> &middot; <?= Html::e(LayoutView::DESCRIPTOR) ?></span>
         <h1><span>Every file.</span> <span>Every track.</span><br><span>Every source.</span> <em>One table.</em></h1>
-        <p class="lead">Tabularr reads the MediaInfo of every audio, video, and subtitle track in your files, and places it beside what your other apps know about them. Find and manage your media from one table.</p>
+        <p class="lead">Tabularr reads the MediaInfo of every track in your files and shows it beside data from your media apps.</p>
         <div class="ctas">
             <a class="btn primary" href="/download">Download Tabularr</a>
             <a class="btn" href="/guides">Read the guides</a>
@@ -91,7 +91,7 @@ $releases = $view->releases;
                 </ul>
                 <p><a href="/manual/media-table/columns#sources-and-fields">The columns of a file's tracks</a></p>
             </div>
-            <?= $shots->frameHtml('track-columns', 'The Media Table on a library of series with the Media Tracks column preset, showing the audio format, channels, language, and default and forced flags of each track in each file') ?>
+            <?= $shots->frameHtml('track-columns', 'The Media Table on an anime library with the Media Tracks column preset, showing the format, channels, language, and default and forced flags of each audio track, and the title, format, language, and default and forced flags of each subtitle track, in each file') ?>
         </div>
     </section>
 

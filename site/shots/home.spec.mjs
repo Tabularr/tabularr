@@ -116,34 +116,113 @@ shot("sources-table", {}, async (page) => {
     return null;
 });
 
-// The Media Table on the showcase's TV Shows library with the Media Tracks column preset, scrolled
-// sideways so the audio columns sit right beside the pinned file name: each file's audio
-// formats, channels, languages, and default and forced flags, one value for each track, and how
-// many subtitle tracks it holds. The library opens on 1883, whose files hold one audio track,
-// and 1923, whose files hold two, so the cells show both. The hero shows Anime's files, so this
-// picture shows other ones. It starts below the top bar, at the table's toolbar, whose Columns
-// menu names the preset.
+// The Media Table on the showcase's Anime library with the Media Tracks column preset, scrolled
+// down to Barakamon and sideways so the audio columns sit right beside the pinned file name.
+// Each Barakamon file holds an English and a Japanese audio track and three subtitle tracks,
+// Signs, which is forced, Dialogue, and Honorifics, so the cells show the audio formats,
+// channels, languages, and default and forced flags, and the subtitle formats, languages, and
+// flags, one value for each track. The hero opens Anime on 86: Eighty Six, so this picture shows
+// another show. Each column from the audio format to the subtitle Forced flag is fitted to its
+// header and the rows in the frame, except the subtitle titles, which are cut to make room,
+// and the pinned Filename column takes the room left, so every other track column shows whole.
+// It starts below the top bar, at the table's toolbar, whose Columns menu names the preset.
 shot("track-columns", {}, async (page) => {
     await openMediaTable(page);
     const tracks = await presetNamed(page, "column", "Media Tracks");
-    const tv = await libraryId(page, "TV Shows");
-    await openMediaTable(page, `library_ids=${tv}&column_preset_id=${tracks}`);
-    const scrolled = await page.evaluate(async () => {
+    const anime = await libraryId(page, "Anime");
+    await openMediaTable(page, `library_ids=${anime}&column_preset_id=${tracks}`);
+    const problem = await page.evaluate(async ({first, last, show, capped}) => {
         const {getMediaGrid} = await import("app/media-grid");
+        const layout = await import("app/table-layout");
         const grid = getMediaGrid();
-        const first = grid.columns.find((column) => column.key === "audio.format");
-        if (first === undefined) {
-            return false;
+        let top = -1;
+        for (let index = 0; index < 2000 && top < 0; index++) {
+            if (String(grid.rowAt(index)?.attrs?.filename ?? "").startsWith(show)) {
+                top = index;
+            }
         }
+        if (top < 0) {
+            return `The Anime library holds no file whose name starts with "${show}".`;
+        }
+        const keys = grid.columns.map((column) => column.key);
+        const from = keys.indexOf(first);
+        const to = keys.indexOf(last);
+        if (from < 0 || to < from) {
+            return `The Media Tracks column preset holds no columns from ${first} to ${last}.`;
+        }
+        const rows = [];
+        for (let index = top; index < top + Math.ceil(grid.shell.clientHeight / grid.rowHeight); index++) {
+            const row = grid.rowAt(index);
+            if (row) {
+                rows.push(row);
+            }
+        }
+        // Each track column is as wide as its header and the cells in the frame, as fitting a
+        // column to its content makes it, so every value shows whole.
+        let room = grid.shell.clientWidth;
+        /** @type {Record<string, number>} */
+        const widths = {};
+        for (const key of keys.slice(from, to + 1)) {
+            const header = grid.table.querySelector(`thead th[data-column-key="${key}"]`);
+            const style = getComputedStyle(header);
+            const insets = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+                .reduce((sum, side) => sum + (parseFloat(style[side]) || 0), 0);
+            const label = Math.ceil(header.querySelector(".media-table-header-label").scrollWidth + insets + 2);
+            const width = Math.min(capped[key] ?? Number.POSITIVE_INFINITY, Math.max(label, grid.fitWidth(key, rows)));
+            layout.setTemporaryColumnWidth(key, `${width}px`);
+            widths[key] = width;
+            room -= width;
+        }
+        let pinnedBeside = 0;
+        for (const column of grid.columns.filter((column) => column.key !== "file.filename" && column.stickyLeft !== null && column.stickyLeft !== undefined)) {
+            pinnedBeside += column.width;
+        }
+        room -= pinnedBeside;
+        layout.applyPinnedColumnOffsets();
+        layout.redrawCanvasColumns();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        // The pinned Filename column takes the room the track columns leave, less what keeps a
+        // header label of the columns scrolled under it off the table's left edge, where a
+        // screenshot at 1.5 times the size shows a half pixel of it. The places are measured
+        // from the first column that is not pinned, which do not move when the Filename
+        // column's width changes. The width the Filename column gives up goes to the first
+        // capped column, so the table still ends at the frame's right edge and can scroll as
+        // far as the frame needs.
+        const headers = [...grid.table.querySelectorAll("thead th[data-column-key]")];
+        const unpinned = headers.find((header) => header.dataset.pinned !== "1" && header.dataset.columnKey !== "file.filename");
+        const origin = unpinned.getBoundingClientRect().left;
+        const firstHeader = headers.find((header) => header.dataset.columnKey === first);
+        const startAt = firstHeader.getBoundingClientRect().left - origin;
+        const labels = headers.slice(headers.indexOf(unpinned), headers.indexOf(firstHeader))
+            .map((header) => header.querySelector(".media-table-header-label").getBoundingClientRect())
+            .map((rect) => [rect.left - origin - 3, rect.right - origin + 3]);
+        let width = Math.floor(room);
+        while (width >= 200 && labels.some(([left, right]) => {
+            const edge = startAt - pinnedBeside - width;
+            return edge >= left && edge <= right;
+        })) {
+            width--;
+        }
+        if (width < 200) {
+            return `The track columns leave the Filename column ${Math.floor(room)} px.`;
+        }
+        layout.setTemporaryColumnWidth("file.filename", `${width}px`);
+        const [widened] = Object.keys(capped);
+        layout.setTemporaryColumnWidth(widened, `${widths[widened] + Math.floor(room) - width}px`);
+        layout.applyPinnedColumnOffsets();
+        layout.redrawCanvasColumns();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const start = grid.columns.find((column) => column.key === first);
         const pinned = Math.max(0, ...grid.columns.filter((column) => column.stickyLeft !== null && column.stickyLeft !== undefined)
             .map((column) => column.stickyLeft + column.width));
-        grid.shell.scrollLeft = first.x - pinned;
+        grid.shell.scrollLeft = start.x - pinned;
+        grid.shell.scrollTop = top * grid.rowHeight;
         grid.shell.dispatchEvent(new Event("scroll"));
 
-        return true;
-    });
-    if (!scrolled) {
-        throw new Error("The Media Tracks column preset holds no audio format column.");
+        return null;
+    }, {first: "audio.format", last: "text.forced", show: "Barakamon (2014) - S01E01", capped: {"text.title": 150}});
+    if (problem !== null) {
+        throw new Error(problem);
     }
     await page.mouse.move(0, 0);
     await settle(page);
