@@ -40,7 +40,7 @@ final class KeptOrderJsonTest extends TestCase
      * A read kept with Plex's mark in an order's name and no stopped flag comes back with Plex's name
      * and the flag, whether the show lists the library's order under the library's id `aired`, as a
      * show Plex scanned and did not refresh does, or under `tvdbAiring`, as a refreshed show does, so
-     * Order Now reads "Deprecated - TheTVDB (Aired), the library's default" with "No longer updated"
+     * Order Now reads "Deprecated - TheTVDB (Aired), the library's default" with "Not updated"
      * under it.
      */
     public function testAnOrderKeptWithPlexsMarkComesBackWithPlexsNameAndTheMark(): void

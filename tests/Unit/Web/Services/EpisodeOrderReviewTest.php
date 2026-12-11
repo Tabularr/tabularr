@@ -802,7 +802,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $tvdb = static fn(EpisodeOrderReviewRow $row): ?EpisodeOrderLine => array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === 'thetvdb');
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
         self::assertSame(EpisodeOrderLine::OFFERED, $tvdb($row)?->offered);
-        self::assertSame(EpisodeOrderLine::NO_LONGER_UPDATED, array_find($row->seasonTable()['rows'], static fn(array $one): bool => $one['tvdb'])['inPlex'] ?? null);
+        self::assertSame(EpisodeOrderLine::NOT_UPDATED, array_find($row->seasonTable()['rows'], static fn(array $one): bool => $one['tvdb'])['inPlex'] ?? null);
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"tmdbAiring\",\"name\":\"The Movie Database (Aired)\",\"tmdb\":\"aired\"}]'");
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];

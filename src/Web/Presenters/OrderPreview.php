@@ -30,7 +30,7 @@ final readonly class OrderPreview
      * What Order Now says under an order Plex marks Deprecated, which Plex still offers but gets no
      * new data for, in the words the In Plex column of a season table uses.
      */
-    public const string DEPRECATED_NOTE = EpisodeOrderLine::NO_LONGER_UPDATED;
+    public const string DEPRECATED_NOTE = EpisodeOrderLine::NOT_UPDATED;
 
     /**
      * @param list<ServerShow> $shows The series in each library, none when Plex did not answer.

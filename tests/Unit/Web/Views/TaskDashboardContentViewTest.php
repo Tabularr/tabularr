@@ -487,6 +487,28 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('/ui/tasks/23085/retry', $completed);
     }
 
+    /**
+     * A system task works on the library or on series, not on files, so its run that completed with
+     * errors offers Run Again, the retry that fits it, and never Retry failed files, which found no
+     * file to retry. Fetch Other Orders' next run asks only for the orders it still lacks.
+     */
+    public function testASystemTasksCompletedWithErrorsRowOffersRunAgainAndNoFailedFiles(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 23088, 'task_key' => '6e993606', 'status' => 'completed_with_errors', 'updated_at' => '2026-12-10 02:16:00']));
+
+        $html = $this->renderHistory($job, systemTasks: ['6e993606' => true]);
+
+        self::assertStringNotContainsString('Retry failed files', $html);
+        self::assertStringNotContainsString('"failed":"1"', $html);
+        if (preg_match('~<button\b[^>]*data-row-action="run-again"[^>]*>~', $html, $match) !== 1) {
+            self::fail('No Run Again button rendered.');
+        }
+        self::assertStringContainsString('aria-label="Run Again"', $match[0]);
+        self::assertStringContainsString('data-tooltip="Run Again"', $match[0]);
+        self::assertStringContainsString('hx-post="/ui/tasks/23088/retry"', $match[0]);
+        self::assertStringContainsString('data-hx-after-request="dashboard.retried"', $match[0]);
+    }
+
     /** A Failed row's Retry answers with the dashboard's own toast, not the failed-files one. */
     public function testAFailedRowsRetryAnswersWithTheDashboardToast(): void
     {
@@ -1048,7 +1070,10 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringNotContainsString('td-row-notice', $html);
     }
 
-    /** @param list<string> $selfRetryingTasks */
+    /**
+     * @param list<string> $selfRetryingTasks
+     * @param array<string, bool> $systemTasks
+     */
     private function renderHistory(
         TaskJob $job,
         string $status = '',
@@ -1059,11 +1084,13 @@ final class TaskDashboardContentViewTest extends TestCase
         ?TaskFailureReasons $failureReasons = null,
         ?TaskJobActions $jobActions = null,
         array $selfRetryingTasks = [],
+        array $systemTasks = [],
     ): string {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             ...($jobActions !== null ? ['jobActions' => $jobActions] : []),
+            'systemTasks' => $systemTasks,
             'selfRetryingTasks' => $selfRetryingTasks,
             'jobs'           => [$job],
             'activeJobs'     => [],

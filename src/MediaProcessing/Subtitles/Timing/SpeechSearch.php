@@ -92,7 +92,7 @@ final readonly class SpeechSearch
 
             return SpeechAlignment::lined($lineCount, $parts, $partRatios, $spoken, $coverage, $whole['ratio'], SpeechAligner::UNCHANGED_RATIO, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
-        if ($refusal !== null && $this->standsOut($whole, $windows)) {
+        if ($refusal !== null && $this->standsOut($whole, $windows, $pieces)) {
             // The whole file's best change stands so far above chance, and a window agrees with
             // it so closely, that no other video's subtitle has done so, though a rival a few
             // seconds away scores nearly as well, as in dense dialogue where every shift of a
@@ -1023,13 +1023,28 @@ final readonly class SpeechSearch
      * many chance scores. No window may need a place of its own, as {@see needsItsOwnPlace()}
      * says, because the whole file's change is then right for some stretches only, as in a
      * subtitle with ad breaks or a recut video, whose pieces the search found too unsure to take.
+     * For the same reason the pieces the search found must place at least
+     * {@see SpeechAligner::STANDOUT_PIECES_SHARE} of the spoken lines within
+     * {@see SpeechAligner::STANDOUT_AGREE_MS} of the change, because pieces that put most lines
+     * somewhere else, though none of them was sure enough to take, say that one shift does not
+     * fit the whole file.
      *
      * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
+     * @param list<SpeechPiece> $pieces
      */
-    private function standsOut(array $whole, array $windows): bool
+    private function standsOut(array $whole, array $windows, array $pieces): bool
     {
         if ($whole['standout'] < SpeechAligner::STANDOUT) {
+            return false;
+        }
+        $agreeing = 0;
+        foreach ($pieces as $piece) {
+            if (abs($piece->offsetMs - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
+                $agreeing += $piece->last - $piece->first + 1;
+            }
+        }
+        if ($agreeing < SpeechAligner::STANDOUT_PIECES_SHARE * count($this->starts)) {
             return false;
         }
         $agrees = false;
@@ -1052,12 +1067,12 @@ final readonly class SpeechSearch
      * of its lines start inside the video under that change, its own best shift beats the
      * runner-up by {@see SpeechAligner::OWN_PLACE_RATIO}, the whole file's change scores its lines
      * less than {@see SpeechAligner::OWN_PLACE_FIT} spreads above the scores of the shifts far
-     * from it, which is where chance puts them, and its own best shift stands at least
-     * {@see SpeechAligner::OWN_PLACE_GAP} spreads higher above chance than that. A window of lines
-     * the speech fits nowhere, as the lyrics of a closing song, beats no runner-up, a window of
-     * loosely timed lines over sparse speech finds its own best barely higher than the whole
-     * file's change, and the lines a change puts before the start of the video are taken out
-     * rather than placed wrong.
+     * from it, which is where chance puts them, unless the window is sure of its own best shift,
+     * and its own best shift stands at least {@see SpeechAligner::OWN_PLACE_GAP} spreads higher
+     * above chance than that. A window of lines the speech fits nowhere, as the lyrics of a
+     * closing song, beats no runner-up, a window of loosely timed lines over sparse speech finds
+     * its own best barely higher than the whole file's change, and the lines a change puts before
+     * the start of the video are taken out rather than placed wrong.
      *
      * @param array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>} $window
      * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
@@ -1080,7 +1095,7 @@ final readonly class SpeechSearch
         $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, $unit);
         $center = intdiv($whole['offsetMs'], $unit);
         $fit = self::spreadsAboveChance($this->scores($window['a'], $window['b'], $whole['factor'], $center - $reach, $center + $reach), $center);
-        if ($fit >= SpeechAligner::OWN_PLACE_FIT) {
+        if ($fit >= SpeechAligner::OWN_PLACE_FIT && !$window['sure']) {
             return false;
         }
         $own = intdiv($window['offsetMs'], $unit);

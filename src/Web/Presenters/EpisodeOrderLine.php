@@ -28,7 +28,7 @@ final readonly class EpisodeOrderLine
     public const string TVDB_LAST_UPDATE_DAY = '2026-12-03';
 
     /** What the In Plex column says of one of TVDB's orders that Plex lists for the series. */
-    public const string NO_LONGER_UPDATED = 'No longer updated';
+    public const string NOT_UPDATED = 'Not updated';
 
     /** A show Plex has not refreshed names no TMDB order. */
     public const string OFFERED_UNKNOWN = 'After a Refresh';
@@ -59,7 +59,7 @@ final readonly class EpisodeOrderLine
 
     /**
      * The tooltip of the In Plex cell of one of TVDB's orders that Plex lists, which says since when
-     * and why the cell says {@see NO_LONGER_UPDATED}, the day in the date format of Settings.
+     * and why the cell says {@see NOT_UPDATED}, the day in the date format of Settings.
      */
     public static function tvdbInPlexTooltip(DateFormatter $dates): string
     {

@@ -164,7 +164,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         ]);
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
-        self::assertSame('Deprecated - TheTVDB (Aired) No longer updated', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
+        self::assertSame('Deprecated - TheTVDB (Aired) Not updated', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
         $menu = ComboHosts::all($html);
         self::assertCount(1, $menu);
         self::assertSame('Deprecated - TheTVDB (Aired)', ComboHosts::labels($menu[0])['order:tvdbAiring'] ?? null);

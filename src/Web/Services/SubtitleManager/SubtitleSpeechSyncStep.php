@@ -222,6 +222,9 @@ final readonly class SubtitleSpeechSyncStep
             $preview->cues->cues,
             $keepEvery,
         );
+        if ($checked !== null) {
+            $panel['found'] = self::found($check, $panel['rows']);
+        }
         $out = array_values(array_map(static fn(array $row): int => $row['n'], array_filter($panel['rows'], static fn(array $row): bool => $row['removed'])));
         $panel['takenOut'] = $out === [] ? '' : self::linesInWords($out) . (count($out) === 1 ? ' is taken out.' : ' are taken out.');
         if ($panel['parts'] !== []) {
@@ -246,6 +249,21 @@ final readonly class SubtitleSpeechSyncStep
             'results' => $panel['result'] === null ? [] : [$focus => $panel['result']],
             'focus' => $focus,
         ];
+    }
+
+    /**
+     * The line the step opens with, which counts the lines as the rows show Sync writing them, so
+     * a line a person or Keep Every Line kept counts as written, and a kept line with no place in
+     * the video is named as one.
+     *
+     * @param list<SpeechRow> $rows
+     */
+    public static function found(SpeechCheck $check, array $rows): string
+    {
+        $takenOut = count(array_filter($rows, static fn(array $row): bool => $row['removed']));
+        $placed = count(array_filter($rows, static fn(array $row): bool => ($row['keep'] ?? '') === 'placed'));
+
+        return SpeechCheckWords::found($check, $takenOut, $placed);
     }
 
     /**

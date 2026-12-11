@@ -48,7 +48,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * Each media server's column says what that server shows of the series on the row of the order it
  * uses, in place of whether it offers that order: how many files it shows as the wrong episode and
- * as none, each on a line of its own so a number never wraps apart from its word, All right, or Not
+ * as none, each on a line of its own so a number never wraps apart from its word, All correct, or Not
  * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
  * Order over the page on the order it shows now, as the note's line for a server does.
  *
@@ -142,7 +142,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                         <?php endif; ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
-                            <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NO_LONGER_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
+                            <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NOT_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
                                 <?php $serverShows = $line['plexShows']; ?>
                                 <?php // The order Plex shows the series in says what Plex shows of its files and, for one of TVDB's orders, that it is no longer updated too.?>

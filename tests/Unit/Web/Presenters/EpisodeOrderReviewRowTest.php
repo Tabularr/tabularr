@@ -288,7 +288,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
     /**
      * Plex still lists TheTVDB's orders, so the In Plex cell of
-     * one it lists says No longer updated whatever the day, and Not offered where
+     * one it lists says Not updated whatever the day, and Not offered where
      * Plex lists it no longer, and its tooltip says since when and why.
      */
     public function testTheTvdbCellSaysNoLongerUpdatedWhilePlexListsTheOrder(): void
@@ -297,7 +297,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $gone = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), false, EpisodeOrderLine::NOT_OFFERED);
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], [$listed, $gone])->seasonTable()['rows'];
 
-        self::assertSame(['', 'No longer updated', 'Not offered'], array_column($rows, 'inPlex'));
+        self::assertSame(['', 'Not updated', 'Not offered'], array_column($rows, 'inPlex'));
         self::assertNotSame('', $rows[1]['wish'], 'An order Plex lists opens Set Episode Order in Plex.');
         self::assertSame('', $rows[2]['wish'], 'An order Plex does not list opens nothing.');
 
@@ -360,7 +360,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: each media server says what it shows in its own column, on
      * the row of the order it uses: how many files it shows as the wrong episode and as none, each
-     * value on a line of its own and the cell opening its Set Episode Order, All right where it shows
+     * value on a line of its own and the cell opening its Set Episode Order, All correct where it shows
      * every file right, and Not read yet where Tabularr holds no read of its episodes. Every other
      * cell keeps whether the server offers the order, and a server so placed has no line in the note.
      */
@@ -389,7 +389,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
             [null, null, null],
             [null, $wrong(["21\u{a0}wrong"], 'emby_attic', 'Emby'), null],
             [null, null, $plain("Not\u{a0}read\u{a0}yet")],
-            [$plain("All\u{a0}right"), null, null],
+            [$plain("All\u{a0}correct"), null, null],
         ], array_column($table['rows'], 'displayShows'));
         self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'The cells the counts leave keep what they say.');
         self::assertSame([], $row->wrongOnServers(), 'Every server says what it shows in its own cell.');
@@ -416,7 +416,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * A server that holds only the specials of a series and shows none of them wrong says All right
+     * A server that holds only the specials of a series and shows none of them wrong says All correct
      * in its cell, and its sentence says it holds only specials rather than that it shows all 0
      * files as the right episode.
      */
@@ -428,7 +428,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $row = self::row(EpisodeOrderGroup::Fits, [1 => 30], $lines, [$shows], usedBy: [$jellyfin]);
 
         self::assertSame(
-            [[['values' => ["All\u{a0}right"], 'connection' => '', 'type' => '', 'wrong' => false]]],
+            [[['values' => ["All\u{a0}correct"], 'connection' => '', 'type' => '', 'wrong' => false]]],
             array_values(array_filter(array_column($row->seasonTable()['rows'], 'displayShows'), static fn(array $cells): bool => array_filter($cells) !== [])),
         );
         self::assertSame('holds only specials of this series', $shows->sentence());

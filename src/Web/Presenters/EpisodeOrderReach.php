@@ -8,9 +8,8 @@ namespace App\Web\Presenters;
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
  * says Done, a button, Not needed, Not possible, Not counted, Not yet, or Check in the server with
- * its reason, and names no order but the card's, which its sentences call "this order", except a
- * server's panel and the .plexmatch panel, which point to another order Plex lists because it shows
- * files wrong in the card's.
+ * its reason, names no order but the card's, which its sentences call "this order", and its button
+ * acts on the card's order alone.
  */
 final readonly class EpisodeOrderReach
 {
@@ -40,8 +39,7 @@ final readonly class EpisodeOrderReach
 
     /**
      * The server shows the series in the card's order but shows some of its files as the wrong
-     * episode, lists no other order that has every file at its number, and a person checks the
-     * series in the server, which the reason says how.
+     * episode, so a person checks the series in the server, which the reason says how.
      */
     public const string CHECK = 'check';
 
@@ -71,11 +69,6 @@ final readonly class EpisodeOrderReach
      * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
      * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
      *                          name only the site.
-     * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
-     *                     files as the right episode.", under the panel's state, '' for any other place.
-     * @param bool $factWrong Whether the server shows some files wrong, which makes the fact a
-     *                        button that opens the server's Set Episode Order on the order it
-     *                        shows the series in now, with those files marked.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
      *                     it would make worse, '' for none.
      * @param string $connection The key of the media server's connection Set Episode Order opens on,
@@ -97,8 +90,6 @@ final readonly class EpisodeOrderReach
         public string $wish = '',
         public string $url = '',
         public string $linkLabel = '',
-        public string $fact = '',
-        public bool $factWrong = false,
         public string $warn = '',
         public string $connection = '',
         public string $typeLabel = '',
@@ -117,12 +108,6 @@ final readonly class EpisodeOrderReach
             'Emby'     => 'Set in Emby…',
             default    => 'Set in Plex…',
         };
-    }
-
-    /** The same panel with what its media server shows of the series now. */
-    public function withFact(string $fact, bool $wrong): self
-    {
-        return clone($this, ['fact' => $fact, 'factWrong' => $wrong]);
     }
 
     /** The same panel, whose count the card replaces with the one from the server's own list where `$predicts`. */

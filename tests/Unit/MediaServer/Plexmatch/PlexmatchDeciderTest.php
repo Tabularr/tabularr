@@ -99,48 +99,38 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal);
     }
 
-    public function testAnotherListedOrderThatFitsIsNamedInstead(): void
+    /**
+     * m507a item 6: where Plex lists another order that has every file at its own number, the
+     * series was skipped with "Set that order on the series in Plex instead". It gets the hints of
+     * the order Plex shows it in, as a series whose files fit no listed order does.
+     */
+    public function testAnotherListedOrderThatFitsLeavesTheHintsOfTheOrderPlexShows(): void
     {
         $this->order('alternate', 'g1', [[1, 1, '41'], [1, 2, '42'], [2, 1, '43'], [2, 2, '44']], 4, 0);
-        self::assertNull($this->decide()->refusal, 'Plex does not list it, so it cannot be set.');
-
         $this->plex->orders[] = ['id' => 'tmdbGroup-g1', 'name' => 'The Movie Database (Seasons)', 'tmdb' => 'g1'];
         $decision = $this->decide();
 
-        self::assertSame([PlexmatchRefusal::AnotherOrderFits, 'The Movie Database (Seasons)'], [$decision->refusal, $decision->orderName]);
-    }
-
-    public function testTheTvdbsOrderCountsForASeriesThatEndedAlone(): void
-    {
-        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
-            VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
-        self::assertNull($this->decide()->refusal, 'Plex gets no new episode of TheTVDB, so the next one would not fit.');
-
-        $this->exec("UPDATE media_title_details SET status = 'ended'");
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide()->refusal);
-
-        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'thetvdb'");
-        self::assertNull($this->decide()->refusal, 'The files fit another order of TheTVDB than the listed one.');
+        self::assertNull($decision->refusal);
+        self::assertSame(['tmdbAiring', 'The Movie Database (Aired)'], [$decision->order, $decision->orderName]);
+        self::assertSame(['ep: S01E03: Season 02/S02E01.mkv', 'ep: S01E04: Season 02/S02E02.mkv'], self::lines($decision));
     }
 
     /**
-     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: Plex still lists TheTVDB's orders, named Deprecated, and
-     * Tabularr sets every order Plex lists, so a TheTVDB order Plex lists counts as one that fixes
-     * the files whatever the day, and only Plex's list decides it: once Plex lists it no longer, the
-     * series gets its hints.
+     * m507a item 6: TheTVDB's Aired order of a series that ended, which Plex lists, still names
+     * Deprecated, and has every file at its number, kept the series from its hints. The series gets
+     * the hints of the order Plex shows it in whether it ended or goes on.
      */
-    public function testATheTvdbOrderPlexListsCountsWhateverTheDayUntilPlexListsItNoLonger(): void
+    public function testATheTvdbOrderPlexListsThatFitsLeavesTheHintsOfTheOrderPlexShows(): void
     {
         $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'Deprecated - TheTVDB (Aired)', 'tmdb' => ''];
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
             VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertNull($this->decide()->refusal, 'A series that goes on.');
+
         $this->exec("UPDATE media_title_details SET status = 'ended'");
-
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide()->refusal, 'Plex lists the order, so setting it fixes the files and no .plexmatch is written.');
-
-        array_pop($this->plex->orders);
-        self::assertNull($this->decide()->refusal, 'Plex lists it no longer, so the hints are what fixes the files.');
+        $decision = $this->decide();
+        self::assertNull($decision->refusal, 'A series that ended.');
+        self::assertSame('tmdbAiring', $decision->order);
     }
 
     public function testTheTvdbsOrderPlexShowsTheSeriesInFitsWhereItHasEveryFile(): void

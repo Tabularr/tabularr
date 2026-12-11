@@ -22,7 +22,7 @@ final readonly class EpisodeOrderReviewRow
     private const string NBSP = "\u{a0}";
 
     /** What a media server's cell in the season table says when it shows every file as the right episode. */
-    public const string ALL_RIGHT = 'All right';
+    public const string ALL_CORRECT = 'All correct';
 
     /** What a media server's cell in the season table says while Tabularr holds no read of the episodes it shows. */
     public const string NOT_READ = 'Not read yet';
@@ -429,7 +429,7 @@ final readonly class EpisodeOrderReviewRow
      * holds at their own numbers as `fit`, `3 of 3`, or '' while its counts are not stored, whether
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
      * offered, After a refresh, or '' where no Plex offers orders for the series. One of TVDB's
-     * orders that Plex lists says {@see EpisodeOrderLine::NO_LONGER_UPDATED} instead of Offered,
+     * orders that Plex lists says {@see EpisodeOrderLine::NOT_UPDATED} instead of Offered,
      * because Plex still offers it but gets no new data from TVDB.
      * `plexColumn` says whether a Plex server shows the series, so the In Plex column stands for a series
      * whose only orders are TheTVDB's as well.
@@ -498,7 +498,7 @@ final readonly class EpisodeOrderReviewRow
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
                 'inPlex'  => match (true) {
                     $this->serverOrder === ''                              => '',
-                    $tvdb && $line->offered === EpisodeOrderLine::OFFERED  => EpisodeOrderLine::NO_LONGER_UPDATED,
+                    $tvdb && $line->offered === EpisodeOrderLine::OFFERED  => EpisodeOrderLine::NOT_UPDATED,
                     default                                                => self::offeredWords($line->offered),
                 },
                 'plexNow' => $this->serverOrder === '' ? '' : $line->inPlexNow,
@@ -569,7 +569,7 @@ final readonly class EpisodeOrderReviewRow
      * the view puts on lines of their own, with the key
      * of the server's connection and its type, which the cell opens that server's Set Episode Order
      * with. A server whose only wrong files are specials says how many, which opens nothing, because no
-     * order fixes a special. A server that shows every file right says All right, and one Tabularr
+     * order fixes a special. A server that shows every file right says All correct, and one Tabularr
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
      * stands apart from its word and no value wraps inside itself, except that the specials' value
      * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise
@@ -589,7 +589,7 @@ final readonly class EpisodeOrderReviewRow
             return ['values' => [CountFormatter::format($shows->specials) . self::NBSP . CountFormatter::noun($shows->specials, 'special', 'specials') . ' wrong'], 'connection' => '', 'type' => '', 'wrong' => false];
         }
         if ($shows->wrong() === 0) {
-            return $plain(self::ALL_RIGHT);
+            return $plain(self::ALL_CORRECT);
         }
         $values = array_values(array_filter([
             $shows->another > 0 ? CountFormatter::format($shows->another) . self::NBSP . 'wrong' : '',

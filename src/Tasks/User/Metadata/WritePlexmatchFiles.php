@@ -23,9 +23,9 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\TaskRunOptions;
 
 /**
- * Writes one `.plexmatch` into each series folder where no order Plex lists fits the files. It tells
- * Plex the TMDB number of each file, so the files keep their names. See docs/MEDIA_SERVERS.md "The
- * .plexmatch files".
+ * Writes one `.plexmatch` into each series folder whose files Plex shows as the wrong episode in the
+ * order it shows the series in. It tells Plex the TMDB number of each file in that order, so the
+ * files keep their names. See docs/MEDIA_SERVERS.md "The .plexmatch files".
  */
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
@@ -35,7 +35,7 @@ use App\Tasks\Execution\TaskRunOptions;
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.',
+    description  : 'A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files Plex shows as the wrong episode gets one.',
     icon         : 'fa-file-circle-plus',
     category     : 'metadata',
     defaults     : [

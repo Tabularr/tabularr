@@ -19,11 +19,10 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 /**
  * Decides whether a series gets a `.plexmatch` and plans its lines.
  *
- * It gets one where no order Plex lists fits its files, because an order writes nothing beside the
- * media, and Tabularr sets in Plex every order Plex lists, TheTVDB's included. TheTVDB's Aired order
- * counts only for a series that ended, since Plex gets no new episodes from TheTVDB and the next one
- * of a series that goes on would not fit. The lines hold the numbers of the TMDB order Plex shows the
- * series in now.
+ * It gets one where files are at other numbers in the TMDB order Plex shows the series in now, and
+ * the lines hold the numbers of that order, because Plex reads them in the order it shows. Another
+ * order Plex lists that has every file at its own number does not keep the series from its file,
+ * because a run writes the hints of the order the series is shown in rather than change that order.
  *
  * It also gets one where the order Plex shows it in has every file at its own number and Plex
  * still shows files of it as the wrong episode, because Plex lists those episodes at other numbers
@@ -65,7 +64,7 @@ class PlexmatchDecider
         $readsNfo = array_any($places, static fn(PlexmatchPlace $place): bool => $place->library->readsNfo);
         $differ = $current !== null && array_any($places, static fn(PlexmatchPlace $place): bool => $place->order !== $current->order);
         if ($current === null || $readsNfo || $differ) {
-            return self::decided(new PlexmatchFacts(count($places), $readsNfo, $differ, null, '', '', true, false));
+            return self::decided(new PlexmatchFacts(count($places), $readsNfo, $differ, null, '', true, false));
         }
         $stored = $this->orders->ordersOf([$series->id], $this->service(ExternalIdScheme::Tmdb), members: true);
         if ($stored->isFailure()) {
@@ -73,19 +72,14 @@ class PlexmatchDecider
         }
         $currentFits = self::fits($series, $current->order, $current->tmdb, $stored->getValue());
         $unread = $currentFits === null;
-        $fittingListed = '';
         foreach ($places as $place) {
             foreach ($place->show->orders as $one) {
-                $fits = self::fits($series, $one['id'], $one['tmdb'], $stored->getValue());
-                if ($fits === true && $fittingListed === '') {
-                    $fittingListed = $one['name'];
-                }
-                $unread = $unread || $fits === null;
+                $unread = $unread || self::fits($series, $one['id'], $one['tmdb'], $stored->getValue()) === null;
             }
         }
         $order = $current->tmdb === '' ? null : self::storedAs($current->tmdb, $stored->getValue());
         $shownWrong = array_sum(array_map(static fn(string $connection): int => $series->shownWrong[$connection] ?? 0, array_unique(array_map(static fn(PlexmatchPlace $place): string => $place->connection->id, $places))));
-        $facts = new PlexmatchFacts(count($places), false, false, $currentFits, $current->orderName, $fittingListed, $current->tmdb !== '', $unread || $order === null, $shownWrong);
+        $facts = new PlexmatchFacts(count($places), false, false, $currentFits, $current->orderName, $current->tmdb !== '', $unread || $order === null, $shownWrong);
         if ($currentFits === true && $shownWrong > 0) {
             return $this->planShownWrong($series, $places, $current);
         }
