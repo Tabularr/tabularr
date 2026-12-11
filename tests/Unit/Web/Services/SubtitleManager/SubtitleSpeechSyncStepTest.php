@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
+use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechChannel;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
@@ -12,6 +13,7 @@ use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
 use PHPUnit\Framework\TestCase;
@@ -188,6 +190,39 @@ final class SubtitleSpeechSyncStepTest extends TestCase
         }
 
         return $rows;
+    }
+
+    /**
+     * When parts cross, the retimer writes the cues in the order they start, so the written file
+     * no longer lists them in the order of the lines. Each line still shows its own new times:
+     * line 4 moves 55 s earlier to start at 16 s, before line 2, and the line kept with no place
+     * waits for line 2 to end.
+     */
+    public function testEachLineShowsItsOwnNewTimesWhenTheWrittenFileListsThemInTheOrderTheyStart(): void
+    {
+        $spans = [1 => [10_000, 12_000], 2 => [20_000, 24_000], 3 => [40_000, 42_000], 4 => [71_000, 77_000], 5 => [90_000, 92_000]];
+        $cues = array_map(static fn(int $line): Cue => new Cue($line - 1, $spans[$line][0], $spans[$line][1], 'Line ' . $line, 'Line ' . $line, false, false, false), array_keys($spans));
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(4, null, 1.0, -55_000)])->getValue()->keeping([3], $spans);
+        $written = [[10_000, 12_000], [16_000, 22_000], [20_000, 24_000], [24_000, 26_000], [35_000, 37_000]];
+
+        $times = SubtitleSpeechSyncStep::newTimes($cues, $change, $written, false);
+
+        self::assertSame([1 => [10_000, 12_000], 2 => [20_000, 24_000], 3 => [24_000, 26_000], 4 => [16_000, 22_000], 5 => [35_000, 37_000]], $times);
+    }
+
+    /** A line the retimer ends at a join shows the shorter end the written file gives it. */
+    public function testALineEndedAtAJoinShowsTheEndTheFileGetsAndATakenOutLineShowsNone(): void
+    {
+        $cues = [
+            new Cue(0, 10_000, 15_000, 'A', 'A', false, false, false),
+            new Cue(1, 20_000, 22_000, 'B', 'B', false, false, false),
+            new Cue(2, 30_000, 32_000, 'C', 'C', false, false, false),
+        ];
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -18_000)])->getValue();
+
+        $times = SubtitleSpeechSyncStep::newTimes($cues, $change, [[10_000, 12_000], [12_000, 14_000]], false);
+
+        self::assertSame([1 => [10_000, 12_000], 2 => null, 3 => [12_000, 14_000]], $times);
     }
 
     private static function checkOf(SpeechAlignment $alignment): SpeechCheck

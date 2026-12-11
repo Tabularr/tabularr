@@ -207,11 +207,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
     /**
      * The name of the connection the run that sends a row's request asks, as the line above the
-     * list names it, or '' when none can be read, and the row then names the type of manager.
+     * list names it, or '' when none can be read, and the row then names the type of manager. It
+     * is read from the database alone, so drawing a row never waits on the subtitle manager.
      */
     private function askedConnection(int $rowId): string
     {
-        $target = $this->downloadReader->targetOf($rowId)->log($this->resultHandler, __METHOD__);
+        $target = $this->downloadReader->connectionOf($rowId)->log($this->resultHandler, __METHOD__);
         $found = $target->isSuccess() ? $target->getValue() : [];
 
         return $found === [] ? '' : $found['connection']->name;

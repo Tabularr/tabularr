@@ -608,6 +608,28 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame(self::SRT, file_get_contents($path));
     }
 
+    /**
+     * A check refused because its parts cross leaves the file as it was, skipped rather than
+     * synced, and the run's line says why in words.
+     */
+    public function testAgainstTheSpeechAnAnswerWhosePartsCrossIsLeftWithTheReason(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $crossing = SpeechAlignment::lined(3, [SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -4_000)], [5.0, 4.0], 3, 0.9, 4.0, 1.3, [SubtitleSpeed::None], 0.9, 0.9, 0, 1.0)->crossing(1);
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check($crossing)));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        self::assertSame(
+            'Not synced to the audio, because the audio lines the subtitle up in parts that cross one another, so 1 of its 3 lines would start before a line that comes earlier in the subtitle',
+            (string) $result->getValue()->report?->summary,
+        );
+        self::assertSame(self::SRT, file_get_contents($path));
+    }
+
     public function testAgainstTheSpeechASubtitleInSyncIsLeft(): void
     {
         [$root, $path] = $this->sidecar(self::SRT);

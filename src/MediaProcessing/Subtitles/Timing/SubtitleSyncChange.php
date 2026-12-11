@@ -159,12 +159,15 @@ final readonly class SubtitleSyncChange
      *
      * A line that lands out of order under both neighbors, as a line of a scene the video lacks
      * does, has no place between them, so it is placed after the line before it: it starts where
-     * that line ends, or where the line after it starts when that comes first, and it keeps its
-     * own length, so it shows long enough to read, over the lines around it. Each next line of
-     * such a run starts where the placed line before it ends, so a player shows the run one line
-     * after another even when the scene has no time left in the video, and the retimer writes
-     * the cues in the order they start. A line with no line before it ends where the line after
-     * it starts.
+     * that line ends in the written file, and it keeps its own length, so it shows long enough to
+     * read, over the lines around it. The retimer ends a line that runs over a join where the
+     * next part starts, so the placed line starts there and never after the line after it. A line
+     * before it that itself starts after the next part's first line keeps its whole length, and
+     * the placed line then waits for it to end, though the line after it has started, because
+     * starting with the line after it would show three lines at once. Each next line of such a
+     * run starts where the placed line before it ends, so a player shows the run one line after
+     * another even when the scene has no time left in the video, and the retimer writes the cues
+     * in the order they start. A line with no line before it ends where the line after it starts.
      * {@see isPlaced()} names such a line.
      *
      * @param list<int> $lines The lines to keep, numbered from 1.
@@ -211,23 +214,29 @@ final readonly class SubtitleSyncChange
     private static function placedAfter(array $parts, array $lines, array $spansMs, array $placed): array
     {
         $startsMs = array_map(static fn(array $span): int => $span[0], $spansMs);
+        $joins = self::joinsOf($parts, $startsMs);
         foreach ($lines as $line) {
             [$start, $end] = $spansMs[$line];
             $before = null;
-            $followsPlaced = false;
             for ($other = $line - 1; $other >= 1 && $before === null; $other--) {
                 $index = self::indexIn($parts, $other);
                 $part = $placed[$other] ?? ($index === null ? null : $parts[$index]);
-                $before = $part === null || !isset($spansMs[$other]) ? null : [$part->timeOf($spansMs[$other][0]), $part->timeOf($spansMs[$other][1]), $part];
-                $followsPlaced = $before !== null && isset($placed[$other]);
+                if ($part === null || !isset($spansMs[$other])) {
+                    continue;
+                }
+                $from = $part->timeOf($spansMs[$other][0]);
+                $until = $part->timeOf($spansMs[$other][1]);
+                // The retimer ends a part's line that runs over the next part's first start there,
+                // unless the line itself starts at or after it; a placed line keeps its length.
+                $join = isset($placed[$other]) || $index === null ? null : $joins[$index];
+                $before = [$join !== null && $from < $join && $until > $join ? $join : $until, $part];
             }
             [, $after] = self::neighbors($parts, $line, $startsMs);
             $nextStart = $after === null ? null : $parts[$after[1]]->timeOf($startsMs[$after[0]]);
-            $factor = $before !== null ? $before[2]->factor : ($after !== null ? $parts[$after[1]]->factor : 1.0);
+            $factor = $before !== null ? $before[1]->factor : ($after !== null ? $parts[$after[1]]->factor : 1.0);
             $length = max(0, (int) round(($end - $start) * $factor));
             $at = match (true) {
-                $before !== null && $followsPlaced => $before[1],
-                $before !== null => max($before[0], $nextStart === null ? $before[1] : min($before[1], $nextStart)),
+                $before !== null => $before[0],
                 $nextStart !== null => $nextStart - $length,
                 default => $start,
             };
@@ -235,6 +244,32 @@ final readonly class SubtitleSyncChange
         }
 
         return $placed;
+    }
+
+    /**
+     * Where each part's lines must end, as {@see SubtitleRetimer} ends them at a join: the
+     * earliest start of any later part's line, by the part's place in the list, or null for the
+     * last part and for a part no later part follows.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param array<int, int> $startsMs
+     * @return array<int, int|null>
+     */
+    private static function joinsOf(array $parts, array $startsMs): array
+    {
+        $joins = [];
+        $soonest = null;
+        for ($k = count($parts) - 1; $k >= 0; $k--) {
+            $joins[$k] = $soonest;
+            foreach ($parts[$k]->lines as $line) {
+                if (isset($startsMs[$line])) {
+                    $at = $parts[$k]->timeOf($startsMs[$line]);
+                    $soonest = $soonest === null ? $at : min($soonest, $at);
+                }
+            }
+        }
+
+        return $joins;
     }
 
     /** Whether this line is kept though it has no place between the lines around it, so {@see keeping()} placed it after the line before it. */

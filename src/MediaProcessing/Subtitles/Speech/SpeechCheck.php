@@ -42,6 +42,7 @@ final readonly class SpeechCheck
      * @param string $audioChannel Whether the center channel or a downmix was read.
      * @param int $videoMs How long the speech profile runs.
      * @param int $lastLineMs When the subtitle's last line starts, for the amount of a drift.
+     * @param int $crossingLines For a refusal of parts that cross, how many lines they would put out of the order of the file.
      */
     private function __construct(
         public bool $waiting,
@@ -66,6 +67,7 @@ final readonly class SpeechCheck
         public int $videoMs,
         public int $lastLineMs,
         public string $checkedAt,
+        public int $crossingLines = 0,
     ) {}
 
     /** A check that waits for Read Audio for Subtitle Checks. */
@@ -104,6 +106,7 @@ final readonly class SpeechCheck
             (int) round($profile->seconds() * 1000),
             $lastLineMs,
             $checkedAt,
+            $alignment->crossingLines,
         );
     }
 
@@ -231,6 +234,7 @@ final readonly class SpeechCheck
             'videoMs' => $this->videoMs,
             'lastLineMs' => $this->lastLineMs,
             'checkedAt' => $this->checkedAt,
+            'crossingLines' => $this->crossingLines,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) ?? '';
     }
 
@@ -272,6 +276,7 @@ final readonly class SpeechCheck
             RowCast::int($data['videoMs'] ?? 0),
             RowCast::int($data['lastLineMs'] ?? 0),
             RowCast::nullableString($data['checkedAt'] ?? null) ?? '',
+            RowCast::int($data['crossingLines'] ?? 0),
         );
     }
 

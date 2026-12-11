@@ -57,6 +57,7 @@ final class SpeechCheckTest extends TestCase
         self::assertSame(SpeechCheckKind::Unclear, self::refused(SpeechRefusal::NotClearlyBest)->kind());
         self::assertSame(SpeechCheckKind::Unclear, self::refused(SpeechRefusal::CoversTooLittle)->kind());
         self::assertSame(SpeechCheckKind::Unclear, self::refused(SpeechRefusal::NoPiecesAgree)->kind());
+        self::assertSame(SpeechCheckKind::Unclear, self::refused(SpeechRefusal::PartsCross)->kind());
         self::assertSame(SpeechCheckKind::OnlyDub, SpeechCheck::profileRefused(SpeechProfileRefusal::OnlyDubs, '2026-12-09 10:00:00')->kind());
         self::assertSame(SpeechCheckKind::NotRead, SpeechCheck::profileRefused(SpeechProfileRefusal::ReadFailed, '2026-12-09 10:00:00')->kind());
         self::assertSame(SpeechCheckKind::Waiting, SpeechCheck::waiting()->kind());
@@ -88,6 +89,21 @@ final class SpeechCheckTest extends TestCase
         self::assertSame('5.1', $back->audioLayout);
         self::assertSame('center', $back->audioChannel);
         self::assertSame(SpeechCheckKind::Parts, $back->kind());
+    }
+
+    /** A refusal of parts that cross keeps how many lines they would have put out of order. */
+    public function testItsJsonKeepsHowManyLinesCrossingPartsWouldPutOutOfOrder(): void
+    {
+        $alignment = SpeechAlignment::lined(1_499, [SubtitleSyncPart::range(1, 700, 1.0, 0), SubtitleSyncPart::range(701, null, 1.0, -1_100)], [5.0, 4.0], 1_400, 0.95, 4.0, 1.3, [SubtitleSpeed::None], 0.9, 0.9, 0, 1.0)->crossing(18);
+        $check = SpeechCheck::ofAlignment($alignment, self::profile(), 'English', 1_900_000, '2026-12-09 10:00:00');
+
+        $back = SpeechCheck::fromJson($check->toJson());
+
+        self::assertNotNull($back);
+        self::assertSame(SpeechRefusal::PartsCross, $back->refusal);
+        self::assertSame(18, $back->crossingLines);
+        self::assertSame([], $back->parts);
+        self::assertNull($back->change());
     }
 
     public function testUnreadableJsonIsNoCheck(): void

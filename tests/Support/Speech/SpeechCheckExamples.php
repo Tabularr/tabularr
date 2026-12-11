@@ -50,6 +50,18 @@ final class SpeechCheckExamples
         );
     }
 
+    /** A check refused because its parts would put this many of the subtitle's lines out of order. */
+    public static function crossing(int $crossingLines = 26_421, int $lineCount = 28_193): SpeechCheck
+    {
+        return SpeechCheck::ofAlignment(
+            SpeechAlignment::lined($lineCount, [SubtitleSyncPart::range(1, 170, 1.0, 0), SubtitleSyncPart::range(171, null, 1.0, -150_000)], [6.0, 3.0], $lineCount, 0.9, 3.0, 1.3, [SubtitleSpeed::None], 0.8, 0.9, 0, 1.0)->crossing($crossingLines),
+            self::profile(),
+            'English',
+            1_000_000,
+            '2026-12-09 10:00:00',
+        );
+    }
+
     public static function waiting(): SpeechCheck
     {
         return SpeechCheck::waiting();
