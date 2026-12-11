@@ -549,6 +549,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Fix names its last two steps *Overlap Removal* and *Empty Cue Removal*.** The step that
+  removes the cues a fix left empty was called *Empty Line Removal*, and the step that removes
+  overlaps in an MP4 was written *Overlap removal*, so both now read in the capitals of the steps
+  beside them, and the Fix Subtitle Files page names the empty cue step the same way.
+- **UI — A subtitle task says in plain words which subtitle it picked and why.** The note under a
+  file in Staged Files, the task monitor, and the run's log, which read like *Subtitle 1 selected:
+  Track languages: en; Track formats: ass, srt*, now reads like *Tabularr picked subtitle 1
+  (English, ASS), because the run works on English tracks in ASS or SRT.* A subtitle the run does
+  not pick says which language, format, position, or track role left it out.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
