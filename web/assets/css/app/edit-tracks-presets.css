@@ -25,15 +25,13 @@
     cursor: pointer;
 }
 
-/* Sized to its content, not to the row: the combo only ever holds preset names,
-   so letting it flex-grow into the free space left it stretched across the
-   dialog. The active-preset chips next to it take that space instead. */
+/* As wide as the preset name it shows, so the name is never cut, and never wider, so the
+   active-preset chips beside it take the free space. The row wraps, so a long name moves the
+   fields after it to the next line. */
 .et-preset-row :where(#et-preset-combo) {
-    flex: 0 1 16rem;
+    flex: none;
     min-width: 10rem;
-    /* The active-preset chips need the room beside it, which the shared cap leaves them
-       too little of. */
-    max-width: 16rem;
+    max-width: 100%;
 }
 
 /* The chips live in the header row's right-hand slot (where the builders put
@@ -55,7 +53,7 @@
     }
 
     .et-preset-row :where(#et-preset-combo) {
-        flex: 0 1 11rem;
+        flex: 0 1 auto;
         min-width: 0;
     }
 
@@ -77,11 +75,19 @@
     }
 }
 
+/* A chip shows the whole preset name. A name longer than the row wraps inside the chip rather
+   than end in an ellipsis, because the name's own white-space undoes the chip's nowrap. */
 .et-active-presets__item {
-    max-width: 18rem;
+    max-width: 100%;
 }
 
-/* The Modified badge keeps its whole word, and the name beside it gives way. */
+.et-active-presets__name {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The Modified and Removes Tracks badges keep their whole words, and the name wraps beside them. */
 .et-active-presets__mark {
     flex-shrink: 0;
 }

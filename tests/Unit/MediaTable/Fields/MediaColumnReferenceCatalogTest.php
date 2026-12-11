@@ -200,14 +200,30 @@ final class MediaColumnReferenceCatalogTest extends TestCase
         }
     }
 
+    /**
+     * A Codec ID is about twice as long as a format, such as S_TEXT/UTF8 against UTF-8, so every
+     * Codec ID column holds about three of a file's subtitle codec IDs in Auto, while a format
+     * holds about two.
+     */
+    public function testEveryCodecIdColumnStartsAt120AndGrowsTo300InAuto(): void
+    {
+        $columns = MediaColumnReferenceCatalog::columns();
+
+        foreach (['video', 'audio', 'text'] as $type) {
+            self::assertSame(['120px', '300px'], [$columns[$type . '.codec_id']['default_width'] ?? null, $columns[$type . '.codec_id']['auto_max_width'] ?? null], $type);
+        }
+    }
+
     public function testAutoRangesLeaveMoreRoomForCompactMultiValueAndPathColumns(): void
     {
         $columns = MediaColumnReferenceCatalog::columns();
 
         self::assertSame('30px', $columns['general.audio_count']['default_width'] ?? null);
         self::assertSame('90px', $columns['general.audio_count']['auto_max_width'] ?? null);
-        self::assertSame('90px', $columns['audio.codec_id']['default_width'] ?? null);
-        self::assertSame('220px', $columns['audio.codec_id']['auto_max_width'] ?? null);
+        self::assertSame('120px', $columns['audio.codec_id']['default_width'] ?? null);
+        self::assertSame('300px', $columns['audio.codec_id']['auto_max_width'] ?? null);
+        self::assertSame('90px', $columns['audio.format']['default_width'] ?? null);
+        self::assertSame('220px', $columns['audio.format']['auto_max_width'] ?? null);
         self::assertSame('120px', $columns['audio.channel_layout']['default_width'] ?? null);
         self::assertSame('300px', $columns['audio.channel_layout']['auto_max_width'] ?? null);
         self::assertSame('600px', $columns['file.file_path']['default_width'] ?? null);

@@ -22,6 +22,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Cleanup\HeldConfigRemoval;
@@ -321,7 +322,7 @@ final class LibraryPathMoveTest extends TestCase
         $saved = $this->sync()->saveLibraries($this->entries(moved: true));
 
         self::assertTrue($saved->isFailure());
-        $expected = 'Tabularr could not save the path "' . $this->moved . '" of the library "Films", because the database refused the change. Nothing was saved, and the log has the reason the database gave.';
+        $expected = 'Tabularr could not save the path "' . PathNormalizer::forDisplay($this->moved) . '" of the library "Films", because the database refused the change. Nothing was saved, and the log has the reason the database gave.';
         self::assertSame($expected, $saved->getMessage());
         self::assertSame($expected, ReaderMessage::of($saved));
         self::assertStringContainsString('refused for the test', (string) $saved->getCause()?->getMessage());

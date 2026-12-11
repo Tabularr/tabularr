@@ -258,13 +258,23 @@ describe("a toolbar's combo box is as wide as the name it shows", () => {
         expect(input.style.width).toBe(`${'English Audio Without English Subtitles'.length * 7 + CHROME + 1}px`);
     });
 
-    it('is marked in the CSS of the toolbar variant and of no box in a dialog or a form', () => {
+    it('is measured again when a mark such as Modified widens its gutter', () => {
+        const { cb, input } = build('default');
+
+        // The has-mark rule widens the gutter, which jsdom does not apply, so the test does.
+        input.style.paddingRight = `${CHROME + 60}px`;
+        cb.setMark({ label: 'Modified' });
+        expect(input.style.width).toBe(`${'Default'.length * 7 + CHROME + 60 + 1}px`);
+    });
+
+    it('is marked in the CSS of the toolbar variant and of a fitted box in a row of fields, and of no other box', () => {
         const css = readFileSync('web/assets/css/app/combobox.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         const block = (selector) => css.split('}').find((b) => b.trim().split('{')[0].trim() === selector) ?? '';
 
         expect(block('.combobox--flat .combobox-input')).toMatch(/--combobox-sized-to-value:\s*1/);
+        expect(block('.combobox--fit-value .combobox-input')).toMatch(/--combobox-sized-to-value:\s*1/);
         expect(block('.combobox--fit .combobox-input')).not.toMatch(/--combobox-sized-to-value/);
-        expect(css.match(/--combobox-sized-to-value:\s*1/g)).toHaveLength(1);
+        expect(css.match(/--combobox-sized-to-value:\s*1/g)).toHaveLength(2);
     });
 });
 

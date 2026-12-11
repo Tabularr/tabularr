@@ -319,6 +319,17 @@ final class ConfigNormalizerTest extends TestCase
         $this->assertStringContainsString('does not exist on disk', $result->getMessage());
     }
 
+    /** A missing Windows folder is named with backslashes, as the Libraries page shows it. */
+    public function testAMissingWindowsFolderIsNamedAsTheLibrariesPageShowsIt(): void
+    {
+        $result = $this->normalizer->normalizeLibraries([
+            ['id' => 'a', 'name' => 'A', 'paths' => [['path' => 'S:/no-such-folder-502/Foreign Shows', 'media_type' => 'series']]],
+        ], [], requirePathsExist: true);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('for library a: S:\\no-such-folder-502\\Foreign Shows', $result->getMessage());
+    }
+
     /**
  * The escape hatch behind "Add anyway": a path this machine cannot open is not the
  * same claim as a path that is wrong. A NAS asleep right now, or a drive only the
