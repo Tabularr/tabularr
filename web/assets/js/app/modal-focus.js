@@ -469,10 +469,10 @@ function signatureOf(element) {
 }
 
 /**
- * The control to give the focus back to: the opener, else the control with its id, else one
- * like it in the nearest place it sat in, else its nearest neighbor in its list when the
- * dialog's action took it, as `app/focus-place` finds one, else the first Tab stop of the
- * nearest place it sat in.
+ * The control to give the focus back to: the opener, else the control with its id, else, for a
+ * control in a keyed list, one like it in its row drawn again or in the nearest row, as
+ * `app/focus-place` finds one, else one like it in the nearest place it sat in, else the first
+ * Tab stop of the nearest place it sat in.
  *
  * @param {OpenerMark|null} mark
  * @returns {HTMLElement|null}
@@ -488,6 +488,13 @@ function resolveOpener(mark) {
     if (same instanceof HTMLElement && canTakeFocus(same)) {
         return same;
     }
+    // A control in a keyed list goes to its own row drawn again, else to the nearest row, before
+    // a control like it anywhere around the list, because every row's Delete is like it and the
+    // first of them is the list's first row.
+    const neighbor = neighborOf(mark.place);
+    if (neighbor !== null && canTakeFocus(neighbor)) {
+        return neighbor;
+    }
     const places = mark.places.map((place) => document.getElementById(place))
         .filter((container) => container instanceof HTMLElement && container.closest("[inert], [hidden]") === null)
         .map((container) => /** @type {HTMLElement} */ (container));
@@ -497,10 +504,6 @@ function resolveOpener(mark) {
         if (like instanceof HTMLElement) {
             return like;
         }
-    }
-    const neighbor = neighborOf(mark.place);
-    if (neighbor !== null && canTakeFocus(neighbor)) {
-        return neighbor;
     }
     const handed = mark.handed ? resolveOpener(mark.handed) : null;
     if (handed !== null) {

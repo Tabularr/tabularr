@@ -254,6 +254,21 @@ describe("the focus", () => {
         expect(document.activeElement?.id).toBe("kebab-c");
     });
 
+    it("goes to the next row's control, not the first row's, when every row's control has the same label", async () => {
+        byId("list").innerHTML = '<ul id="rows">'
+            + ["a", "b", "c"].map((key) => `<li id="row-${key}"><span>${key}</span><button class="btn" data-action="row.revoke">Revoke</button></li>`).join("")
+            + "</ul>";
+        /** @type {HTMLElement} */ (document.querySelector("#row-b button")).focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("row-b").remove();
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.closest("li")?.id).toBe("row-c");
+    });
+
     it("goes to the previous row's control when the opener's row was the last", async () => {
         rows();
         byId("kebab-c").focus();
