@@ -370,7 +370,7 @@ describe("a changed field's value before the edit", () => {
 
         t("one").flags.forced.decision = "leave";
         syncModifiedTracks();
-        expect(toggle.dataset.tooltip).toBe("Forced. The source value is unknown.");
+        expect(toggle.dataset.tooltip).toBe("Forced. Tabularr has not read whether the file sets this flag, so the flag stays as the file has it unless you turn it on or off.");
         expect(toggle.classList.contains("is-unknown")).toBe(true);
         expect(toggle.classList.contains("is-modified")).toBe(false);
         expect(row.querySelector('[data-field="forced"]').indeterminate).toBe(true);

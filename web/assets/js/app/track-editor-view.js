@@ -253,7 +253,7 @@ export function paintTrack(track, row, state = {}) {
             const base = list?.flagTooltips[field] || name;
             setTooltip(toggle, modified
                 ? `${name}: ${checked ? "on" : "off"}. Was: ${flag.source}`
-                : base + (flag.source === "unknown" ? ". The source value is unknown." : ""));
+                : base + (flag.source === "unknown" ? UNKNOWN_FLAG : ""));
         }
     });
 
@@ -365,6 +365,9 @@ function buildFile(file) {
     paintFile(file, el);
     return el;
 }
+
+/** What a flag's tooltip adds when Tabularr has not read the flag from the file, which a hand edit or a preset still sets. */
+const UNKNOWN_FLAG = ". Tabularr has not read whether the file sets this flag, so the flag stays as the file has it unless you turn it on or off.";
 
 /** The names Edit Tracks gives the flags, as its column headings and the builder do. */
 const FLAG_NAMES = {
