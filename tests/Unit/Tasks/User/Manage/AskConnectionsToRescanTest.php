@@ -536,7 +536,12 @@ final class AskConnectionsToRescanTest extends TestCase
         yield 'Sonarr holds no such title' => ['not matched', true];
     }
 
-    /** The hold ends once the rescan was sent or there is nothing to ask. A rescan never taken is tried again. */
+    /**
+     * The hold ends once the rescan was sent or there is nothing to ask. A rescan never taken is
+     * tried again by the same run, which goes back to the queue and looks again after the wait for
+     * any other use, rather than ending with errors and queuing another run each time, because a
+     * media manager that stays down would then add a run every half hour.
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('answersPastTheLimit')]
     public function testAHoldPastTheLimitLastsUntilTheMediaManagerTookTheRescan(string $answer, bool $over): void
     {
@@ -559,16 +564,42 @@ final class AskConnectionsToRescanTest extends TestCase
                 ->withFailureReason(\App\MediaManager\MediaManagerCommandFailureReason::RanUnsuccessfully),
             default => Result::runtimeFailure('Sonarr command 7 was still queued after 600 seconds.'),
         });
-        $this->heldHandler->expects($over ? self::never() : self::once())->method('launchDelayed')
-            ->with(self::anything(), MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS)
-            ->willReturn(Result::successWithArray(['job_id' => 12]));
+        $this->heldHandler->expects(self::never())->method('launchDelayed');
 
         $task = $this->task(titles: self::parentTitles(), checkUse: true);
         $this->runBatch($task, [new TaskRunFile($title . '/E01.mkv')]);
         $task->afterRun();
 
-        self::assertSame($over ? [] : [PathNormalizer::normalize($title) => 12], $this->holds->jobs());
+        self::assertSame($over ? [] : [PathNormalizer::normalize($title) => 3], $this->holds->jobs(), 'A held title stays with the run itself.');
+        if ($over) {
+            self::assertNull($this->runWait->until());
+        } else {
+            self::assertEqualsWithDelta(time() + MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS, $this->runWait->until() ?? 0, 5, 'The same run looks again after the wait for any other use.');
+        }
         self::assertCount(in_array($answer, ['unfinished', 'ran'], true) ? 1 : 0, $this->limitLines());
+    }
+
+    /**
+     * The line of a run that waits past the limit for a media manager that did not take the rescan
+     * leads with the sentence that names the manager and why, because the manager is what the run
+     * waits for now, and goes on to say what holds the title and when the run looks again.
+     */
+    public function testARunWaitingPastTheLimitNamesTheMediaManagerThatDidNotAnswerFirst(): void
+    {
+        $title = $this->busyTitle('busy');
+        $this->holds->hold($title, time() - 50_000, 3, RescanAsks::Both);
+        $this->servarrProcessor = self::createStub(ServarrProcessor::class);
+        $this->servarrProcessor->method('resolveTitle')->willReturn(Result::commandFailure('Sonarr did not answer.'));
+        $watch = self::createStub(\App\Connections\Registry\ConnectionRunWatch::class);
+        $watch->method('mayAsk')->willReturn(true);
+        $watch->method('sentences')->willReturnCallback(static fn(string $one): string => 'Lab Sonarr did not answer, so ' . $one . '. Nothing is accepting connections at 192.0.2.7:8989.');
+
+        $task = $this->task(titles: self::parentTitles(), checkUse: true, runWatch: $watch);
+        $this->runBatch($task, [new TaskRunFile($title . '/E01.mkv')]);
+        $task->afterRun();
+
+        self::assertStringStartsWith('Lab Sonarr did not answer, so it was not asked to rescan. Nothing is accepting connections at 192.0.2.7:8989. ' . basename($title) . ' waits for ', $this->runWait->line());
+        self::assertStringContainsString(' This run looks again at ', $this->runWait->line());
     }
 
     /** A run that asks the media servers alone is held and sent at its limit too, and answers no run that asks Sonarr. */
@@ -591,7 +622,10 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame('media_managers', $this->holds->db->querySingle("SELECT group_concat(asks) FROM runtime.mediamanager_rescan_holds WHERE held_since IS NOT NULL"));
     }
 
-    /** A media server that was asked ends no hold whose media manager could not be reached. */
+    /**
+     * A media server that was asked ends no hold whose media manager could not be reached, and the
+     * run waits for that manager as the same run.
+     */
     public function testAHoldLastsWhenOnlyTheMediaServerTookTheRescan(): void
     {
         $title = $this->busyTitle('busy');
@@ -599,15 +633,14 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->servers = ['Plex'];
         $this->servarrProcessor = self::createStub(ServarrProcessor::class);
         $this->servarrProcessor->method('resolveTitle')->willReturn(Result::commandFailure('Sonarr did not answer.'));
-        $this->heldHandler->expects(self::once())->method('launchDelayed')
-            ->with(self::anything(), MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS)
-            ->willReturn(Result::successWithArray(['job_id' => 12]));
+        $this->heldHandler->expects(self::never())->method('launchDelayed');
 
         $task = $this->task(titles: self::parentTitles(), checkUse: true);
         $this->runBatch($task, [new TaskRunFile($title . '/E01.mkv')]);
         $task->afterRun();
 
-        self::assertSame([PathNormalizer::normalize($title) => 12], $this->holds->jobs());
+        self::assertSame([PathNormalizer::normalize($title) => 3], $this->holds->jobs());
+        self::assertNotNull($this->runWait->until());
         self::assertSame([], $this->limitLines());
     }
 
@@ -962,7 +995,7 @@ final class AskConnectionsToRescanTest extends TestCase
         return $outcome;
     }
 
-    private function task(bool $dryRun = false, ?TitlePathResolver $titles = null, bool $checkUse = false): AskConnectionsToRescan
+    private function task(bool $dryRun = false, ?TitlePathResolver $titles = null, bool $checkUse = false, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null): AskConnectionsToRescan
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun, 'check_file_use' => $checkUse, ...$this->master]));
@@ -993,6 +1026,7 @@ final class AskConnectionsToRescanTest extends TestCase
             $this->deadline,
             $this->runWait,
             new \App\Core\Utils\DateFormatterFactory($config, new \App\Config\Automatic\AutomaticSettings()),
+            $runWatch,
         );
     }
 

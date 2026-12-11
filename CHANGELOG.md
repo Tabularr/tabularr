@@ -2583,6 +2583,8 @@ All notable changes to this project are documented here. The format follows
   library that a move left with both saves again. The current record keeps its first scan, its
   media servers, and every file under it, and it takes the old record's first scan when it had none
   and Tabularr still holds files under the path, so the library does not wait for Start First Scan.
+- **Library — The update that folds a path a library holds twice counts one folded record as
+  one.** Its line in the log said "Folded 1 retired library path rows" where it folded one.
 - **Library — A library save that fails says which library and path it could not save.** The
   dialog names the library, and the path when one path failed, says when the reason is that the
   database already holds that path, and says that nothing was saved, where it said only that the
@@ -3305,6 +3307,11 @@ All notable changes to this project are documented here. The format follows
   because the run looks again by itself. A run of the task whose files were all in use, such as a
   dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
   sentence that says what holds the title.
+- **Tasks — A rescan held past the 12-hour limit waits as one run while the media manager does
+  not take it.** When Sonarr or Radarr did not answer, the run ended with errors and queued a new
+  run for the same title, so a media manager that stayed down added a row to the Tasks page every
+  30 minutes. The run now goes back to Queued as itself, its row first says which media manager did
+  not answer, and it sends the rescan once the media manager answers again.
 - **Library — A file's own episode title decides which episode it holds.** Where a file's name
   names one of the provider's episodes, by the same name or one very like it, such as "The End"
   for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or
