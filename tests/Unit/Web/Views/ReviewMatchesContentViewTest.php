@@ -688,6 +688,29 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * The heading of Episode: No Match and of Media Server: No Match fetches its page again when a
+     * decision or a scan changes the counts, as the Matches list does, and takes from it only the
+     * heading with its count and the switch between the halves with theirs, never the cards.
+     */
+    public function testTheNoMatchHeadingsFollowTheCountEventsWithTheSwitchOfTheHalves(): void
+    {
+        $view = static fn(ReviewMatchesQuery $query): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => ['switch' => 2, 'needs' => 1], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''],
+            'query' => $query,
+        ]);
+
+        foreach ([new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS), new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS)] as $query) {
+            $html = $view($query);
+            self::assertSame(1, preg_match('~<div class="pm-view-head" id="review-matches-head"[^>]*>~', $html, $island), $query->view);
+            $head = $island[0] ?? '';
+            self::assertStringContainsString('hx-get="' . htmlspecialchars($query->refreshUrl(), ENT_QUOTES) . '"', $head, $query->view);
+            self::assertStringContainsString('provider-matches-changed from:body', $head, $query->view);
+            self::assertStringContainsString('scan-state-changed from:body', $head, $query->view);
+            self::assertStringContainsString('hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"', $head, 'Only the heading, the switch of the halves, and the pager are taken, never the cards.');
+        }
+    }
+
+    /**
      * Hidden lists the files a person hid on Media Server Matching under its Files switch, each
      * with Unhide, and names the list it shows, Hidden Files or Hidden Titles, with that list's own
      * count. Each file's row names the episode the file holds over the file's name, which stays on

@@ -549,6 +549,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
+  tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
+  whose series moved to the other half says which of the two it now belongs in. *Media Server: No
+  Match* names its halves the same way.
+- **UI — Set Order says that a media server no longer lists an order.** When Plex, Jellyfin, or
+  Emby has stopped offering the order a series was asked to show, the refusal says *Plex no longer
+  lists this order.*, with the name of the server that refused.
+- **UI — The Add Library Path dialog names the work folder a path is inside.** The line under the
+  Path field says *This path is inside the work folder "{name}" at "{path}". Remove the work folder
+  first.*, with the path written as Show Paths As says, and a save of such a path is refused at the
+  Path field.
+- **UI — The Result of the Tracks Preset Builder says when it shows your edits in Edit Tracks.** A
+  preset that changes nothing yet says *This preset changes nothing yet. The tracks below show your
+  edits in Edit Tracks.* when you edited tracks by hand, and keeps its old note when you did not.
+- **UI — The Result of the Tracks Preset Builder shows a track's whole title.** A title too long
+  for its line goes on to a second line rather than being cut, and the language and the flags stay
+  on the first.
+- **UI — Each Plex server that holds a series has its own column in the season table.** With two
+  Plex servers, the table of an Episode Matching card and of the Order tab shows *In* and the
+  server's name for each, where it showed one *In Plex* column.
 - **Processing — Sync to Audio leaves a subtitle alone when its parts cross.** When the audio lines
   a subtitle up in parts that cross one another over more than 1 percent of its lines, Sync to
   Audio and the method Against the Audio of both sync tasks now move no line and say why, such as
@@ -2513,6 +2533,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
+  Emby, the page jumped to the card's first button when the dialog closed, because the button that
+  opened it is turned off while the order is set. The page now stays where it was.
+- **Connections — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a
+  series to another order in Plex empties the .plexmatch file Tabularr wrote for it, because its
+  hints number the files in the old order. Undo now writes the hints back when it returns the
+  series to their order, and has Plex scan the folder, so the files they fixed show as the right
+  episode again.
+- **UI — A card drawn again above the screen no longer moves the card you are reading.** When a
+  task ends or Set Episode Order finishes, a card above the screen that comes back taller or shorter
+  leaves the cards on the screen where they stood, and a card you click keeps its place while it
+  opens, with no jump a moment later.
+- **UI — A card of Media Server: No Match says when its series moved.** After Set in Plex, Jellyfin,
+  or Emby, a card whose series now belongs in the other half says so, and one the media servers no
+  longer show wrong says that it leaves the page when the page is loaded again. Hide for This Series
+  keeps the card on its page, and a decision under Title Matching in another tab no longer takes
+  the card away.
+- **UI — The counts of Episode Matching and Media Server Matching follow every change.** The counts
+  in the heading and in the switch between the halves of No Match change with the Matches menu after
+  a Set Order, a sync, or a Hide in another tab.
+- **UI — The icon of an app under a season table opens the series in that app.** When the order an
+  app uses for a series has no row in the table, the app's icon under the table is a link to the
+  series there, as the icons in the Used By column are.
 - **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
   narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
   the file name and writes its language in full, where it wrote the whole file name and cut English

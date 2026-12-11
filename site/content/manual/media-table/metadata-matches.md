@@ -108,7 +108,7 @@ Each area has an address of its own, such as `/metadata-matches/titles`, and the
 
 ## The names of the views
 
-Each view is named by a short term for the state of what it lists, and the term means the same wherever it appears. Under each area's heading, *Show What Each View's Name Means* opens the same table for that area. Outside the *Matches* list, a view is always named with its area's short name and a colon, such as *Title: Missing TVDB* or *Episode: Wrong Order*, because a term such as *No Match* names a view in three areas. This manual names views the same way.
+Each view is named by a short term for the state of what it lists, and the term means the same wherever it appears. Under each area's heading, *Show What Each View's Name Means* opens the same table for that area. Outside the *Matches* list, a view is always named with its area's short name and a colon, such as *Title: Missing TVDB*, because a term such as *No Match* names a view in three areas, and a half of a *No Match* page is named after its page, such as *Episode: No Match (Wrong Order)*. This manual names views the same way.
 
 ### Title Matching, or Title
 

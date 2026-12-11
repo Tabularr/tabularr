@@ -17,7 +17,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * The shape is TrackPresetResultPresenter's ResultView.
  *
- * @var array{blank: bool, skipped: bool, issues: list<array<string,mixed>>, groups: list<array{kind: string, label: string, summary: string, count: string, after: list<array{position: string, sourceOrder: int, sourceKind: string, language: string, name: string, titled: bool, badges: list<array{label: string, tone: \App\Web\Presenters\BadgeTone}>, changed: bool, removed: bool, tip: string}>, before: list<array{position: string, sourceOrder: int, sourceKind: string, language: string, name: string, titled: bool, badges: list<array{label: string, tone: \App\Web\Presenters\BadgeTone}>, changed: bool, removed: bool, tip: string}>}>, changed: int, total: int, foot: list<string>, example: array<string, array<string, string>>}|null $result
+ * @var array{blank: bool, handEdited: bool, skipped: bool, issues: list<array<string,mixed>>, groups: list<array{kind: string, label: string, summary: string, count: string, after: list<array{position: string, sourceOrder: int, sourceKind: string, language: string, name: string, titled: bool, badges: list<array{label: string, tone: \App\Web\Presenters\BadgeTone}>, changed: bool, removed: bool, tip: string}>, before: list<array{position: string, sourceOrder: int, sourceKind: string, language: string, name: string, titled: bool, badges: list<array{label: string, tone: \App\Web\Presenters\BadgeTone}>, changed: bool, removed: bool, tip: string}>}>, changed: int, total: int, foot: list<string>, example: array<string, array<string, string>>}|null $result
  * @var string $resultError
  * @var bool $resultOob
  * @var array<string, string> $kindIconHtml The icon of each track type, drawn by Icon::html().
@@ -38,7 +38,8 @@ $kindIconHtml = [
         <?= EmptyState::line('No file is chosen yet.') ?>
     <?php else: ?>
         <?php if ($result['blank']): ?>
-            <?= Callout::open(small: true, attributes: ['role' => 'note']) ?>Nothing changes yet. The tracks below stay as they are.<?= Callout::close() ?>
+            <?php // A blank preset changes nothing, but the tracks below still show the hand edits of Edit Tracks, which Apply writes.?>
+            <?= Callout::open(small: true, attributes: ['role' => 'note']) ?><?= $result['handEdited'] ? 'This preset changes nothing yet. The tracks below show your edits in Edit Tracks.' : 'Nothing changes yet. The tracks below stay as they are.' ?><?= Callout::close() ?>
         <?php endif; ?>
         <?php $issues = $result['issues'] ?? []; require dirname(__DIR__) . '/track-issues.php'; ?>
         <?php foreach (['after', 'before'] as $view): ?>

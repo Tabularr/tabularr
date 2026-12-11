@@ -186,6 +186,19 @@ describe("review-matches-refill", () => {
         expect([...document.querySelectorAll("#review-matches article")].map((card) => card.textContent)).toEqual(["Confirmed here.", "Twelve"]);
     });
 
+    it("keeps the card of a series on Media Server: No Match when a decision under Title Matching names its title, and still takes the Title Matching card away", () => {
+        document.body.innerHTML = `
+            <div class="pm-view" id="review-matches">
+                <article id="episode-card-7" data-live-morph data-match-target data-match-title="7" data-episode-card hx-vals='{"card_order":"","view_group":"server-switch"}'>Seven on a server</article>
+                <article id="episode-card-8" data-live-morph data-match-target data-match-title="8" data-episode-card hx-vals='{"card_order":"","view_group":"server-needs"}'>Eight on a server</article>
+                <article class="pm-row" data-match-target data-match-title="9" data-morph-key="title-9">Nine</article>
+            </div>`;
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7, 8, 9]}}));
+
+        expect([...document.querySelectorAll("#review-matches article")].map((card) => card.textContent)).toEqual(["Seven on a server", "Eight on a server"]);
+    });
+
     it("draws the page again, and takes no card away, when a run that set an order names a series the page shows", () => {
         page("/partials/metadata-matches/refresh?view=orders&group=switch", "/metadata-matches/episodes?view=orders&group=switch");
         document.getElementById("review-matches").insertAdjacentHTML("beforeend", `<article data-match-title="7">Seven</article>`);

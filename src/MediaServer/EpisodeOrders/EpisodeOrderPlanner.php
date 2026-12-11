@@ -95,7 +95,7 @@ final class EpisodeOrderPlanner
 
         return array_all($shows, static fn(ServerShow $of): bool => $of->offers($orderId))
             ? Result::successWithString($orderId, '', LogLevel::Debug)
-            : self::refused($serverLabel . ' does not offer the order.');
+            : self::refused($serverLabel . ' no longer lists this order.');
     }
 
     /**

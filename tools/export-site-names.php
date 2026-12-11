@@ -29,6 +29,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpSubject;
 use App\Web\Help\HelpTopic;
 use App\Web\Presenters\CompareSide;
+use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\SettingsSearchIndex;
@@ -157,9 +158,10 @@ function site_app_names(string $repository): array
  * the trigger wizard and a group of Settings → Connections, are built that way, in sentence case and
  * in the title case a heading gives them. The tag sync dialog's Read Tags Now button names each
  * app's own noun for a tag, so Plex's reads Read Labels Now. Outside its own list a view of
- * Metadata Matches is named with its area's short name, such as Title: Missing TVDB, and the button
- * that opens it says Open before that name, so each view's name is built from its area, its term,
- * and a provider or a side.
+ * Metadata Matches is named with its area's short name, such as Title: Missing TVDB, a half of a No
+ * Match page with its page first, such as Episode: No Match (Wrong Order), and the button that opens
+ * it says Open before that name, so each view's name is built from its area, its term, and a
+ * provider or a side.
  *
  * @return list<string>
  */
@@ -182,9 +184,12 @@ function site_built_names(): array
                 'Only on' => array_map(static fn(CompareSide $side): string => 'Only on ' . $side->hasLabel(), CompareSide::cases()),
                 default => [$entry['term']],
             };
-            foreach ($terms as $term) {
-                $names[] = $area->shortName() . ': ' . $term;
-                $names[] = 'Open ' . $area->shortName() . ': ' . $term;
+            $half = $area === MatchesArea::Episodes || $area === MatchesArea::Servers
+                ? array_find([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], static fn(EpisodeOrderGroup $one): bool => $one->label() === $entry['term'])
+                : null;
+            foreach ($half !== null ? [MatchesViewName::half($area, $half)] : array_map(static fn(string $term): string => $area->shortName() . ': ' . $term, $terms) as $name) {
+                $names[] = $name;
+                $names[] = 'Open ' . $name;
             }
         }
     }

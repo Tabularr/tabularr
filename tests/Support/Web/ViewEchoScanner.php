@@ -215,6 +215,7 @@ final class ViewEchoScanner
         // The same icon in a span, or in a link to the series in that app, escapes the link's
         // address and its tooltip, and its classes and its target are fixed.
         'usedByHtml'              => \App\Web\Presenters\EpisodeOrderUser::class,
+        'elsewhereHtml'           => \App\Web\Presenters\EpisodeOrderUser::class,
     ];
 
     /**

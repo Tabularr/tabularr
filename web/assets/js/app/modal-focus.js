@@ -330,6 +330,10 @@ function addPart(wanted, element) {
  *
  * A change that opened and closed nothing leaves the focus alone, so a click on a dialog's text
  * never sends it anywhere, and a dialog that opens beside the help panel leaves it its focus.
+ * The focus that goes back never scrolls the page, because the person is still where they opened
+ * the dialog: when the dialog's action disabled its opener, as Set Order does with the button that
+ * opened it, the focus goes to the first control of the opener's card, and scrolling to that control
+ * would move a person who was far down a long card away from where they stood.
  *
  * @param {OpenModal|null} top
  * @param {OpenModal|null} opened the dialog that opened in this change, when it is a new one
@@ -348,7 +352,7 @@ function placeFocus(top, opened, swapped, closed) {
     for (let index = closed.length - 1; index >= 0; index -= 1) {
         const target = resolveOpener(closed[index].opener);
         if (target !== null && (top === null || top.dialog.contains(target))) {
-            target.focus();
+            target.focus({preventScroll: true});
             return;
         }
     }
