@@ -801,11 +801,12 @@ All notable changes to this project are documented here. The format follows
   another order that has every file at its own episode number. The run writes the hints of the
   order Plex shows the series in, whether it starts from Run Task or from an Episode Matching card.
 - **Docs — The home page's headings say what Tabularr does.** The section on the data of other apps
-  is headed "Every source, on the same row" and says "Tabularr reads the data from your media
+  is labeled Sources, is headed "Every source, on the same row", and says "Tabularr reads the data from your media
   managers, your media servers, TMDB, and TVDB, so any of it can be a column beside the file's own
   tracks." The New Subtitles section is headed "Every new subtitle read against its video when it
   arrives", because only a person marks a subtitle checked, and its Fix picture is headed "Repaired in
-  one step".
+  one step". The list of alerts in that section stands off the sentence above it, where it ran
+  straight on.
 - **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
   and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where they
   showed the asterisks around them.

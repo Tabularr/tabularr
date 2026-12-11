@@ -97,7 +97,7 @@ $releases = $view->releases;
 
     <section class="group">
         <div class="group-head">
-            <div class="kicker">Every source</div>
+            <div class="kicker">Sources</div>
             <h2>Every source, on the same row</h2>
             <p>Tabularr reads the data from your media managers, your media servers, TMDB, and TVDB, so any of it can be a column beside the file's own tracks.</p>
         </div>
@@ -196,7 +196,7 @@ $releases = $view->releases;
             <p>New Subtitles lists each subtitle that a scan, Bazarr, or a task adds to your library, and reads it against its video, so you know which ones need a look before anyone watches them.</p>
         </div>
         <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, four of them with a green check, and alerts for advertisements, text errors, a subtitle that reads as French, and one that ends 44 seconds after its video') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list"><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
+            <div class="feat"><?= $shots->frameHtml('new-subtitles', 'New Subtitles with the nine new English subtitles of a season, four of them with a green check, and alerts for advertisements, text errors, a subtitle that reads as French, and one that ends 44 seconds after its video') ?><h3>What asks for a look</h3><p>A green check says nothing needs a look. An alert names what Tabularr found, and pressing it opens the step of Edit Subtitles that fixes it:</p><ul class="feat-list feat-list-spaced"><li>Advertisements, such as a subtitle site's address</li><li>Text errors, such as characters that a wrong encoding broke</li><li>Text in another language than the subtitle's name says</li><li>A last line that ends long after the video does</li></ul></div>
             <div class="feat"><?= $shots->frameHtml('subtitle-fix', 'Fix in Edit Subtitles, with six music notes that a wrong encoding broke repaired, each line beside its fixed text') ?><h3>Repaired in one step</h3><p>Fix shows each line beside what it becomes before anything is written, here with the broken music notes repaired. <a href="/manual/media-table/new-subtitles">How New Subtitles works</a></p></div>
         </div>
         <div class="row-split">
