@@ -25,9 +25,9 @@ const FLAG_ROWS = Object.freeze([
     {field: "enabled", label: "Enabled", icon: PROPERTY_ICONS.disabled, tone: ""},
     {field: "forced", label: "Forced", icon: PROPERTY_ICONS.forced, tone: "et-selector-icon--forced"},
     {field: "default", label: "Default", icon: PROPERTY_ICONS.default, tone: "et-selector-icon--default"},
-    {field: "hearing_impaired", label: "SDH", icon: PROPERTY_ICONS.hearing_impaired, tone: ""},
+    {field: "hearing_impaired", label: "Hearing Impaired (SDH)", icon: PROPERTY_ICONS.hearing_impaired, tone: ""},
     {field: "commentary", label: "Commentary", icon: PROPERTY_ICONS.commentary, tone: ""},
-    {field: "visual_impaired", label: "Audio Description", icon: PROPERTY_ICONS.visual_impaired, tone: ""},
+    {field: "visual_impaired", label: "Visually Impaired (AD)", icon: PROPERTY_ICONS.visual_impaired, tone: ""},
     {field: "original", label: "Original", icon: PROPERTY_ICONS.original, tone: ""},
 ]);
 
