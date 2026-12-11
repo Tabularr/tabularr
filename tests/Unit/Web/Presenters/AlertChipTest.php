@@ -32,18 +32,8 @@ final class AlertChipTest extends TestCase
         );
     }
 
-    /** An opener is a button, which takes the hover of the buttons beside it, and keeps the icon that marks a check against the audio. */
-    public function testAnOpenerIsAButtonThatSaysWhatItOpens(): void
-    {
-        $html = AlertChip::opener('Lines late', 'The lines are late. Click the alert to open Sync to Audio.', BadgeTone::Warning, ['data-step' => 'speech_sync'], Icon::SubtitleSpeech);
-
-        self::assertStringStartsWith('<button class="badge badge--warning alert-chip alert-chip--opens" type="button" data-step="speech_sync" data-tooltip="The lines are late. Click the alert to open Sync to Audio." aria-label="Lines late. The lines are late. Click the alert to open Sync to Audio.">', $html);
-        self::assertStringContainsString(Icon::SubtitleSpeech->html(), $html);
-        self::assertStringEndsWith('Lines late</button>', $html);
-    }
-
     /**
-     * An alert of New Subtitles that does something when clicked is a button with the button's
+     * An alert that does something when clicked is a button with the button's
      * classes, in its tone, so it takes a button's corner, hover, and focus and still reads as an
      * alert. It is no badge, because a badge is a label that only reports.
      */

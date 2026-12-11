@@ -142,7 +142,8 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         self::assertStringContainsString('Ask Bazarr to Sync', $row);
         self::assertStringContainsString('aria-label="Delete and Blacklist"', $row);
-        self::assertSame(1, substr_count($row, ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"'), 'Ask Bazarr to Sync is off and says why.');
+        self::assertSame(1, preg_match('/<button [^>]*data-row-action="ask-sync" aria-disabled="true" data-tooltip="' . preg_quote(htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES), '/') . '"/', $row), 'Ask Bazarr to Sync is off in its place, where the keyboard reaches its reason.');
+        self::assertDoesNotMatchRegularExpression('/<button [^>]*\\bdisabled\\b[^>]*data-row-action="ask-sync"/', $row, 'Ask Bazarr to Sync is never disabled, which the keyboard skips.');
         self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place, where the keyboard reaches its reason.');
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
     }
@@ -175,7 +176,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $row = $this->row($answer->getBody());
         self::assertStringContainsString('Waiting for Bazarr to delete and blacklist this subtitle and to search for another.', $row);
         self::assertStringNotContainsString('data-confirm-title="Delete and Blacklist This Subtitle?"', $row, 'A row whose request is on its way offers no second one.');
-        self::assertStringContainsString('aria-disabled="true" data-tooltip="Tabularr waits for Bazarr to answer the request it sent for this subtitle" data-row-action="blacklist"', $row);
+        self::assertStringContainsString('aria-disabled="true" data-tooltip="Tabularr waits for Bazarr to answer the request it sent for this subtitle." data-row-action="blacklist"', $row);
         self::assertStringContainsString('Tabularr is asking Bazarr to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
         $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
         self::assertNotNull($request);

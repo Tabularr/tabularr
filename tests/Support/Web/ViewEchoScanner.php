@@ -397,7 +397,6 @@ final class ViewEchoScanner
         // and escapes its label, its tooltip, and every attribute itself.
         'AlertChip::state' => \App\Web\Presenters\AlertChip::class,
         'AlertChip::note' => \App\Web\Presenters\AlertChip::class,
-        'AlertChip::opener' => \App\Web\Presenters\AlertChip::class,
         'AlertChip::action' => \App\Web\Presenters\AlertChip::class,
         // An ID escapes the ID, its shortened text and its band part inside a fixed span.
         'IdNumber::html' => \App\Web\Presenters\IdNumber::class,

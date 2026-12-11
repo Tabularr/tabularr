@@ -650,6 +650,17 @@
         line-height: inherit;
     }
 
+    /* The language and the file name share a line here, and a file named differently from its
+       video writes its whole name, so the language keeps its width and the file name, whose
+       tooltip and copy button still give it whole, is what gets cut. */
+    .ns-lang {
+        flex: none;
+    }
+
+    .ns-subtitle-detail {
+        min-width: 0;
+    }
+
     .ns-lang,
     .ns-source {
         color: var(--text);

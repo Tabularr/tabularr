@@ -84,6 +84,7 @@ final class NewSubtitleRowButtonsKeepTheirPlacesTest extends TestCase
         self::assertTrue(self::isOff($button), 'The button is off: ' . $name);
         self::assertFalse($button->hasAttribute('disabled'), 'A button that is off stays in the tab order, so the keyboard reaches its reason: ' . $name);
         self::assertStringContainsString($reason, $button->getAttribute('data-tooltip'), 'The tooltip says why the button is off: ' . $name);
+        self::assertStringEndsWith('.', $button->getAttribute('data-tooltip'), 'The tooltip is a whole sentence, as the tooltip of an alert is: ' . $name);
         foreach (['hx-post', 'hx-get', 'hx-confirm', 'data-action', 'data-url'] as $attribute) {
             self::assertFalse($button->hasAttribute($attribute), 'A button that is off acts on no click (' . $attribute . '): ' . $name);
         }

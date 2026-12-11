@@ -1325,7 +1325,7 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 
 Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and
 `badge.css` sizes as tall as the buttons beside it, so a wrapped Alerts cell lines up its
-lines. An alert with a step draws as a button, `AlertChip::opener()`, whose tooltip ends with
+lines. An alert with a step draws as a button in its tone, `AlertChip::action()`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with
 `step` added, and the speed and the offset of a timing alert, and `SubtitleManagerController::dialog()`
 passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the
