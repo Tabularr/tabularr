@@ -185,7 +185,11 @@ $strip = $panel['strip'];
                 <?php if ($panel['rows'] === []): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php else: ?>
-                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues">
+                    <?php
+                    // An answer that moves no line, as a refused one, writes its new times as unchanged.
+                    $movesNothing = array_filter($panel['rows'], static fn(array $row): bool => $row['removed'] || $row['newStartMs'] !== $row['startMs'] || $row['newEndMs'] !== $row['endMs']) === [];
+                    ?>
+                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues<?= $movesNothing ? ' is-unchanged' : '' ?>">
                         <thead>
                             <tr>
                                 <th scope="col" class="data-table__num">#</th>

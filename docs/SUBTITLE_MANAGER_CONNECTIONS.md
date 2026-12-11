@@ -218,7 +218,10 @@ whose toast already said why, and how many did what was asked for several.
   because the subtitle manager writes the file, often as another user.
 - A reject is done once the file is gone, because Bazarr deletes it, and the file's row is then
   marked gone from disk, which takes it off the page. Bazarr refuses a subtitle it has not indexed
-  yet, so a refusal is asked once more after `SUBTITLE_REJECTION_RETRY_SECONDS`. Bazarr 1.5 can
+  yet, so a refusal is asked once more after `SUBTITLE_REJECTION_RETRY_SECONDS`. `BazarrApi` says
+  what Bazarr answered in plain words, with its known sentences rewritten and any other words
+  quoted, and keeps the address and the HTTP status in the failure's cause, which the log line
+  appends. Bazarr 1.5 can
   save the next subtitle it finds at the same name inside the request, so the runner takes a
   `FileStamp` of the file before it asks and treats a file of another size, time, or file number
   at the name as Bazarr's work too. It then never asks again, because the newest download at that

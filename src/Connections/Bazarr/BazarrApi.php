@@ -187,19 +187,51 @@ final readonly class BazarrApi
             $status >= 400 && self::answerWords($body) !== '' => sprintf('%s answered %s with HTTP %d: %s', $connection->name, UrlRedactor::redact($url), $status, self::withoutCredentials(self::answerWords($body), $connection, $url, $fields)),
             default => sprintf('%s answered %s with HTTP %d.', $connection->name, UrlRedactor::redact($url), $status),
         };
+        // A person reads what Bazarr answered in plain words, and the log keeps the full answer
+        // with its address and status as the failure's cause, which the log line appends.
+        $full = null;
+        if (!ConnectionHttp::isAuthRefusal($status) && $status !== 406 && $status >= 400) {
+            $full = Result::dependencyFailure($reason, LogLevel::Warning)->withCategory(self::category());
+            $reason = self::plainAnswer($connection->name, self::withoutCredentials(self::answerWords($body), $connection, $url, $fields));
+        }
         // An action Bazarr declines with its own sentence is its answer, not a fault, which
         // Ask the Subtitle Manager counts as a warning. A crash answers a page, not a JSON string.
         $declined = !ConnectionHttp::isAuthRefusal($status) && $status >= 400 && self::isOwnSentence($body);
 
         return match (true) {
-            $declined => Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(SubtitleManagerRefusal::Declined)->withCategory(self::category()),
+            $declined => self::withFull(Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(SubtitleManagerRefusal::Declined)->withCategory(self::category()), $full),
             // An error status other than a refused key belongs to this request, so a caller that
             // asks about many subtitles can go on with the next one.
-            !ConnectionHttp::isAuthRefusal($status) && $status >= 400 => Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(SubtitleManagerRefusal::Errored)->withCategory(self::category()),
+            !ConnectionHttp::isAuthRefusal($status) && $status >= 400 => self::withFull(Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(SubtitleManagerRefusal::Errored)->withCategory(self::category()), $full),
             // A refused key refuses every request, so a caller names Bazarr once rather than for each.
             ConnectionHttp::isAuthRefusal($status) => Result::dependencyFailure($reason, LogLevel::Warning)->withFailureReason(ConnectionFailure::CredentialRefused)->withCategory(self::category()),
             default => Result::dependencyFailure($reason, LogLevel::Warning)->withCategory(self::category()),
         };
+    }
+
+    /**
+     * Bazarr's answer to an action it did not take, as a person reads it: its known sentences in
+     * plain words, any other words quoted as Bazarr wrote them, and an answer with no words as an
+     * error with no reason.
+     */
+    private static function plainAnswer(string $name, string $words): string
+    {
+        return match (true) {
+            $words === '' => $name . ' answered with an error and gave no reason.',
+            // Bazarr's blacklist and sync answer this when it has no file of the subtitle in its own list, or cannot open it.
+            strcasecmp(rtrim($words, '.'), 'Subtitles file not found or permission issue') === 0 => $name . ' answered that it cannot find the subtitle file or is not allowed to change it.',
+            default => $name . ' answered "' . $words . '"' . (preg_match('/[.!?]$/', $words) === 1 ? '' : '.'),
+        };
+    }
+
+    /**
+     * @param Result<never> $failure
+     * @param Result<never>|null $full
+     * @return Result<never>
+     */
+    private static function withFull(Result $failure, ?Result $full): Result
+    {
+        return $full === null ? $failure : $failure->withCause($full);
     }
 
     /** Whether an answer's body is one short JSON string, which is how Bazarr says why it declines an action. */
