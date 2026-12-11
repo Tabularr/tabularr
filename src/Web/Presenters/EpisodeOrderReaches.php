@@ -268,7 +268,8 @@ final class EpisodeOrderReaches
         };
         if ($server->line === $card && $server->state === '') {
             if ($shows === null || $shows->wrong() === 0) {
-                return $panel(EpisodeOrderReach::DONE);
+                // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
+                return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
             $other = self::otherFitting($row, $card, static fn(int $index, EpisodeOrderLine $one): string => in_array($index, $server->lists, true)
                 ? $one->plexWish($row->isTvdb($one) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb)

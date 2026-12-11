@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionReach;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -29,8 +31,12 @@ use Override;
  * never fetched gets them, so a library Tabularr scanned before every series held every order
  * catches up once. A scan fetches the orders of each series it finds, so a new install needs no run.
  * The first start after an update from a version whose scans did not fetch every order starts it by
- * itself, through {@see FetchOtherOrdersOwed} and {@see FetchOtherOrdersCatchUpDuty}, and every run
- * that reaches its end, whoever started it, settles that, so it is not started by itself again.
+ * itself, through {@see FetchOtherOrdersOwed} and {@see FetchOtherOrdersCatchUpDuty}. A run that
+ * reaches its end with an answer for every series, whoever started it, settles that, so it is not
+ * started by itself again. A series TMDB or TVDB has not answered for yet keeps the owed run owed,
+ * and the task asks it again by itself after the wait of an owed fetch,
+ * {@see SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS}, until every series has had an
+ * answer. A provider that says it holds no such series or order has answered.
  *
  * Only what Tabularr does not hold is asked for: a series whose orders were fetched costs no
  * request, and a run that stops partway, at its time limit or when a provider ends it, leaves the
@@ -128,14 +134,54 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
-        // The run reached its end, or a person stopped it, so the run an update owed is done.
-        $this->owed->settle()->log($this->resultHandler, __METHOD__);
+        $waiting = [];
+        foreach ($schemes as $scheme) {
+            $count = $this->fetch->countAwaiting($scheme);
+            if ($count > 0) {
+                $waiting[self::providerLabel($scheme)] = $count;
+            }
+        }
+        // The run an update owed is done once every series has had an answer, or a person stopped
+        // the run. Otherwise it stays owed and asks the rest again after a wait.
+        $owed = $this->owed->owed()->log($this->resultHandler, __METHOD__);
+        $again = $waiting !== [] && !$reporter->isCancelRequested() && $owed->isSuccess() && $owed->getValue();
+        if ($again) {
+            $this->owed->askAgainAt(DbClock::fromTimestamp(time() + SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS * 3600))->log($this->resultHandler, __METHOD__);
+        } else {
+            $this->owed->settle()->log($this->resultHandler, __METHOD__);
+        }
         // The providers that did not answer lead, so the part of the line the Tasks row shows
         // before it is cut names them.
-        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty()));
+        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []) . ' ' . self::waitingSentence($waiting, $again));
+        $errors = $problems !== [] || !$notRead->isEmpty() || $waiting !== [];
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || !$notRead->isEmpty(), $problems !== [] || !$notRead->isEmpty()), $message)
+        return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors), $message)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many series still wait for an answer from each provider, such as "2 series still wait for
+     * an answer from TMDB and 1 from TVDB", and who asks them again: the task by itself, where an
+     * update owes the run, and otherwise a later run. '' when none waits.
+     *
+     * @param array<string, int> $waiting The series that wait, by provider.
+     */
+    public static function waitingSentence(array $waiting, bool $byItself): string
+    {
+        if ($waiting === []) {
+            return '';
+        }
+        $parts = [];
+        foreach ($waiting as $provider => $count) {
+            $parts[] = $parts === []
+                ? CountFormatter::withNoun($count, 'series', 'series') . ' still ' . ($count === 1 ? 'waits' : 'wait') . ' for an answer from ' . $provider
+                : CountFormatter::format($count) . ' from ' . $provider;
+        }
+        $their = array_sum($waiting) === 1 ? 'its' : 'their';
+
+        return implode(' and ', $parts) . ($byItself
+            ? ', so Tabularr asks for ' . $their . ' episode orders again by itself after a wait.'
+            : ', so a later run of Fetch Other Orders asks for ' . $their . ' episode orders again.');
     }
 
     /**

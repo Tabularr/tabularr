@@ -212,8 +212,10 @@ All notable changes to this project are documented here. The format follows
   their orders too, and the task list shows the run. On a library of about 10,900 series it sends
   about 49,000 requests over about 45 minutes, so go on using Tabularr while it runs. It asks only
   the providers whose connections are on, a run that its time limit stops leaves the rest for the
-  next run until every series is done, and a new install never runs it. A series whose orders
-  Tabularr holds costs no request.
+  next run until every series is done, and a new install never runs it. A series that TMDB or TVDB
+  did not answer for keeps that run owed, its closing line says how many series wait for which
+  provider, and Tabularr asks them again by itself after a wait until every series has had an
+  answer. A series whose orders Tabularr holds costs no request.
 
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
@@ -1306,7 +1308,8 @@ All notable changes to this project are documented here. The format follows
   row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
   came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of one
   of TVDB's orders reads "No longer updated", and its tooltip says that Plex has gotten no new data
-  from TVDB since December 3, 2026. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  from TVDB since December 3, 2026. The row of the TVDB order Plex shows the series in says it too,
+  under All right or the count of wrong files, and its Plex panel says why under Done. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
   seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
   remembered, and the captions are in the normal text color with only Baseline and Compared in
   color.
@@ -2264,6 +2267,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
+  only its connection cannot be used.** With the connection turned off or missing its address or
+  token, the panel says what the last read found, such as "Plex shows all 60 files as the right
+  episode.", where it went on to say "That series is no longer on the media server."
 - **UI — The Events page counts one new event as one.** Its button reads "1 New Event" where it
   read "1 New Events".
 - **UI — An Events row says each fact once and leaves the request to the log file.** A row about a

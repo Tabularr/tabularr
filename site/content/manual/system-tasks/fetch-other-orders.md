@@ -40,7 +40,9 @@ After it, a series' orders are fetched again only on a day the provider's own li
 
 ### The run after an update
 
-The first start after an update from a version whose scans did not fetch every order marks the run as owed. While it is owed, Tabularr starts the task by itself about a minute later, with the task's own priority and time limit, and only when no run of it is unfinished. It asks only the providers whose connections are turned on, and it waits while neither TMDB nor TVDB is on. A run that stops at its time limit leaves the run owed, so Tabularr starts the next one about 10 minutes after it ended, and that one fetches the rest. Once a run reaches its end, whether Tabularr or you started it, nothing starts it by itself again.
+The first start after an update from a version whose scans did not fetch every order marks the run as owed. While it is owed, Tabularr starts the task by itself about a minute later, with the task's own priority and time limit, and only when no run of it is unfinished. It asks only the providers whose connections are turned on, and it waits while neither TMDB nor TVDB is on. A run that stops at its time limit leaves the run owed, so Tabularr starts the next one about 10 minutes after it ended, and that one fetches the rest.
+
+A series that TMDB or TVDB did not answer for, because the provider was down, did not answer in time, or was held by the connection monitor, keeps the run owed too. Its closing line says how many series wait for which provider, and Tabularr asks them again by itself about an hour later, then again after each wait an order that failed sets, until every series has had an answer. A provider that says it holds no such series or order has answered. Once a run reaches its end with an answer for every series, whether Tabularr or you started it, nothing starts it by itself again.
 
 ### Undo
 
@@ -87,4 +89,5 @@ A provider that did not answer is named at the start of the closing line, with w
 | Moment | The closing line |
 |---|---|
 | The run Tabularr starts after an update from an older version | "Tabularr fetched the episode orders of 10,888 series from TMDB and TVDB, in 48,740 requests." |
+| The run after an update, when TMDB did not answer in time for one series | "Tabularr fetched the episode orders of 84 series from TMDB and TVDB, in 402 requests. 1 series still waits for an answer from TMDB, so Tabularr asks for its episode orders again by itself after a wait." |
 | A second run | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |

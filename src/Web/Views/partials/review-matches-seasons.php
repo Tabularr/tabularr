@@ -145,7 +145,8 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                             <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NO_LONGER_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
                                 <?php $serverShows = $line['plexShows']; ?>
-                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
+                                <?php // The order Plex shows the series in says what Plex shows of its files and, for one of TVDB's orders, that it is no longer updated too.?>
+                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?><?php if ($plexTip !== ''): ?><br><span data-tooltip="<?= ViewEscape::escape($plexTip) ?>"><?= ViewEscape::escape($line['inPlex'] ?? '') ?></span><?php endif; ?></td>
                             <?php else: ?>
                                 <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($line['inPlex'] ?? '') ?></td>
                             <?php endif; ?>

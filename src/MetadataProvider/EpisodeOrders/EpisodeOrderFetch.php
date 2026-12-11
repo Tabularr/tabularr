@@ -18,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\MetadataProvider\MetadataProviderEpisodesRegistry;
+use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -149,12 +150,29 @@ readonly class EpisodeOrderFetch
     }
 
     /**
+     * The series of the provider of this scheme that still wait for an answer from it, because their
+     * orders were never kept or one of them failed and is asked for again, or 0 when no connection
+     * of it is on.
+     */
+    public function countAwaiting(ExternalIdScheme $scheme): int
+    {
+        $connectionId = $this->connectionIdFor($scheme);
+        if ($connectionId === null) {
+            return 0;
+        }
+        $count = $this->orders->countSeriesAwaitingAnswers($connectionId);
+
+        return $count->isSuccess() ? $count->getValue() : 0;
+    }
+
+    /**
      * Fetches, for Fetch Other Orders over the library, the orders not held yet of the next page of
      * series whose orders were never fetched, after the title `$after`, from the provider of this
      * scheme. The page's records are read in one call and its orders in another, so they run at the
      * client's concurrency, and Aired is left out of a series whose files fit it, because its
      * episodes are the provider's episodes Tabularr holds. A series whose record did not answer is
-     * left for a later run.
+     * left for a later run, and one whose record the provider says it does not hold has answered,
+     * because it has no orders to fetch.
      *
      * @return Result<array{last: int, series: int, fetched: list<int>, requests: int, stopped: bool, failure: ConnectionFailure|null}> The
      *         last title of the page, 0 when none was left, how many series the page held and the
@@ -200,6 +218,10 @@ readonly class EpisodeOrderFetch
         foreach ($titleIds as $index => $titleId) {
             $answer = $answers[$index] ?? null;
             $title = $answer !== null && $answer->isSuccess() ? $answer->getValue() : null;
+            $gone = $answer !== null && $answer->isFailure() && $answer->getFailureReason() === MetadataProviderFailure::NotFound ? $this->orders->markRecordGone($titleId, $connectionId) : null;
+            if ($gone !== null && $gone->isFailure()) {
+                return Result::databaseFailure($gone->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
             if ($title instanceof MetadataProviderTitle) {
                 $jobs[] = ['titleId' => $titleId, 'title' => $title, 'locale' => $locales[$titleId], 'ask' => EpisodeOrderAsk::Missing, 'withoutAired' => !isset($notFitting[$titleId]), 'always' => true];
             }

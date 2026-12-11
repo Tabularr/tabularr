@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\DateFormatter;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
@@ -26,6 +27,7 @@ use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -300,6 +302,26 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('files at the same episode number,', str_replace('&nbsp;', ' ', $html), 'No sentence repeats what the table shows.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table shows the order that has every file at its number.');
         self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right</td>", $html, 'The server\'s column says it shows every file right.');
+    }
+
+    /**
+     * m498b item 3: the In Plex cell of the TVDB order Plex shows the series in said All right and
+     * nothing more, while the other TVDB rows said No longer updated, so the one row where it
+     * matters carried no reminder. The cell says both, each on a line of its own, with the tooltip
+     * that says since when and why.
+     */
+    public function testTheInPlexCellOfTheTvdbOrderPlexShowsSaysAllRightAndNoLongerUpdated(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $other = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TVDB Aired.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main')];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$tvdb, $other], 'Plex: TVDB Aired', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
+        $tip = ViewEscape::escape(EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter()));
+
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right<br><span data-tooltip=\"{$tip}\">No longer updated</span></td>", $html, 'The order Plex shows says both.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">No longer updated</td>", $html, 'Another TVDB order keeps its words.');
     }
 
     /**

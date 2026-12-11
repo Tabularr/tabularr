@@ -425,6 +425,29 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * m498b item 2: a card's Plex panel said "Plex shows all 60 files as the right episode." from the
+     * last read and then "That series is no longer on the media server." when the connection had no
+     * address, no key, or was turned off, which made the second sentence false. The series is still
+     * where the last read found it, so the panel keeps only that and says nothing it cannot count.
+     */
+    public function testACardOnAConnectionTabularrCannotUseSaysNothingOfASeriesGone(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+        foreach (['turned off' => [false, '127.0.0.1'], 'without an address' => [true, '']] as $case => [$enabled, $address]) {
+            $this->enabled = $enabled;
+            $this->address = $address;
+            $body = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+
+            self::assertStringNotContainsString('no longer on the media server', $body, 'A connection ' . $case . ' says nothing of the series.');
+            self::assertSame('', trim($body), 'A connection ' . $case . ' leaves the panel with what the last read found.');
+        }
+        $this->enabled = true;
+        $this->address = '127.0.0.1';
+        self::assertSame('', trim($this->controller()->wouldShow(self::routed('GET', ['connection' => 'gone-1'] + $query))->getBody()), 'A connection that is no longer in Tabularr says nothing either.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet.', $this->controller()->wouldShow(self::routed('GET', $query))->getBody());
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
      * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
      */

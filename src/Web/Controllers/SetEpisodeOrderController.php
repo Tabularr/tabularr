@@ -207,7 +207,9 @@ final class SetEpisodeOrderController
      * Episode Matching card, counted from the server's own list of the order the card is open on.
      * A card is a preview, which asks a server nothing, so it counts only from the read the Set
      * dialog kept, and says plainly when none is kept, because the dialog reads the list when a
-     * person opens it.
+     * person opens it. A connection Tabularr cannot use, because it is turned off, has no address
+     * or key, or is no longer in Tabularr, answers nothing, so the panel keeps what the last read
+     * found and says nothing it cannot count.
      */
     public function wouldShow(Request $request): Response
     {
@@ -215,7 +217,7 @@ final class SetEpisodeOrderController
         $connection = $this->preview->connection($request->getStringQuery('connection'));
         $server = $request->getStringQuery('server');
         if ($connection === null) {
-            return Response::html($this->viewRenderer->render('partials/review-matches-would-show.php', ['sentence' => 'That series is no longer on the media server.']));
+            return Response::html('');
         }
         $type = OrderServer::labelOf($connection);
         $server = $server !== '' ? $server : $type;

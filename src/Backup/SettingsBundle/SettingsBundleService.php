@@ -394,6 +394,8 @@ class SettingsBundleService
      *  - `episode_orders.fetch_owed`, whether an update owes this library a run of Fetch Other
      *    Orders. Carried to another installation, that one runs the task it does not owe, or
      *    skips the run it does.
+     *  - `episode_orders.fetch_owed_retry_at`, when that run asks again the series that had no
+     *    answer. Carried to another installation, that one waits for a run it does not owe.
      *  - `track_presets.template_copies_version`, how far this installation upgraded its
      *    unchanged copies of the track templates. Carried to another, that one skips the
      *    upgrade of copies it has not upgraded.
@@ -414,6 +416,7 @@ class SettingsBundleService
         'app.install_id',
         'app.last_seen_version',
         'episode_orders.fetch_owed',
+        'episode_orders.fetch_owed_retry_at',
         'library.missing_files_guard',
         'media_table.starter_presets_pending',
         'setup.saved_steps',
