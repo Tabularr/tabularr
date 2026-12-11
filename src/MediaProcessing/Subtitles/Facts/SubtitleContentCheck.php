@@ -61,11 +61,12 @@ enum SubtitleContentCheck: string
      * an example, and where a person changes them.
      *
      * @param string $example the text of one cue the check found, on one line, or empty
-     * @param bool $inEditSubtitles whether the sentence stands in Edit Subtitles, where Clean is named without the dialog the person is already in
+     * @param bool $inEditSubtitles whether the sentence stands in Edit Subtitles, where Clean and Fix are named without the dialog the person is already in
      */
     public function sentence(int $count, string $example, bool $inEditSubtitles = false): string
     {
         $clean = $inEditSubtitles ? 'Clean' : 'Clean in Edit Subtitles';
+        $fix = $inEditSubtitles ? 'Fix' : 'Fix in Edit Subtitles';
         $such = $example === '' ? '' : ', such as "' . $example . '"';
         $asIn = $example === '' ? '' : ', as in "' . $example . '"';
         $them = $count === 1 ? 'it' : 'them';
@@ -73,8 +74,8 @@ enum SubtitleContentCheck: string
         return match ($this) {
             self::Ads => 'The cleaner would remove ' . CountFormatter::withNoun($count, 'cue as an advertisement', 'cues as advertisements') . $such . '. ' . $clean . ' removes ' . $them . '.',
             self::Credits => 'The subtitle credits the people or the company that made it in ' . CountFormatter::withNoun($count, 'cue', 'cues') . $such . ', which ' . $clean . ' removes and Fix keeps unless Remove Subtitle Credits is on.',
-            self::LongLines => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes' . $such . '. Fix in Edit Subtitles wraps ' . $them . ' when Wrap Long Lines is on.',
-            self::TextErrors => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue' . $asIn . '. Fix in Edit Subtitles repairs ' . $them . ' when Repair Text Errors and Subtitle Cleaning are on.',
+            self::LongLines => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes' . $such . '. ' . $fix . ' wraps ' . $them . ' when Wrap Long Lines is on.',
+            self::TextErrors => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue' . $asIn . '. ' . $fix . ' repairs ' . $them . ' when Repair Text Errors and Subtitle Cleaning are on.',
         };
     }
 }

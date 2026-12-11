@@ -85,12 +85,11 @@ final readonly class NewSubtitleAlerts
                     $check = str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)
                         ? SubtitleContentCheck::tryFrom(substr($fact['kind'], strlen(SubtitleRowFacts::CHECK_KIND_PREFIX)))
                         : null;
-                    // Ads found words its sentence for the strip of Edit Subtitles without the dialog's name.
-                    $inEditSubtitles = $fact['kind'] === SubtitleRowFacts::CLEAN_KIND ? $facts->content?->cleanSentence(inEditSubtitles: true) : null;
-                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check, inEditSubtitles: $inEditSubtitles);
+                    // The strip of Edit Subtitles words the sentence without the dialog's name.
+                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check, inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
                 }
             } elseif ($fact['warns']) {
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step, labelValues: self::labelValuesOf($fact['kind'], $facts));
+                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step, labelValues: self::labelValuesOf($fact['kind'], $facts), inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
             } elseif ($fact['pending']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Muted);
             } elseif ($fact['notes']) {
@@ -204,7 +203,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues, $alert->inEditSubtitles === null ? null : $alert->inEditSubtitles . ' ' . $linedUp);
                 break;
             }
         }

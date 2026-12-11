@@ -261,6 +261,14 @@ a.badge:focus-visible {
     --ctl-text-hover: var(--text-muted);
 }
 
+/* A check against the speech that found nothing to change, such as No sync found, on a row of
+   New Subtitles: lighter text and a lighter edge, so it does not read as Sync to Audio beside it.
+   The fill, the pointer, and the hover stay a button's, because it still opens Sync to Audio. */
+.alert-chip-action--faded {
+    --ctl-text: var(--ctl-faded-text);
+    --ctl-border: var(--ctl-faded-border);
+}
+
 .alert-chip-action--accent {
     --ctl-text: var(--accent-text);
     --ctl-text-hover: var(--accent-text);

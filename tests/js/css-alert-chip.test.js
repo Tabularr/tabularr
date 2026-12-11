@@ -1,6 +1,8 @@
 import {existsSync, readFileSync} from "node:fs";
+import path from "node:path";
 import postcss from "postcss";
 import {describe, expect, it} from "vitest";
+import {color, loadThemes, MINIMUM, ratio, srgb, substitute} from "../../tools/css-tone-contrast.mjs";
 
 /**
  * The alert chip, which `badge.css` holds beside the badge, draws every chip and every button of
@@ -103,6 +105,42 @@ describe("the alert chip", () => {
         expect(focused).toEqual([".alert-chip:focus-visible"]);
         expect(declared(sheet, ".alert-chip:focus-visible")["box-shadow"]).toBe("var(--ctl-focus-shadow)");
     });
+});
+
+/**
+ * A check against the speech that found nothing to change, such as No sync found, is drawn faded
+ * on a row of New Subtitles: its text and its edge are lighter than a plain button's, so it does
+ * not read as Sync to Audio beside it. It stays a button a person clicks, with a button's fill,
+ * pointer, and hover, so it never looks like an off button, and its text reads at the 4.5 to 1 the
+ * style guide asks of text, at rest and under the pointer, in every theme.
+ */
+describe("the faded alert", () => {
+    const sheet = sheetOf(ALERT_CHIP);
+    const faded = declared(sheet, ".alert-chip-action--faded");
+    const loaded = loadThemes(path.resolve(import.meta.dirname, "..", ".."));
+    const drawn = (value, theme) => srgb(color(substitute(value, theme)));
+
+    it("draws its text and its edge lighter, and keeps a button's fill, pointer, and hover", () => {
+        expect(faded["--ctl-text"]).toBe("var(--ctl-faded-text)");
+        expect(faded["--ctl-border"]).toBe("var(--ctl-faded-border)");
+        for (const property of ["--ctl-bg", "--ctl-text-hover", "--ctl-border-hover", "background", "background-color", "cursor", "opacity", "pointer-events"]) {
+            expect(faded[property], property).toBeUndefined();
+        }
+    });
+
+    for (const [name, theme] of Object.entries(loaded.themes)) {
+        it(`reads at ${MINIMUM} to 1, with its text and its edge lighter than a button's, in the ${name} theme`, () => {
+            const fill = drawn("var(--ctl-bg)", theme);
+            const text = drawn(substitute(faded["--ctl-text"] ?? "var(--text)", theme), theme);
+            expect(ratio(text, fill)).toBeGreaterThanOrEqual(MINIMUM);
+            expect(ratio(text, fill)).toBeLessThan(ratio(drawn("var(--ctl-text)", theme), fill));
+            // The edge is lighter than a button's, and still drawn apart from the button's fill.
+            const edge = ratio(drawn(substitute(faded["--ctl-border"] ?? "var(--ctl-border)", theme), theme), fill);
+            expect(edge).toBeLessThan(ratio(drawn("var(--ctl-border)", theme), fill));
+            expect(edge).toBeGreaterThan(1.15);
+            expect(ratio(drawn("var(--ctl-text-hover)", theme), drawn("var(--ctl-bg-hover)", theme))).toBeGreaterThanOrEqual(MINIMUM);
+        });
+    }
 });
 
 describe("the New Subtitles alerts", () => {

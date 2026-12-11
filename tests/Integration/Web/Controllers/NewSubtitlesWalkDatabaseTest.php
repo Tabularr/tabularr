@@ -114,20 +114,26 @@ final class NewSubtitlesWalkDatabaseTest extends ControllerDatabaseTest
 
     /**
      * The count beside Checked says what Checked does, and the button's tooltip says whether it
-     * shows the next subtitle or closes the dialog. A walk of one subtitle shows no count.
+     * shows the next subtitle or closes the dialog. A walk of one subtitle shows no count. The
+     * tooltips of Ignore and Checked end with a period, as the strip's other tooltips do.
      */
     public function testTheStripCountsWhatIsLeftAndSaysWhatCheckedDoes(): void
     {
         $walking = $this->strip(self::ENGLISH, self::WALK);
         self::assertStringContainsString('>3 of 3 still wait<', $walking);
         self::assertStringContainsString('data-walk="1 2 3"', $walking);
-        self::assertStringContainsString('Mark this subtitle as checked and show the next subtitle that waits', $walking);
+        self::assertStringContainsString('Mark this subtitle as checked and show the next subtitle that waits."', $walking);
 
         $alone = $this->strip(self::ENGLISH, ['1']);
         self::assertStringNotContainsString(' left<', $alone);
-        self::assertStringContainsString('Mark this subtitle as checked and close Edit Subtitles, as no other subtitle waits', $alone);
-        self::assertStringContainsString('Take this subtitle off Waiting unchecked and close Edit Subtitles, as no other subtitle waits', $alone);
+        self::assertStringContainsString('Mark this subtitle as checked and close Edit Subtitles, as no other subtitle waits."', $alone);
+        self::assertStringContainsString('Take this subtitle off Waiting unchecked and close Edit Subtitles, as no other subtitle waits."', $alone);
         self::assertStringNotContainsString('as none is left', $alone);
+
+        // A strip opened with no walk, from one row, ends its two tooltips with a period too.
+        $unwalked = $this->strip(self::ENGLISH, []);
+        self::assertStringContainsString('Take this subtitle off Waiting without checking it."', $unwalked);
+        self::assertStringContainsString('Mark this subtitle as checked, which takes it off Waiting."', $unwalked);
     }
 
     /**
