@@ -565,10 +565,16 @@ All notable changes to this project are documented here. The format follows
   place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
   Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
   row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
-  off, so a screen reader reads its reason too. While no subtitle manager is connected, no row shows
-  Delete and Blacklist. A row drawn again on its own, such as one that gains Delete and Blacklist
-  once Tabularr reads Bazarr's history of its subtitle, keeps the same places.
+  off, Ask Bazarr to Sync in the Alerts column included, so a screen reader reads its reason too.
+  While no subtitle manager is connected, no row shows Delete and Blacklist. A row drawn again on
+  its own, such as one that gains Delete and Blacklist once Tabularr reads Bazarr's history of its
+  subtitle, keeps the same places.
 - **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
+  Subtitles and in the strip of Edit Subtitles that repeats a subtitle's alerts, an alert that opens
+  a step of Edit Subtitles, such as an alert that the lines run late or that ads were found, has the
+  corner, hover, and keyboard focus of the buttons beside it and keeps the color of its alert. A
+  label that only reports, such as Timing check waiting, keeps the rounded shape of a label, so you
+  can tell what you can click from what only tells you something.
   Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
   or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
   keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
@@ -2500,6 +2506,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
+  narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
+  the file name and writes its language in full, where it wrote the whole file name and cut English
+  to "En...". The file name's tooltip still gives it whole.
 - **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
   scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
   line kept after a line that runs past the next part's start began with that next part, so three

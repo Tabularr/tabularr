@@ -75,17 +75,12 @@ describe("the alert chip", () => {
         expect(chip["max-width"]).toBe("100%");
     });
 
-    it("gives only a chip that opens something a hover, which is a button's fill and edge and no ring", () => {
+    it("gives a chip no hover, because a chip only reports, and only an alert that is a button its hover", () => {
         const hovers = selectors(sheet).filter((selector) => selector.includes("alert-chip") && selector.includes(":hover"));
-        expect(hovers).toEqual([".alert-chip--opens:hover", TONED_HOVER]);
-        const hover = declared(sheet, ".alert-chip--opens:hover");
-        expect(hover["background-color"]).toBe("var(--ctl-bg-hover)");
-        expect(hover["border-color"]).toBe("var(--ctl-border-hover)");
-        expect(hover["box-shadow"]).toBeUndefined();
-        expect(hover.outline).toBeUndefined();
+        expect(hovers).toEqual([TONED_HOVER]);
     });
 
-    it("draws an alert of New Subtitles that does something when clicked as a button in its tone", () => {
+    it("draws an alert that does something when clicked as a button in its tone", () => {
         // The button keeps the corner of `.btn.alert-chip-action` and the base button's hover,
         // focus, and keyboard states, and lays its tone's wash over the fill at rest and under the pointer.
         expect(declared(sheet, TONED)["border-radius"]).toBeUndefined();

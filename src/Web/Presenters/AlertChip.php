@@ -20,10 +20,10 @@ use App\Web\Config\Icon;
  * tooltip is `note()`, which a keyboard reaches to read the tooltip and which has no hover. Both
  * are labels that only report, so both are badges.
  *
- * An alert of New Subtitles that does something when clicked, such as opening the step of Edit
- * Subtitles that fixes what it found, is `action()`, a button with a button's classes, corner,
- * hover, and focus, which keeps its tone's wash, edge, and text, so it still reads as an alert. The
- * strip of Edit Subtitles draws such an alert with `opener()`, a badge that is a button.
+ * An alert that does something when clicked, such as opening the step of Edit Subtitles that fixes
+ * what it found, is `action()`, in the row of New Subtitles and in the strip of Edit Subtitles alike:
+ * a button with a button's classes, corner, hover, and focus, which keeps its tone's wash, edge, and
+ * text, so it still reads as an alert.
  */
 final readonly class AlertChip
 {
@@ -79,21 +79,5 @@ final readonly class AlertChip
             BadgeTone::Danger => 'alert-chip-action--danger',
             BadgeTone::Neutral, BadgeTone::Accent2, BadgeTone::AccentHighlight, BadgeTone::Data, BadgeTone::Overlay => '',
         };
-    }
-
-    /**
-     * A chip that is a button which opens something, with its tooltip, which says what it opens.
-     * A screen reader reads the label and the tooltip as the button's name.
-     *
-     * @param array<string, string|true> $attributes What the button does, such as its `data-action` and `data-step`.
-     */
-    public static function opener(string $label, string $tooltip, BadgeTone $tone, array $attributes, ?Icon $icon = null): string
-    {
-        return Badge::html($label, $tone, icon: $icon, attributes: [
-            'type' => 'button',
-            ...$attributes,
-            'data-tooltip' => $tooltip,
-            'aria-label' => $label . '. ' . $tooltip,
-        ], extra: 'alert-chip alert-chip--opens', tag: 'button');
     }
 }

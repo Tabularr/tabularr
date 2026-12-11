@@ -187,9 +187,9 @@ describe("the steps that fix the alerts", () => {
             <span class="sm-bar-more"><button class="btn" data-subtitle-more>More</button>
                 <span class="menu"><button class="menu-item" data-subtitle-action="sync" data-tooltip="">Basic Sync</button></span></span>
             <div id="new-subtitles-strip" data-alert-steps="${steps}">
-                <button class="badge badge--info alert-chip alert-chip--opens" type="button" data-step="fix">Long lines</button>
-                <button class="badge badge--info alert-chip alert-chip--opens" type="button" data-step="fix">Text errors</button>
-                <button class="badge badge--info alert-chip alert-chip--opens" type="button" data-step="clean">Ads found</button>
+                <button type="button" class="btn alert-chip-action alert-chip-action--opens alert-chip-action--info" data-step="fix">Long lines</button>
+                <button type="button" class="btn alert-chip-action alert-chip-action--opens alert-chip-action--info" data-step="fix">Text errors</button>
+                <button type="button" class="btn alert-chip-action alert-chip-action--opens alert-chip-action--info" data-step="clean">Ads found</button>
             </div>
         </div>`;
     }
