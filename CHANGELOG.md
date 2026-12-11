@@ -540,6 +540,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The In Plex, In Jellyfin, and In Emby cells say Not updated and All correct.** A TVDB
+  order Plex still offers says Not updated, which fits on one line, where it said No longer
+  updated, and pointing at it still says since when Plex gets no new data from TVDB. A server that
+  shows every file as the right episode says All correct, where it said All right. Set Episode
+  Order in Media Servers says Not updated under such an order too.
+- **UI — An Episode Matching panel no longer repeats a media server's count.** The sentence such as
+  "Plex shows 2 files as the wrong episode" is gone from the Plex, Jellyfin, and Emby panels,
+  because the server's cell in the season table says the same. That cell opens Set Episode Order
+  in Media Servers on the order the server uses now, and pointing at it says so.
+- **Tasks — Write .plexmatch Files writes the hints where Plex lists another order that fits.** A
+  series is no longer skipped with "Set that order on the series in Plex instead" when Plex lists
+  another order that has every file at its own episode number. The run writes the hints of the
+  order Plex shows the series in, whether it starts from Run Task or from an Episode Matching card.
 - **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
   headline reads "Tabularr reads the MediaInfo of every track in your files and shows it beside data
   from your media apps." It names no app, because the Works with logos below the picture name them.
@@ -2333,6 +2346,15 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A system task that ends with errors offers Run Again.** A row of a task that works on
   something other than files, such as Fetch Other Orders, which works on series, now offers Run Again
   on the Task Dashboard instead of "Retry failed files".
+- **UI — Every Episode Matching panel is about the order you clicked.** Where Plex, Jellyfin, or
+  Emby shows the series in the clicked order with files as the wrong episode, its panel offered
+  Set in Plex, Set in Jellyfin, or Set in Emby for another order that has every file at its own
+  episode number, and the .plexmatch Files panel said to set that other order in Plex first. The
+  server's panel now says Check in Plex, Check in Jellyfin, or Check in Emby with what to do
+  there, and the .plexmatch Files panel offers Write .plexmatch Files for the clicked order. A
+  server being set to another order now says it is being set to another order, without its name,
+  and the warning before Set in Plex says it empties the .plexmatch file Tabularr wrote for the
+  series. Compare Episodes offers no Set of another order either.
 - **UI — A date and its time stay on one line.** The time a connection became unavailable, in a
   New Subtitles tooltip, on the Status page, and in a task's message, no longer breaks between the
   date and the time or inside the date.

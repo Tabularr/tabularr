@@ -1477,11 +1477,13 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 
 - Plex's own order of the series is read in the run, from its `Preferences`, with its library's
   `showOrdering` where the series sets none. A line holds the number of that order.
-- A series whose files fit the order in use, or another order Plex lists, gets none. The stored
+- A series whose files fit the order in use, and that Plex shows right, gets none. The stored
   orders and their scores decide, so a listed order the app has not counted gives none either.
-- Every order Plex lists counts, TheTVDB's included, because Tabularr sets in Plex every order Plex
-  lists, whatever the day. TheTVDB's Aired order counts as one that fits only for a series that
-  ended. Plex gets no new episodes from TheTVDB, so the next one of a continuing series would not
+- Another order Plex lists that has every file at its own number keeps no series from its file,
+  because a run writes the hints of the order Plex shows the series in and never changes that
+  order. A person who wants the other order sets it with Set Episode Order in Media Servers, which
+  empties the file. TheTVDB's Aired order counts as one that fits only for a series that ended,
+  because Plex gets no new episodes from TheTVDB, so the next one of a continuing series would not
   fit. The Episode Matching card counts the same way, through `EpisodeOrderReaches::plexmatchFacts()`.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.

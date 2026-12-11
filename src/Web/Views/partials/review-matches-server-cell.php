@@ -7,7 +7,7 @@ use App\Web\Presenters\ViewEscape;
 /**
  * A media server's cell in a season table, on the row of the order the server shows the series
  * in: how many files it shows as the wrong episode and as none, each value on a line of its own,
- * whose non-breaking space the presenter puts in so a number never wraps apart from its word, or All right,
+ * whose non-breaking space the presenter puts in so a number never wraps apart from its word, or All correct,
  * or Not read yet. On a card a cell with wrong files is a button that opens that server's Set
  * Episode Order over the page, on the order it shows now, with those files marked. Elsewhere the
  * count is orange text.

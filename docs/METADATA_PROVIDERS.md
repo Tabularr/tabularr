@@ -1465,11 +1465,14 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
   order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
   server holds the series, the files on disk, and the order's provider, so the media servers stand
-  together. Each panel is Done, Working, a button, Not needed, or Not possible with its reason, and
-  names no other order, and a panel with a button says what pressing it would do, from the score
-  of the order's `EpisodeOrderLine`. Nothing about the series stands outside the panels: each media
-  server's panel carries what the server shows now as its fact, and a Plex panel warns when the
-  order would show fewer files right than Plex shows now. The `.plexmatch` panel asks
+  together. Each panel is Done, Working, a button, Not needed, Not possible, or Check in the
+  server with its reason, names no other order, and offers a button for the card's order alone,
+  and a panel with a button says what pressing it would do, from the score of the order's
+  `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
+  shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
+  panel warns when the order would show fewer files right than Plex shows now. A server that shows
+  the series in the card's order with files wrong says Check in the server, and offers no Set of
+  another order, even one the server lists that has every file at its number. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. The files panel is Not possible while a
@@ -1555,7 +1558,7 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
-  order, Offered or Not offered, and a TheTVDB row that Plex lists says No longer updated, because
+  order, Offered or Not offered, and a TheTVDB row that Plex lists says Not updated, because
   Plex still offers TheTVDB's orders but has gotten no new data from TVDB since
   `EpisodeOrderLine::TVDB_LAST_UPDATE_DAY`, which its tooltip says. Which order Plex shows is the
   Plex icon's in Used By. Whether a row's order is one Tabularr can set in Plex comes only from the
