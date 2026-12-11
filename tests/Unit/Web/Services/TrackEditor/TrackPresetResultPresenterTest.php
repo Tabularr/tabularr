@@ -340,7 +340,7 @@ final class TrackPresetResultPresenterTest extends TestCase
 
     /**
      * @param array<string, mixed> $recipe
-     * @param array<int, array{keep?: bool, language?: string, title?: string, flags?: array<string, 'on'|'off'|'leave'>, order?: int}> $handEdits
+     * @param array<int, array{keep?: bool, language?: string, title?: string, flags?: array<string, 'on'|'off'|'leave'>, order?: int<0, max>}> $handEdits
      * @return ResultView
      */
     private function presentWithHandEdits(array $recipe, array $handEdits): array
