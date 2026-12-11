@@ -7,13 +7,13 @@ namespace App\Web\Presenters;
 /**
  * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
  * three that wait for a person, then the series that need nothing now, and last Hidden, Set by You,
- * and Set in Media Servers. Wrong Order and No Matching Order are the two halves of one page, Episode:
+ * and Set in Media Servers. Wrong Order and No Perfect Match are the two halves of one page, Episode:
  * No Match, the series whose order in Tabularr lacks a file at its episode number, with a switch
  * between the half where another order has every file, which a click finishes, and the half where
  * no order has. A series in No Episode Number, Set by You, or Set in Media Servers is in its other
  * group too, because each of those lists something about a series rather than the state of its order.
  *
- * Media Server: No Match uses the two halves too, Wrong Order and No Matching Order, for what each
+ * Media Server: No Match uses the two halves too, Wrong Order and No Perfect Match, for what each
  * media server shows, which {@see \App\Web\Services\MediaServerOrderAnswer} decides.
  */
 enum EpisodeOrderGroup: string
@@ -82,7 +82,7 @@ enum EpisodeOrderGroup: string
     {
         return match ($this) {
             self::Switch     => 'Wrong Order',
-            self::Needs      => 'No Matching Order',
+            self::Needs      => 'No Perfect Match',
             self::NoEpisodeNumber => 'No Episode Number',
             self::NotMatched => 'Missing a Match',
             self::NotFetched => 'Not Fetched',

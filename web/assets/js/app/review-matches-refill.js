@@ -10,8 +10,13 @@
  * The answer patches the box in place through `app/live-morph` rather than replacing it, so only
  * the rows that left and the rows that come up from below change. Each row pairs by its
  * `data-morph-key`, or a card by its id, and a row that stays is left exactly as it was, with its
- * open Details and a card still open on an order. The box that scrolls the page, the app's layout
- * rather than the window, keeps its scroll position. When the element that held the focus left
+ * open Details and a card still open on an order. The card the action was sent from stands where
+ * it stood on the screen after the page is drawn again, and when it left the list, the card that
+ * took its place in the list stands there, so the box that scrolls the page, the app's layout rather
+ * than the window, never jumps, not even to the top. `holdPlace` keeps that place for every redraw
+ * of this page: a refill, a card drawn again, a decided card leaving on a live update, and any other
+ * swap inside the page, where the first card on the screen keeps its place when nobody acted on
+ * one. When the element that held the focus left
  * with its row, the focus moves to the same button of the next row, or of the row before where no
  * row follows, so a person who hides one row after another stays in the list.
  *
@@ -33,8 +38,8 @@
  * card is drawn again in its own place when the run ends or a task ends, the body event
  * `task-run-ended` that app/mercure raises, open on the order it was open on, which its `hx-vals`
  * holds as `card_order`. The card is a live region, so the answer patches it in place and the
- * element that held the focus stays. The page keeps its scroll position and every other card stays
- * where it is, and a card moves to the view it now belongs to only when the list is loaded again.
+ * element that held the focus stays. The card keeps its place on the screen and every other card
+ * stays where it is, and a card moves to the view it now belongs to only when the list is loaded again.
  * Until then it says where its series now belongs, from the group of its view, which its `hx-vals`
  * holds as `view_group`. A view with no Episode Matching card, such as the files under Hidden, is
  * drawn again in place instead.
@@ -172,19 +177,83 @@ export function scrollerOf(element) {
 }
 
 /**
- * Fetches the page shown again into its box, holding the box that scrolls it where it was.
+ * The top of the box that scrolls the page on the screen, 0 for the document's own scroller.
+ *
+ * @param {Element} scroller
+ * @returns {number}
+ */
+function screenTopOf(scroller) {
+    return scroller === document.scrollingElement || scroller === document.documentElement ? 0 : scroller.getBoundingClientRect().top;
+}
+
+/**
+ * The key a card of the page keeps across a redraw: its id, its morph key, or its title.
+ *
+ * @param {Element} card
+ * @returns {string}
+ */
+function cardKeyOf(card) {
+    return keyOf(card) || "title-" + (card.getAttribute("data-match-title") ?? "");
+}
+
+/**
+ * Notes where a card of the page stands on the screen, and answers the step that puts the page
+ * back so it stands there again after a redraw, whatever the redraw did to the scroll. The card is
+ * the one an action was sent from, or the first card the screen shows where nobody acted on one.
+ * When that card left the list, the card that took its place in the list stands there instead, and
+ * a page that has no card left keeps the scroll it had.
+ *
+ * @param {HTMLElement} box The page's box, `#review-matches`.
+ * @param {Element|null} [acted] An element of the card the action was sent from.
+ * @returns {() => void}
+ */
+export function holdPlace(box, acted = null) {
+    const scroller = scrollerOf(box);
+    const top = scroller.scrollTop;
+    const cards = [...box.querySelectorAll(KEPT_ROW)];
+    const actedCard = acted instanceof Element ? acted.closest(KEPT_ROW) : null;
+    const anchor = actedCard !== null && box.contains(actedCard)
+        ? actedCard
+        : cards.find((card) => card.getBoundingClientRect().bottom > screenTopOf(scroller)) ?? null;
+    if (anchor === null) {
+        return () => {
+            if (scroller.scrollTop !== top) {
+                scroller.scrollTop = top;
+            }
+        };
+    }
+    const index = cards.indexOf(anchor);
+    const key = cardKeyOf(anchor);
+    const offset = anchor.getBoundingClientRect().top - screenTopOf(scroller);
+    return () => {
+        const now = [...box.querySelectorAll(KEPT_ROW)];
+        const same = now.find((card) => cardKeyOf(card) === key) ?? now[Math.min(index, now.length - 1)] ?? null;
+        if (same === null) {
+            scroller.scrollTop = top;
+            return;
+        }
+        const moved = same.getBoundingClientRect().top - screenTopOf(scroller) - offset;
+        if (moved !== 0) {
+            scroller.scrollTop += moved;
+        }
+    };
+}
+
+/**
+ * Fetches the page shown again into its box, holding the card acted on, or the first card on the
+ * screen, where it stood.
  *
  * @param {HtmxAjax} htmx
+ * @param {Element|null} [acted] An element of the card the action that took rows off was sent from.
  * @returns {Promise<void>|null} The redraw, or null when there is no page to draw.
  */
-export function refillPage(htmx) {
+export function refillPage(htmx, acted = null) {
     const url = param("refillUrl");
     const box = document.getElementById("review-matches");
     if (url === "" || !(box instanceof HTMLElement)) {
         return null;
     }
-    const scroller = scrollerOf(box);
-    const top = scroller.scrollTop;
+    const restore = holdPlace(box, acted);
     const handler = (/** @type {Element} */ _target, /** @type {{xhr: {status: number, responseText: string}}} */ info) => {
         if (info.xhr.status >= 200 && info.xhr.status < 300) {
             patchPage(box, info.xhr.responseText);
@@ -195,9 +264,7 @@ export function refillPage(htmx) {
         if (address !== "" && address !== window.location.pathname + window.location.search) {
             history.replaceState(history.state, "", address);
         }
-        if (scroller.scrollTop !== top) {
-            scroller.scrollTop = top;
-        }
+        restore();
     });
 }
 
@@ -241,14 +308,10 @@ function cardOrderOf(card) {
  */
 export function redrawCard(htmx, card) {
     const id = Number(card.dataset.matchTitle);
-    const scroller = scrollerOf(card);
-    const top = scroller.scrollTop;
+    const box = card.closest("#review-matches");
+    const restore = box instanceof HTMLElement ? holdPlace(box, card) : () => {};
     const url = `/partials/title/${id}/episode-order-card?card_order=${encodeURIComponent(cardOrderOf(card))}&view_group=${encodeURIComponent(cardValOf(card, "view_group"))}`;
-    return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card})).then(() => {
-        if (scroller.scrollTop !== top) {
-            scroller.scrollTop = top;
-        }
-    });
+    return Promise.resolve(htmx.ajax("GET", url, {target: card, swap: "outerHTML show:none", source: card})).then(restore);
 }
 
 /**
@@ -336,6 +399,7 @@ export function dropDecidedCards(event) {
         }
         return;
     }
+    const restore = holdPlace(box);
     for (const id of titleIds) {
         for (const card of box.querySelectorAll(`[data-match-title="${Number(id)}"]`)) {
             if (!(card instanceof HTMLElement) || card.dataset[DECIDING] === undefined) {
@@ -343,7 +407,36 @@ export function dropDecidedCards(event) {
             }
         }
     }
+    restore();
 }
+
+/**
+ * The place an htmx answer swapped into a card or a row of the page puts back once it settles,
+ * keyed by the element swapped, so the card acted on stands where it stood. A swap of the whole
+ * box, such as the other half of the switch or another page, starts at its top as a new list does.
+ *
+ * @type {WeakMap<Element, () => void>}
+ */
+const swapPlaces = new WeakMap();
+
+document.addEventListener("htmx:beforeSwap", (event) => {
+    const detail = event instanceof CustomEvent ? event.detail : null;
+    const target = detail?.target;
+    const box = document.getElementById("review-matches");
+    if (!(target instanceof Element) || !(box instanceof HTMLElement) || target === box || !box.contains(target)) {
+        return;
+    }
+    const source = detail.elt instanceof Element && box.contains(detail.elt) ? detail.elt : target;
+    swapPlaces.set(target, holdPlace(box, source));
+});
+document.addEventListener("htmx:afterSettle", (event) => {
+    const target = event instanceof CustomEvent ? event.detail?.target : null;
+    const restore = target instanceof Element ? swapPlaces.get(target) : undefined;
+    if (restore !== undefined && target instanceof Element) {
+        swapPlaces.delete(target);
+        restore();
+    }
+});
 
 document.addEventListener("provider-matches-changed", dropDecidedCards);
 document.addEventListener("htmx:beforeRequest", (event) => {
@@ -454,6 +547,6 @@ document.addEventListener(REFILL_EVENT, (event) => {
     const title = row instanceof HTMLElement ? row.dataset.matchTitle ?? "" : "";
     carried = {plain: true, titles: new Set(title === "" ? [] : [String(Number(title))]), until: Date.now() + CARRIED_FOR_MS};
     if (htmx) {
-        void refillPage(htmx);
+        void refillPage(htmx, event.target instanceof Element ? event.target : null);
     }
 });

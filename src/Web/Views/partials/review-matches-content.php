@@ -59,8 +59,11 @@ use App\Web\Services\TopbarPagesNotifier;
  * way, which no other view lists until they are unhidden, and under its Files switch the files a
  * person hid on Media Server Matching, which the files' table draws with Unhide. Episode Orders and
  * Media Server: No Match share the partial of the series' cards, and the views of Compare Providers
- * have partials of their own. Episode: No Match and Media Server: No Match each have a switch under
- * their heading between their halves, Wrong Order and No Matching Order, each with its count.
+ * have partials of their own. Episode: No Match and Media Server: No Match each have a switch
+ * between their halves, Wrong Order and No Perfect Match, each with its count, at the start of
+ * the toolbar before the comparison picker, where Title: No Match has its switch, so the three
+ * pages leave the same space above it and keep the search at the right of the same line. Export
+ * Table as CSV stands beside the heading of an Episode Matching view, under Set Episode Order.
  *
  * A decision or a scan raises the events the top bar count follows, and the view's heading fetches
  * the page again on them for its count, the line above the rows, and the pager, while the rows a
@@ -178,12 +181,17 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     <?= Callout::html($episodesNote->matchesNoteHtml() . ' <a href="' . ViewEscape::escape($episodesNote->linkUrl()) . '">' . ViewEscape::escape($episodesNote->linkText()) . '</a>.', CalloutTone::Info) ?>
     <?php return; ?>
 <?php endif; ?>
+<?php
+// The half of Episode: No Match or Media Server: No Match on screen, whose switch leads the toolbar, or null.
+$switchHalf = null;
+$halfTips = [];
+?>
 <?php if ($orders || $wrong): ?>
     <?php
     $orderGroup = $query->orderGroup();
-    // Episode: No Match and Media Server: No Match are one page each, with a switch between Wrong Order and No Matching Order.
+    // Episode: No Match and Media Server: No Match are one page each, with a switch between Wrong Order and No Perfect Match.
     $half = $wrong ? $query->serverHalf() : ($orderGroup->offersWays() ? $orderGroup : null);
-    $halves = [EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs];
+    $switchHalf = $half;
     $pageSentence = match (true) {
         $wrong => 'Each series listed here has files that a media server shows as the wrong episode, or as no episode.',
         $half !== null => 'Each series listed here has some files at another episode number in the order Tabularr numbers it by, of TMDB or of TVDB.',
@@ -204,19 +212,25 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($pageSentence) ?><?php if (!$orderGroup->listsWhatWasSet()): ?> <?= MatchesArea::sentenceHtml($viewText . ' ' . $viewTip) ?><?php endif; ?>
             <?php endif; ?>
                 <?php if ($wrong): ?><?= AppLink::html(SettingsDestination::Metadata, setting: 'episode_guard.another_episode', section: 'title-matching') ?> turns each kind of wrong file on or off.<?php endif; ?></p>
-            <?php if ($half !== null): ?>
-                <div class="segmented-control" id="review-matches-groups" role="group" aria-label="<?= $wrong ? 'Whether a media server offers an order that matches every file' : 'Whether another order matches every file' ?>">
-                    <?php foreach ($halves as $one): ?>
-                        <button type="button" class="segmented-control__item" aria-pressed="<?= $one === $half ? 'true' : 'false' ?>" data-tooltip="<?= ViewEscape::escape($halfTips[$one->value]) ?>"
-                                hx-get="<?= ViewEscape::escape($query->url(['group' => $one->value], partial: true)) ?>" hx-target="#review-matches" hx-swap="innerHTML"><?= ViewEscape::escape($one->label()) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($review['groups'][$one->value] ?? 0)) ?></span></button>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
         </div>
-        <?php if ($orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== []): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
-        <?php elseif (!$wrong && $review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch): ?>
-            <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set Episode Order…</button>
+        <?php
+        $undoAll = $orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== [];
+        $setAll = !$wrong && $review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch;
+        ?>
+        <?php if ($undoAll || $setAll || $review['orders'] !== []): ?>
+            <?php // The buttons that act on the whole view stand beside its name, Export Table as CSV under the one that changes something.?>
+            <div class="pm-view-actions">
+                <?php if ($undoAll): ?>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
+                <?php elseif ($setAll): ?>
+                    <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set Episode Order…</button>
+                <?php endif; ?>
+                <?php if ($wrong && $review['orders'] !== []): ?>
+                    <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download data-tooltip="Saves each file a media server shows as the wrong episode in the series of this half"><?= Icon::Export->html() ?> Export Table as CSV</a>
+                <?php elseif ($review['orders'] !== []): ?>
+                    <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
     </div>
 <?php else: ?>
@@ -280,6 +294,14 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             </div>
         <?php elseif ($showsPicker): ?>
             <div class="pm-toolbar__start pm-toolbar__start--top">
+                <?php if ($switchHalf !== null): ?>
+                    <div class="segmented-control" id="review-matches-groups" role="group" aria-label="<?= $wrong ? 'Whether a media server offers an order that matches every file' : 'Whether another order matches every file' ?>">
+                        <?php foreach ([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs] as $one): ?>
+                            <button type="button" class="segmented-control__item" aria-pressed="<?= $one === $switchHalf ? 'true' : 'false' ?>" data-tooltip="<?= ViewEscape::escape($halfTips[$one->value] ?? '') ?>"
+                                    hx-get="<?= ViewEscape::escape($query->url(['group' => $one->value], partial: true)) ?>" hx-target="#review-matches" hx-swap="innerHTML"><?= ViewEscape::escape($one->label()) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($review['groups'][$one->value] ?? 0)) ?></span></button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
                 <?php require __DIR__ . '/review-matches-season-picker.php'; ?>
             </div>
         <?php endif; ?>
@@ -290,12 +312,6 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                        hx-get="<?= ViewEscape::escape(ReviewMatchesQuery::PARTIAL_PATH) ?>" hx-trigger="input changed delay:300ms, search"
                        hx-include="#review-matches-params" hx-target="#review-matches" hx-swap="innerHTML" hx-sync="this:replace" hx-preserve>
             <?= SearchField::close() ?>
-            <?php if ($wrong && $review['orders'] !== []): ?>
-                <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download data-tooltip="Saves each file a media server shows as the wrong episode in the series of this half"><?= Icon::Export->html() ?> Export Table as CSV</a>
-            <?php endif; ?>
-            <?php if ($orders && $review['orders'] !== []): ?>
-                <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
-            <?php endif; ?>
             <?php if ($missing !== null): ?>
                 <?php
                 $service = $missing;

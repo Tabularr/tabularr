@@ -101,9 +101,9 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A group of Episode Matching names itself with its count and description, with the button that acts
-     * on the whole group beside them, over the toolbar, which holds the comparison picker on the
-     * left with its swap button and the search and Export Table as CSV on the right.
+     * A group of Episode Matching names itself with its count and description, with the buttons that act
+     * on the whole group beside them, Export Table as CSV under Set Episode Order, over the toolbar,
+     * which holds the comparison picker on the left with its swap button and the search on the right.
      */
     public function testAnEpisodesGroupNamesItselfOverThePickerAndItsButtons(): void
     {
@@ -135,7 +135,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--baseline">Baseline</span> in each table', $html);
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--compared">Compared</span> in each table', $html);
         self::assertLessThan($toolbar, (int) strpos($html, 'data-set-order-group="switch"'), 'The button that acts on the group is beside its name.');
-        self::assertGreaterThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is on the right.');
+        self::assertGreaterThan((int) strpos($html, 'data-set-order-group="switch"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is under Set Episode Order.');
+        self::assertLessThan($toolbar, (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is beside the heading, not in the toolbar.');
         self::assertStringContainsString('href="/ui/metadata-matches/episode-orders.csv?group=switch&amp;q=star%20%26%20co" download', $html, 'The CSV keeps the search.');
     }
 
@@ -932,9 +933,35 @@ final class ReviewMatchesContentViewTest extends TestCase
         ]);
 
         self::assertStringContainsString('No Match <span class="pm-view-count" id="review-matches-total">7,631</span>', $html);
-        self::assertMatchesRegularExpression('~>No Matching Order <span class="segmented-control__count">1</span></button>~', $html);
-        self::assertStringContainsString('No media server shows a wrong episode of 2 Broke Girls (2011) under No Matching Order.', $html, 'A series whose card is not drawn says so.');
+        self::assertMatchesRegularExpression('~>No Perfect Match <span class="segmented-control__count">1</span></button>~', $html);
+        self::assertStringContainsString('No media server shows a wrong episode of 2 Broke Girls (2011) under No Perfect Match.', $html, 'A series whose card is not drawn says so.');
         self::assertMatchesRegularExpression('~<p class="pm-narrowed" id="review-matches-narrowed">\s*<button type="button" class="chip" hx-get="/partials/metadata-matches\?view=wrong&amp;group=needs"[^>]*>Series: 2 Broke Girls \(2011\) <i~', $html, 'The chip of the series takes the filter off.');
+    }
+
+    /**
+     * The switch of Episode: No Match and of Media Server: No Match leads the pinned toolbar, as
+     * Title: No Match's switch does, so the three pages leave the same space above it, with the
+     * comparison picker after it and the search at the right of the same line. Export Table as
+     * CSV stands beside the heading, under Set Episode Order on Episode: No Match.
+     */
+    public function testTheEpisodeAndServerSwitchesLeadTheToolbarAsTitleNoMatchsDoes(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null);
+        $review = ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => ['switch' => 7, 'needs' => 32], 'whole' => 39, 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''];
+        foreach ([ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG] as $view) {
+            $html = $renderer->render('partials/review-matches-content.php', ['review' => $review, 'query' => new ReviewMatchesQuery($view, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS)]);
+            $toolbar = (int) strpos($html, '<div class="pm-toolbar__start pm-toolbar__start--top">');
+            $switch = (int) strpos($html, '<div class="segmented-control" id="review-matches-groups"');
+            self::assertGreaterThan(0, $toolbar, $view);
+            self::assertGreaterThan($toolbar, $switch, $view . ' puts its switch in the toolbar.');
+            self::assertLessThan((int) strpos($html, 'data-season-picker'), $switch, $view . ' puts its switch before the comparison picker.');
+            self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), $view . ' keeps the search on the right.');
+            self::assertLessThan($toolbar, (int) strpos($html, 'Export Table as CSV'), $view . ' puts Export Table as CSV beside the heading.');
+            self::assertStringContainsString('<div class="pm-view-actions">', $html, $view);
+        }
+        self::assertStringNotContainsString('pm-view-switch', (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css'), 'No page sets its own space above the switch.');
     }
 
     public function testSearchMatchNamesTheSearchWherePeopleMeetIt(): void

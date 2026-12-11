@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerSync;
@@ -146,7 +147,7 @@ class OrderFollowUps
         $this->note($server, $followUp, $still, OrderOutcome::WARNING);
         Result::success(
             LogText::name($server->connection->name) . ' still shows ' . count($waiting) . ' files of the series with the GUID ' . LogText::name($followUp->guid)
-            . ' otherwise than its list of the order Tabularr set: ' . implode(', ', array_map(static fn(OrderWaitingFile $file): string => LogText::name($file->label), $waiting)) . '.',
+            . SentenceEnd::of(' otherwise than its list of the order Tabularr set: ' . implode(', ', array_map(static fn(OrderWaitingFile $file): string => LogText::name($file->label), $waiting))),
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
     }
@@ -191,7 +192,7 @@ class OrderFollowUps
     /** Keeps the series' outcome: what the run said besides the files that waited, then what this read found. */
     private function note(OrderServer $server, OrderFollowUp $followUp, string $found, string $kind): void
     {
-        $text = implode('. ', array_values(array_filter([$followUp->outcomeRest, $found], static fn(string $part): bool => $part !== '')));
+        $text = SentenceEnd::joined([$followUp->outcomeRest, $found]);
         $this->changes->recordOutcome($followUp->connectionId, $server->id, $followUp->guid, new OrderOutcome($text, $kind))->log($this->resultHandler, __METHOD__);
     }
 }

@@ -12,10 +12,10 @@ use App\Web\Services\TopbarPagesNotifier;
 /**
  * The Matches list in the sidebar of every Metadata Matches page: Overview first, then each area's
  * name over its views as a group of its own, each view with its count, and Hidden as a link at
- * the end. The space between the groups parts them, so the list reads as groups. In an area, a
- * divider follows the views that wait for a person and parts them from the lists below, which
- * {@see MatchesMenu} orders, so an area with no list or no waiting view has none. A view has no
- * icon, so below 960 pixels the sidebar gives way to the tabs that partials/review-matches-tabs.php
+ * the end. The space between the groups parts them, so the list reads as groups. In an area, the
+ * views that wait for a person come first, which {@see MatchesMenu} orders, and every row sits at the
+ * same spacing under the area's heading. No Match, the page to start with in an area, carries the
+ * icon of the Needs a Match band before its name, and no other view has an icon, so below 960 pixels the sidebar gives way to the tabs that partials/review-matches-tabs.php
  * draws above the page, rather than to the settings pages' rail of icons.
  *
  * The list fetches itself again on the events that change the top bar's Matches count, and takes
@@ -51,12 +51,9 @@ $alongside = $menu !== null && !$menu->overview ? '#matches-tabs,#review-matches
         <?php foreach ($menu->areas ?? [] as $area): ?>
             <div class="pm-nav__group">
                 <div class="pm-nav__heading"><?= ViewEscape::escape($area['area']->label()) ?></div>
-                <?php foreach ($area['views'] as $index => $view): ?>
-                    <?php if ($index > 0 && !$view['waits'] && $area['views'][$index - 1]['waits']): ?>
-                        <hr class="pm-nav__divider">
-                    <?php endif; ?>
+                <?php foreach ($area['views'] as $view): ?>
                     <a class="nav-link nav-link--sm<?= $view['current'] ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($view['url']) ?>"<?= $view['current'] ? ' aria-current="page"' : '' ?>>
-                        <span class="pm-nav__label"><?= ViewEscape::escape($view['label']) ?></span>
+                        <span class="pm-nav__label"><?= $view['start'] ? Icon::MatchesToDecide->html('pm-nav__icon') : '' ?><?= ViewEscape::escape($view['label']) ?></span>
                         <span class="pm-nav__count <?= ViewEscape::escape($view['tone']->stateClass()) ?>"><?= ViewEscape::escape(CountFormatter::format($view['count'])) ?></span>
                     </a>
                 <?php endforeach; ?>

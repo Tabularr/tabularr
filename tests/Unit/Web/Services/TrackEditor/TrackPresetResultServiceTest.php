@@ -65,6 +65,28 @@ final class TrackPresetResultServiceTest extends TestCase
         self::assertSame(['Surround', 'Stereo'], array_column($result->getValue()['groups'][0]['after'], 'name'));
     }
 
+    /**
+     * `{language_name}` writes a regional tag's name with its region, as the Edit Tracks picker
+     * and a track's Language field name it, so a pt-BR track and a pt-PT track are told apart,
+     * in the titles and in the example under the template.
+     */
+    public function testTheLanguageNameTokenNamesARegionalTagWithItsRegion(): void
+    {
+        $this->file('D:/media/a.mkv');
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [
+            new MediaInfoAudio(streamOrder: 0, streamKindOrder: 0, uniqueId: 'a', format: 'AAC', title: 'One', language: 'pt-BR', channels: 2),
+            new MediaInfoAudio(streamOrder: 1, streamKindOrder: 1, uniqueId: 'b', format: 'AAC', title: 'Two', language: 'pt-PT', channels: 2),
+            new MediaInfoAudio(streamOrder: 2, streamKindOrder: 2, uniqueId: 'c', format: 'AAC', title: 'Three', language: 'en-US', channels: 2),
+            new MediaInfoAudio(streamOrder: 3, streamKindOrder: 3, uniqueId: 'd', format: 'AAC', title: 'Four', language: 'en', channels: 2),
+        ])));
+
+        $result = $this->service()->result(['version' => 2, 'audio' => ['names' => ['mode' => 'template', 'template' => '{language_name}']]], 5);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['Portuguese (Brazil)', 'Portuguese (Portugal)', 'English (United States)', 'English'], array_column($result->getValue()['groups'][0]['after'], 'name'));
+        self::assertSame('Portuguese (Brazil)', $result->getValue()['example']['audio']['language_name'] ?? null);
+    }
+
     /** A template typed halfway is a state the form passes through, so it does not reach the Events page. */
     public function testARecipeTheParserRefusesIsADebugFailure(): void
     {

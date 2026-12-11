@@ -60,9 +60,9 @@ Each series with files is in one group, and each group shows how many series it 
 
 | Group | What it means for you |
 |---|---|
-| *Episode: No Match* | The order Tabularr numbers the series by doesn't have every file at the same episode number. A switch at the top of the page moves between its two halves, *Wrong Order* and *No Matching Order*, and each half shows how many series it has |
+| *Episode: No Match* | The order Tabularr numbers the series by doesn't have every file at the same episode number. A switch at the start of the line that holds *Compare* and the search moves between its two halves, *Wrong Order* and *No Perfect Match*, and each half shows how many series it has |
 | *Wrong Order*, a half of *Episode: No Match* | Another order of TMDB or TVDB has every file at the same episode number, but Tabularr numbers the series by another order. Click that order's name on the series' card to see [what that order would do](#what-an-order-would-do), and *Set in Tabularr* in its *Tabularr* panel numbers the series by it |
-| *No Matching Order*, a half of *Episode: No Match* | Every order of TMDB and TVDB numbers some of the files differently, so Tabularr shows some of its files as the wrong episode in whichever order it uses. Click an order's name on the series' card to see [what that order would do](#what-an-order-would-do) in Tabularr, on each media server, in your files, and on its provider |
+| *No Perfect Match*, a half of *Episode: No Match* | Every order of TMDB and TVDB numbers some of the files differently, so Tabularr shows some of its files as the wrong episode in whichever order it uses. Click an order's name on the series' card to see [what that order would do](#what-an-order-would-do) in Tabularr, on each media server, in your files, and on its provider |
 | *Episode: No Episode Number* | A file of the series has no episode number in its name, such as `Season 01/The Lonely Pride.mkv`, so Tabularr matches it to no episode. The series' card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan. Tabularr never guesses the episode from the episode's title in the name |
 | *Episode: Missing a Match* | The series has no match on TMDB or on TVDB, so Tabularr holds none of its episodes. Match it in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series to TMDB or TVDB if neither has it |
 | *Episode: Not Fetched* | It is matched on TMDB or TVDB, but a scan hasn't fetched its episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another in the *Title Matching* area |
@@ -167,7 +167,7 @@ A series with a file whose file name has no episode number shows the file under 
 | *Set in Plex…*, *Set in Jellyfin…*, *Set in Emby…* | In an order's panel of that server, opens [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) on the server, which shows what every episode becomes before it changes the series there |
 | *TMDB* and *TVDB* | Open the series' page on that site |
 | *Hide* | Takes the series out of its group until you choose *Unhide* under *Episode: Hidden* |
-| *Export Table as CSV* | Saves the group as a file a spreadsheet opens |
+| *Export Table as CSV* | Saves the group as a file a spreadsheet opens. It stands beside the group's name, under *Set Episode Order…* on *Wrong Order* |
 
 A right click on a series' heading opens these buttons in a menu at the mouse, with *Copy Folder Path* for the series' folder, as [Metadata Matches](metadata-matches.md#the-title-matching-views) describes.
 
@@ -238,7 +238,7 @@ After each sync, every episode a media server shows is checked against the episo
 | Half | What it means for you |
 |---|---|
 | *Wrong Order* | A media server shows the series in an order that doesn't have every file at the same episode number, and the server offers another order that does. Click that order's name on the series' card, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in that server's panel sets it on that server |
-| *No Matching Order* | The order the media server shows already has every file at the same episode number, no order the server offers has every file, or the server shows only specials as the wrong episode. Click the count of wrong files to see each file, and correct the match on the server itself |
+| *No Perfect Match* | The order the media server shows already has every file at the same episode number, no order the server offers has every file, or the server shows only specials as the wrong episode. Click the count of wrong files to see each file, and correct the match on the server itself |
 
 The count of wrong files in a server's column of the card's season table, such as "20 wrong", opens *Set Episode Order* on that server with those files marked, which is where you see each file the server shows wrong. A file counts as *Shows Another Episode* only when the server's ID, name, and date all disagree with a sure match, so an episode that only has a different name or date doesn't count. The file stops counting by itself once the server shows the right episode. A special counts only while {setting:episode_guard.specials} is on, on {page:Settings.Metadata}, and only when Tabularr is sure which special the file holds.
 
@@ -249,7 +249,7 @@ A media server that is turned off is left out of the page, its counts, and notif
 | Action | Does |
 |---|---|
 | *Hide*, on a series' card | Hides every file of the series that a media server shows as the wrong episode, while the server keeps showing it wrong in the same way, and takes the series off the page. Each file is listed under *Files* on *Hidden*, the link at the end of the *Matches* list, where *Unhide* counts it here again. A file comes back by itself if the server corrects it and then shows it wrong again, or when *Shows Another Episode* becomes *Not Matched* or the other way round |
-| *Export Table as CSV* | Saves each file that a media server shows wrong in the series of the half you are on, which the search keeps, as a file a spreadsheet opens |
+| *Export Table as CSV* | Saves each file that a media server shows wrong in the series of the half you are on, which the search keeps, as a file a spreadsheet opens. It stands beside the page's name |
 
 Under *Files* on *Hidden*, the files are grouped under their series. Each series starts with a heading row that names it, links to its title page, and says how many of its files are hidden. Under it, each file is one row. *Episode* gives the episode's season and number, such as S01E02. *On Disk* names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file name. *The Media Server Shows* gives the server's logo and the episode the server shows, or “No episode” when the server has not matched the file. Pointing at it says which server shows it and when Tabularr found the file shown so. *Open* opens the episode in the media server, and *Unhide* counts the file again.
 

@@ -14,15 +14,16 @@ use App\Web\Config\AppDestination;
  * in each, then the current area's views.
  *
  * Each area lists first the views that wait for a person, which `waits` marks, and then the lists,
- * and the list draws a divider between the two, so every area reads the same: what needs the person
- * first, then the lists. In Title Matching, No Match and Moved wait, and the lists are each
- * provider's Missing and Matched views and Set by You. A view waits by what it is, not by what it
- * holds, so the divider keeps its place while a waiting view holds nothing. A view built with a tone
- * other than quiet waits unless it says otherwise, so a waiting view added to an area takes its
- * place above the divider by itself.
+ * every row at the same spacing under the area's heading, so every area reads the same: what needs
+ * the person first, then the lists, all of them part of the area. In Title Matching, No Match and
+ * Moved wait, and the lists are each provider's Missing and Matched views and Set by You. A view
+ * waits by what it is, not by what it holds, so its place stays while it holds nothing. A view built
+ * with a tone other than quiet waits unless it says otherwise, so a waiting view added to an area
+ * takes its place among the first rows by itself. No Match, the page to start with in each of the
+ * three steps, is marked by `start`, which the list draws as the icon of the Needs a Match band.
  *
  * A view's count is colored by its tone while it holds something: the accent for what waits for
- * the person and the warning color for files a media server shows wrong. A Missing view's count
+ * the person, on No Match of each area alike. A Missing view's count
  * takes the accent while Match Titles by Name is off and titles of a kind that needs its provider
  * lack a match, because no search fills No Match then, but it stays a list below the divider.
  * Compare Providers comes last, and its views count the side of it on screen, or the side it
@@ -36,7 +37,7 @@ final readonly class MatchesMenu
     public const string REFRESH_PATH = '/partials/metadata-matches/menu';
 
     /**
-     * @param list<array{area: MatchesArea, url: string, waiting: int, tone: MatchesTone, opens: array{0: string, 1: string}|array{}, views: list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}>}> $areas
+     * @param list<array{area: MatchesArea, url: string, waiting: int, tone: MatchesTone, opens: array{0: string, 1: string}|array{}, views: list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool, start: bool}>}> $areas
      */
     private function __construct(
         public array $areas,
@@ -53,7 +54,7 @@ final readonly class MatchesMenu
     {
         $here = static fn(string $view, string $group = ''): bool => $query !== null && $query->view === $view && ($group === '' || $query->group === $group);
         $titles = [
-            self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), $figures->noMatch(), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), $figures->noMatch(), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND), start: true),
             self::view(MatchesViewName::label(ReviewMatchesQuery::MOVED), $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED)),
         ];
         foreach ($figures->missing as $missing) {
@@ -65,13 +66,13 @@ final readonly class MatchesMenu
             $titles[] = self::view(MatchesViewName::label($view, provider: $matched['label']), $matched['count'], MatchesTone::Quiet, $view, $here($view));
         }
         $titles[] = self::view(MatchesViewName::label(ReviewMatchesQuery::YOURS), $figures->yours, MatchesTone::Quiet, ReviewMatchesQuery::YOURS, $here(ReviewMatchesQuery::YOURS));
-        // Each No Match page opens on Wrong Order, unless only No Matching Order holds a series.
+        // Each No Match page opens on Wrong Order, unless only No Perfect Match holds a series.
         $half = static fn(int $switch, int $needs): string => ($switch === 0 && $needs > 0 ? EpisodeOrderGroup::Needs : EpisodeOrderGroup::Switch)->value;
         $onHalf = static fn(string $view): bool => $query !== null && $query->view === $view && EpisodeOrderGroup::tryFrom($query->group)?->offersWays() === true;
         $episodes = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
             if ($group === EpisodeOrderGroup::Switch) {
-                $episodes[] = self::view(MatchesViewName::NO_MATCH, $figures->episodeNoMatch(), MatchesTone::Wait, ReviewMatchesQuery::ORDERS, $onHalf(ReviewMatchesQuery::ORDERS), $half($figures->group(EpisodeOrderGroup::Switch), $figures->group(EpisodeOrderGroup::Needs)));
+                $episodes[] = self::view(MatchesViewName::NO_MATCH, $figures->episodeNoMatch(), MatchesTone::Wait, ReviewMatchesQuery::ORDERS, $onHalf(ReviewMatchesQuery::ORDERS), $half($figures->group(EpisodeOrderGroup::Switch), $figures->group(EpisodeOrderGroup::Needs)), start: true);
             }
             if ($group->offersWays()) {
                 continue;
@@ -85,7 +86,7 @@ final readonly class MatchesMenu
             $episodes[] = self::view($group->label(), $count, $tone, ReviewMatchesQuery::ORDERS, $current, $group->value);
         }
         $servers = [
-            self::view(MatchesViewName::NO_MATCH, $figures->serverNoMatch(), MatchesTone::Worry, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG), $half($figures->serverGroup(EpisodeOrderGroup::Switch), $figures->serverGroup(EpisodeOrderGroup::Needs))),
+            self::view(MatchesViewName::NO_MATCH, $figures->serverNoMatch(), MatchesTone::Wait, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG), $half($figures->serverGroup(EpisodeOrderGroup::Switch), $figures->serverGroup(EpisodeOrderGroup::Needs)), start: true),
         ];
         $areas = [];
         foreach ([[MatchesArea::Titles, $titles], [MatchesArea::Episodes, $episodes], [MatchesArea::Servers, $servers]] as [$area, $views]) {
@@ -225,16 +226,17 @@ final readonly class MatchesMenu
     }
 
     /**
-     * One view of the list. `$tone` is the color its count takes while it holds something, and
-     * `$waits` says whether it is a view that waits for a person, above the divider, which a tone
-     * other than quiet means unless it is given.
+     * One view of the list. `$tone` is the color its count takes while it holds something,
+     * `$waits` says whether it is a view that waits for a person, among the area's first rows,
+     * which a tone other than quiet means unless it is given, and `$start` marks the page to start
+     * with in the area.
      *
-     * @return array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}
+     * @return array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool, start: bool}
      */
-    private static function view(string $label, int $count, MatchesTone $tone, string $view, bool $current, string $group = '', ?CompareSide $side = null, ?bool $waits = null): array
+    private static function view(string $label, int $count, MatchesTone $tone, string $view, bool $current, string $group = '', ?CompareSide $side = null, ?bool $waits = null, bool $start = false): array
     {
         $has = $side === null || $side === CompareSide::FIRST ? '' : $side->value;
 
-        return ['label' => $label, 'count' => $count, 'tone' => $count > 0 ? $tone : MatchesTone::Quiet, 'url' => self::viewUrl($view, $group, $has), 'current' => $current, 'view' => $view, 'group' => $group, 'has' => $has, 'waits' => $waits ?? $tone->waits()];
+        return ['label' => $label, 'count' => $count, 'tone' => $count > 0 ? $tone : MatchesTone::Quiet, 'url' => self::viewUrl($view, $group, $has), 'current' => $current, 'view' => $view, 'group' => $group, 'has' => $has, 'waits' => $waits ?? $tone->waits(), 'start' => $start];
     }
 }

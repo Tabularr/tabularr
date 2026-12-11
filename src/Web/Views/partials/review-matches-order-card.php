@@ -48,7 +48,7 @@ use App\Web\Presenters\ViewEscape;
  * card in the view of another group says where its series now belongs, from the group of its view,
  * which `hx-vals` carries as `view_group`. Hide and Unhide draw the card again the same way. On
  * Media Server: No Match the view's group is `server-switch` or `server-needs`, the line over the
- * title names that half, Wrong Order or No Matching Order, and Hide hides the files the media servers
+ * title names that half, Wrong Order or No Perfect Match, and Hide hides the files the media servers
  * show wrong, which Hidden then lists, after which the page draws itself again.
  *
  * What Set in Tabularr or its Undo did is a toast beside the button that now stands in the

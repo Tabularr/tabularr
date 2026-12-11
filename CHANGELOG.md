@@ -544,34 +544,57 @@ All notable changes to this project are documented here. The format follows
   under *Episode: Matched* when that order has every file at its episode number, whatever a media
   server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
   Match*, with a switch inside the page between *Wrong Order*, where another order of TMDB or TVDB
-  has every file, and *No Matching Order*, where none has. The series are grouped again once after
+  has every file, and *No Perfect Match*, where none has. The series are grouped again once after
   the update.
 - **UI — Media Server Matching lists each series a media server shows wrong as its Episode
   Matching card.** *Media Server: Wrong Episodes* and *Media Server: Order Pending* became one page,
   *Media Server: No Match*, which judges Plex, Jellyfin, and Emby alike, each on its own, with a
-  switch between *Wrong Order*, where an order the server offers has every file, and *No Matching
-  Order*, where none does. The count in a server's column of a card opens *Set Episode Order* with
+  switch between *Wrong Order*, where an order the server offers has every file, and *No Perfect
+  Match*, where none does. The count in a server's column of a card opens *Set Episode Order* with
   the wrong files marked, and *Hide* on a card hides every wrong file of the series, which *Hidden*
   lists with *Unhide*.
 - **UI — Every text that names these pages uses the new names.** The Matches list, the *Suggested*
   boxes, the legends, the overview, the line over a card, and the *Order* tab's button say
-  *Episode: No Match*, *Wrong Order*, *No Matching Order*, and *Media Server: No Match*, and an
+  *Episode: No Match*, *Wrong Order*, *No Perfect Match*, and *Media Server: No Match*, and an
   *Order* tab button opens the half of the page that lists the series.
 - **UI — Title: No Match takes in Title: Potential Match.** Title Matching lists every title that
   Tabularr could not match by itself on a provider it needs on one page, Title: No Match, with a
   switch between With Candidates, where you choose the right one of the candidates a search found,
   and No Candidates, where a search by the folder's name found nothing. The page opens on the half
-  that holds titles, its count and its Suggested box count both halves, and an address that names
-  the old view opens the With Candidates half.
+  that holds titles, and its count and its Suggested box count both halves. The old address of
+  Title: Potential Match, with `view=review`, reads as an unknown view.
 
-- **UI — The Matches menu of each area parts the pages that wait for you from the lists.** A
-  divider under Title Matching, Episode Matching, and Media Server Matching separates the pages
-  whose teal counts wait for a person from the pages below them, and Title: Moved stands above it
-  with Title: No Match.
+- **UI — The Matches menu marks the No Match page of each area with an icon.** Title: No Match,
+  Episode: No Match, and Media Server: No Match each start with the small person with a check mark
+  of the Needs a Match band, in the menu and in the tabs a narrow window shows, and no line
+  divides the menu. Title: Moved stays a plain row with its teal count.
 
 - **UI — The view legend, the overview, Settings, and the manual name Title: No Match.** Each text
   that named Title: Potential Match names Title: No Match and the half of its switch, and the
-  Metadata Matches manual page has a section about the two halves and the divider.
+  Metadata Matches manual page has a section about the two halves.
+
+- **UI — The second half of Episode: No Match and Media Server: No Match is named No Perfect
+  Match.** It was named No Matching Order. The switch, the line over a card, the legends, the
+  overview, the Suggested boxes, the Order tab, and the manual say the new name, and Export Table
+  as CSV on that half of Media Server: No Match saves `media-server-no-perfect-match.csv`.
+- **UI — The count of Media Server: No Match is teal.** It was orange, and it is now teal like
+  the counts of Title: No Match and Episode: No Match, in the menu, the tabs a narrow window shows,
+  and the overview.
+- **UI — The switch of Episode: No Match and Media Server: No Match leads the line with Compare
+  and the search.** The pages are laid out as Title: No Match is, with the same space under the
+  heading, and Export Table as CSV stands under Set Episode Order or Undo All at the right of the
+  heading.
+- **UI — Set Episode Order in Media Servers ends with a short message.** The message counts the
+  files a media server's list of the order puts at another episode and leaves their names to the
+  log of the run. It names the pages a series is listed on now as the Matches menu names them,
+  such as Episode: No Match (Wrong Order) and Episode: Set in Media Servers, and a name that ends
+  in a full stop, a question mark, or an exclamation mark gets no second full stop.
+- **UI — The language list of Edit Tracks writes each language as "yi Yiddish".** Every language
+  in the main list is written as its code and its name, as the other lists of the dialog write it.
+- **Processing — The {language_name} token writes the region of a regional language tag.** A
+  track tagged pt-BR is named Portuguese (Brazil) and en-US English (United States), by the token
+  and by Track Names on Language Name, in the track names that Edit Tracks and a Tracks preset
+  write and in the preset builder's example.
 
 - **Library — The Add Library Path dialog says a missing folder or an overlapping path once.** A
   save refused for a folder that does not exist or a path that overlaps a library path leaves the
@@ -2414,6 +2437,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Metadata Matches keeps its place after an action draws cards again.** After Set Episode
+  Order, Set in a media server, Hide, Confirm, or a live update, the card acted on stands where it
+  stood on the screen, and when it left the list, the card that took its place stands there. The
+  page scrolled to the top before.
 - **UI — A media server that shows a series in an Episode Matching card's order says In use,
   even while it shows some files as the wrong episode.** Its panel said Check in Plex, Check in
   Jellyfin, or Check in Emby with a note to refresh the series in the server. It now says In use
