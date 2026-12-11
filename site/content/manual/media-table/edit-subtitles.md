@@ -107,12 +107,12 @@ A cue that the change would move to before the video starts is removed, and its 
 
 ### Sync to Audio
 
-*Sync to Audio* lines a text subtitle up with the audio of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video file once in the background, which can take a few minutes for a long video and keeps the processor and the drive busy while it runs. The step says so until the check ends, with how far the read has got, such as "12 of 43 minutes read".
+*Sync to Audio* lines a text subtitle up with the audio of its video. Tabularr listens to the video and compares when people speak with when the lines show, so it needs no speech recognition. The first time, it reads the whole video file once in the background, which can take a few minutes for a long video and keeps the processor and the drive busy while it runs. The step says so until the check ends, with how far the read has got, such as "It has read 12 of the video's 43 minutes."
 
 The step shows:
 
 - what *Sync* writes, such as "Moves every line 2.7 seconds later.", or why it did not sync, which is the alert's sentence on {page:NewSubtitles}, such as Lines 2.7 s late
-- the facts of the check, among them *How Sure*, which is *Clear* when the lines fit where the sync puts them at least 5 times better than anywhere else, *Clear enough* when Tabularr moves them but you should check a few lines first, and *Unclear* when it found no place to move them to. Its tooltip gives the figure, such as "The lines fit here 3.6 times better than anywhere else, and Tabularr needs 1.4 times."
+- the facts of the check, among them *How Sure*, which is *Sure* when the lines fit where the sync puts them at least 5 times better than anywhere else, *Fairly sure* when Tabularr moves them but you should check a few lines first, and *Not sure* when it found no place to move them to. Its tooltip gives the figure, such as "The lines fit here 3.6 times better than anywhere else, and Tabularr needs 1.4 times."
 - a strip with three rows over the length of the video: *Speech*, when people speak, *Before the Sync*, where the lines are now, and *After the Sync*, where the sync puts them. Click a point of a row to play the video from there and show the line there in the list of lines. *Before the Sync* plays a line from the time it has now and *After the Sync* from the time the sync gives it, so you hear both. While the video is hidden, a click only shows the line. With the keyboard, the arrow keys move from line to line along a row, and *Home* and *End* go to the first and the last line
 - the parts, when a cut or an ad break moved part of the lines, each with a *Check* button that plays the video from 5 seconds before the part's first line
 - the lines it takes out, by their numbers, such as the lines of a scene the video does not have

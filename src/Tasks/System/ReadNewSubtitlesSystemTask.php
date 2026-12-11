@@ -136,7 +136,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         }
         $message = $stopped === 'scan'
             ? 'Paused for a library scan after ' . $counts . '. The next run goes on after the scan.'
-            : ($read === 0 ? 'Every new subtitle was read already.' : 'Read ' . $counts . ', whose alerts New Subtitles now shows.');
+            : ($read === 0 ? 'Every new subtitle was read already.' : 'Read ' . $counts . '. ' . ($read === 1 ? 'Its alerts show' : 'Their alerts show') . ' on the New Subtitles page.');
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
     }

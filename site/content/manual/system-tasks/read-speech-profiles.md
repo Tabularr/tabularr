@@ -29,7 +29,7 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 <!-- task:summary 55d2172f -->
 
 1. It reads the videos one at a time, the video asked for last first, so the subtitle you looked at last does not wait behind the rest.
-2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture. While it reads, the *Sync to Audio* step of *Edit Subtitles* that waits for the video says how far the read has got, such as "12 of 43 minutes read", and updates the count every few seconds.
+2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture. While it reads, the *Sync to Audio* step of *Edit Subtitles* that waits for the video says how far the read has got, such as "It has read 12 of the video's 43 minutes.", and updates the count every few seconds.
 3. It keeps each profile in Tabularr's runtime database, about 255 KB for each hour of audio, with the time the read took.
 4. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
 

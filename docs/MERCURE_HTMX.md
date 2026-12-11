@@ -227,9 +227,9 @@ A page that got `state: pending` from `GET /ui/subtitles/cues` or
 
 A Sync to Audio step whose check waits carries `data-pending-event="SPEECH_CHECKED"`, and
 `app/subtitle-diff` subscribes to the video's topic for both events while it waits. A progress
-event for that video writes "12 of 43 minutes read", or "12 minutes read" with no total, into the
-waiting state's `[data-speech-read-progress]` and draws nothing else, and `subtitles.speech.checked`
-draws the step again. Each is published through `publishEvent()`, ungated, because a read
+event for that video writes "It has read 12 of the video's 43 minutes.", or "It has read 12
+minutes of the video." with no total, into the waiting state's `[data-speech-read-progress]` and
+draws nothing else, and `subtitles.speech.checked` draws the step again. Each is published through `publishEvent()`, ungated, because a read
 publishes at most once every few seconds and a publish nobody subscribes to costs the hub nothing.
 
 ### `mediainfo.read`

@@ -99,7 +99,7 @@ final class ConnectionsNotRead
     public function briefly(string $name): string
     {
         if (isset($this->leftOut[$name])) {
-            return sprintf('%s has been unavailable since %s.', $name, $this->dates->absolute($this->leftOut[$name]->since));
+            return sprintf('%s has been unavailable since %s.', $name, $this->dates->absoluteUnbroken($this->leftOut[$name]->since));
         }
         if (!isset($this->failed[$name])) {
             return '';
@@ -241,7 +241,7 @@ final class ConnectionsNotRead
             return '';
         }
         $names = array_map(strval(...), array_keys($this->leftOut));
-        $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absolute($outage->since), $this->leftOut);
+        $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absoluteUnbroken($outage->since), $this->leftOut);
         // What the task did about them comes before the times, because the Task Dashboard shows the
         // first two lines of the message and several times can fill both.
         $so = $one === null || $many === null ? ' ' : ', so ' . (count($names) === 1 ? $one : $many) . ', ';

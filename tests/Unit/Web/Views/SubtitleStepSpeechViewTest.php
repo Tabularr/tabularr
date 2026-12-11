@@ -41,7 +41,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['How Sure'], self::texts($html, '//dl[contains(@class, "sm-speech-facts")]//dt[.="How Sure"]'));
         self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', (self::nodes($html, '//dt[.="How Sure"]/following-sibling::dd')[0] ?? null)?->getAttribute('data-tooltip'));
         self::assertSame(['How Sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//th/span[@data-tooltip]'));
-        self::assertSame(['Clear enough'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//td/span[@data-tooltip]'));
+        self::assertSame(['Fairly sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//td/span[@data-tooltip]'));
     }
 
     /** A line the check takes out offers Keep when it has a place, says why when it has none, and a kept line offers Take Out. */
@@ -79,10 +79,10 @@ final class SubtitleStepSpeechViewTest extends TestCase
             'focus' => 'external:7:/m/a.en.srt', 'external' => true, 'videoName' => 'S01E05', 'name' => 'a.en.srt', 'position' => 1, 'total' => 1, 'previous' => '', 'next' => '',
             'state' => 'ready', 'reason' => '', 'mercureUrl' => 'https://hub.test/.well-known/mercure', 'playerKind' => 'text', 'videoId' => 7, 'kind' => 'parts',
             'found' => 'Moves 3 lines in 2 parts, from 0.5 seconds earlier to 0.5 seconds earlier.', 'refusal' => '',
-            'facts' => [['label' => 'Spoken Lines', 'value' => '4 of 4'], ['label' => 'How Sure', 'value' => 'Clear', 'tooltip' => 'The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.']],
+            'facts' => [['label' => 'Spoken Lines', 'value' => '4 of 4'], ['label' => 'How Sure', 'value' => 'Sure', 'tooltip' => 'The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.']],
             'coversOnlyPart' => '', 'takenOut' => 'Lines 2 and 4 are taken out.',
             'strip' => ['lengthMs' => 20_000, 'speech' => [[1_000, 2_000]], 'now' => [[4_000, 6_000]], 'after' => [[3_500, 5_500]], 'joins' => []],
-            'parts' => [['number' => 1, 'lines' => '1', 'at' => '', 'moves' => '0.5 seconds earlier', 'speed' => 'No Change', 'sure' => 'Clear enough', 'sureReason' => 'This part fits here 2.6 times better than anywhere else.', 'seekMs' => 0]],
+            'parts' => [['number' => 1, 'lines' => '1', 'at' => '', 'moves' => '0.5 seconds earlier', 'speed' => 'No Change', 'sure' => 'Fairly sure', 'sureReason' => 'This part fits here 2.6 times better than anywhere else.', 'seekMs' => 0]],
             'keepEvery' => false,
             'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'no_place')],
             'source' => ['kind' => 'text', 'text' => ''], 'after' => ['kind' => 'text', 'text' => ''],

@@ -278,7 +278,9 @@
     box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.sm-sync-text .sm-speech-keep {
+/* Take Out sits at the right end of the line's first text line, inside its row as Keep is. */
+.sm-sync-take-out {
+    float: right;
     margin-left: var(--space-3);
 }
 

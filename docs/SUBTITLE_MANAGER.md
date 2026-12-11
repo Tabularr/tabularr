@@ -554,8 +554,8 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   `SPEECH_READ_PROGRESS` on the same topic with the whole minutes read and the minutes the track
   plays, from the values FFmpeg has written so far and the stream's duration, when a whole minute
   more is read and at most every `SPEECH_PROFILE_READ_PROGRESS_SECONDS`. `app/subtitle-diff` writes
-  it into the waiting state's `[data-speech-read-progress]`, as "12 of 43 minutes read", and
-  draws nothing else.
+  it into the waiting state's `[data-speech-read-progress]`, as "It has read 12 of the video's 43
+  minutes.", and draws nothing else.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
   cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane

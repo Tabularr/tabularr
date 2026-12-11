@@ -40,8 +40,8 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
-  parts table say Clear, Clear enough, or Unclear, instead of how many times better the best place
-  is than the next, and the tooltip gives that figure with the one Tabularr needs. Clear enough
+  parts table say Sure, Fairly sure, or Not sure, instead of how many times better the best place
+  is than the next, and the tooltip gives that figure with the one Tabularr needs. Fairly sure
   asks a person to check a few lines first.
 - **UI — The strip of Sync to Audio plays the video and finds the line.** A click on a row of the
   strip plays the video from that point and scrolls the lines to the line there: Before the Sync
@@ -529,14 +529,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
   Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
   the audio, and a check that found no place to move the lines says No sync found, with a tooltip
-  that says what that means and that Basic Sync still moves the lines by hand.
+  that says what that means and that you can still move the lines yourself with Basic Sync.
 - **UI — Sync to Audio says Before the Sync.** The strip's middle row and the step video's switch
   say Before the Sync instead of Now, beside After the Sync.
 - **UI — The Video Shows hides with the video.** In Sync to Audio, while Video is Hidden, the
   switch is hidden too, and it keeps its choice for when the video shows again.
-- **Settings — Keep Speech Profiles is now Audio Reading Retention.** Its description says it is
-  how many days Tabularr keeps what it read from a video's audio for the subtitle checks. The
-  setting keeps its stored value.
+- **Settings — Keep Speech Profiles is now Audio Reading Retention, and Most Space for Speech
+  Profiles is now Most Space for Audio Readings.** The first says how many days Tabularr keeps what
+  it read from a video's audio for the subtitle checks, and the second how much space those audio
+  readings may take. Both settings keep their stored values.
 - **UI — Only a person marks a subtitle as checked.** Sync to Audio, Basic Sync, a retime,
   and a saved timing change leave the subtitle waiting on New Subtitles, shown as it is after the
   change, and only Checked, Mark as Checked, or Mark New Subtitles as Checked mark it as checked.
@@ -582,7 +583,7 @@ All notable changes to this project are documented here. The format follows
   While Check New Subtitles Against the Audio is For Every New Subtitle, New Subtitles compares a
   new subtitle with a track inside the video only after the track was checked against the audio
   once and found in sync, and uses the audio itself when the track is off.
-- **Settings — Audio Reading Retention and Most Space for Speech Profiles are on the Scanning page.**
+- **Settings — Audio Reading Retention and Most Space for Audio Readings are on the Scanning page.**
   They show while Show Advanced is on.
 
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one

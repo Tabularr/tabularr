@@ -473,8 +473,9 @@ function waitForExtraction(root) {
 }
 
 /**
- * How far a read of a video's audio has got, as "12 of 43 minutes read", or as "12 minutes read"
- * when the video does not say how long its audio plays.
+ * How far a read of a video's audio has got, as the sentence "It has read 12 of the video's 43
+ * minutes.", or "It has read 12 minutes of the video." when the video does not say how long its
+ * audio plays.
  *
  * @param {number} read the whole minutes read
  * @param {number | null} total the minutes the audio plays, or null when unknown
@@ -482,8 +483,8 @@ function waitForExtraction(root) {
  */
 export function readProgressText(read, total) {
     return total === null
-        ? countText(read, "minute", "minutes") + " read"
-        : formatCount(read) + " of " + countText(total, "minute", "minutes") + " read";
+        ? "It has read " + countText(read, "minute", "minutes") + " of the video."
+        : "It has read " + formatCount(read) + " of the video's " + countText(total, "minute", "minutes") + ".";
 }
 
 /**

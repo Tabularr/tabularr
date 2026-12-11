@@ -126,7 +126,7 @@ foreach ($alerts as $alert) {
         $shown .= AlertChip::note($alert->label, $alert->sentence, $alert->tone, $icon);
         continue;
     }
-    $shown .= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentence(), $alert->tone, [
+    $shown .= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentenceInEditSubtitles(), $alert->tone, [
         'data-action' => 'subtitles.open-step',
         'data-step' => $alert->step->value,
         ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),
