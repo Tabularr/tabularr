@@ -337,6 +337,35 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $this->assertHtml($controller->page(new Request('GET', '/new-subtitles', [NewSubtitlesController::REVIEW_QUERY => '999'])), 200, ['data-new-subtitles'], ['data-open-review']);
     }
 
+    /**
+     * The bar of a selection lists its actions in the order a row lists its own buttons, Review,
+     * the trash, and Checked, after Ignore, which no row has a button for.
+     */
+    public function testTheBarListsItsActionsInTheOrderOfARowsButtons(): void
+    {
+        $response = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(1, preg_match('/<div class="bulk-bar" data-new-subtitles-bulk hidden>(.*?)<\/div>/s', $response->getBody(), $bar), 'The page draws the bar of a selection.');
+
+        preg_match_all('/<button\b[^>]*>(.*?)<\/button>/s', $bar[1], $buttons);
+        $labels = array_map(static fn(string $inner): string => trim(strip_tags($inner)), $buttons[1]);
+        self::assertSame(['Clear', 'Ignore', 'Review', 'Move to Trash', 'Mark as Checked'], $labels);
+    }
+
+    /**
+     * The row of a subtitle file names the file, so the page takes the row off the list once the
+     * Delete dialog sent that file to the trash, and the row of a track names none, because the
+     * Delete dialog never takes a track.
+     */
+    public function testTheRowOfASubtitleFileNamesItsFileForTheTrash(): void
+    {
+        $body = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
+
+        self::assertSame(1, preg_match('/id="new-subtitle-' . self::ENGLISH . '"[^>]*\bdata-file="4"/', $body), 'The English row names its subtitle file.');
+        self::assertSame(1, preg_match('/id="new-subtitle-' . self::TRACK . '"([^>]*)>/', $body, $track));
+        self::assertStringNotContainsString('data-file=', $track[1], 'The row of a track names no file.');
+    }
+
     public function testMarkAsCheckedWritesTheCheckAndAnswersTheRowCrossedOut(): void
     {
         $response = $this->controller()->check(new Request('POST', '/ui/new-subtitles/check', body: ['ids' => [self::ENGLISH], 'shown' => [self::FRENCH]]));

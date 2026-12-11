@@ -298,6 +298,72 @@ describe("new-subtitles", () => {
             expect(document.getElementById("new-subtitles-notice")?.textContent).toContain("The selection holds no subtitle file, and a track inside a video stays in its video.");
         });
 
+        describe("once the Delete dialog sent the files to the trash", () => {
+            /** The page with a season of two rows and another of one, both rows of the first season selected. */
+            const seasonPage = () => {
+                document.body.innerHTML = `<div id="new-subtitles"><form id="new-subtitles-filters"><input type="hidden" name="status" value="waiting"></form>
+                    <div id="new-subtitles-notice"></div>
+                    <div data-new-subtitles-list data-total="3" data-selectable="3" data-page="1">
+                    <section data-new-subtitle-group="1:9"><input type="checkbox" class="ns-select-group" checked><span class="ns-group-count">2 subtitles</span>
+                        <div class="ns-row" data-new-subtitle-row data-id="1" data-track="0" data-file="41"><input type="checkbox" class="ns-select" value="1" checked></div>
+                        <div class="ns-row" data-new-subtitle-row data-id="2" data-track="0" data-file="42"><input type="checkbox" class="ns-select" value="2" checked></div></section>
+                    <section data-new-subtitle-group="1:10"><input type="checkbox" class="ns-select-group"><span class="ns-group-count">2 subtitles</span>
+                        <div class="ns-row" data-new-subtitle-row data-id="3" data-track="0" data-file="43"><input type="checkbox" class="ns-select" value="3"></div>
+                        <div class="ns-row" data-new-subtitle-row data-id="4" data-track="1"><input type="checkbox" class="ns-select" value="4" checked></div></section></div>
+                    <div data-new-subtitles-bulk><strong data-bulk-count></strong></div><div id="ns-status"></div></div>`;
+                vi.mocked(requestJson).mockResolvedValue({ok: true, data: {}});
+                vi.mocked(getComboboxFromElement).mockReturnValue(/** @type {any} */ ({getOptions: () => [], setOptions: vi.fn()}));
+            };
+            /** @param {Record<string, unknown>} detail */
+            const trashed = (detail) => document.body.dispatchEvent(new CustomEvent("ctx:selectionTrashed", {bubbles: true, detail}));
+
+            it("takes the rows of the trashed files off the list, with a season left with no row, and clears the selection", () => {
+                seasonPage();
+
+                trashed({mode: "files", fileIds: [41, 42], fileCount: 2, jobId: 9});
+
+                expect(Array.from(document.querySelectorAll("[data-new-subtitle-row]")).map((row) => /** @type {HTMLElement} */ (row).dataset.id)).toEqual(["3", "4"]);
+                expect(document.querySelector('[data-new-subtitle-group="1:9"]')).toBeNull();
+                expect(document.querySelectorAll(".ns-select:checked, .ns-select-group:checked")).toHaveLength(0);
+                expect(/** @type {HTMLElement} */ (document.querySelector("[data-new-subtitles-bulk]")).hidden).toBe(true);
+            });
+
+            it("counts again the rows a season keeps, and asks for the counts of the status menu", () => {
+                seasonPage();
+
+                trashed({mode: "files", fileIds: [43], fileCount: 1, jobId: 9});
+
+                expect(document.querySelector('[data-new-subtitle-group="1:10"] .ns-group-count')?.textContent).toBe("1 subtitle");
+                expect(requestJson).toHaveBeenCalledWith("/ui/new-subtitles/counts", expect.anything());
+            });
+
+            it("draws the list again when the run ends, also a run that moved nothing and so tells no page", () => {
+                seasonPage();
+                const draw = vi.fn();
+                /** @type {any} */ (window).htmx = {ajax: draw};
+                vi.mocked(followJob).mockClear();
+
+                trashed({mode: "files", fileIds: [41, 42], fileCount: 2, jobId: 974});
+                expect(followJob).toHaveBeenCalledWith("974", expect.any(Function));
+                expect(draw).not.toHaveBeenCalled();
+
+                vi.mocked(followJob).mock.calls[0][1]({status: "completed", message: "Nothing was processed."});
+                delete (/** @type {any} */ (window)).htmx;
+
+                expect(draw).toHaveBeenCalledOnce();
+                expect(draw.mock.calls[0].slice(0, 2)).toEqual(["GET", "/partials/new-subtitles"]);
+            });
+
+            it("leaves the page as it is when nothing went to the trash", () => {
+                seasonPage();
+
+                trashed({mode: "files", fileIds: [], fileCount: 0, jobId: 0});
+
+                expect(document.querySelectorAll("[data-new-subtitle-row]")).toHaveLength(4);
+                expect(document.querySelectorAll(".ns-select:checked")).toHaveLength(3);
+            });
+        });
+
         it("opens the Delete dialog on the files of the selection", async () => {
             trackPage();
             vi.mocked(requestJson).mockResolvedValue({ok: true, data: {url: "/partials/ctx-dialog/trash?files%5B0%5D=4&files_locked=1"}});

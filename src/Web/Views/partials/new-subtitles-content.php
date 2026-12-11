@@ -283,16 +283,16 @@ foreach ($subtitles['rows'] as $pageRow) {
         <strong data-bulk-count aria-live="polite"></strong>
         <button type="button" class="btn" data-action="new-subtitles.clear">Clear</button>
         <span class="bulk-bar-spacer"></span>
-        <button type="button" class="btn btn--danger" data-action="new-subtitles.trash" data-bulk-trash
-                data-tracks-tooltip="Moves the selected subtitle files to the trash. A track inside a video stays in its video.">
-            <?= Icon::DeleteItem->html() ?> Move to Trash
-        </button>
         <button type="button" class="btn" data-bulk-post="/ui/new-subtitles/ignore">
             <?= Icon::SubtitleIgnore->html() ?> Ignore
         </button>
         <button type="button" class="btn" data-action="new-subtitles.review-selection"
                 data-tooltip="Open Edit Subtitles on the selected subtitles, where Checked moves on from one to the next">
             <?= Icon::SubtitleReview->html() ?> Review
+        </button>
+        <button type="button" class="btn btn--danger" data-action="new-subtitles.trash" data-bulk-trash
+                data-tracks-tooltip="Moves the selected subtitle files to the trash. A track inside a video stays in its video.">
+            <?= Icon::DeleteItem->html() ?> Move to Trash
         </button>
         <button type="button" class="btn btn--primary" data-bulk-post="/ui/new-subtitles/check">
             <?= Icon::SubtitleMarkChecked->html() ?> Mark as Checked

@@ -540,6 +540,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
+  buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
+  trash, and Checked stand in the order each row shows them.
 - **UI — Every row of New Subtitles shows the same buttons in the same places.** A subtitle that
   waits shows Delete and Blacklist, Review, the trash button, and Checked, in that order, so Delete
   and Blacklist now comes before Review. A button that does not apply to a subtitle stays in its
@@ -2427,6 +2430,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After
+  the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
+  in their place, the selection clears, and the list is drawn again when the run ends, so a
+  file the run could not move comes back. Before, the rows stayed on the page, still selected.
 - **UI — The Tracks Preset Builder's Result shows what Apply writes for a language cleared by
   hand in Edit Tracks.** Apply keeps the track's own language, and the Result showed the language
   the preset gives the track instead.
