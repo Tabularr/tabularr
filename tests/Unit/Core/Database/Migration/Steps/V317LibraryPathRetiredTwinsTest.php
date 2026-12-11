@@ -53,7 +53,9 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
         ));
         $step = new V317LibraryPathRetiredTwins();
 
-        self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess());
+        $first = $step->apply($db, $ddl, $logger);
+        self::assertTrue($first->isSuccess());
+        self::assertSame('Folded 3 retired library path rows into the live rows of their paths.', $first->getMessage());
         self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess());
 
         $rows = [];
@@ -78,6 +80,28 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
             $ids[] = $row['library_path_id'];
         }
         self::assertSame([61], $ids, 'The media servers of the live row stay, and those of the twins go.');
+        $db->close();
+    }
+
+    /** One folded row is counted with the noun of one, as the log line of the owner's copy needs. */
+    public function testOneFoldedRowIsCountedAsOne(): void
+    {
+        $db = new SqliteConnection(':memory:');
+        $logger = self::createStub(LoggerInterface::class);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        self::assertTrue($db->exec(
+            "CREATE TABLE library_paths (id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL, path TEXT NOT NULL, deleted_at TEXT, first_scan_started_at TEXT);
+             CREATE TABLE library_path_media_servers (library_path_id INTEGER NOT NULL, connection_id INTEGER NOT NULL);
+             CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL);
+             INSERT INTO library_paths (id, library_id, path, deleted_at, first_scan_started_at) VALUES
+                 (3, 3, '/media/Series/ANIME-DUAL', '2026-12-06 13:54:41', NULL),
+                 (61, 3, '/media/Series/ANIME-DUAL', NULL, '2026-12-06 16:27:15');",
+        ));
+
+        $result = (new V317LibraryPathRetiredTwins())->apply($db, new SchemaDdlOperations($main, $logger), $logger);
+
+        self::assertSame('Folded 1 retired library path row into the live row of its path.', $result->getMessage());
         $db->close();
     }
 }

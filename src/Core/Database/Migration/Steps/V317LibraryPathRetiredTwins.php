@@ -91,7 +91,11 @@ final class V317LibraryPathRetiredTwins implements MigrationStep
 
         /** @var Result<null> */
         return Result::success(
-            $folded === 0 ? 'No library holds a retired row of a live path.' : 'Folded ' . $folded . ' retired library path rows into the live rows of their paths.',
+            match ($folded) {
+                0 => 'No library holds a retired row of a live path.',
+                1 => 'Folded 1 retired library path row into the live row of its path.',
+                default => 'Folded ' . $folded . ' retired library path rows into the live rows of their paths.',
+            },
             $folded === 0 ? LogLevel::Debug : LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
     }
