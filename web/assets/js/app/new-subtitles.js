@@ -465,6 +465,63 @@ export async function trashSelection() {
     }
 }
 
+/**
+ * Takes off the list the rows of the subtitle files the Delete dialog sent to the trash, from the
+ * bar or from a row's own button, and clears the selection, so the page shows the result at once
+ * and in its place, as Ignore does. A season left with no row leaves with its heading, and one
+ * that keeps rows counts them again. The run that moves the files ends a little later and tells
+ * the page, which then draws the list and the counts again, because the list no longer holds a
+ * selection. The page follows the run itself too, because a run that moved nothing tells no
+ * page, and a file it could not move comes back with that drawing.
+ *
+ * The dialog raises `ctx:selectionTrashed` with the ids of the files it sent, which each row of a
+ * subtitle file names in `data-file`. A track has no file of its own to send.
+ *
+ * @param {Event} event `ctx:selectionTrashed`
+ */
+export function followTrash(event) {
+    const root = page();
+    const detail = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail) || {};
+    const files = new Set((Array.isArray(detail.fileIds) ? detail.fileIds : []).map(String));
+    if (!root || files.size === 0 || Number(detail.fileCount || 0) === 0) {
+        return;
+    }
+    const groups = new Set();
+    root.querySelectorAll("[data-new-subtitle-row][data-file]").forEach((row) => {
+        if (row instanceof HTMLElement && files.has(String(row.dataset.file))) {
+            groups.add(row.closest("[data-new-subtitle-group]"));
+            row.remove();
+        }
+    });
+    groups.forEach((group) => {
+        if (!(group instanceof HTMLElement)) {
+            return;
+        }
+        const left = group.querySelectorAll("[data-new-subtitle-row]").length;
+        if (left === 0) {
+            group.remove();
+            return;
+        }
+        const count = group.querySelector(".ns-group-count");
+        if (count) {
+            count.textContent = countText(left, "subtitle", "subtitles");
+        }
+    });
+    clearSelection();
+    void followCount(new CustomEvent("new-subtitles-changed", {detail: {}}));
+    const jobId = String(detail.jobId || "");
+    if (/^[1-9]\d*$/.test(jobId)) {
+        followJob(jobId, () => {
+            const now = page();
+            if (now && redrawWhenIdle(now)) {
+                void countArrivals(now);
+            }
+        });
+    }
+}
+
+document.addEventListener("ctx:selectionTrashed", followTrash);
+
 /* ------------------------------------------------------------------------------------------
  * The rows whose subtitle was not read yet, which one request reads after the page is drawn.
  * ------------------------------------------------------------------------------------------ */
@@ -1400,17 +1457,6 @@ export function settledInTheList(event) {
     return root !== null && target instanceof Node && (root.contains(target) || target.contains(root));
 }
 
-/**
- * Keeps an empty place for Delete and Blacklist in each row without it while any row of the list
- * has the button, so Review stays in line from row to row. The server marks the list when it draws
- * it, and this marks it again after a row is drawn again on its own, as a row is that gains the
- * button once its subtitle manager's history is read, or loses it once it is checked.
- */
-function keepBlacklistPlace() {
-    const listed = list();
-    listed?.classList.toggle("ns-list--blacklist", listed.querySelector(".ns-actions [data-row-action=\"blacklist\"]") !== null);
-}
-
 document.addEventListener("htmx:afterSettle", (event) => {
     if (!page()) {
         return;
@@ -1418,7 +1464,6 @@ document.addEventListener("htmx:afterSettle", (event) => {
     writeEnded(document.getElementById("new-subtitles-notice"));
     syncSelection();
     if (settledInTheList(event)) {
-        keepBlacklistPlace();
         readUnreadRows();
     }
     waitForTrackReads();

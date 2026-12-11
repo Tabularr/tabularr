@@ -33,6 +33,16 @@ final class LanguageCatalog
     }
 
     /**
+     * The text a language picker writes for a language: its code as a track's Language field
+     * shows it, a space, and its name, such as `yi Yiddish` and `pt-BR Portuguese (Brazil)`.
+     * The Edit Tracks picker and the language list of Label in Edit Subtitles both write it.
+     */
+    public static function pickerLabel(string $code, string $name): string
+    {
+        return $code . ' ' . $name;
+    }
+
+    /**
      * The regional tags encoders use most, such as `en-US`, in the order
      * {@see LanguageUtils::getCommonRegionalTags()} gives them.
      *

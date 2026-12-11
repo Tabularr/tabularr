@@ -202,7 +202,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame(1, preg_match('/id="new-subtitle-' . self::TRACK . '".*?<span class="sm-ty ns-flags">(.*?)<\/span>\s*<span class="ns-source">/s', $html, $match), 'The track row draws its flags.');
         $flags = $match[1] ?? '';
         preg_match_all('/<span class="sr-only">([^<]+)<\/span>/', $flags, $names);
-        self::assertSame(['Forced', 'Default', 'Hearing impaired (SDH)', 'Commentary'], $names[1]);
+        self::assertSame(['Forced', 'Default', 'Hearing Impaired (SDH)', 'Commentary'], $names[1]);
         self::assertSame(4, substr_count($flags, ' is-on"'));
         self::assertStringContainsString('<span class="sm-flag sm-flag--forced is-on"', $flags, 'Forced is drawn in its own color.');
         self::assertStringContainsString('<span class="sm-flag is-on"', $flags, 'Default is drawn in the teal every flag that is on takes.');
@@ -291,7 +291,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     /**
      * An alert's label is hidden from a screen reader, because its box carries the label and
      * the whole sentence as its name. The alert of a subtitle that stops early opens Basic Sync,
-     * so its box is a button, which a screen reader names by its label and needs no other role.
+     * so it is a button in its tone, which a screen reader names by its label and needs no other role.
      */
     public function testAnAlertIsNamedForAScreenReaderWithItsLabelAndItsSentence(): void
     {
@@ -300,13 +300,13 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<button class="[^"]*\balert-chip--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
+        self::assertSame(1, preg_match('/<button type="button" class="[^"]*\balert-chip-action--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
         self::assertStringContainsString('data-step="sync"', $alert[0] ?? '');
         self::assertStringContainsString('aria-label="Stops at 33%. ', $alert[0] ?? '');
         self::assertStringContainsString('Click the alert to open Basic Sync in Edit Subtitles.', $alert[0] ?? '');
     }
 
-    /** The alert chip lets its label wrap inside the chip, which badge.css pins. */
+    /** An alert that opens its step is a button of the alert chip, whose label wraps inside it, which badge.css pins. */
     public function testAnAlertsLabelMayWrapInsideItsChipSoThatItNeverRunsUnderTheButtons(): void
     {
         $this->shortTrack();
@@ -314,8 +314,8 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<(?:span|button) class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a chip.');
-        self::assertContains('alert-chip', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
+        self::assertSame(1, preg_match('/<(?:span|button)(?: type="button")? class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a button of the alert chip.');
+        self::assertContains('alert-chip-action--opens', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
     }
 
     public function testReviewOpensTheVideoWhoseNameTheSubtitleStartsWithAmongTheVideosOfItsItem(): void
@@ -335,6 +335,35 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
             ['data-open-review="/partials/subtitles?file_ids[]=1&amp;opened_ids[]=4&amp;new_subtitle=1"'],
         );
         $this->assertHtml($controller->page(new Request('GET', '/new-subtitles', [NewSubtitlesController::REVIEW_QUERY => '999'])), 200, ['data-new-subtitles'], ['data-open-review']);
+    }
+
+    /**
+     * The bar of a selection lists its actions in the order a row lists its own buttons, Review,
+     * the trash, and Checked, after Ignore, which no row has a button for.
+     */
+    public function testTheBarListsItsActionsInTheOrderOfARowsButtons(): void
+    {
+        $response = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(1, preg_match('/<div class="bulk-bar" data-new-subtitles-bulk hidden>(.*?)<\/div>/s', $response->getBody(), $bar), 'The page draws the bar of a selection.');
+
+        preg_match_all('/<button\b[^>]*>(.*?)<\/button>/s', $bar[1] ?? '', $buttons);
+        $labels = array_map(static fn(string $inner): string => trim(strip_tags($inner)), $buttons[1]);
+        self::assertSame(['Clear', 'Ignore', 'Review', 'Move to Trash', 'Mark as Checked'], $labels);
+    }
+
+    /**
+     * The row of a subtitle file names the file, so the page takes the row off the list once the
+     * Delete dialog sent that file to the trash, and the row of a track names none, because the
+     * Delete dialog never takes a track.
+     */
+    public function testTheRowOfASubtitleFileNamesItsFileForTheTrash(): void
+    {
+        $body = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
+
+        self::assertSame(1, preg_match('/id="new-subtitle-' . self::ENGLISH . '"[^>]*\bdata-file="4"/', $body), 'The English row names its subtitle file.');
+        self::assertSame(1, preg_match('/id="new-subtitle-' . self::TRACK . '"([^>]*)>/', $body, $track));
+        self::assertStringNotContainsString('data-file=', $track[1] ?? '', 'The row of a track names no file.');
     }
 
     public function testMarkAsCheckedWritesTheCheckAndAnswersTheRowCrossedOut(): void

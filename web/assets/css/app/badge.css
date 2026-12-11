@@ -201,10 +201,16 @@ a.badge:focus-visible {
 
    A chip's label wraps inside the chip in a column narrower than the label, and the chip then grows
    taller than one line, but it stands on a line of its own, because the cell moves a chip that does
-   not fit to the next line before the chip's label wraps. `alert-chip--opens` is a chip that opens
-   something, such as the step of Edit Subtitles that fixes what the alert found, which takes a
-   button's hover fill and edge under its tone. A chip that only shows a tooltip takes no hover.
-   Either draws a button's focus ring only for the keyboard's focus. */
+   not fit to the next line before the chip's label wraps. A chip only reports, so it takes no
+   hover, and a chip that shows a tooltip draws a button's focus ring only for the keyboard's focus.
+
+   An alert that does something when clicked, such as opening the step of Edit Subtitles that fixes
+   what it found, is no badge but a button, in the Alerts column of New Subtitles and in the strip of
+   Edit Subtitles alike, `btn alert-chip-action alert-chip-action--opens`, so it takes the button's corner,
+   hover, focus, and keyboard states. A tone modifier, such as `alert-chip-action--warning`, sets
+   the button's text and edge to the tone's and lays the tone's wash over the button's fill at rest
+   and under the pointer, so the alert keeps the colors of its tone. Its label wraps inside it as a
+   chip's does. */
 
 .badge.alert-chip,
 .btn.alert-chip-action {
@@ -227,19 +233,68 @@ a.badge:focus-visible {
     border-radius: var(--radius-md);
 }
 
-.alert-chip--opens {
-    cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s;
-}
-
-/* The tone's wash stays over the hover fill, so the chip keeps its tone while it shows a button's hover. */
-.alert-chip--opens:hover {
-    border-color: var(--ctl-border-hover);
-    background-color: var(--ctl-bg-hover);
-}
-
 .alert-chip:focus-visible {
     outline: none;
     border-color: var(--ctl-focus-border);
     box-shadow: var(--ctl-focus-shadow);
+}
+
+.btn.alert-chip-action--opens {
+    flex-shrink: 1;
+    max-width: 100%;
+    background-image: linear-gradient(var(--alert-chip-wash, transparent), var(--alert-chip-wash, transparent));
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The base button's hover sets the whole background, so the wash is laid over its hover fill again. */
+.btn.alert-chip-action--opens:hover:not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(var(--alert-chip-wash, transparent), var(--alert-chip-wash, transparent));
+}
+
+.alert-chip-action--opens > i {
+    color: var(--alert-chip-icon, currentcolor);
+}
+
+.alert-chip-action--muted {
+    --ctl-text: var(--text-muted);
+    --ctl-text-hover: var(--text-muted);
+}
+
+.alert-chip-action--accent {
+    --ctl-text: var(--accent-text);
+    --ctl-text-hover: var(--accent-text);
+    --ctl-border: var(--accent-border);
+    --alert-chip-wash: var(--accent-bg);
+}
+
+.alert-chip-action--info {
+    --ctl-text: var(--info-text);
+    --ctl-text-hover: var(--info-text);
+    --ctl-border: var(--info-border);
+    --alert-chip-wash: var(--info-bg);
+}
+
+.alert-chip-action--success {
+    --ctl-text: var(--success-text);
+    --ctl-text-hover: var(--success-text);
+    --ctl-border: var(--success-border);
+    --alert-chip-wash: var(--success-bg);
+    --alert-chip-icon: var(--success-icon);
+}
+
+.alert-chip-action--warning {
+    --ctl-text: var(--warning-text);
+    --ctl-text-hover: var(--warning-text);
+    --ctl-border: var(--warning-border);
+    --alert-chip-wash: var(--warning-bg);
+    --alert-chip-icon: var(--warning-icon);
+}
+
+.alert-chip-action--danger {
+    --ctl-text: var(--danger-text);
+    --ctl-text-hover: var(--danger-text);
+    --ctl-border: var(--danger-border);
+    --alert-chip-wash: var(--danger-bg);
+    --alert-chip-icon: var(--danger-icon);
 }

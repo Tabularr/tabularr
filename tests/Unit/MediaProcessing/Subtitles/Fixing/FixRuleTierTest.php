@@ -153,6 +153,12 @@ final class FixRuleTierTest extends TestCase
         self::assertSame(['Ξέρω τι έκανες.'], $this->fixedCues('film.el.srt', ['Ξέρω τι έκανες.'], [...FixBuiltInPresets::STANDARD, 'restyle_text' => true]));
     }
 
+    /** A Greek article before an ellipsis is one Omicron and one symbol, which no run of broken Greek is. */
+    public function testRestyleKeepsAGreekWordBeforeAnEllipsis(): void
+    {
+        self::assertSame(['Ο… τι;'], $this->fixedCues('film.el.srt', ['Ο… τι;'], [...FixBuiltInPresets::STANDARD, 'restyle_text' => true]));
+    }
+
     public function testRestyleKeepsFullWidthBracketsInJapanese(): void
     {
         self::assertSame(['（笑）そうだね。'], $this->fixedCues('film.ja.srt', ['（笑）そうだね。'], [...FixBuiltInPresets::STANDARD, 'restyle_text' => true]));

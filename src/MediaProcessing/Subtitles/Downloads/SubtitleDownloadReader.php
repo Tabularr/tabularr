@@ -143,9 +143,38 @@ class SubtitleDownloadReader
      * turned on, else the first that is. An empty answer means no row of Bazarr's or no
      * connection.
      *
+     * The lookup can ask the subtitle manager which media managers it follows, so a page request
+     * that only names the connection asks {@see connectionOf()} instead.
+     *
      * @return Result<array{connection: Connection, lookup: SubtitleDownloadLookup, path: string}|array{}>
      */
     public function targetOf(int $newSubtitleId): Result
+    {
+        $found = $this->connectionOf($newSubtitleId);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        if ($found->getValue() === []) {
+            return Result::successWithArray([]);
+        }
+        ['connection' => $connection, 'kind' => $kind, 'row' => $row] = $found->getValue();
+
+        return Result::successWithArray([
+            'connection' => $connection,
+            'lookup' => new SubtitleDownloadLookup($row['path'], $kind, $this->remoteIds($connection, $kind, $row)),
+            'path' => $row['path'],
+        ]);
+    }
+
+    /**
+     * The subtitle manager connection {@see targetOf()} asks about the subtitle of one New
+     * Subtitles row that Bazarr reported, with the row and the kind of its video, read from the
+     * database alone, so nothing is asked of the subtitle manager. An empty answer means no row of
+     * Bazarr's or no connection.
+     *
+     * @return Result<array{connection: Connection, kind: MediaKind, row: array{id: int, hash: string, path: string, itemId: int, titleId: int, kind: string}}|array{}>
+     */
+    public function connectionOf(int $newSubtitleId): Result
     {
         $rows = $this->repository->rowsToRead([$newSubtitleId])->log($this->resultHandler, __METHOD__);
         if ($rows->isFailure()) {
@@ -160,13 +189,8 @@ class SubtitleDownloadReader
         $recorded = $this->repository->recordedBy($row['hash'])->log($this->resultHandler, __METHOD__);
         $recordedId = $recorded->isSuccess() ? $recorded->getValue() : 0;
         usort($readers, static fn(array $a, array $b): int => ($b['id'] === $recordedId) <=> ($a['id'] === $recordedId));
-        $connection = $readers[0]['connection'];
 
-        return Result::successWithArray([
-            'connection' => $connection,
-            'lookup' => new SubtitleDownloadLookup($row['path'], $kind, $this->remoteIds($connection, $kind, $row)),
-            'path' => $row['path'],
-        ]);
+        return Result::successWithArray(['connection' => $readers[0]['connection'], 'kind' => $kind, 'row' => $row]);
     }
 
     /**

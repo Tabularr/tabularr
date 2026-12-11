@@ -36,11 +36,12 @@ final class FixReasonTest extends TestCase
         }
     }
 
-    /** Empty line removal is gated by Merge and Split Cues, which also does other work. */
+    /** Empty Line Removal is gated by Merge and Split Cues, which also does other work. */
     public function testEmptyLineRemovalNamesItsGateButKeepsItsOwnLabel(): void
     {
         self::assertSame('modify_lines', FixReason::EmptyRemoved->optionKey());
-        self::assertSame('Empty line removal', FixReason::EmptyRemoved->label());
+        self::assertSame('Empty Line Removal', FixReason::EmptyRemoved->label());
+        self::assertStringStartsWith('Empty Line Removal ', FixReason::EmptyRemoved->sentence());
     }
 
     public function testEveryOptionKeyIsAFixSubtitleFilesOption(): void

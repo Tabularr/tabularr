@@ -228,9 +228,14 @@ final readonly class SubtitleFixStep
             after: $group->after,
             kinds: $group->changed ? ($group->kinds === [] ? [FixChangeKind::Rewritten->value] : array_map(static fn(FixChangeKind $kind): string => $kind->value, $group->kinds)) : [],
             notes: array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
+            // The change labels say, one sentence for each rule, what changed the cue, because
+            // a change such as an italic tag closed at the end of a cue shows nothing in either side.
+            labelTooltip: implode(' ', $group->sentences()),
         ), $fix['groups']);
 
-        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true);
+        // A Before cue that shows nothing, as many a cue Fix removes does, writes Empty, so its row
+        // says why its Before is blank.
+        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true, markEmpty: true);
     }
 
     private function nameOf(SubtitleSource $source): string

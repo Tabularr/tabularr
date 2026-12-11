@@ -17,9 +17,13 @@ use App\Web\Config\Icon;
  * a wrapper set the badge on its own line of text, lower than a chip beside it.
  *
  * A chip that only names a state, such as Checked, is `state()`. A chip whose sentence is in its
- * tooltip is `note()`, which a keyboard reaches to read the tooltip and which has no hover. A chip
- * that opens something, such as the step of Edit Subtitles that fixes what the alert found, is
- * `opener()`, a button that takes the hover of the buttons beside it.
+ * tooltip is `note()`, which a keyboard reaches to read the tooltip and which has no hover. Both
+ * are labels that only report, so both are badges.
+ *
+ * An alert that does something when clicked, such as opening the step of Edit Subtitles that fixes
+ * what it found, is `action()`, in the row of New Subtitles and in the strip of Edit Subtitles alike:
+ * a button with a button's classes, corner, hover, and focus, which keeps its tone's wash, edge, and
+ * text, so it still reads as an alert.
  */
 final readonly class AlertChip
 {
@@ -44,18 +48,36 @@ final readonly class AlertChip
     }
 
     /**
-     * A chip that is a button which opens something, with its tooltip, which says what it opens.
-     * A screen reader reads the label and the tooltip as the button's name.
+     * An alert that is a button in its tone, which opens something, with its tooltip, which says
+     * what it opens. A screen reader reads the label and the tooltip as the button's name.
      *
      * @param array<string, string|true> $attributes What the button does, such as its `data-action` and `data-step`.
      */
-    public static function opener(string $label, string $tooltip, BadgeTone $tone, array $attributes, ?Icon $icon = null): string
+    public static function action(string $label, string $tooltip, BadgeTone $tone, array $attributes, ?Icon $icon = null): string
     {
-        return Badge::html($label, $tone, icon: $icon, attributes: [
-            'type' => 'button',
-            ...$attributes,
-            'data-tooltip' => $tooltip,
-            'aria-label' => $label . '. ' . $tooltip,
-        ], extra: 'alert-chip alert-chip--opens', tag: 'button');
+        $toneClass = self::actionTone($tone);
+        $html = '<button type="button" class="btn alert-chip-action alert-chip-action--opens' . ($toneClass === '' ? '' : ' ' . $toneClass) . '"';
+        foreach ([...$attributes, 'data-tooltip' => $tooltip, 'aria-label' => $label . '. ' . $tooltip] as $name => $value) {
+            $html .= ' ' . ViewEscape::escape($name) . ($value === true ? '' : '="' . ViewEscape::escape($value) . '"');
+        }
+
+        return $html . '>' . ($icon === null ? '' : $icon->html()) . ViewEscape::escape($label) . '</button>';
+    }
+
+    /**
+     * The modifier that sets an alert button's tone, written out whole so the class guard can
+     * read it. A neutral alert, and a tone no alert takes, is a plain button.
+     */
+    private static function actionTone(BadgeTone $tone): string
+    {
+        return match ($tone) {
+            BadgeTone::Muted => 'alert-chip-action--muted',
+            BadgeTone::Accent => 'alert-chip-action--accent',
+            BadgeTone::Info => 'alert-chip-action--info',
+            BadgeTone::Success => 'alert-chip-action--success',
+            BadgeTone::Warning => 'alert-chip-action--warning',
+            BadgeTone::Danger => 'alert-chip-action--danger',
+            BadgeTone::Neutral, BadgeTone::Accent2, BadgeTone::AccentHighlight, BadgeTone::Data, BadgeTone::Overlay => '',
+        };
     }
 }

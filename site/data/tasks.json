@@ -9426,7 +9426,7 @@
                     "key": "remove_audio_description",
                     "label": "Remove Audio Description Tracks",
                     "type": "checkbox",
-                    "description": "Audio tracks with the visual impaired flag are removed.",
+                    "description": "Audio tracks with the Visually Impaired (AD) flag are removed.",
                     "default": false,
                     "heading": "Track Types"
                 },

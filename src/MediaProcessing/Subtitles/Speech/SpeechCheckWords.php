@@ -53,7 +53,8 @@ final class SpeechCheckWords
             SpeechCheckKind::Drift => 'The lines drift up to ' . self::long($check->driftMs()) . ' off the speech by the end of the video.',
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
-            SpeechCheckKind::Unclear => 'Tabularr found no place in the audio to move the lines to, because ' . self::reason($check) . '. It moved no line, and you can still move the lines yourself with Basic Sync.',
+            SpeechCheckKind::Unclear => ($check->refusal === SpeechRefusal::PartsCross ? 'Tabularr found no sync it can trust, because ' : 'Tabularr found no place in the audio to move the lines to, because ')
+                . self::reason($check) . '. It moved no line, and you can still move the lines yourself with Basic Sync.',
             SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
         };
     }
@@ -80,6 +81,9 @@ final class SpeechCheckWords
             SpeechRefusal::NotClearlyBest => 'the audio does not line the subtitle up clearly',
             SpeechRefusal::NoPiecesAgree => 'no one shift fits the subtitle, and too few stretches of it line up on their own',
             SpeechRefusal::DubOnly => 'the video has no audio track in the film\'s original language',
+            SpeechRefusal::PartsCross => 'the audio lines the subtitle up in parts that cross one another, so '
+                . CountFormatter::format($check->crossingLines) . ' of its ' . CountFormatter::withNoun($check->lineCount, 'line', 'lines')
+                . ' would start before ' . ($check->crossingLines === 1 ? 'a line that comes' : 'lines that come') . ' earlier in the subtitle',
             null => $check->kind() === SpeechCheckKind::InSync ? 'the lines already start with the speech' : 'the check found nothing to change',
         };
     }

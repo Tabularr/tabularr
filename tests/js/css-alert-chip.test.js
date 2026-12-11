@@ -12,6 +12,9 @@ import {describe, expect, it} from "vitest";
  */
 const ALERT_CHIP = "web/assets/css/app/badge.css";
 const NEW_SUBTITLES = "web/assets/css/app/new-subtitles.css";
+const TONED = ".btn.alert-chip-action--opens";
+const TONED_HOVER = '.btn.alert-chip-action--opens:hover:not(:disabled, [aria-disabled="true"])';
+const WASH = "linear-gradient(var(--alert-chip-wash, transparent), var(--alert-chip-wash, transparent))";
 
 /** @param {string} file */
 function sheetOf(file) {
@@ -72,14 +75,27 @@ describe("the alert chip", () => {
         expect(chip["max-width"]).toBe("100%");
     });
 
-    it("gives only a chip that opens something a hover, which is a button's fill and edge and no ring", () => {
+    it("gives a chip no hover, because a chip only reports, and only an alert that is a button its hover", () => {
         const hovers = selectors(sheet).filter((selector) => selector.includes("alert-chip") && selector.includes(":hover"));
-        expect(hovers).toEqual([".alert-chip--opens:hover"]);
-        const hover = declared(sheet, ".alert-chip--opens:hover");
-        expect(hover["background-color"]).toBe("var(--ctl-bg-hover)");
-        expect(hover["border-color"]).toBe("var(--ctl-border-hover)");
-        expect(hover["box-shadow"]).toBeUndefined();
-        expect(hover.outline).toBeUndefined();
+        expect(hovers).toEqual([TONED_HOVER]);
+    });
+
+    it("draws an alert that does something when clicked as a button in its tone", () => {
+        // The button keeps the corner of `.btn.alert-chip-action` and the base button's hover,
+        // focus, and keyboard states, and lays its tone's wash over the fill at rest and under the pointer.
+        expect(declared(sheet, TONED)["border-radius"]).toBeUndefined();
+        expect(declared(sheet, TONED)["background-image"]).toBe(WASH);
+        expect(declared(sheet, TONED_HOVER)["background-image"]).toBe(WASH);
+        expect(declared(sheet, TONED)["white-space"]).toBe("normal");
+        expect(declared(sheet, TONED)["max-width"]).toBe("100%");
+        for (const tone of ["accent", "info", "success", "warning", "danger"]) {
+            const toned = declared(sheet, `.alert-chip-action--${tone}`);
+            expect(toned["--ctl-text"], tone).toBe(`var(--${tone}-text)`);
+            expect(toned["--ctl-text-hover"], tone).toBe(`var(--${tone}-text)`);
+            expect(toned["--ctl-border"], tone).toBe(`var(--${tone}-border)`);
+            expect(toned["--alert-chip-wash"], tone).toBe(`var(--${tone}-bg)`);
+        }
+        expect(declared(sheet, ".alert-chip-action--muted")["--ctl-text"]).toBe("var(--text-muted)");
     });
 
     it("draws a focus ring only for the keyboard's focus, as a button does", () => {

@@ -21,6 +21,10 @@ use App\Web\Presenters\SubtitlePreviewPresenter;
  * offset when a feature gives one, as Cover measures a box against the fixed cue it covers.
  * Otherwise a row of one cue on each side with the same markup is measured against its Before
  * cue. A row is timing only when its timing changed and nothing else did.
+ *
+ * With `$markEmpty` on, a cue a player shows nothing of is marked empty on either side, so its
+ * cell writes Empty instead of standing blank, as Fix asks for a cue it removes and for a cue
+ * that shows nothing before and after the fix.
  */
 final class CueDiffBuilder
 {
@@ -31,8 +35,9 @@ final class CueDiffBuilder
      * @param bool $timing measure each After cue's start and end against its source
      * @param bool $seekAfter seek a row to its first After cue, as Cover seeks to where a box
      *        appears, rather than to its first Before cue
+     * @param bool $markEmpty mark each cue that shows nothing, which its cell writes as Empty
      */
-    public static function build(CueList $before, CueList $after, array $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false): CueDiff
+    public static function build(CueList $before, CueList $after, array $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false, bool $markEmpty = false): CueDiff
     {
         $byKey = [];
         foreach ($kinds as $kind) {
@@ -58,7 +63,7 @@ final class CueDiffBuilder
             $beforeCues = [];
             foreach ($group->before as $offset) {
                 if (isset($before->cues[$offset])) {
-                    $beforeCues[] = self::cue($before->cues[$offset], $groupMarkup, words: $words['before']);
+                    $beforeCues[] = self::cue($before->cues[$offset], $groupMarkup, words: $words['before'], empty: $markEmpty && self::showsNothing($before->cues[$offset]));
                 }
             }
             $afterCues = [];
@@ -71,7 +76,7 @@ final class CueDiffBuilder
                     $reference !== null => $reference->cues[$offset] ?? null,
                     default => $sameText ? $before->cues[$group->before[0]] : null,
                 };
-                $afterCues[] = self::cue($after->cues[$offset], $groupMarkup, $against, $group->afterMarks[$offset] ?? '', $words['after']);
+                $afterCues[] = self::cue($after->cues[$offset], $groupMarkup, $against, $group->afterMarks[$offset] ?? '', $words['after'], $markEmpty && self::showsNothing($after->cues[$offset]));
             }
 
             $kindKeys = array_values(array_unique($group->kinds));
@@ -111,6 +116,7 @@ final class CueDiffBuilder
                 jumpMs: $first === null ? 0 : intdiv($first->startMs + $first->endMs, 2),
                 top: ($afterCues[0] ?? $first)->top ?? false,
                 timingOnly: $timingOnly,
+                labelTooltip: $changed ? $group->labelTooltip : '',
             );
         }
 
@@ -122,7 +128,7 @@ final class CueDiffBuilder
      *
      * @param list<array{text: string, changed: bool}> $words
      */
-    private static function cue(Cue $cue, bool $markup, ?Cue $against = null, string $mark = '', array $words = []): CueDiffCue
+    private static function cue(Cue $cue, bool $markup, ?Cue $against = null, string $mark = '', array $words = [], bool $empty = false): CueDiffCue
     {
         $text = self::shown($cue, $markup);
         if ($markup) {
@@ -150,7 +156,14 @@ final class CueDiffBuilder
             endDeltaMs: $against === null ? 0 : $cue->endMs - $against->endMs,
             mark: $mark,
             words: $words,
+            empty: $empty,
         );
+    }
+
+    /** Whether a player shows nothing of the cue. */
+    private static function showsNothing(Cue $cue): bool
+    {
+        return preg_match('/\S/u', $cue->text) !== 1;
     }
 
     /** The text a cell draws: as the file writes it with `$markup`, else as a viewer sees it. */

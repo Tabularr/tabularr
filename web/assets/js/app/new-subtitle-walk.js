@@ -50,6 +50,25 @@ function walkOf(root) {
 }
 
 /**
+ * The key of the strip's own subtitle, read from its tree row, which is the key each step names
+ * the subtitle's row by, or empty when the dialog has no strip or its walk does not hold the
+ * strip's subtitle.
+ *
+ * @param {ParentNode | null} [root]
+ * @returns {string}
+ */
+export function stripKey(root = managerRoot()) {
+    const strip = root?.querySelector("#new-subtitles-strip");
+    const id = strip instanceof HTMLElement ? String(strip.dataset.newSubtitleId || "") : "";
+    const source = walkOf(root ?? null)?.sources[id];
+    if (typeof source !== "string" || source === "") {
+        return "";
+    }
+    const row = Array.from(root?.querySelectorAll("[data-source][data-key]") ?? []).find((node) => node instanceof HTMLElement && node.dataset.source === source);
+    return row instanceof HTMLElement ? String(row.dataset.key || "") : "";
+}
+
+/**
  * Puts the Checked label on each tree row whose subtitle is checked, once, in the row's status
  * cell, where the tree's other labels of a subtitle sit.
  *

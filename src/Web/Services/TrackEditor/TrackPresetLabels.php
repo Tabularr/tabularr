@@ -95,8 +95,8 @@ final class TrackPresetLabels
 
     /** @var array<string, string> */
     public const array FLAGS = [
-        'default' => 'Default', 'forced' => 'Forced', 'enabled' => 'Enabled', 'hearing_impaired' => 'Hearing Impaired',
-        'visual_impaired' => 'Visual Impaired', 'commentary' => 'Commentary', 'original' => 'Original',
+        'default' => 'Default', 'forced' => 'Forced', 'enabled' => 'Enabled', 'hearing_impaired' => 'Hearing Impaired (SDH)',
+        'visual_impaired' => 'Visually Impaired (AD)', 'commentary' => 'Commentary', 'original' => 'Original',
     ];
 
     private function __construct() {}

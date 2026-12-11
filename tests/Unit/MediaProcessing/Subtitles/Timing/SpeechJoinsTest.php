@@ -8,6 +8,7 @@ use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\CueAnalyzer;
 use App\MediaProcessing\Subtitles\Timing\SpeechJoins;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use PHPUnit\Framework\TestCase;
 
@@ -67,6 +68,39 @@ final class SpeechJoinsTest extends TestCase
         $parts = SpeechJoins::inOrder([new SubtitleSyncPart([1, 2, 3, 4], 1.0, 0), new SubtitleSyncPart([5, 6, 7, 8], 1.0, -45_000)], $cues, [5]);
 
         self::assertSame([[1, 2, 3, 4], [5, 6, 7, 8]], array_map(static fn(SubtitleSyncPart $part): array => $part->lines, $parts));
+    }
+
+    /**
+     * A line crosses when, under its part, it starts before a line of another part that the file
+     * lists above it: line 6 lands at 25 s and line 7 at 35 s, both before line 4 at 40 s, while
+     * line 8 lands at 45 s, after it. Line 5 is in no part and counts for nothing.
+     */
+    public function testCountsTheLinesThatStartBeforeALineOfAnotherPartListedAboveThem(): void
+    {
+        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart([1, 2, 3, 4], 1.0, 0), new SubtitleSyncPart([6, 7, 8], 1.0, -35_000)])->getValue();
+
+        self::assertSame(2, SpeechJoins::crossingLines($change, self::cues([10, 20, 30, 40, 50, 60, 70, 80])));
+    }
+
+    /**
+     * With parts whose lines are scattered through the file, each line is held against the
+     * latest line so far of every other part: line 2 starts before line 1, line 4 before line 3,
+     * and line 6 before lines 3 and 5, while a line that starts before an earlier line of its own
+     * part, as line 6 does before line 4, does not cross for that.
+     */
+    public function testHoldsEachLineAgainstTheLatestLineOfEveryOtherPart(): void
+    {
+        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart([1, 4, 6], 1.0, 0), new SubtitleSyncPart([2, 5], 1.0, 0), new SubtitleSyncPart([3], 1.0, 0)])->getValue();
+
+        self::assertSame(3, SpeechJoins::crossingLines($change, self::cues([100, 50, 120, 110, 130, 105])));
+    }
+
+    /** Lines in the order of the file under their parts cross nowhere. */
+    public function testPartsInOrderCrossNowhere(): void
+    {
+        $change = SubtitleSyncChange::inParts([new SubtitleSyncPart([1, 2, 3], 1.0, 0), new SubtitleSyncPart([4, 5, 6], 1.0, -10_000)])->getValue();
+
+        self::assertSame(0, SpeechJoins::crossingLines($change, self::cues([10, 20, 30, 50, 60, 70])));
     }
 
     /**

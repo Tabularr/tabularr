@@ -530,6 +530,22 @@ td.sm-ep {
     position: relative;
 }
 
+/* Label's rows take only their height, so the cue list starts right under them, and they shrink
+   and scroll in their own area when there are more than fit. */
+.sm-label-rows {
+    flex: 0 1 auto;
+}
+
+/* The cues of the row a person picked, under the rows, which share the panel's height with them,
+   each scrolling in its own area. */
+.sm-label-cues {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--border-muted);
+}
+
 .sm-label-flags-panel {
     position: absolute;
     top: calc(100% + var(--space-2));

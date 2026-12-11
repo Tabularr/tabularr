@@ -99,7 +99,7 @@ The heading of each group names the movie, or the show and its season, so each r
 
 *Video* says which video the subtitle belongs to. An episode shows its number, such as S02E01, with its title under it. A movie shows its edition, such as Extended Cut, with its release under it, such as Bluray-1080p, or its release alone when it has no edition, so two videos of the same movie are told apart. When another video of the same movie shows the same edition and release, each one adds its release group after the release, such as WEBDL-1080p TURG, and when the group is the same too, each adds its video codec after the group, such as Bluray-1080p NCmt x264 and Bluray-1080p NCmt x265. The edition and the release are the ones Radarr holds for the file, or the ones Tabularr read from the file's name, and a video with neither shows its resolution, such as 1080p. A video that has none of these yet, such as one whose name holds no quality and whose MediaInfo has not been read, shows its file name, cut at the end to fit the column, with the whole name in its tooltip. When MediaInfo reads the video, the cell shows the resolution in place of the name without a reload.
 
-*Subtitle* names the subtitle the way a player does, by its language with its flag. Under the language, a subtitle file shows the end of its name after its video's name, such as `.en.sdh.srt`, which is what tells a player its language and flags, or its whole name when it does not start with its video's name. A name that says `.en` over a subtitle whose text reads as French is what the Reads as French alert is about. Point at the end of the name, or at the blank spot after it, and a copy button shows, which copies the file's full path. A subtitle track inside a video shows its track number before its language, and its own title under the language, or nothing under it when it has no title. Files and tracks read the same way, whether {setting:new_subtitles.list_embedded} is on or off.
+*Subtitle* names the subtitle the way a player does, by its language with its flag. Under the language, a subtitle file shows the end of its name after its video's name, such as `.en.sdh.srt`, which is what tells a player its language and flags, or its whole name when it does not start with its video's name. In a narrow window a long name is cut short rather than its language, and pointing at the name shows it whole. A name that says `.en` over a subtitle whose text reads as French is what the Reads as French alert is about. Point at the end of the name, or at the blank spot after it, and a copy button shows, which copies the file's full path. A subtitle track inside a video shows its track number before its language, and its own title under the language, or nothing under it when it has no title. Files and tracks read the same way, whether {setting:new_subtitles.list_embedded} is on or off.
 
 *Flags* say whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in the order *Edit Subtitles* shows them. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray, so the flags that are on stand out. A subtitle file is the default only when its name says so with `default`, such as `Movie (2019).en.default.srt`, because Plex and Jellyfin read a file without it as not the default.
 
@@ -122,11 +122,13 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 | Alert | Step it opens |
 |---|---|
 | *Ads found* | *Clean* |
-| *Long lines*, *Text errors* | *Fix* |
-| Reads as French, French, no tag, *No language tag*, or *May be forced* | *Label* |
+| *Long lines* | *Fix*, with only *Wrap Long Lines* turned on |
+| *Text errors* | *Fix*, with only the options that repair text errors turned on |
+| Reads as French, French, no tag, or *No language tag* | *Label*, with the subtitle's language set to French |
+| *May be forced* | *Label*, with the subtitle's role set to *Forced* |
 | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
-An alert that no step fixes, such as *Not read yet*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
+An alert you can press is a button, with the corners of the buttons beside it and the color of its alert. An alert that no step fixes, such as *Not read yet*, *Timing check waiting*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label with rounded ends, and pressing it does nothing, so *Review* opens *Edit Subtitles* on the subtitle as usual.
 
 | Alert | Means |
 |---|---|
@@ -225,7 +227,7 @@ When the timing check finds no other subtitle to compare with, or says *Timing u
 | Lines drift 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
 | Lines in 3 parts | The video was cut differently, so the lines need moving in 3 parts, each by its own amount, as after an ad break |
 | Scene not in video | The subtitle has lines of a scene the video lacks |
-| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
+| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, or found one only in parts that cross one another, which it does not trust, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
 | Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
@@ -242,10 +244,12 @@ While the setting is *For Every New Subtitle*, a text track inside the video is 
 
 ## Checking a subtitle
 
+Every subtitle that waits shows the same buttons in the same places at the right end of its row: *Delete and Blacklist*, *Review*, the trash button, and *Checked*. A button that does not apply to a subtitle stays in its place, turned off and gray, and its tooltip says why, such as that no subtitle manager offers *Delete and Blacklist* for the subtitle, or that a subtitle inside the video is removed with [Edit Tracks](../edit-tasks/edit-tracks.md). The keyboard still reaches a button that is turned off, so a screen reader reads its reason too. While no subtitle manager connection is turned on, no row shows *Delete and Blacklist*.
+
 *Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. The subtitle is the only one selected, and the video's other subtitles, such as an embedded track or an older subtitle file, are listed but not selected, so a step such as *Fix* acts on the new subtitle alone. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:
 
 - The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle.", followed by the question *Why does a checked subtitle wait again?*, which opens the help at the answer.
-- The row's alerts, as the same short labels, each with its whole sentence in its tooltip. Pressing one opens the step that fixes it, as on the row. An alert that names a speed or an offset opens *Basic Sync* with it filled in, and the strip then holds a *Basic Sync* button that fills it in again.
+- The row's alerts, each with its whole sentence in its tooltip, and an alert you can press is a button there too. Pressing one opens the step that fixes it, as on the row. An alert that names a speed or an offset opens *Basic Sync* with it filled in, and the strip then holds a *Basic Sync* button that fills it in again.
 
 Every step that fixes an alert of a selected subtitle is highlighted in the bar under the list, such as *Clean* for *Ads found* and *Fix* for *Long lines*, and the tooltip of each highlighted step names the alerts it answers and, when more than one selected subtitle has them, in how many of them. *Basic Sync* sits in the *More* menu, so *More* is highlighted too when *Basic Sync* is. When you select another subtitle or clear one, the highlight follows the selection.
 
@@ -261,7 +265,7 @@ After you press a button, the strip says what was done. To remove the cues an *A
 
 *Checked*, the button with the check mark, records that the subtitle is in sync with its video. The row is crossed out and stays where it is until the list is drawn again, and the count in the top bar goes down at once. The same happens when you check the subtitle in *Edit Subtitles*, in this window and in every other window open on the page. *Checked* under *Status* lists every subtitle you checked, for as long as its file is there, and each of those rows shows a green *Checked* badge in *Alerts* in place of the button.
 
-To act on many subtitles at once, check their boxes, and a bar at the bottom of the page counts them and holds *Clear*, *Move to Trash*, *Ignore*, *Review*, and *Mark as Checked*. The box beside a title or a season checks every subtitle of it, and the box at the top of the list, *Select All Shown*, checks every subtitle that matches the filters on every page of the list. Only a subtitle that waits has a box, so with *All* chosen under *Status*, *Select All Shown* takes the subtitles that wait and leaves the checked and ignored ones as they are, and the bar says how many it holds. When no subtitle on the list waits, *Select All Shown* cannot be checked, and its tooltip says why.
+To act on many subtitles at once, check their boxes, and a bar at the bottom of the page counts them and holds *Clear*, *Ignore*, *Review*, *Move to Trash*, and *Mark as Checked*, the last three in the order a row shows its own buttons. The box beside a title or a season checks every subtitle of it, and the box at the top of the list, *Select All Shown*, checks every subtitle that matches the filters on every page of the list. Only a subtitle that waits has a box, so with *All* chosen under *Status*, *Select All Shown* takes the subtitles that wait and leaves the checked and ignored ones as they are, and the bar says how many it holds. When no subtitle on the list waits, *Select All Shown* cannot be checked, and its tooltip says why.
 
 *Review* in the bar opens *Edit Subtitles* on the videos of the checked subtitles of the page you are reading, at most 100, which is the largest page the list shows. Every one of those subtitles is selected, and none of the videos' other subtitles, so a step such as *Label*, *Clean*, or *Fix* acts on all of them at once, and the preview opens on the first of them. *Checked* then walks through every subtitle of those videos that waits, from the first checked subtitle in the order *Edit Subtitles* lists them, as it does after *Review* on a row. With *Select All Shown* checked, *Review* opens the subtitles of the page you are reading. A checked subtitle that *Edit Subtitles* cannot show, such as a subtitle file that is no longer on disk, is left out of the walk, and the strip says how many, such as "2 of the selected subtitles are not in Edit Subtitles, so review them on the New Subtitles page."
 
@@ -285,7 +289,7 @@ A check belongs to the subtitle's exact content and the video it was checked on,
 
 ## Deleting a subtitle
 
-The trash button on a row, and *Move to Trash* in the bar of a selection, open the *Delete* dialog for the subtitle files alone, so their videos stay. A subtitle track inside a video has no trash button, because it stays in its video, and when a selection holds only tracks, *Move to Trash* opens nothing and a line above the list says why. For every subtitle whose row offers *Delete and Blacklist*, the *Delete* dialog says that Bazarr may download the same subtitle again at its next search, and that *Delete and Blacklist* on the subtitle's row stops that. That is a subtitle file Bazarr's trigger listed, or one a scan found whose download Bazarr's history holds, unless someone uploaded it in Bazarr.
+The trash button on a row, and *Move to Trash* in the bar of a selection, open the *Delete* dialog for the subtitle files alone, so their videos stay. Once the dialog sends them to the trash, their rows leave the list at once, in their place, and the boxes you checked are cleared. The list is drawn again when the run that moves the files ends, so a file the run could not move comes back to the list. A subtitle track inside a video shows the trash button turned off, because it stays in its video and *Edit Tracks* removes it, and when a selection holds only tracks, *Move to Trash* opens nothing and a line above the list says why. For every subtitle whose row offers *Delete and Blacklist*, the *Delete* dialog says that Bazarr may download the same subtitle again at its next search, and that *Delete and Blacklist* on the subtitle's row stops that. That is a subtitle file Bazarr's trigger listed, or one a scan found whose download Bazarr's history holds, unless someone uploaded it in Bazarr.
 
 ## When Bazarr downloads a subtitle
 
@@ -316,7 +320,7 @@ A VobSub subtitle is two files, an `.idx` index and a `.sub` file of pictures, a
 
 With a Bazarr connection on {page:Settings.Connections} that is turned on, a subtitle file that waits on the page offers two requests to Bazarr when Bazarr's trigger listed it or Bazarr's history holds it, so a subtitle a scan found offers them too. Both go to Bazarr from the task [Ask the Subtitle Manager](/manual/system-tasks/ask-the-subtitle-manager), so the page answers at once, and the row says that it waits for Bazarr until Bazarr is done, without a reload.
 
-*Delete and Blacklist*, the button beside the trash button and an item of the row's menu, asks first, and then has Bazarr do three things:
+*Delete and Blacklist*, the red button at the start of the row's buttons and an item of the row's menu, asks first, and then has Bazarr do three things:
 
 1. Delete the subtitle file.
 2. Keep the subtitle on its blacklist, so it is never downloaded again.
@@ -324,7 +328,7 @@ With a Bazarr connection on {page:Settings.Connections} that is turned on, a sub
 
 The row leaves the page once Bazarr deleted the file, and the subtitle Bazarr finds next arrives as any download does. *Move to Trash* stays for a subtitle you want gone without telling Bazarr.
 
-A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", came from no provider, so a blacklist would keep nothing from being downloaded again. Its row offers *Move to Trash* and *Ask Bazarr to Sync*, and no *Delete and Blacklist*.
+A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", came from no provider, so a blacklist would keep nothing from being downloaded again. Its row offers *Move to Trash* and *Ask Bazarr to Sync*, and shows *Delete and Blacklist* turned off, with the reason in its tooltip.
 
 *Ask Bazarr to Sync* has Bazarr line the subtitle up with the sound of its video, which takes about a minute. It is offered in two places:
 
