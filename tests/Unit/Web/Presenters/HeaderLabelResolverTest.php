@@ -297,9 +297,12 @@ final class HeaderLabelResolverTest extends TestCase
         $labels = [];
         foreach ($config as $column) {
             self::assertIsArray($column);
-            $key = (string) ($column['key'] ?? '');
+            $key = $column['key'] ?? null;
+            $label = $column['label'] ?? null;
+            self::assertIsString($key);
+            self::assertIsString($label);
             $keys[] = $key;
-            $labels[$key] = (string) ($column['label'] ?? '');
+            $labels[$key] = $label;
         }
 
         $resolved = $this->resolve($keys, $labels);
