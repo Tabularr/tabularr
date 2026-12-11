@@ -346,7 +346,7 @@ Each of those signals gets a percentage of its own, which the *Details* table sh
 A signal that has no value on either side is left out with its weight, so it neither helps nor hurts. A movie has no seasons, so its candidates never list a Seasons signal. A movie whose files name no audio language is scored on the other five signals, and a candidate's seasons and runtime count only when Tabularr read its details, which it does for the three candidates that score highest on the rest. For example, a candidate whose name scores 92%, whose year is one year off, and which the provider answered first, with nothing else known, scores 45 × 92% + 20 × 60% + 5 × 100% out of 70, which is 83%.
 
 <!-- fold What is a weighted mean? -->
-A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that fits moves the score nine times as far as a first place in the provider's answer.
+A plain mean adds the percentages and divides by how many there are, so every signal counts the same. A weighted mean first multiplies each percentage by how much its signal counts, adds those, and divides by the sum of the weights that were used. The name counts 45 and the provider's order counts 5, so a name that matches moves the score nine times as far as a first place in the provider's answer.
 <!-- /fold -->
 
 A candidate is a clear winner, and is matched without you, only when all three of these hold:

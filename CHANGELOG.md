@@ -825,6 +825,11 @@ All notable changes to this project are documented here. The format follows
   arrives", because only a person marks a subtitle checked, and its Fix picture is headed "Repaired in
   one step". The list of alerts in that section stands off the sentence above it, where it ran
   straight on.
+- **Docs — The website's pages on matching say what matches instead of what fits.** The Plex after
+  TVDB guide says "If no group numbers the episodes the way your files do, set the order back to
+  Library default.", the Episode orders page leaves out the *Aired* order of "a series whose files are
+  all at the same episode number in it", and the Metadata Matches page says "a name that matches
+  moves the score nine times as far".
 - **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
   and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where they
   showed the asterisks around them.
