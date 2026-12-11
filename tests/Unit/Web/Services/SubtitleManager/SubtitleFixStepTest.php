@@ -176,6 +176,36 @@ final class SubtitleFixStepTest extends TestCase
         self::assertSame('Repair Text Errors closed an italic tag the cue opened and never closed.', $diff->rows[0]->labelTooltip);
     }
 
+    /**
+     * A row whose two sides read the same but whose styling a player shows changed, as Restyle
+     * Punctuation and Capitals removing a font color does, draws its cues with their tags set
+     * apart, so the change shows. A row whose only change is a tag that styles nothing more, such
+     * as an italic tag closed at the end, keeps the text a viewer sees.
+     */
+    public function testARowWhoseStylingChangedShowsItsTags(): void
+    {
+        $red = new Cue(51, 1000, 2000, 'Red means stop.', '<font color="#ff0000">Red</font> means stop.', false, false, false);
+        $plain = new Cue(51, 1000, 2000, 'Red means stop.', 'Red means stop.', false, false, false);
+        $open = new Cue(52, 3000, 4000, 'Yes?', '<i>Yes?', true, false, false);
+        $closed = new Cue(52, 3000, 4000, 'Yes?', '<i>Yes?</i>', true, false, false);
+
+        /** @var CueDiff $diff */
+        $diff = (new \ReflectionMethod(SubtitleFixStep::class, 'diff'))->invoke(null, [
+            'before' => new CueList([$red, $open]),
+            'after' => new CueList([$plain, $closed]),
+            'groups' => [
+                new FixPreviewGroup([0], [0], [FixReason::TextRestyled], [FixChangeKind::Rewritten], true, [FixRule::FontTags]),
+                new FixPreviewGroup([1], [1], [FixReason::TextNormalized], [FixChangeKind::Rewritten], true, [FixRule::UnclosedItalic]),
+            ],
+            'kindCounts' => ['rewritten' => 2],
+        ]);
+
+        self::assertTrue($diff->rows[0]->before[0]->markup);
+        self::assertSame(['<font color="#ff0000">Red</font> means stop.'], $diff->rows[0]->before[0]->lines);
+        self::assertSame(['Red means stop.'], $diff->rows[0]->after[0]->lines);
+        self::assertFalse($diff->rows[1]->before[0]->markup, 'An italic tag closed at the end styles nothing more.');
+    }
+
     private function step(): SubtitleFixStep
     {
         $logger = FileTransferFactory::silentLogger();

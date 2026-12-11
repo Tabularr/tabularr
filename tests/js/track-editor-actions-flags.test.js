@@ -34,6 +34,14 @@ describe('Flags', () => {
         expect(panel().querySelector('[data-et-flags-set]').textContent).toBe('Set Flags');
     });
 
+    it('names each flag in full, as the flags of a track do', () => {
+        select('a1');
+        press(action('properties'));
+
+        expect([...panel().querySelectorAll('.segmented-control[role="group"]')].map((group) => group.getAttribute('aria-label')))
+            .toEqual(['Enabled', 'Forced', 'Default', 'Hearing Impaired (SDH)', 'Commentary', 'Visually Impaired (AD)', 'Original']);
+    });
+
     it('counts each flag among the selected tracks', () => {
         select('a1', 'a2', 'b2');
         press(action('properties'));
