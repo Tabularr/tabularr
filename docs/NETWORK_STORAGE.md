@@ -483,8 +483,8 @@ to reach.
   transcode directory stay on a local disk, because SQLite over SMB is a corruption risk,
   and the same warning that forbids opening the databases over a remote mount applies here.
 - Two libraries can be one tree. The UNC path and a mapped drive's path are the same folder
-  under two names, and configuring both is how a library double-counts. The settings page
-  warns when a new path is already covered by an existing one.
+  under two names, and configuring both is how a library double-counts. The path dialog
+  says when a new path is inside a library path, holds one, or is one already.
 - The case you type is not always the case the share reports. A VirtualBox shared folder
   answers as `\\VBOXSVR\Z_DRIVE` however you spelled it, and SMB servers generally return
   their own canonical casing. That does not matter to the filesystem, because Windows is

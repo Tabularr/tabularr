@@ -189,8 +189,9 @@ ID, as Duplicate Preset gives it. A file without a description opens with none.
 The builder's header holds the preset's Name and its Description, which every preset menu shows
 under the name, the Edit Tracks preset picker among them. The Name field is as wide as the name it
 holds, and never narrower than the Name field of the Column, Filter, and Style Preset Builders, so a
-long name shows whole where the header has room, and the Description field takes the room the Name
-field leaves. Save posts both, as `preset_name` and
+long name shows whole where the header has room. The Preset list beside it is as wide as the other
+builders' Preset lists, and the Description field takes a row of its own below them, as wide as the
+header. Save posts both, as `preset_name` and
 `preset_description`, and the description loses what does not show, as a name does. A save that
 posts no `preset_description` keeps the stored description, and Rename Preset keeps it too.
 `PresetLimits::DESCRIPTION_LENGTH`, 400 characters, is the most a description holds, which the

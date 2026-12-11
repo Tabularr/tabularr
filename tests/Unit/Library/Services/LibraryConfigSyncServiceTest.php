@@ -799,7 +799,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         ]);
 
         self::assertTrue($result->isFailure(), 'a newly-typed path that is not on disk is still a typo');
-        self::assertStringContainsString('does not exist on disk', $result->getMessage());
+        self::assertStringContainsString('cannot use the path', $result->getMessage());
     }
 
     /**
@@ -1477,7 +1477,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         ]);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('does not exist on disk', $result->getMessage());
+        self::assertStringContainsString('cannot use the path', $result->getMessage());
     }
 
     public function testRemovingAWorkFolderKeepsEveryOtherEntryAndStartsNoRunner(): void

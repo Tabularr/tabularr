@@ -422,12 +422,15 @@ final class ConfigNormalizer
             if ($requirePathsExist && !is_dir($path) && !self::wasAcknowledged($path, $acknowledgedPaths)) {
                 // Saying the path does not exist is true and rarely the useful half. On
                 // Windows the commonest cause is a mapped network drive, which exists for
-                // the person typing it and for nobody else. See {@see PathReachability}.
+                // the person typing it and for nobody else, so the sentence names the library
+                // by the name a person gave it and the reason {@see PathReachability} gives
+                // follows it.
                 $reason = PathReachability::explanation($path);
+                $because = PathReachability::refusesAccess($path) ? ', because Tabularr is not allowed to open the folder.' : ', because the folder does not exist.';
                 $missing = PathMessage::of(
-                    'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk') . ' for library {library}: {path}',
+                    'The library "{library}" cannot use the path "{path}"' . ($reason->isEmpty() ? $because : ''),
                     ['{path}' => $path],
-                    ['{library}' => $libraryId],
+                    ['{library}' => LogText::name($libraryName)],
                 );
                 $missing = $reason->isEmpty() ? $missing : $missing->followedBy('. ', $reason);
 
@@ -479,7 +482,11 @@ final class ConfigNormalizer
                     return Result::invalidArgumentFailure('Unknown media_servers entry "' . $key . '" in library ' . $libraryId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
                 if (isset($connections[$key]) && ConnectionRole::forType($connections[$key]->type) !== ConnectionRole::MediaServer) {
-                    return Result::invalidArgumentFailure('Connection "' . $key . '" is not a media server, so it cannot be bound to path: ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    $notAServer = PathMessage::of('Connection "{key}" is not a media server, so it cannot be bound to path: {path}', ['{path}' => $path], ['{key}' => $key]);
+
+                    return Result::invalidArgumentFailure($notAServer->text(), LogLevel::Warning)
+                        ->withPathMessage($notAServer)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
                 if (!in_array($key, $mediaServerIds, true)) {
                     $mediaServerIds[] = $key;
@@ -488,7 +495,11 @@ final class ConfigNormalizer
 
             $dedupeKey = strtolower($path);
             if (isset($seenPaths[$dedupeKey])) {
-                return Result::invalidArgumentFailure('Duplicate library path detected for library ' . $libraryId . ': ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                $duplicate = LibraryPathOverlap::refusal($path, $seenPaths[$dedupeKey], LogText::name($libraryName), LogText::name($libraryName));
+
+                return Result::invalidArgumentFailure($duplicate->text(), LogLevel::Warning)
+                    ->withPathMessage($duplicate)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             $titleDepth = max(1, Cast::toInt($pathDefinition['title_depth'] ?? 1));
@@ -517,7 +528,7 @@ final class ConfigNormalizer
                 self::certificationCountry($pathDefinition['certification_country'] ?? null),
                 self::useOriginalTitle($pathDefinition['use_original_title'] ?? null),
             );
-            $seenPaths[$dedupeKey] = true;
+            $seenPaths[$dedupeKey] = $path;
             $pathEntries[] = ['path' => $path, 'library' => $libraryName, 'kind' => $kind];
         }
 
@@ -726,7 +737,9 @@ final class ConfigNormalizer
 
                 $workFolderOverlap = self::workFolderOverlap($pathEntries[$i], $pathEntries[$j]);
                 if ($workFolderOverlap !== null) {
-                    return Result::invalidArgumentFailure($workFolderOverlap, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidArgumentFailure($workFolderOverlap->text(), LogLevel::Warning)
+                        ->withPathMessage($workFolderOverlap)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
 
                 $overlap = LibraryPathOverlap::refusal(
@@ -757,7 +770,7 @@ final class ConfigNormalizer
      * @param array{path: string, library: string, kind: LibraryKind} $left
      * @param array{path: string, library: string, kind: LibraryKind} $right
      */
-    private static function workFolderOverlap(array $left, array $right): ?string
+    private static function workFolderOverlap(array $left, array $right): ?PathMessage
     {
         if ($left['kind'] !== LibraryKind::WorkFolder && $right['kind'] !== LibraryKind::WorkFolder) {
             return null;
@@ -773,13 +786,10 @@ final class ConfigNormalizer
             default                                                         => 'contains',
         };
 
-        return sprintf(
-            'The path "%s" (%s) %s the work folder "%s" at "%s". Remove the work folder first.',
-            $other['path'],
-            $other['library'],
-            $relation,
-            $workFolder['library'],
-            $workFolder['path'],
+        return PathMessage::of(
+            'The path "{path}" ({library}) ' . $relation . ' the work folder "{workFolder}" at "{workFolderPath}". Remove the work folder first.',
+            ['{path}' => $other['path'], '{workFolderPath}' => $workFolder['path']],
+            ['{library}' => $other['library'], '{workFolder}' => $workFolder['library']],
         );
     }
 

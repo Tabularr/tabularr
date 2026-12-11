@@ -4046,9 +4046,10 @@ value cell can grow, with a hint or more values under its field, sets `--shared-
   it to a screen reader always.
 - `shared-builder-header-main` keeps the preset, its menu, and its name on one line. The name is
   `--builder-name-width` wide, which is narrower than the preset's list beside it, because the
-  list shows a preset's name with its marks and the name field shows the name alone. A track
-  preset's name takes the same width, because a wider field invites a long name, and its
-  Description field takes the room the name leaves. A `shared-builder-header-field`
+  list shows a preset's name with its marks and the name field shows the name alone. The Tracks
+  Preset Builder's Preset list takes the same `shared-builder-preset-select` width, its name field
+  grows from `--builder-name-width` to the name it holds, and its Description field takes a row of
+  its own below them, as wide as the header. A `shared-builder-header-field`
   is a label and its control, which wrap as one. An Auto Tagging rule's dialog uses the same header
   panel for Start From, Name, and Enabled, and a label hidden in an edit leaves the first visible
   label at the start of the line.

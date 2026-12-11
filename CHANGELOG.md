@@ -540,6 +540,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Add Library Path dialog says a missing folder or an overlapping path once.** A
+  save refused for a folder that does not exist or a path that overlaps a library path leaves the
+  line beside Save empty and puts the cursor back in the Path field, where the line under the
+  field already says why. Both lines said it before.
+
+- **Library — The line under the Path field of the Add Library Path dialog says which path holds
+  which.** For a folder that overlaps a library path it shows the sentence the save refuses the
+  folder with, such as This path holds "Q:\Foreign Shows", which is already a library path, and
+  one library path cannot hold another., and names the library of a path that belongs to another
+  library. It said "Folder exists, but it is already covered by" whichever way the two paths
+  overlapped.
+- **Library — The message about a missing library folder names the library by its name.** It
+  reads, for example, The library "Foreign Shows Q" cannot use the path "Q:\No Such Folder". The
+  folder does not exist, though the folder above it (Q:) does., where it named the library by its
+  key, as in "for library foreign-shows-q".
+- **UI — Regional languages show their names in the Edit Tracks language picker and their
+  whole tag in the Tracks Preset Builder's Result.** The picker lists pt-BR as pt-BR Portuguese
+  (Brazil) and es-419 as es-419 Spanish (Latin America), as the Language field shows them, and the
+  Result shows a pt-BR track as pt-BR and an es-419 track as es-419, where it showed pt and es.
+- **UI — The Preset list of the Tracks Preset Builder is as wide as the Preset list of the
+  Column, Filter, and Style Preset Builders.** A long preset name is cut there as it is in the other
+  builders, and the Name field beside it shows the whole name. The Description field takes a row
+  of its own below them, as wide as the header, so a preset's description shows whole.
 - **UI — An Episode Matching card no longer says that the newest episode has another number.** The
   blue note under a series' title on Metadata Matches says only why an order could not be fetched
   and what a media server shows that the table has no cell for.
@@ -2358,6 +2381,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Edit Tracks shows every Info chip whole in windows from about 1140 to 1400 pixels
+  wide.** A list narrower than 1313 pixels puts each track on two lines, as it already did in a
+  1024 pixel window, so the chips of a 4K Dolby Vision video no longer read "4… 2… 1… D…".
+- **Library — The Add Library Path dialog names every path as Show Paths As says.** With Client
+  Paths, the line under the Path field and the Folder layout line named the typed path and the
+  folder above a missing path as the server holds them, while the message under them named them as
+  your computer does.
+- **Library — The messages about a library path listed twice, a media server bound to a path, and
+  a path that overlaps a work folder name their paths as Show Paths As says.** With Client Paths
+  they named them as the server holds them.
 - **UI — Only the card of the TVDB order Plex shows says what Plex gets from TVDB.** On an
   Episode Matching card opened on another order, such as TMDB Aired, the Plex panel no longer says
   that Plex has gotten no new data from TVDB, because that is about the order Plex shows the series

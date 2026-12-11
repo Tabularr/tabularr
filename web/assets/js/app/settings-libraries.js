@@ -38,7 +38,7 @@ import {registerActions} from "app/actions";
 import {postForm} from "app/csrf";
 import {showQueuedReadsOf} from "app/queued-read";
 import {toast} from "app/toast";
-import {displaySeparator, forDisplay} from "app/client-paths";
+import {displayPath, displaySeparator, forDisplay} from "app/client-paths";
 import {availableProviderServices, filterProviderMenuOptions, mediaServerForAction, mediaServerTypes, serviceIcon} from "app/service-icons";
 import {logoElement} from "app/logo";
 import {isOwnHtmxRequest} from "app/htmx-origin";
@@ -669,7 +669,8 @@ export function depthHelp(wording) {
 }
 
 /**
- * Builds the preview for one title folder location.
+ * Builds the preview for one title folder location. The typed path is named as Show Paths As
+ * says, so with Client Paths a server path reads as the person's own computer names it.
  *
  * @param {string} rawPath
  * @param {number} depth
@@ -678,8 +679,8 @@ export function depthHelp(wording) {
  */
 export function buildDepthPreview(rawPath, depth, slot) {
     const normalized = rawPath.replace(/\\/g, "/").replace(/\/+$/, "");
-    const display = normalized === "" ? "Path" : forDisplay(normalized);
-    const sep = normalized === "" ? " / " : displaySeparator(normalized);
+    const display = normalized === "" ? "Path" : displayPath(normalized);
+    const sep = normalized === "" ? " / " : displaySeparator(display);
 
     const parts = [display];
     for (let i = 1; i < depth; i++) {

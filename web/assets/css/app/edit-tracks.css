@@ -22,8 +22,9 @@
    title column holds the title format button beside the title. The track column is wide enough for a moved label such as S20 → S19, so
    the annotation appearing never shifts the columns beside it. Codec and spec are
    separate columns, so that every spec chip starts at the same x across rows. Flags
-   stay one flex slot holding seven icon buttons. A list narrower than the grid takes the two
-   line row at the end of this file instead. */
+   stay one flex slot holding seven icon buttons. A list narrower than 1313 pixels takes the
+   two line row at the end of this file instead, because below that width spec has less than
+   the 272 pixels the facts of a 4K Dolby Vision video need. */
 .et-modal {
     /* The two elastic columns take their minimums in rem rather than em. em resolves
        against each element's own font-size, and the column header is set in
@@ -641,12 +642,14 @@ input.et-select-check {
     margin-inline-start: calc(var(--space-3) - var(--space-2) + 1px);
 }
 
-/* A list too narrow for the one line grid, which --et-grid-min is the width of, keeps the
-   fields that are edited on the row, under the same headings. What the track is moves to a
-   line under them that follows their columns, so the two lines read as columns: the codec
-   starts under the language field, the pills under the title field, and the Modified or
-   Removed badge under the track's label, so the badge appearing moves no field. */
-@container et-list (width < 1082px) {
+/* A list narrower than 1313 pixels keeps the fields that are edited on the row, under the
+   same headings. What the track is moves to a line under them that follows their columns, so
+   the two lines read as columns: the codec starts under the language field, the pills under
+   the title field, and the Modified or Removed badge under the track's label, so the badge
+   appearing moves no field. At 1313 pixels the one line row gives spec 272 pixels, which the
+   pills of a 4K Dolby Vision video, 4K, 23.976 fps, 10-bit, and DV HDR10, need to show whole,
+   so a narrower list shows them whole on the second line rather than cut on the first. */
+@container et-list (width < 1313px) {
     .et-body > .et-file,
     .et-body > .et-divider,
     .et-colheader {

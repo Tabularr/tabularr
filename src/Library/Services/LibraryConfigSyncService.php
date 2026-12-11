@@ -1720,8 +1720,8 @@ class LibraryConfigSyncService implements LibraryProjection
      *
      * Without this, one unreachable path froze the entire page: every save round-trips the
      * whole library set, so ConfigNormalizer met the stale path again on each attempt and
-     * refused the save with a raw `[ConfigNormalizer] Library path does not exist on disk`
-     * line naming a library the user never touched. The only escape was to delete the path,
+     * refused the save with a line about the missing folder of a library the user never
+     * touched. The only escape was to delete the path,
      * throwing away the configuration at the moment the storage behind it was away.
      *
      * It is read from the registry, which is config.json, rather than from the database

@@ -137,7 +137,9 @@ final class TrackEditorPresenter
 
     /**
      * The base languages and the common regional tags of the language catalog, as the Edit
-     * Tracks picker draws them: a code reads as `EN (English)` and a regional tag as itself.
+     * Tracks picker draws them: a code reads as `EN (English)`, and a regional tag reads as the
+     * language field shows it, with the name the field's name map gives it, such as
+     * `pt-BR Portuguese (Brazil)`, or as itself where the map gives none.
      *
      * @return list<array{value:string,label:string}>
      */
@@ -147,8 +149,9 @@ final class TrackEditorPresenter
         foreach ($this->languageCatalog->baseLanguages() as $entry) {
             $options[] = ['value' => $entry->value, 'label' => strtoupper($entry->value) . ' (' . $entry->label . ')'];
         }
+        $names = $this->languageUtils->displayNameMap();
         foreach ($this->languageCatalog->commonRegionalTags() as $entry) {
-            $options[] = ['value' => $entry->value, 'label' => $entry->value];
+            $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? $entry->value . ' ' . $names[$entry->value] : $entry->value];
         }
         return $options;
     }
