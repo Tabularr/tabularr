@@ -84,6 +84,28 @@ final class FixRuleTest extends TestCase
     }
 
     /**
+     * Greek written as UTF-8 and read as Windows-1253 keeps every byte, as a capital Xi or
+     * Omicron and a symbol for each letter, so Restyle turns it back into the Greek it was. A run
+     * that holds a character no byte stood for, here the replacement character a reader wrote for
+     * the byte of the capital Kappa, cannot turn back, and Restyle removes it alone.
+     */
+    public function testRestyleRepairsGreekAWrongCharacterSetBrokeAndRemovesOnlyARunItCannot(): void
+    {
+        $broken = "\u{039E}\u{201C}\u{039E}\u{00B5}\u{039E}\u{0389}\u{039E}\u{00B1} \u{039F}\u{0192}\u{039E}\u{038F}\u{039F}\u{2026} \u{039F}\u{2020}\u{039E}\u{2015}\u{039E}\u{00BB}\u{039E}\u{00B5}.";
+        $lost = "\u{039E}\u{FFFD}\u{039E}\u{00B1}\u{039E}\u{00BB}\u{039E}\u{00B7} everybody.";
+        $options = [...FixBuiltInPresets::STANDARD, 'restyle_text' => true];
+        $groups = $this->changedGroups([$broken, $lost], $options);
+        $after = $this->preview()->fromText("1\n00:00:01,000 --> 00:00:04,000\n{$broken}\n\n2\n00:00:05,000 --> 00:00:08,000\n{$lost}\n\n", 'show.en.srt', $options)->getValue()['after']->cues;
+
+        self::assertSame(['Γεια σου φίλε.', 'Everybody.'], array_map(static fn($cue): string => $cue->markup, array_values($after)));
+        self::assertCount(2, $groups);
+        self::assertSame([FixRule::BrokenGreek], $groups[0]->rules);
+        self::assertSame(['Restyle Punctuation and Capitals repaired Greek text that a wrong character set broke.'], $groups[0]->sentences());
+        self::assertSame(FixRule::UnrepairableGreek, $groups[1]->rules[0]);
+        self::assertSame('Restyle Punctuation and Capitals removed Greek text that a wrong character set broke past repair.', $groups[1]->sentences()[0]);
+    }
+
+    /**
      * The changed groups of a subtitle of these cues after the fix.
      *
      * @param list<string> $cues

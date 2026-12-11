@@ -416,11 +416,12 @@ class SrtFile
                     '/\p{Han}/um' => ''], FixRule::ChineseCharacters);
             }
 
-            // Greek text that a wrong encoding broke: a capital Xi followed by a symbol of the
-            // Latin-1 range or a capital with an accent, which no Greek word holds. A Greek
-            // word that starts with Xi, such as Ξέρω, is kept.
+            // Greek text that a wrong character set broke turns back into the Greek it was, and
+            // only a run that cannot turn back is removed, as MisreadGreek says.
             $this->applyInitReplacements($line, $text, [
-                '/Ξ[\x{00A0}-\x{00BF}\x{0384}-\x{038F}][\x{0384}-\x{03FF}\x{0080}-\x{00FF}]*/u' => ''], FixRule::BrokenGreek);
+                MisreadGreek::RUN => static fn(array $run): string => MisreadGreek::repaired($run[0]) ?? $run[0]], FixRule::BrokenGreek);
+            $this->applyInitReplacements($line, $text, [
+                MisreadGreek::RUN => static fn(array $run): string => MisreadGreek::repaired($run[0]) === null ? '' : $run[0]], FixRule::UnrepairableGreek);
 
             // A space of another kind, such as the no-break space French writes before a
             // question mark, becomes a plain space.
