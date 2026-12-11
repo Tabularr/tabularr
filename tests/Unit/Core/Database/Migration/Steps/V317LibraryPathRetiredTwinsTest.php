@@ -101,6 +101,7 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
 
         $result = (new V317LibraryPathRetiredTwins())->apply($db, new SchemaDdlOperations($main, $logger), $logger);
 
+        self::assertTrue($result->isSuccess());
         self::assertSame('Folded 1 retired library path row into the live row of its path.', $result->getMessage());
         $db->close();
     }
