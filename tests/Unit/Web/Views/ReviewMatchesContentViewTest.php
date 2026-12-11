@@ -112,6 +112,11 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS, search: 'star & co'), [$row], ['switch' => 133]);
 
         self::assertStringContainsString('<h2 class="pm-view-name">No Match <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
+        $whole = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => ['switch' => 7, 'needs' => 32], 'whole' => 0, 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS),
+        ]);
+        self::assertStringContainsString('No Match <span class="pm-view-count" id="review-matches-total">39</span>', $whole, 'Episode: No Match counts both halves, whatever the page model holds as the whole of Media Server: No Match.');
         self::assertStringContainsString('aria-pressed="true" data-tooltip="' . htmlspecialchars(EpisodeOrderGroup::Switch->description(), ENT_QUOTES) . '"', $html, 'The half the page shows says what it lists on its switch.');
         $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar list-toolbar--top"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');

@@ -197,7 +197,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     ?>
     <div class="pm-view-head" id="review-matches-head">
         <div>
-            <h2 class="pm-view-name"><?= ViewEscape::escape($half !== null ? MatchesViewName::NO_MATCH : $orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($half !== null ? $review['whole'] ?? ($review['groups'][EpisodeOrderGroup::Switch->value] ?? 0) + ($review['groups'][EpisodeOrderGroup::Needs->value] ?? 0) : $review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
+            <h2 class="pm-view-name"><?= ViewEscape::escape($half !== null ? MatchesViewName::NO_MATCH : $orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($half !== null ? ($wrong ? $review['whole'] ?? null : null) ?? ($review['groups'][EpisodeOrderGroup::Switch->value] ?? 0) + ($review['groups'][EpisodeOrderGroup::Needs->value] ?? 0) : $review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
             <?php if ($wrong): ?>
             <p class="pm-view-sub" id="review-matches-view-sub" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($wrongTip) ?>"><?= MatchesArea::sentenceHtml($pageSentence) ?>
             <?php else: ?>
