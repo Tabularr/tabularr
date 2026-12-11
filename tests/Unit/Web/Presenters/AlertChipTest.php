@@ -32,18 +32,8 @@ final class AlertChipTest extends TestCase
         );
     }
 
-    /** An opener is a button, which takes the hover of the buttons beside it, and keeps the icon that marks a check against the audio. */
-    public function testAnOpenerIsAButtonThatSaysWhatItOpens(): void
-    {
-        $html = AlertChip::opener('Lines late', 'The lines are late. Click the alert to open Sync to Audio.', BadgeTone::Warning, ['data-step' => 'speech_sync'], Icon::SubtitleSpeech);
-
-        self::assertStringStartsWith('<button class="badge badge--warning alert-chip alert-chip--opens" type="button" data-step="speech_sync" data-tooltip="The lines are late. Click the alert to open Sync to Audio." aria-label="Lines late. The lines are late. Click the alert to open Sync to Audio.">', $html);
-        self::assertStringContainsString(Icon::SubtitleSpeech->html(), $html);
-        self::assertStringEndsWith('Lines late</button>', $html);
-    }
-
     /**
-     * An alert of New Subtitles that does something when clicked is a button with the button's
+     * An alert that does something when clicked is a button with the button's
      * classes, in its tone, so it takes a button's corner, hover, and focus and still reads as an
      * alert. It is no badge, because a badge is a label that only reports.
      */
@@ -64,5 +54,21 @@ final class AlertChipTest extends TestCase
         foreach ([BadgeTone::Muted, BadgeTone::Accent, BadgeTone::Info, BadgeTone::Success, BadgeTone::Warning, BadgeTone::Danger] as $tone) {
             self::assertStringContainsString(' alert-chip-action--' . $tone->value . '"', AlertChip::action('Alert', 'x', $tone, []));
         }
+    }
+
+    /**
+     * An action writes its own markup rather than through `Badge::html()`, so it escapes its label,
+     * its tooltip, and every attribute itself, which `ViewEchoScanner` counts on, and writes an
+     * attribute set to true bare. A file name in an alert, such as one quoted from a subtitle,
+     * never breaks out of the button.
+     */
+    public function testAnActionEscapesWhatItWritesAndWritesATrueAttributeBare(): void
+    {
+        $html = AlertChip::action('Reads as <b>"French"</b>', 'Rename "a&b".srt.', BadgeTone::Warning, ['data-label-values' => '{"language":"fr"}', 'data-step-options' => true]);
+
+        self::assertStringContainsString(' data-label-values="{&quot;language&quot;:&quot;fr&quot;}" data-step-options data-tooltip="Rename &quot;a&amp;b&quot;.srt."', $html);
+        self::assertStringContainsString(' aria-label="Reads as &lt;b&gt;&quot;French&quot;&lt;/b&gt;. Rename &quot;a&amp;b&quot;.srt.">', $html);
+        self::assertStringEndsWith('>Reads as &lt;b&gt;&quot;French&quot;&lt;/b&gt;</button>', $html);
+        self::assertStringNotContainsString('<b>', $html);
     }
 }

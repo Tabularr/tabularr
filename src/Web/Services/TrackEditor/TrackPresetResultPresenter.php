@@ -38,7 +38,7 @@ use App\Web\Presenters\BadgeTone;
  * @phpstan-type ResultBadge array{label: string, tone: BadgeTone}
  * @phpstan-type ResultTrack array{position: string, sourceOrder: int, sourceKind: string, language: string, name: string, titled: bool, badges: list<ResultBadge>, changed: bool, removed: bool, tip: string}
  * @phpstan-type ResultGroup array{kind: string, label: string, summary: string, count: string, after: list<ResultTrack>, before: list<ResultTrack>}
- * @phpstan-type ResultView array{blank: bool, skipped: bool, issues: list<array<string,mixed>>, groups: list<ResultGroup>, changed: int, total: int, foot: list<string>, example: array<string, array<string, string>>}
+ * @phpstan-type ResultView array{blank: bool, handEdited: bool, skipped: bool, issues: list<array<string,mixed>>, groups: list<ResultGroup>, changed: int, total: int, foot: list<string>, example: array<string, array<string, string>>}
  */
 final class TrackPresetResultPresenter
 {
@@ -147,6 +147,8 @@ final class TrackPresetResultPresenter
 
         return [
             'blank' => $blank,
+            // The Result of a blank preset says the tracks show the hand edits, which Apply writes, while the file holds any.
+            'handEdited' => array_filter($handEdits) !== [],
             'skipped' => $skipped,
             'issues' => TrackIssuePresenter::payload([...TrackPresetIssueMapper::preview($preview), ...($preview->skipped ? [] : $this->issueEvaluator->evaluate(TrackOutputProjectionFactory::compiled($snapshot, $preview->tracks)))]),
             'groups' => $groups,

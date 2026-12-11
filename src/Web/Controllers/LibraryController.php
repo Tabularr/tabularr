@@ -931,13 +931,15 @@ class LibraryController
     }
 
     /**
-     * The refusal for `$candidate` when it overlaps a library path, or null when it overlaps none.
-     * `$origPath`, the path being edited, never counts against itself.
+     * The refusal for `$candidate` when it overlaps a library path or the path of a work folder, or
+     * null when it overlaps none. `$origPath`, the path being edited, never counts against itself.
      *
      * It is the sentence the save refuses the folder with, {@see LibraryPathOverlap::refusal()},
      * so the line under the Path field says which path holds which as the save would. A path of
      * another library than `$libraryKey`, the one the dialog adds the path to, is named with its
-     * library, because the save refuses an overlap across libraries too.
+     * library, because the save refuses an overlap across libraries too, and a work folder is named
+     * with its path, {@see LibraryPathOverlap::workFolderRefusal()}, because the save refuses a path
+     * that overlaps one until the work folder is removed.
      */
     private function overlappingLibraryPath(string $candidate, string $origPath, string $libraryKey): ?PathMessage
     {
@@ -961,6 +963,16 @@ class LibraryController
                 $otherLibrary = Cast::toString($library['config_key'] ?? '') === $libraryKey ? null : LogText::name(Cast::toString($library['name'] ?? ''));
 
                 return LibraryPathOverlap::refusal($normalized, $existing, otherLibrary: $otherLibrary);
+            }
+        }
+        // The library table holds no work folder, so the work folders come from the settings, which
+        // the save checks the path against too.
+        foreach ($this->libraryRegistry->getWorkFolders() as $workFolder) {
+            foreach ($workFolder->paths as $entry) {
+                $existing = PathNormalizer::normalize($entry->path);
+                if ($existing !== '' && $existing !== '/' && PathNormalizer::pathsOverlap($normalized, $existing)) {
+                    return LibraryPathOverlap::workFolderRefusal($normalized, $existing, LogText::name($workFolder->name));
+                }
             }
         }
 

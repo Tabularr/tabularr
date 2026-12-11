@@ -79,6 +79,59 @@ final class PlexmatchOrderChange
     }
 
     /**
+     * Writes the hints back into each file {@see emptyFor()} emptied whose hints number the files in
+     * the order the server goes back to, which Undo does. The file must still be the empty one the
+     * app wrote, so a file someone changed or a Remove .plexmatch Files run deleted stays as it is.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<list<string>> the folders whose file holds its hints again
+     */
+    public function restoreFor(Connection $connection, array $titlePaths, string $orderId): Result
+    {
+        if ($this->readers->forType($connection->type) === null) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $restored = [];
+        foreach ($titlePaths as $titlePath) {
+            $found = $this->records->find($titlePath)->log($this->resultHandler, __METHOD__);
+            if ($found->isFailure()) {
+                return $found;
+            }
+            $record = $found->getValue();
+            if (!$record instanceof PlexmatchRecord || $record->state !== PlexmatchState::Emptied || $record->order !== $orderId || $record->lines === []) {
+                continue;
+            }
+            $owner = $this->disk->owner($titlePath, $record)->log($this->resultHandler, __METHOD__);
+            if ($owner->isFailure()) {
+                return $owner;
+            }
+            if ($owner->getValue() !== PlexmatchOwner::App) {
+                continue;
+            }
+            $text = PlexmatchText::of($record->lines);
+            $now = new PlexmatchRecord($titlePath, $record->titleId, PlexmatchState::Written, PlexmatchText::hash($text), $record->lines, $record->order, true, $record->writtenAt);
+            // The record names both files while the bytes are replaced, so a run that ends in between leaves a file that is still the app's.
+            $begun = $this->records->save($now->replacing($record->hash))->log($this->resultHandler, __METHOD__);
+            if ($begun->isFailure()) {
+                return $begun;
+            }
+            $written = $this->disk->write($titlePath, $text)->log($this->resultHandler, __METHOD__);
+            if ($written->isFailure()) {
+                $this->records->putBack($titlePath, $record)->log($this->resultHandler, __METHOD__);
+
+                return $written;
+            }
+            $saved = $this->records->save($now)->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                return $saved;
+            }
+            $restored[] = $titlePath;
+        }
+
+        return Result::successWithArray($restored, '', LogLevel::Debug);
+    }
+
+    /**
      * Asks the server to scan each folder in each of these libraries, so it reads the emptied files.
      * A server that does not take the request reads them at its next scan.
      *

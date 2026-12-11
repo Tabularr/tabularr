@@ -203,7 +203,12 @@ $halfTips = [];
         ? [EpisodeOrderGroup::Switch->value => 'Each series here is shown by a media server in an order that does not match every file, and the server offers another order that matches every file.', EpisodeOrderGroup::Needs->value => 'Each series here is shown in an order that matches every file already, no other order the server offers matches every file, or only specials are shown wrong.']
         : [EpisodeOrderGroup::Switch->value => EpisodeOrderGroup::Switch->description(), EpisodeOrderGroup::Needs->value => EpisodeOrderGroup::Needs->description()];
     ?>
-    <div class="pm-view-head" id="review-matches-head">
+    <?php // The heading fetches the page again when a decision or a scan changes the counts, as the Matches list does, and takes only the heading, the switch of the halves with their counts, and the pager from it, never the cards.?>
+    <div class="pm-view-head" id="review-matches-head"
+         hx-get="<?= ViewEscape::escape($query->refreshUrl()) ?>"
+         hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
+         hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"
+         hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph>
         <div>
             <h2 class="pm-view-name"><?= ViewEscape::escape($half !== null ? MatchesViewName::NO_MATCH : $orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($half !== null ? ($wrong ? $review['whole'] ?? null : null) ?? ($review['groups'][EpisodeOrderGroup::Switch->value] ?? 0) + ($review['groups'][EpisodeOrderGroup::Needs->value] ?? 0) : $review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
             <?php if ($wrong): ?>

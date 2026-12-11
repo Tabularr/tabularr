@@ -87,7 +87,7 @@ When Tabularr moves or renames the whole series folder, its file goes along: the
 
 ### After an order change
 
-Plex keeps the episode a file's line gave it after the series' order changes in Plex, so a file Tabularr wrote for one order would show the files at the wrong episodes in another order. When [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) sets another order, it empties the file Tabularr wrote and has Plex scan the series' folder, and the next run of {task:7338df0c} deletes the empty file. A file you changed is left as it is.
+Plex keeps the episode a file's line gave it after the series' order changes in Plex, so a file Tabularr wrote for one order would show the files at the wrong episodes in another order. When [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) sets another order, it empties the file Tabularr wrote and has Plex scan the series' folder, and the next run of {task:7338df0c} deletes the empty file. Its *Undo* writes the lines back while the empty file is still there, when it returns the series to the order the lines are for. A file you changed is left as it is.
 
 ## What it needs
 

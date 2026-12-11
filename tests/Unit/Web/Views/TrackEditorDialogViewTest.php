@@ -251,7 +251,7 @@ final class TrackEditorDialogViewTest extends TestCase
         $row = $this->template($html, 'et-track-template');
         self::assertStringContainsString('<span class="et-track-label"></span>', $row);
         self::assertStringContainsString('<span class="lang-field-name" aria-hidden="true"></span>', $row);
-        self::assertStringContainsString('placeholder="none" size="4"', $row);
+        self::assertStringContainsString('placeholder="None" size="4"', $row);
         $badge = strpos($row, 'et-modified-mark');
         $menu = strpos($row, 'class="btn btn--icon btn--ghost btn--sm et-like-this"');
         $trash = strpos($row, 'data-field="keep"');

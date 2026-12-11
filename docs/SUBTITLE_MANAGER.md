@@ -234,7 +234,11 @@ refuses is listed under "Can't be processed" with the gate's reason.
   fix keeps it, in the size and italics of Removed and the muted color, as `CueDiffCue::$empty`
   marks it. The panes draw each cue as `CueFactory` reads it, which hides the tags a player hides
   as styling, `<i>`, `<b>`, `<u>`, `<s>`, `<font>`, the WebVTT tags, and ASS override blocks, and
-  keeps any other text between angle brackets, such as `5 < 6 and 7 > 3`.
+  keeps any other text between angle brackets, such as `5 < 6 and 7 > 3`. A row whose one cue
+  reads the same on both sides but whose `<b>`, `<u>`, `<s>`, or `<font>` tags changed, such as a
+  red `<font color>` that Restyle Punctuation and Capitals removed, draws both sides with their
+  tags set apart, because a player shows that styling, and `SubtitleFixStep::onlyStylingChanged()`
+  decides it.
 - A repair of Repair Text Errors or a restyle never leaves fewer words on screen.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
@@ -1344,7 +1348,7 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 
 Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and
 `badge.css` sizes as tall as the buttons beside it, so a wrapped Alerts cell lines up its
-lines. An alert with a step draws as a button, `AlertChip::opener()`, whose tooltip ends with
+lines. An alert with a step draws as a button in its tone, `AlertChip::action()`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with
 `step` added, and the speed and the offset of a timing alert, and `SubtitleManagerController::dialog()`
 passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the

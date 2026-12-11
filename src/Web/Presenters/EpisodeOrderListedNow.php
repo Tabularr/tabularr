@@ -28,7 +28,7 @@ final class EpisodeOrderListedNow
         /** @var array<string, int> $counts How many series each list of views holds, by the list's words. */
         $counts = [];
         foreach ($groups as $titleId => $group) {
-            $views = $group === null ? [] : [self::pageOf($group)];
+            $views = $group === null ? [] : [MatchesViewName::group($group)];
             if (in_array($titleId, $setInPlex, true)) {
                 $views[] = MatchesViewName::group(EpisodeOrderGroup::Changed);
             }
@@ -54,13 +54,5 @@ final class EpisodeOrderListedNow
         $last = array_pop($parts);
 
         return implode(', ', $parts) . ', and ' . $last . '.';
-    }
-
-    /** The page a group is listed on, named as the toast names it. */
-    private static function pageOf(EpisodeOrderGroup $group): string
-    {
-        return $group->offersWays()
-            ? MatchesViewName::noMatch(MatchesArea::Episodes) . ' (' . $group->label() . ')'
-            : MatchesViewName::group($group);
     }
 }

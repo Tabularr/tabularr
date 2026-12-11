@@ -84,8 +84,9 @@ $trashUrl = $pageRow->trashUrl();
 $manager = $pageRow->managerName();
 $askVals = static fn(string $action): string => ViewEscape::jsonAttribute(['ids[]' => (string) $row->id, 'action' => $action]);
 // A request Library Access refuses, as Read Only does, draws as a button that is off, which says
-// why and sends nothing.
-$refused = $pageRow->refusal !== '' ? ' disabled data-tooltip="' . ViewEscape::escape($pageRow->refusal) . '"' : '';
+// why and sends nothing. It is `aria-disabled` rather than `disabled`, as the row's other off
+// buttons are, so the keyboard still reaches it and a screen reader reads its reason.
+$refused = $pageRow->refusal !== '' ? ' aria-disabled="true" data-tooltip="' . ViewEscape::escape($pageRow->refusal) . '"' : '';
 $askSync = $refused !== ''
     ? '<button type="button" class="btn alert-chip-action" data-row-action="ask-sync"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>'
     : '<button type="button" class="btn alert-chip-action" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="ask-sync"'

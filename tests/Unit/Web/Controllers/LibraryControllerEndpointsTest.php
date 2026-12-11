@@ -1019,6 +1019,34 @@ final class LibraryControllerEndpointsTest extends TestCase
     }
 
     /**
+     * WORK-FOLDER-PATH-LINE: a folder inside a work folder, a folder a task was pointed at, is
+     * refused on save, so the line under the Path field says so at once, with the work folder's path
+     * as Show Paths As writes it, rather than "Folder exists", and the save's refusal names the field.
+     */
+    public function testAPathInsideAWorkFolderIsRefusedUnderThePathField(): void
+    {
+        $root = $this->createTemporaryDirectory('work-folder-line-519');
+        mkdir($root . '/Task Output');
+        mkdir($root . '/Task Output/Season 1');
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'name' => 'Shows', 'paths' => []]]));
+        $this->libraryRegistry->method('getWorkFolders')->willReturn([
+            new \App\Config\Model\Library('task-output', 'Task <Output>', '', [new \App\Config\Model\LibraryPath(PathNormalizer::normalize($root . '/Task Output'), 'unknown', 1, null, false)], \App\Config\Model\LibraryKind::WorkFolder),
+        ]);
+        $this->showClientPathsFrom($root);
+
+        $line = $this->controller->validatePath($this->mockRequest(['path' => $root . '/Task Output/Season 1', 'library_config_key' => 'shows']))->getBody();
+        self::assertStringContainsString(ViewEscape::escape('This path is inside the work folder "Task <Output>" at "Q:\\Task Output". Remove the work folder first.'), $line);
+        self::assertStringNotContainsString('Folder exists', $line);
+        self::assertStringNotContainsString('data-folder-exists', $line, 'The dialog asks no media server about a folder the save refuses.');
+
+        $this->syncService->method('saveLibraries')->willReturnCallback(static fn(): Result => Result::invalidArgumentFailure('refused for the test')
+            ->withPathMessage(\App\Core\Models\PathMessage::of('The path "{path}" is inside the work folder.', ['{path}' => $root])));
+        $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => $root . '/Task Output/Season 1', 'media_type' => 'series'])))[2];
+        self::assertIsArray($body);
+        self::assertSame('path', $body['field'] ?? null, 'The save names the Path field, whose line already says why.');
+    }
+
+    /**
      * A save refused for a reason the line under the Path field does not say names no field, so
      * the dialog says it, also when the folder is missing and the refusal is about something else.
      */

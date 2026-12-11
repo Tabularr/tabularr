@@ -549,6 +549,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
+  tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
+  whose series moved to the other half says which of the two it now belongs in. *Media Server: No
+  Match* names its halves the same way.
+- **UI — Set Order says that a media server no longer lists an order.** When Plex, Jellyfin, or
+  Emby has stopped offering the order a series was asked to show, the refusal says *Plex no longer
+  lists this order.*, with the name of the server that refused.
+- **UI — The Add Library Path dialog names the work folder a path is inside.** The line under the
+  Path field says *This path is inside the work folder "{name}" at "{path}". Remove the work folder
+  first.*, with the path written as Show Paths As says, and a save of such a path is refused at the
+  Path field.
+- **UI — The Result of the Tracks Preset Builder says when it shows your edits in Edit Tracks.** A
+  preset that changes nothing yet says *This preset changes nothing yet. The tracks below show your
+  edits in Edit Tracks.* when you edited tracks by hand, and keeps its old note when you did not.
+- **UI — The Result of the Tracks Preset Builder shows a track's whole title.** A title too long
+  for its line goes on to a second line rather than being cut, and the language and the flags stay
+  on the first.
+- **UI — Each Plex server that holds a series has its own column in the season table.** With two
+  Plex servers, the table of an Episode Matching card and of the Order tab shows *In* and the
+  server's name for each, where it showed one *In Plex* column.
 - **Processing — Sync to Audio leaves a subtitle alone when its parts cross.** When the audio lines
   a subtitle up in parts that cross one another over more than 1 percent of its lines, Sync to
   Audio and the method Against the Audio of both sync tasks now move no line and say why, such as
@@ -556,6 +576,13 @@ All notable changes to this project are documented here. The format follows
   start before lines that come earlier in the subtitle". Such answers were more often wrong than
   right, and a wrong one could leave a subtitle that was nearly in sync far worse. The New
   Subtitles row shows *No sync found*.
+- **UI — Edit Tracks' Flags menu writes each flag's full name, and its Language box writes None.**
+  The Flags menu of a selection names Hearing Impaired (SDH) and Visually Impaired (AD) as a
+  track's flags do, and is wider so each name keeps its state beside it, while the SDH chip of
+  the Select bar stays short. An empty Language box reads None.
+- **UI — A flag Tabularr has not read says what that means.** The tooltip of such a flag in
+  Edit Tracks now ends "Tabularr has not read whether the file sets this flag, so the flag stays
+  as the file has it unless you turn it on or off."
 - **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
   buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
   trash, and Checked stand in the order each row shows them.
@@ -565,10 +592,16 @@ All notable changes to this project are documented here. The format follows
   place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
   Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
   row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
-  off, so a screen reader reads its reason too. While no subtitle manager is connected, no row shows
-  Delete and Blacklist. A row drawn again on its own, such as one that gains Delete and Blacklist
-  once Tabularr reads Bazarr's history of its subtitle, keeps the same places.
+  off, Ask Bazarr to Sync in the Alerts column included, so a screen reader reads its reason too.
+  While no subtitle manager is connected, no row shows Delete and Blacklist. A row drawn again on
+  its own, such as one that gains Delete and Blacklist once Tabularr reads Bazarr's history of its
+  subtitle, keeps the same places.
 - **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
+  Subtitles and in the strip of Edit Subtitles that repeats a subtitle's alerts, an alert that opens
+  a step of Edit Subtitles, such as an alert that the lines run late or that ads were found, has the
+  corner, hover, and keyboard focus of the buttons beside it and keeps the color of its alert. A
+  label that only reports, such as Timing check waiting, keeps the rounded shape of a label, so you
+  can tell what you can click from what only tells you something.
   Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
   or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
   keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
@@ -2510,6 +2543,33 @@ All notable changes to this project are documented here. The format follows
   wrote Bazarr's address and "HTTP 500", broken in the middle of a word, and now says, for example,
   that Bazarr cannot find the subtitle file or is not allowed to change it. The log keeps the full
   answer.
+- **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
+  Emby, the page jumped to the card's first button when the dialog closed, because the button that
+  opened it is turned off while the order is set. The page now stays where it was.
+- **Connections — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a
+  series to another order in Plex empties the .plexmatch file Tabularr wrote for it, because its
+  hints number the files in the old order. Undo now writes the hints back when it returns the
+  series to their order, and has Plex scan the folder, so the files they fixed show as the right
+  episode again.
+- **UI — A card drawn again above the screen no longer moves the card you are reading.** When a
+  task ends or Set Episode Order finishes, a card above the screen that comes back taller or shorter
+  leaves the cards on the screen where they stood, and a card you click keeps its place while it
+  opens, with no jump a moment later.
+- **UI — A card of Media Server: No Match says when its series moved.** After Set in Plex, Jellyfin,
+  or Emby, a card whose series now belongs in the other half says so, and one the media servers no
+  longer show wrong says that it leaves the page when the page is loaded again. Hide for This Series
+  keeps the card on its page, and a decision under Title Matching in another tab no longer takes
+  the card away.
+- **UI — The counts of Episode Matching and Media Server Matching follow every change.** The counts
+  in the heading and in the switch between the halves of No Match change with the Matches menu after
+  a Set Order, a sync, or a Hide in another tab.
+- **UI — The icon of an app under a season table opens the series in that app.** When the order an
+  app uses for a series has no row in the table, the app's icon under the table is a link to the
+  series there, as the icons in the Used By column are.
+- **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
+  narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
+  the file name and writes its language in full, where it wrote the whole file name and cut English
+  to "En...". The file name's tooltip still gives it whole.
 - **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
   scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
   line kept after a line that runs past the next part's start began with that next part, so three
@@ -2521,6 +2581,10 @@ All notable changes to this project are documented here. The format follows
   waited for Bazarr before it drew the waiting row, so for as long as Bazarr took to answer, the
   page showed nothing and the button could be pressed again. The row now says at once that it
   waits for Bazarr, whatever Bazarr does.
+- **UI — A Fix row whose styling changed shows what changed.** When Restyle Punctuation and
+  Capitals or another fix removes a bold, underline, strikethrough, or font tag, such as the red
+  color of "Red means stop.", the row shows both sides with their tags, so the two sides no longer
+  read the same while the row says it was rewritten.
 - **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After
   the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
   in their place, the selection clears, and the list is drawn again when the run ends, so a

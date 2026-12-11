@@ -199,8 +199,9 @@
     width: 380px;
 }
 
+/* Wide enough that Hearing Impaired (SDH) and Visually Impaired (AD) keep their state beside them. */
 .et-action-panel[data-kind="properties"] {
-    width: 360px;
+    width: 440px;
 }
 
 /* The bar's Move menu. */
