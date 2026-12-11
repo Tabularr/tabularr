@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
+use App\Core\Utils\ListWords;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\AudioCodecMatcher;
 use App\Tasks\TrackEdit\StreamKind;
@@ -50,7 +51,7 @@ final class AudioTrackRemovalSelector
             $details[] = FileReportDetail::text(TrackSelector::note(
                 $name,
                 $reason !== null,
-                $because ?? ($position->selected ? self::NOTHING_REMOVES_IT : $position->because),
+                $because ?? ($position->selected ? $this->keptBecause($track, $file->originalLanguage, $options) ?? self::NOTHING_REMOVES_IT : $position->because),
                 ' to remove',
             ));
             if ($reason !== null) {
@@ -89,6 +90,34 @@ final class AudioTrackRemovalSelector
             $options->removeUntagged && !$tagged => ['Undetermined', 'it has no language, and Remove Undetermined Audio is on'],
             default => null,
         };
+    }
+
+    /**
+     * Each setting that keeps a track no rule removes, in the words its note gives, as in "its
+     * language, English, is in Audio Languages to Keep", or null when no setting names the track.
+     */
+    private function keptBecause(TrackSnapshot $track, string $original, AudioTrackRemovalOptions $options): ?string
+    {
+        $because = [];
+        if (TrackRemovalLanguages::isUntagged($track->rawLanguage)) {
+            $because[] = 'it has no language, and Remove Undetermined Audio is off';
+        } elseif ($options->languagesToKeep !== []) {
+            $because[] = $this->languages->keptBy($track->rawLanguage, self::named($this->selector->languageName($track->rawLanguage), $track->rawLanguage), $options->languagesToKeep, $original, 'Audio Languages to Keep');
+        }
+        if ($options->codecsToKeep !== [] && AudioCodecMatcher::matches($track, $options->codecsToKeep)) {
+            $because[] = 'its codec, ' . self::named(TrackSelector::audioFormat($track), $track->format) . ', is in Audio Codecs to Keep';
+        }
+        if ($track->channels !== null) {
+            $because[] = match (true) {
+                $options->minChannels > 0 && $options->maxChannels > 0 => 'it has ' . $track->channels . ' channels, within Minimum Channels to Keep and Maximum Channels to Keep, which are ' . $options->minChannels . ' and ' . $options->maxChannels,
+                $options->minChannels > 0 => 'it has ' . $track->channels . ' channels, no fewer than Minimum Channels to Keep, which is ' . $options->minChannels,
+                $options->maxChannels > 0 => 'it has ' . $track->channels . ' channels, no more than Maximum Channels to Keep, which is ' . $options->maxChannels,
+                default => null,
+            };
+        }
+        $because = array_values(array_filter($because, static fn(?string $clause): bool => $clause !== null));
+
+        return $because === [] ? null : ListWords::joined($because);
     }
 
     /** A value as a note names it, its tag as written when it has no name, or "none". */

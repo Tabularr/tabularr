@@ -129,8 +129,8 @@ Audio 4  French   AC-3          6 channels
 ```text title="After"
 Removed 2 audio tracks
 Removed: English, French
-Tabularr did not pick audio 1 (English, TrueHD Atmos), because no removal option names it.
-Tabularr did not pick audio 2 (English, AC3), because no removal option names it.
+Tabularr did not pick audio 1 (English, TrueHD Atmos), because its language, English, is in Audio Languages to Keep.
+Tabularr did not pick audio 2 (English, AC3), because its language, English, is in Audio Languages to Keep.
 Tabularr picked audio 3 (English, AC3) to remove, because it is a commentary track, which Remove Commentary Tracks removes.
 Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not in Audio Languages to Keep.
 ```
