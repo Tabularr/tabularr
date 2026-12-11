@@ -46,6 +46,34 @@ final class TrackTitleTransformerTokensTest extends TestCase
         }
     }
 
+    /**
+     * A file's track holds the language alone and its whole tag apart, such as pt and pt-BR, and
+     * the language name of a track is the name of its whole tag where one is known, so {language_name}
+     * and Track Names on Language Name write Portuguese (Brazil). A tag with no name of its own takes
+     * its language's name, and a language changed by the edit names the new language.
+     */
+    public function testTheLanguageNameNamesTheRegionalTagOfTheTrack(): void
+    {
+        $names = ['PT' => 'Portuguese', 'PT-BR' => 'Portuguese (Brazil)', 'EN' => 'English', 'EN-US' => 'English (United States)'];
+        $transformer = new TrackTitleTransformer();
+
+        self::assertSame('Portuguese (Brazil)', $transformer->tokenValues($this->stream(['language' => 'pt', 'rawLanguage' => 'pt-BR']), $names)['language_name']);
+        self::assertSame('English (United States)', $transformer->tokenValues($this->stream(['language' => 'en', 'rawLanguage' => 'en-US']), $names)['language_name']);
+        self::assertSame('Portuguese', $transformer->tokenValues($this->stream(['language' => 'pt', 'rawLanguage' => 'pt-AO']), $names)['language_name']);
+        self::assertSame('Portuguese', $transformer->tokenValues($this->stream(['language' => 'pt', 'rawLanguage' => '']), $names)['language_name']);
+
+        $edited = $this->stream(['language' => 'pt', 'rawLanguage' => 'pt-BR']);
+        $edited->language = 'en';
+        self::assertSame('English', $transformer->tokenValues($edited, $names)['language_name']);
+
+        $named = $this->stream(['language' => 'pt', 'rawLanguage' => 'pt-BR']);
+        $transformer->applyBaseTitleOperation($named, 'language_name', null, $names);
+        self::assertSame('Portuguese (Brazil)', $named->title);
+        $templated = $this->stream(['language' => 'en', 'rawLanguage' => 'en-US']);
+        $transformer->applyBaseTitleOperation($templated, 'template', '{language_name} {channels}', $names);
+        self::assertSame('English (United States) 2.0', $templated->title);
+    }
+
     public function testSampleRateRoundsFractionalKilohertzToOneDecimal(): void
     {
         $values = (new TrackTitleTransformer())->tokenValues($this->stream(['samplingRate' => 44123]), []);
@@ -428,7 +456,7 @@ final class TrackTitleTransformerTokensTest extends TestCase
             0,
             0,
             $overrides['language'] ?? 'en',
-            'en',
+            $overrides['rawLanguage'] ?? 'en',
             $overrides['title'] ?? '',
             $overrides['format'] ?? 'AAC',
             array_key_exists('channels', $overrides) ? $overrides['channels'] : 2,

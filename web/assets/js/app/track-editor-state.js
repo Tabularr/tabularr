@@ -448,7 +448,8 @@ function releaseHeldChanges(file) {
  * The hand edits as the Tracks Preset Builder's result reads them, by file id and then by each
  * track's stream order: the keep, the language, the title, the flag decisions, and the place
  * of each track in a file reordered by hand, as applyManualOverrides lays them over a plan. A
- * language cleared by hand leaves the track's own, as it does there.
+ * language cleared by hand is sent as the track's own language, because applyManualOverrides
+ * then writes no language and the track keeps its own, even where a preset gives it another.
  *
  * @returns {Record<string, Record<string, HandEdit>>}
  */
@@ -467,8 +468,8 @@ function handEditsByStreamOrder() {
         if (typeof override.keep === "boolean") {
             edit.keep = override.keep;
         }
-        if (override.language && override.language.value !== "") {
-            edit.language = override.language.value;
+        if (override.language) {
+            edit.language = override.language.value !== "" ? override.language.value : track.originalLanguage;
         }
         if (override.title) {
             edit.title = override.title.value;
