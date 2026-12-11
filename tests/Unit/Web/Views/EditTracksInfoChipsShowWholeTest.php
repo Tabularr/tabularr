@@ -54,9 +54,12 @@ final class EditTracksInfoChipsShowWholeTest extends TestCase
     private static function twoLineBreakpoint(): int
     {
         preg_match_all('/@container\s+et-list\s*\(\s*width\s*<\s*(\d+)px\s*\)/', self::css(self::SHEET), $matches);
-        self::assertNotEmpty($matches[1], 'The sheet has a container query for the two line row.');
+        $widths = array_map(intval(...), $matches[1]);
+        if ($widths === []) {
+            self::fail('The sheet has no container query for the two line row.');
+        }
 
-        return max(array_map(intval(...), $matches[1]));
+        return max($widths);
     }
 
     /**
