@@ -138,8 +138,8 @@ final class TrackEditorPresenter
     /**
      * The base languages and the common regional tags of the language catalog, as the Edit
      * Tracks picker draws them: a code reads as `EN (English)`, and a regional tag reads as the
-     * language field shows it, with the name the field's name map gives it, such as
-     * `pt-BR Portuguese (Brazil)`, or as itself where the map gives none.
+     * language field shows it, with its name beside it, such as `pt-BR Portuguese (Brazil)` and
+     * `en-US English (United States)`.
      *
      * @return list<array{value:string,label:string}>
      */
@@ -149,7 +149,7 @@ final class TrackEditorPresenter
         foreach ($this->languageCatalog->baseLanguages() as $entry) {
             $options[] = ['value' => $entry->value, 'label' => strtoupper($entry->value) . ' (' . $entry->label . ')'];
         }
-        $names = $this->languageUtils->displayNameMap();
+        $names = $this->languageUtils->regionalTagNames();
         foreach ($this->languageCatalog->commonRegionalTags() as $entry) {
             $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? $entry->value . ' ' . $names[$entry->value] : $entry->value];
         }
@@ -362,9 +362,11 @@ final class TrackEditorPresenter
     /**
      * Modal-level title-format config: the token picker catalog, the premade
      * formats, the saved user formats, and the language display-name map so the
-     * client can re-resolve {language_name} as a user edits a language.
+     * client can re-resolve {language_name} as a user edits a language. The Language
+     * field and the Select bar read the names of the regional tags as well, such as
+     * `English (United States)` for en-US, which `{language_name}` does not use.
      *
-     * @return array{tokens: list<array{id:string,label:string,description:string,kinds:list<string>}>, premades: list<array{name:string,template:string}>, saved: list<array{id:string,name:string,template:string}>, languageNames: array<string,string>}
+     * @return array{tokens: list<array{id:string,label:string,description:string,kinds:list<string>}>, premades: list<array{name:string,template:string}>, saved: list<array{id:string,name:string,template:string}>, languageNames: array<string,string>, regionalNames: array<string,string>}
      */
     public function titleFormatConfig(): array
     {
@@ -373,6 +375,7 @@ final class TrackEditorPresenter
             'premades'      => SettingsRegistry::TRACK_TITLE_PREMADE_FORMATS,
             'saved'         => $this->savedTitleFormats(),
             'languageNames' => $this->languageUtils->displayNameMap(),
+            'regionalNames' => $this->languageUtils->regionalTagNames(),
         ];
     }
 

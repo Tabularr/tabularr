@@ -2381,6 +2381,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The .plexmatch Files panel says Not possible on every Episode Matching card whose order
+  Plex does not show the series in.** A card whose order has every file at its own episode number,
+  such as TMDB Aired of Last Resort while Plex shows TVDB Aired, said Not needed. It now says "Plex
+  does not show this series in this order.", as the card of an order with files at other numbers
+  already did.
+- **UI — The websites write the version as the release is named, such as 0.1.0-beta.** The home
+  page, the download page, and the changelog pages wrote "0.1.0 beta", while the preset website
+  wrote "0.1.0-beta".
+- **UI — Edit Tracks names every regional language and writes its tag the same way everywhere.**
+  The language picker, a track's Language field, and the Select bar name each regional tag, such
+  as en-US English (United States) and es-MX Spanish (Mexico), as they named es-419 and pt-BR. A
+  tag Tabularr has no name for is written as tags are, such as en-AU, where the Select bar wrote
+  en-au.
+- **Library — The refusals for a Media Type, a media_type in config.json, and a title folder
+  exception name their path as Show Paths As says.** With Client Paths, the refusal for a Media
+  Type its connection does not hold, for an invalid media_type in config.json, and for each kind
+  of invalid title folder exception named the path as the server holds it.
+- **Docs — CHANGELOG.md holds each entry once and whole.** A copy of the entry about the green
+  check of a subtitle whose check found nothing sure stopped after two lines, and the check of
+  CHANGELOG.md refuses an entry that stops partway through a sentence.
 - **UI — Edit Tracks shows every Info chip whole in windows from about 1140 to 1400 pixels
   wide.** A list narrower than 1313 pixels puts each track on two lines, as it already did in a
   1024 pixel window, so the chips of a 4K Dolby Vision video no longer read "4… 2… 1… D…".
@@ -2650,8 +2670,6 @@ All notable changes to this project are documented here. The format follows
   The runner read the mark when the run ended, after the script had changed its files, so the run
   failed at its end.
 
-- **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
-  row whose check came back Audio sync unclear, Too few lines, Only a dub, or Audio not read showed
 - **Connections — A library scan and Get Latest name each connection they could not read.** Library
   Scan, Scan & Update, and Get Latest from Media Managers, TheTVDB, TMDB, or a media server open
   their message with one sentence that names each Sonarr, Radarr, Lidarr, provider, or media

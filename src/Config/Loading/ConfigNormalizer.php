@@ -439,7 +439,7 @@ final class ConfigNormalizer
                     ->withCategory(LogCategory::forClass(self::class));
             }
 
-            $mediaTypeResult = $this->normalizeMediaType(Cast::toString($pathDefinition['media_type'] ?? MediaKind::UNKNOWN_PATH_TYPE), $libraryId, $written);
+            $mediaTypeResult = $this->normalizeMediaType(Cast::toString($pathDefinition['media_type'] ?? MediaKind::UNKNOWN_PATH_TYPE), $libraryId, $path);
             if ($mediaTypeResult->isFailure()) {
                 return $mediaTypeResult;
             }
@@ -455,13 +455,15 @@ final class ConfigNormalizer
                 if ($expectedKind !== null && MediaKind::fromPathType($mediaType) !== $expectedKind) {
                     // The words are the dialog's, because the Add Library Path save shows them
                     // beside the fields they name.
-                    return Result::invalidArgumentFailure(sprintf(
-                        '%s holds %s, so Media Type of %s must be %s.',
-                        LogText::name($connections[$connectionId]->name),
-                        $expectedKind->pluralNoun(),
-                        LogText::path($path),
-                        LogText::name($expectedKind->label()),
-                    ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    $mismatch = PathMessage::of('{connection} holds {kinds}, so Media Type of {path} must be {kind}.', ['{path}' => $path], [
+                        '{connection}' => LogText::name($connections[$connectionId]->name),
+                        '{kinds}'      => $expectedKind->pluralNoun(),
+                        '{kind}'       => LogText::name($expectedKind->label()),
+                    ]);
+
+                    return Result::invalidArgumentFailure($mismatch->text(), LogLevel::Warning)
+                        ->withPathMessage($mismatch)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
             }
 
@@ -600,35 +602,34 @@ final class ConfigNormalizer
             return Result::successWithArray([], '', LogLevel::Debug);
         }
         if (!is_array($raw)) {
-            return self::refuseException('The title folder exceptions of path ' . $path . ' must be a list.');
+            return self::refuseException(PathMessage::of('The title folder exceptions of path {path} must be a list.', ['{path}' => $path]));
         }
 
         $exceptions = [];
         $seen = [];
         foreach ($raw as $entry) {
             if (!is_array($entry)) {
-                return self::refuseException('Each title folder exception of path ' . $path . ' must name a folder and a depth.');
+                return self::refuseException(PathMessage::of('Each title folder exception of path {path} must name a folder and a depth.', ['{path}' => $path]));
             }
             $folder = Cast::toString($entry['folder'] ?? '');
             if (PathNormalizer::isBlank($folder)) {
-                return self::refuseException('A title folder exception of path ' . $path . ' names no folder.');
+                return self::refuseException(PathMessage::of('A title folder exception of path {path} names no folder.', ['{path}' => $path]));
             }
             if (str_contains($folder, '/') || str_contains($folder, '\\') || $folder === '.' || $folder === '..') {
-                return self::refuseException('The title folder exception "' . $folder . '" of path ' . $path . ' must name one folder directly under the path.');
+                return self::refuseException(PathMessage::of('The title folder exception "{folder}" of path {path} must name one folder directly under the path.', ['{path}' => $path], ['{folder}' => $folder]));
             }
             $rawDepth = $entry['title_depth'] ?? null;
             $depth = is_int($rawDepth) || (is_string($rawDepth) && preg_match('/^\d+$/', $rawDepth) === 1) ? (int) $rawDepth : -1;
             if ($depth < 0 || $depth > TitleFolderException::MAX_TITLE_DEPTH) {
-                return self::refuseException(sprintf(
-                    'The title folder exception "%s" of path %s must set a depth from 0 to %d.',
-                    $folder,
-                    $path,
-                    TitleFolderException::MAX_TITLE_DEPTH,
+                return self::refuseException(PathMessage::of(
+                    'The title folder exception "{folder}" of path {path} must set a depth from 0 to {most}.',
+                    ['{path}' => $path],
+                    ['{folder}' => $folder, '{most}' => (string) TitleFolderException::MAX_TITLE_DEPTH],
                 ));
             }
             $key = PathNormalizer::onDiskKey($folder);
             if (isset($seen[$key])) {
-                return self::refuseException('Path ' . $path . ' names the folder "' . $folder . '" in two title folder exceptions.');
+                return self::refuseException(PathMessage::of('Path {path} names the folder "{folder}" in two title folder exceptions.', ['{path}' => $path], ['{folder}' => $folder]));
             }
             $seen[$key] = true;
             // A depth counted from the folder reads one component more than it says.
@@ -642,13 +643,16 @@ final class ConfigNormalizer
     }
 
     /**
-     * The failure for an invalid title folder exception.
+     * The failure for an invalid title folder exception, which carries its sentence with the path
+     * kept apart, so the Libraries dialogs name the path as Show Paths As says.
      *
      * @return Result<list<TitleFolderException>>
      */
-    private static function refuseException(string $message): Result
+    private static function refuseException(PathMessage $message): Result
     {
-        return Result::invalidArgumentFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        return Result::invalidArgumentFailure($message->text(), LogLevel::Warning)
+            ->withPathMessage($message)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -809,7 +813,7 @@ final class ConfigNormalizer
     /**
      * A path's `media_type`, lowercased: a {@see MediaKind} value, or `unknown` for a path
      * with no kind. A refusal names the library, the value as written, what it may be, and
-     * the path.
+     * the path, which it carries apart from the words, so it follows Show Paths As.
      *
      * @return Result<string>
      */
@@ -818,12 +822,15 @@ final class ConfigNormalizer
         $mediaType = strtolower(trim($written));
         if ($mediaType !== MediaKind::UNKNOWN_PATH_TYPE && MediaKind::fromPathType($mediaType) === null) {
             $allowed = array_map(static fn(MediaKind $kind): string => $kind->value, MediaKind::cases());
+            $invalid = PathMessage::of(
+                'A path of library {library} has media_type "{written}" in config.json, which may be {allowed}, or {unknown}: {path}',
+                ['{path}' => $path],
+                ['{library}' => $libraryId, '{written}' => $written, '{allowed}' => implode(', ', $allowed), '{unknown}' => MediaKind::UNKNOWN_PATH_TYPE],
+            );
 
-            return Result::invalidArgumentFailure(
-                'A path of library ' . $libraryId . ' has media_type "' . $written . '" in config.json, which may be '
-                . implode(', ', $allowed) . ', or ' . MediaKind::UNKNOWN_PATH_TYPE . ': ' . LogText::path($path),
-                LogLevel::Warning,
-            )->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($invalid->text(), LogLevel::Warning)
+                ->withPathMessage($invalid)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithString($mediaType, '', LogLevel::Debug);

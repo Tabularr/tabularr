@@ -51,7 +51,7 @@ final class SiteCapitalsTest extends TestCase
         foreach (['About', 'Brand', 'Changelog', 'Feedback', 'Search', 'Presets', 'Inbox', '404', '500', 'Metadata', 'Statistics', 'Tasks', 'Versions', 'Product', 'Added', '2020'] as $word) {
             yield $word => [$word, true];
         }
-        foreach (['Version 0.1.0 beta', 'Version 1.0.0', 'Auto Tagging', 'Media Table', 'New Subtitles', 'Presets / Collections', 'Presets / People'] as $name) {
+        foreach (['Version 0.1.0-beta', 'Version 1.0.0', 'Auto Tagging', 'Media Table', 'New Subtitles', 'Presets / Collections', 'Presets / People'] as $name) {
             yield $name => [$name, true];
         }
         foreach (['Make it yours', 'How it began', 'Your table', 'Every source', 'Extend it', 'And more', 'Desktop app', 'On this page', 'Built with open source', 'Before 2018', 'Task categories', 'Before You Update', 'Works with', 'Reply address', ''] as $phrase) {

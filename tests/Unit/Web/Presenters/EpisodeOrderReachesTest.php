@@ -399,6 +399,25 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * 510 item 1: on Last Resort with TMDB Aired chosen, an order that has every file at its own
+     * number while Plex shows the series in another order, the panel said Not needed, and on A
+     * Million Little Things, whose TMDB Aired has files at other numbers, it said Not possible. The
+     * panel is about the card's order, which Plex does not show in either, so both say Not possible.
+     */
+    public function testThePlexmatchPanelOfAnOrderPlexDoesNotShowIsNotPossibleWhetherOrNotItFits(): void
+    {
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+        $notShown = [EpisodeOrderReach::NOT_POSSIBLE, 'Plex does not show this series in this order.'];
+
+        foreach ([self::dvd(), self::aired()] as $card) {
+            $panel = self::named(self::row([$card, self::tvdb()], [self::tabularr(1), self::plex(1, [0, 1])], $right)->reaches(0, new DateFormatter()), '.plexmatch Files');
+            self::assertSame($notShown, [$panel->state, $panel->why], $card->label);
+        }
+        $shown = self::named(self::row([self::dvd(), self::tvdb()], [self::tabularr(0), self::plex(0, [0, 1])], $right)->reaches(0, new DateFormatter()), '.plexmatch Files');
+        self::assertSame([EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.'], [$shown->state, $shown->why], 'Plex shows the order and every file right.');
+    }
+
+    /**
      * The proof of the panel's promise: over every mix of the orders Plex shows and lists, their
      * counts, and the libraries' NFO reading, the panel offers Write .plexmatch Files only where
      * {@see PlexmatchRule}, which the decider asks too, plans a file.

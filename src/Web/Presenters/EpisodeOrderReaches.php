@@ -376,7 +376,8 @@ final class EpisodeOrderReaches
      * provider does. The hints are then for exactly those files, at the numbers Plex lists their
      * episodes at. Another order Plex lists that has every file at its own number changes nothing
      * here, because the panel is about the card's order alone. Not needed is said only while Plex
-     * shows every file right, and an order without counts gets no advice.
+     * shows the series in the card's order and shows every file right, and an order without counts
+     * gets no advice.
      */
     private static function plexmatch(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
     {
@@ -386,13 +387,9 @@ final class EpisodeOrderReaches
         if ($no !== null) {
             return $panel($no[0], $no[1]);
         }
-        $shownWrong = self::plexShownWrong($row);
-        if ($line->fitsEvery() && $shownWrong === 0) {
-            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
-        }
         $facts = self::plexmatchFacts($row);
         if ($line->fitsEvery()) {
-            return self::plexmatchShownWrong($row, $card, $facts, $panel);
+            return self::plexmatchFits($row, $card, $facts, $panel);
         }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER);
@@ -426,13 +423,15 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * The .plexmatch panel of an order that has every file at its own number while Plex shows files of
-     * it as the wrong episode: Write Files where every Plex library shows the series in this order
-     * and none reads NFO files, with the hints for exactly those files.
+     * The .plexmatch panel of an order that has every file at its own number. Where Plex does not show
+     * the series in this order it says so, as it does for an order with files at other numbers, so
+     * the panel speaks of the card's order alone. Where Plex shows it, the panel is Not needed while
+     * Plex shows every file right, and otherwise offers Write Files where no library reads NFO files,
+     * with the hints for exactly the files Plex shows wrong.
      *
      * @param \Closure(string, string, ?EpisodeOrderWayAction=): EpisodeOrderReach $panel
      */
-    private static function plexmatchShownWrong(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, \Closure $panel): EpisodeOrderReach
+    private static function plexmatchFits(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, \Closure $panel): EpisodeOrderReach
     {
         $plex = array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
         // The In Plex cell counts the files Plex shows wrong, so the sentence leaves the count out.
@@ -442,6 +441,7 @@ final class EpisodeOrderReaches
             $facts->ordersDiffer => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->orderUnread) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::ORDER_UNREAD),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::NOT_SHOWN),
+            $facts->shownWrong === 0 => $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.'),
             $facts->readsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::READS_NFO),
             default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderWayAction::WritePlexmatch),
         };

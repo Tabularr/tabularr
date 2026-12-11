@@ -15,6 +15,7 @@ import {iconClasses} from "app/icons";
 import {pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
 import {searchFieldHtml} from "app/search-field";
 import {toast} from "app/toast";
+import {languageTagText} from "app/language-field";
 import {languageDisplayName} from "app/track-editor-rows";
 import {
     clickChip,
@@ -95,7 +96,7 @@ function menuEl() {
 
 /** @param {string} key @returns {string} */
 function languageLabel(key) {
-    return key === "" ? "None" : (languageDisplayName(key) || key);
+    return key === "" ? "None" : (languageDisplayName(key) || languageTagText(key));
 }
 
 /** @param {string} label @param {string} chipsHtml @returns {string} */
@@ -313,7 +314,7 @@ function noteHtml(text) {
 function menuHtml(kind, options, query) {
     if (kind === "language") {
         const rowsHtml = options.language.slice(fold.language).map((key) => menuItemHtml(query, "language", key,
-            languageLabel(key), key !== "" ? `<span class="menu-item-meta">${escapeHtml(key)}</span>` : "")).join("");
+            languageLabel(key), key !== "" ? `<span class="menu-item-meta">${escapeHtml(languageTagText(key))}</span>` : "")).join("");
         return '<div class="menu-search">' + searchFieldHtml({small: true, fill: true, attributes: {
             "class": "et-selector-menu-find", "placeholder": "Find a language", "aria-label": "Find a language",
             "autocomplete": "off", "spellcheck": "false",

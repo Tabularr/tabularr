@@ -320,7 +320,7 @@ final class ConfigNormalizerTest extends TestCase
         ], []);
         $this->assertTrue($result->isFailure());
         $this->assertSame(
-            'A path of library a has media_type "bluray" in config.json, which may be movie, series, music, or unknown: ' . $this->tempDir . '/movies',
+            'A path of library a has media_type "bluray" in config.json, which may be movie, series, music, or unknown: ' . PathNormalizer::forDisplay($this->tempDir . '/movies'),
             $result->getMessage(),
         );
     }
@@ -1402,7 +1402,7 @@ final class ConfigNormalizerTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString($reason, $result->getMessage());
-        $this->assertStringContainsString(PathNormalizer::normalize($this->tempDir . '/shows'), $result->getMessage());
+        $this->assertStringContainsString(PathNormalizer::forDisplay($this->tempDir . '/shows'), $result->getMessage());
     }
 
     /** Two spellings of one folder are one folder exactly where two spellings of a path are. */
