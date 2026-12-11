@@ -21,6 +21,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -1661,7 +1662,7 @@ class LibraryRepository
         $this->logger->info(sprintf(
             'Folded %s of the library path "%s" into its row %d, so the library holds one row of it.',
             CountFormatter::withNoun(count($retiredIds), 'retired row', 'retired rows'),
-            $path,
+            LogText::path($path),
             $keptId,
         ), LogCategory::forClass(self::class));
 
