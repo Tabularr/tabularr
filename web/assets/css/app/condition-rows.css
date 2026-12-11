@@ -224,7 +224,7 @@
         --shared-builder-label: block;
         --shared-builder-row-gap: var(--space-1);
 
-        grid-template-columns: 84px minmax(0, 1fr) 138px var(--builder-operator-width) 90px;
+        grid-template-columns: 84px minmax(0, 1fr) 164px var(--builder-operator-width) 90px;
     }
 
     .shared-builder-fold .condition-track-combobox {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Libraries;
 
+use App\Config\LibraryPathOverlap;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
@@ -21,7 +22,9 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\PathMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -715,9 +718,15 @@ class LibraryRepository
     {
         $this->logger->debug('syncFromConfig: processing ' . count($libraries) . ' libraries', LogCategory::forClass(self::class));
 
-        $validationError = self::sharedName($libraries) ?? $this->validateNoPathOverlaps($libraries);
-        if ($validationError !== null) {
-            return Result::invalidArgumentFailure($validationError, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        $duplicateRefusal = self::sharedName($libraries);
+        if ($duplicateRefusal !== null) {
+            return Result::invalidArgumentFailure($duplicateRefusal, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $overlap = $this->validateNoPathOverlaps($libraries);
+        if ($overlap !== null) {
+            return Result::invalidArgumentFailure($overlap->text(), LogLevel::Warning)
+                ->withPathMessage($overlap)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         $syncFailure = null;
@@ -749,13 +758,13 @@ class LibraryRepository
 
                     $upsertResult = $this->upsertLibraryFromConfig($configKey, $name, $description, $library->kind, $previousKeys[$configKey] ?? null);
                     if ($upsertResult->isFailure()) {
-                        $syncFailure = $upsertResult;
+                        $syncFailure = LibrarySaveFailure::named($upsertResult, $name);
                         return false;
                     }
                     $libraryId = $upsertResult->getValue();
                     $activeLibraryIds[] = $libraryId;
 
-                    $pathsResult = $this->syncLibraryPathsFromConfig($libraryId, $library->paths, $libraryPathDeletedPaths, $library->refusedPaths !== [], $movedRows);
+                    $pathsResult = $this->syncLibraryPathsFromConfig($libraryId, $name, $library->paths, $libraryPathDeletedPaths, $library->refusedPaths !== [], $movedRows);
                     if ($pathsResult->isFailure()) {
                         $syncFailure = $pathsResult;
                         return false;
@@ -1344,6 +1353,13 @@ class LibraryRepository
      * A path in `$movedRows` takes that row, which another library held, and no library of the
      * save retires one of those rows. See {@see movedPathRows()}.
      *
+     * A library holds one row of a path. The rows of a path are matched without regard to letter
+     * case, and when a library holds a live row and retired ones of a path, which a move into a
+     * library that had retired the path left before, the live row is the path's row and the
+     * retired ones are folded into it, see {@see foldRetiredRows()}. Reviving a retired row beside
+     * the live one would break the unique index of the live paths and fail the whole save.
+     *
+     * @param string $libraryName the library's name, which a failed write names to the reader
      * @param list<LibraryPath> $paths
      * @param list<string> $removedPaths Populated on the way out with the paths this call
      *                                   retired, whose deleted_at went from NULL to a time.
@@ -1351,10 +1367,10 @@ class LibraryRepository
      *
      * @return Result<null>
      */
-    private function syncLibraryPathsFromConfig(int $libraryId, array $paths, array &$removedPaths = [], bool $keepsOthers = false, array $movedRows = []): Result
+    private function syncLibraryPathsFromConfig(int $libraryId, string $libraryName, array $paths, array &$removedPaths = [], bool $keepsOthers = false, array $movedRows = []): Result
     {
         $existingResult = $this->sqliteStatementRunner->fetchAll(
-            'SELECT id, path FROM library_paths WHERE library_id = :library_id',
+            'SELECT id, path, deleted_at FROM library_paths WHERE library_id = :library_id ORDER BY id',
             [':library_id' => [$libraryId, SQLITE3_INTEGER]],
             'syncLibraryPathsFromConfig existing',
             LogCategory::forClass(self::class),
@@ -1363,12 +1379,26 @@ class LibraryRepository
             return $existingResult;
         }
 
+        // Each path's row is its live row, or the newest of its retired rows when it has no live
+        // one, and every other row of the path is listed to be folded into it.
         $existing = [];
+        $retiredByKey = [];
         foreach ($existingResult->getValue() as $row) {
-            $existing[strtolower(trim(RowCast::string($row['path'] ?? '')))] = [
+            $key = strtolower(trim(RowCast::string($row['path'] ?? '')));
+            $candidate = [
                 'id'   => RowCast::int($row['id'] ?? 0),
                 'path' => trim(RowCast::string($row['path'] ?? '')),
+                'live' => ($row['deleted_at'] ?? null) === null,
             ];
+            $current = $existing[$key] ?? null;
+            if ($current !== null && $current['live'] && !$candidate['live']) {
+                $retiredByKey[$key][] = $candidate['id'];
+                continue;
+            }
+            if ($current !== null && !$current['live']) {
+                $retiredByKey[$key][] = $current['id'];
+            }
+            $existing[$key] = $candidate;
         }
 
         $activePathIds = [];
@@ -1391,11 +1421,13 @@ class LibraryRepository
                 $connectionId = $connResult->getValue();
             }
 
-            $existingRow = $existing[strtolower($path)] ?? null;
-            $movedRowId = $movedRows[strtolower($path)] ?? null;
+            $key = strtolower($path);
+            $existingRow = $existing[$key] ?? null;
+            $movedRowId = $movedRows[$key] ?? null;
 
             // The row the path had in its earlier library comes before a row this library
-            // retired, so the path keeps the first scan and the media servers it has now.
+            // retired, so the path keeps the first scan and the media servers it has now, and
+            // the retired row is folded into it, so the library holds one row of the path.
             if ($movedRowId !== null && ($existingRow === null || RowCast::int($existingRow['id']) !== $movedRowId)) {
                 $moveResult = $this->sqliteStatementRunner->execute(
                     'UPDATE library_paths SET library_id = :library_id, path = :path, media_type = :media_type, title_depth = :title_depth, media_manager_connection_id = :connection_id, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
@@ -1412,12 +1444,17 @@ class LibraryRepository
                     LogCategory::forClass(self::class),
                 );
                 if ($moveResult->isFailure()) {
-                    return $moveResult;
+                    return LibrarySaveFailure::named($moveResult, $libraryName, $path);
+                }
+
+                $foldResult = $this->foldRetiredRows($movedRowId, [...($existingRow === null ? [] : [$existingRow['id']]), ...($retiredByKey[$key] ?? [])], $path);
+                if ($foldResult->isFailure()) {
+                    return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
 
                 $bindResult = $this->replaceMediaServerBindings($movedRowId, $libraryPath->mediaServers);
                 if ($bindResult->isFailure()) {
-                    return $bindResult;
+                    return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
                 $activePathIds[] = $movedRowId;
@@ -1441,12 +1478,17 @@ class LibraryRepository
                     LogCategory::forClass(self::class),
                 );
                 if ($updateResult->isFailure()) {
-                    return $updateResult;
+                    return LibrarySaveFailure::named($updateResult, $libraryName, $path);
+                }
+
+                $foldResult = $this->foldRetiredRows(RowCast::int($existingRow['id']), $retiredByKey[$key] ?? [], $path);
+                if ($foldResult->isFailure()) {
+                    return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
 
                 $bindResult = $this->replaceMediaServerBindings(RowCast::int($existingRow['id']), $libraryPath->mediaServers);
                 if ($bindResult->isFailure()) {
-                    return $bindResult;
+                    return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
                 $activePathIds[] = RowCast::int($existingRow['id']);
@@ -1484,13 +1526,13 @@ class LibraryRepository
                 LogCategory::forClass(self::class),
             );
             if ($insertResult->isFailure()) {
-                return $insertResult;
+                return LibrarySaveFailure::named($insertResult, $libraryName, $path);
             }
 
             $newPathId = (int) $this->db->lastInsertRowID();
             $bindResult = $this->replaceMediaServerBindings($newPathId, $libraryPath->mediaServers);
             if ($bindResult->isFailure()) {
-                return $bindResult;
+                return LibrarySaveFailure::named($bindResult, $libraryName, $path);
             }
 
             $activePathIds[] = $newPathId;
@@ -1557,6 +1599,80 @@ class LibraryRepository
         }
 
         return Result::success('Library paths synced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Folds the retired rows `$retiredIds` of a library's path into the row `$keptId` the library
+     * keeps for it, so the library holds one row of the path.
+     *
+     * The kept row takes the start of a first scan a retired row recorded when it has none and a
+     * file row still lies under the path, which is the rule a path added again follows, see
+     * docs/LIBRARY_SCAN_CONTRACT.md "Before a library's first scan has started". The retired rows
+     * and their media server rows are then deleted. Nothing else names a retired row: a file
+     * names its library, not its path row, and a rule that names a removed folder reads it as
+     * removed whether its row is kept or not. A live row in the list is left to the save, which
+     * retires it when the config no longer lists it.
+     *
+     * @param list<int> $retiredIds
+     * @return Result<null>
+     */
+    private function foldRetiredRows(int $keptId, array $retiredIds, string $path): Result
+    {
+        $retiredIds = array_values(array_diff(array_unique($retiredIds), [$keptId]));
+        if ($retiredIds === []) {
+            return Result::success('No retired row of the path to fold.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $in = SqlFragment::placeholders($retiredIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        [$fileLo, $fileHi] = PathNormalizer::prefixRange($path);
+        $startResult = $this->sqliteStatementRunner->execute(
+            'UPDATE library_paths
+                SET first_scan_started_at = (SELECT MAX(retired.first_scan_started_at) FROM library_paths retired
+                                              WHERE retired.id IN (' . $in->sql . ') AND retired.deleted_at IS NOT NULL)
+              WHERE id = :kept_id
+                AND first_scan_started_at IS NULL
+                AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.file_path >= :file_lo AND mf.file_path < :file_hi)',
+            array_merge([
+                ':kept_id' => [$keptId, SQLITE3_INTEGER],
+                ':file_lo' => [$fileLo, SQLITE3_TEXT],
+                ':file_hi' => [$fileHi, SQLITE3_TEXT],
+            ], $in->bindings),
+            'foldRetiredRows first scan',
+            LogCategory::forClass(self::class),
+        );
+        if ($startResult->isFailure()) {
+            return $startResult;
+        }
+
+        $serversResult = $this->sqliteStatementRunner->execute(
+            'DELETE FROM library_path_media_servers
+              WHERE library_path_id IN (SELECT id FROM library_paths WHERE id IN (' . $in->sql . ') AND deleted_at IS NOT NULL)',
+            $in->bindings,
+            'foldRetiredRows media servers',
+            LogCategory::forClass(self::class),
+        );
+        if ($serversResult->isFailure()) {
+            return $serversResult;
+        }
+
+        $deleteResult = $this->sqliteStatementRunner->execute(
+            'DELETE FROM library_paths WHERE id IN (' . $in->sql . ') AND deleted_at IS NOT NULL',
+            $in->bindings,
+            'foldRetiredRows delete',
+            LogCategory::forClass(self::class),
+        );
+        if ($deleteResult->isFailure()) {
+            return $deleteResult;
+        }
+
+        $this->logger->info(sprintf(
+            'Folded %s of the library path "%s" into its row %d, so the library holds one row of it.',
+            CountFormatter::withNoun(count($retiredIds), 'retired row', 'retired rows'),
+            LogText::path($path),
+            $keptId,
+        ), LogCategory::forClass(self::class));
+
+        return Result::success('Retired rows of the path folded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1708,8 +1824,12 @@ class LibraryRepository
         return null;
     }
 
-    /** @param list<Library> $libraries */
-    private function validateNoPathOverlaps(array $libraries): ?string
+    /**
+     * The refusal of the first two library paths that overlap, or null when none do.
+     *
+     * @param list<Library> $libraries
+     */
+    private function validateNoPathOverlaps(array $libraries): ?PathMessage
     {
         /** @var list<array{library: string, path: string}> $pathEntries */
         $pathEntries = [];
@@ -1741,13 +1861,7 @@ class LibraryRepository
                     continue;
                 }
 
-                return sprintf(
-                    'Library path "%s" (%s) overlaps with "%s" (%s). Paths must be globally unique and cannot be parent/child of another configured path.',
-                    $left['path'],
-                    $left['library'],
-                    $right['path'],
-                    $right['library'],
-                );
+                return LibraryPathOverlap::refusal($left['path'], $right['path'], $left['library'], $right['library']);
             }
         }
 

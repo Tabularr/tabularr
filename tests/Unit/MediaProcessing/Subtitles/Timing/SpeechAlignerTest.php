@@ -151,6 +151,43 @@ final class SpeechAlignerTest extends TestCase
         self::assertSame([], $alignment->removedLines());
     }
 
+    public function testKeepsAnOpeningInPlaceWhereItsRhythmFitsTheNextRunOfLinesBetter(): void
+    {
+        // An in-sync episode whose opening narration of 27 lines scores a chance peak on the speech
+        // 8.5 minutes in, inside the run of lines the rest of the episode lines up with, which
+        // placed the opening there and took out the 49 lines between before the opening was held
+        // to the ratio of a blip.
+        $lines = self::read('Greys Anatomy S10E09.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Greys Anatomy S10E09.profile.zlib'));
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . '.');
+        self::assertCount(1, $alignment->parts);
+        self::assertTrue($alignment->parts[0]->coversEveryLine());
+        self::assertLessThan(self::TOLERANCE_MS, abs($alignment->parts[0]->offsetMs));
+        self::assertSame([], $alignment->removedLines());
+    }
+
+    public function testKeepsALineThatRunsOverAJoinOfPiecesASecondApart(): void
+    {
+        // An in-sync episode whose lines follow one another 80 ms apart, split into two pieces
+        // whose shifts lie a second apart. Line 135, 3.84 s long and right where it was, ran 0.9 s
+        // past the start of the next piece's first line and was taken out as a line of a scene the
+        // video lacks, though no scene of 3.84 s fits in the second the video lacks there.
+        $lines = self::read('Coming From America (2024) S01E05.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Coming From America (2024) S01E05.profile.zlib'));
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertFalse($alignment->isRefused(), 'Refused: ' . $alignment->refusal?->value . '.');
+        self::assertGreaterThan(1, count($alignment->parts));
+        self::assertSame([], $alignment->removedLines());
+        $at = static fn(int $line): float => ($alignment->partOf($line) ?? self::fail('Line ' . $line . ' was taken out.'))->timeOf($lines[$line - 1][0]);
+        self::assertGreaterThan($at(134), $at(135));
+        self::assertLessThan($at(136), $at(135));
+    }
+
     public function testGivesEachPieceTheSpeedItsOwnDriftShows(): void
     {
         // A television recording's subtitle timed for 23.976 frames a second against the film at
@@ -214,6 +251,44 @@ final class SpeechAlignerTest extends TestCase
         self::assertLessThan(SpeechAligner::MIN_SURE_SHARE, $alignment->sureShare);
     }
 
+    public function testRefusesOneShiftThatStandsOutWhereAStretchOfLinesHasAPlaceOfItsOwn(): void
+    {
+        // An episode's subtitle with an ad break of a minute before each quarter that the video
+        // lacks. In its dense dialogue no piece is sure, and the whole file's best shift, right for
+        // the last quarter only, stands far above chance, which once lined every line up by it,
+        // though the first quarters each have a place of their own a minute or more away.
+        $episode = self::read('Greys Anatomy S10E09.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Greys Anatomy S10E09.profile.zlib'));
+        $count = count($episode);
+        [$lines] = self::subtitleAds($episode, [intdiv($count, 4), intdiv($count, 2), intdiv($count * 3, 4)], 60_000);
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms with a ratio of ' . $alignment->ratio . '.');
+    }
+
+    public function testRefusesOneShiftThatStandsOutWhereThePiecesPutMostLinesSomewhereElse(): void
+    {
+        // An episode's subtitle with three ad breaks the video lacks, of 234, 74, and 86 seconds,
+        // from the subtitle sync corpus. The whole file's best shift, right for the second stretch
+        // only, stands far above chance, which once lined every line up by it, though the one piece
+        // the search found puts the lines five minutes from it.
+        $alignment = self::fixture('Looney Tunes Cartoons S02 with ad breaks');
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms.');
+    }
+
+    public function testRefusesOneShiftThatStandsOutWhereASureStretchHasAPlaceOfItsOwn(): void
+    {
+        // Another release's subtitle of an episode, whose lines run up to seven seconds off the
+        // speech in steps, from the subtitle sync corpus. The first six minutes are sure of a place
+        // 1.7 seconds from the whole file's best shift, which still scores them well above chance
+        // on the slope of their own peak, so the shift once lined every line up by it.
+        $alignment = self::fixture('Bobs Burgers S08E09');
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms.');
+    }
+
     public function testFindsThePalSpeedAmongTheSpeedsOfTheFrameRate(): void
     {
         [$lines, , $profile] = self::broken('pal');
@@ -222,6 +297,21 @@ final class SpeechAlignerTest extends TestCase
 
         self::assertContains(SubtitleSpeed::PalToCinema, $alignment->speedsTried);
         self::assertEqualsWithDelta(25 / 24, $alignment->parts[0]->factor, 0.0005);
+    }
+
+    /**
+     * A person who chose the speeds the check tries gets those and no others, with no change
+     * always among them, and a caller that names none gets the aligner's own.
+     */
+    public function testTriesOnlyTheSpeedsAPersonChose(): void
+    {
+        [$lines, , $profile] = self::broken('pal');
+
+        $without = (new SpeechAligner())->align($profile, self::cues($lines), [SubtitleSpeed::FilmToCinema]);
+
+        self::assertSame([SubtitleSpeed::None, SubtitleSpeed::FilmToCinema], $without->speedsTried);
+        self::assertTrue($without->isRefused() || abs($without->parts[0]->factor - 25 / 24) > 0.0005, 'The PAL speed was not tried, so it was not found.');
+        self::assertSame(SpeechAligner::speedsFor(), (new SpeechAligner())->align($profile, self::cues(array_slice($lines, 0, 10)))->speedsTried);
     }
 
     public function testTakesOutTheLinesOfTheSceneTheVideoLacks(): void
@@ -614,6 +704,14 @@ final class SpeechAlignerTest extends TestCase
         }
 
         return $scored === 0 ? 0.0 : $right / $scored;
+    }
+
+    /** The alignment of a fixture's subtitle with its own profile, as the corpus case it comes from. */
+    private static function fixture(string $name): SpeechAlignment
+    {
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . $name . '.profile.zlib'));
+
+        return (new SpeechAligner())->align($profile, self::cues(self::read($name . '.en.srt', 0)));
     }
 
     /**

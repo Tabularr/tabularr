@@ -47,13 +47,16 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  *
  * Within each kind, a subtitle in the same language comes first, because lines with the same text
  * pair far more surely than lines that only start together, then one that is neither forced nor
- * for the hearing impaired, then the one with the most lines. A commentary, and an image subtitle
+ * for the hearing impaired, then the one with the most lines. A text subtitle with so few lines
+ * beside the subtitle that it may be a forced one answers only when the subtitle lines up with it,
+ * because it holds only signs and foreign speech, and having too few lines in common with it says
+ * nothing about the subtitle's timing. A commentary, and an image subtitle
  * other than PGS, such as VobSub, whose images Tabularr cannot time, is never a reference. Up to
  * {@see MAX_REFERENCES} references that need no extraction are tried until one gives a sure
  * answer. A video with no reference at all answers that it has none.
  *
  * A text track inside the video can be out of sync with its own audio, and a sync to it would copy
- * its error with a sure answer. So while Check New Subtitles Against the Speech is For Every New
+ * its error with a sure answer. So while Check New Subtitles Against the Audio is For Every New
  * Subtitle, a text track is a reference only once a check against the speech found it in sync, or
  * could not say, and {@see SpeechChecks} keeps that check, which reads the video's speech once for
  * all its tracks. A track not checked yet is asked for and passed over meanwhile, and one the
@@ -70,7 +73,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
 class SubtitleComparisonService
 {
     /** Raise this when the comparison or its words change, so every kept answer is compared again. */
-    public const string RULES_KEY = '4';
+    public const string RULES_KEY = '5';
 
     /** How long an unsure answer or one with no reference is kept before the subtitle is compared again. */
     public const int RECHECK_SECONDS = 3600;
@@ -243,11 +246,14 @@ class SubtitleComparisonService
             if ($reference === null) {
                 continue;
             }
-            $tried++;
             $comparison = SubtitleComparison::of(SubtitleTimingComparison::compare($lines, $reference), $this->name($source, $video), $this->key($source), $now, $stamp);
             if ($comparison->status === SubtitleComparisonStatus::Found) {
                 return $comparison;
             }
+            if (self::mayBeForcedBeside($source, $reference, $lines)) {
+                continue;
+            }
+            $tried++;
             $unsure ??= $comparison;
         }
 
@@ -270,7 +276,9 @@ class SubtitleComparisonService
                     if ($comparison->status === SubtitleComparisonStatus::Found) {
                         return $comparison;
                     }
-                    $unsure ??= $comparison;
+                    if (!self::mayBeForcedBeside($source, $reference, $lines)) {
+                        $unsure ??= $comparison;
+                    }
                 }
             } else {
                 $this->logger->verbose('New Subtitles could not extract the subtitles of ' . LogText::path($video->path) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
@@ -352,6 +360,23 @@ class SubtitleComparisonService
     private static function distinct(array $lines): int
     {
         return count(array_unique(array_column($lines, 'text')));
+    }
+
+    /**
+     * Whether a text reference has so few spoken lines beside the subtitle that it may be a forced
+     * subtitle, as {@see SubtitleLineCoverage::mayBeForced()} says of a subtitle beside its sibling.
+     * Such a reference holds only signs and foreign speech, so an answer other than the subtitle
+     * lining up with it is no answer about the subtitle: it is not kept, and the reference does not
+     * count toward the {@see MAX_REFERENCES} tried. A subtitle that does line up with it is in sync
+     * with it, as the corpus shows. An image subtitle is timed by its images, which say nothing of
+     * its lines, and is never treated this way.
+     *
+     * @param list<array{start: int, end: int, text: string}> $reference
+     * @param list<array{start: int, end: int, text: string}> $lines
+     */
+    private static function mayBeForcedBeside(SubtitleSource $source, array $reference, array $lines): bool
+    {
+        return $source->format->isText() && SubtitleLineCoverage::mayBeForced(new SubtitleLineCounts(self::distinct($reference), self::distinct($lines)), null);
     }
 
     /**

@@ -30,6 +30,8 @@ use App\Core\Files\WritePolicy;
 use App\Core\Health\SystemHealthService;
 use App\Core\Http\HttpClient;
 use App\Core\Lifecycle\InstallShape;
+use App\Core\Lifecycle\LaunchId;
+use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\ConsoleSink;
 use App\Core\Logging\LogClock;
 use App\Core\Logging\Logger;
@@ -63,6 +65,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\System\FetchOtherOrdersOwed;
 use App\Tasks\System\FindTrashFoldersLauncher;
 use App\Tasks\TrackEdit\Recipe\V2\TrackCustomRuleParser;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
@@ -293,6 +296,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $this->bootCalls[] = ['claim', $key, $expected, $value];
             return $this->versionClaim ?? Result::successWithBool(true);
         });
+        $settings->method('upsertRaw')->willReturnCallback(function (string $key, string $value): Result {
+            $this->bootCalls[] = ['write', $key, $value];
+            return Result::successWithBool(true);
+        });
         // An existing install has no starter presets marker.
         $starterMarker = self::createStub(AppSettingsRepository::class);
         $starterMarker->method('getByKey')->willReturn(Result::successWithArray([]));
@@ -408,6 +415,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             new HelpPages(sys_get_temp_dir() . '/no-help-pages-' . bin2hex(random_bytes(4))),
             $this->topbarCounts,
             new FindTrashFoldersLauncher($trashLedger, $taskHandler, new TaskRegistry(), $resultHandler),
+            new FetchOtherOrdersOwed($settings),
             new RecoveryAccountInstaller(RecoveryAccount::in($this->runtimeDir), $users),
             new LoopbackRelay(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => ['bootbox']), $this->config, false),
             new StarterPresetSeeder(
@@ -444,6 +452,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
                 $this->logger,
             ),
             new DesktopOpener(new RecordingDesktopSpawner(), platform: HostPlatform::Linux),
+            launches: new LaunchLatch($this->runtimeDir),
         );
         $this->request = new Request('GET', '/', [], ['host' => 'bootbox:7676']);
     }
@@ -508,12 +517,44 @@ final class WebRuntimeBootstrapperTest extends TestCase
         self::assertSame(1, $this->builtInSyncs, 'The built-in task presets sync once at boot, not per request.');
     }
 
+    /**
+     * The idle release restarts a web worker to give its memory back, and the restarted worker
+     * boots again inside the same launch, so it must not write a second "Tabularr started" row on
+     * the Events page for a start that did not happen. A new launch writes one, and a run with no
+     * launch id, such as `php -S`, writes one for each boot as before.
+     */
+    public function testAWorkerThatRestartsInTheSameLaunchRecordsNoSecondStart(): void
+    {
+        $this->csrf->expects(self::never())->method('ensureSessionToken');
+        $this->jobs->expects(self::never())->method('reconcileOrphanedActiveJobs');
+        $this->console->setEnabled(false);
+        $started = [EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())];
+        try {
+            LaunchId::overrideForTests('launch-one');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertSame([$started], $this->events, 'A worker restarted in the same launch records no second start.');
+
+            LaunchId::overrideForTests('launch-two');
+            $this->bootstrapper->bootstrap();
+            self::assertSame([$started, $started], $this->events, 'A new launch records its start.');
+
+            LaunchId::overrideForTests('');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertCount(4, $this->events, 'A run with no launch id records every boot, as before.');
+        } finally {
+            LaunchId::overrideForTests(null);
+        }
+    }
+
     /** @return iterable<string, array{string, bool, bool, bool, bool}> */
     public static function startupVersions(): iterable
     {
         yield 'first install' => ['', false, false, true, false];
         yield 'version unchanged' => ['current', false, false, true, false];
         yield 'upgrade won' => ['0.0.1-beta', false, false, true, true];
+        yield 'upgrade from a version whose scans fetched every order' => [FetchOtherOrdersOwed::FIRST_FULL_SCAN_VERSION, false, false, true, true];
         yield 'upgrade claimed by another worker' => ['0.0.1-beta', false, false, false, false];
         yield 'version read fails' => ['0.0.1-beta', true, false, true, false];
         yield 'version claim fails' => ['0.0.1-beta', false, true, true, false];
@@ -541,6 +582,10 @@ final class WebRuntimeBootstrapperTest extends TestCase
         if ($updated) {
             // The first start after an upgrade records the volume of each trash copy that has none.
             $calls[] = ['launch', (new TaskRegistry())->keyFor(\App\Tasks\System\FindTrashFoldersSystemTask::class)];
+            // m496a: an update from a version whose scans did not fetch every episode order owes one run of Fetch Other Orders.
+            if (FetchOtherOrdersOwed::owedAfter($lastSeen)) {
+                $calls[] = ['write', FetchOtherOrdersOwed::KEY, '1'];
+            }
         }
         self::assertSame($calls, $this->bootCalls);
         $events = [[EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())]];

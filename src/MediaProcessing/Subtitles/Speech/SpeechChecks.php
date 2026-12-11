@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use Closure;
 
 /**
@@ -27,11 +28,11 @@ use Closure;
  * kept checks found, and runs the checks that wait once their video's speech profile is kept.
  *
  * An ask reads nothing. It keeps the subtitle as waiting and asks {@see SpeechProfiles} for the
- * video's profile, and Read Speech Profiles reads the profile and then runs the check, so a
+ * video's profile, and Read Audio for Subtitle Checks reads the profile and then runs the check, so a
  * check never reads a video on a page load, a preview, or a scan. A check only finds a change,
  * and nothing is written until a person syncs, a task runs, or the setting for Bazarr allows it.
  *
- * Check New Subtitles Against the Speech decides when New Subtitles asks by itself, which
+ * Check New Subtitles Against the Audio decides when New Subtitles asks by itself, which
  * {@see askForNewSubtitle()} follows: For Every New Subtitle asks for each new subtitle whose
  * timing check found no other subtitle to compare with or said Timing unclear, because a timing
  * check that lined the subtitle up with another subtitle of the same video needs no profile.
@@ -55,7 +56,7 @@ class SpeechChecks
 
     /**
      * Whether New Subtitles is on. While it is off nothing asks for a check by itself, whatever
-     * Check New Subtitles Against the Speech and Check Subtitles from Bazarr Against the Speech
+     * Check New Subtitles Against the Audio and Check Subtitles from Bazarr Against the Audio
      * say, and only a person's ask reads a video.
      */
     public function asksByItself(): bool
@@ -65,7 +66,7 @@ class SpeechChecks
 
     /**
      * Takes away the waiting checks that a setting asked for, with the speech profile asks that
-     * only they made, for Read Speech Profiles while New Subtitles is off.
+     * only they made, for Read Audio for Subtitle Checks while New Subtitles is off.
      *
      * @return Result<int> How many checks it took away.
      */
@@ -74,7 +75,7 @@ class SpeechChecks
         return $this->store->dropSettingAsks()->log($this->resultHandler, __METHOD__);
     }
 
-    /** Check New Subtitles Against the Speech. */
+    /** Check New Subtitles Against the Audio. */
     public function setting(): SpeechCheckSetting
     {
         return SpeechCheckSetting::fromSetting($this->config->settingString(SpeechCheckSetting::KEY));
@@ -82,23 +83,72 @@ class SpeechChecks
 
     /**
      * Asks for a check of this subtitle because a person asked, from the audio track they chose
-     * or the one the language chooses. A check asked before is run again.
+     * or the one the language chooses, trying the speeds they chose or the aligner's. A check
+     * asked before is run again.
      *
+     * @param list<SubtitleSpeed>|null $speeds
      * @return Result<bool> Whether the check waits now.
      */
-    public function ask(SpeechCheckSubject $subject, ?int $audioStream = null): Result
+    public function ask(SpeechCheckSubject $subject, ?int $audioStream = null, ?array $speeds = null): Result
     {
-        $asked = $this->store->ask($subject, $audioStream, true)->log($this->resultHandler, __METHOD__);
+        $asked = $this->store->ask($subject, $audioStream, true, speeds: $speeds)->log($this->resultHandler, __METHOD__);
         if ($asked->isFailure()) {
             return $asked;
         }
         $profile = $this->profiles->ask($subject->videoId, $subject->languageCode === '' ? null : $subject->languageCode, $audioStream)->log($this->resultHandler, __METHOD__);
 
-        return $profile->isFailure() ? $profile : Result::successWithBool(true, 'Asked for a check of a subtitle against the speech.', LogLevel::Debug);
+        return $profile->isFailure() ? $profile : Result::successWithBool(true, 'Asked for a check of a subtitle against the audio.', LogLevel::Debug);
     }
 
     /**
-     * Asks for a check of a new subtitle when Check New Subtitles Against the Speech is For Every
+     * The check a person who opened Sync to Audio sees: the kept one when it was asked from this
+     * audio track and these speeds, or a new ask of them, which waits. A check that waits on a
+     * setting's ask becomes the person's, so turning New Subtitles off never drops a read that a
+     * person waits for.
+     *
+     * @param int|null $audioStream The audio track the person chose, or null when the language chooses it.
+     * @param list<SubtitleSpeed>|null $speeds The speeds the person chose, or null when the aligner chooses them.
+     */
+    public function forPerson(SpeechCheckSubject $subject, ?int $audioStream, ?array $speeds = null): SpeechCheck
+    {
+        $kept = $this->known([$subject])[$subject->key()] ?? null;
+        if ($kept !== null && self::answers($kept, $audioStream, $speeds)) {
+            if ($kept->check->kind() === SpeechCheckKind::Waiting && !$kept->askedByPerson) {
+                $this->store->claimForPerson($kept->key)->log($this->resultHandler, __METHOD__);
+            }
+
+            return $kept->check;
+        }
+        $this->ask($subject, $audioStream, $speeds)->log($this->resultHandler, __METHOD__);
+
+        return SpeechCheck::waiting();
+    }
+
+    /**
+     * Whether a kept check answers an ask from this audio track and these speeds. A check that
+     * waits answers by what it was asked, and one that ran by what it tried. No speeds named
+     * means the speeds Tabularr tries by default, so a check that tried only No Change does not
+     * answer a person who went back to them.
+     *
+     * @param list<SubtitleSpeed>|null $speeds
+     */
+    private static function answers(SpeechCheckRow $kept, ?int $audioStream, ?array $speeds): bool
+    {
+        if ($audioStream !== null && $kept->audioStream !== $audioStream) {
+            return false;
+        }
+        $wanted = array_map(static fn(SubtitleSpeed $speed): string => $speed->value, $speeds === null ? SpeechAligner::speedsFor() : SpeechAligner::chosen($speeds));
+        $tried = $kept->check->kind() === SpeechCheckKind::Waiting
+            ? array_map(static fn(SubtitleSpeed $speed): string => $speed->value, $kept->speeds === null ? SpeechAligner::speedsFor() : SpeechAligner::chosen($kept->speeds))
+            : $kept->check->speedsTried;
+        sort($wanted);
+        sort($tried);
+
+        return $wanted === $tried;
+    }
+
+    /**
+     * Asks for a check of a new subtitle when Check New Subtitles Against the Audio is For Every
      * New Subtitle and its timing check found no other subtitle to compare with or said Timing
      * unclear. A subtitle checked or waiting already is left as it is.
      *
@@ -163,10 +213,10 @@ class SpeechChecks
     /**
      * Runs the checks that wait and whose video's profile is kept now, and settles those whose
      * profile could not be read with the reason. A check whose profile is not read yet keeps
-     * waiting, and so does one whose track waits to be extracted.
+     * waiting, and so does one whose track waits to be extracted, which the answer counts.
      *
      * @param Closure(): bool $shouldStop Asked before each check; a yes ends the run.
-     * @return Result<list<SpeechCheckRow>> The checks it settled.
+     * @return Result<SpeechChecksRun> The checks it settled, and how many wait for an extraction.
      */
     public function runOwed(Closure $shouldStop): Result
     {
@@ -175,11 +225,16 @@ class SpeechChecks
             return $owed;
         }
         $settled = [];
+        $extracting = 0;
         foreach ($owed->getValue() as $row) {
             if ($shouldStop()) {
                 break;
             }
             $check = $this->settle($row);
+            if ($check === false) {
+                $extracting++;
+                continue;
+            }
             if ($check === null) {
                 continue;
             }
@@ -190,16 +245,17 @@ class SpeechChecks
             $settled[] = new SpeechCheckRow($row->key, $row->subject, $row->audioStream, $row->askedByPerson, $row->askedAt, $check, $row->videoPath);
         }
 
-        return Result::successWithArray($settled, 'Ran ' . count($settled) . ' check(s) against the speech.', LogLevel::Debug);
+        return Result::successWithObject(new SpeechChecksRun($settled, $extracting), 'Ran ' . count($settled) . ' check(s) against the audio.', LogLevel::Debug);
     }
 
     /**
      * Checks cues against the kept profile of their video now, for a task a person started. A
      * profile that is not kept, or was read from another track than the one asked for, is null.
      *
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, or null when the aligner chooses them.
      * @return Result<SpeechCheck|null>
      */
-    public function checkCues(int $videoId, CueList $cues, ?int $audioStream): Result
+    public function checkCues(int $videoId, CueList $cues, ?int $audioStream, ?array $speeds = null): Result
     {
         $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
         if ($profile->isFailure()) {
@@ -210,11 +266,11 @@ class SpeechChecks
             return Result::successWithNullableObject(null, SpeechCheck::class, '', LogLevel::Debug);
         }
 
-        return Result::successWithObject($this->align($kept, $cues), '', LogLevel::Debug);
+        return Result::successWithObject($this->align($kept, $cues, $speeds), '', LogLevel::Debug);
     }
 
     /**
-     * Drops each check asked for longer ago than Keep Speech Profiles keeps a profile, and every
+     * Drops each check asked for longer ago than Audio Reading Retention keeps a profile, and every
      * check of a video that is gone, for Prune History and Logs. A dropped check is asked for again
      * when a subtitle needs it.
      *
@@ -226,22 +282,35 @@ class SpeechChecks
     }
 
     /**
-     * What a waiting check found, or null while it still waits. A subtitle whose cues cannot be
-     * read has nothing to check, so its check is taken away.
+     * What a waiting check found, null while it still waits for its profile, or false while its
+     * track waits for its video's tracks to be extracted. A subtitle whose cues cannot be read has
+     * nothing to check, so its check is taken away. A video that changed on its drive since the
+     * last scan is settled with that reason, because the next scan gives the subtitle a new check,
+     * and a check whose profile is neither kept nor asked for asks for it again, so no check waits
+     * for a read that never comes.
      */
-    private function settle(SpeechCheckRow $row): ?SpeechCheck
+    private function settle(SpeechCheckRow $row): SpeechCheck|false|null
     {
-        $profile = $this->profiles->profile($row->subject->videoId)->log($this->resultHandler, __METHOD__);
+        $videoId = $row->subject->videoId;
+        $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
         $kept = $profile->isSuccess() ? $profile->getValue() : null;
         if ($kept === null || ($row->audioStream !== null && $kept->track->index !== $row->audioStream)) {
-            $refusal = $this->profiles->refusal($row->subject->videoId)->log($this->resultHandler, __METHOD__);
+            $refusal = $this->profiles->refusal($videoId)->log($this->resultHandler, __METHOD__);
             $refused = $refusal->isSuccess() ? $refusal->getValue() : null;
+            if ($refused !== null) {
+                return SpeechCheck::profileRefused($refused, DbClock::now());
+            }
+            $waits = $this->profiles->waits($videoId)->log($this->resultHandler, __METHOD__);
+            if ($waits->isSuccess() && $waits->getValue() === false && ($row->askedByPerson || $this->asksByItself())) {
+                $language = $row->subject->languageCode;
+                $this->profiles->ask($videoId, $language === '' ? null : $language, $row->audioStream)->log($this->resultHandler, __METHOD__);
+            }
 
-            return $refused === null || $refused === SpeechProfileRefusal::FileChanged ? null : SpeechCheck::profileRefused($refused, DbClock::now());
+            return null;
         }
         $cues = $this->cuesOf($row);
         if ($cues === false) {
-            return null;
+            return false;
         }
         if ($cues === null) {
             $this->store->forget($row)->log($this->resultHandler, __METHOD__);
@@ -249,12 +318,13 @@ class SpeechChecks
             return null;
         }
 
-        return $this->align($kept, $cues);
+        return $this->align($kept, $cues, $row->speeds);
     }
 
-    private function align(SpeechProfile $profile, CueList $cues): SpeechCheck
+    /** @param list<SubtitleSpeed>|null $speeds */
+    private function align(SpeechProfile $profile, CueList $cues, ?array $speeds = null): SpeechCheck
     {
-        $alignment = $this->aligner->align($profile->forAligner(), $cues);
+        $alignment = $this->aligner->align($profile->forAligner(), $cues, $speeds);
         $last = 0;
         foreach ($cues->cues as $cue) {
             $last = max($last, $cue->startMs);
@@ -275,7 +345,7 @@ class SpeechChecks
         if ($subject->filePath !== null) {
             $cues = $this->cueLoader->fromPath($subject->filePath);
             if ($cues->isFailure()) {
-                $this->logger->verbose('Could not read the cues of ' . LogText::path($subject->filePath) . ' to check them against the speech: ' . $cues->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->verbose('Could not read the cues of ' . LogText::path($subject->filePath) . ' to check them against the audio: ' . $cues->getMessage(), LogCategory::forClass(self::class));
 
                 return null;
             }

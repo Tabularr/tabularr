@@ -98,7 +98,7 @@ describe("adopting a preset saved by the builder", () => {
 
         combo.setValue(["42"]);
 
-        expect(document.querySelector(".token-field-label").textContent).toBe("Zulu");
+        expect(document.querySelector(".et-active-presets__name").textContent).toBe("Zulu");
     });
 
     it("relabels on rename instead of listing the preset twice", () => {
@@ -113,7 +113,7 @@ describe("adopting a preset saved by the builder", () => {
         // A rename is not a selection change: what was applied stays applied,
         // now under its new name.
         expect(combo.getValue()).toEqual(["1"]);
-        expect(document.querySelector(".token-field-label").textContent).toBe("Alpha renamed");
+        expect(document.querySelector(".et-active-presets__name").textContent).toBe("Alpha renamed");
     });
 
     it("does not select the saved preset — saving is not applying", () => {

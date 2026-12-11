@@ -12,8 +12,8 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
  * data so the carry of each track's check reads it once the new video's MediaInfo is stored.
  *
  * `sidecars` are the files the task embedded, in the order it embedded them. `retimed` names the
- * old tracks whose timing it changed, and `planned` those among them whose change a person saved
- * in Edit Subtitles. A track is named as {@see SubtitleSource::key()} names it after the video's
+ * old tracks whose timing it changed, whether a task run or a sync in Edit Subtitles asked for it.
+ * A track is named as {@see SubtitleSource::key()} names it after the video's
  * id, `uid:<unique id>` or else `order:<stream order>`, because mkvmerge's track id is MediaInfo's
  * stream order in a Matroska file. See {@see EmbeddedTrackCarry}.
  */
@@ -24,12 +24,10 @@ final readonly class EmbeddedTrackFacts
     /**
      * @param list<EmbeddedSidecar> $sidecars
      * @param list<string> $retimed
-     * @param list<string> $planned
      */
     public function __construct(
         public array $sidecars = [],
         public array $retimed = [],
-        public array $planned = [],
     ) {}
 
     /** A track's name by its UID, or by its stream order when it has none. */
@@ -60,16 +58,15 @@ final readonly class EmbeddedTrackFacts
 
     public function withSidecar(EmbeddedSidecar $sidecar): self
     {
-        return new self([...$this->sidecars, $sidecar], $this->retimed, $this->planned);
+        return new self([...$this->sidecars, $sidecar], $this->retimed);
     }
 
-    /** The same facts with one more retimed track, which `$planned` says a person saved in Edit Subtitles. */
-    public function withRetimed(string $trackKey, bool $planned): self
+    /** The same facts with one more retimed track. */
+    public function withRetimed(string $trackKey): self
     {
         $retimed = in_array($trackKey, $this->retimed, true) ? $this->retimed : [...$this->retimed, $trackKey];
-        $plannedKeys = $planned && !in_array($trackKey, $this->planned, true) ? [...$this->planned, $trackKey] : $this->planned;
 
-        return new self($this->sidecars, $retimed, $plannedKeys);
+        return new self($this->sidecars, $retimed);
     }
 
     /**

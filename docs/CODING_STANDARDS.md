@@ -1860,8 +1860,8 @@ An alert label is the few words a row shows for something that asks for a look, 
 label in the Alerts column of New Subtitles. It names the problem, with the noun the problem
 is about first where the label has one, in sentence case, in at most three words and at most
 20 characters, such as `Timing unclear`, `Too few lines`, `Ends early`, and `Ads found`.
-An amount with its unit counts as one word, as in `Ends 4 min 4 s late`, and so does the pair
-of frame rates in `Speed 23.976 to 25`. The whole sentence, with its counts, its reference,
+An amount with its unit counts as one word, as in `Ends 4 min 4 s late`, and so do a count with
+its noun, as in `Lines in 5 parts`, and the pair of frame rates in `Speed 23.976 to 25`. The whole sentence, with its counts, its reference,
 and what to do, goes in the label's tooltip and nowhere else, so the label never grows to hold
 it. A label is a name of the problem, which is why this limit holds where the rule against
 cutting words holds for the sentence. A column of alert labels wraps its labels inside the

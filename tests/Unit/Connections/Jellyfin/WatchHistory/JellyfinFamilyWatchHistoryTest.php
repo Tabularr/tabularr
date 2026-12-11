@@ -304,7 +304,8 @@ final class JellyfinFamilyWatchHistoryTest extends TestCase
             $history->write($connection, 'http://jf:8096', self::account(), $item, new WatchState(true, 1)),
         ] as $asked) {
             self::assertTrue($asked->isFailure());
-            self::assertSame('The server did not answer.', $asked->getMessage(), 'A closing line and a notification hold it.');
+            // The connection is named Server, and it answered with an error, which the words say.
+            self::assertSame('Server answered with an error of its own.', $asked->getMessage(), 'A closing line and a notification hold it.');
         }
     }
 

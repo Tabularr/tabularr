@@ -118,12 +118,41 @@ final class SimpleStageReporter
         });
     }
 
+    /**
+     * Ran and finished, and left part of its work undone, which the note says. It is never the
+     * same as {@see complete()}, whose check mark says every part was done.
+     */
+    public function completeWithErrors(string $key, string $note): void
+    {
+        $now = $this->clock->now();
+        $this->mutate($key, static function (array $stage) use ($note, $now): array {
+            $stage['state'] = StageState::Partial;
+            $stage['note'] = $note;
+            $stage['elapsed'] = self::elapsedSince($stage['startedAt'], $now);
+            return $stage;
+        });
+    }
+
     /** Reached, and had nothing to do. It is never the same as {@see complete()}. */
     public function skip(string $key, string $note = ''): void
     {
         $now = $this->clock->now();
         $this->mutate($key, static function (array $stage) use ($note, $now): array {
             $stage['state'] = StageState::Skipped;
+            $stage['done'] = null;
+            $stage['total'] = null;
+            $stage['note'] = $note;
+            $stage['elapsed'] = self::elapsedSince($stage['startedAt'], $now);
+            return $stage;
+        });
+    }
+
+    /** Reached, and its work was not done, which the note says. It is never the same as {@see skip()}. */
+    public function fail(string $key, string $note = ''): void
+    {
+        $now = $this->clock->now();
+        $this->mutate($key, static function (array $stage) use ($note, $now): array {
+            $stage['state'] = StageState::Failed;
             $stage['done'] = null;
             $stage['total'] = null;
             $stage['note'] = $note;

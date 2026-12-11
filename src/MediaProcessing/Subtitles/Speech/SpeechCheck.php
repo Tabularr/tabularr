@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Speech;
 
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechAlignment;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -15,10 +16,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 /**
  * What a check of one subtitle against the speech of its video found, as it is kept: the parts
  * of the change {@see \App\MediaProcessing\Subtitles\Timing\SpeechAligner} found, or why it
- * refused, with the figures the Sync to Speech step shows, the audio track it listened to, and
+ * refused, with the figures the Sync to Audio step shows, the audio track it listened to, and
  * {@see kind()}, which New Subtitles names in its alert.
  *
- * A check that waits for Read Speech Profiles holds nothing but that it waits. A check whose
+ * A check that waits for Read Audio for Subtitle Checks holds nothing but that it waits. A check whose
  * profile could not be read, as for a video whose audio is only a dub, holds the reason the
  * profile read gave.
  */
@@ -67,7 +68,7 @@ final readonly class SpeechCheck
         public string $checkedAt,
     ) {}
 
-    /** A check that waits for Read Speech Profiles. */
+    /** A check that waits for Read Audio for Subtitle Checks. */
     public static function waiting(): self
     {
         return new self(true, null, null, [], [], 0, 0, 0.0, 0.0, 0.0, 0, 1.0, false, [], [], null, '', '', '', 0, 0, '');
@@ -177,13 +178,23 @@ final readonly class SpeechCheck
         return $part === null ? 0 : (int) round(abs($part->factor - 1.0) * $this->lastLineMs);
     }
 
+    /**
+     * Whether the aligner took this answer because the whole file's best shift stands far above
+     * chance, though a place a few seconds away fits nearly as well, rather than for its ratio.
+     */
+    public function acceptedByStandout(): bool
+    {
+        return $this->refusal === null && $this->profileRefusal === null && !$this->waiting
+            && $this->requiredRatio > 0.0 && $this->requiredRatio <= SpeechAligner::STANDOUT_NEEDS_NO_RATIO;
+    }
+
     /** The shift of a change of one part, in milliseconds, which is negative when the lines move earlier. */
     public function offsetMs(): int
     {
         return $this->parts[0]->offsetMs ?? 0;
     }
 
-    /** The change Sync to Speech writes, or null when there is none. */
+    /** The change Sync to Audio writes, or null when there is none. */
     public function change(): ?SubtitleSyncChange
     {
         if ($this->parts === [] || !$this->kind()->hasChange()) {

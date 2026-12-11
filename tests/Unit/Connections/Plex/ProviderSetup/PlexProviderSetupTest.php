@@ -322,6 +322,24 @@ final class PlexProviderSetupTest extends TestCase
         $this->assertNoLibraryChanged();
     }
 
+    /**
+     * The request Plex did not answer writes the one line every connection's failed request writes,
+     * naming the connection at the address it asked, and the HTTP client writes none beside it.
+     */
+    public function testAPlexThatDoesNotAnswerWritesOneLineThatNamesTheConnection(): void
+    {
+        $this->server->answers['POST /media/providers/metadata'] = [0, ''];
+        self::assertTrue($this->plex()->add($this->connection(), 'http://plex:32400', $this->address(), ['2'])->isFailure());
+
+        $lines = array_values(array_filter(
+            $this->logger->messagesAt(\App\Core\Models\LogLevel::Notice),
+            static fn(string $line): bool => str_contains($line, '/media/providers/metadata'),
+        ));
+        self::assertCount(1, $lines);
+        self::assertStringStartsWith('Attic did not answer at plex:32400; nothing is accepting connections there. POST http://plex:32400/media/providers/metadata', $lines[0]);
+        self::assertSame(array_fill(0, count($this->server->logFailureOptions), false), $this->server->logFailureOptions);
+    }
+
     public function testAnOlderServerIsToldWhichHasProviders(): void
     {
         $this->server->answers['GET /media/providers/metadata'] = [404, '<html>'];
@@ -720,7 +738,9 @@ final class PlexProviderSetupTest extends TestCase
         $http = self::createStub(HttpClient::class);
         $this->server->serve($http);
 
-        $agents = new PlexMetadataAgentClient($http);
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn([$this->connection()]);
+        $agents = new PlexMetadataAgentClient($http, $this->logger, new \App\Connections\Registry\ConnectionNameAt($registry));
 
         return new PlexProviderSetup(new PlexApiClient($this->logger, $http), $agents, new PlexProviderAgentLibraries($agents), new ResultHandler($this->logger));
     }

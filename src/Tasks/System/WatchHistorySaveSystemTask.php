@@ -14,7 +14,6 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistorySave;
@@ -106,7 +105,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             // A server the connection monitor holds unavailable is asked nothing, because no
             // request can succeed, and the message says since when and why.
             if ($this->reach->heldUnavailable($connection, $notRead)) {
-                $steps->leftOut('Left out: unavailable');
+                $steps->failed(self::notSaved($notRead->briefly($connection->name)));
                 continue;
             }
             $saved = $this->saver->save(
@@ -126,14 +125,20 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
                 $failure = ConnectionFailure::of($saved);
                 if ($failure !== null) {
                     $notRead->failed($connection, $failure);
+                    $steps->failed(self::notSaved($notRead->briefly($connection->name)));
                 } else {
                     $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
+                    $steps->failed(ReaderMessage::of($saved));
                 }
-                $steps->leftOut('Not saved: ' . rtrim(ReaderMessage::of($saved), '.'));
                 continue;
             }
             $sentences[] = self::sentence($saved->getValue());
-            $problems = [...$problems, ...self::unread($saved->getValue())];
+            // An account the server could not give is named with the servers that did not answer.
+            foreach ($saved->getValue()->unread as $account) {
+                if ($account->failed) {
+                    $notRead->accountNotRead($connection, $account->name, $account->reason);
+                }
+            }
             $deleted = count($this->store->prune($connection->id, $keep));
             if ($deleted > 0) {
                 $sentences[] = sprintf('Deleted %s.', CountFormatter::withNoun($deleted, 'older save', 'older saves'));
@@ -146,7 +151,12 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             ];
             $steps->count(self::metrics($counted));
             $steps->advance(count($saved->getValue()->accounts), count($saved->getValue()->accounts));
-            $steps->done(self::note($saved->getValue()));
+            // A server with an account that was to be read and was not finished with part of its work undone.
+            if (array_find($saved->getValue()->unread, static fn(UnreadWatchAccount $account): bool => $account->failed) !== null) {
+                $steps->doneWithErrors(self::note($saved->getValue()));
+            } else {
+                $steps->done(self::note($saved->getValue()));
+            }
         }
         if ($sentences === [] && $problems !== [] && $notRead->isEmpty()) {
             return Result::dependencyFailure(implode(' ', $problems))->withCategory(LogCategory::forClass(self::class));
@@ -195,20 +205,12 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
     }
 
     /**
-     * The accounts that were to be read and were not. One that no run can read is in the save and on
-     * its row, and is no error of every run.
-     *
-     * @return list<string>
+     * The line of a server's row when its watch history was not saved, a whole sentence that says
+     * why, such as "The watch history was not saved, because Lab Jellyfin did not answer."
      */
-    private static function unread(WatchHistorySave $save): array
+    private static function notSaved(string $why): string
     {
-        $failed = array_values(array_filter($save->unread, static fn(UnreadWatchAccount $account): bool => $account->failed));
-
-        return $failed === [] ? [] : [sprintf(
-            '%s could not be read. %s',
-            ListWords::joined(array_map(static fn(UnreadWatchAccount $account): string => $account->name, $failed)),
-            $failed[0]->reason,
-        )];
+        return $why === '' ? 'The watch history was not saved.' : 'The watch history was not saved, because ' . rtrim($why, '.') . '.';
     }
 
     /** @return Result<list<Connection>> */

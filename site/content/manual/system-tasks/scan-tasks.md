@@ -104,6 +104,8 @@ A scan's progress bar follows time rather than the number of steps. Once the sca
 
 ## What the closing line counts
 
+A Sonarr, Radarr, Lidarr, metadata provider, or media server connection that did not answer is named at the start of the closing line, by the name you gave it, with the address it was asked at and why, such as "Lab Radarr did not answer, so a later scan of the same folders reads what this scan could not read from it. Nothing is accepting connections at 192.168.1.20:7878." The run asks it nothing more and ends Completed with errors. A connection the connection monitor already found unavailable is not asked, and the line says since when. What a scan fills in does not change, so the next scan asks again for what that connection did not answer.
+
 "Checked" counts the files the run saw, and "changed" the files it added, renamed, moved, relinked, changed, or marked missing. A run that does not go through the folders counts the titles it refreshed instead, and says so when no connection is turned on, when one has no API key, or when none covers the folders it ran on.
 
 *Deep Scan & Update* says how many files it found on disk and how many changed, and then for each source how many titles or files it checked and how many it corrected, such as "1,200 files checked on disk, none changed; 48 files checked against NFO files, 1 corrected; 120 titles checked against Sonarr, none corrected." A source that corrected nothing says "none corrected", so a library that was already up to date is seen to come back clean. It checks everything Tabularr holds against every source except MediaInfo and writes only what is out of date or wrong, which makes it the scan to run when anything still looks out of date after *Scan & Update*.

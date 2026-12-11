@@ -9,10 +9,15 @@ namespace App\Library\TitleTags\Models;
  *
  * `$remoteName` is the app tag the send uses: the linked one, a catalog tag with the same name,
  * or the name a first push creates. `$blockingRules` names the app's own auto tagging rules
- * that add that app tag, and a send is never made while one does.
+ * that add that app tag, and a send is never made while one does. A send of a tag the rule's
+ * save makes, such as a starter's tag the library lacks, carries `NEW_TAG_ID` as its tag id
+ * until that save gives the tag its own.
  */
 final readonly class RuleTagSend
 {
+    /** The tag id of a tag the rule's save makes, which the rule dialog's tag picker holds as -1. */
+    public const int NEW_TAG_ID = -1;
+
     /** @param list<string> $blockingRules */
     public function __construct(
         public int $tagId,

@@ -434,26 +434,30 @@ function waitForExtraction(root) {
     }
     const videoId = Number(pending.dataset.videoId || 0);
     addMercureTopicsFromUrl(PENDING_TOPIC_KEY, pending.dataset.mercureUrl);
-    // A panel names the event it waits for, such as Sync to Speech's check against the speech,
+    // A panel names the event it waits for, such as Sync to Audio's check against the speech,
     // and every other panel waits for the extraction of the video's subtitles.
     const events = window.mediaUiBootstrap?.mercure?.events || {};
     const eventName = pending.dataset.pendingEvent === "SPEECH_CHECKED"
         ? events.SPEECH_CHECKED || "subtitles.speech.checked"
         : events.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
     const off = onMercureEvent(eventName, (frame) => {
-        let payload = frame.data;
-        if (typeof payload === "string") {
-            try {
-                payload = JSON.parse(payload);
-            } catch {
-                return;
-            }
-        }
-        if (Number(payload?.media_file_id) === videoId) {
+        if (Number(payloadOf(frame)?.media_file_id) === videoId) {
             stopWaitingForExtraction();
             requestStepRender();
         }
     });
+    // While the check waits for the video's audio to be read, the line under the panel's sentence
+    // says how many minutes of the audio the read has read, in place, without drawing the step.
+    const offProgress = pending.dataset.pendingEvent === "SPEECH_CHECKED"
+        ? onMercureEvent(events.SPEECH_READ_PROGRESS || "subtitles.speech.read.progress", (frame) => {
+            const payload = payloadOf(frame);
+            const line = root.querySelector("[data-step-pending] [data-speech-read-progress]");
+            if (Number(payload?.media_file_id) === videoId && line instanceof HTMLElement) {
+                const total = payload.total_minutes;
+                line.textContent = readProgressText(Number(payload.read_minutes || 0), typeof total === "number" ? total : null);
+            }
+        })
+        : () => {};
     // An extraction that ended before the video's topic reached the hub, or while live updates
     // were down, sent its end to nobody, so step 2 is drawn again each time they open.
     const offOpen = onMercureOpen(() => {
@@ -462,9 +466,45 @@ function waitForExtraction(root) {
     });
     stopWaiting = () => {
         off();
+        offProgress();
         offOpen();
         removeMercureTopics(PENDING_TOPIC_KEY);
     };
+}
+
+/**
+ * How far a read of a video's audio has got, as the sentence "It has read 12 of the video's 43
+ * minutes.", or "It has read 12 minutes of the video." when the video does not say how long its
+ * audio plays.
+ *
+ * @param {number} read the whole minutes read
+ * @param {number | null} total the minutes the audio plays, or null when unknown
+ * @returns {string}
+ */
+export function readProgressText(read, total) {
+    return total === null
+        ? "It has read " + countText(read, "minute", "minutes") + " of the video."
+        : "It has read " + formatCount(read) + " of the video's " + countText(total, "minute", "minutes") + ".";
+}
+
+/**
+ * The payload of a hub frame, which arrives as JSON text or already read, or null when the
+ * text is not JSON.
+ *
+ * @param {{data?: unknown}} frame
+ * @returns {Record<string, unknown> | null}
+ */
+function payloadOf(frame) {
+    let payload = frame.data;
+    if (typeof payload === "string") {
+        try {
+            payload = JSON.parse(payload);
+        } catch {
+            return null;
+        }
+    }
+
+    return payload !== null && typeof payload === "object" ? /** @type {Record<string, unknown>} */ (payload) : null;
 }
 
 function stopWaitingForExtraction() {

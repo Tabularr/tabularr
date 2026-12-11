@@ -362,8 +362,9 @@ final class ContainerDefinitionsResolveTest extends TestCase
     {
         $container = $this->bootstrap->getContainer();
 
-        // The tracker itself is dependency-free (no constructor), so it is covered by the
-        // shared-instance assertion below rather than the promoted-property sweep.
+        // The tracker's one collaborator is the run watch, which
+        // testTheServicesThatNameAConnectionResolveWithWhatNamesIt covers, and its sharing is
+        // the assertion below.
         foreach ([
             ServarrSyncService::class,
             PlexSyncService::class,
@@ -471,6 +472,57 @@ final class ContainerDefinitionsResolveTest extends TestCase
             TrackSnapshotService::class,
             TrackEditLaunchPlanner::class,
             EditTracks::class,
+        ] as $className) {
+            $service = $container->get($className);
+            self::assertInstanceOf($className, $service);
+
+            $reflection = new ReflectionClass($service);
+            $constructor = $reflection->getConstructor();
+            self::assertNotNull($constructor);
+            foreach ($constructor->getParameters() as $parameter) {
+                if (!$parameter->isPromoted()) {
+                    continue;
+                }
+                $value = $reflection->getProperty($parameter->getName())->getValue($service);
+                self::assertNotNull(
+                    $value,
+                    sprintf('%s::$%s resolved to null.', $className, $parameter->getName()),
+                );
+            }
+        }
+    }
+
+    /**
+     * The clients and services that name a connection that did not answer, or leave out one the
+     * connection monitor holds unavailable, take what does it as an optional parameter, which
+     * PHP-DI never fills. So each is resolved here with every collaborator, because a missing
+     * binding would name the type again and ask a held server while every unit test passes.
+     */
+    public function testTheServicesThatNameAConnectionResolveWithWhatNamesIt(): void
+    {
+        $container = $this->bootstrap->getContainer();
+        foreach ([
+            \App\Connections\Plex\Clients\PlexApiClient::class,
+            \App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient::class,
+            \App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor::class,
+            \App\MediaServer\MetadataLocks\MetadataLockRunFactory::class,
+            \App\Web\Services\SetEpisodeOrderPreview::class,
+            \App\Connections\Servarr\Clients\ServarrFetchFailureTracker::class,
+            \App\Connections\Servarr\Updates\ServarrProcessor::class,
+            \App\Connections\Servarr\Services\LidarrFolderRescan::class,
+            \App\MediaServer\Notify\LibraryChangeBroadcaster::class,
+            \App\Tasks\User\Manage\AskConnectionsToRescan::class,
+            \App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class,
+            \App\Connections\Servarr\Cover\ServarrCoverClient::class,
+            \App\Tasks\System\LibraryScanSystemTask::class,
+            \App\Library\RecentChanges\RecentChangesSync::class,
+            \App\MediaServer\Notify\MediaServerNotifier::class,
+            \App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient::class,
+            \App\Library\Scanner\Parallel\EnrichmentLaneRunner::class,
+            \App\Library\Scanner\Parallel\LaneSupervisorFactory::class,
+            \App\MediaServer\Sync\MediaServerSyncPipeline::class,
+            \App\MetadataProvider\MetadataProviderTitleSync::class,
+            \App\Connections\Servarr\Services\ServarrSyncService::class,
         ] as $className) {
             $service = $container->get($className);
             self::assertInstanceOf($className, $service);

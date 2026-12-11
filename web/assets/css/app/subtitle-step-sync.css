@@ -1,4 +1,4 @@
-/* Edit Subtitles, step 2's Basic Sync and Sync to Speech panels: the offset and speed, what the
+/* Edit Subtitles, step 2's Basic Sync and Sync to Audio panels: the offset and speed, what the
    check against the speech found with its strip and parts, and the cue list with each cue's time
    before and after. The file bar is subtitle-step.css's, and the video's size and place are
    subtitle-step-layout.css's. */
@@ -99,7 +99,7 @@
     color: var(--text-muted);
 }
 
-/* Sync to Speech: what the check found, its figures, the strip, and the parts, above the cues,
+/* Sync to Audio: what the check found, its figures, the strip, and the parts, above the cues,
    inset from the panel's edges so nothing touches them. */
 .sm-speech-summary {
     display: flex;
@@ -159,12 +159,32 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* The speech strip: one lane each for the speech, the cues now, and the cues after the sync,
-   over the length of the video, with each join of a change in parts drawn across the last. */
+/* The speech strip: one lane each for the speech, the cues before the sync, and the cues after
+   the sync, over the length of the video, with each join of a change in parts drawn across the
+   last. It stays at the top of the scrolling lines, so a person can click another point while
+   the lines move under it, and the head of the lines sticks under it. */
 .sm-speech-strip {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: grid;
     gap: var(--space-2);
     margin: 0;
+    padding: var(--space-3) var(--space-8) var(--space-4);
+    background: var(--bg-surface);
+}
+
+/* The facts above the strip keep the gap the summary has between its own parts. */
+.sm-speech-summary + .sm-speech-strip {
+    margin-top: calc(var(--space-4) - var(--space-8));
+}
+
+.sm-speech-summary--parts {
+    padding-top: var(--space-4);
+}
+
+.sm-speech-cues {
+    --sticky-top: var(--speech-strip-height, 0px);
 }
 
 .sm-speech-lane {
@@ -182,6 +202,7 @@
 
 .sm-speech-lane-svg {
     display: block;
+    cursor: pointer;
     width: 100%;
     height: 12px;
     border-radius: var(--radius-sm);
@@ -204,8 +225,88 @@
     fill: var(--danger-text);
 }
 
+.sm-speech-lane-svg:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* A click focuses the row so its keys work next, and only the keyboard shows the ring. */
+.sm-speech-lane-svg:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* The point under the pointer, or the point a key moved to: a line across the three lanes with
+   its time beside it, in the colors of the app's tooltip. It never takes the pointer. */
+.sm-speech-cursor {
+    position: absolute;
+    top: var(--space-3);
+    bottom: var(--space-4);
+    width: 1px;
+    background: var(--text);
+    pointer-events: none;
+}
+
+.sm-speech-cursor[hidden] {
+    display: none;
+}
+
+.sm-speech-cursor-time {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    transform: translate(var(--space-2), -50%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0 var(--space-2);
+    background: var(--bg-elevated);
+    box-shadow: 0 var(--space-2) 8px var(--shadow);
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+/* The time sits beside the line inside the strip, which stays at the top of the scroll area, so
+   nothing clips it, and it moves to the line's left near the strip's right end. */
+.sm-speech-cursor.is-flipped .sm-speech-cursor-time {
+    transform: translate(calc(-100% - var(--space-2)), -50%);
+}
+
+/* A line the check would take out that a person or Keep Every Line keeps. */
+.sm-sync-row.is-kept > td:first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* A kept line of a scene the video lacks, which shows over the lines around it, so a person
+   finds it and decides whether to take it out. */
+.sm-sync-row.is-placed > td:first-child {
+    box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.sm-sync-row.is-placed .sm-sync-new {
+    color: var(--warning-text);
+}
+
+/* Take Out sits at the right end of the line's first text line, inside its row as Keep is. */
+.sm-sync-take-out {
+    float: right;
+    margin-left: var(--space-3);
+}
+
+.sm-speech-keep-every {
+    cursor: pointer;
+}
+
+/* The line a click on the strip moved the lines to. */
+.sm-sync-row.is-located > td {
+    background: var(--accent-bg);
+}
+
+/* The Audio Track and Speeds to Try menus are wide enough for their longest choice,
+   Changes to and from 25 fps, beside the menu's arrow. */
 .sm-speech-track {
-    min-width: 220px;
+    min-width: 280px;
 }
 
 /* A cue at a join between two parts is marked at its number, so the eye finds where a part ends. */

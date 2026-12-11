@@ -31,7 +31,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
  * file's best shift is no change.
  *
  * The method, each threshold, and the measurements behind them are the private design of
- * Subtitle Sync to Speech. A two-hour film of 1,600 lines takes about two seconds and under
+ * Subtitle Sync to Audio. A two-hour film of 1,600 lines takes about two seconds and under
  * 40 MB.
  */
 final class SpeechAligner
@@ -75,6 +75,16 @@ final class SpeechAligner
      * because no cut or ad break returns to the shift before it and a chance peak does.
      */
     public const float BLIP_PIECE_RATIO = 3.0;
+
+    /**
+     * The share of the lines of a disc's first piece that must start near the lines of the next
+     * piece for the first piece to need {@see BLIP_PIECE_RATIO}, because two runs of one subtitle
+     * never share a stretch of the video, and a chance peak can put an opening there.
+     */
+    public const float SHARED_STRETCH_SHARE = 0.5;
+
+    /** How close to a line of the next piece a line must start to share its stretch, in ms. */
+    public const int SHARED_LINE_MS = 5_000;
 
     /** The ratio a window needs to be sure, and a piece made from an unsure end window needs to stay. */
     public const float SURE_RATIO = 1.5;
@@ -205,8 +215,50 @@ final class SpeechAligner
      */
     public const float PIECE_STANDOUT = 7.0;
 
+    /**
+     * The ratio an answer reports needing when it was taken for its standout rather than its ratio,
+     * which no ratio falls under. The step then says why it was taken instead of naming a ratio.
+     */
+    public const float STANDOUT_NEEDS_NO_RATIO = 1.0;
+
     /** How near the whole file's best change a window's own best shift must lie to agree with a standout. */
     public const int STANDOUT_AGREE_MS = 500;
+
+    /**
+     * The share of the spoken lines that the pieces the search found must place within
+     * {@see STANDOUT_AGREE_MS} of a change taken for its standout. On the subtitle sync corpus every
+     * right answer of the standout path had at least 73% of its lines in such pieces, while seven
+     * wrong ones, subtitles with ad breaks or steps of a second or two, had 47% or fewer, because
+     * the pieces had put most of their lines somewhere else.
+     */
+    public const float STANDOUT_PIECES_SHARE = 0.5;
+
+    /**
+     * How many times as well as its runner-up a window's own best shift must score for the window
+     * to have a place of its own, which a change taken for its standout must not leave at chance.
+     * A window of lines the speech fits nowhere scores its best barely above the runner-up.
+     */
+    public const float OWN_PLACE_RATIO = 1.1;
+
+    /**
+     * How many spreads above chance a change taken for its standout must score the lines of a
+     * window whose own best shift lies elsewhere, or that window may need a place of its own. A
+     * sure window, whose own best shift beats its runner-up by {@see SURE_RATIO}, may need one
+     * however well the change scores it, because a step of a second or two leaves the change on
+     * the slope of the window's own peak, where it still scores well above chance.
+     */
+    public const float OWN_PLACE_FIT = 1.5;
+
+    /**
+     * How many spreads higher above chance a window's own best shift must stand than the change
+     * taken for its standout for the window to need a place of its own. On the subtitle sync
+     * corpus, the windows left at chance in the subtitles in parts that the standout path answered
+     * wrongly stood up to about 8 spreads higher, and a window of loosely timed lines over sparse
+     * speech, which the change was right for, stood 2.9 higher. A sure window of a subtitle with
+     * steps of two seconds stood 3.4 to 5.1 higher, and the only sure window of a right answer that
+     * disagreed with it, 1.7.
+     */
+    public const float OWN_PLACE_GAP = 3.2;
 
     /** The largest ratio reported, which stands for a search whose every other shift scores the same. */
     public const float RATIO_CAP = 1000.0;
@@ -227,8 +279,10 @@ final class SpeechAligner
      * Lines a cue list up with a speech profile.
      *
      * @param string $profile One byte for each hundredth of a second, as {@see SpeechSignals} reads it.
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, as a person chose them, or null for
+     *     {@see speedsFor()}. No change is always tried, and Custom never is, because it has no factor of its own.
      */
-    public function align(string $profile, CueList $cues): SpeechAlignment
+    public function align(string $profile, CueList $cues, ?array $speeds = null): SpeechAlignment
     {
         $starts = [];
         $ends = [];
@@ -246,7 +300,7 @@ final class SpeechAligner
         }
         $lineCount = $cues->count();
         $spoken = count($starts);
-        $speeds = self::speedsFor();
+        $speeds = $speeds === null ? self::speedsFor() : self::chosen($speeds);
         if ($spoken < self::MIN_SPOKEN_LINES) {
             return SpeechAlignment::refused($lineCount, SpeechRefusal::TooFewLines, $spoken, 0.0, 0.0, self::ONE_PIECE_RATIO, $speeds, 0.0, 0.0, 0, 1.0);
         }
@@ -286,8 +340,14 @@ final class SpeechAligner
         }
 
         $search = new SpeechSearch(SpeechSignals::fromProfile($profile), $starts, $ends, $positions);
+        $alignment = $search->answer($lineCount, $breaks, $coverage, $speeds);
+        if ($alignment->isRefused() || count($alignment->parts) < 2) {
+            return $alignment;
+        }
 
-        return $search->answer($lineCount, $breaks, $coverage, $speeds);
+        $discStarts = array_map(static fn(int $i): int => $positions[$i] + 1, $breaks);
+
+        return $alignment->withParts(SpeechJoins::inOrder($alignment->parts, $cues, $discStarts), $alignment->partRatios);
     }
 
     /**
@@ -309,6 +369,24 @@ final class SpeechAligner
             SubtitleSpeed::PalToCinema,
             SubtitleSpeed::CinemaToPal,
         ];
+    }
+
+    /**
+     * The speeds a person chose, with no change first, each once, and without Custom.
+     *
+     * @param list<SubtitleSpeed> $speeds
+     * @return non-empty-list<SubtitleSpeed>
+     */
+    public static function chosen(array $speeds): array
+    {
+        $chosen = [SubtitleSpeed::None];
+        foreach ($speeds as $speed) {
+            if ($speed !== SubtitleSpeed::Custom && !in_array($speed, $chosen, true)) {
+                $chosen[] = $speed;
+            }
+        }
+
+        return $chosen;
     }
 
     /**

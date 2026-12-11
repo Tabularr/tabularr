@@ -8,6 +8,7 @@ use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\MetadataLocks\JellyfinFamilyItemEditor;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -342,18 +343,21 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
         return array_values(array_unique(array_filter(array_map(static fn(string $id): string => trim($id), $remoteIds), static fn(string $id): bool => $id !== '')));
     }
 
+    /** The name the person gave the connection, which every sentence of the reader names it by. */
     private static function label(Connection $connection): string
     {
-        return $connection->type === 'emby' ? 'Emby' : 'Jellyfin';
+        return $connection->name !== '' ? $connection->name : $connection->id;
     }
 
     /**
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
+     *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
     private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure(self::label($connection) . ' did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
     }
 }

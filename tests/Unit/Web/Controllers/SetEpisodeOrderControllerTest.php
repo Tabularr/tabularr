@@ -220,7 +220,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="0"', $html);
         self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr puts nothing back.', strip_tags($html));
-        self::assertStringContainsString('Turn it on under Plex Permissions in ' . str_replace("\u{a0}", ' ', SettingsPath::Connections->value) . ' before you set the order', strip_tags($html));
+        self::assertStringContainsString('on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions before you set the order', strip_tags($html));
     }
 
     public function testPinAndUndoUseTheSameBox(): void
@@ -231,19 +231,19 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('Pin to TVDB', $pin);
         self::assertStringContainsString('data-set-order-wish="pin"', $pin);
-        self::assertStringContainsString('has not been seen yet', $pin);
+        self::assertStringContainsString('do not reach a series pinned to TVDB', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $undo);
     }
 
-    /** The day Plex stopped offering TheTVDB's orders, which has passed, follows the date format of Settings, as the Order tab's does. */
+    /** The day Plex got its last data from TVDB follows the date format of Settings, as the Order tab's does. */
     public function testPinNamesTheDayInTheDateFormatOfSettings(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
         $this->dateFormat = DateFormatter::FORMAT_ISO;
         $html = $this->dialog(['titles' => '1', 'mode' => 'pin']);
 
-        self::assertStringContainsString('Plex stopped offering TVDB data on 2026-12-03,', $html);
+        self::assertStringContainsString('Plex has gotten no new data from TVDB since 2026-12-03.', $html);
         self::assertStringNotContainsString('December 3', $html);
     }
 
@@ -316,7 +316,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', false, true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
 
         $html = $this->series(['wish' => 'now']);
         self::assertStringContainsString('data-set-order-now>', $html);
@@ -425,6 +425,29 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * m498b item 2: a card's Plex panel said "Plex shows all 60 files as the right episode." from the
+     * last read and then "That series is no longer on the media server." when the connection had no
+     * address, no key, or was turned off, which made the second sentence false. The series is still
+     * where the last read found it, so the panel keeps only that and says nothing it cannot count.
+     */
+    public function testACardOnAConnectionTabularrCannotUseSaysNothingOfASeriesGone(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+        foreach (['turned off' => [false, '127.0.0.1'], 'without an address' => [true, '']] as $case => [$enabled, $address]) {
+            $this->enabled = $enabled;
+            $this->address = $address;
+            $body = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+
+            self::assertStringNotContainsString('no longer on the media server', $body, 'A connection ' . $case . ' says nothing of the series.');
+            self::assertSame('', trim($body), 'A connection ' . $case . ' leaves the panel with what the last read found.');
+        }
+        $this->enabled = true;
+        $this->address = '127.0.0.1';
+        self::assertSame('', trim($this->controller()->wouldShow(self::routed('GET', ['connection' => 'gone-1'] + $query))->getBody()), 'A connection that is no longer in Tabularr says nothing either.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet.', $this->controller()->wouldShow(self::routed('GET', $query))->getBody());
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.4: the Refresh in Plex of an Episode Matching card's Plex
      * panel says what reads the orders afterwards, the next sync, because no dialog stands open there.
      */
@@ -482,16 +505,16 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
         $open = fn(): string => $this->controller()->series(self::routed('GET', ['connection' => 'jellyfin-1', 'mode' => 'set', 'wish' => 'now']))->getBody();
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb', canFetchOrders: true);
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', true, tmdbService: 'themoviedb', canFetchOrders: true);
 
         $html = $open();
 
         self::assertSame([], $this->fetched, 'Opening the dialog fetches nothing.');
         self::assertStringContainsString('Tabularr has not fetched the other episode orders of this series yet.', $html);
-        self::assertStringNotContainsString('Tabularr cannot tell which episodes', $html, 'The sentence stands in place of the problem, which says the same.');
+        self::assertStringNotContainsString('Tabularr has no list of the episodes', $html, 'The sentence stands in place of the problem, which says the same.');
         self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
 
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', true, tmdbService: 'themoviedb');
         self::assertStringNotContainsString('set-episode-order.fetch-orders', $open(), 'Where every order was fetched, no fetch is offered.');
 
         $answer = $this->controller()->fetchOrders(self::routed('POST', [], ['connection' => 'jellyfin-1']));

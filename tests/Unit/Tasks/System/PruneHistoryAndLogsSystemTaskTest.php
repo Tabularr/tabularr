@@ -28,6 +28,7 @@ use App\Tasks\Housekeeping\TaskHistoryPruner;
 use App\Tasks\System\PruneHistoryAndLogsSystemTask;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Tasks\StageRows;
@@ -67,7 +68,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 21, 'Subtitle timing comparisons (runtime database): ok.'],
             ['running', 26, 'Speech profiles no longer kept (runtime database): ok.'],
-            ['running', 31, 'Checks against the speech no longer kept (runtime database): ok.'],
+            ['running', 31, 'Checks against the audio no longer kept (runtime database): ok.'],
             ['running', 36, 'Stored counts nothing counted again (runtime database): ok.'],
             ['running', 42, 'Task metadata (main database): jobs done'],
             ['running', 47, 'Log files: logs done'],
@@ -97,10 +98,12 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
         self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
-        self::assertSame(['Checks against the speech no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
+        self::assertSame(['Checks against the audio no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
         self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[7], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[7][2]);
+        // A step whose work failed says failed, never that it had nothing to do.
+        self::assertSame(['Task metadata (main database)', 'failed'], array_slice($rows->rows()[7], 0, 2));
+        self::assertStringEndsWith('.', $rows->rows()[7][2]);
+        self::assertStringNotContainsString('Failed: ', $rows->rows()[7][2]);
         self::assertSame(['Log files', 'skipped', ''], $rows->rows()[8], 'A step with nothing to clean up says so.');
         self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[17]);
     }
@@ -360,7 +363,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         return $counts;
     }
 
-    /** Speech profiles Keep Speech Profiles no longer keeps are dropped, which the closing sentence names. */
+    /** Speech profiles that Audio Reading Retention no longer keeps are dropped, which the closing sentence names. */
     public function testOldSpeechProfilesReachTheClosingSentence(): void
     {
         $captured = [];
@@ -390,7 +393,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old checks against the speech.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old checks against the audio.', $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */
@@ -552,7 +555,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its filename layout was not refreshed. '
+                UnbrokenTimes::in('Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
                 . 'Prune History and Logs found nothing to clean up.',
             ],

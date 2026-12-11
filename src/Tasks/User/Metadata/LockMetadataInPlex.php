@@ -18,6 +18,7 @@ use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionValidator;
@@ -34,9 +35,11 @@ use App\Tasks\Execution\Models\TaskResultProfile;
  * run stopped by Run for Real never reached is locked as the server shows it when the real run reaches
  * it, as a run with no dry run locks it.
  */
+#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not locked'],
     key          : '20c92dd9',
     label        : 'Lock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -165,6 +168,12 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
     protected function fact(string $fields): MetadataChangeFact
     {
         return MetadataChangeFact::mediaServerFieldsLocked($fields);
+    }
+
+    #[\Override]
+    protected function verb(): string
+    {
+        return 'locked';
     }
 
     private static function groupKey(string $titlePath): string

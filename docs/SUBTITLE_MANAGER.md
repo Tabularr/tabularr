@@ -504,21 +504,28 @@ order, a line in two parts, more than one part through the end or one through th
 another part's line comes after, and the offset and factor ranges above.
 
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
-  moves alike, through `SpeechAlignment::change()`, which Sync to Speech and the method Against the
-  Speech of both sync tasks write.
+  moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
+  Audio of both sync tasks write.
 
-- A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
-  `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
+- A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
+  after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). `takenOut()` lists the
+  numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
+  which count among its removed cues.
+- `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
+  parts cross, the few lines of one part on the wrong side of the join move to the other part,
+  never across a disc break, and no line is taken out.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
-  there, so the written file never overlaps a join, and a change that would start a line before a
-  line of an earlier part is refused, because the lines would run out of order. Lines that overlap
-  inside one part keep their overlap.
+  there, so the written file never overlaps a join. A line that would still start at or before a
+  line of an earlier part keeps the time its part gives, and an SRT or WebVTT file is then written
+  in the order the cues start, numbered again in SRT, while an ASS or SSA file keeps its event
+  order. Lines that overlap inside one part keep their overlap.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
-  several languages takes only one part over every picture. A factor changes when a picture shows
-  but not how long, because that length is inside the picture's own bytes.
+  several languages takes only one part over every picture. A factor changes both when a picture
+  shows and how long, so the delay of each control sequence inside the picture's bytes is scaled by
+  it too, also where those bytes run on into a later pack.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. While a value changes, the browser retimes the rows and the
@@ -534,25 +541,36 @@ another part's line comes after, and the offset and factor ranges above.
   waiting note carries the video's `embeddedText` topic, and the step is drawn again when the
   extraction ends. An unsure answer, too few lines, and no reference draw no note.
 
-## Sync to Speech
+## Sync to Audio
 
-Sync to Speech is the step of Edit Subtitles that lines a text subtitle up with the speech of its
+Sync to Audio is the step of Edit Subtitles that lines a text subtitle up with the audio of its
 video, with no speech recognition. `SubtitleAction::SpeechSync` names it `speech`, and both
 `SubtitleManagerController::step()` and `SubtitleApplyController` run it as Basic Sync's tasks
 with the run option `sync_method` set to `speech`, so Retime Subtitle Files and Retime Embedded
 Subtitles do the writing, through `SubtitleRetimer`, and nothing is written before Sync.
 
 - `SubtitleSpeechSyncStep` draws the panel from the kept check of the subtitle, which
-  `SpeechChecks` keeps in `runtime.cache_speech_checks`. A step opened for a subtitle with no kept
-  check asks for one as a person, and the panel waits on the video's `speechChecks` topic, which
+  `SpeechChecks` keeps in `runtime.cache_speech_checks`. `SpeechChecks::forPerson()` gives the
+  step the kept check when it answers the chosen audio track and speeds. A check that waits from
+  an ask the setting made becomes the person's, so a read the setting would drop is kept, and
+  any other subtitle asks for one as a person. The panel waits on the video's `speechChecks` topic, which
   `SpeechCheckFollowUp` publishes `SPEECH_CHECKED` on, so the step is drawn again when the check
   ends. `app/subtitle-diff` takes the event from the waiting state's `data-pending-event`.
+  While Read Audio for Subtitle Checks reads the video's audio, the task publishes
+  `SPEECH_READ_PROGRESS` on the same topic with the whole minutes read and the minutes the track
+  plays, from the values FFmpeg has written so far and the stream's duration, when a whole minute
+  more is read and at most every `SPEECH_PROFILE_READ_PROGRESS_SECONDS`. `app/subtitle-diff` writes
+  it into the waiting state's `[data-speech-read-progress]`, as "It has read 12 of the video's 43
+  minutes.", and draws nothing else.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
-  cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
+  cues. The sentence of what it found counts the lines the sync writes, from the rows the panel
+  shows, so it leaves out a line taken out and counts a line Keep Every Line keeps with no place in
+  the video, which it names apart (`SubtitleSpeechSyncStep::found()`). The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
   draws the stretches louder than the median of the kept profile, where 255 is the loudest.
-- The parts table lists each part's lines, where it starts, how far it moves, its speed, and how
-  much clearer its shift is than the next. Its Check button plays the video from 5 seconds before
+- The parts table lists each part's lines, where it starts, how far it moves, its speed, and its
+  Best Place, how much better the part's lines fit the speech at its shift than at the next best
+  place. Its Check button plays the video from 5 seconds before
   the part's first line, `CHECK_LEAD_MS`, with the times after the sync.
 - The cue table shows the times the retimer writes, read back from its own output, so a line that
   ends at a join shows the shorter end, and a line at a join is marked. A line no part covers is
@@ -563,10 +581,13 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   came from Bazarr, and, when the video holds another audio track, a button named for that track,
   such as Use the Spanish Audio Track, which sets the run option `speech_audio_track` and checks
   again. A video with only a dub is refused with that button.
-- The panel's own controls choose what the video shows, Now or After the Sync, and the audio
-  track. The speeds the check tried are listed under them.
+- The panel's own controls choose what the video shows, Now or After the Sync, the audio track,
+  and Speeds to Try, the run option `speech_speeds`, which `SubtitleSyncTaskOption::speedsOf()`
+  turns into the speeds `SpeechAligner::align()` tries. The speeds the check tried are listed
+  under them. Sync stays off until the check has an answer that changes something, as
+  `SubtitleSpeechSyncStep::footer()` says.
 
-`SpeechProfile` keeps the bytes as Read Speech Profiles reads them, where 255 is the loudest, and
+`SpeechProfile` keeps the bytes as Read Audio for Subtitle Checks reads them, where 255 is the loudest, and
 `SpeechAligner` reads them the other way up, where 0 is the loudest, so `SpeechChecks` hands the
 aligner `SpeechProfile::forAligner()`. A test that keeps a profile stores
 `SpeechProgram::keptProfile()`, so it goes through the same turn.
@@ -596,15 +617,14 @@ hash is the key the caller gives the track's content.
 | A run registers a subtitle file no scan has found yet | `subtitleArrived($mediaFileId, $source)`, through `TaskSubtitleCheckFollower::inputRegistered()` | Lists the file as the run reaches it, before the task rewrites it, because a file Tabularr registers for the first time is new to it. The run's options carry the job's trigger source, so a run Bazarr's hook started lists Bazarr's download with the Bazarr source, and any other run lists its file with the Task source. |
 | A Library Scan that a Bazarr trigger started finds a subtitle file | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr, $earlierFileId)`, because `LibraryScanSystemTask` calls `LibraryScanner::listNewSubtitlesAs()` before the walk and sets the scan's own source back after it | Bazarr 1.5 names only the video's folder when it calls its webhook, so the subtitle it downloaded is first found by the folder scan its trigger runs after the settle wait, and that scan lists it as Bazarr's, which raises Bazarr's toast. A row a scan lists as its own is read from the subtitle manager's history too, so it names Bazarr when the history holds its subtitle, but it raises no toast. |
 | Bazarr writes a subtitle, at a new path or over a file Tabularr already holds | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr)`, through `BazarrSubtitleArrivals::written()` from the Bazarr hook | The hook collapses `..` and repeated separators in the path first, and it leaves alone a path whose extension is no subtitle's or that `LibraryPathGuard::isInsideLibrary()` places outside every library, with a notice that does not name the path. It registers a subtitle Tabularr does not hold yet through `LiveFileRegistrar` and reports it as soon as Bazarr calls, whatever task the trigger runs, because a trigger whose task runs on the video registers only the video, and no run registers a file that has its `media_files` row, as an upgrade's does. A trigger whose task runs on the subtitle then finds it registered, so its run lists it no second time. New content at the path of a checked subtitle waits again. |
-| A scan or a task reads a subtitle track inside a video | `trackArrived($videoFileId, $trackNumber, $trackHash, $source, $reason, $language)` | Lists the track once, for `$reason`, and checked when its key was checked on this video before. A track in a language the settings leave out gets no row unless a person checked it. |
+| A scan or a task reads a subtitle track inside a video | `trackArrived($videoFileId, $trackNumber, $trackHash, $source, $reason, $language)` | Lists the track once, for `$reason`, and checked when its key was checked on this video before. A track in a language the settings leave out gets no row. |
 | A scan finds a video with subtitle tracks | `trackFound($videoFileId, $trackNumber, $trackHash, $source, $language)` | Moves the row of the track at the same number on the media item's latest video that is gone, and a checked one waits again with the reason `VideoChanged`, while an ignored one stays ignored. Any other track arrives as `trackArrived()` lists it. |
-| Tabularr makes a new video from one whose tracks the page holds | `trackRewritten($oldVideoId, $oldNumber, $newVideoId, $newNumber, $trackHash, $how)` | `TrackRewrite::Kept` moves the row with its key and saves its check on the new video. `TimingSaved` gives the row the new key and checks it. `TimingChanged`, `VideoCut`, and `VideoChanged` give it the new key and put a checked row back on the list. A track the page did not hold is left to the caller. |
+| Tabularr makes a new video from one whose tracks the page holds | `trackRewritten($oldVideoId, $oldNumber, $newVideoId, $newNumber, $trackHash, $how)` | `TrackRewrite::Kept` moves the row with its key and saves its check on the new video. `TimingChanged`, `VideoCut`, and `VideoChanged` give it the new key and put a checked row back on the list, and a row that waits keeps waiting. A track the page did not hold is left to the caller. |
 | A scan finds a renamed or moved video | `tracksFollowed($oldVideoId, $newVideoId)` | Moves the rows of the video's tracks with their keys and their state, and to the new video's media item when the move changed it. |
 | A scan finds a video whose date changed | `tracksFollowedUnchanged($oldVideoId, $newVideoId)` | Does the same when the new row has the size and the edge hash of the old one, and answers whether it did, because a new date alone gives a file a new row while its tracks are the same. |
 | Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original | `subtitleCut($fromFileId, $partFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from | Gives the part the row of the subtitle it was cut from: a checked or waiting row waits with the reason `VideoCut`, an ignored one stays ignored, and a subtitle the page never held is listed as new when the settings keep its language. |
 | A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
-| A person checks a subtitle the page does not hold | `markFileChecked($mediaFileId, $kind)` | Adds the subtitle to the page as checked, so a later change of its video puts it back on the list. |
-| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingSaved`, a timing change saved in Edit Subtitles, checks the new version. `TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, puts the subtitle back on the list. |
+| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it, because the page lists the subtitles that arrive and those changed from outside Tabularr, and a change Tabularr made is neither. |
 | Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. |
 | A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
@@ -661,9 +681,8 @@ The New Subtitles section of the Scanning settings page holds the settings, each
 
 While List Embedded Subtitles is off, a subtitle track that arrives inside a video counts as
 checked and stays off the list, because the tracks of a downloaded video nearly always match it,
-while the subtitle files downloaded from subtitle sites are the ones that need a check. A track
-whose timing Tabularr changed still joins the page, as "Checked subtitle tracks" below says, so
-the switch decides which tracks arrive and takes no row off the page.
+while the subtitle files downloaded from subtitle sites are the ones that need a check. The switch
+decides which tracks arrive and takes no row off the page.
 
 A row records its subtitle's language in `language`, as an uppercase two-letter code, or NULL
 when it names none. A subtitle file's language is the one `SubtitleLanguageFromName` reads from
@@ -905,9 +924,11 @@ carry from how the video changed, `VideoChange::KeptTiming`, `Cut`, or `Outside`
 the task recorded in `EmbeddedTrackFacts` on the file's item data:
 
 - A track a task kept keeps its row and its check.
-- A track whose timing a task changed waits again, and one whose timing a person saved in Edit
-  Subtitles is checked. Sync Embedded Subtitles and Fix Embedded Subtitles record the tracks they
-  retime, and whether a plan from Edit Subtitles named them.
+- A track whose timing a task changed waits again when the page holds it, whether a task run or a
+  sync in Edit Subtitles changed it, because only a person marks a track as checked, and stays off
+  the page when the page did not hold it, because the page lists the subtitles that arrive and
+  those changed from outside Tabularr. Sync Embedded Subtitles and Fix Embedded Subtitles record
+  the tracks they retime.
 - Every track of a video a task cut, split, or joined waits again when it was checked.
 - A new track that no old track explains holds a file Embed Subtitles recorded when its language
   and its line count agree. The file's row and its check move into the track, which is how a
@@ -919,19 +940,19 @@ the task recorded in `EmbeddedTrackFacts` on the file's item data:
   rows the page holds on the old video, which `SubtitleChecks::trackKeysOf()` reads. A row
   follows the new track with the UID its key names, so the check of a removed track never passes
   to the track that took its number, and a row whose key names no UID follows the track at its
-  number. A cut puts every track back, a retime the task recorded puts its track back or checks
-  it, and any other track keeps its state. A file Embed Subtitles embedded is not found then,
+  number. A cut puts every track back, a retime the task recorded puts its track back, and any
+  other track keeps its state. A file Embed Subtitles embedded is not found then,
   so its track is a new one.
 
 While List Embedded Subtitles is off, which is its default, a track that arrives inside a video
 gets no row, because subtitles inside a downloaded video were nearly always checked by the
 uploader or come from the streaming service the video came from. Such a track counts as checked,
-so a retime by a task lists it with the reason `TimingChanged`, because Tabularr changed its
-timing. A cut lists every track the page did not hold with `VideoCut`, whichever way the switch
-is set, and a file Tabularr embeds keeps its row either way. While the switch is on, a track in
-a new video is listed, a new track a task adds is listed, and a track the page never held joins
-it as a new subtitle when a task retimes it, as a file does. While List New Subtitles is off,
-nothing joins the page, and the rows it holds still follow their tracks.
+and a retime by a task leaves it off the page, as it leaves off a track the page never held while
+the switch is on, because a timing change Tabularr makes adds no subtitle to the page. A cut
+lists every track the page did not hold with `VideoCut`, whichever way the switch is set, and a
+file Tabularr embeds keeps its row either way. While the switch is on, a track in a new video is
+listed and a new track a task adds is listed. While List New Subtitles is off, nothing joins the
+page, and the rows it holds still follow their tracks.
 
 `SubtitleChecks::listLibrary()` lists every subtitle track MediaInfo read inside the library's
 videos too while List Embedded Subtitles is on, through `SubtitleCheckRepository::listLibraryTracks()`,
@@ -1071,7 +1092,10 @@ release draws a sign again on every frame, and counted cue by cue a full subtitl
 release held 18,949 lines beside an official one of 393. Such a subtitle gets the fact
 `may_be_forced`, labeled May be forced, whose sentence says the count it was judged by and that
 Label in Edit Subtitles marks a subtitle as forced, and its timing is measured as a subtitle of some
-lines, so it says `ends_early_by_subtitle` in place of `ends_early`. The thresholds were set on
+lines, so it says `ends_early_by_subtitle` in place of `ends_early`. Its row shows no `compare`
+fact for a comparison that did not run because of too few lines, and no Audio Sync alert for a check
+against the audio that found no change, because May be forced already says that the subtitle has
+few lines. The thresholds were set on
 the subtitle sync corpus, whose 18,066 text tracks name
 their forced flags: the rule finds 686 of the 717 tracks marked forced, and flags none of its
 17,256 full tracks, whose spoken lines were at most 2.4 times fewer than another full track's in
@@ -1084,15 +1108,17 @@ line to the start of the next or from the start of the video, in which the subti
 comparison found it lined up with, a text subtitle in its language, has at least 20 spoken lines
 two seconds inside each end. The stretch after the last line is never one, because credits and a
 closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
-comparison's offset and speed first. On the corpus's 668 files whose truth track has another track
-in its language that is in sync with the audio, the rule flagged 4 truth tracks, 0.6%, and found 89%
-of the copies with two minutes of lines taken out and 97% of those with three minutes taken out.
-The other subtitle's lines are counted as `DialogueCues` keys them, which counts a cue of only music
-notes, or one that opens with a note and does not close it, as a spoken line, and two of the four
-are songs in a subtitle for the hearing impaired counted that way. A check of the speech of the
-video for such stretches was measured too and not built, because it flagged 0.6% to 1.5% of the
-right subtitles depending on which half of the corpus set its threshold, above the limit of 1 in
-100.
+comparison's offset and speed first. On the corpus's 666 files whose truth track has another track
+in its language that is in sync with the audio, with the corrections of 2026-12-10 checked by ear,
+the rule as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
+copies with two minutes of lines taken out and 88% of those with three minutes taken out. Both
+right subtitles it flags are copies of one film whose subtitle for the hearing impaired writes 35
+cues of a lone music note where nobody talks, which `DialogueCues` counts as spoken lines. Counting
+only lines with words that are not a song would flag none, but it made some of the sync's figures on
+the corpus worse, such as the speed cases of real downloads, and found fewer copies with lines taken
+out, so the count stays as it is. A check of the speech of the video for such stretches was measured
+too and not built, because it flagged 0.6% to 1.5% of the right subtitles depending on which half of
+the corpus set its threshold, above the limit of 1 in 100.
 
 `SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
 subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.
@@ -1158,7 +1184,12 @@ subtitle file beside the video that `CueListLoader` can read, a PGS track whose 
 its timing, and then a track not extracted yet, text before PGS, whose
 `EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Within each tier a
 subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
-then the one with the most cues, and a commentary is never used. Only settled answers are kept,
+then the one with the most cues, and a commentary is never used. A text reference with so few
+lines beside the row that `SubtitleLineCoverage::mayBeForced()` holds counts only when the row lines
+up with it: it answers when the comparison found the row's shift, and otherwise the next reference
+is tried without it counting toward the three tried, because a forced subtitle holds only signs and
+dialogue in another language, so too few lines in common with it says nothing about the row. Only
+settled answers are kept,
 and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
 Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
 hand and reading no video: the row's spoken lines, the most of a sibling in its language whose lines
@@ -1257,7 +1288,9 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
 | Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
-An alert with a step draws as a button, `.ns-opens-step`, whose tooltip ends with
+Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and
+`badge.css` sizes as tall as the buttons beside it, so a wrapped Alerts cell lines up its
+lines. An alert with a step draws as a button, `AlertChip::opener()`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with
 `step` added, and the speed and the offset of a timing alert, and `SubtitleManagerController::dialog()`
 passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the

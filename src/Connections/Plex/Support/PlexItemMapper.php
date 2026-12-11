@@ -300,8 +300,9 @@ final class PlexItemMapper
     /** TMDB's order an order id names: `aired`, an episode group's id, or '' for another provider's. */
     /**
      * One order of a show's `enumValues`, its id and its name. A Plex signed in to plex.tv names
-     * an order it no longer offers "Deprecated - TheTVDB (Aired)", which {@see ShowOrder::of()}
-     * takes out of the name and keeps as the order's stopped mark. Seen on Plex 1.43 on 2026-12-05.
+     * TheTVDB's orders, which it still offers but gets no new data for, such as "Deprecated -
+     * TheTVDB (Aired)", which {@see ShowOrder::of()} keeps as the name and marks as stopped. Seen on
+     * Plex 1.43 on 2026-12-05.
      */
     public static function showOrder(string $id, string $name): ShowOrder
     {

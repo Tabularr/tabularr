@@ -112,7 +112,7 @@ final class SiteCapitalsTest extends TestCase
         }
 
         self::assertSame(['Auto Tagging', 'Metadata', 'New Subtitles', 'Statistics', 'Tasks'], $caps);
-        self::assertSame(['Your table', 'Every source', 'Make it yours', 'Extend it', 'Desktop app', 'And more', 'How it began'], $written);
+        self::assertSame(['Your table', 'Every track', 'Every source', 'Make it yours', 'Extend it', 'Desktop app', 'And more', 'How it began'], $written);
         self::assertStringContainsString('<div class="desk" id="desktop">', $this->page('/download'));
         self::assertStringContainsString('<div class="kicker">Desktop app</div>', $this->page('/download'));
     }

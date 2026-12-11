@@ -124,8 +124,9 @@ final class MercureTopics
     /**
      * The end of a check of one of a video's subtitles against its speech.
      *
-     * The Sync to Speech step of Edit Subtitles waits on its video's topic while the check runs,
-     * and draws the step again when the event arrives.
+     * The Sync to Audio step of Edit Subtitles waits on its video's topic while the check runs,
+     * shows how many minutes of the video's audio the read has read as each progress event
+     * arrives, and draws the step again when the check's end arrives.
      */
     public static function speechChecks(int $mediaFileId): string
     {

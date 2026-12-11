@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider\EpisodeOrders;
 
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\Result;
@@ -215,6 +216,38 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         self::assertSame([2 => '20'], $this->orders()->seriesWithoutLists(3, 1, 50)->getValue());
         self::assertSame(2, $this->orders()->countSeriesWithoutLists(3)->getValue());
         self::assertSame([], $this->orders()->seriesWithoutLists(4, 0, 50)->getValue(), 'Another connection has none.');
+    }
+
+    /**
+     * m498b item 1: a series that has had no answer yet still waits. Its orders were never kept,
+     * because the provider did not answer or the run ended first, or one of its orders failed and
+     * waits to be asked again. Fetch Other Orders pages a series whose failed order is due again,
+     * counts every series that still waits, and lets one go whose order failed as often as
+     * Tabularr asks, or whose record the provider says it does not hold.
+     */
+    public function testASeriesThatHadNoAnswerYetWaitsAndIsPagedOnceItsFailedOrderIsDue(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Two', '/tv/Two', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_lists_fetched_at, created_at, updated_at)
+            VALUES (2, 3, 'themoviedb', '20', 'source_id', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, failure, failures, next_try_at, fetched_at, created_at, updated_at)
+            VALUES (2, 3, 'themoviedb', 'absolute', 'g9', 'Absolute from Aired', '[]', '{}', 'TMDB did not answer in time.', 1, datetime('now', '+2 hours'), '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $orders = $this->orders();
+
+        self::assertSame([1 => '10'], $orders->seriesWithoutLists(3, 0, 50)->getValue(), 'The failed order waits, so its series is not paged yet.');
+        self::assertSame(2, $orders->countSeriesAwaitingAnswers(3)->getValue(), 'Both series still wait for an answer.');
+
+        $this->exec("UPDATE metadataprovider_episode_orders SET next_try_at = datetime('now', '-1 minute')");
+        self::assertSame([1 => '10', 2 => '20'], $orders->seriesWithoutLists(3, 0, 50)->getValue(), 'The wait is over, so the series is paged again.');
+        self::assertSame(2, $orders->countSeriesWithoutLists(3)->getValue());
+
+        $this->exec('UPDATE metadataprovider_episode_orders SET failures = ' . SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT);
+        self::assertSame([1 => '10'], $orders->seriesWithoutLists(3, 0, 50)->getValue(), 'An order that failed as often as Tabularr asks is asked no more.');
+        self::assertSame(1, $orders->countSeriesAwaitingAnswers(3)->getValue());
+
+        self::assertTrue($orders->markRecordGone(1, 3)->isSuccess());
+        self::assertSame(0, $orders->countSeriesAwaitingAnswers(3)->getValue(), 'A provider that holds no such series has answered.');
+        self::assertSame([], $orders->seriesWithoutLists(3, 0, 50)->getValue());
     }
 
     public function testAnOrderTheProviderNoLongerHoldsGoesWithTheRestKept(): void

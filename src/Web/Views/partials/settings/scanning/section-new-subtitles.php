@@ -130,7 +130,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <?php $speechSetting = $feature(SpeechCheckSetting::KEY); ?>
         <div class="settings-row settings-row--align-start" data-setting-key="speech_sync.new_subtitles">
             <div class="settings-row-key">
-                <strong>Check New Subtitles Against the Speech</strong>
+                <strong>Check New Subtitles Against the Audio</strong>
                 <span class="settings-row-desc"><?= ViewEscape::escape($speechSetting->description) ?></span>
                 <?= Callout::html(ViewEscape::escape($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
             </div>
@@ -139,15 +139,15 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
                     'name' => 'speech_sync.new_subtitles',
                     'options' => $speechSetting->choices,
                     'value' => SpeechCheckSetting::fromSetting($val(SpeechCheckSetting::KEY) ?? $def(SpeechCheckSetting::KEY))->value,
-                    'ariaLabel' => 'Check New Subtitles Against the Speech',
+                    'ariaLabel' => 'Check New Subtitles Against the Audio',
                 ]) ?>"></div>
             </div>
         </div>
 
         <div class="settings-row" data-setting-key="speech_sync.bazarr_check">
             <div class="settings-row-key">
-                <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Speech</strong>
-                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while <?= OptionName::html('List New Subtitles') ?> is on.</span>
+                <strong id="setting-title-speech-sync-bazarr-check">Check Subtitles from Bazarr Against the Audio</strong>
+                <span class="settings-row-desc">Checks each subtitle that Bazarr downloads against the audio of its video as soon as it arrives, whatever the setting above says, while <?= OptionName::html('List New Subtitles') ?> is on.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('speech_sync.bazarr_check', $switchOn('speech_sync.bazarr_check')) ?>
@@ -156,8 +156,8 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row" data-setting-key="speech_sync.bazarr_write">
             <div class="settings-row-key">
-                <strong id="setting-title-speech-sync-bazarr-write">Sync Subtitles from Bazarr to the Speech</strong>
-                <span class="settings-row-desc">Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it.</span>
+                <strong id="setting-title-speech-sync-bazarr-write">Sync Subtitles from Bazarr to the Audio</strong>
+                <span class="settings-row-desc">Syncs a subtitle from Bazarr to the audio when the check lines it up clearly, before anyone looks at it.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('speech_sync.bazarr_write', $switchOn('speech_sync.bazarr_write')) ?>
@@ -166,12 +166,12 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row"<?= $adv('speech_profiles.keep_days') ?> data-setting-key="speech_profiles.keep_days">
             <div class="settings-row-key">
-                <strong>Keep Speech Profiles</strong>
-                <span class="settings-row-desc">Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing.</span>
+                <strong>Audio Reading Retention</strong>
+                <span class="settings-row-desc">The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
-                    <input type="number" class="control" name="speech_profiles.keep_days" aria-label="Keep Speech Profiles"
+                    <input type="number" class="control" name="speech_profiles.keep_days" aria-label="Audio Reading Retention"
                            min="<?= $bound('speech_profiles.keep_days', 'min') ?>" max="<?= $bound('speech_profiles.keep_days', 'max') ?>"
                            value="<?= ViewEscape::escape($val('speech_profiles.keep_days') ?? $def('speech_profiles.keep_days')) ?>">
                     <?= SettingsUnitChip::html('days') ?>
@@ -181,12 +181,12 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row"<?= $adv('speech_profiles.max_mb') ?> data-setting-key="speech_profiles.max_mb">
             <div class="settings-row-key">
-                <strong>Most Space for Speech Profiles</strong>
-                <span class="settings-row-desc">Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video.</span>
+                <strong>Most Space for Audio Readings</strong>
+                <span class="settings-row-desc">Past this size, the audio readings used longest ago are deleted first. An audio reading takes about 255 KB for each hour of video.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
-                    <input type="number" class="control" name="speech_profiles.max_mb" aria-label="Most Space for Speech Profiles"
+                    <input type="number" class="control" name="speech_profiles.max_mb" aria-label="Most Space for Audio Readings"
                            min="<?= $bound('speech_profiles.max_mb', 'min') ?>" max="<?= $bound('speech_profiles.max_mb', 'max') ?>"
                            value="<?= ViewEscape::escape($val('speech_profiles.max_mb') ?? $def('speech_profiles.max_mb')) ?>">
                     <?= SettingsUnitChip::html('MB') ?>

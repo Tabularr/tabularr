@@ -170,6 +170,25 @@ final class FinishRestoresSystemTaskTest extends TestCase
         self::assertSame(['plex-app', 'plex-all', 'jellyfin-app', 'jellyfin-all', 'emby-app', 'emby-all'], $sent);
     }
 
+    /** A media manager the restore could not tell is named first, with why, and the run has errors. */
+    public function testAMediaManagerTheRestoreCouldNotTellLeadsTheMessage(): void
+    {
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('connectionsNotTold')->willReturn('Lab Sonarr did not answer, so it was not told about the changes. Nothing is accepting connections at 192.168.1.201:8989.');
+        $unmonitor = self::createStub(TrashUnmonitorCoordinator::class);
+        $unmonitor->method('afterRestore')->willReturn(Result::successWithString('Recorded items monitored again.'));
+        $options = self::createStub(RunOptions::class);
+
+        $done = $this->task($this->files(), $broadcaster, $unmonitor, $options, new ResultHandler(self::createStub(LoggerInterface::class)))
+            ->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($done->isSuccess());
+        $outcome = $done->getValue();
+        self::assertInstanceOf(\App\Tasks\Execution\Models\SystemTaskOutcome::class, $outcome);
+        self::assertSame('Lab Sonarr did not answer, so it was not told about the changes. Nothing is accepting connections at 192.168.1.201:8989. Restore updates finished.', $outcome->message);
+        self::assertTrue($outcome->withErrors);
+    }
+
     public function testDryRunSendsNothingAndKeepsTheUnmonitorRecord(): void
     {
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);

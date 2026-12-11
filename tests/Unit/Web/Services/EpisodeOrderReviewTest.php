@@ -18,6 +18,7 @@ use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
+use App\Core\TitlePage;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -62,6 +63,7 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\EpisodeOrderPick;
@@ -781,6 +783,30 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"aired\",\"name\":\"Aired\",\"tmdb\":\"\"}]'");
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
         self::assertSame(EpisodeOrderLine::OFFERED_UNKNOWN, $row->best()?->offered, 'A show Plex has not refreshed lists no TMDB order, which is no answer.');
+        self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[2]->offered, 'A show Plex has not refreshed names TVDB\'s aired order by its library\'s id.');
+    }
+
+    /**
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: whether Tabularr can set one of TVDB's orders in Plex
+     * comes from the orders Plex lists for the series, its Deprecated ones included, so TVDB's row
+     * is Offered while Plex lists it and Not offered once Plex lists it no longer.
+     */
+    public function testATvdbOrderIsOfferedWhilePlexListsIt(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->order(1, '', same: 1, other: 1);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tvdbAiring","name":"TheTVDB (Aired)","tmdb":"","stopped":true}]');
+        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
+
+        $tvdb = static fn(EpisodeOrderReviewRow $row): ?EpisodeOrderLine => array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === 'thetvdb');
+        $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
+        self::assertSame(EpisodeOrderLine::OFFERED, $tvdb($row)?->offered);
+        self::assertSame(EpisodeOrderLine::NOT_UPDATED, array_find($row->seasonTable()['rows'], static fn(array $one): bool => $one['tvdb'])['inPlex'] ?? null);
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"tmdbAiring\",\"name\":\"The Movie Database (Aired)\",\"tmdb\":\"aired\"}]'");
+        $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
+        self::assertSame(EpisodeOrderLine::NOT_OFFERED, $tvdb($row)?->offered, 'Plex lists it no longer, so it cannot be set.');
     }
 
     /**
@@ -864,6 +890,42 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = NULL");
         $this->exec("UPDATE mediaserver_libraries SET episode_order = 'aired'");
         self::assertSame(['', '', EpisodeOrderLine::PLEX_LIBRARY], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines), 'Alternate is TheTVDB\'s aired order.');
+    }
+
+    /**
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE 4: each icon of the Used By column links to the series in
+     * its app: Tabularr's to the series' page, Sonarr's to its series page by the slug, and each
+     * media server's to its page of the series by the id it holds, built as Metadata Matches builds
+     * its Open in links, and an app with no address to link to stays a plain icon.
+     */
+    public function testEachAppsIconLinksToTheSeriesInThatApp(): void
+    {
+        $now = self::NOW;
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->order(1, '', same: 1, other: 1);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, title, slug, episode_order, episode_order_name, created_at, updated_at) VALUES (1, 1, 'sonarr', 'Series 1', 'series-1', 'official', 'Aired Order', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Living Room', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'j', 'none', '{$now}', '{$now}')");
+        $links = fn(): array => array_map(static fn(EpisodeOrderUser $user): array => [$user->logo, $user->url, $user->opens], $this->card(1)->usedBy);
+
+        self::assertSame([
+            [EpisodeOrderUser::TABULARR, TitlePage::path(1, 'Series 1'), 'Tabularr'],
+            ['sonarr', 'http://sonarr.test/series/series-1', 'Sonarr'],
+            ['jellyfin', '', ''],
+            ['plex', 'http://plex.test/item/r1', 'Plex'],
+        ], $links(), 'Jellyfin gives no address for the series, so its icon links nowhere.');
+
+        $sonarr = array_find($this->card(1)->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === 'sonarr');
+        self::assertNotNull($sonarr);
+        $html = $sonarr->usedByHtml();
+        self::assertStringContainsString('href="http://sonarr.test/series/series-1" target="_blank" rel="noreferrer noopener"', $html);
+        self::assertStringContainsString('data-tooltip="' . ViewEscape::escape($sonarr->why . ' Click to open this series in Sonarr.') . '"', $html, 'The tooltip keeps why and adds where the click goes.');
+        $tabularr = array_find($this->card(1)->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
+        self::assertNotNull($tabularr);
+        self::assertStringNotContainsString('target=', $tabularr->usedByHtml(), 'Tabularr\'s page opens in place, as the card\'s title does.');
+        self::assertStringNotContainsString('<a ', $tabularr->usedByHtml(false), 'On the series\' own page Tabularr\'s icon opens nothing.');
     }
 
     /**
@@ -1921,7 +1983,22 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ),
             new \App\Tasks\Execution\TaskRegistry(),
             new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory),
+            $this->links(),
         );
+    }
+
+    /**
+     * Addresses as the connections' web addresses give them: a media manager's series page by its
+     * slug, and a media server's page of the series by its id, with none for a server whose id is
+     * `none`, as one with no web address gives none.
+     */
+    private function links(): \App\Web\Services\MediaRowEnricher
+    {
+        $links = self::createStub(\App\Web\Services\MediaRowEnricher::class);
+        $links->method('buildMediaManagerLink')->willReturnCallback(static fn(?int $connectionId, string $slug): array => ['label' => '', 'type' => '', 'url' => 'http://sonarr.test/series/' . $slug, 'available' => $slug !== '', 'in_use' => true]);
+        $links->method('buildMediaServerLink')->willReturnCallback(static fn(\App\MediaServer\MediaServerService $service, ?int $connectionId, string $remoteId): array => ['label' => '', 'type' => '', 'url' => 'http://' . $service->value . '.test/item/' . $remoteId, 'available' => $remoteId !== 'none', 'in_use' => true]);
+
+        return $links;
     }
 
     /**

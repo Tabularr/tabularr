@@ -29,12 +29,21 @@ use Tests\Support\Logging\SpyLogger;
  * connection to a closed port on this computer. A check that gave up before the refusal came
  * would say the request ran out of time, which sends a person looking for a slow service rather
  * than a stopped one.
+ *
+ * Windows refuses such a connection after 2.05 s on an idle computer and after at most 2.5 s with
+ * every processor busy four times over (measured 2026-12-10), so the monitor's 3 s limit hears the
+ * refusal on a busy computer too. A test run that shares the computer with many others can still
+ * stretch one refusal past the limit, so a check that ran out of time is made again, up to three
+ * times. A limit shorter than the refusal runs out of time on every check and still fails.
  */
 final class ConnectionMonitorRefusedPortTest extends TestCase
 {
     use BuildsDestinationPolicy;
 
     private const string SWITCH = 'APP_DISABLE_OUTBOUND_REQUESTS';
+
+    /** Checks made of a closed port before one that ran out of time counts as the answer. */
+    private const int ATTEMPTS = 3;
 
     private string|false $outboundSwitch = false;
 
@@ -105,10 +114,27 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             new SpyServiceVersionObserver(),
         );
 
-        $checked = $duty->check($connection);
+        for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
+            $failures = [];
+            $checked = $duty->check($connection);
+            self::assertTrue($checked->isSuccess(), $checked->getMessage());
+            if (!self::ranOutOfTime($failures)) {
+                break;
+            }
+        }
 
-        self::assertTrue($checked->isSuccess(), $checked->getMessage());
         self::assertSame(['Sonarr did not answer at 127.0.0.1:' . $port . '; nothing is accepting connections there.'], $failures);
+    }
+
+    /**
+     * Whether the only check recorded ran out of time, which a busy computer can make of a
+     * refusal that Windows sends after about two seconds.
+     *
+     * @param list<string|null> $failures
+     */
+    private static function ranOutOfTime(array $failures): bool
+    {
+        return count($failures) === 1 && is_string($failures[0]) && str_ends_with($failures[0], 'the request ran out of time.');
     }
 
     private static function closedPort(): int
@@ -146,8 +172,14 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             self::createStub(EventRecorder::class),
             new SpyServiceVersionObserver(),
         );
-        $checked = $duty->check($connection);
-        self::assertTrue($checked->isSuccess(), $checked->getMessage());
+        for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
+            $failures = [];
+            $checked = $duty->check($connection);
+            self::assertTrue($checked->isSuccess(), $checked->getMessage());
+            if (!self::ranOutOfTime($failures)) {
+                break;
+            }
+        }
 
         return $failures;
     }

@@ -17,11 +17,13 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Speech\SpeechCertainty;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -37,12 +39,12 @@ use App\Web\Presenters\SubtitlePreviewPresenter;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
 /**
- * Step 2's Sync to Speech panel for one request: what the check of the focused subtitle against
- * the speech of its video found, and what Sync writes.
+ * Step 2's Sync to Audio panel for one request: what the check of the focused subtitle against
+ * the audio of its video found, and what Sync writes.
  *
  * The panel never reads the video. It shows the check {@see SpeechChecks} keeps for the subtitle
  * and the audio track chosen in Run Options, and when none is kept it asks for one, as a person
- * opening the step asks, and waits for Read Speech Profiles to publish its end on the video's
+ * opening the step asks, and waits for Read Audio for Subtitle Checks to publish its end on the video's
  * topic, when the panel draws itself again. A kept check shows the one line of what Sync writes,
  * the speech strip of the speech, the subtitle now, and the subtitle after the sync, each join of
  * a change in parts marked, a table of the parts with a button that plays each from 5 seconds
@@ -52,11 +54,11 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * Bazarr to Sync, or another audio track of the video.
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
- * @phpstan-type SpeechRow array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
- * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}
- * @phpstan-type SpeechFact array{label: string, value: string}
+ * @phpstan-type SpeechRow array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
+ * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
+ * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -112,6 +114,8 @@ final readonly class SubtitleSpeechSyncStep
         $options['fields'] = [];
         $chosen = Cast::toInt($request->options[SubtitleSyncTaskOption::AUDIO_TRACK] ?? 0);
         $audioStream = $chosen > 0 ? $chosen - 1 : null;
+        $speedChoice = Cast::toString($request->options[SubtitleSyncTaskOption::SPEEDS] ?? SubtitleSyncTaskOption::DEFAULT_SPEEDS);
+        $speeds = SubtitleSyncTaskOption::speedsOf($speedChoice);
 
         $focus = in_array($focus, $keys, true) ? $focus : ($keys[0] ?? '');
         $source = $focus === '' ? null : $inventory->find($focus);
@@ -148,9 +152,10 @@ final readonly class SubtitleSpeechSyncStep
             'audioTrack' => (string) $chosen,
             'otherTrack' => null,
             'speeds' => '',
+            'speedOptions' => self::speedOptions(),
+            'speedChoice' => $speeds === null ? SubtitleSyncTaskOption::DEFAULT_SPEEDS : $speedChoice,
             'options' => $options,
-            'noChange' => false,
-            'idleNote' => 'Nothing changes.',
+            ...self::footer('empty', false, count($keys)),
             'result' => null,
         ];
         if ($source === null || $video === null) {
@@ -163,12 +168,12 @@ final readonly class SubtitleSpeechSyncStep
 
             return ['panel' => $panel, 'results' => [], 'focus' => $focus];
         }
-        $check = $this->checkOf($subject, $audioStream);
-        if ($check === null || $check->kind() === SpeechCheckKind::Waiting) {
+        $check = $this->checks->forPerson($subject, $audioStream, $speeds);
+        if ($check->kind() === SpeechCheckKind::Waiting) {
             $panel['state'] = 'waiting';
             $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::speechChecks($video->videoId)]);
 
-            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+            return ['panel' => [...$panel, ...self::footer('waiting', false, $panel['total'])], 'results' => [], 'focus' => $focus];
         }
 
         $kind = $check->kind();
@@ -189,7 +194,17 @@ final readonly class SubtitleSpeechSyncStep
             $panel['parts'] = count($check->parts) > 1 ? self::parts($check) : [];
         }
 
+        $keepEvery = SubtitleSyncTaskOption::keepsEveryLine($request->options);
+        $choices = self::choicesOf($request, $focus);
+        $kept = SpeechKeptLines::linesOf($choices) ?? [];
+        $out = SpeechKeptLines::takenOutOf($choices) ?? [];
+        $panel['keepEvery'] = $keepEvery;
         $preview = $this->previewer->preview($video, $source, $change);
+        $checked = $change;
+        if ($change !== null && ($keepEvery || $kept !== []) && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
+            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept, $out);
+            $preview = $this->previewer->preview($video, $source, $change);
+        }
         if ($preview->state !== SubtitlePreviewState::Ready || $preview->cues === null) {
             $panel['state'] = $preview->state === SubtitlePreviewState::Pending ? 'pending' : 'failed';
             $panel['reason'] = $preview->reason;
@@ -197,19 +212,28 @@ final readonly class SubtitleSpeechSyncStep
                 $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::embeddedText($video->videoId)]);
             }
 
-            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+            return ['panel' => [...$panel, ...self::footer($panel['state'], $change !== null, $panel['total'])], 'results' => [], 'focus' => $focus];
         }
         $panel['state'] = 'ready';
-        $panel['rows'] = $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss());
+        $panel['rows'] = self::withKeeps(
+            $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss()),
+            $checked,
+            $change,
+            $preview->cues->cues,
+            $keepEvery,
+        );
+        if ($checked !== null) {
+            $panel['found'] = self::found($check, $panel['rows']);
+        }
+        $out = array_values(array_map(static fn(array $row): int => $row['n'], array_filter($panel['rows'], static fn(array $row): bool => $row['removed'])));
+        $panel['takenOut'] = $out === [] ? '' : self::linesInWords($out) . (count($out) === 1 ? ' is taken out.' : ' are taken out.');
         if ($panel['parts'] !== []) {
             $panel['parts'] = self::placed($panel['parts'], $check->parts, $panel['rows']);
         }
         $panel['source'] = ['kind' => $panel['playerKind'], 'text' => $preview->sourceText];
         $panel['after'] = $preview->retiming === null ? null : ['kind' => $panel['playerKind'], 'text' => $preview->retiming->text];
         $panel['strip'] = $this->strip($video->videoId, $check, $panel['rows']);
-        // One subtitle with no change to write leaves Sync with nothing to do. With several, Sync
-        // still runs for the others, and the task skips each one its own check refuses.
-        $panel['noChange'] = $change === null && $panel['total'] === 1;
+        $panel = [...$panel, ...self::footer('ready', $change !== null, $panel['total'])];
         if ($change !== null && $preview->retiming !== null) {
             $chips = [['text' => CountFormatter::withNoun($preview->retiming->kept(), 'cue moved', 'cues moved'), 'kind' => 'neutral']];
             $out = count($preview->retiming->takenOut) + $preview->retiming->dropped;
@@ -228,18 +252,102 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
-     * The kept check of the subject from this audio track, or null when it waits. A check from
-     * another track, or none, is asked for now, because a person opened the step.
+     * The line the step opens with, which counts the lines as the rows show Sync writing them, so
+     * a line a person or Keep Every Line kept counts as written, and a kept line with no place in
+     * the video is named as one.
+     *
+     * @param list<SpeechRow> $rows
      */
-    private function checkOf(SpeechCheckSubject $subject, ?int $audioStream): ?SpeechCheck
+    public static function found(SpeechCheck $check, array $rows): string
     {
-        $kept = $this->checks->known([$subject])[$subject->key()] ?? null;
-        if ($kept !== null && ($audioStream === null || $kept->audioStream === $audioStream)) {
-            return $kept->check;
-        }
-        $this->checks->ask($subject, $audioStream)->log($this->resultHandler, __METHOD__);
+        $takenOut = count(array_filter($rows, static fn(array $row): bool => $row['removed']));
+        $placed = count(array_filter($rows, static fn(array $row): bool => ($row['keep'] ?? '') === 'placed'));
 
-        return null;
+        return SpeechCheckWords::found($check, $takenOut, $placed);
+    }
+
+    /**
+     * The Keep and Remove choices the request holds for a subtitle.
+     *
+     * @return array<string, 'keep'|'remove'>
+     */
+    private static function choicesOf(SubtitleApplyRequest $request, string $key): array
+    {
+        foreach ($request->selections as $selection) {
+            if ($selection->key === $key) {
+                return $selection->lineOverrides;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * The rows with what a person can do about a line the check takes out. A line of a scene the
+     * video lacks, which has no place between the lines around it, is `placed` while it is kept,
+     * so its row is marked and offers Take Out. Any other kept line is `every` while Keep Every
+     * Line keeps it, with no choice of its own, and `kept` when a person kept it, which offers
+     * Take Out. A line still taken out is `can_keep`, or `can_place` when it has no place, and
+     * offers Keep.
+     *
+     * @param list<SpeechRow> $rows
+     * @param list<Cue> $cues
+     * @return list<SpeechRow>
+     */
+    private static function withKeeps(array $rows, ?SubtitleSyncChange $checked, ?SubtitleSyncChange $written, array $cues, bool $keepEvery): array
+    {
+        if ($checked === null) {
+            return $rows;
+        }
+        $spans = SpeechKeptLines::spans($cues);
+        foreach ($rows as $i => $row) {
+            $line = $row['n'];
+            $rows[$i]['keep'] = match (true) {
+                !$checked->takesOut($line) => '',
+                $written?->isPlaced($line) === true && !$row['removed'] => 'placed',
+                !$row['removed'] => $keepEvery ? 'every' : 'kept',
+                $checked->keeping([$line], $spans)->isPlaced($line) => 'can_place',
+                default => 'can_keep',
+            };
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Whether Sync has nothing to do, and the footer's note when it has not. Sync waits for the
+     * check of the subtitle shown to have an answer, because a person judges the answer before
+     * anything is written. One subtitle whose answer changes nothing leaves Sync with nothing to
+     * do, and with several Sync still runs for the others, whose task skips each one its own
+     * check refuses.
+     *
+     * @param string $state The panel's state: empty, waiting, pending, failed, or ready.
+     * @return array{noChange: bool, idleNote: string}
+     */
+    public static function footer(string $state, bool $hasChange, int $total): array
+    {
+        return match (true) {
+            $state === 'waiting' => ['noChange' => true, 'idleNote' => 'Sync waits for the check against the audio.'],
+            $state === 'pending' => ['noChange' => true, 'idleNote' => 'Sync waits for the subtitle to be read.'],
+            $state !== 'ready' => ['noChange' => true, 'idleNote' => 'Nothing changes.'],
+            default => ['noChange' => !$hasChange && $total === 1, 'idleNote' => 'Nothing changes.'],
+        };
+    }
+
+    /**
+     * The Speeds to Try menu of the step, as the task option offers it.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private static function speedOptions(): array
+    {
+        foreach (SubtitleSyncTaskOption::FIELDS as $field) {
+            if ($field['key'] === SubtitleSyncTaskOption::SPEEDS) {
+                return array_map(static fn(array $option): array => ['value' => Cast::toString($option['value']), 'label' => Cast::toString($option['label'])], $field['options'] ?? []);
+            }
+        }
+
+        return [];
     }
 
     /** The subject of a check of this subtitle, or null for one whose cues cannot be read. */
@@ -319,6 +427,20 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
+     * How much of the video the cues spread over, before the sync. Cues that run past the end of a
+     * shorter cut of the video spread over the whole video, because a share above 100% means nothing
+     * to a person.
+     */
+    private static function spread(float $coverage): string
+    {
+        if ($coverage <= 0.0) {
+            return '';
+        }
+
+        return $coverage >= 0.995 ? ', over the whole video' : ', over ' . SpeechCheckWords::percent($coverage) . ' of the video';
+    }
+
+    /**
      * The figures behind what the check found, for the short list under its sentence. A check
      * that stopped before it lined the cues up, such as one with too few spoken lines, measured
      * no coverage and no clearness, so neither is shown.
@@ -335,27 +457,21 @@ final readonly class SubtitleSpeechSyncStep
             return $facts;
         }
         $facts[] = ['label' => 'Spoken Lines', 'value' => CountFormatter::format($check->spokenLines) . ' of ' . CountFormatter::format($check->lineCount)
-            . ($check->coverage > 0.0 ? ', over ' . SpeechCheckWords::percent($check->coverage) . ' of the video' : '')];
+            . self::spread($check->coverage)];
         if ($check->ratio > 0.0) {
-            $facts[] = ['label' => 'Clearer Than the Next', 'value' => self::times($check->ratio) . ', ' . self::times($check->requiredRatio) . ' needed'];
+            $facts[] = ['label' => 'How Sure', 'value' => SpeechCertainty::of($check)->label(), 'tooltip' => SpeechCheckWords::certaintyReason($check)];
         }
 
         return $facts;
     }
 
-    /** A ratio as "4.6 times". */
-    private static function times(float $ratio): string
-    {
-        return rtrim(rtrim(number_format($ratio, 1, '.', ''), '0'), '.') . ' times';
-    }
-
     /**
      * Each part of a change in parts: its lines, where it sits in the video, how far it moves, its
-     * speed, how clearly its shift beats the next, and where its Check button starts the video.
+     * speed, how sure the check is of its place and why, and where its Check button starts the video.
      *
      * @return list<SpeechPart>
      */
-    private static function parts(SpeechCheck $check): array
+    public static function parts(SpeechCheck $check): array
     {
         $parts = [];
         foreach ($check->parts as $i => $part) {
@@ -367,7 +483,8 @@ final readonly class SubtitleSpeechSyncStep
                 'at' => '',
                 'moves' => abs($part->offsetMs) < SpeechCheck::IN_SYNC_MS ? 'Not moved' : SpeechCheckWords::long(abs($part->offsetMs)) . ($part->offsetMs < 0 ? ' earlier' : ' later'),
                 'speed' => SpeechCheck::speedOf($part->factor)?->label() ?? (abs($part->factor - 1.0) < 0.00002 ? 'No Change' : 'Stretched'),
-                'clearer' => isset($check->partRatios[$i]) ? self::times($check->partRatios[$i]) : '',
+                'sure' => isset($check->partRatios[$i]) ? SpeechCertainty::ofRatio($check->partRatios[$i])->label() : '',
+                'sureReason' => isset($check->partRatios[$i]) ? SpeechCheckWords::partCertaintyReason($check->partRatios[$i]) : '',
                 'seekMs' => 0,
             ];
         }

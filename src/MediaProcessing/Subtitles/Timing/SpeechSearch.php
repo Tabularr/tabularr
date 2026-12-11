@@ -17,7 +17,8 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * too. The pieces are then chosen line by line among those shifts, where moving from one shift to another costs {@see SpeechAligner::SWITCH_COST} less a
  * bonus for the pause before the line, so a join falls at the pause that scores best. Where the
  * second of two pieces moves earlier than the first, the subtitle holds time the video lacks, and
- * the lines that would land on the second piece are taken out. Every piece is searched again on
+ * the lines that fit in that time or would start on the second piece are taken out, while a line
+ * longer than that time keeps its place. Every piece is searched again on
  * its own lines and goes back into a neighbor when it is not clear enough, unless it stands far
  * above chance, and the pieces left are set to the hundredth of a second and given a drift of
  * their own when one fits. A second disc that lands inside the first while its lines score in
@@ -91,7 +92,7 @@ final readonly class SpeechSearch
 
             return SpeechAlignment::lined($lineCount, $parts, $partRatios, $spoken, $coverage, $whole['ratio'], SpeechAligner::UNCHANGED_RATIO, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
-        if ($refusal !== null && $this->standsOut($whole, $windows)) {
+        if ($refusal !== null && $this->standsOut($whole, $windows, $pieces)) {
             // The whole file's best change stands so far above chance, and a window agrees with
             // it so closely, that no other video's subtitle has done so, though a rival a few
             // seconds away scores nearly as well, as in dense dialogue where every shift of a
@@ -99,13 +100,13 @@ final readonly class SpeechSearch
             $pieces = [new SpeechPiece(0, max(0, $spoken - 1), $whole['offsetMs'], $whole['factor'], $whole['ratio'])];
             $refusal = null;
             $ratio = $whole['ratio'];
-            $required = 1.0;
+            $required = SpeechAligner::STANDOUT_NEEDS_NO_RATIO;
         }
         if ($refusal !== null) {
             return SpeechAlignment::refused($lineCount, $refusal, $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
 
-        $pieces = $this->joined($pieces, $breaks);
+        [$pieces, $keptThrough] = $this->joined($pieces, $breaks);
         $tuned = [];
         foreach ($pieces as $piece) {
             $fine = $this->fineShift($piece->first, $piece->last, $piece->factor, $piece->offsetMs, SpeechAligner::FINE_WINDOW_MS);
@@ -113,6 +114,8 @@ final readonly class SpeechSearch
         }
         if ($this->isNearlyNoChange($tuned) || (count($tuned) === 1 && $tuned[0]->factor === 1.0 && $this->bestIsNoChange($whole) && abs($tuned[0]->offsetMs - $whole['offsetMs']) > SpeechAligner::FINE_LEAP_MS)) {
             $tuned = [new SpeechPiece(0, max(0, $spoken - 1), 0, 1.0, $whole['ratio'])];
+        } else {
+            $tuned = $this->withLinesOverJoins($tuned, $keptThrough);
         }
         $kept = $this->trimOutside($tuned, $durationMs);
 
@@ -516,7 +519,7 @@ final readonly class SpeechSearch
             $pieces = $checked;
             foreach ($pieces as $i => $piece) {
                 $need = match (true) {
-                    self::isBlip($pieces, $i, $discStart) => SpeechAligner::BLIP_PIECE_RATIO,
+                    self::isBlip($pieces, $i, $discStart), $this->landsOnANeighbor($pieces, $i, $discStart) => SpeechAligner::BLIP_PIECE_RATIO,
                     self::standsApart($pieces, $i, $discStart) => max($required, SpeechAligner::APART_PIECE_RATIO),
                     default => $required,
                 };
@@ -567,6 +570,68 @@ final readonly class SpeechSearch
         }
 
         return abs($before->offsetMs - $after->offsetMs) <= SpeechAligner::RIVAL_MS && abs($piece->offsetMs - $before->offsetMs) > SpeechAligner::RIVAL_MS;
+    }
+
+    /**
+     * Whether the first piece of a disc puts its lines where the next piece, which lines up
+     * better, already puts its own. That holds when the first piece's first line lands after the
+     * next piece's first line, which lies inside the video, and at least
+     * {@see SpeechAligner::SHARED_STRETCH_SHARE} of the first piece's lines start within
+     * {@see SpeechAligner::SHARED_LINE_MS} of a line of the next piece. The lines of a subtitle
+     * come in the order they are spoken, so an opening placed in the middle of the next run is a
+     * chance peak, as the cold open of Grey's Anatomy S10E09 scores on the trial's opening
+     * statement 8.5 minutes in. Each line counts on its own, because a piece found by the search
+     * can still hold a line or two of the part beside it, and an opening whose last lines only
+     * reach into the next run, as the lines of a scene the video lacks do, keeps its place.
+     *
+     * @param list<SpeechPiece> $pieces
+     * @param array<int, int> $discStart
+     */
+    private function landsOnANeighbor(array $pieces, int $i, array $discStart): bool
+    {
+        $piece = $pieces[$i];
+        if (($i > 0 && !isset($discStart[$piece->first])) || $i + 1 >= count($pieces) || isset($discStart[$pieces[$i + 1]->first])) {
+            return false;
+        }
+        $next = $pieces[$i + 1];
+        $theirFirst = $next->timeOf($this->starts[$next->first]);
+        if ($next->ratio <= $piece->ratio || $theirFirst < 0 || $piece->timeOf($this->starts[$piece->first]) < $theirFirst) {
+            return false;
+        }
+        $theirs = [];
+        for ($line = $next->first; $line <= $next->last; $line++) {
+            $theirs[] = $next->timeOf($this->starts[$line]);
+        }
+        sort($theirs);
+        $shared = 0;
+        for ($line = $piece->first; $line <= $piece->last; $line++) {
+            if (self::hasNear($theirs, $piece->timeOf($this->starts[$line]), SpeechAligner::SHARED_LINE_MS)) {
+                $shared++;
+            }
+        }
+
+        return $shared >= SpeechAligner::SHARED_STRETCH_SHARE * ($piece->last - $piece->first + 1);
+    }
+
+    /**
+     * Whether one of the sorted times lies within `$reach` of a time.
+     *
+     * @param list<float> $sorted
+     */
+    private static function hasNear(array $sorted, float $at, int $reach): bool
+    {
+        $low = 0;
+        $high = count($sorted);
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($sorted[$middle] < $at - $reach) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low < count($sorted) && $sorted[$low] <= $at + $reach;
     }
 
     /**
@@ -770,15 +835,18 @@ final readonly class SpeechSearch
     /**
      * The pieces with each join set again by {@see join()} among the lines around it, which
      * scores the fine signal too and takes out the lines of a scene the video lacks. A join at a
-     * disc break stays there.
+     * disc break stays there. Each piece ends at the last line it scores, which the fine step and
+     * the drift are measured on, and the second value gives, by the piece's place, the last line
+     * it keeps, which {@see withLinesOverJoins()} hands it after those steps.
      *
      * @param non-empty-list<SpeechPiece> $pieces
      * @param list<int> $breaks
-     * @return non-empty-list<SpeechPiece>
+     * @return array{non-empty-list<SpeechPiece>, array<int, int>}
      */
     private function joined(array $pieces, array $breaks): array
     {
         $discStart = array_flip($breaks);
+        $keptThrough = [];
         for ($p = 1, $n = count($pieces); $p < $n; $p++) {
             $before = $pieces[$p - 1];
             $after = $pieces[$p];
@@ -787,12 +855,43 @@ final readonly class SpeechSearch
             }
             $low = max($before->first, $after->first - SpeechAligner::JOIN_REACH_LINES);
             $high = min($after->last, $after->first + SpeechAligner::JOIN_REACH_LINES);
-            [$lastOfBefore, $firstOfAfter] = $this->join($low, $high, $before, $after);
+            [$lastOfBefore, $firstOfAfter, $lastKept] = $this->join($low, $high, $before, $after);
             $pieces[$p - 1] = $before->withLines($before->first, max($before->first, $lastOfBefore));
             $pieces[$p] = $after->withLines(min($after->last, max(0, $firstOfAfter)), $after->last);
+            if ($lastKept > $pieces[$p - 1]->last) {
+                $keptThrough[$p - 1] = $lastKept;
+            }
         }
 
-        return array_values($pieces);
+        return [array_values($pieces), $keptThrough];
+    }
+
+    /**
+     * The pieces with the lines {@see join()} keeps over each join handed to the piece before it,
+     * after the fine step and the drift, which are measured without them, because a line that
+     * runs into the time the video lacks would move a short piece's best fine shift. A line is
+     * handed over only while it starts, under the piece's change, before the first line of every
+     * later piece, so the lines stay in order, and is otherwise left out with the lines after it.
+     *
+     * @param non-empty-list<SpeechPiece> $pieces
+     * @param array<int, int> $keptThrough The last line each piece keeps, by its place.
+     * @return non-empty-list<SpeechPiece>
+     */
+    private function withLinesOverJoins(array $pieces, array $keptThrough): array
+    {
+        return array_map(function (int $p, SpeechPiece $piece) use ($pieces, $keptThrough): SpeechPiece {
+            $lastKept = $keptThrough[$p] ?? $piece->last;
+            $earliest = INF;
+            foreach (array_slice($pieces, $p + 1) as $later) {
+                $earliest = min($earliest, $later->timeOf($this->starts[$later->first]));
+            }
+            $last = $piece->last;
+            while ($last < $lastKept && $piece->timeOf($this->starts[$last + 1]) < $earliest) {
+                $last++;
+            }
+
+            return $last === $piece->last ? $piece : $piece->withLines($piece->first, $last);
+        }, array_keys($pieces), $pieces);
     }
 
     /**
@@ -802,11 +901,13 @@ final readonly class SpeechSearch
      * Each candidate first line of the second piece scores the lines before the join at the first
      * change, the lines from it at the second, and a bonus for the subtitle's pause before it,
      * because cuts and ad breaks fall between scenes. When the second piece moves earlier than the
-     * first, the subtitle holds time the video lacks, so the lines that would land after the
-     * second piece's first line under the first change are taken out of both pieces: they belong
-     * to a scene the video does not have, and kept they would come out of order.
+     * first, the subtitle holds time the video lacks. The lines of the first piece that would run
+     * past the second piece's first line then score for neither piece, and those of them that
+     * {@see landsInTheLackingTime()} are taken out of both pieces: they belong to a scene the video
+     * does not have, and kept they would come out of order. The others stay with the first piece.
      *
-     * @return array{int, int}
+     * @return array{int, int, int} The last line of the first piece that scores, the first line of
+     *     the second, and the last line the first piece keeps.
      */
     private function join(int $low, int $high, SpeechPiece $before, SpeechPiece $after): array
     {
@@ -819,23 +920,47 @@ final readonly class SpeechSearch
             $sumAfter[$i] = $sumAfter[$i + 1] + $this->lineScore($i, $after);
         }
 
-        $best = [$low, $low + 1];
+        $best = [$low, $low + 1, $low];
         $bestScore = -INF;
         for ($j = $low + 1; $j <= $high; $j++) {
-            $lastOfBefore = $j - 1;
+            // A line that runs past the second piece's first line runs into the time the video
+            // lacks, so it scores for neither piece, and it is kept unless it lies in that time.
+            $scored = $j - 1;
             $limit = $after->timeOf($this->starts[$j]);
-            while ($lastOfBefore >= $low && $before->timeOf($this->ends[$lastOfBefore]) > $limit) {
-                $lastOfBefore--;
+            while ($scored >= $low && $before->timeOf($this->ends[$scored]) > $limit) {
+                $scored--;
+            }
+            $lacking = $before->timeOf($this->starts[$j]) - $limit;
+            $lastKept = $scored;
+            while ($lastKept + 1 < $j && !$this->landsInTheLackingTime($lastKept + 1, $before, $limit, $lacking)) {
+                $lastKept++;
             }
             $pause = max(0, $this->starts[$j] - $this->ends[$j - 1]);
-            $score = ($lastOfBefore >= $low ? $sumBefore[$lastOfBefore] : 0.0) + $sumAfter[$j] + SpeechAligner::PAUSE_WEIGHT * log(1 + $pause / 2000);
+            $score = ($scored >= $low ? $sumBefore[$scored] : 0.0) + $sumAfter[$j] + SpeechAligner::PAUSE_WEIGHT * log(1 + $pause / 2000);
             if ($score > $bestScore) {
                 $bestScore = $score;
-                $best = [max($lastOfBefore, $low - 1), $j];
+                $best = [max($scored, $low - 1), $j, max($lastKept, $low - 1)];
             }
         }
 
         return $best;
+    }
+
+    /**
+     * Whether a line of the first piece of a join belongs to the time the video lacks, where the
+     * second piece starts at `$limit` and moves `$lacking` milliseconds earlier than the first.
+     * Such a line runs past `$limit` under the first piece's change, and either starts there or
+     * later, so it would come out of order, or is no longer than the time the video lacks, so it
+     * can lie wholly in a scene the video does not have. A longer line that starts before `$limit`
+     * holds speech the video has, and keeps its place, because two pieces a second apart are no
+     * missing scene, and the line that runs on over the join ends where the next piece starts.
+     */
+    private function landsInTheLackingTime(int $line, SpeechPiece $before, float $limit, float $lacking): bool
+    {
+        $start = $before->timeOf($this->starts[$line]);
+        $end = $before->timeOf($this->ends[$line]);
+
+        return $end > $limit && ($start >= $limit || $end - $start <= $lacking);
     }
 
     /**
@@ -895,23 +1020,107 @@ final readonly class SpeechSearch
      * {@see SpeechAligner::SURE_WINDOW_LINES} lines finds its own best shift within
      * {@see SpeechAligner::STANDOUT_AGREE_MS} of it. Another video's subtitle stands at most about
      * four spreads above chance where a window agrees with it, because its best is the largest of
-     * many chance scores.
+     * many chance scores. No window may need a place of its own, as {@see needsItsOwnPlace()}
+     * says, because the whole file's change is then right for some stretches only, as in a
+     * subtitle with ad breaks or a recut video, whose pieces the search found too unsure to take.
+     * For the same reason the pieces the search found must place at least
+     * {@see SpeechAligner::STANDOUT_PIECES_SHARE} of the spoken lines within
+     * {@see SpeechAligner::STANDOUT_AGREE_MS} of the change, because pieces that put most lines
+     * somewhere else, though none of them was sure enough to take, say that one shift does not
+     * fit the whole file.
      *
      * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
+     * @param list<SpeechPiece> $pieces
      */
-    private function standsOut(array $whole, array $windows): bool
+    private function standsOut(array $whole, array $windows, array $pieces): bool
     {
         if ($whole['standout'] < SpeechAligner::STANDOUT) {
             return false;
         }
+        $agreeing = 0;
+        foreach ($pieces as $piece) {
+            if (abs($piece->offsetMs - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
+                $agreeing += $piece->last - $piece->first + 1;
+            }
+        }
+        if ($agreeing < SpeechAligner::STANDOUT_PIECES_SHARE * count($this->starts)) {
+            return false;
+        }
+        $agrees = false;
         foreach ($windows as $window) {
-            if ($window['b'] - $window['a'] >= SpeechAligner::SURE_WINDOW_LINES && abs($window['offsetMs'] - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
-                return true;
+            if ($window['b'] - $window['a'] < SpeechAligner::SURE_WINDOW_LINES) {
+                continue;
+            }
+            if (abs($window['offsetMs'] - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
+                $agrees = true;
+            } elseif ($this->needsItsOwnPlace($window, $whole)) {
+                return false;
             }
         }
 
-        return false;
+        return $agrees;
+    }
+
+    /**
+     * Whether a window that disagrees with the whole file's change needs a place of its own: most
+     * of its lines start inside the video under that change, its own best shift beats the
+     * runner-up by {@see SpeechAligner::OWN_PLACE_RATIO}, the whole file's change scores its lines
+     * less than {@see SpeechAligner::OWN_PLACE_FIT} spreads above the scores of the shifts far
+     * from it, which is where chance puts them, unless the window is sure of its own best shift,
+     * and its own best shift stands at least {@see SpeechAligner::OWN_PLACE_GAP} spreads higher
+     * above chance than that. A window of lines the speech fits nowhere, as the lyrics of a
+     * closing song, beats no runner-up, a window of loosely timed lines over sparse speech finds
+     * its own best barely higher than the whole file's change, and the lines a change puts before
+     * the start of the video are taken out rather than placed wrong.
+     *
+     * @param array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>} $window
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
+     */
+    private function needsItsOwnPlace(array $window, array $whole): bool
+    {
+        if ($window['ratio'] < SpeechAligner::OWN_PLACE_RATIO) {
+            return false;
+        }
+        $durationMs = $this->signals->durationMs();
+        $inside = 0;
+        for ($i = $window['a']; $i <= $window['b']; $i++) {
+            $at = $this->starts[$i] * $whole['factor'] + $whole['offsetMs'];
+            $inside += $at >= 0 && $at <= $durationMs ? 1 : 0;
+        }
+        if ($inside * 2 < $window['b'] - $window['a'] + 1) {
+            return false;
+        }
+        $unit = SpeechSignals::COARSE_MS;
+        $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, $unit);
+        $center = intdiv($whole['offsetMs'], $unit);
+        $fit = self::spreadsAboveChance($this->scores($window['a'], $window['b'], $whole['factor'], $center - $reach, $center + $reach), $center);
+        if ($fit >= SpeechAligner::OWN_PLACE_FIT && !$window['sure']) {
+            return false;
+        }
+        $own = intdiv($window['offsetMs'], $unit);
+        $found = self::judge($this->scores($window['a'], $window['b'], $whole['factor'], $own - $reach, $own + $reach), $unit);
+
+        return $found['standout'] - $fit >= SpeechAligner::OWN_PLACE_GAP;
+    }
+
+    /**
+     * How many spreads the score at one lag stands above the mean of the scores more than
+     * {@see SpeechAligner::CHANCE_MS} from it, as {@see judge()} measures the best's standout.
+     *
+     * @param array<int, float> $scores Keyed by the lag in coarse units.
+     */
+    private static function spreadsAboveChance(array $scores, int $lag): float
+    {
+        $chance = intdiv(SpeechAligner::CHANCE_MS, SpeechSignals::COARSE_MS);
+        $far = array_values(array_filter($scores, static fn(int $other): bool => abs($other - $lag) > $chance, ARRAY_FILTER_USE_KEY));
+        if (count($far) < 2) {
+            return 0.0;
+        }
+        $mean = array_sum($far) / count($far);
+        $spread = sqrt(max(0.0, array_sum(array_map(static fn(float $score): float => ($score - $mean) ** 2, $far)) / count($far)));
+
+        return $spread <= 1e-9 ? 0.0 : (($scores[$lag] ?? $mean) - $mean) / $spread;
     }
 
     /**

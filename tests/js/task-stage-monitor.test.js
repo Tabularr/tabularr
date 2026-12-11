@@ -133,6 +133,29 @@ describe('applyStageSnapshot()', () => {
         expect(row('plex')?.querySelector('[data-stage-icon]')?.className).toContain('fa-circle-minus');
     });
 
+    it('says a step whose work failed failed, never that it had nothing to do', () => {
+        applyStageSnapshot({
+            stages: [{key: 'jellyfin', label: 'Lab Jellyfin', state: 'failed', done: null, total: null, note: 'The watch history was not saved, because Lab Jellyfin did not answer.'}],
+            tail: '',
+        });
+
+        expect(row('jellyfin')?.classList.contains('is-failed')).toBe(true);
+        expect(row('jellyfin')?.querySelector('[data-stage-state]')?.textContent).toBe('failed');
+        expect(row('jellyfin')?.querySelector('[data-stage-icon]')?.className).toContain('fa-circle-xmark');
+    });
+
+    it('marks a step that left part of its work undone as one with errors, never as done', () => {
+        applyStageSnapshot({
+            stages: [{key: 'jellyfin', label: 'Lab Jellyfin', state: 'partial', done: null, total: null, note: '1 account, 0 marks, 1 account not read'}],
+            tail: '',
+        });
+
+        expect(row('jellyfin')?.classList.contains('is-partial')).toBe(true);
+        expect(row('jellyfin')?.classList.contains('is-done')).toBe(false);
+        expect(row('jellyfin')?.querySelector('[data-stage-state]')?.textContent).toBe('done with errors');
+        expect(row('jellyfin')?.querySelector('[data-stage-icon]')?.className).toContain('fa-triangle-exclamation');
+    });
+
     it('keeps completed stage totals beside done', () => {
         applyStageSnapshot({
             stages: [{key: 'reconcile', label: 'Files', state: 'done', done: 120, total: 120, note: ''}],
@@ -621,8 +644,17 @@ describe('a checklist for a run that has ended', () => {
         }));
 
         expect(modal.dataset.runFailed).toBe('1');
+        expect(modal.dataset.runErrors).toBe('0');
         expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('failed');
         expect(row('mediainfo')?.querySelector('[data-stage-state]')?.textContent).toBe('not reached');
+
+        // A run that completed with errors may have done none of its work, so its full Progress
+        // bar takes the color of its status rather than reading as success.
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 42, status: 'completed_with_errors', percent: 100}),
+        }));
+        expect(modal.dataset.runErrors).toBe('1');
+        expect(modal.dataset.runFailed).toBe('0');
     });
 });
 

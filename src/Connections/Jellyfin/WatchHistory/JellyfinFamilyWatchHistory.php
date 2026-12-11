@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -63,7 +64,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $id = $this->client->getServerId($baseUrl, $connection->apiKey);
 
-        return $id->isFailure() ? self::translate($id) : $id;
+        return $id->isFailure() ? self::translate($connection, $id) : $id;
     }
 
     #[Override]
@@ -71,7 +72,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $time = $this->client->getServerTime($baseUrl, $connection->apiKey);
 
-        return $time->isFailure() ? self::translate($time) : $time;
+        return $time->isFailure() ? self::translate($connection, $time) : $time;
     }
 
     #[Override]
@@ -79,7 +80,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $users = $this->client->getUsers($baseUrl, $connection->apiKey);
         if ($users->isFailure()) {
-            return self::translate($users);
+            return self::translate($connection, $users);
         }
         $accounts = [];
         $unread = [];
@@ -99,7 +100,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $views = $this->client->getUserViews($baseUrl, $account->access(), $connection->type === 'emby', $account->id);
         if ($views->isFailure()) {
-            return self::translate($views);
+            return self::translate($connection, $views);
         }
 
         return Result::successWithArray(array_map(
@@ -126,7 +127,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
         };
         $within = ['ParentId' => $library->id, 'IncludeItemTypes' => 'Movie,Episode'];
         foreach ($connection->type === 'emby' ? self::MARKED_IN_EMBY : self::MARKED as $filter) {
-            $read = $this->pages($baseUrl, $account, $within + ['Filters' => $filter], static function (WatchItem $item) use ($take): void {
+            $read = $this->pages($connection, $baseUrl, $account, $within + ['Filters' => $filter], static function (WatchItem $item) use ($take): void {
                 $take($item);
             }, $library->id);
             if ($read->isFailure()) {
@@ -136,7 +137,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
 
         $dated = false;
 
-        return $this->pages($baseUrl, $account, $within + ['SortBy' => 'DatePlayed', 'SortOrder' => 'Descending'], static function (WatchItem $item) use ($take, &$dated): void {
+        return $this->pages($connection, $baseUrl, $account, $within + ['SortBy' => 'DatePlayed', 'SortOrder' => 'Descending'], static function (WatchItem $item) use ($take, &$dated): void {
             $dated = $take($item) || $dated;
         }, $library->id, static function () use (&$dated): bool {
             [$more, $dated] = [$dated, false];
@@ -150,7 +151,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $library = $this->client->getLibraryIdOf($baseUrl, $account->access(), $account->id, $seriesId);
         if ($library->isFailure() && !$this->isHidden($connection, $baseUrl, $account, $seriesId, $library)) {
-            return self::translate($library);
+            return self::translate($connection, $library);
         }
 
         return Result::successWithBool($library->isSuccess(), '', LogLevel::Debug);
@@ -167,9 +168,9 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
                 continue;
             }
             if ($library->isFailure()) {
-                return self::translate($library);
+                return self::translate($connection, $library);
             }
-            $read = $this->pages($baseUrl, $account, ['ParentId' => $seriesId, 'IncludeItemTypes' => 'Episode'], static function (WatchItem $item) use (&$items): void {
+            $read = $this->pages($connection, $baseUrl, $account, ['ParentId' => $seriesId, 'IncludeItemTypes' => 'Episode'], static function (WatchItem $item) use (&$items): void {
                 $items[] = $item;
             }, $library->getValue());
             if ($read->isFailure()) {
@@ -219,7 +220,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     {
         $items = [];
         foreach (array_chunk($remoteIds, SettingsRegistry::JELLYFIN_FAMILY_TARGETED_ID_BATCH_SIZE) as $chunk) {
-            $read = $this->pages($baseUrl, $account, ['Ids' => implode(',', $chunk), 'IncludeItemTypes' => 'Movie,Episode'], static function (WatchItem $item) use (&$items): void {
+            $read = $this->pages($connection, $baseUrl, $account, ['Ids' => implode(',', $chunk), 'IncludeItemTypes' => 'Movie,Episode'], static function (WatchItem $item) use (&$items): void {
                 $items[] = $item;
             });
             if ($read->isFailure()) {
@@ -239,12 +240,12 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     public function staysWithin(Connection $connection, string $baseUrl, WatchAccount $account, WatchItem $item, array $libraryIds): Result
     {
         if ($connection->type === 'emby') {
-            return $this->titlesStayWithin($baseUrl, $account, $item, $libraryIds);
+            return $this->titlesStayWithin($connection, $baseUrl, $account, $item, $libraryIds);
         }
         if ($item->stateKey !== $item->remoteId) {
             $version = $this->client->getServerVersion($baseUrl, $connection->apiKey);
             if ($version->isFailure()) {
-                return self::translate($version);
+                return self::translate($connection, $version);
             }
             if (version_compare($version->getValue(), self::OWN_STATE_SINCE, '<')) {
                 return Result::successWithBool(false, '', LogLevel::Debug);
@@ -255,23 +256,23 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
         }
         $library = $this->client->getLibraryIdOf($baseUrl, $account->access(), $account->id, $item->remoteId);
 
-        return $library->isFailure() ? self::translate($library) : Result::successWithBool(in_array($library->getValue(), $libraryIds, true), '', LogLevel::Debug);
+        return $library->isFailure() ? self::translate($connection, $library) : Result::successWithBool(in_array($library->getValue(), $libraryIds, true), '', LogLevel::Debug);
     }
 
     /**
      * @param list<string> $libraryIds
      * @return Result<bool>
      */
-    private function titlesStayWithin(string $baseUrl, WatchAccount $account, WatchItem $item, array $libraryIds): Result
+    private function titlesStayWithin(Connection $connection, string $baseUrl, WatchAccount $account, WatchItem $item, array $libraryIds): Result
     {
         $titles = $this->client->getTitlesSharingState($baseUrl, $account->access(), $account->id, $item->remoteId);
         if ($titles->isFailure()) {
-            return self::translate($titles);
+            return self::translate($connection, $titles);
         }
         foreach ($titles->getValue() as $title) {
             $library = $this->client->getLibraryIdOf($baseUrl, $account->access(), $account->id, $title);
             if ($library->isFailure()) {
-                return self::translate($library);
+                return self::translate($connection, $library);
             }
             if (!in_array($library->getValue(), $libraryIds, true)) {
                 return Result::successWithBool(false, '', LogLevel::Debug);
@@ -289,13 +290,13 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
         if ($want->lastPlayedAt === null && $now->state->lastPlayedAt !== null) {
             $cleared = $this->client->clearPlayed($baseUrl, $account->access(), $emby, $account->id, $now->remoteId);
             if ($cleared->isFailure()) {
-                return self::translate($cleared);
+                return self::translate($connection, $cleared);
             }
         }
         if ($want->rating === null && $now->state->rating !== null) {
             $cleared = $this->client->clearRating($baseUrl, $account->access(), $emby, $account->id, $now->remoteId);
             if ($cleared->isFailure()) {
-                return self::translate($cleared);
+                return self::translate($connection, $cleared);
             }
         }
 
@@ -307,7 +308,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
             'Rating'                => $want->rating,
         ]);
 
-        return $written->isFailure() ? self::translate($written) : $written;
+        return $written->isFailure() ? self::translate($connection, $written) : $written;
     }
 
     /**
@@ -316,14 +317,14 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
      * @param null|callable(): bool $more Whether the page just read is followed by another.
      * @return Result<null>
      */
-    private function pages(string $baseUrl, WatchAccount $account, array $query, callable $each, string $libraryId = '', ?callable $more = null): Result
+    private function pages(Connection $connection, string $baseUrl, WatchAccount $account, array $query, callable $each, string $libraryId = '', ?callable $more = null): Result
     {
         $start = 0;
         $total = null;
         do {
             $read = $this->client->getUserItems($baseUrl, $account->access(), $account->id, $query, $start, SettingsRegistry::JELLYFIN_FAMILY_SYNC_PAGE_SIZE);
             if ($read->isFailure()) {
-                return self::translate($read);
+                return self::translate($connection, $read);
             }
             $answer = $read->getValue();
             // Paging is by offset, so an item that leaves or joins the list between two pages
@@ -331,7 +332,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
             // an exact restore clear it.
             $total ??= $answer['total'];
             if ($answer['total'] !== $total) {
-                return Result::dependencyFailure("The server's list changed while it was read, so it is read again by the next save.", LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(sprintf('The list %s sent changed while it was read, so it is read again by the next save.', self::nameOf($connection)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
             foreach ($answer['items'] as $raw) {
                 $item = self::item($raw, $libraryId);
@@ -341,7 +342,7 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
             }
             $start += count($answer['items']);
             if ($answer['items'] === [] && $start < $answer['total']) {
-                return Result::dependencyFailure('The server stopped in the middle of a list.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::dependencyFailure(sprintf('%s stopped in the middle of a list.', self::nameOf($connection)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
         } while ($start < $answer['total'] && ($more === null || $more()));
 
@@ -388,14 +389,20 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
     }
 
     /**
-     * A failure in words a closing line may hold. The server's own names its address, the account, and the items asked for.
+     * A failed read of the server, in words that name the connection, {@see ConnectionFailure::readFailure()}.
      *
      * @template T
      * @param Result<T> $result
      * @return Result<never>
      */
-    private static function translate(Result $result): Result
+    private static function translate(Connection $connection, Result $result): Result
     {
-        return Result::dependencyFailure('The server did not answer.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($result);
+        return ConnectionFailure::readFailure($connection, $result, LogCategory::forClass(self::class));
+    }
+
+    /** The name the person gave the connection, which every sentence of the reader names it by. */
+    private static function nameOf(Connection $connection): string
+    {
+        return $connection->name !== '' ? $connection->name : $connection->id;
     }
 }

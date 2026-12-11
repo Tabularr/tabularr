@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ListWords;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionSchemaProvider;
 use App\Tasks\Contracts\TaskOptionValidator;
@@ -112,6 +113,17 @@ final class ScriptTaskInspector
         } catch (\Error $error) {
             return Result::invalidArgumentFailure('The #[Task] attribute of ' . LogText::name($className) . ' cannot be read: ' . $error->getMessage(), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // The runner builds the #[ReadsConnections] mark when the run ends, after the script changed
+        // its files, so a mark that cannot be built is refused here rather than failing that run.
+        foreach ($class->getAttributes(ReadsConnections::class) as $mark) {
+            try {
+                $mark->newInstance();
+            } catch (\Error $error) {
+                return Result::invalidArgumentFailure('The #[ReadsConnections] attribute of ' . LogText::name($className) . ' cannot be read: ' . $error->getMessage(), LogLevel::Warning)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         $problem = $this->attributeProblem($task);

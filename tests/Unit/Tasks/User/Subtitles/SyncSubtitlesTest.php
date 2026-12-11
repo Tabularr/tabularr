@@ -43,6 +43,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
@@ -91,6 +92,20 @@ final class SyncSubtitlesTest extends TestCase
             self::assertContains(SubtitleSyncTaskOption::OFFSET, $keys);
             self::assertContains(SubtitleSyncTaskOption::SPEED, $keys);
             self::assertContains(SubtitleSyncTaskOption::FACTOR, $keys);
+        }
+    }
+
+    public function testTheDefaultsOfBothTasksAreChoicesOfTheirMenus(): void
+    {
+        $registry = new TaskRegistry();
+        foreach ([SyncSubtitleFiles::class, SyncEmbeddedSubtitles::class] as $class) {
+            $task = $registry->forClass($class);
+            self::assertNotNull($task);
+            $defaults = array_intersect_key($task->getDefaultOptions(), [SubtitleSyncTaskOption::AUDIO_TRACK => true, SubtitleSyncTaskOption::SPEEDS => true]);
+            self::assertCount(2, $defaults);
+            $check = (new TaskPresetOptionsValidator())->check($defaults, $task);
+
+            self::assertTrue($check->isValid(), implode("\n", $check->problems));
         }
     }
 
@@ -459,11 +474,8 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame('No timing change', $result->getValue()->report?->summary);
     }
 
-    /**
-     * The speech decides the change, and the lines the retimer takes out are the aligner's line
-     * numbers, counted from 1 in the file's order, never the cue numbers the file prints.
-     */
-    public function testAgainstTheSpeechTheCheckDecidesTheChangeByLinePlaceNotCueNumber(): void
+    /** Keep Every Line is on unless a person clears it, so the line the change leaves out moves with the lines around it. */
+    public function testAgainstTheSpeechKeepEveryLineKeepsTheLineByDefault(): void
     {
         $srt = "101\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n102\n00:00:05,000 --> 00:00:06,000\nBeta\n\n103\n00:00:07,000 --> 00:00:08,000\nGamma\n";
         [$root, $path] = $this->sidecar($srt);
@@ -475,8 +487,29 @@ final class SyncSubtitlesTest extends TestCase
         $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech)->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringContainsString("00:00:03,000 --> 00:00:04,000\nBeta", str_replace("\r", '', (string) file_get_contents($path)));
+    }
+
+    /**
+     * The speech decides the change, and the lines the retimer takes out are the aligner's line
+     * numbers, counted from 1 in the file's order, never the cue numbers the file prints. Keep
+     * Every Line is off, so the line the change leaves out goes.
+     */
+    public function testAgainstTheSpeechTheCheckDecidesTheChangeByLinePlaceNotCueNumber(): void
+    {
+        $srt = "101\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n102\n00:00:05,000 --> 00:00:06,000\nBeta\n\n103\n00:00:07,000 --> 00:00:08,000\nGamma\n";
+        [$root, $path] = $this->sidecar($srt);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(3, [new SubtitleSyncPart([1, 3], 1.0, -2_000)], [8.0], 3, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+
+        $options = [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH, SubtitleSyncTaskOption::KEEP_EVERY_LINE => false];
+        $result = $this->fileTask($root, $options, $installer, speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nAlpha\n\n2\n00:00:05,000 --> 00:00:06,000\nGamma\n", str_replace("\r", '', (string) file_get_contents($path)));
-        self::assertStringStartsWith('Synced to the speech: ', (string) $result->getValue()->report?->summary);
+        self::assertStringStartsWith('Synced to the audio: ', (string) $result->getValue()->report?->summary);
         self::assertContains('Taken out, because the video lacks their scene', array_column($result->getValue()->report->details ?? [], 'label'));
     }
 
@@ -491,7 +524,7 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertStringStartsWith('Not synced to the speech, because ', (string) $result->getValue()->report?->summary);
+        self::assertStringStartsWith('Not synced to the audio, because ', (string) $result->getValue()->report?->summary);
         self::assertSame(self::SRT, file_get_contents($path));
     }
 
@@ -505,7 +538,7 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertSame('Already in sync with the speech', $result->getValue()->report?->summary);
+        self::assertSame('Already in sync with the audio', $result->getValue()->report?->summary);
         self::assertSame(self::SRT, file_get_contents($path));
     }
 
@@ -540,7 +573,7 @@ final class SyncSubtitlesTest extends TestCase
                 $left = $fix(new SubtitleTrack(), self::SRT);
                 self::assertInstanceOf(Result::class, $left);
                 self::assertTrue($left->isNoOp());
-                self::assertStringStartsWith('Not synced to the speech, because ', $left->getMessage());
+                self::assertStringStartsWith('Not synced to the audio, because ', $left->getMessage());
 
                 return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'srt')], [['track' => new SubtitleTrackSummary(3, 'spa', 'srt'), 'reason' => $left->getMessage()]], 'output.mkv'));
             },
@@ -549,23 +582,23 @@ final class SyncSubtitlesTest extends TestCase
         $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech)->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('Synced to the speech: Earlier by 1 s', $result->getValue()->report?->summary);
+        self::assertSame('Synced to the audio: Earlier by 1 s', $result->getValue()->report?->summary);
     }
 
-    /** With no change asked for, the method Against the Speech still reads the tracks. */
+    /** With no change asked for, the method Against the Audio still reads the tracks. */
     public function testAgainstTheSpeechAnEmbeddedRunNeedsNoOffset(): void
     {
         $path = $this->createTemporaryFile('sync-embedded-speech-left', 'Movie.mkv');
         $workflow = $this->createMock(SubtitlesWorkflow::class);
         $workflow->expects(self::once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([
-            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Not synced to the speech, because it has too few lines'],
+            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Not synced to the audio, because it has too few lines'],
         ])));
 
         $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, self::createStub(SpeechSync::class))->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertSame('No track synced to the speech', $result->getValue()->report?->summary);
+        self::assertSame('No track synced to the audio', $result->getValue()->report?->summary);
     }
 
     private static function check(SpeechAlignment $alignment): SpeechCheck

@@ -101,6 +101,7 @@ use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Nfo\Storage\NfoTitleIdRepository;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Contracts\ContractFixtureLibrary;
 use Tests\Support\Contracts\ReplayHttpClient;
@@ -152,6 +153,9 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
     /** @var array<string, ConnectionOutage> */
     private array $outages = [];
+
+    /** The run watch the sync reports to, as a scan's is, or null outside a scan. */
+    private ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null;
 
     /** @var array<string, list<string>|null> Each media server's library folders, null for a server that cannot say. */
     private array $serverFolders = [];
@@ -2305,6 +2309,43 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([1], $this->owed(), 'The titles the scan found wait for the provider to come back.');
     }
 
+    /** Inside a scan, the provider the pass left out is named in the scan's watch with since when and why. */
+    public function testAProviderHeldInAScanIsNamedInTheScansWatch(): void
+    {
+        $this->title(1, '/tv/Show');
+        $this->sonarr(1, ['tmdb_id' => 10]);
+        $this->outages = ['tmdb-3' => new ConnectionOutage(self::NOW, 'TMDB could not be reached.')];
+        $this->runWatch = $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class), []),
+            self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
+        );
+        $watch->begin();
+
+        $this->sync([1], found: [1]);
+
+        self::assertSame(
+            'TMDB was left out, so nothing was read from it, because it has been unavailable since ' . UnbrokenTimes::in(self::NOW) . '. TMDB could not be reached.',
+            $watch->sentences('nothing was read from it', 'nothing was read from them'),
+        );
+    }
+
+    /** Inside a scan, a provider that did not answer is named in the scan's watch with why. */
+    public function testAProviderThatDidNotAnswerInAScanIsNamedInTheScansWatch(): void
+    {
+        $this->title(1, '/tv/Show');
+        $this->sonarr(1, ['tmdb_id' => 10]);
+        $this->provider->failures['series:10'] = \App\MetadataProvider\MetadataProviderFailure::Unreachable;
+        $this->runWatch = $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class), []),
+            self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
+        );
+        $watch->begin();
+
+        $this->sync([1]);
+
+        self::assertStringStartsWith('TMDB did not answer, so nothing was read from it.', $watch->sentences('nothing was read from it', 'nothing was read from them'));
+    }
+
     public function testAPassRecordsItsAnswersAndTheRetried429s(): void
     {
         $this->title(1, '/tv/Show');
@@ -4193,6 +4234,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             $handler,
             $this->logger,
             new MetadataProviderDetailRows(new MetadataProviderDetailRepository($this->main, $this->logger, $this->factory), new PeopleRepository($this->main, $this->factory, $this->logger)),
+            $this->runWatch,
         );
     }
 

@@ -7,6 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LogCategory;
@@ -38,12 +39,14 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key: '79c42c09',
     label: 'Rename Title Folders to Match Media Manager',

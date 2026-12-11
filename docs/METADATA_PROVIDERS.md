@@ -1337,6 +1337,23 @@ own. Only the Aired row keeps names and dates.
   in every Episode Matching view why an order failed. The card's season table lists only the orders Tabularr holds, so for the
   short time before a series' orders are fetched, and after a fetch failed, the card offers Fetch
   Other Orders among its actions and says the failure's reason in its note.
+- The first start after an update from a version before `FetchOtherOrdersOwed::FIRST_FULL_SCAN_VERSION`,
+  whose scans fetched the other orders only of a series whose files did not fit Aired, marks one run
+  of the Fetch Other Orders task owed in `app_settings` (`episode_orders.fetch_owed`), from
+  `WebRuntimeBootstrapper` beside the AppUpdated event. A new install records no earlier version, so
+  it owes nothing. `FetchOtherOrdersCatchUpDuty` in the background runner starts the task as a
+  system run with the task's own priority and time limit while the run is owed, a provider is
+  connected, no run of it is unfinished, none ended in the last `REST_SECONDS`, the time in
+  `episode_orders.fetch_owed_retry_at` has passed, and `EpisodeOrderFetch::countMissing()` finds a
+  series due. A run that reaches its end, whoever started it, settles the mark when
+  `EpisodeOrderRepository::countSeriesAwaitingAnswers()` finds no series of a connected provider
+  that still waits for an answer: one whose orders were never kept, or one with an order that
+  failed fewer times than `METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT`. Otherwise it leaves the mark,
+  writes the retry time `METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS` ahead, and says how many series
+  wait for which provider. Fetch Other Orders pages a series whose failed order's wait is over as
+  well as one whose orders were never kept, and a record the provider says it does not hold marks
+  the series answered (`markRecordGone()`). A run its time limit stopped leaves the mark with no
+  wait, so the next one fetches the rest, and a run a person stopped settles it.
 - `EpisodeOrderUpkeep` runs after each rebuild of the map. It counts the files again in the orders
   whose `score_key` is of another map, and owes a fetch to the connection of TMDB or TVDB whose row
   of a series does not fit that provider's Aired order and whose `episode_lists_fetched_at` is empty.
@@ -1448,11 +1465,14 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
   order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
   server holds the series, the files on disk, and the order's provider, so the media servers stand
-  together. Each panel is Done, Working, a button, Not needed, or Not possible with its reason, and
-  names no other order, and a panel with a button says what pressing it would do, from the score
-  of the order's `EpisodeOrderLine`. Nothing about the series stands outside the panels: each media
-  server's panel carries what the server shows now as its fact, and a Plex panel warns when the
-  order would show fewer files right than Plex shows now. The `.plexmatch` panel asks
+  together. Each panel is Done, Working, a button, Not needed, Not possible, or Check in the
+  server with its reason, names no other order, and offers a button for the card's order alone,
+  and a panel with a button says what pressing it would do, from the score of the order's
+  `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
+  shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
+  panel warns when the order would show fewer files right than Plex shows now. A server that shows
+  the series in the card's order with files wrong says Check in the server, and offers no Set of
+  another order, even one the server lists that has every file at its number. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. The files panel is Not possible while a
@@ -1497,7 +1517,13 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   TMDB's before TheTVDB's. A
   row lists only the apps that use its order, centered side by side in the order Tabularr, then the
   media manager, then the servers by name, so the icons of apps that agree stand in one row and no
-  row keeps a gap for an app that uses another order. The table's `--pm-users-icons` is the count of
+  row keeps a gap for an app that uses another order. Each icon links to the series in its app,
+  which `EpisodeOrderUser::usedByHtml()` draws from the `url` and `opens` the review gives it:
+  Tabularr's to `TitlePage::path()`, in place and never on the series' own Order tab, the media
+  manager's from `MediaRowEnricher::buildMediaManagerLink()` with its row's slug, and each media
+  server's from `buildMediaServerLink()` with its row's `remote_id`, both in a new tab, as
+  Metadata Matches builds its Open in links. An app with no web address stays a plain icon. The
+  tooltip keeps why the app uses the order and adds where the click goes. The table's `--pm-users-icons` is the count of
   its row with the most apps, which sizes the column so that row stays clear of the next column, and
   an app whose order has no row is listed under the table with its icon. Tabularr's tooltip
   says where its order came from in parentheses, which `EpisodeOrderReview::orderSource()` reads
@@ -1532,8 +1558,12 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   same of each order a person set, from `PersonOrderChoice::fetchState()`.
 - The result of a Set in Tabularr is a toast beside the Undo in the Tabularr panel rather than a
   line on the card. In Plex says only whether Plex offers the
-  order, Offered or Not offered, and TheTVDB's row says No longer offered from the day Plex stopped
-  offering TheTVDB's orders, because the Plex icon in Used By says which order Plex shows. Matches
+  order, Offered or Not offered, and a TheTVDB row that Plex lists says Not updated, because
+  Plex still offers TheTVDB's orders but has gotten no new data from TVDB since
+  `EpisodeOrderLine::TVDB_LAST_UPDATE_DAY`, which its tooltip says. Which order Plex shows is the
+  Plex icon's in Used By. Whether a row's order is one Tabularr can set in Plex comes only from the
+  orders Plex lists for the series, `remote_episode_orders_json`, TheTVDB's included, and never
+  from a date. Matches
   on Disk gives each row's count of files at their own numbers, TheTVDB's included, and its heading's
   tooltip says it counts the files on disk with the same season and episode number in that order.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each

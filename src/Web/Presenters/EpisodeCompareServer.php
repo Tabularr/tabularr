@@ -29,10 +29,10 @@ final readonly class EpisodeCompareServer
      *
      * @return list<self>
      */
-    public static function listOf(EpisodeOrderReviewRow $row, int $card, DateFormatter $dates, ?string $today = null): array
+    public static function listOf(EpisodeOrderReviewRow $row, int $card, DateFormatter $dates): array
     {
         $servers = [];
-        foreach ($row->reaches($card, $dates, $today) as $panel) {
+        foreach ($row->reaches($card, $dates) as $panel) {
             if ($panel->place !== EpisodeOrderReach::SERVER) {
                 continue;
             }

@@ -41,7 +41,7 @@ enum NewSubtitleAlertKind: string
     /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
     case Timing = 'timing';
 
-    /** A check against the speech of the video found that the lines need a sync. */
+    /** A check against the audio of the video found that the lines need a sync, or could not line them up. */
     case Speech = 'speech';
 
     /** The subtitle has so few lines that it may be a forced subtitle nobody marked as one. */
@@ -87,7 +87,7 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Text Errors',
             self::LongLines => 'Long Lines',
             self::Timing => 'Timing',
-            self::Speech => 'Speech',
+            self::Speech => 'Audio Sync',
             self::MayBeForced => 'May Be Forced',
             self::LinesMissing => 'Lines Missing',
             self::NoLanguageTag => 'No Language Tag',
@@ -106,7 +106,7 @@ enum NewSubtitleAlertKind: string
             self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
-            self::Speech => 'Subtitles whose lines a check against the speech of the video found out of sync.',
+            self::Speech => 'Subtitles that a check against the audio of the video found out of sync or could not line up.',
             self::MayBeForced => 'Subtitles that nothing marks as forced but have so few lines that they may be forced subtitles.',
             self::LinesMissing => 'Subtitles with no lines for a minute or more where another subtitle of the video in their language has many.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
@@ -126,8 +126,9 @@ enum NewSubtitleAlertKind: string
      * The kinds a row shows, as bits: the reason it waits again, then each of its facts. A fact
      * Tabularr has not measured yet, such as a timing comparison that waits for a video's tracks,
      * is Not Read, and the row is No Alerts when it waits for no reason and no fact asks for a
-     * look, which is when the row draws the green check. A check against the speech that found
-     * the lines out of sync is Speech.
+     * look, which is when the row draws the green check. A check against the audio that found
+     * the lines out of sync is Audio Sync, and so is one that could not line them up, which
+     * confirmed nothing and so takes the green check away.
      */
     public static function maskOf(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): int
     {
@@ -143,12 +144,35 @@ enum NewSubtitleAlertKind: string
             }
         }
 
-        if ($speech !== null && $speech->kind()->hasChange()) {
+        if (self::speechShows($facts, $speech)) {
             $mask |= self::Speech->bit();
             $quiet = false;
         }
 
         return $quiet ? $mask | self::NoAlerts->bit() : $mask;
+    }
+
+    /**
+     * Whether the row shows what the check against the audio found. A check that waits or found
+     * the lines in sync shows nothing, and neither does a check that found no change beside May be
+     * forced, because a subtitle that may be forced has too few lines to line up, which May be
+     * forced already says.
+     */
+    public static function speechShows(SubtitleRowFacts $facts, ?SpeechCheck $speech): bool
+    {
+        if ($speech === null || !$speech->kind()->asksForALook()) {
+            return false;
+        }
+        if ($speech->kind()->hasChange()) {
+            return true;
+        }
+        foreach ($facts->facts() as $fact) {
+            if ($fact['kind'] === SubtitleRowFacts::FORCED_KIND && $fact['warns']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

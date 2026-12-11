@@ -71,6 +71,7 @@ $percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
      data-monitor-mode="<?= ViewEscape::escape($mode->value) ?>"
      data-run-over="<?= $runOver ? '1' : '0' ?>"
      data-run-failed="<?= $jobStatus === 'failed' ? '1' : '0' ?>"
+     data-run-errors="<?= $jobStatus === 'completed_with_errors' ? '1' : '0' ?>"
      data-row-menus-raised
      data-modal-dismiss="taskMonitorCloseModal"
      data-modal-dismiss-reason="backdrop"

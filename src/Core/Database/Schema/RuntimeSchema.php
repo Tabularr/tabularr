@@ -1793,7 +1793,7 @@ final class RuntimeSchema
     /**
      * `runtime.cache_speech_profiles`, the speech profile of each video read for a subtitle sync,
      * and `runtime.media_file_owed_speech_profiles`, the videos whose profile something asked for
-     * and Read Speech Profiles has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
+     * and Read Audio for Subtitle Checks has not read yet. See {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileStore}
      * and {@see \App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks}.
      *
      * A profile holds while the file's row keeps `file_size` and `file_mtime`, so a replaced or
@@ -1802,7 +1802,7 @@ final class RuntimeSchema
      * `original_language` and `has_original_track` what was known of the film's original language
      * then. `channel` is `center` or `downmix`, `top_db` the loudest level, and `profile` one byte
      * for each hundredth of a second compressed with `gzcompress()`. `read_ms` is how long the read
-     * took, and `used_at` when a sync last used it, which the prune of Keep Speech Profiles reads.
+     * took, and `used_at` when a sync last used it, which the prune of Audio Reading Retention reads.
      *
      * An ask that cannot be read, such as a file with only dubs, keeps its row with `refused_kind`
      * and `refused_at`, so it is not read again until something asks again. Tabularr can lose every

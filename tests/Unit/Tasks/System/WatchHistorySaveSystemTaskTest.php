@@ -19,6 +19,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistorySaveSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
@@ -57,7 +58,7 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
 
         $this->server->silent = ['1', '2'];
         self::assertTrue($this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter())->isFailure());
-        self::assertSame([['Plex', 'skipped', 'Not saved: No account of Plex could be read, so nothing was saved']], $rows->rows());
+        self::assertSame([['Plex', 'failed', 'No account of Plex could be read, so nothing was saved.']], $rows->rows());
     }
 
     public function testAScheduledRunSaysSoAndOlderSavesGo(): void
@@ -86,8 +87,27 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
         $result = $this->saveWith();
 
         self::assertSame('completed_with_errors', self::statusOf($result));
-        self::assertStringContainsString('Sam could not be read. ', $result->getMessage());
+        // The account is named in the one leading sentence, by its server too, with why after it.
+        self::assertStringStartsWith('Sam on Plex could not be read, so its watch history was not saved. ', $result->getMessage());
         self::assertStringNotContainsString('Alex', $result->getMessage());
+    }
+
+    /**
+     * A server whose account could not be read finished its step with part of its work undone, so
+     * the step shows the mark of a step with errors rather than "done", and an account the server
+     * no longer lists is named as gone, rather than as "Lab Jellyfin answered with an error of its
+     * own", which is all develop 528e928e9 said for an account deleted while the run read it.
+     */
+    public function testAnAccountTheRunCouldNotReadMarksTheStepAndAGoneAccountIsSaidToBeGone(): void
+    {
+        $this->server->deletedWhileRead = ['2'];
+        $rows = StageRows::watch();
+
+        $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
+
+        self::assertSame('completed_with_errors', self::statusOf($result));
+        self::assertSame([['Plex', 'partial', '1 account, 1 mark, 1 account not read']], $rows->rows());
+        self::assertStringStartsWith('Sam on Plex could not be read, so its watch history was not saved. The server no longer has this account. ', $result->getMessage());
     }
 
     /**
@@ -97,25 +117,30 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
     public function testAServerThatDidNotAnswerLeadsTheMessageAndTheRunCompletesWithErrors(): void
     {
         $this->server->away = true;
+        $rows = StageRows::watch();
 
-        $result = $this->saveWith();
+        $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
 
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertSame('Plex did not answer, so its watch history was not saved. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
         self::assertSame([], $this->saves());
+        // The server's row says what happened in a whole sentence that names the connection.
+        self::assertSame([['Plex', 'failed', 'The watch history was not saved, because Plex did not answer.']], $rows->rows());
     }
 
     /** A server the connection monitor holds unavailable is asked nothing, and the message says since when and why. */
     public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
     {
         $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+        $rows = StageRows::watch();
 
-        $result = $this->saveWith();
+        $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
+        self::assertSame([['Plex', 'failed', UnbrokenTimes::in('The watch history was not saved, because Plex has been unavailable since 2026-12-10 09:00:00.')]], $rows->rows());
 
         self::assertSame('completed_with_errors', self::statusOf($result));
         self::assertSame([], $this->server->reads);
         self::assertSame(
-            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so its watch history was not saved. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so its watch history was not saved, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $result->getMessage(),
         );
     }

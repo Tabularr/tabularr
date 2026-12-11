@@ -314,6 +314,7 @@ to Failed with the reason.
 | `MediaProcessing\Metadata\Providers\MkvMergeProvider` | A Matroska file's tracks as mkvmerge reads them. |
 | `MediaProcessing\Pipeline\Models\TaskRunFile` | The file processItem() receives. |
 | `MediaProcessing\Pipeline\Services\FileInstaller` | The single way an output replaces or joins a library file. |
+| `Tasks\Batch\Contracts\RunCompletionProcessorInterface` | A task that sums up its run does so once, after the run's last batch. |
 | `Tasks\Batch\Models\BatchContext` | The type of the base class's batch hooks. |
 | `Tasks\Batch\Models\BatchMode` | What getDefaultBatchMode() answers. |
 | `Tasks\Batch\Models\SearchMode` | What getDefaultSearchMode() answers. |
@@ -329,6 +330,7 @@ to Failed with the reason.
 | `Tasks\Batch\Results\SkipReason` | Declares a task's own reason, so its manual page lists it. |
 | `Tasks\Batch\Results\TaskSkip` | A task's own reason for leaving a file, filled in for that file. |
 | `Tasks\Batch\Results\TrackLabels` | Names a file's audio and subtitle tracks in a report as the built-in tasks do. |
+| `Tasks\Contracts\ReadsConnections` | The runner names the connections the run could not read, in the words the mark gives. |
 | `Tasks\Contracts\Schedulable` | The attribute's schedulable takes it. |
 | `Tasks\Contracts\Task` | The attribute is the task's registration. |
 | `Tasks\Contracts\Triggerable` | The attribute's triggerable takes it. |

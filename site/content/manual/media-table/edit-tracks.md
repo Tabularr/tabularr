@@ -12,6 +12,7 @@ covers:
   - web/assets/js/app/track-editor-reload.js
   - web/assets/js/app/track-editor-drafts.js
   - web/assets/js/app/track-editor-presets.js
+  - web/assets/js/app/track-editor-state.js
 ---
 
 *Tracks* under *Edit* in the right-click menu of a row in the {page:MediaTable}, or *Edit Tracks* in the *Tracks* section of the media panel, opens the dialog. It opens on one video, a selection of videos, or a folder. What you set in it is the plan, and *Apply Edits* starts {task:c89a360c} on the files with that plan. The task's page says what the task writes, which tool it uses, and how to undo it.
@@ -25,6 +26,12 @@ Opened on several files, the dialog has a search box and *Supported Files Only* 
 ## Removing tracks
 
 A track you remove, or a preset removes, reads *Removed* on its row, and the foot of the dialog counts the removed tracks. *Apply Edits* then asks first. It says how many tracks of how many files go and of which kinds, such as "This removes 4 tracks of 2 files: 2 audio tracks and 2 subtitles." Edits that remove none start at once.
+
+## Your edits and the presets
+
+An edit you make to a track by hand stays when you choose a preset afterwards, so the preset changes the rest of the track and the other tracks. An edit you put back is no edit: clicking the trash twice, setting a flag and clearing it, or typing a title or a language and then the one the track had leaves the track to the presets again.
+
+When your edit keeps a preset from changing a track, such as a track you kept that the preset removes, a notice above the file's tracks names each such track and what the preset would do to it. *Let the Preset Change It* drops those edits, and *Undo* brings them back. The *Result* in the *Tracks Preset Builder* shows your edits too, so it lists the tracks as *Apply to These Tracks* and *Apply Edits* leave them, in the order you dragged them to, and the tip of a track you kept, removed, or moved says it was your edit.
 
 ## A preset that is not saved stays applied
 

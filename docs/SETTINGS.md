@@ -327,7 +327,7 @@ same thing. The Settings view keeps its `<strong>` label literal, because the se
 reads it from the source, and `FeatureSettingsAgreeTest` holds it equal to the feature's label.
 A switch that posts nothing is off, as an unchecked box posts nothing, and a languages field
 that posts nothing keeps its stored value. A setting with `FeatureControl::Choice`, such as
-Check New Subtitles Against the Speech, draws a menu of its `choices`, and a save keeps the stored
+Check New Subtitles Against the Audio, draws a menu of its `choices`, and a save keeps the stored
 value when the post names no choice it has. Its `warning`, when it has one, shows under the row
 as a warning callout on the step and on the Settings page alike. The save reads each name through
 `Request::getInputParam()`, because PHP turns each dot of a multipart field name into an
@@ -694,7 +694,7 @@ set of sealed groups.
 | Notification addresses | `secrets` | `NotificationTargetBundleSection::export()` reads no target's secrets. A new target arrives switched off until an address is entered, and an existing one keeps its own. A Script target carries its file's name and never the fingerprint switching it on approved, so it arrives switched off, and an existing one given another file is switched off. |
 | Folders, tool paths, server keys, and security policy | `machine` | `ConfigBundleSection::PORTABLE_GLOBAL_KEYS` is an allowlist, and the `settings` group filters every key in `fileBackedKeyLookup()`. Both are checked again on import. |
 | Hub keys, the database and data folders, the Tabularr Metadata Provider, the claim code switch, hand-edited keys | Nothing | `MachineBundleSection::NEVER_TRAVELS`. |
-| Run state | Nothing | `isNonPortableSettingKey()` filters `migration.*`, `repair.*`, `*.migration.*`, `config_sync.*`, the update-check state, `app.last_seen_version`, `app.install_id`, what the bulk-deletion guard remembers, the starter presets marker, how far the install upgraded its copies of the track templates and the starter rules, the Setup steps saved here, the library selection, and two retired blobs, on export and on import. |
+| Run state | Nothing | `isNonPortableSettingKey()` filters `migration.*`, `repair.*`, `*.migration.*`, `config_sync.*`, the update-check state, `app.last_seen_version`, `app.install_id`, what the bulk-deletion guard remembers, the starter presets marker, whether the run of Fetch Other Orders that an update owes is still to come, how far the install upgraded its copies of the track templates and the starter rules, the Setup steps saved here, the library selection, and two retired blobs, on export and on import. |
 | The library | Nothing | No group exports the media tables. A database backup does that. |
 
 The allowlist is the safety property. A `global_config` key added later stays out of bundles

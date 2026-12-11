@@ -14,7 +14,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\MetadataLocks\FieldLock;
 use App\MediaServer\MetadataLocks\FieldLockRepository;
 use App\MediaServer\MetadataLocks\LockedCounts;
@@ -38,6 +37,7 @@ use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\FakeMetadataLocks;
 use Tests\Support\SeriesWritersFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -267,7 +267,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $this->allowed = [ConnectionChange::EpisodeOrders];
 
         $shown = $this->lock(['S01E01'], dryRun: true);
-        self::assertSame([LockResultKind::Would, ["Allow Locking Metadata is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . "."]], [$shown->kind, $shown->details]);
+        self::assertSame([LockResultKind::Would, ["Allow Locking Metadata is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Locking Metadata under Plex Permissions."]], [$shown->kind, $shown->details]);
 
         $run = $this->newRun();
         $result = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
@@ -286,7 +286,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
         self::assertSame(['lock 7 episode 5101 title,summary'], $this->plex->writes, 'The second request is not sent.');
         self::assertSame('The title and summary of 1 episode are locked', $result->summary);
-        self::assertContains("The run ended early. Allow Locking Metadata is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $result->details);
+        self::assertContains("The run ended early. Allow Locking Metadata is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Locking Metadata under Plex Permissions.", $result->details);
         self::assertNotSame('', $run->ended());
         self::assertSame(['5101 episode title 41', '5101 episode summary 41'], $this->kept());
     }
@@ -812,6 +812,51 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertStringContainsString('did not answer', $run->ended());
     }
 
+    /**
+     * A server that did not answer is asked once in a run, each series after that is refused
+     * without a request, and the run names the connection and why, so the task can lead its
+     * message with it.
+     */
+    public function testAServerThatDidNotAnswerIsAskedOnceAndNamedWithWhy(): void
+    {
+        $this->plex->silent = true;
+        $this->plex->silentAs = \App\Connections\Registry\ConnectionFailure::Refused;
+        $run = $this->newRun();
+
+        $first = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
+        $second = $run->lock('/tv/Some Show', $this->paths(['S01E02']), $this->options(), null);
+
+        self::assertSame(1, $this->plex->identified);
+        self::assertSame('Plex did not answer.', $first->failure?->getMessage());
+        // The series after the first was not asked about, so it is left as it was rather than
+        // counted as a failure, and the run names the server once.
+        self::assertSame(LockResultKind::Refused, $second->kind);
+        self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $second->refusal);
+        self::assertSame('Plex', $second->server);
+        self::assertSame(['Plex did not answer.'], $second->details);
+        self::assertSame('', $run->ended(), 'Series left as they were do not end the run as failures in a row do.');
+        self::assertSame(
+            'Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 127.0.0.1:32400.',
+            $run->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were'),
+        );
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and each series says since when. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->outages = ['plex-1' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 09:00:00', '')];
+        $run = $this->newRun();
+
+        $locked = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
+
+        self::assertSame(0, $this->plex->identified);
+        // Nothing was asked, so nothing failed: the series is left as it was, and its row says why.
+        self::assertSame(LockResultKind::Refused, $locked->kind);
+        self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $locked->refusal);
+        self::assertSame([UnbrokenTimes::in('Plex has been unavailable since 2026-12-10 09:00:00.')], $locked->details);
+        self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
+    }
+
     public function testTheLocksOfATitleAreCountedForEachServer(): void
     {
         $this->lock(['S01E01', 'S02E01'], parents: true);
@@ -905,6 +950,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
             new ResultHandler($this->logger),
             $this->writers(),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
+            $this->reach(),
         )->create();
     }
 

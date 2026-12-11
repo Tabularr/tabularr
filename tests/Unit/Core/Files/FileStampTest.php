@@ -8,6 +8,7 @@ use App\Core\Files\FileStamp;
 use App\Core\Files\MountTable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\AttributeCachingMount;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Pins the one rule for whether a file is still the one that was read. */
@@ -42,6 +43,29 @@ final class FileStampTest extends TestCase
             (new FileStamp(5, 9))->matches(new FileStamp(5, 9, 123)),
             (new FileStamp(5, 9))->matches(new FileStamp(5, 10, 123)),
         ]);
+    }
+
+    /**
+     * A mount that answers `stat()` from its cache still shows a file another computer deleted,
+     * and a stamp read through an open of the file asks the server, which says it is gone.
+     */
+    public function testAStampReadThroughAnOpenSeesAFileAnotherComputerDeleted(): void
+    {
+        $real = $this->createTemporaryDirectory('file-stamp-opened') . '/a.srt';
+        file_put_contents($real, 'text');
+        AttributeCachingMount::register();
+        try {
+            $path = AttributeCachingMount::path($real);
+            $before = FileStamp::ofOpened($path);
+            self::assertNotNull($before);
+            self::assertTrue($before->matches(FileStamp::of($path)));
+            unlink($real);
+
+            self::assertNotNull(FileStamp::of($path), 'The cache still shows the file.');
+            self::assertNull(FileStamp::ofOpened($path));
+        } finally {
+            AttributeCachingMount::unregister();
+        }
     }
 
     public function testItReadsAFileAndNothingElse(): void

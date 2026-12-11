@@ -126,7 +126,7 @@ final class PlexMetadataLocksTest extends TestCase
     {
         self::assertSame('machine-1', $this->service()->serverId($this->connection(), self::BASE)->getValue());
         $this->identityStatus = 500;
-        self::assertSame('Plex did not answer.', $this->service()->serverId($this->connection(), self::BASE)->getMessage());
+        self::assertSame('Plex answered with an error of its own.', $this->service()->serverId($this->connection(), self::BASE)->getMessage());
         self::assertSame(['plex'], $this->service()->types());
     }
     private function service(): PlexMetadataLocks

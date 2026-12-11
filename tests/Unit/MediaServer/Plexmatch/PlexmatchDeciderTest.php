@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Plexmatch;
 
-use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchDecision;
 use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchPlace;
@@ -100,44 +99,41 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal);
     }
 
-    public function testAnotherListedOrderThatFitsIsNamedInstead(): void
+    /**
+     * m507a item 6: where Plex lists another order that has every file at its own number, the
+     * series was skipped with "Set that order on the series in Plex instead". It gets the hints of
+     * the order Plex shows it in, as a series whose files fit no listed order does.
+     */
+    public function testAnotherListedOrderThatFitsLeavesTheHintsOfTheOrderPlexShows(): void
     {
         $this->order('alternate', 'g1', [[1, 1, '41'], [1, 2, '42'], [2, 1, '43'], [2, 2, '44']], 4, 0);
-        self::assertNull($this->decide()->refusal, 'Plex does not list it, so it cannot be set.');
-
         $this->plex->orders[] = ['id' => 'tmdbGroup-g1', 'name' => 'The Movie Database (Seasons)', 'tmdb' => 'g1'];
         $decision = $this->decide();
 
-        self::assertSame([PlexmatchRefusal::AnotherOrderFits, 'The Movie Database (Seasons)'], [$decision->refusal, $decision->orderName]);
+        self::assertNull($decision->refusal);
+        self::assertSame(['tmdbAiring', 'The Movie Database (Aired)'], [$decision->order, $decision->orderName]);
+        self::assertSame(['ep: S01E03: Season 02/S02E01.mkv', 'ep: S01E04: Season 02/S02E02.mkv'], self::lines($decision));
     }
 
-    public function testTheTvdbsOrderCountsForASeriesThatEndedAlone(): void
+    /**
+     * m507a item 6: TheTVDB's Aired order of a series that ended, which Plex lists, still names
+     * Deprecated, and has every file at its number, kept the series from its hints. The series gets
+     * the hints of the order Plex shows it in whether it ended or goes on.
+     */
+    public function testATheTvdbOrderPlexListsThatFitsLeavesTheHintsOfTheOrderPlexShows(): void
     {
-        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
+        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'Deprecated - TheTVDB (Aired)', 'tmdb' => ''];
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
             VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
-        self::assertNull($this->decide()->refusal, 'Plex gets no new episode of TheTVDB, so the next one would not fit.');
+        self::assertNull($this->decide()->refusal, 'A series that goes on.');
 
         $this->exec("UPDATE media_title_details SET status = 'ended'");
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide('2026-12-02')->refusal);
-
-        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'thetvdb'");
-        self::assertNull($this->decide('2026-12-02')->refusal, 'The files fit another order of TheTVDB than the listed one.');
+        $decision = $this->decide();
+        self::assertNull($decision->refusal, 'A series that ended.');
+        self::assertSame('tmdbAiring', $decision->order);
     }
 
-    public function testTheTvdbsOrderStopsCountingOnTheDayPlexStoppedOfferingIt(): void
-    {
-        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
-            VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("UPDATE media_title_details SET status = 'ended'");
-
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide('2026-12-02')->refusal);
-        self::assertNull($this->decide(ShowOrder::PLEX_TVDB_OFFERED_UNTIL_DAY)->refusal, 'Tabularr cannot set a TVDB order in Plex from that day on, so the hints are what fixes the files.');
-        self::assertNull($this->decide()->refusal, 'Today is past the day.');
-    }
-
-    public function testTheTvdbsOrderPlexShowsTheSeriesInStillFitsAfterTheDay(): void
+    public function testTheTvdbsOrderPlexShowsTheSeriesInFitsWhereItHasEveryFile(): void
     {
         $this->plex->order = 'tvdbAiring';
         $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
@@ -145,7 +141,7 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
             VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("UPDATE media_title_details SET status = 'ended'");
 
-        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide('2026-12-08')->refusal, 'Plex already shows every file right, so the series needs no file.');
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'Plex already shows every file right, so the series needs no file.');
     }
 
     public function testASeriesInTheTvdbsOrderGetsNone(): void
@@ -210,11 +206,11 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         return $series;
     }
 
-    private function decide(?string $today = null): PlexmatchDecision
+    private function decide(): PlexmatchDecision
     {
         $places = self::assertSucceeded($this->places()->of(1))['places'];
 
-        return self::assertSucceeded($this->decider()->decide($this->series(), $places, $today));
+        return self::assertSucceeded($this->decider()->decide($this->series(), $places));
     }
 
     /** @return list<string> */

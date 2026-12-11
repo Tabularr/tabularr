@@ -15,9 +15,9 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * because it belongs to a scene the video lacks or lands outside the video, and
  * {@see removedLines()} lists them by number. A refusal holds no parts. A subtitle that spans only
  * part of the video, such as one disc of two, is lined up when its shift is clearly best, and
- * {@see coversOnlyPart()} says so, for the note the Sync to Speech step shows.
+ * {@see coversOnlyPart()} says so, for the note the Sync to Audio step shows.
  *
- * The figures are the ones the refusal callout and the Sync to Speech step show: `spokenLines`,
+ * The figures are the ones the refusal callout and the Sync to Audio step show: `spokenLines`,
  * the lines left after sound descriptions and lyrics are taken out; `coverage`, the share of the
  * video the spoken lines span, disc by disc, before any change; `ratio`, how clearly the deciding
  * search's best shift beats the best one at least two seconds away, against `requiredRatio`;
@@ -84,6 +84,18 @@ final readonly class SpeechAlignment
     public static function dubOnly(int $lineCount): self
     {
         return new self($lineCount, [], [], SpeechRefusal::DubOnly, 0, 0.0, 0.0, 0.0, [], 0.0, 0.0, 0, 1.0);
+    }
+
+    /**
+     * The same answer with other parts, as {@see SpeechAligner} mends them so no line of one part
+     * starts at or after a line of a later part.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param list<float> $partRatios
+     */
+    public function withParts(array $parts, array $partRatios): self
+    {
+        return new self($this->lineCount, $parts, $partRatios, $this->refusal, $this->spokenLines, $this->coverage, $this->ratio, $this->requiredRatio, $this->speedsTried, $this->sureShare, $this->agreeShare, $this->bestOffsetMs, $this->bestFactor);
     }
 
     public function isRefused(): bool

@@ -9,6 +9,7 @@ use App\Connections\Jellyfin\Support\JellyfinFamilyAuth;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHttp;
+use App\Connections\Registry\ConnectionNameAt;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
 use App\Core\Logging\LogCategory;
@@ -49,8 +50,9 @@ use Throwable;
 class JellyfinFamilyApiClient
 {
     /**
-     * The name a failed request's line gives the server. The client serves Jellyfin and Emby alike
-     * and knows a server by its address alone, so the line names neither.
+     * The name a failed request's line gives a server at no connection's address. The client serves
+     * Jellyfin and Emby alike and is handed a server's address alone, so a line names the connection
+     * at that address, {@see label()}, and this only when there is none.
      */
     private const string LABEL = 'The media server';
 
@@ -113,6 +115,7 @@ class JellyfinFamilyApiClient
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly HttpClient      $httpClient,
+        private readonly ?ConnectionNameAt $names = null,
     ) {}
 
     /**
@@ -183,7 +186,7 @@ class JellyfinFamilyApiClient
                 'follow_location' => true,
                 'log_failure' => false,
             ]);
-            $refused = self::notTaken($response, 'POST', $url, $token);
+            $refused = $this->notTaken($response, 'POST', $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -1497,7 +1500,7 @@ class JellyfinFamilyApiClient
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return self::notTaken($response, 'POST', $url, $token)
+        return $this->notTaken($response, 'POST', $url, $token)
             ?? Result::success('Refresh asked for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1599,7 +1602,7 @@ class JellyfinFamilyApiClient
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
-        $refused = self::notTaken($response, 'POST', $url, $token);
+        $refused = $this->notTaken($response, 'POST', $url, $token);
         if ($refused !== null) {
             return $refused;
         }
@@ -1654,7 +1657,7 @@ class JellyfinFamilyApiClient
                 'follow_location' => false,
                 'log_failure'     => false,
             ]);
-            $refused = self::notTaken($response, 'GET', $url, $token);
+            $refused = $this->notTaken($response, 'GET', $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -1745,7 +1748,7 @@ class JellyfinFamilyApiClient
                 'follow_location' => true,
                 'log_failure'     => false,
             ]);
-            $refused = self::notTaken($response, $method, $url, $token);
+            $refused = $this->notTaken($response, $method, $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -1828,7 +1831,7 @@ class JellyfinFamilyApiClient
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
             if ($body === '' || $status < 200 || $status >= 300) {
-                $line = ConnectionFailure::lineFor($response, self::LABEL, 'GET', $url, $headers);
+                $line = ConnectionFailure::lineFor($response, $this->label($url), 'GET', $url, $headers);
 
                 return Result::runtimeFailure($line, LogLevel::Warning)
                     ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError))
@@ -1838,7 +1841,7 @@ class JellyfinFamilyApiClient
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($decoded)) {
-                return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), 'the answer was not a JSON array'), LogLevel::Warning)
+                return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine($this->label(UrlRedactor::redact($url)), 'GET', UrlRedactor::redact($url), 'the answer was not a JSON array'), LogLevel::Warning)
                     ->withFailureReason(ConnectionFailure::Unreadable)
                     ->withCategory(LogCategory::forClass(self::class));
             }
@@ -1850,7 +1853,7 @@ class JellyfinFamilyApiClient
                 'bytes'   => strlen($body),
             ]);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), $e->getMessage()))
+            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine($this->label(UrlRedactor::redact($url)), 'GET', UrlRedactor::redact($url), $e->getMessage()))
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
@@ -1867,16 +1870,22 @@ class JellyfinFamilyApiClient
      * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
      * @return Result<never>|null
      */
-    private static function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
+    private function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
     {
         if ($response['status'] >= 200 && $response['status'] < 300) {
             return null;
         }
         // The line redacts the address and the key, as ConnectionFailure::lineFor() does.
-        $line = ConnectionFailure::lineFor($response, self::LABEL, $method, $url, JellyfinFamilyAuth::headers($token));
+        $line = ConnectionFailure::lineFor($response, $this->label($url), $method, $url, JellyfinFamilyAuth::headers($token));
 
         return Result::runtimeFailure($line, LogLevel::Warning)
             ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The name of the connection at the URL's address, which a failed request's line names. */
+    private function label(string $url): string
+    {
+        return $this->names?->nameAt($url, self::LABEL) ?? self::LABEL;
     }
 }

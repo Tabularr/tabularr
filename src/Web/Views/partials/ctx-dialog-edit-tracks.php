@@ -79,6 +79,7 @@ $contentCheckStartable = array_any($files, static fn(array $file): bool => array
 
 $presetCombo = [
         'value'       => [],
+        'className'   => 'combobox--fit combobox--fit-value',
         'multiSelect' => true,
         'checkmark'   => true,
         'clearValue'  => '0',
@@ -204,7 +205,7 @@ foreach ($files as $file) {
                             </button>
                         </div>
                     </div>
-                    <div id="et-active-presets" class="shared-builder-actions-right et-active-presets" role="list"
+                    <div id="et-active-presets" class="shared-builder-actions-right shared-builder-actions-right--wrap et-active-presets" role="list"
                         aria-label="Active preset order"
                         data-preset-labels="<?= ViewEscape::jsonAttribute($presetLabels) ?>"></div>
                     <div class="et-file-filters">
@@ -383,6 +384,7 @@ foreach ($files as $file) {
                         </span>
                     </div>
                     <div class="et-file-callouts" data-file-issues></div>
+                    <div data-held-edits hidden></div>
                     <div data-analysis-region></div>
                     <div class="et-tracks"></div>
                 </div>

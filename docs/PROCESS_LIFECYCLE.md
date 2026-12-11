@@ -871,6 +871,31 @@ two processes.
 4. A released worker refuses further attempts until it serves a real request. Once every
    worker has answered that it is drained, the releaser goes quiet and probes again only
    after `SettingsRegistry::IDLE_RELEASE_REPROBE_SECONDS` or new activity.
+5. A worker that released on an idle probe then restarts, because a release in a live worker
+   gives back only the part the trim reaches. `SystemMemoryApiController` calls
+   `WorkerActivity::askRestart()`, `web/index.php` reads `WebKernel::workerRestartAsked()`
+   after the probe has been answered and ends the worker's loop, and FrankenPHP starts the
+   worker script again on the same thread, so the interpreter's heap, its connection, and its
+   caches go back. A request that arrives meanwhile waits for a free worker and is answered,
+   and nothing a page needs lives only in a worker: the Mercure hub runs in Caddy, a session is
+   a file in the session folder `WebKernel` sets, and the settings are read again from
+   `VersionedCache`. The restarted worker boots again inside the same launch, so the
+   "Tabularr started" row on the Events page is written once for each launch, by the first
+   worker that claims it through `LaunchLatch`, and a restart writes none. A worker that
+   has served nothing since it started counts as released, so the restarted worker refuses the
+   next probes and is not restarted again until it serves a page. A person's own Release
+   Cached Memory restarts nothing. Measured on a Debian 13 guest with 2,148 files and four
+   workers, the load added 73 MB of anonymous memory, the release alone had given back 10 MB of a
+   like load, and the restart gave back 56 MB in the package and 57 MB in the Docker image, which
+   stayed down while no page was asked for, and 11,000 health requests sent through the restart
+   were all answered within 0.3 s. On a Windows 11 guest with the same library and four workers
+   in the Desktop install, the load added 75 MB of private memory and the restart gave back 76
+   MB, back to what the server held after it started, and 9,698 health requests sent through the
+   restart were all answered within 0.61 s. The release's own debug line gives what the
+   allocator trim freed before the restart, which on Windows is nothing, and counts the workers
+   that restart to give back the rest, as "Idle release: 4 of 4 worker(s) released their caches,
+   the allocator trim freed 0 B before the restart, and 4 worker(s) restart to give the rest back
+   to the system, in 4 probe(s)."
 
 `WorkerActivity::countsAsActivity()` excludes `/api/v1/`, `/hooks/`, `/api/health`, the Plex
 metadata provider's address, the tray's poll, an open page's live-update token renewal, and the release probe itself, because machine

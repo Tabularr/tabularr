@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
@@ -150,6 +151,25 @@ final class ConnectionHealthLedgerTest extends TestCase
     }
 
     /**
+     * A run that found a connection down asks it again only on an answer the monitor saw after
+     * that, so neither an answer from before nor a probe after it that failed reads as one.
+     */
+    public function testAnsweredSinceNeedsAnAnswerAfterTheTime(): void
+    {
+        $sonarr = self::connection('sonarr_main', 'sonarr', 'key-b');
+        $fingerprint = ConnectionHealthLedger::fingerprint($sonarr);
+        $this->observe(true, $fingerprint, '10', $sonarr->id);
+        self::assertFalse($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue(), 'An answer from before is no answer.');
+
+        $this->observe(false, $fingerprint, '30', $sonarr->id);
+        self::assertFalse($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue(), 'A failed probe after is no answer, though the status is still available.');
+
+        $this->observe(true, $fingerprint, '40', $sonarr->id);
+        self::assertTrue($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue());
+        self::assertFalse($this->ledger->answeredSince(self::connection('sonarr_main', 'sonarr', 'key-new'), '2026-08-31 00:00:20.000')->getValue(), 'A row of an older key says nothing.');
+    }
+
+    /**
      * The monitor's unavailable connections, with the time each was lost and its latest
      * failure. A connection that is available, that was not asked about, or whose address or
      * key changed since its row was written is left out.
@@ -254,6 +274,22 @@ final class ConnectionHealthLedgerTest extends TestCase
             hash('sha256', "radarr\0host\0" . "123\0" . "1\0base\0key"),
             ConnectionHealthLedger::fingerprint($connection),
         );
+    }
+
+    /**
+     * A task's run asks the ledger which of its connections the monitor holds, and services a page
+     * builds carry the run watch that asks it, so both reads look a connection up by its config
+     * key, the table's primary key, rather than reading every row.
+     */
+    public function testEachReadLooksAConnectionUpByItsKey(): void
+    {
+        $one = $this->db->querySingle("EXPLAIN QUERY PLAN SELECT fingerprint, status, consecutive_failures, state_changed_at FROM \"runtime\".\"connection_health_states\" WHERE connection_config_key = 'lab-sonarr'", true);
+        $held = $this->db->querySingle("EXPLAIN QUERY PLAN SELECT connection_config_key, fingerprint, state_changed_at, failure_message FROM \"runtime\".\"connection_health_states\" WHERE status IN ('unavailable') AND connection_config_key IN ('lab-sonarr', 'lab-radarr')", true);
+
+        self::assertIsArray($one);
+        self::assertIsArray($held);
+        self::assertStringContainsString('sqlite_autoindex_connection_health_states_1 (connection_config_key=?)', RowCast::string($one['detail']));
+        self::assertStringContainsString('sqlite_autoindex_connection_health_states_1 (connection_config_key=?)', RowCast::string($held['detail']));
     }
 
     private static function connection(string $id, string $type, string $key): Connection

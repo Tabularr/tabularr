@@ -141,7 +141,7 @@ A lock is set on the server, not on one account, so Home users, friends, and eve
 
 ### A server stops answering
 
-A series whose server does not answer fails, and after three in a row the run ends. What the server took before that is still recorded as Tabularr's, so *Undo Lock* reaches it. A request that was not answered is recorded too, because a busy server may carry it out later. *Retry Failed* takes the same files of each failed series again.
+A series whose server does not answer fails, the run asks that server nothing more, and its message names the server once, by the name you gave it, with the address and why, as in "Lab Jellyfin did not answer, so the run locked nothing more on it." Each series after that on the same server is left as it was with the reason "Lab Jellyfin was not asked", and the closing line counts it among the series and movies not locked rather than among those that failed, as in "1 of 4 series and movies failed and 3 were not locked." A server the connection monitor already found unavailable is not asked at all, so the message says "the run locked nothing on it" and since when, and its series are counted as not locked in the same way. *Unlock Titles and Summaries in Media Servers* says "unlocked" and "not unlocked" in the same places. After three failed series in a row the run ends. What the server took before that is still recorded as Tabularr's, so *Undo Lock* reaches it. A request that was not answered is recorded too, because a busy server may carry it out later. *Retry Failed* takes the same files of each failed series again.
 
 ### The server refreshes the series at the same time
 

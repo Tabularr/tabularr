@@ -20,6 +20,11 @@ declare(strict_types=1);
  */
 return [
     [
+        'name' => 'Lines',
+        'sentence' => 'Lines 2.7 s late, Lines in 3 parts, No sync found, or another alert of the',
+        'why' => 'The words are alert labels of the check against the audio, with their figures, which the manual writes plain because no label reads those exact words.',
+    ],
+    [
         'name' => 'Files',
         'sentence' => 'such as Copy 15 Files or Copy 5 Folders (66 Files)',
         'why' => 'The words show what the button reads for one selection, with its counts, which the manual writes plain because no label reads those exact words.',

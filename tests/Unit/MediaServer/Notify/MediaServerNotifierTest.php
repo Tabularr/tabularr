@@ -33,6 +33,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RecordingSleeper;
@@ -205,6 +206,7 @@ final class MediaServerNotifierTest extends TestCase
         ?LibraryRegistry $libraryRegistry = null,
         ?MediaServerItemCopyRepository $copies = null,
         array $serverIds = [],
+        ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -235,7 +237,7 @@ final class MediaServerNotifierTest extends TestCase
         $plex = $this->createMock(PlexApiClient::class);
         $jellyfin = $this->createMock(JellyfinFamilyApiClient::class);
         $sleeper = new RecordingSleeper();
-        $jellyfinClient = new JellyfinFamilyNotifyClient($jellyfin, self::createStub(ResultHandler::class));
+        $jellyfinClient = new JellyfinFamilyNotifyClient($jellyfin, self::createStub(ResultHandler::class), $runWatch);
         $notifier = new MediaServerNotifier(
             $config,
             $runOptions,
@@ -262,6 +264,7 @@ final class MediaServerNotifierTest extends TestCase
             $this->spyLogger,
             self::createStub(ResultHandler::class),
             $serverKeys,
+            $runWatch,
         );
 
         return [$notifier, $plex, $jellyfin, $config, $sleeper];
@@ -286,6 +289,39 @@ final class MediaServerNotifierTest extends TestCase
         )->willReturn(Result::success());
 
         $notifier->afterCopy(['C:/media/Show/episode.mkv']);
+    }
+
+    /**
+     * Inside a run, a server that did not answer is told nothing more, one the connection monitor
+     * holds is told nothing, and the run's message names both once.
+     */
+    public function testARunTellsAServerThatDidNotAnswerOrIsHeldNothingMoreAndNamesIt(): void
+    {
+        $connections = [$this->connection('plex', 'plex'), $this->connection('jellyfin', 'jellyfin')];
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(static fn(string $id): ?Connection => array_find($connections, static fn(Connection $c): bool => $c->id === $id));
+        $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(
+                self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class),
+                self::createStub(Config::class),
+                ['plex' => new \App\Connections\Registry\ConnectionOutage('2026-12-10 19:58:00', 'Plex did not answer at plex:1; nothing is accepting connections there.')],
+            ),
+            $registry,
+        );
+        $watch->begin();
+        [$notifier, $plex, $jellyfin] = $this->notifier($connections, runWatch: $watch);
+        $plex->expects(self::never())->method('refreshSectionPath');
+        $jellyfin->expects(self::once())->method('notifyLibraryUpdates')
+            ->willReturn(Result::runtimeFailure('Failed to connect')->withFailureReason(\App\Connections\Registry\ConnectionFailure::Refused));
+
+        $notifier->afterCopy(['C:/media/Show/episode.mkv']);
+        $notifier->afterCopy(['C:/media/Other Show/episode.mkv']);
+
+        self::assertSame(
+            'Jellyfin and Plex could not be read, so they were not told about the changes. Nothing is accepting connections at jellyfin:1. '
+            . UnbrokenTimes::in('Plex was left out because it has been unavailable since 2026-12-10 19:58:00. Plex did not answer at plex:1; nothing is accepting connections there.'),
+            $watch->sentences(),
+        );
     }
 
     public function testOneChangedPathRefreshesEveryPlexSectionContainingIt(): void

@@ -324,7 +324,7 @@ class SubtitleChecks
      */
     public function subtitleArrived(int $mediaFileId, NewSubtitleSource $source, ?int $earlierFileId = null): Result
     {
-        if ($source !== NewSubtitleSource::Checked && !$this->isListing()) {
+        if (!$this->isListing()) {
             return self::arrival(SubtitleArrivalKind::Ignored, null, 'New subtitles are not listed while List New Subtitles is off.');
         }
         $file = $this->subtitleFile($mediaFileId);
@@ -360,7 +360,7 @@ class SubtitleChecks
         if ($earlier !== null) {
             return $this->follow($earlier, $subtitle, $hash, $source);
         }
-        if ($source !== NewSubtitleSource::Checked && !$this->settings()->listsLanguage($this->languageOf($subtitle))) {
+        if (!$this->settings()->listsLanguage($this->languageOf($subtitle))) {
             return self::arrival(SubtitleArrivalKind::LeftOut, null, 'Languages to List and List Subtitles with No Language leave the subtitle\'s language off the page.');
         }
 
@@ -406,8 +406,7 @@ class SubtitleChecks
      * number, and the key the caller gives the track's content. `$reason` says why a track that
      * waits is on the list, such as a task that changed its timing, and `$language` is the
      * track's language as MediaInfo normalized it, or null when it names none. A track in a
-     * language the settings leave out gets no row, as a subtitle file does, unless a person
-     * checked it.
+     * language the settings leave out gets no row, as a subtitle file does.
      *
      * @return Result<SubtitleArrival>
      */
@@ -423,7 +422,7 @@ class SubtitleChecks
             return self::arrival(SubtitleArrivalKind::Ignored, null, 'New subtitles are not listed while List New Subtitles is off.');
         }
         $language = self::trackLanguage($language);
-        if ($source !== NewSubtitleSource::Checked && !$this->settings()->listsLanguage($language)) {
+        if (!$this->settings()->listsLanguage($language)) {
             return self::arrival(SubtitleArrivalKind::LeftOut, null, 'The settings leave out the track\'s language.');
         }
         $read = $this->repository->file($videoFileId);
@@ -640,9 +639,9 @@ class SubtitleChecks
      * Moves the row of a track the page holds on an earlier video to the track that holds it in
      * the video that replaced it, with the state `$how` gives. A kept track keeps its key and its
      * check, which is saved on the new video. Any other track takes `$trackHash` as its new key,
-     * because its content or its video changed, and waits again or, after a timing a person
-     * saved, is checked. A track the page did not hold is left to the caller, which is an
-     * ignored answer.
+     * because its content or its video changed, and waits again, because only a person marks a
+     * track as checked. A track the page did not hold is left to the caller, which is an ignored
+     * answer.
      *
      * @return Result<SubtitleArrival>
      */
@@ -678,12 +677,12 @@ class SubtitleChecks
             TrackRewrite::TimingChanged => NewSubtitleReason::TimingChanged,
             TrackRewrite::VideoCut => NewSubtitleReason::VideoCut,
             TrackRewrite::VideoChanged => NewSubtitleReason::VideoChanged,
-            TrackRewrite::Kept, TrackRewrite::TimingSaved => null,
+            TrackRewrite::Kept => null,
         };
         if ($reason !== null) {
             return $this->save($earlier->id, $moved->waiting($reason, $now));
         }
-        if ($how === TrackRewrite::Kept && $earlier->isWaiting()) {
+        if ($earlier->isWaiting()) {
             return $this->save($earlier->id, $moved);
         }
         $withHash = $this->withEdgeHash($video);
@@ -691,10 +690,9 @@ class SubtitleChecks
             return $withHash;
         }
         $onVideo = $withHash->getValue();
-        $kind = $how === TrackRewrite::Kept ? SubtitleCheckKind::Carried : SubtitleCheckKind::TimingSaved;
 
-        return $this->repository->atomically(function () use ($earlier, $moved, $key, $onVideo, $kind, $now): Result {
-            $check = $this->repository->saveCheck($moved->mediaItemId, true, $key, (string) $onVideo->edgeHash, $onVideo->size, $kind, $now);
+        return $this->repository->atomically(function () use ($earlier, $moved, $key, $onVideo, $now): Result {
+            $check = $this->repository->saveCheck($moved->mediaItemId, true, $key, (string) $onVideo->edgeHash, $onVideo->size, SubtitleCheckKind::Carried, $now);
             if ($check->isFailure()) {
                 return $check;
             }
@@ -762,56 +760,19 @@ class SubtitleChecks
     }
 
     /**
-     * Records a subtitle file a person checked outside the page, such as by saving its timing in
-     * Edit Subtitles. The page holds it from now on, so it waits again when its video changes.
-     *
-     * @return Result<SubtitleArrival>
-     */
-    public function markFileChecked(int $subtitleFileId, SubtitleCheckKind $kind): Result
-    {
-        $arrived = $this->subtitleArrived($subtitleFileId, NewSubtitleSource::Checked);
-        if ($arrived->isFailure()) {
-            return $arrived;
-        }
-        $arrival = $arrived->getValue();
-        $rowId = $arrival->newSubtitleId;
-        if ($arrival->kind === SubtitleArrivalKind::Ignored) {
-            return $arrived;
-        }
-        if ($rowId === null) {
-            $listed = $this->listCheckedFile($subtitleFileId);
-            if ($listed->isFailure()) {
-                return $listed;
-            }
-            $rowId = $listed->getValue();
-        }
-        $marked = $this->markChecked([$rowId], $kind);
-        if ($marked->isFailure()) {
-            return $marked;
-        }
-
-        return self::arrival($marked->getValue() > 0 ? SubtitleArrivalKind::Checked : SubtitleArrivalKind::Waiting, $rowId, 'Recorded a subtitle a person checked.');
-    }
-
-    /**
      * Reports a new version of a subtitle file that Tabularr wrote from an earlier one, which
-     * carries the earlier one's row, and its check when the timing allows. A subtitle the page
-     * did not hold joins it only when its timing changed, because then a task wrote a subtitle
-     * nobody has watched.
+     * carries the earlier one's row under the new content, so the page reads the subtitle as it
+     * is now. A check carries only when the timing was kept. A change of the timing leaves a
+     * waiting row waiting and puts a checked one back on the list, even a sync a person started
+     * in Edit Subtitles, because only a person marks a subtitle as checked and the sync may be
+     * the first of several fixes. A subtitle the page did not hold stays off it, whatever the
+     * rewrite did, because the page lists the subtitles that arrive and those changed from
+     * outside Tabularr, and a change Tabularr made is neither.
      *
      * @return Result<SubtitleArrival>
      */
     public function subtitleRewritten(int $oldFileId, int $newFileId, SubtitleRewrite $how): Result
     {
-        if ($how === SubtitleRewrite::TimingSaved) {
-            $followed = $this->followRewrite($oldFileId, $newFileId);
-            if ($followed->isFailure()) {
-                return $followed;
-            }
-
-            return $this->markFileChecked($newFileId, SubtitleCheckKind::TimingSaved);
-        }
-
         $file = $this->subtitleFile($newFileId);
         if ($file->isFailure()) {
             return $file;
@@ -831,9 +792,7 @@ class SubtitleChecks
         }
         $earlier = $row->getValue();
         if ($earlier === null) {
-            return $how === SubtitleRewrite::TimingChanged
-                ? $this->list($subtitle, $hash, NewSubtitleSource::Task, NewSubtitleReason::New)
-                : self::arrival(SubtitleArrivalKind::Earlier, null, 'The page never listed the subtitle a task rewrote and kept the timing of.');
+            return self::arrival(SubtitleArrivalKind::Earlier, null, 'The page never listed the subtitle Tabularr rewrote, so the new version stays off it.');
         }
 
         $moved = NewSubtitleRow::of($earlier)->at($subtitle->mediaItemId, $subtitle->id, $hash)->inLanguage($this->languageOf($subtitle));
@@ -1418,63 +1377,6 @@ class SubtitleChecks
 
             return Result::successWithInt(count($reopen), sprintf('%d checked subtitle(s) wait for a check again.', count($reopen)), LogLevel::Debug);
         });
-    }
-
-    /**
-     * Moves the row of an earlier subtitle file to its new version without changing its state,
-     * for a rewrite that decides the state itself.
-     *
-     * @return Result<null>
-     */
-    private function followRewrite(int $oldFileId, int $newFileId): Result
-    {
-        $row = $this->rowOfFile($oldFileId);
-        if ($row->isFailure()) {
-            return $row;
-        }
-        $earlier = $row->getValue();
-        $file = $this->subtitleFile($newFileId);
-        if ($file->isFailure()) {
-            return $file;
-        }
-        $subtitle = $file->getValue();
-        if ($earlier === null || $subtitle === null || $subtitle->mediaItemId === null) {
-            return Result::success('No row to follow to the new version.', LogLevel::Debug);
-        }
-        $hashed = $this->contentHash->ofFile($subtitle->path);
-        if ($hashed->isFailure()) {
-            return $hashed;
-        }
-        $updated = $this->repository->updateNewSubtitle($earlier->id, NewSubtitleRow::of($earlier)->at($subtitle->mediaItemId, $subtitle->id, $hashed->getValue())->inLanguage($this->languageOf($subtitle)));
-        if ($updated->isFailure()) {
-            return $updated;
-        }
-
-        return Result::success('Followed a subtitle to its new version.', LogLevel::Debug);
-    }
-
-    /**
-     * Adds a row for a subtitle file that is checked by a person now, whatever an earlier version
-     * of it was, so {@see markFileChecked()} has a row to mark.
-     *
-     * @return Result<int>
-     */
-    private function listCheckedFile(int $subtitleFileId): Result
-    {
-        $file = $this->subtitleFile($subtitleFileId);
-        if ($file->isFailure()) {
-            return $file;
-        }
-        $subtitle = $file->getValue();
-        if ($subtitle === null || $subtitle->mediaItemId === null) {
-            return Result::fileSystemFailure('The checked subtitle file is gone.', LogLevel::Warning)->withCategory(self::category());
-        }
-        $hashed = $this->contentHash->ofFile($subtitle->path);
-        if ($hashed->isFailure()) {
-            return $hashed;
-        }
-
-        return $this->repository->saveNewSubtitle(new NewSubtitleRow($subtitle->mediaItemId, $subtitle->id, null, $hashed->getValue(), NewSubtitleSource::Checked, NewSubtitleReason::New, DbClock::now(), null, null, $this->languageOf($subtitle)));
     }
 
     /**

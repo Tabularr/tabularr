@@ -77,7 +77,7 @@ final class ServarrCoverClientBoundaryTest extends TestCase
             ['Accept: image/*', 'X-Api-Key: secret'],
             ['connect_timeout' => SettingsRegistry::SERVARR_COVER_CONNECT_TIMEOUT_SECONDS,
                 'timeout' => SettingsRegistry::SERVARR_COVER_FETCH_TIMEOUT_SECONDS, 'follow_location' => true,
-                'max_bytes' => SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES],
+                'max_bytes' => SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES, 'log_failure' => false],
         )->willReturn($this->response(200, 'image/png', TinyImages::png()));
         $http->expects(self::never())->method('head');
         self::assertNotNull((new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'unknown', '12', 'art.png', 'secret'));

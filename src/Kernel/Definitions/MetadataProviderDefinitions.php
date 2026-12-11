@@ -14,9 +14,13 @@ use App\MetadataProvider\MetadataProviderEpisodesRegistry;
 use App\MetadataProvider\MetadataProviderRateLimiters;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
+
+use function DI\autowire;
+
 use DI\Container;
 
 use function DI\factory;
+use function DI\get;
 
 /**
  * The DI definitions for the {@see \App\MetadataProvider} domain.
@@ -30,6 +34,10 @@ final class MetadataProviderDefinitions
     public static function definitions(): array
     {
         return [
+            // A scan's closing line names a provider its pass left out or that did not answer, and
+            // PHP-DI skips the optional run watch the tests leave out, so it is named here.
+            \App\MetadataProvider\MetadataProviderTitleSync::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             // Every process of this Tabularr takes a provider's turns from one schedule, kept in the runtime folder.
             MetadataProviderRateLimiters::class => factory(
                 static fn(): MetadataProviderRateLimiters => new MetadataProviderRateLimiters(null, null, AppDataRoot::runtimeDir() . '/' . MetadataProviderRateLimiters::TURN_FOLDER),

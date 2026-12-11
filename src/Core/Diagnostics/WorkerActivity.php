@@ -35,6 +35,15 @@ use App\Core\Utils\MonotonicClock;
  * invalidates it. That check lives here for the reason the idle check does: it is a fact
  * about this process and only this process holds it.
  *
+ * A worker that has served nothing since it started counts as released already, because it
+ * holds only what its start built, which a release or a restart would build again. So a worker
+ * that restarted after an idle release refuses the next idle probes until it serves a page, and
+ * the idle release does not restart it again and again while Tabularr sits idle.
+ *
+ * {@see askRestart()} records that the worker restarts once the request it is serving has been
+ * answered, which `web/index.php` reads after each request, because only ending the worker's
+ * script gives the operating system back the memory the worker holds.
+ *
  * It resolves as a singleton. Every field is a process-lifetime fact, the identity and this
  * process's own activity history, rather than request-scoped state, so a long-lived object
  * is correct here. Under a one-request-per-process runtime, whether the CLI, classic mode or
@@ -99,7 +108,10 @@ final class WorkerActivity
      * by a release, which are opposite answers. The question is about ordering, so ordering
      * is what is recorded.
      */
-    private bool $releasedSinceLastRequest = false;
+    private bool $releasedSinceLastRequest = true;
+
+    /** Whether the worker restarts once the request it is serving has been answered. */
+    private bool $restartAsked = false;
 
     /** The monotonic reading taken at construction, which is the floor for the idle clock. */
     private readonly float $startedAt;
@@ -136,6 +148,22 @@ final class WorkerActivity
     {
         $this->lastRequestAt = $this->clock->now();
         $this->releasedSinceLastRequest = false;
+    }
+
+    /**
+     * Records that the worker restarts once the request it is serving has been answered, so the
+     * memory it holds goes back to the operating system. FrankenPHP starts the worker's script
+     * again, and a request that arrives meanwhile waits for a worker rather than fail.
+     */
+    public function askRestart(): void
+    {
+        $this->restartAsked = true;
+    }
+
+    /** Whether {@see askRestart()} asked the worker to restart after the request it is serving. */
+    public function restartAsked(): bool
+    {
+        return $this->restartAsked;
     }
 
     /** Records that this worker has handed its cached memory back. */

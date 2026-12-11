@@ -6,6 +6,7 @@ namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
@@ -39,6 +40,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOpEntry;
@@ -60,6 +62,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
  *
  * @return Result<ProcessOutcome>
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key                : '61183c70',
     label              : 'Move Files',

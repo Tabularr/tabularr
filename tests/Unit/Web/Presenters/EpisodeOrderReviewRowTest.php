@@ -69,7 +69,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$aired, $tvdb])->detail());
         self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$tvdb])->detail());
-        $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, false, tmdbService: 'themoviedb');
+        $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, tmdbService: 'themoviedb');
         self::assertSame('The next scan fetches the other episode orders', $unfetched->detail());
     }
 
@@ -262,7 +262,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame([[], [], [], []], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'usedBy'), 'A series no app uses an order of has no icons.');
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
-        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
         self::assertSame(['TMDB Seasons matches every file', 'Ended', '1 season, 3 episodes'], $row->facts());
         self::assertSame(['Ended', '1 season, 3 episodes'], array_map(strval(...), $row->factTexts(withFit: false)), 'An Episode Matching card says the order that matches every file in its callout, not among its facts.');
         self::assertSame('matches Sonarr', $row->orderSource, 'The tooltip of Tabularr\'s icon says where its order came from.');
@@ -287,28 +287,24 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * TheTVDB's In Plex cell says Offered until the day Plex stops offering TheTVDB's orders and No
-     * longer offered from that day on, as short as a TMDB order's, and its tooltip names the day.
+     * Plex still lists TheTVDB's orders, so the In Plex cell of
+     * one it lists says Not updated whatever the day, and Not offered where
+     * Plex lists it no longer, and its tooltip says since when and why.
      */
-    public function testTheTvdbCellSaysPlexStoppedOfferingItOnceTheDayHasCome(): void
+    public function testTheTvdbCellSaysNoLongerUpdatedWhilePlexListsTheOrder(): void
     {
+        $listed = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $gone = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), false, EpisodeOrderLine::NOT_OFFERED);
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], [$listed, $gone])->seasonTable()['rows'];
+
+        self::assertSame(['', 'Not updated', 'Not offered'], array_column($rows, 'inPlex'));
+        self::assertNotSame('', $rows[1]['wish'], 'An order Plex lists opens Set Episode Order in Plex.');
+        self::assertSame('', $rows[2]['wish'], 'An order Plex does not list opens nothing.');
+
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
-
-        self::assertSame('Until 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-02'));
-        self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-03'));
-        self::assertSame('Offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-02'));
-        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2026-12-05'));
-        self::assertSame('No longer offered', EpisodeOrderLine::tvdbInPlexText($dates, '2027-01-10'));
-        self::assertSame("Plex stopped offering TVDB's orders on 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-05'));
-        self::assertSame("Plex offers TVDB's orders until 2026-12-03.", EpisodeOrderLine::tvdbInPlexTooltip($dates, '2026-12-02'));
-        if (class_exists(\IntlDateFormatter::class)) {
-            self::assertSame('Plex stopped offering it on Dec 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'), '2026-12-05'));
-        }
-        self::assertSame('Plex stopped offering it on December 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC'), '2027-01-10'));
-
-        // The warning of Set Episode Order in Plex follows the same day.
-        self::assertSame('Plex offers TVDB data until 2026-12-03, and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-02'));
-        self::assertSame('Plex stopped offering TVDB data on 2026-12-03, and said that the TVDB data a series already has stays. What Plex does with a pinned series since then has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-05'));
+        self::assertSame('Plex still offers this order but has gotten no new data from TVDB since 2026-12-03, so episodes added and changes made at TVDB after that day do not reach Plex in this order.', EpisodeOrderLine::tvdbInPlexTooltip($dates));
+        self::assertStringContainsString('since December 3, 2026,', EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC')));
+        self::assertSame('Plex has gotten no new data from TVDB since 2026-12-03. What a series already has stays, but episodes added and changes made at TVDB after that day do not reach a series pinned to TVDB\'s order.', EpisodeOrderLine::tvdbDataWarning($dates));
     }
 
     /**
@@ -364,7 +360,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: each media server says what it shows in its own column, on
      * the row of the order it uses: how many files it shows as the wrong episode and as none, each
-     * value on a line of its own and the cell opening its Set Episode Order, All right where it shows
+     * value on a line of its own and the cell opening its Set Episode Order, All correct where it shows
      * every file right, and Not read yet where Tabularr holds no read of its episodes. Every other
      * cell keeps whether the server offers the order, and a server so placed has no line in the note.
      */
@@ -393,7 +389,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
             [null, null, null],
             [null, $wrong(["21\u{a0}wrong"], 'emby_attic', 'Emby'), null],
             [null, null, $plain("Not\u{a0}read\u{a0}yet")],
-            [$plain("All\u{a0}right"), null, null],
+            [$plain("All\u{a0}correct"), null, null],
         ], array_column($table['rows'], 'displayShows'));
         self::assertSame(['', 'Offered', 'Offered', ''], array_column($table['rows'], 'inPlex'), 'The cells the counts leave keep what they say.');
         self::assertSame([], $row->wrongOnServers(), 'Every server says what it shows in its own cell.');
@@ -420,7 +416,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * A server that holds only the specials of a series and shows none of them wrong says All right
+     * A server that holds only the specials of a series and shows none of them wrong says All correct
      * in its cell, and its sentence says it holds only specials rather than that it shows all 0
      * files as the right episode.
      */
@@ -432,7 +428,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $row = self::row(EpisodeOrderGroup::Fits, [1 => 30], $lines, [$shows], usedBy: [$jellyfin]);
 
         self::assertSame(
-            [[['values' => ["All\u{a0}right"], 'connection' => '', 'type' => '', 'wrong' => false]]],
+            [[['values' => ["All\u{a0}correct"], 'connection' => '', 'type' => '', 'wrong' => false]]],
             array_values(array_filter(array_column($row->seasonTable()['rows'], 'displayShows'), static fn(array $cells): bool => array_filter($cells) !== [])),
         );
         self::assertSame('holds only specials of this series', $shows->sentence());
@@ -521,20 +517,16 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * A continuing series whose newest episode does not fit the order in use says so in one plain
-     * sentence in the card's note, after any order that could not be fetched, and a series whose
-     * newest episode fits says nothing of it.
+     * The card's note says nothing of a continuing series' newest episode, because the card leaves
+     * the newest episode out, and only an order that could not be fetched stays in the note.
      */
-    public function testTheNoteSaysWhenTheNewestEpisodeDoesNotFitTheOrderInUse(): void
+    public function testTheNoteSaysNothingOfTheNewestEpisode(): void
     {
-        $sentence = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
-        $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false);
-        $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
-        $fits = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', false, true, newestFits: true);
+        $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, newestFits: false);
+        $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
 
-        self::assertSame($sentence, $doesNotFit->note());
-        self::assertSame('TMDB Seasons could not be fetched. ' . $sentence, $failed->note());
-        self::assertSame('', $fits->note());
+        self::assertSame('', $doesNotFit->note());
+        self::assertSame('TMDB Seasons could not be fetched.', $failed->note());
     }
 
     /**
@@ -544,7 +536,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheNoteSaysWhyAnOrderCouldNotBeFetchedInEveryView(): void
     {
         foreach ([EpisodeOrderGroup::Needs, EpisodeOrderGroup::Switch, EpisodeOrderGroup::Fits] as $group) {
-            $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', $group, [1 => 3], [], '', '', '', false, true, newestFits: true, orderFailures: ['TVDB DVD could not be fetched.']);
+            $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', $group, [1 => 3], [], '', '', '', true, newestFits: true, orderFailures: ['TVDB DVD could not be fetched.']);
 
             self::assertSame('TVDB DVD could not be fetched.', $failed->note(), $group->name);
         }
@@ -570,7 +562,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
             $serverOrder,
             '',
             '',
-            false,
             true,
             tmdbService: 'themoviedb',
             tmdbId: '1396',

@@ -220,7 +220,7 @@ final class WatchHistoryRestorer
         $known = array_find($accounts->unread, static fn(UnreadWatchAccount $account): bool => $account->name === $name)
             ?? array_find($accounts->unread, static fn(UnreadWatchAccount $account): bool => $account->everyone);
 
-        return new UnreadWatchAccount($name, $known !== null ? $known->reason : 'The server no longer has this account.', $id, true);
+        return new UnreadWatchAccount($name, $known !== null ? $known->reason : WatchHistorySaver::GONE, $id, true);
     }
 
     /**

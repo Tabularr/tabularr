@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Config\Cli\RunOptions;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -36,6 +37,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\ProviderSetup\ProviderTextRefresh;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -48,8 +50,30 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Triggers\Trigger;
 use Override;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: self::NOT_READ_ONE, many: self::NOT_READ_MANY)]
 class LibraryScanSystemTask implements ExecutableTask
 {
+    /**
+     * What a scan does about a connection it could not read. A connection can stop answering in one
+     * lane after it answered another lane and the scan's earlier steps, so the words say what happens
+     * to what it did not give, which the scan leaves owed for the next scan of those titles, as
+     * docs/LIBRARY_SCAN_CONTRACT.md says, rather than that nothing was read from it.
+     */
+    private const string NOT_READ_ONE = 'a later scan of the same folders reads what this scan could not read from it';
+
+    /** {@see NOT_READ_ONE} for several connections. */
+    private const string NOT_READ_MANY = 'a later scan of the same folders reads what this scan could not read from them';
+
+    /**
+     * What a run that does more than a plain scan does about a connection it could not read, such
+     * as Get Latest from Jellyfin or Scan & Update. A later plain scan refreshes nothing, so what
+     * the run could not refresh or fetch stays as it was rather than waiting for that scan.
+     */
+    private const string NOT_REFRESHED_ONE = 'what this run could not read from it stays as it was';
+
+    /** {@see NOT_REFRESHED_ONE} for several connections. */
+    private const string NOT_REFRESHED_MANY = 'what this run could not read from them stays as it was';
+
     public function __construct(
         private readonly LibraryRepository               $libraryRepository,
         private readonly LibraryScanner                  $libraryScanner,
@@ -72,6 +96,12 @@ class LibraryScanSystemTask implements ExecutableTask
         private readonly NewSubtitlesNotifier            $newSubtitles,
         private readonly ScanMediaInfoSwitch             $mediaInfoSwitch,
         private readonly ProviderTextRefresh             $providerTextRefresh,
+        /**
+         * The scan's run watch, which every step of the scan, and each lane through its summary,
+         * tells about a connection it could not read or left out, so the closing line names each
+         * once. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch             $runWatch = null,
     ) {}
 
     /** @return Result<null> */
@@ -98,6 +128,33 @@ class LibraryScanSystemTask implements ExecutableTask
 
     #[Override]
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $this->runWatch?->begin();
+        try {
+            $result = $this->scanAndSettle($context, $reporter);
+            $plain = ScanGates::scan()->covers(ScanGates::fromString($this->presetOf($context->getConfig(), $context->getTaskKey())));
+            $lead = $this->runWatch?->sentences($plain ? self::NOT_READ_ONE : self::NOT_REFRESHED_ONE, $plain ? self::NOT_READ_MANY : self::NOT_REFRESHED_MANY) ?? '';
+        } finally {
+            $this->runWatch?->end();
+        }
+        $summary = $result->isSuccess() ? $result->getValue() : null;
+        if ($lead === '' || !$summary instanceof TaskRunSummary) {
+            return $result;
+        }
+        // A connection the scan could not read, or left out because the connection monitor holds
+        // it unavailable, leads the closing line once, by its name and with why, whichever step or
+        // lane met it. What the scan filled in is unchanged.
+        $led = $summary->withClosingLead($lead);
+
+        return Result::successWithObject($led, $led->terminalMessage())->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs the scan and settles what it changed.
+     *
+     * @return Result<mixed>
+     */
+    private function scanAndSettle(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $config = $context->getConfig();
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
@@ -487,14 +544,23 @@ class LibraryScanSystemTask implements ExecutableTask
      */
     private function resolveScanGates(array $config, string $taskKey): ScanGates
     {
-        $raw = is_string($config['scan_gates'] ?? null) ? trim($config['scan_gates']) : '';
-        if ($raw === '') {
-            $raw = $this->taskRegistry->get($taskKey)?->getScanPreset() ?? 'scan';
-        }
+        $raw = $this->presetOf($config, $taskKey);
         // Read MediaInfo in Library Scans decides here too, and not only in the scanner, because
         // the checklist shown before the scan reports is planned from these gates.
         $gates = $this->mediaInfoSwitch->apply(ScanGates::fromString($raw));
         $this->logger->debug('resolveScanGates: taskKey="' . $taskKey . '" raw="' . $raw . '"; reconcileFiles=' . ($gates->reconcileFiles ? '1' : '0') . ' popMI=' . ($gates->populateMediaInfo ? '1' : '0') . ' forcePopMI=' . ($gates->forcePopulateMediaInfo ? '1' : '0') . ' popSrv=' . ($gates->populateServarr ? '1' : '0') . ' forcePopSrv=' . ($gates->forcePopulateServarr ? '1' : '0') . ' forceMediaServers=' . implode(',', $gates->forcedMediaServers), LogCategory::forClass(self::class));
         return $gates;
+    }
+
+    /**
+     * The name of the scan preset the run follows: the one its options name, else its task's.
+     *
+     * @param array<string, mixed> $config
+     */
+    private function presetOf(array $config, string $taskKey): string
+    {
+        $raw = is_string($config['scan_gates'] ?? null) ? trim($config['scan_gates']) : '';
+
+        return $raw !== '' ? $raw : ($this->taskRegistry->get($taskKey)?->getScanPreset() ?? 'scan');
     }
 }

@@ -56,8 +56,8 @@ use Override;
  * `events.retention_days`.
  * {@see SubtitleComparisonRepository::prune()} deletes the timing comparisons of the New Subtitles
  * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db.
- * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Keep Speech Profiles no
- * longer keeps, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
+ * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Audio Reading Retention
+ * and Most Space for Audio Readings no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago
  * than `speech_profiles.keep_days`, and every check of a video that is gone.
  * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again
@@ -157,7 +157,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Requests Plex made of the metadata provider (runtime database)', 'did' => 'old Plex provider requests', 'run' => fn(): Result => $this->plexProviderRequests->prune()],
             ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
             ['label' => 'Speech profiles no longer kept (runtime database)', 'did' => 'old speech profiles', 'run' => fn(): Result => $this->speechProfiles->prune(time())],
-            ['label' => 'Checks against the speech no longer kept (runtime database)', 'did' => 'old checks against the speech', 'run' => fn(): Result => $this->speechChecks->prune(time())],
+            ['label' => 'Checks against the audio no longer kept (runtime database)', 'did' => 'old checks against the audio', 'run' => fn(): Result => $this->speechChecks->prune(time())],
             ['label' => 'Stored counts nothing counted again (runtime database)', 'did' => 'old stored counts', 'run' => fn(): Result => $this->sharedCounts->prune(time())],
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
             ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],
@@ -200,12 +200,12 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
 
             if ($result->isFailure()) {
                 $failures[] = $step['label'] . ' failed: ' . rtrim(self::summarize($result), '.') . '.';
-                $stages->leftOut('Failed: ' . rtrim(self::summarize($result), '.'));
+                $stages->failed(rtrim(self::summarize($result), '.') . '.');
                 $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
                 continue;
             }
             if ($step['label'] === 'Filename layouts' && !$notRead->isEmpty()) {
-                $stages->leftOut('Not refreshed: ' . ListWords::joined($notRead->names()) . ' could not be read');
+                $stages->failed('The filename layouts of ' . ListWords::joined($notRead->names()) . ' were not refreshed, because ' . (count($notRead->names()) === 1 ? 'it' : 'they') . ' could not be read.');
                 $reporter->emit('running', $percent, $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY), null, 'warning');
                 continue;
             }

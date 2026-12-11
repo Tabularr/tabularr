@@ -17,7 +17,7 @@ use App\Core\Utils\RowCast;
 
 /**
  * Keeps the videos whose speech profile something asked for in
- * `runtime.media_file_owed_speech_profiles`, which Read Speech Profiles reads one at a time,
+ * `runtime.media_file_owed_speech_profiles`, which Read Audio for Subtitle Checks reads one at a time,
  * the latest ask first.
  *
  * An ask that is read leaves, and one that cannot be read stays with the reason, so the video is
@@ -111,6 +111,23 @@ class SpeechProfileAsks
     }
 
     /**
+     * Whether an ask for this media file's profile waits to be read, neither read nor refused.
+     *
+     * @return Result<bool>
+     */
+    public function waits(int $mediaFileId): Result
+    {
+        $count = $this->runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND refused_kind IS NULL',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'Look for a waiting ask for the speech profile of a video',
+            self::category(),
+        );
+
+        return $count->isFailure() ? $count : Result::successWithBool($count->getValue() > 0, '', LogLevel::Debug);
+    }
+
+    /**
      * How many asks wait to be read.
      *
      * @return Result<int>
@@ -149,22 +166,29 @@ class SpeechProfileAsks
     }
 
     /**
-     * Takes away an ask that was read, unless it was asked again since.
+     * Takes away an ask that was read, unless it was asked again since. An ask is the same ask
+     * only with the same time and audio track, because `asked_at` counts whole seconds and a
+     * person can ask for another track in the second a read began.
      *
      * @return Result<int>
      */
     public function done(SpeechProfileAsk $ask): Result
     {
         return $this->runner->execute(
-            'DELETE FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND asked_at = :asked_at',
-            [':id' => [$ask->mediaFileId, SQLITE3_INTEGER], ':asked_at' => [$ask->askedAt, SQLITE3_TEXT]],
+            'DELETE FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = :id AND asked_at = :asked_at AND audio_stream IS :stream',
+            [
+                ':id' => [$ask->mediaFileId, SQLITE3_INTEGER],
+                ':asked_at' => [$ask->askedAt, SQLITE3_TEXT],
+                ':stream' => [$ask->audioStream, $ask->audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+            ],
             'Take away a read ask for a speech profile',
             self::category(),
         );
     }
 
     /**
-     * Keeps an ask that could not be read with the reason, unless it was asked again since.
+     * Keeps an ask that could not be read with the reason, unless it was asked again since, as
+     * {@see done()} tells.
      *
      * @return Result<int>
      */
@@ -172,12 +196,13 @@ class SpeechProfileAsks
     {
         return $this->runner->execute(
             'UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = :kind, refused_at = :now
-              WHERE media_file_id = :id AND asked_at = :asked_at',
+              WHERE media_file_id = :id AND asked_at = :asked_at AND audio_stream IS :stream',
             [
                 ':kind' => [$refusal->value, SQLITE3_TEXT],
                 ':now' => [DbClock::now(), SQLITE3_TEXT],
                 ':id' => [$ask->mediaFileId, SQLITE3_INTEGER],
                 ':asked_at' => [$ask->askedAt, SQLITE3_TEXT],
+                ':stream' => [$ask->audioStream, $ask->audioStream === null ? SQLITE3_NULL : SQLITE3_INTEGER],
             ],
             'Keep why a speech profile could not be read',
             self::category(),

@@ -313,13 +313,17 @@ final readonly class ConnectionHttp
      * of several servers is off and waits out its connect timeout. Each answer is read as
      * {@see rootsFor()} reads it.
      *
+     * A read no page waits on, such as the scan's read of the media managers' root folders, passes
+     * `$logFailures`, so each request that failed writes the one line every connection's failed
+     * request writes, naming the request's label, which no page would otherwise show.
+     *
      * @param list<array{ConnectionRootFolders, RootFolderRequest}> $reads
      * @return list<Result<list<string>>> one answer per read, in the same order
      */
-    public function rootsForEach(array $reads, int $connectTimeoutSeconds): array
+    public function rootsForEach(array $reads, int $connectTimeoutSeconds, bool $logFailures = false): array
     {
         $answers = [];
-        foreach ($this->sendRootFolderReads($reads, $connectTimeoutSeconds) as $index => $response) {
+        foreach ($this->sendRootFolderReads($reads, $connectTimeoutSeconds, $logFailures) as $index => $response) {
             [$reader, $request] = $reads[$index];
             $answers[] = self::readRootFolders($reader, $request, $response);
         }
@@ -373,7 +377,7 @@ final readonly class ConnectionHttp
      * @param list<array{ConnectionRootFolders, RootFolderRequest}> $reads
      * @return list<HttpResponse|null> one answer per read, in the same order, null when nothing answered
      */
-    private function sendRootFolderReads(array $reads, int $connectTimeoutSeconds): array
+    private function sendRootFolderReads(array $reads, int $connectTimeoutSeconds, bool $logFailures = false): array
     {
         $requests = array_map(
             static fn(array $read): array => ['url' => $read[1]->url, 'headers' => $read[1]->headers],
@@ -398,6 +402,9 @@ final readonly class ConnectionHttp
         $answers = [];
         foreach (array_keys($reads) as $index) {
             $response = $responses[$index] ?? null;
+            if ($logFailures && $response !== null) {
+                ConnectionFailure::logFor($this->logger, $response, $reads[$index][1]->label, 'GET', $requests[$index]['url'], $requests[$index]['headers'], LogChannel::CONNECTION_ROOT_FOLDER_PROBE);
+            }
             // A status below 100 is no answer at all, as interactiveGet() reads it.
             $answers[] = $response !== null && $response['status'] >= 100 ? $response : null;
         }

@@ -32,6 +32,7 @@ use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 use App\Web\Models\MediaQueryState;
 use App\Web\Presenters\LibraryVocabulary;
+use App\Web\Services\ConditionSentence;
 use App\Web\Services\FilterRuleText;
 use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaServerGroupVisibility;
@@ -198,6 +199,11 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
             $hiddenTitleIds,
         )));
         sort($unknownTitleIds);
+        if ($unknownTitleIds === []) {
+            // A title with an unread file matches once another of its files does, so the reason
+            // belongs to no unknown title, and the preview gives none beside "0 unknown".
+            $unknownReasons = [];
+        }
         $nonMatchingTitleIds = array_values(array_diff(
             $allTitleIds->getValue(),
             $matchingTitleIds,
@@ -249,27 +255,13 @@ final class MediaTableTitleTagRuleMatcher implements TitleTagRuleMatcher
     }
 
     /**
-     * The conditions that are on, in the filter builder's words, joined by their And and Or.
+     * The conditions that are on, as a person says them, joined by their And and Or.
      *
      * @param list<array<string, mixed>> $conditions
      */
     private static function conditionsText(array $conditions, LibraryVocabulary $vocabulary): string
     {
-        $text = '';
-        $connector = '';
-        foreach ($conditions as $condition) {
-            if (($condition['enabled'] ?? true) === false) {
-                continue;
-            }
-            $described = FilterRuleText::describe($condition, $vocabulary);
-            if ($described === '') {
-                continue;
-            }
-            $text .= ($text === '' ? '' : ' ' . $connector . ' ') . $described;
-            $connector = ($condition['connector'] ?? 'and') === 'or' ? 'or' : 'and';
-        }
-
-        return $text;
+        return ConditionSentence::of($conditions, $vocabulary);
     }
 
     /**

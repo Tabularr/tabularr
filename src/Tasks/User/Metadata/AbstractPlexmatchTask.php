@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Metadata;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionChange;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -68,9 +69,6 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
 
     #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
     private const string EVERY_FILE_AT_ITS_NUMBER = 'No .plexmatch file was written. Every file is at its own episode number in {order}, the order Plex uses';
-
-    #[SkipReason(when: 'Plex lists another order that has every file at the same episode number. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended.')]
-    private const string ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER = 'Plex lists {order}, which has every file at its own episode number';
 
     #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
     private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';
@@ -238,13 +236,12 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
             PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
-            PlexmatchRefusal::AnotherOrderFits       => TaskSkip::of(self::ANOTHER_ORDER_HAS_EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName)->withDetail(FileReportDetail::text('Set that order on the series in Plex instead.')),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),
             PlexmatchRefusal::NoLines                => TaskSkip::of(self::NO_LINES),
             PlexmatchRefusal::SomeoneElses           => TaskSkip::of(self::SOMEONE_ELSES),
-            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.')),
+            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text(sprintf('Open %s on the %s page of Settings and turn on %s under Plex Permissions, or turn Keep Watch History off.', $result->orderName, SettingsPath::Connections->page(), ConnectionChange::WatchHistory->label()))),
             PlexmatchRefusal::Busy                   => TaskSkip::of(self::BUSY),
             PlexmatchRefusal::Current                => TaskSkip::of(self::CURRENT),
             PlexmatchRefusal::NoneWritten            => TaskSkip::of(self::NONE_WRITTEN),

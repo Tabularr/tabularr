@@ -130,7 +130,7 @@ describe("settings rail", () => {
         expect(document.querySelector("a[href='#defaults']").getAttribute("aria-current")).toBe("location");
     });
 
-    it("marks the last section whose top has passed under the header", async () => {
+    it("marks the section the reading line under the header falls in", async () => {
         render();
         layOut({defaults: -700, appearance: 100, playback: 800});
         vi.stubGlobal("requestAnimationFrame", (fn) => {
@@ -150,12 +150,54 @@ describe("settings rail", () => {
 
     it("skips a section Show Advanced has hidden", () => {
         render();
-        layOut({defaults: -700, appearance: 100, playback: 800});
+        layOut({defaults: -700, appearance: 100, playback: 400});
         Object.defineProperty(document.getElementById("appearance"), "offsetParent", {value: null, configurable: true});
 
         initSettingsRail();
 
-        expect(activeLinks()).toEqual(["#defaults"]);
+        expect(activeLinks()).toEqual(["#playback"]);
+    });
+
+    // The General page with Show Advanced on: This Install has scrolled away under the header,
+    // and Memory's top sits a few pixels under the reading line while its rows fill the view.
+    it("marks the section under the reading line once the one above it has scrolled away", async () => {
+        render();
+        layOut({defaults: -700, appearance: 140, playback: 560});
+        vi.stubGlobal("requestAnimationFrame", (fn) => {
+            fn();
+            return 1;
+        });
+
+        initSettingsRail();
+        expect(activeLinks()).toEqual(["#appearance"]);
+
+        layOut({defaults: -1400, appearance: -300, playback: 130});
+        document.querySelector(".app-layout").dispatchEvent(new Event("scroll"));
+
+        expect(activeLinks()).toEqual(["#playback"]);
+    });
+
+    it("follows the scroll into the last section once Show Advanced shows it", () => {
+        render();
+        const page = document.querySelector(".settings-page");
+        const playback = document.getElementById("playback");
+        playback.setAttribute("data-advanced", "");
+        page.setAttribute("data-hide-advanced", "");
+        layOut({defaults: -700, appearance: -100, playback: 1600});
+        Object.defineProperty(playback, "offsetParent", {value: null, configurable: true});
+        vi.stubGlobal("requestAnimationFrame", (fn) => {
+            fn();
+            return 1;
+        });
+        initSettingsRail();
+        expect(activeLinks()).toEqual(["#appearance"]);
+
+        page.removeAttribute("data-hide-advanced");
+        page.querySelector("form").dispatchEvent(new Event("change", {bubbles: true}));
+        layOut({defaults: -1400, appearance: -500, playback: 180});
+        document.querySelector(".app-layout").dispatchEvent(new Event("scroll"));
+
+        expect(activeLinks()).toEqual(["#playback"]);
     });
 
     it("adds only enough tail space for the last section to reach the reading threshold", () => {

@@ -112,7 +112,11 @@ fill.
 
 An outage, a failed page, a failed library listing or state read, a pass that ended early, a
 server that has not scanned the file yet, and a source the matcher still waits on are not
-answers. A fill that meets one leaves a record
+answers. A connection that did not answer, or that the connection monitor holds unavailable, is
+asked nothing more in the same scan, and the scan's closing line leads with one sentence that names
+each such connection once and says why, from the scan's own steps and from every lane, as
+[CONNECTIONS.md](CONNECTIONS.md) says of `ConnectionRunWatch`. That changes what the scan reports and
+leaves what it fills in as this section says. A fill that meets one leaves a record
 that it is still owed, such as a row in `runtime.metadataprovider_owed_fetches` or a media
 server's owed read or an owed media manager read. The next scan that asks the source and covers
 the record's title works the record, a scan over selected paths only the records of the titles in
@@ -3277,7 +3281,8 @@ merge. [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) is the role's contract bey
   Scan & Update fetches no held order again. Aired is not stored a second time for a series whose
   files fit it, because its episodes are the provider's episodes the pass stores.
   [METADATA_PROVIDERS.md "How the files fit an order"](METADATA_PROVIDERS.md#how-the-files-fit-an-order)
-  holds the rule, and the Fetch Other Orders task brings a library scanned before it up once.
+  holds the rule, and the Fetch Other Orders task brings a library scanned before it up once, which
+  Tabularr starts by itself after such an update, as that section's list says.
 - The episode map is built inside the merges a scan already makes, over the titles they cover, and
   sends no request. A title's first fill may ask TMDB for the episodes the map leaves open, in the
   pass that fetched them and once per ID.
@@ -3717,6 +3722,13 @@ A path moved to another library in one save, as Move to Library on Settings, Lib
 its row and so its record, whichever library the save writes first, and it does not wait for Start
 First Scan. A media server keeps its fill record of the moved files under the library they joined, so
 no scan reads them again as a first fill, and the move queues no scan and no read.
+
+A library holds one row of a path, whatever letter case spells it. When a path moves into a library
+that holds a retired row of it from an earlier removal, the moved row stays the path's row, and the
+retired row is folded into it: the moved row takes the retired row's record of a first scan when it
+has none and a file row still lies under the path, and the retired row and its media server rows are
+deleted. A save of a library that holds a live row and a retired row of one path does the same, and
+migration V317 folds every such pair an earlier move left.
 
 A path that is removed keeps its record on its removed row. A path added again at the same folder,
 or at a folder inside it, takes the record of a removed row at that folder only while a file row

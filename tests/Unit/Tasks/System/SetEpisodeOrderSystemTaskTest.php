@@ -6,11 +6,12 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
@@ -22,10 +23,12 @@ use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
@@ -57,12 +60,51 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         );
     }
 
+    /**
+     * A server that did not answer is named first, by the connection's name, with why, and the run
+     * ends Completed with errors, as Look for New Orders does from the same dialog.
+     */
+    public function testAServerThatDidNotAnswerIsNamedWithWhy(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->orders->away = true;
+        $this->orders->awayAs = ConnectionFailure::Refused;
+
+        $result = $this->runWith(['series' => ['1=order:tvdbDvd']]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertSame('Plex did not answer, so no episode order was set there. Nothing is accepting connections at 127.0.0.1:32400.', $result->getMessage());
+    }
+
+    /** A server the connection monitor holds unavailable is asked nothing, and the message says since when and why. */
+    public function testAServerTheMonitorHoldsUnavailableIsAskedNothing(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->outages = ['plex-1' => new ConnectionOutage('2026-12-10 09:00:00', 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.')];
+
+        // A server that is asked would time out, which the message would say.
+        $this->orders->away = true;
+        $this->orders->awayAs = ConnectionFailure::TimedOut;
+
+        $result = $this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true]);
+
+        self::assertSame([], $this->orders->reads);
+        self::assertTrue($result->isSuccess(), "the run ends, and its message names the held server");
+        self::assertSame(
+            UnbrokenTimes::in('Plex was left out, so no episode order was checked there, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
+            $result->getMessage(),
+        );
+    }
+
     public function testNothingIsSetUntilTheConnectionPermitsIt(): void
     {
         $refused = $this->runWith(['series' => ['1=order:tvdbDvd']]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame("Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $refused->getMessage());
+        self::assertSame("Allow Setting Episode Orders is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.", $refused->getMessage());
         self::assertSame([], $this->orders->asked);
         self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess(), 'A dry run needs no permission.');
 
@@ -75,7 +117,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
 
-        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
+        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.", $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
         $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
         self::assertSame('Watch history can be put back only when it is saved first.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'put_back' => true])->getMessage());
         self::assertSame([], $this->orders->asked);
@@ -94,7 +136,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         });
 
         self::assertSame(
-            "No order was set. The run ended early. Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".",
+            "No order was set. The run ended early. Allow Setting Episode Orders is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.",
             $this->runWith(['series' => ['1=order:tvdbDvd']], $registry)->getMessage(),
         );
         self::assertSame([], $this->orders->asked);
@@ -227,7 +269,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
      */
     private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
     {
-        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher());
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused), $this->publisher(), $this->reach());
         $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
 
         return $task->execute($context, self::createStub(TaskProgressReporter::class));

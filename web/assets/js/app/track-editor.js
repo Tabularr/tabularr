@@ -28,6 +28,7 @@ import {beginDelayedButtonBusy} from "app/ctx-busy";
 import {inlineBuilderIsDirty, openTrackPresetBuilder, openUnsavedTrackPreset} from "app/track-preset-builder";
 import {
     armEditTracksGesture,
+    captureEditTracksUndo,
     commitEditTracksGesture,
     disarmEditTracksGesture,
     editTracksBurstActive,
@@ -37,16 +38,19 @@ import {
 import {isBatching, syncOrDefer} from "app/track-editor-batch";
 import {
     applyManualOverrides,
+    clearPresetBase,
     cycleFlagDecision,
     recordManualOverride,
+    releaseHeldChanges,
     restoreSourceBaseline,
+    setPresetBase,
     settleReachesTrackList,
     sourceTrack,
     streamIdentity,
     withUntouchedFiles,
 } from "app/track-editor-state";
-import {FIELD_CHANGED, FLAG_FIELDS, fileById, flagChecked, flagUnknown, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
-import {mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
+import {FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
+import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
 import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
 import {collectPlan, installTrackRows} from "app/track-editor-rows";
@@ -464,6 +468,7 @@ async function previewEditTracksPresets() {
     if (presets.length === 0) {
         replaceIssueCollection(root, "preset", {issues: []});
         markSkippedFiles(root, []);
+        clearPresetBase();
         restoreSourceBaseline();
         renderCompiledPlan(root, applyManualOverrides(collectPlan()));
         delete root.dataset.previewReady;
@@ -502,7 +507,9 @@ async function previewEditTracksPresets() {
         if (!payload || !payload.plan) {
             throw new Error(PREVIEW_FAILED_MESSAGE);
         }
-        renderCompiledPlan(root, applyManualOverrides(withUntouchedFiles(payload.plan)));
+        const presetPlan = withUntouchedFiles(payload.plan);
+        setPresetBase(presetPlan, presets.length);
+        renderCompiledPlan(root, applyManualOverrides(presetPlan));
         markSkippedFiles(root, payload.skipped);
         root.dataset.previewReady = "1";
         root.dataset.previewDirty = "0";
@@ -519,6 +526,27 @@ async function previewEditTracksPresets() {
         root.dataset.previewDirty = "1";
         setStatus(error instanceof Error ? error.message : "Unable to apply presets.", true);
         syncApplyState();
+    }
+}
+
+/**
+ * Drops the hand edits that keep the applied presets from changing a file's tracks, as one
+ * Undo step, and paints the presets' changes. The focus goes to the file's tracks, because
+ * the notice that held the button is gone.
+ *
+ * @param {import("app/track-editor-model").FileRecord} file
+ */
+async function letPresetsChange(file) {
+    const root = document.getElementById("edit-tracks-root");
+    if (!(root instanceof HTMLElement)) {
+        return;
+    }
+    captureEditTracksUndo(root);
+    releaseHeldChanges(file);
+    await previewEditTracksPresets();
+    const keep = drawnFileElement(file)?.querySelector('.et-track [data-field="keep"]');
+    if (keep instanceof HTMLElement) {
+        keep.focus();
     }
 }
 
@@ -622,6 +650,12 @@ function installPresetPreview() {
             } else {
                 closePresetMenu();
             }
+            return;
+        }
+        const heldApply = event.target instanceof Element ? event.target.closest("[data-held-apply]") : null;
+        const heldFile = heldApply ? fileOfElement(heldApply) : null;
+        if (heldFile) {
+            void letPresetsChange(heldFile);
             return;
         }
         const actionButton = event.target instanceof Element ? event.target.closest("[data-preset-action]") : null;

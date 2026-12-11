@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The carry decides what happens to the check of each subtitle track when a video is replaced.
  * A task of Tabularr's that keeps the timing keeps every track's check, a track it retimed goes
- * back on the list unless the retime was saved in Edit Subtitles, a file it embedded brings its own
+ * back on the list wherever the retime was asked for, a file it embedded brings its own
  * check, and a cut or a video from outside puts the tracks back on the list.
  */
 final class EmbeddedTrackCarryTest extends TestCase
@@ -39,13 +39,12 @@ final class EmbeddedTrackCarryTest extends TestCase
         );
     }
 
-    public function testARetimedTrackGoesBackUnlessEditSubtitlesSavedTheRetime(): void
+    /** A retime goes back on the list wherever it was asked for, Edit Subtitles included, because only a person checks a track. */
+    public function testARetimedTrackGoesBack(): void
     {
         $retimed = EmbeddedTrackCarry::decide(self::two(), self::two('9'), VideoChange::KeptTiming, retimed: [1]);
-        $saved = EmbeddedTrackCarry::decide(self::two(), self::two('9'), VideoChange::KeptTiming, retimed: [1], planned: [1]);
 
         self::assertSame([[0, 0, TrackCarry::Keep, ''], [1, 1, TrackCarry::TimingChanged, '']], self::shape($retimed));
-        self::assertSame([[0, 0, TrackCarry::Keep, ''], [1, 1, TrackCarry::Checked, '']], self::shape($saved));
     }
 
     public function testAnEmbeddedFileBringsItsCheckIntoTheTrackItBecame(): void

@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -114,6 +115,11 @@ class MetadataProviderTitleSync
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly MetadataProviderDetailRows $detailRows,
+        /**
+         * The open run's watch, which a scan holds, so the scan's closing line names a provider
+         * this pass left out or that did not answer. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
     /**
@@ -436,6 +442,7 @@ class MetadataProviderTitleSync
         if ($outages->isSuccess() && isset($outages->getValue()[$connection->id])) {
             $this->owed->owe([$connectionId->getValue()], $foundTitleIds)->log($this->resultHandler, __METHOD__);
             $stats->skipped = 'the connection monitor holds ' . $connection->name . ' unavailable.';
+            $this->runWatch?->notRead()?->leftOut($connection, $outages->getValue()[$connection->id]);
 
             return Result::successWithObject($stats, $stats->skipped, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
@@ -1512,6 +1519,11 @@ class MetadataProviderTitleSync
     private function recordPass(MetadataProviderSyncContext $context): void
     {
         $pass = $context->pass;
+        // A provider that did not answer, or refused the key, is named once in the scan's closing line.
+        $unanswered = $pass->unansweredFailure();
+        if ($unanswered !== null) {
+            $this->runWatch?->notRead()?->failed($context->connection, $unanswered);
+        }
         if (($pass->answers() === 0 && !$pass->isOver()) || $pass->isStopped()) {
             return;
         }

@@ -7,7 +7,6 @@ namespace Tests\Unit\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Services\LiveFileRegistrar;
 use App\MediaManager\PlexmatchWarnings;
@@ -143,7 +142,6 @@ final class PlexmatchTasksTest extends TestCase
         foreach (PlexmatchRefusal::cases() as $refusal) {
             yield $refusal->value => [$refusal, in_array($refusal, $done, true), match ($refusal) {
                 PlexmatchRefusal::OrderFits => 'No .plexmatch file was written. Every file is at its own episode number in X, the order Plex uses',
-                PlexmatchRefusal::AnotherOrderFits => 'Plex lists X, which has every file at its own episode number',
                 PlexmatchRefusal::NotTmdbOrder => 'Plex shows the series in X',
                 PlexmatchRefusal::WatchHistoryNotAllowed => "Allow Writing Watch History is off in Tabularr's X connection",
                 PlexmatchRefusal::SomeoneElses => 'Its .plexmatch was written by someone else',
@@ -166,12 +164,26 @@ final class PlexmatchTasksTest extends TestCase
         self::assertStringNotContainsString('{', $line);
     }
 
+    /**
+     * m507a item 6: a run from Run Task skipped a series with "Set that order on the series in Plex
+     * instead" where Plex listed another order that has every file at its number. No refusal says
+     * so any longer, so no series is skipped for it.
+     */
+    public function testNoSeriesIsSkippedBecausePlexListsAnotherOrderThatFits(): void
+    {
+        self::assertNull(PlexmatchRefusal::tryFrom('another_order_fits'));
+        foreach (PlexmatchRefusal::cases() as $refusal) {
+            $this->result = PlexmatchResult::refused($refusal, 'X');
+            self::assertStringNotContainsString('Set that order on the series in Plex instead', $this->outcome()->report?->toLogLine() ?? '', $refusal->value);
+        }
+    }
+
     /** The advice names the heading the permission stands under, as every other refusal does. */
     public function testTheWatchHistoryRefusalSaysWhereToTurnItOn(): void
     {
         $this->result = PlexmatchResult::refused(PlexmatchRefusal::WatchHistoryNotAllowed, 'Attic');
 
-        self::assertStringContainsString('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.', $this->outcome()->report?->toLogLine() ?? '');
+        self::assertStringContainsString('on the Connections page of Settings and turn on Allow Writing Watch History under Plex Permissions, or turn Keep Watch History off.', $this->outcome()->report?->toLogLine() ?? '');
     }
 
     public function testAFileOutsideEveryTitleFolderIsSkipped(): void

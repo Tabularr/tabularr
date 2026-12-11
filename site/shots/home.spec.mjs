@@ -116,6 +116,152 @@ shot("sources-table", {}, async (page) => {
     return null;
 });
 
+/**
+ * Shows or hides the Media Table's media panel with its toolbar button, which the app remembers.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {boolean} visible
+ */
+async function setMediaPanel(page, visible) {
+    if (!new URL(page.url()).pathname.startsWith("/media")) {
+        await openMediaTable(page);
+    }
+    const shown = await page.locator("#media-panel-shell").evaluate((shell) => !shell.hasAttribute("hidden"));
+    if (shown !== visible) {
+        await page.locator("#detail-shell-toggle-btn").click();
+        await settle(page);
+    }
+}
+
+// The Media Table on the showcase's Movies library with the Media Tracks column preset, at its
+// first rows and scrolled sideways so the audio columns sit right beside the pinned file name.
+// Each movie has its own layout of tracks: AAC, Opus, DTS, FLAC, AC-3, and E-AC-3 audio, one to
+// three audio tracks in English, Japanese, French, or Hindi, and up to four subtitle tracks, so
+// the cells show the audio formats, channels, languages, and default and forced flags, and the
+// subtitle titles, formats, and languages, one value for each track. The showcase's amendment
+// gives a few of these movies subtitle tracks in French, Spanish, German, and Chinese, because
+// the live library keeps only English ones. The media panel is hidden, because the Movies
+// library's Recently Added strip shows titles that no shot may show, and shown again afterwards.
+// Each column from the audio format to the subtitle language is fitted to its header and the
+// rows in the frame, except the subtitle titles, which are cut to make room, and the pinned
+// Filename column takes the room left, so every other one of these columns shows whole and the
+// subtitle Default and Forced columns lie past the frame's right edge. It starts below the top
+// bar, at the table's toolbar, whose Columns menu names the preset.
+shot("track-columns", {after: (page) => setMediaPanel(page, true)}, async (page) => {
+    await openMediaTable(page);
+    const tracks = await presetNamed(page, "column", "Media Tracks");
+    const movies = await libraryId(page, "Movies");
+    await openMediaTable(page, `library_ids=${movies}&column_preset_id=${tracks}`);
+    await setMediaPanel(page, false);
+    try {
+        return await trackColumnsFrame(page);
+    } catch (error) {
+        // The shot's own after step runs only once the picture is taken.
+        await setMediaPanel(page, true);
+        throw error;
+    }
+});
+
+/**
+ * Fits and scrolls the track-columns shot's table, and returns the clip below the top bar.
+ *
+ * @param {import("@playwright/test").Page} page
+ */
+async function trackColumnsFrame(page) {
+    const problem = await page.evaluate(async ({first, last, capped}) => {
+        const {getMediaGrid} = await import("app/media-grid");
+        const layout = await import("app/table-layout");
+        const grid = getMediaGrid();
+        const keys = grid.columns.map((column) => column.key);
+        const from = keys.indexOf(first);
+        const to = keys.indexOf(last);
+        if (from < 0 || to < from) {
+            return `The Media Tracks column preset holds no columns from ${first} to ${last}.`;
+        }
+        const rows = [];
+        for (let index = 0; index < Math.ceil(grid.shell.clientHeight / grid.rowHeight); index++) {
+            const row = grid.rowAt(index);
+            if (row) {
+                rows.push(row);
+            }
+        }
+        // Each track column is as wide as its header and the cells in the frame, as fitting a
+        // column to its content makes it, so every value shows whole.
+        let room = grid.shell.clientWidth;
+        /** @type {Record<string, number>} */
+        const widths = {};
+        for (const key of keys.slice(from, to + 1)) {
+            const header = grid.table.querySelector(`thead th[data-column-key="${key}"]`);
+            const style = getComputedStyle(header);
+            const insets = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+                .reduce((sum, side) => sum + (parseFloat(style[side]) || 0), 0);
+            const label = Math.ceil(header.querySelector(".media-table-header-label").scrollWidth + insets + 2);
+            const width = Math.min(capped[key] ?? Number.POSITIVE_INFINITY, Math.max(label, grid.fitWidth(key, rows)));
+            layout.setTemporaryColumnWidth(key, `${width}px`);
+            widths[key] = width;
+            room -= width;
+        }
+        let pinnedBeside = 0;
+        for (const column of grid.columns.filter((column) => column.key !== "file.filename" && column.stickyLeft !== null && column.stickyLeft !== undefined)) {
+            pinnedBeside += column.width;
+        }
+        room -= pinnedBeside;
+        layout.applyPinnedColumnOffsets();
+        layout.redrawCanvasColumns();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        // The pinned Filename column takes the room the track columns leave, less what keeps a
+        // header label of the columns scrolled under it off the table's left edge, where a
+        // screenshot at 1.5 times the size shows a half pixel of it. The places are measured
+        // from the first column that is not pinned, which do not move when the Filename
+        // column's width changes. The width the Filename column gives up goes to the first
+        // capped column, so the table still ends at the frame's right edge and can scroll as
+        // far as the frame needs.
+        const headers = [...grid.table.querySelectorAll("thead th[data-column-key]")];
+        const unpinned = headers.find((header) => header.dataset.pinned !== "1" && header.dataset.columnKey !== "file.filename");
+        const origin = unpinned.getBoundingClientRect().left;
+        const firstHeader = headers.find((header) => header.dataset.columnKey === first);
+        const startAt = firstHeader.getBoundingClientRect().left - origin;
+        const labels = headers.slice(headers.indexOf(unpinned), headers.indexOf(firstHeader))
+            .map((header) => header.querySelector(".media-table-header-label").getBoundingClientRect())
+            .map((rect) => [rect.left - origin - 3, rect.right - origin + 3]);
+        let width = Math.floor(room);
+        while (width >= 200 && labels.some(([left, right]) => {
+            const edge = startAt - pinnedBeside - width;
+            return edge >= left && edge <= right;
+        })) {
+            width--;
+        }
+        if (width < 200) {
+            return `The track columns leave the Filename column ${Math.floor(room)} px.`;
+        }
+        layout.setTemporaryColumnWidth("file.filename", `${width}px`);
+        const [widened] = Object.keys(capped);
+        layout.setTemporaryColumnWidth(widened, `${widths[widened] + Math.floor(room) - width}px`);
+        layout.applyPinnedColumnOffsets();
+        layout.redrawCanvasColumns();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const start = grid.columns.find((column) => column.key === first);
+        const pinned = Math.max(0, ...grid.columns.filter((column) => column.stickyLeft !== null && column.stickyLeft !== undefined)
+            .map((column) => column.stickyLeft + column.width));
+        grid.shell.scrollLeft = start.x - pinned;
+        grid.shell.dispatchEvent(new Event("scroll"));
+
+        return null;
+    }, {first: "audio.format", last: "text.language_normalized", capped: {"text.title": 150}});
+    if (problem !== null) {
+        throw new Error(problem);
+    }
+    await page.mouse.move(0, 0);
+    await settle(page);
+    const main = await page.locator("main").boundingBox();
+    const viewport = page.viewportSize();
+    if (main === null || viewport === null) {
+        throw new Error("The Media Table is not on screen.");
+    }
+
+    return {clip: {x: 0, y: main.y, width: viewport.width, height: viewport.height - main.y}};
+}
+
 // The detail panel's Tracks tab.
 shot("detail-tracks", {}, async (page) => {
     const panel = await openDetail(page);

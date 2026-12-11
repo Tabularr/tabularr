@@ -7,6 +7,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -37,7 +38,7 @@ $workerMode = (bool) ($workerMode ?? true);
         <div class="settings-row" data-setting-key="server.worker_count"<?= $adv('server.worker_count') ?>>
             <div class="settings-row-key">
                 <strong>Web Workers</strong>
-                <span class="settings-row-desc">Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that stays until Tabularr restarts. A change takes effect when Tabularr restarts, and the <code>TABULARR_WEB_WORKERS</code> environment variable, when it is set, overrides this setting.</span>
+                <span class="settings-row-desc">Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that goes back to the system when <?= OptionName::html('Idle Memory Release') ?> restarts the worker after Tabularr sits idle. A change takes effect when Tabularr restarts, and the <code>TABULARR_WEB_WORKERS</code> environment variable, when it is set, overrides this setting.</span>
                 <?php if (!$workerMode): ?>
                     <div class="settings-row-extra">
                         <?= Callout::html('Worker mode is off in config.json, so there are no web workers and the PHP threads answer every page.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>

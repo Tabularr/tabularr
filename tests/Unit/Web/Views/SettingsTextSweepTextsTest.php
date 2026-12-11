@@ -34,7 +34,7 @@ final class SettingsTextSweepTextsTest extends TestCase
     {
         yield 'Claim: a column resized by hand keeps its width with the switch off too, and an Auto column stops at its maxim' => [
             'partials/settings/media-table/section-appearance.php',
-            'When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and when a folder opens in Tree View, they widen to fit its files. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset\'s own width for that column changes.',
+            'When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and they widen to fit the rows that load as you scroll and the files of a folder you open in Tree View. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset\'s own width for that column changes.',
             'When the table opens, columns set to Auto or Fit Content fit the first rows, and when a folder opens in the Tree View, they widen to fit its files. This makes opening a little slower. Off opens every column at the width its column preset sets.',
         ];
         yield 'Names the Table Options menu as a menu; the second sentence said the first one again' => [

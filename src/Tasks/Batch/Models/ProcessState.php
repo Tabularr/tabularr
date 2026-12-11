@@ -99,6 +99,9 @@ class ProcessState
     /** What the processor adds to the run's closing line. */
     private string $closingNote = '';
 
+    /** The sentence that names the connections the run could not read, which leads its closing line. */
+    private string $closingLead = '';
+
     /** Whether the task queued its deferred files again by itself, so it tries them again once they are free. */
     private bool $deferredRetried = false;
     private int $currentItemNumber = 0;
@@ -139,6 +142,7 @@ class ProcessState
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
         $this->closingNote = '';
+        $this->closingLead = '';
         $this->deferredRetried = false;
         $this->currentItemNumber = 0;
         $this->currentTitleNeedsUpdate = false;
@@ -408,6 +412,16 @@ class ProcessState
     public function getClosingNote(): string
     {
         return $this->closingNote;
+    }
+
+    public function setClosingLead(string $lead): void
+    {
+        $this->closingLead = trim($lead);
+    }
+
+    public function getClosingLead(): string
+    {
+        return $this->closingLead;
     }
 
     /**

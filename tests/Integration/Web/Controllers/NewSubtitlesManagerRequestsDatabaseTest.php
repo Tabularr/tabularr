@@ -144,6 +144,24 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
     }
 
+    /**
+     * The row that waits for the request names the connection the run asks, as the line above the
+     * list does, and not the type of subtitle manager.
+     */
+    public function testAWaitingRowNamesTheConnectionTheLineAboveTheListNames(): void
+    {
+        $this->replaceService(ConnectionRegistry::class, StubConnectionRegistry::of([new Connection('bazarr', 'Lab Bazarr', 'bazarr', true, 'localhost', 6767, false, '', 'key', '')]));
+        $this->listBazarrFile(self::lines(0));
+
+        $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
+
+        self::assertStringContainsString('Tabularr is asking Lab Bazarr to delete and blacklist 1 subtitle', $answer->getBody());
+        self::assertStringContainsString('Waiting for Lab Bazarr to delete and blacklist this subtitle and to search for another.', $this->row($answer->getBody()));
+        $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
+        self::assertNotNull($request);
+        self::assertStringContainsString(' data-subtitle-request="' . $request->id . '"', $this->row($answer->getBody()), 'The page draws the row again when the run that sends its request ends.');
+    }
+
     public function testAskingWritesAWaitingRequestStartsTheTaskAndDrawsTheRowWaiting(): void
     {
         $this->listBazarrFile(self::lines(0));
@@ -154,9 +172,10 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $row = $this->row($answer->getBody());
         self::assertStringContainsString('Waiting for Bazarr to delete and blacklist this subtitle and to search for another.', $row);
         self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $row, 'A row whose request is on its way offers no second one.');
-        self::assertStringContainsString('Bazarr is asked to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
+        self::assertStringContainsString('Tabularr is asking Bazarr to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
         $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
         self::assertNotNull($request);
+        self::assertStringContainsString('id="new-subtitles-notice" class="ns-notice" aria-live="polite" hx-swap-oob="outerHTML" data-subtitle-requests="' . $request->id . '"', $answer->getBody(), 'The line waits for the run that sends the request.');
         self::assertSame([SubtitleManagerRequestAction::Reject, SubtitleManagerRequestState::Waiting, 4], [$request->action, $request->state, $request->mediaFileId]);
         self::assertCount(1, $this->launches);
         self::assertSame([AskSubtitleManagerSystemTask::OPTION_REQUESTS => (string) $request->id], $this->launches[0]['options'] ?? null);
@@ -164,6 +183,28 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $again = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'resync']));
         self::assertStringContainsString("None of these subtitles is a file in Bazarr&#039;s history that waits on the New Subtitles page without a request on its way.", $again->getBody());
         self::assertCount(1, $this->launches);
+    }
+
+    /**
+     * A waiting row without Delete and Blacklist, such as one whose request is on its way, keeps an
+     * empty place where the button goes, so Review stays in line with the rows that have it. The
+     * place takes room only while a row of the page has the button, which the list marks.
+     */
+    public function testARowWithoutDeleteAndBlacklistKeepsItsPlaceWhileAnotherRowHasIt(): void
+    {
+        $this->listBazarrFile(self::lines(0));
+
+        $page = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
+        self::assertStringContainsString('<div class="ns-list ns-list--blacklist"', $page, 'A row of the page offers Delete and Blacklist.');
+        self::assertStringNotContainsString('ns-no-blacklist', $this->row($page));
+
+        $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
+        $waiting = $this->row($answer->getBody());
+        self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $waiting);
+        self::assertStringContainsString('<span class="ns-no-blacklist" aria-hidden="true"></span>', $waiting);
+
+        $page = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
+        self::assertStringContainsString('<div class="ns-list" data-new-subtitles-list', $page, 'No row of the page offers Delete and Blacklist, so no row keeps room for it.');
     }
 
     public function testASubtitleWhoseTimingIsOffOffersAskBazarrToSync(): void
@@ -265,7 +306,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         $before = $this->controller()->strip(new Request('GET', '/partials/new-subtitles/strip/' . self::ROW, routeParams: ['id' => (string) self::ROW]))->getBody();
         self::assertStringContainsString('data-new-subtitle-id="' . self::ROW . '"', $before);
-        self::assertStringContainsString('>Ads found</span>', $before, 'The cleaner would remove the advertisement.');
+        self::assertStringContainsString('>Ads found</button>', $before, 'The cleaner would remove the advertisement.');
         self::assertStringContainsString('The cleaner would remove 1 cue as an advertisement, such as &quot;Advertise your product or brand here, contact www.OpenSubtitles.org today&quot;. Clean in Edit Subtitles removes it.', $before, 'The tooltip gives the count and an example.');
         self::assertStringNotContainsString('subtitles.open-clean', $before, 'The strip has no Clean button.');
         self::assertStringNotContainsString('This subtitle waits', $before, 'The strip does not say where the subtitle came from.');

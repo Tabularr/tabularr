@@ -37,13 +37,13 @@ final class KeptOrderJsonTest extends TestCase
     }
 
     /**
-     * A read kept before Tabularr took Plex's mark out of an order's name still holds "Deprecated -
-     * TheTVDB (Aired)" with no stopped flag. It comes back with the order's own name and the flag,
-     * whether the show lists the library's order under the library's id `aired`, as a show Plex
-     * scanned and did not refresh does, or under `tvdbAiring`, as a refreshed show does, so Order Now
-     * reads "TheTVDB (Aired), the library's default" with "Plex stopped offering it" under it.
+     * A read kept with Plex's mark in an order's name and no stopped flag comes back with Plex's name
+     * and the flag, whether the show lists the library's order under the library's id `aired`, as a
+     * show Plex scanned and did not refresh does, or under `tvdbAiring`, as a refreshed show does, so
+     * Order Now reads "Deprecated - TheTVDB (Aired), the library's default" with "Not updated"
+     * under it.
      */
-    public function testAnOrderKeptWithPlexsMarkComesBackWithItsOwnNameAndStopped(): void
+    public function testAnOrderKeptWithPlexsMarkComesBackWithPlexsNameAndTheMark(): void
     {
         foreach (['aired', 'tvdbAiring'] as $listedAs) {
             $kept = '[{"remoteId":"900","guid":"plex://show/abc","title":"Some Show","year":2019,"libraryId":"1","libraryName":"Anime","orderId":"",'
@@ -53,8 +53,8 @@ final class KeptOrderJsonTest extends TestCase
             $show = KeptOrderJson::read('server-a', 5, $kept, '{}')->shows[0] ?? null;
 
             self::assertInstanceOf(ServerShow::class, $show, $listedAs);
-            self::assertSame('TheTVDB (Aired), the library\'s default', $show->orderNameFirst(''), $listedAs);
-            self::assertTrue($show->stoppedOffering(''), $listedAs);
+            self::assertSame('Deprecated - TheTVDB (Aired), the library\'s default', $show->orderNameFirst(''), $listedAs);
+            self::assertTrue($show->noLongerUpdated(''), $listedAs);
             self::assertSame(['The Movie Database (Aired)', false], [$show->orders[0]->name, $show->orders[0]->stopped], $listedAs);
         }
     }

@@ -211,7 +211,7 @@ final class SubtitleStepPresenterTest extends TestCase
     }
 
     /**
-     * Sync to Speech on one subtitle that its check refused, or found in sync, has nothing to
+     * Sync to Audio on one subtitle that its check refused, or found in sync, has nothing to
      * write, so its Sync button is off and the footer says only that nothing changes.
      */
     public function testSyncToSpeechWithNothingToChangeOffersNothingToApply(): void

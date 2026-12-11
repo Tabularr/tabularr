@@ -14,6 +14,7 @@ namespace App\Core\Utils;
  * |--------------------------|-----------------|
  * | `event()`, `eventHtml()` | an event timestamp, obeying the setting |
  * | `absolute()`             | always absolute, in the configured timezone |
+ * | `absoluteUnbroken()`     | the same, which a line never breaks inside |
  * | `logLine()`              | absolute, in the configured timezone with an explicit offset |
  * | `styled()`               | a media-table per-column style the user chose |
  * | `periodLabel()`          | a folder-growth chart bucket label |
@@ -230,6 +231,16 @@ class DateFormatter
     }
 
     /**
+     * A day that has passed, after "since", as a sentence says how long something has held: "since
+     * 2026-12-03", "since Dec 3, 2026", and in Relative the whole date, "since December 3, 2026",
+     * for the reason {@see onPassedDay()} gives.
+     */
+    public function sinceDay(string $ymd): string
+    {
+        return 'since ' . substr($this->onPassedDay($ymd), strlen('on '));
+    }
+
+    /**
      * The last day of something as a text takes it after "until": "until 2026-12-03", "until Dec
      * 3, 2026", "until tomorrow", or "until 4 days from now". See {@see day()}. Relative gives a day
      * that has passed as its date, "until December 3", with the year when it is not this year's,
@@ -258,6 +269,16 @@ class DateFormatter
     {
         $ts = $this->parseTimestamp($value);
         return $ts === null ? $fallback : $this->absoluteTs($ts);
+    }
+
+    /**
+     * The same moment as {@see absolute()}, joined by a no-break hyphen and a no-break space,
+     * so a browser never ends a line inside it, as it would after "2026-" in a toast or a
+     * tooltip that names when a connection became unavailable.
+     */
+    public function absoluteUnbroken(int|string|null $value, string $fallback = '—'): string
+    {
+        return strtr($this->absolute($value, $fallback), ['-' => "\u{2011}", ' ' => "\u{00A0}"]);
     }
 
     /**

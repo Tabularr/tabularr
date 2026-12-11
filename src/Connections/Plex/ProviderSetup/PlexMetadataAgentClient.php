@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Connections\Plex\ProviderSetup;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionNameAt;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\SecretPath;
@@ -30,7 +33,16 @@ class PlexMetadataAgentClient
     /** Plex's media type of a TV show, which /system/agents lists the agents of. */
     private const string SHOW_TYPE = '2';
 
-    public function __construct(private readonly HttpClient $http) {}
+    /**
+     * The logger and the names are optional for the tests that build the client without them, and
+     * the container names both, because a failed request writes the one line that names the
+     * connection at the address it asked.
+     */
+    public function __construct(
+        private readonly HttpClient $http,
+        private readonly ?LoggerInterface $logger = null,
+        private readonly ?ConnectionNameAt $names = null,
+    ) {}
 
     /** @return Result<list<array{id: int, identifier: string, uri: string, title: string}>> */
     public function providers(string $baseUrl, #[\SensitiveParameter] string $token): Result
@@ -202,10 +214,12 @@ class PlexMetadataAgentClient
         }
         $url = rtrim($baseUrl, '/') . $path . ($query === [] ? '' : '?' . http_build_query($query));
         try {
+            // The one line about a failed request is written below, so the HTTP client writes none.
             $response = $this->http->request($method, $url, ['Accept: application/json', 'X-Plex-Token: ' . $token], null, [
                 'connect_timeout' => SettingsRegistry::PLEX_API_CONNECT_TIMEOUT_SECONDS,
                 'timeout'         => SettingsRegistry::PLEX_API_FETCH_TIMEOUT_SECONDS,
                 'follow_location' => true,
+                'log_failure'     => false,
             ]);
         } catch (Throwable $e) {
             return Result::runtimeFailure(
@@ -219,10 +233,26 @@ class PlexMetadataAgentClient
         }
 
         $reason = self::reason($response['body'], $url, $token);
+        // A server with no metadata providers answers 404 for their list, which is an answer.
+        $answers = str_starts_with($path, self::PROVIDERS) ? [404] : [];
+        $failure = $this->logger === null ? null : ConnectionFailure::logFor(
+            $this->logger,
+            $response,
+            $this->names?->nameAt(UrlRedactor::redact($url), 'Plex') ?? 'Plex',
+            $method,
+            $url,
+            ['X-Plex-Token: ' . $token],
+            LogCategory::forClass(self::class),
+            ConnectionFailure::credentialOf('plex'),
+            $answers,
+        );
+        // The line above is the request's one Events row, so the sentence the page shows is logged
+        // at debug, and without a logger it keeps its warning.
+        $level = $failure !== null ? LogLevel::Debug : LogLevel::Warning;
 
         return ($status === 404 && str_starts_with($path, self::PROVIDERS)
             ? Result::fileNotFoundFailure('This Plex server has no metadata providers. Plex Media Server 1.43.0 and newer has them.', LogLevel::Notice)
-            : Result::runtimeFailure($status === 0 ? 'Plex could not be reached.' : 'Plex answered HTTP ' . $status . '.' . $reason, LogLevel::Warning)
+            : Result::runtimeFailure($status === 0 ? 'Plex could not be reached.' : 'Plex answered HTTP ' . $status . '.' . $reason, $level)
         )->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -29,7 +29,7 @@ final readonly class Badge
      * @param bool                         $dot        The live state dot before the label.
      * @param array<string, string|true>   $attributes The badge's own attributes, such as a title.
      * @param string                       $extra      Further classes on the badge, such as a hook.
-     * @param 'span'|'a'|'small'|'div'     $tag        The element, `a` for a badge that links.
+     * @param 'span'|'a'|'small'|'div'|'button' $tag The element, `a` for a badge that links and `button` for one that opens something, as an alert chip does.
      */
     public static function html(
         string $text,
@@ -74,7 +74,7 @@ final readonly class Badge
      * @param bool                         $fit        Shrink to the room the row leaves and end a cut label with an ellipsis.
      * @param array<string, string|true>   $attributes The badge's own attributes, such as a title.
      * @param string                       $extra      Further classes on the badge, such as a hook.
-     * @param 'span'|'a'|'small'|'div'     $tag        The element, `a` for a badge that links.
+     * @param 'span'|'a'|'small'|'div'|'button' $tag The element, `a` for a badge that links and `button` for one that opens something, as an alert chip does.
      */
     public static function open(
         BadgeTone $tone = BadgeTone::Neutral,
@@ -106,7 +106,7 @@ final readonly class Badge
     /**
      * The end of a badge `open()` started.
      *
-     * @param 'span'|'a'|'small'|'div' $tag The element `open()` was given.
+     * @param 'span'|'a'|'small'|'div'|'button' $tag The element `open()` was given.
      */
     public static function close(string $tag = 'span'): string
     {

@@ -8,6 +8,7 @@ import {confirmDialog} from "app/confirm";
 import {dropDrafts, holdDraft} from "app/track-editor-drafts";
 import {toast} from "app/toast";
 import {enterTrackTemplates} from "app/track-preset-templates";
+import {handEditsByStreamOrder} from "app/track-editor-state";
 import {
     INPUT_PAUSE_MS,
     applyTrackPresetToTracks,
@@ -24,6 +25,11 @@ import {
 vi.mock("app/track-preset-templates", async (original) => ({
     ...await original(),
     enterTrackTemplates: vi.fn(async () => {}),
+}));
+
+vi.mock("app/track-editor-state", async (original) => ({
+    ...await original(),
+    handEditsByStreamOrder: vi.fn(() => ({})),
 }));
 
 vi.mock("app/confirm", () => ({
@@ -275,6 +281,18 @@ describe("track preset builder shell", () => {
         expect(document.querySelector("#track-preset-selector .combobox")).not.toBeNull();
         expect(getCombobox("track-preset-selector")?.getValue()).toBe("0");
         expect(replacesEditTracks()).toBe(true);
+    });
+
+    it("asks for the result with the hand edits of Edit Tracks, so it shows what Apply writes", async () => {
+        mountEditTracks();
+        vi.mocked(handEditsByStreamOrder).mockReturnValue({11: {3: {keep: true}}});
+        globalThis.fetch = vi.fn().mockResolvedValue({ok: true, text: async () => builderHtml(0)});
+
+        await openTrackPresetBuilder();
+
+        vi.mocked(handEditsByStreamOrder).mockReturnValue({});
+        const url = new URL(globalThis.fetch.mock.calls[0][0], "http://localhost");
+        expect(url.searchParams.get("hand_edits")).toBe(JSON.stringify({11: {3: {keep: true}}}));
     });
 
     it("posts the settings form with the name, and lists a new preset once it is saved", async () => {

@@ -28,6 +28,12 @@ final class FakeMetadataLocks implements MediaServerMetadataLocks
 
     public bool $silent = false;
 
+    /** The kind of failure a silent server gives, null for none. */
+    public ?\App\Connections\Registry\ConnectionFailure $silentAs = null;
+
+    /** How many times the server was asked for its own id. */
+    public int $identified = 0;
+
     /** How many reads still answer, null for all. */
     public ?int $readsLeft = null;
 
@@ -55,7 +61,12 @@ final class FakeMetadataLocks implements MediaServerMetadataLocks
 
     public function serverId(Connection $connection, string $baseUrl): Result
     {
-        return $this->silent ? Result::dependencyFailure('No answer.') : Result::successWithString($this->id);
+        $this->identified++;
+        if ($this->silent) {
+            return $this->silentAs === null ? Result::dependencyFailure('No answer.') : Result::dependencyFailure('No answer.')->withFailureReason($this->silentAs);
+        }
+
+        return Result::successWithString($this->id);
     }
 
     public function items(Connection $connection, string $baseUrl, array $remoteIds): Result

@@ -24,9 +24,15 @@ use App\Core\Process\CommandLine;
  */
 final class SpeechProfileCommand
 {
+    /** How many values FFmpeg writes for each second of the track, which the last resample sets. */
+    public const int VALUES_PER_SECOND = 100;
+
+    /** How many bytes each value takes, a little-endian 32-bit float. */
+    public const int BYTES_PER_VALUE = 4;
+
     /** The filters after the channel is taken, from the band of speech to 100 values a second. */
     private const string SPEECH_BAND_POWER = 'highpass=f=300,highpass=f=300,lowpass=f=3400,lowpass=f=3400,'
-        . 'aeval=val(0)*val(0),lowpass=f=30,lowpass=f=30,aresample=100:filter_size=64,aformat=sample_fmts=flt';
+        . 'aeval=val(0)*val(0),lowpass=f=30,lowpass=f=30,aresample=' . self::VALUES_PER_SECOND . ':filter_size=64,aformat=sample_fmts=flt';
 
     /** The resample to 16 kHz that also pads the track with silence from time 0. */
     private const string FROM_TIME_ZERO = 'aresample=16000:async=1:first_pts=0';

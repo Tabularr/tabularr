@@ -43,7 +43,9 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleResyncTicket;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleSyncShift;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\Files\AttributeCachingMount;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -93,6 +95,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
     /** @var list<string> the sentence of each toast a failed request raised */
     private array $toasts = [];
 
+    /** @var list<array{array<mixed>, string, bool}> what each run told the pages: the requests, the sentence, and whether all did what was asked */
+    private array $ended = [];
+
     /** @var list<array{int, int, SubtitleRewrite}> the rewrites recorded */
     private array $rewrites = [];
 
@@ -136,6 +141,28 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $request = $this->request();
         self::assertSame(SubtitleManagerRequestState::Done, $request->state);
         self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $request->message);
+    }
+
+    /**
+     * On a network mount that answers `stat()` from its attribute cache, a file Bazarr deleted
+     * still reads as there for up to a minute, so whether it is still there is asked by opening
+     * it, which the mount answers from the server.
+     */
+    public function testAFileTheManagerDeletedOnAMountThatCachesItsAttributesIsGone(): void
+    {
+        AttributeCachingMount::register();
+        try {
+            $this->path = AttributeCachingMount::path($this->path);
+            $this->rejectAnswers = [Result::successWithObject(SubtitleDownloadOutcome::Found)];
+
+            $ran = $this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...));
+
+            self::assertSame(['done' => 1, 'failed' => 0, 'declined' => 0, 'stopped' => false], self::counts($ran));
+            self::assertSame([[40, DeleteReason::MISSING]], $this->gone);
+            self::assertSame('Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', $this->request()->message);
+        } finally {
+            AttributeCachingMount::unregister();
+        }
     }
 
     /**
@@ -232,7 +259,11 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(2, $ran->getValue()['failed']);
     }
 
-    /** A subtitle manager the connection monitor holds unavailable is not asked, and the row says why. */
+    /**
+     * A subtitle manager the connection monitor holds unavailable is not asked, and the row and
+     * the toast say that the request was not sent, since when the subtitle manager has been
+     * unavailable, and what the person can do, in words that name no part of Tabularr's inside.
+     */
     public function testASubtitleManagerTheMonitorHoldsUnavailableIsNotAsked(): void
     {
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
@@ -244,14 +275,17 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
-        self::assertSame('Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.', $this->request()->message);
+        $unsent = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
+        self::assertSame($unsent, $this->request()->message);
+        self::assertSame([$unsent], $this->toasts);
     }
 
     /**
-     * The second request of a run to a held subtitle manager says it was left out, as the first
-     * does, and never that it did not answer an earlier request, because it was never asked.
+     * The second request of a run to a held subtitle manager says it was not sent, as the first
+     * does, and never that the subtitle manager did not answer an earlier request, because it was
+     * never asked.
      */
-    public function testEveryRequestToAHeldSubtitleManagerSaysItWasLeftOut(): void
+    public function testEveryRequestToAHeldSubtitleManagerSaysItWasNotSent(): void
     {
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
             'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
@@ -262,7 +296,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
-        $left = 'Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+        $left = UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.');
         self::assertSame([$left, $left], array_map(static fn(SubtitleManagerRequest $request): string => $request->message, $this->requests->byIds($ids)->getValue()));
     }
 
@@ -275,6 +309,64 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertSame([$this->request()->message], $this->toasts);
         self::assertStringStartsWith('Bazarr did not delete and blacklist the subtitle.', $this->toasts[0]);
+    }
+
+    /**
+     * The sentence of a subtitle manager that did not answer is the one a person reads, as the
+     * Test button words it, and the request the client sent stays in the line the Events page
+     * shows, which the client logged.
+     */
+    public function testATimeTheManagerDidNotAnswerLeavesTheRequestLineToTheEventsPage(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there. GET http://localhost:6767/api/episodes/history?length=200: Failed to connect to localhost port 6767 after 0 ms: Could not connect to server')->withFailureReason(ConnectionFailure::Refused)];
+
+        self::assertTrue($this->runner()->run($this->ask(SubtitleManagerRequestAction::Reject), self::noWait(...))->isSuccess());
+
+        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
+        self::assertSame($this->toasts[0], $this->request()->message);
+    }
+
+    /**
+     * When the run ends, every open page hears how the requests it sent ended, with their ids, so
+     * the line New Subtitles showed when they were asked says what happened: the request's own
+     * sentence for one request that did what it asked, nothing for one that did not, whose toast
+     * says why, and how many of several did what was asked, by the connection's name, otherwise.
+     */
+    public function testTheRunTellsThePagesHowItsRequestsEnded(): void
+    {
+        $one = $this->ask(SubtitleManagerRequestAction::Reject);
+        self::assertTrue($this->runner()->run($one, self::noWait(...))->isSuccess());
+        file_put_contents($this->path, self::srt(0));
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), [
+            'bazarr' => new ConnectionOutage('2026-12-09 15:14:00', 'Bazarr did not answer at localhost:6767; nothing is accepting connections there.'),
+        ]);
+        $held = $this->ask(SubtitleManagerRequestAction::Reject, 2);
+        self::assertTrue($this->runner($reach)->run($held, self::noWait(...))->isSuccess());
+        $two = [...$this->ask(SubtitleManagerRequestAction::Resync, 3), ...$this->ask(SubtitleManagerRequestAction::Resync, 4)];
+        self::assertTrue($this->runner($reach)->run($two, self::noWait(...))->isSuccess());
+
+        self::assertSame([
+            [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
+            [$held, '', false],
+            [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
+        ], $this->ended);
+    }
+
+    /**
+     * A Delete and Blacklist the subtitle manager did not answer says why once, in its toast, so
+     * the line above the list says nothing when the run ends rather than the toast's sentence again.
+     */
+    public function testTheLineAboveTheListLeavesTheFailureOfOneRequestToItsToast(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there.')->withFailureReason(ConnectionFailure::Refused)];
+        $one = $this->ask(SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($this->runner()->run($one, self::noWait(...))->isSuccess());
+
+        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
+        self::assertSame([[$one, '', false]], $this->ended);
     }
 
     public function testARequestThatEndedAsAskedRaisesNoToast(): void
@@ -422,6 +514,9 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         $notifier = $this->createStub(NewSubtitlesNotifier::class);
         $notifier->method('requestFailed')->willReturnCallback(function (string $sentence): void {
             $this->toasts[] = $sentence;
+        });
+        $notifier->method('requestsEnded')->willReturnCallback(function (array $requests, string $sentence, bool $done): void {
+            $this->ended[] = [$requests, $sentence, $done];
         });
 
         return new SubtitleManagerRequestRunner(

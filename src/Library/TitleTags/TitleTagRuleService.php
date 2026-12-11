@@ -238,6 +238,16 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
     }
 
     /**
+     * The rule with this id, or null when it is gone, which the rule's preview dialog is named after.
+     *
+     * @return Result<TitleTagRule|null>
+     */
+    public function find(int $ruleId): Result
+    {
+        return $this->ruleRepository->findById($ruleId);
+    }
+
+    /**
      * @param list<int> $scopeTitleIds
      * @return Result<TitleTagRulePreview>
      */
@@ -962,18 +972,20 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
     }
 
     /**
-     * What the rule asks, in the filter builder's words when the matcher gave them, with the
-     * files it looks at named when its File Extensions field leaves some out.
+     * What the rule asks, as a person says it when the matcher gave the conditions' words, such as
+     * "A title matches when any of its @video or @disc files matches: it has a video track whose
+     * Width is 3840 or more.", with the files it looks at named when its File Extensions field
+     * leaves some out.
      */
     private static function explain(TitleTagRule $rule, string $conditionsText): string
     {
         if ($conditionsText !== '') {
-            $files = $rule->fileExtensions === TitleTagFileScope::EVERY_FILE ? '' : ' among the ' . $rule->fileExtensions . ' files';
-            return match ($rule->fileMatchMode) {
-                'every_file' => 'Every file matches',
-                'no_file' => 'No file matches',
-                default => 'Any file matches',
-            } . $files . ': ' . $conditionsText;
+            $files = ($rule->fileExtensions === TitleTagFileScope::EVERY_FILE ? '' : TitleTagFileScope::listed($rule->fileExtensions) . ' ') . 'files';
+            return 'A title matches when ' . match ($rule->fileMatchMode) {
+                'every_file' => 'every one of its ' . $files . ' matches',
+                'no_file' => 'none of its ' . $files . ' matches',
+                default => 'any of its ' . $files . ' matches',
+            } . ': ' . $conditionsText . '.';
         }
         $parts = [];
         foreach ($rule->conditions as $condition) {

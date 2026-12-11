@@ -26,6 +26,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
  * passes through while someone types, so its failure is logged at debug.
  *
  * @phpstan-import-type ResultView from TrackPresetResultPresenter
+ * @phpstan-import-type HandEdit from TrackHandEdits
  */
 final class TrackPresetResultService
 {
@@ -44,9 +45,10 @@ final class TrackPresetResultService
 
     /**
      * @param array<string, mixed> $recipe
+     * @param array<int, HandEdit> $handEdits the hand edits Edit Tracks holds for the file, by stream order
      * @return Result<ResultView>
      */
-    public function result(array $recipe, int $mediaFileId): Result
+    public function result(array $recipe, int $mediaFileId, array $handEdits = []): Result
     {
         $parsed = $this->trackRecipeParser->parse($recipe);
         if ($parsed->isFailure()) {
@@ -62,7 +64,7 @@ final class TrackPresetResultService
         $preview = $this->trackRecipeCompiler->compile($snapshot->getValue(), [$recipeObject], $languageNames);
 
         return Result::successWithArray(
-            $this->presenter->present($snapshot->getValue(), $preview, $recipeObject, $languageNames),
+            $this->presenter->present($snapshot->getValue(), $preview, $recipeObject, $languageNames, $handEdits),
             'Compiled the result panel.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

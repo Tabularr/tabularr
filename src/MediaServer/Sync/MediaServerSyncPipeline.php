@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -106,6 +107,11 @@ final class MediaServerSyncPipeline
         private readonly MediaServerTagRepository     $tagRepository,
         private readonly MediaServerPause             $pause,
         private readonly ?ConnectionReach             $reach = null,
+        /**
+         * The open run's watch, which a scan holds, so the scan's closing line names each server
+         * this pipeline could not read or left out. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch          $runWatch = null,
     ) {}
 
     /**
@@ -137,6 +143,7 @@ final class MediaServerSyncPipeline
         if ($out === []) {
             $this->logger->debug('No enabled ' . LogText::name($service->label()) . ' connections configured.', LogCategory::forClass(self::class));
         }
+        $this->noteNotRead($service, $out);
 
         return $out;
     }
@@ -373,8 +380,29 @@ final class MediaServerSyncPipeline
                 ? $this->syncFencedConnection($adapter, $connection, $service, $connectionId, $options, $inScope, $dispatch, $allowedScope, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, $feed, $cover, $cost, $fence)
                 : $this->syncDispatched($adapter, $connection, $service, $connectionId, $options, $inScope, $dispatch, $allowedScope, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, $feed, $cover, $cost);
         }
+        $this->noteNotRead($service, $out);
 
         return $out;
+    }
+
+    /**
+     * Adds each server the pass left out, or could not read, to the open run's watch, which a scan
+     * names in its closing line. A pass outside a run, such as the Sync task's, which names the
+     * servers itself, adds nothing.
+     *
+     * @param array<string, MediaServerSyncStats> $out
+     */
+    private function noteNotRead(MediaServerService $service, array $out): void
+    {
+        $notRead = $this->runWatch?->notRead();
+        if ($notRead === null || $out === []) {
+            return;
+        }
+        foreach ($this->connectionRegistry->getEnabledConnections($service->value) as $connection) {
+            if (isset($out[$connection->id])) {
+                $out[$connection->id]->noteNotRead($connection, $notRead);
+            }
+        }
     }
 
     /**

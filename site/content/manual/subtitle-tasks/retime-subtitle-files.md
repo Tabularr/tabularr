@@ -25,7 +25,7 @@ The task changes each cue's start and end time, and the times a WebVTT cue shows
 - a WebVTT cue's settings
 - the file's encoding and its line endings
 
-*Sync Method* chooses how the times move. *Against the Speech* lines each file up with the speech of its video, the way [Sync to Speech](../media-table/edit-subtitles.md#sync-to-speech) does, and leaves a file the speech does not line up clearly as it was, with the reason in the run's list. *Offset and Speed*, the default, moves every cue as two options say:
+*Sync Method* chooses how the times move. *Against the Audio* lines each file up with the audio of its video, the way [Sync to Audio](../media-table/edit-subtitles.md#sync-to-audio) does, and leaves a file the audio does not line up clearly as it was, with the reason in the run's list. With it, *Audio Track* chooses the track to listen to, *Original Language* by default for the track in the film's original language, or a track by its position, such as *Track 2* for the second audio track of the video, and *Speeds to Try* chooses which frame rate changes the check tries, *Changes to and from 25 fps* by default. *Keep Every Line*, on by default, keeps each line the check would take out and moves it with the lines around it, so the sync takes out no line. A line of a scene the video does not have, which has no place between them, is kept after the line before it, where it shows for its own length, and the lines of such a scene follow one another, so they show one at a time. *Offset and Speed*, the default, moves every cue as two options say:
 
 - *Subtitle Time Offset* moves every cue by the same number of milliseconds, later for a positive offset and earlier for a negative one.
 - *Subtitle Speed Change* stretches or shrinks the whole timeline from the start of the video, for a subtitle timed to a video at another frame rate. The offset then moves the result.
@@ -47,6 +47,8 @@ A cue that the change would end before the video starts is removed, and an SRT f
 5. It writes the file in place. A file it cannot read or write fails with the system's reason and stays as it was, and the run goes on with the next.
 
 An ASS or SSA file stores times in hundredths of a second, so its cues move by the offset rounded to 10 milliseconds. The task monitor's line says "Synced" and the change, such as "Synced: Later by 1.5 s", with a row that counts the cues it moved and one for the cues it removed.
+
+A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A subtitle you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
 
 ### Undo
 

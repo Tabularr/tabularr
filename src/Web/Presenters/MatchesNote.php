@@ -41,11 +41,11 @@ enum MatchesNote: string
     {
         return match ($this) {
             self::MatchingOff => 'Turn it on in the Title Matching section of the Metadata page of Settings',
-            self::TmdbOff => 'Turn it on on the Connections page of Settings',
+            self::TmdbOff => 'Turn on TMDB on the Connections page of Settings',
             self::EpisodesNeedTmdb => 'Turn on TMDB or TVDB on the Connections page of Settings',
             self::EpisodesWithoutServer, self::ServerNotRead => '',
             self::NoServer => 'Connect Plex, Jellyfin, or Emby on the Connections page of Settings',
-            self::CompareNeedsBoth => 'Turn them on on the Connections page of Settings',
+            self::CompareNeedsBoth => 'Turn on TMDB and TVDB on the Connections page of Settings',
         };
     }
 

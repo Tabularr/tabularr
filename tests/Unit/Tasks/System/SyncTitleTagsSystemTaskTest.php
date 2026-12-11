@@ -50,6 +50,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\SyncTitleTagsSystemTask;
 use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RecordingRemoteTagGateway;
 use Tests\Support\RemoteTagPushFixture;
@@ -507,7 +508,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame([], $this->gateway->reads);
         self::assertStringStartsWith(
-            'Sonarr was left out because it has been unavailable since 2026-12-09 15:14:00, so its tags were not synced. '
+            UnbrokenTimes::in('Sonarr was left out, so its tags were not synced, because it has been unavailable since 2026-12-09 15:14:00. ')
             . 'Sonarr did not answer at localhost:1; nothing is accepting connections there. Title tag sync completed.',
             $outcome->terminalMessage(),
         );

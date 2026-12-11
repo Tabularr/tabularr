@@ -130,7 +130,7 @@ final readonly class PresetApp
         return match (true) {
             $view === null          => $this->notFound($request, $session),
             $view->login !== $login => Response::redirect(302, $view->sortUrl($view->sort)),
-            default                 => $this->page($request, $session, $view->login . ' · Presets', 'person', $view, 'The presets ' . $view->login . ' shared for Tabularr.', ShareView::site(self::DESCRIPTION)),
+            default                 => $this->page($request, $session, $view->login . ' - Presets', 'person', $view, 'The presets ' . $view->login . ' shared for Tabularr.', ShareView::site(self::DESCRIPTION)),
         };
     }
 
@@ -158,7 +158,7 @@ final readonly class PresetApp
         }
         $view = new PresetView($this->pages->catalog, $preset, $this->pages->urls, $isOpen ? $this->standings?->of($preset, $session) : null, $isOpen && $this->standings !== null, $request->query('from') === self::FROM_APP);
 
-        return self::fresh($preset, $this->page($request, $session, $preset->name . ' · Presets', 'preset', $view, $preset->description, ShareView::preset($preset, $this->pages->catalog->sharePicture($preset))));
+        return self::fresh($preset, $this->page($request, $session, $preset->name . ' - Presets', 'preset', $view, $preset->description, ShareView::preset($preset, $this->pages->catalog->sharePicture($preset))));
     }
 
     /**

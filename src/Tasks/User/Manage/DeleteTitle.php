@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -33,6 +34,7 @@ use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRunOptions;
@@ -60,6 +62,7 @@ use App\Tasks\Execution\TaskRunOptions;
  *
  * @return Result<ProcessOutcome>
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key          : 'b03d51b3',
     label        : 'Delete Title',

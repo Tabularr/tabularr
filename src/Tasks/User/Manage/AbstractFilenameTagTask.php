@@ -70,6 +70,14 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
     private array $unansweredTags = [];
 
     /**
+     * The media managers a file of this run already failed for, by name. The run's message names
+     * each once, so only its first file is a warning, and the rest are in the task log.
+     *
+     * @var array<string, true>
+     */
+    private array $failedConnections = [];
+
+    /**
      * The tags a dry run would leave on each title it would change, keyed as `$askedGroups` is.
      * A dry run writes nothing, so the title's later files read these in place of the tags Sonarr
      * or Radarr still holds, and a tag the run would add is counted once, as a real run adds it.
@@ -165,7 +173,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         if ($currentTags === null) {
             $this->unansweredTags[$title] = true;
 
-            return Result::dependencyFailure(self::NO_TAGS_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+            $connection = $this->router->connectionName($filePath);
+
+            return Result::dependencyFailure(self::NO_TAGS_ANSWER . "\n" . $connection . ' gave no answer.', $this->failureLevel($connection));
         }
 
         $this->logger->debug(sprintf(
@@ -196,7 +206,9 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
         $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
         if ($releaseGroup === false) {
-            return Result::dependencyFailure(self::NO_ANSWER . "\n" . $this->router->connectionName($filePath) . ' gave no answer.', LogLevel::Warning);
+            $connection = $this->router->connectionName($filePath);
+
+            return Result::dependencyFailure(self::NO_ANSWER . "\n" . $connection . ' gave no answer.', $this->failureLevel($connection));
         }
         $added = $this->tagsReleaseGroups()
             ? $this->processReleaseGroup($releaseGroup, $filePath, $currentTags)
@@ -350,6 +362,16 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
         $this->askedGroups = [];
         $this->unansweredTags = [];
         $this->projectedTags = [];
+        $this->failedConnections = [];
+    }
+
+    /** A warning for the first file a media manager failed in this run, and debug for the rest. */
+    private function failureLevel(string $connectionName): LogLevel
+    {
+        $first = !isset($this->failedConnections[$connectionName]);
+        $this->failedConnections[$connectionName] = true;
+
+        return $first ? LogLevel::Warning : LogLevel::Debug;
     }
 
     /** The key of the file's title in this run: the title's folder, or the file's folder when Tabularr knows no title for it. */

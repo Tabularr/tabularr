@@ -16,10 +16,10 @@ use App\Core\Utils\ResultHandler;
  * The way any code asks for a video's speech profile and reads it once it is kept.
  *
  * An ask reads nothing itself, because a read takes the whole video file from its drive, from
- * about ten seconds to a few minutes for a film. It notes the file, and Read Speech Profiles,
+ * about ten seconds to a few minutes for a film. It notes the file, and Read Audio for Subtitle Checks,
  * which the background runner starts while an ask waits and no library scan runs, reads it in
  * the background. {@see profile()} then gives the profile back for as long as the file is
- * unchanged and the profile is kept, which Keep Speech Profiles decides.
+ * unchanged and the profile is kept, which Audio Reading Retention decides.
  */
 class SpeechProfiles
 {
@@ -34,7 +34,7 @@ class SpeechProfiles
     /**
      * Asks for the speech profile of this media file, for a subtitle in this language, from the
      * audio track a person chose when one did. It answers false when a kept profile already
-     * answers the ask, and true when the file waits for Read Speech Profiles.
+     * answers the ask, and true when the file waits for Read Audio for Subtitle Checks.
      *
      * @param string|null $subtitleLanguage The subtitle's language, as a code or a name, which chooses the track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the file's audio tracks.
@@ -57,13 +57,23 @@ class SpeechProfiles
 
     /**
      * The kept speech profile of this media file while the file is unchanged, or null when none
-     * is kept. A profile given back counts as used now, for Keep Speech Profiles.
+     * is kept. A profile given back counts as used now, for Audio Reading Retention.
      *
      * @return Result<SpeechProfile|null>
      */
     public function profile(int $mediaFileId): Result
     {
         return $this->store->find($mediaFileId);
+    }
+
+    /**
+     * Whether an ask for this media file's profile waits to be read.
+     *
+     * @return Result<bool>
+     */
+    public function waits(int $mediaFileId): Result
+    {
+        return $this->asks->waits($mediaFileId);
     }
 
     /**
@@ -78,9 +88,9 @@ class SpeechProfiles
     }
 
     /**
-     * Drops what Keep Speech Profiles no longer keeps: the profiles not used for its days, of files
-     * gone or changed, and past its size the least recently used, and the asks refused that long
-     * ago or whose file is gone.
+     * Drops the profiles that Audio Reading Retention and Most Space for Audio Readings no longer
+     * keep: those not used for its days, those of files gone or changed, and past the size the
+     * least recently used, and the asks refused that long ago or whose file is gone.
      *
      * @return Result<int> How many profiles and asks it dropped.
      */

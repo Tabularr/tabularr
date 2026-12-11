@@ -203,7 +203,7 @@ final class SiteSearchTest extends TestCase
         $body     = $response->body;
 
         self::assertSame(200, $response->status);
-        self::assertStringContainsString('<title>Search · Tabularr</title>', $body);
+        self::assertStringContainsString('<title>Search - Tabularr</title>', $body);
         self::assertStringContainsString('value="&lt;script&gt;alert(&quot;Run Task&quot;)&lt;/script&gt;"', $body);
         self::assertStringNotContainsString('<script>alert', $body);
         self::assertSame(0, preg_match('~<script(?![^>]*\bsrc=)~', $body));

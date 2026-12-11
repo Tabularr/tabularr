@@ -64,7 +64,7 @@ final class EpisodeOrderSheetTest extends TestCase
         return new EpisodeOrderReviewRow(7, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [
             new EpisodeOrderLine('themoviedb', 'TMDB', $orderName, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, $offered, true),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
-        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+        ], 'Plex: the library\'s default order', '', '', true, tmdbService: 'themoviedb', tmdbId: '7');
     }
 
     private static function render(EpisodeOrderReviewRow $row, string $wrong = ''): string

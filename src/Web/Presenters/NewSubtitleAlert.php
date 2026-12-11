@@ -39,6 +39,15 @@ final readonly class NewSubtitleAlert
         return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . ' in Edit Subtitles.';
     }
 
+    /**
+     * The same sentence for the alert in the strip of Edit Subtitles, which names only the step,
+     * because the person is in Edit Subtitles already.
+     */
+    public function stepSentenceInEditSubtitles(): string
+    {
+        return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . '.';
+    }
+
     /** Whether the alert asks for a look, which every alert but a plain note in the neutral color does. */
     public function asksForALook(): bool
     {

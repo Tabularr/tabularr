@@ -202,6 +202,14 @@ final class SettingsRegistry
         // The version the app last booted as. A change turns the restart into an
         // "Updated to …" event. The app writes it, and it has no UI.
         'app.last_seen_version' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
+        // Whether an update from a version whose scans did not fetch every episode order owes
+        // the library one run of Fetch Other Orders, which FetchOtherOrdersOwed marks and the run
+        // settles. The app writes it, and it has no UI.
+        'episode_orders.fetch_owed' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
+        // When the owed run of Fetch Other Orders asks again the series TMDB or TVDB did not answer
+        // for, which the run writes and FetchOtherOrdersCatchUpDuty reads. The app writes it, and it
+        // has no UI.
+        'episode_orders.fetch_owed_retry_at' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         // This installation's name, which the NFO files it writes carry. InstallationId makes it
         // once, and it has no UI.
         'app.install_id' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
@@ -594,19 +602,20 @@ final class SettingsRegistry
         'new_subtitles.languages' => ['type' => 'string', 'category' => 'library', 'default' => 'en', 'store' => self::STORE_DB],
         'new_subtitles.list_no_language' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'new_subtitles.list_embedded' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
-        // The Sync to Speech section of the Scanning settings page. Check New Subtitles Against
+        // The Sync to Audio section of the Scanning settings page. Check New Subtitles Against
         // the Speech is a {@see \App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting}
         // value, For Every New Subtitle by default, which checks each new subtitle whose timing
-        // check found nothing to compare with or said Timing unclear, in Read Speech Profiles and
+        // check found nothing to compare with or said Timing unclear, in Read Audio for Subtitle Checks and
         // never during a scan. A check only finds a change. The two Bazarr keys decide whether a
         // subtitle Bazarr downloads is checked, on by default, and whether its sync is written
         // with no person to look at it first, off by default. See SpeechChecks.
         'speech_sync.new_subtitles' => ['type' => 'string', 'category' => 'library', 'default' => 'every', 'store' => self::STORE_DB],
         'speech_sync.bazarr_check' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'speech_sync.bazarr_write' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
-        // Keep Speech Profiles: how many days a video's speech profile is kept after a subtitle
-        // sync last used it, and the most megabytes all of them may take in runtime.db, past
-        // which the least recently used go first. A profile takes about 255 KB for each hour of
+        // Audio Reading Retention is how many days a video's speech profile, which the settings
+        // page calls its audio reading, is kept after a subtitle sync last used it, and Most Space
+        // for Audio Readings is the most megabytes all of them may take in runtime.db, past which
+        // the least recently used go first. A profile takes about 255 KB for each hour of
         // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
         'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650, 'advanced' => true],
         'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400, 'advanced' => true],
@@ -2444,7 +2453,7 @@ final class SettingsRegistry
     /** How often Read New Subtitles looks again at the extractions it waits for. */
     public const int NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS = 5;
 
-    /** Read Speech Profiles has no limit, because a stop leaves the rest asked for, which its next run reads. */
+    /** Read Audio for Subtitle Checks has no limit, because a stop leaves the rest asked for, which its next run reads. */
     public const int SYSTEM_READ_SPEECH_PROFILES_RUN_TIME_LIMIT_SECONDS = 0;
 
     /**
@@ -2465,6 +2474,14 @@ final class SettingsRegistry
      * canceled, which ends the read. A read of a film takes from ten seconds to a few minutes.
      */
     public const int SPEECH_PROFILE_READ_STOP_LOOK_SECONDS = 2;
+
+    /**
+     * The shortest time between two updates of how many minutes of a video's audio a speech
+     * profile read has read, which a Sync to Audio step that waits on the read shows. An update
+     * goes out only when a whole minute more is read, and a slow read of a long film reads a
+     * minute of audio in about two seconds, so this keeps the hub to one update every few seconds.
+     */
+    public const int SPEECH_PROFILE_READ_PROGRESS_SECONDS = 5;
 
     /**
      * Words in an audio track's name, lower case, that mark it as a commentary or a description
@@ -4162,7 +4179,8 @@ final class SettingsRegistry
     /**
      * Connect timeout for one background reachability probe. It is longer than the two seconds
      * Windows takes to refuse a connection to a closed port, which it asks again twice before it
-     * gives up, so the probe hears the refusal and says that nothing is accepting connections
+     * gives up, and than the 2.5 s the same refusal takes with every processor busy, so the probe
+     * hears the refusal and says that nothing is accepting connections
      * there rather than that the request ran out of time. A live connection connects long
      * before it, so it costs a check of one nothing.
      */

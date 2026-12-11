@@ -24,7 +24,7 @@ final class ModalArtHeaderViewTest extends TestCase
         self::assertStringContainsString('style="background-image:url(/media/7/artwork?type=fanart)"', $html);
         self::assertStringContainsString('<div class="modal-header__main"><h2 class="modal-title">Delete</h2></div>', $html);
         self::assertStringContainsString('<div class="modal-header__actions"><button class="modal-close"></button></div>', $html);
-        self::assertStringContainsString('<img class="modal-art__poster" src="/media/7/artwork?type=poster" alt="" data-action-error="modal-art.poster-fallback">', $html);
+        self::assertMatchesRegularExpression('~<span class="media-panel-poster modal-art__poster" aria-hidden="true">\\s*<span class="media-panel-poster__placeholder">.+?</span>\\s*<img src="/media/7/artwork\\?type=poster" alt="" data-action-error="modal-art.poster-fallback">\\s*</span>~s', $html);
         self::assertStringContainsString('<p class="modal-art__name"><bdi>Show</bdi></p>', $html);
         self::assertStringContainsString('<p class="modal-art__meta parts parts--cut"><span>2007</span> <span>3 files</span></p>', $html);
     }
@@ -51,11 +51,17 @@ final class ModalArtHeaderViewTest extends TestCase
         self::assertStringStartsWith(TitleBackdrop::PLACEHOLDER, $placeholder['url']);
     }
 
-    public function testATitleWithNoPosterDrawsNoPosterAndTheNameIsEscaped(): void
+    /**
+     * The poster's frame gives the header its height and holds the name's place, so a title with
+     * no poster draws the empty frame a poster that fails to load turns into, and every art
+     * header has one height whether its pictures load or not.
+     */
+    public function testATitleWithNoPosterDrawsTheEmptyPosterFrameAndTheNameIsEscaped(): void
     {
         $html = $this->render(['banner' => '/b'], '<b>Show</b>', []);
 
-        self::assertStringNotContainsString('modal-art__poster', $html);
+        self::assertMatchesRegularExpression('~<span class="media-panel-poster media-panel-poster--empty modal-art__poster" aria-hidden="true">\\s*<i [^>]*></i>\\s*</span>~', $html);
+        self::assertStringNotContainsString('modal-art.poster-fallback', $html);
         self::assertStringNotContainsString('modal-art__meta', $html);
         self::assertStringContainsString('<p class="modal-art__name"><bdi>&lt;b&gt;Show&lt;/b&gt;</bdi></p>', $html);
     }

@@ -146,12 +146,14 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
-     * An order Plex no longer offers keeps its name in Order Now, with a note under it that says
-     * Plex stopped offering it, and the New Order menu says the same of it after its name.
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: an order Plex marks Deprecated keeps Plex's name in Order
+     * Now and in the New Order menu, with a note under Order Now that it is no longer updated, and
+     * choosing it for a series that goes on puts the same note under New Order, whose tooltip says
+     * what it costs.
      */
-    public function testOrderNowNamesAnOrderPlexStoppedOfferingAsTheMenuDoesAndSaysSo(): void
+    public function testOrderNowNamesAnOrderPlexMarksDeprecatedByPlexsNameAndSaysItIsNoLongerUpdated(): void
     {
-        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tvdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)', 'aired'), new ShowOrder('tvdbAiring', 'TheTVDB (Aired)', stopped: true)], 'tmdbAiring', null, 3);
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tvdbAiring', [ShowOrder::of('tmdbAiring', 'The Movie Database (Aired)', 'aired'), ShowOrder::of('tvdbAiring', 'Deprecated - TheTVDB (Aired)')], 'tmdbAiring', null, 3);
         $preview = new OrderPreview(7, 'Firefly', [$series], null, '', null);
 
         $html = self::render('partials/set-episode-order/row.php', [
@@ -162,11 +164,19 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         ]);
 
         preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
-        self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
+        self::assertSame('Deprecated - TheTVDB (Aired) Not updated', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
         $menu = ComboHosts::all($html);
         self::assertCount(1, $menu);
-        self::assertSame('TheTVDB (Aired), Plex stopped offering it', ComboHosts::labels($menu[0])['order:tvdbAiring'] ?? null);
-        self::assertStringNotContainsString('Deprecated', $html);
+        self::assertSame('Deprecated - TheTVDB (Aired)', ComboHosts::labels($menu[0])['order:tvdbAiring'] ?? null);
+        self::assertStringNotContainsString('stopped offering', $html);
+
+        $chosen = self::render('partials/set-episode-order/row.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$series], 'tvdbAiring', '', null, goesOn: true),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+        self::assertStringContainsString('<span class="so-now__note" data-tooltip="This series has not ended, and Plex has gotten no new data from TVDB since ', $chosen);
     }
 
     /**

@@ -558,12 +558,12 @@
         "memory.auto_release_enabled": {
             "label": "Idle Memory Release",
             "page": "Settings.General",
-            "description": "Tabularr's web workers release their cached data after the time set in Idle Timeout. The first page view afterward is slightly slower while the cache refills."
+            "description": "Tabularr's web workers restart after the time set in Idle Timeout, which gives the memory they cached back to the system. The first page afterward is slightly slower while the caches fill again."
         },
         "memory.auto_release_idle_minutes": {
             "label": "Idle Timeout",
             "page": "Settings.General",
-            "description": "Cached memory is released after Tabularr has gone this long without a page or an action."
+            "description": "The web workers restart and give their cached memory back after Tabularr has gone this long without a page or an action."
         },
         "metadata.certification_country": {
             "label": "Certification Country",
@@ -838,7 +838,7 @@
         "server.worker_count": {
             "label": "Web Workers",
             "page": "Settings.General",
-            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that stays until Tabularr restarts. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
+            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. A new worker uses little memory until it answers pages, and up to about 100 MB once it has answered pages of a large library, and most of that goes back to the system when Idle Memory Release restarts the worker after Tabularr sits idle. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
         },
         "skip_hidden": {
             "label": "Skip Hidden Paths",
@@ -846,27 +846,27 @@
             "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that a task wrote as hidden files are left out too."
         },
         "speech_profiles.keep_days": {
-            "label": "Keep Speech Profiles",
+            "label": "Audio Reading Retention",
             "page": "Settings.Scanning",
-            "description": "Keeps what Tabularr read of the speech of a video for this many days after a check last used it, so the next check of that video reads nothing."
+            "description": "The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film."
         },
         "speech_profiles.max_mb": {
-            "label": "Most Space for Speech Profiles",
+            "label": "Most Space for Audio Readings",
             "page": "Settings.Scanning",
-            "description": "Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video."
+            "description": "Past this size, the audio readings used longest ago are deleted first. An audio reading takes about 255 KB for each hour of video."
         },
         "speech_sync.bazarr_check": {
-            "label": "Check Subtitles from Bazarr Against the Speech",
+            "label": "Check Subtitles from Bazarr Against the Audio",
             "page": "Settings.Scanning",
-            "description": "Checks each subtitle that Bazarr downloads against the speech of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
+            "description": "Checks each subtitle that Bazarr downloads against the audio of its video as soon as it arrives, whatever the setting above says, while List New Subtitles is on."
         },
         "speech_sync.bazarr_write": {
-            "label": "Sync Subtitles from Bazarr to the Speech",
+            "label": "Sync Subtitles from Bazarr to the Audio",
             "page": "Settings.Scanning",
-            "description": "Syncs a subtitle from Bazarr to the speech when the check lines it up clearly, before anyone looks at it."
+            "description": "Syncs a subtitle from Bazarr to the audio when the check lines it up clearly, before anyone looks at it."
         },
         "speech_sync.new_subtitles": {
-            "label": "Check New Subtitles Against the Speech",
+            "label": "Check New Subtitles Against the Audio",
             "page": "Settings.Scanning",
             "description": ""
         },
@@ -1373,7 +1373,7 @@
         "ui.table_auto_expand_columns": {
             "label": "Auto-expand Columns",
             "page": "Settings.MediaTable",
-            "description": "When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and when a folder opens in Tree View, they widen to fit its files. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes."
+            "description": "When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and they widen to fit the rows that load as you scroll and the files of a folder you open in Tree View. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes."
         },
         "ui.table_grid_lines": {
             "label": "Grid Lines",
@@ -1574,7 +1574,7 @@
         },
         "1708a5da": {
             "label": "Write .plexmatch Files",
-            "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.",
+            "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files Plex shows as the wrong episode gets one.",
             "icon": "fa-file-circle-plus"
         },
         "17fdcb5c": {
@@ -1758,8 +1758,8 @@
             "icon": "fa-route"
         },
         "55d2172f": {
-            "label": "Read Speech Profiles",
-            "description": "The speech of each video a subtitle sync asked for is read once, the latest ask first, and kept, so the sync can line the subtitle up with it. The run pauses while a library scan runs.",
+            "label": "Read Audio for Subtitle Checks",
+            "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
             "icon": "fa-wave-square"
         },
         "56b77da5": {
@@ -1994,7 +1994,7 @@
         },
         "b3fc5052": {
             "label": "Retime Embedded Subtitles",
-            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the speech of the video.",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the audio of the video.",
             "icon": "fa-hourglass-half"
         },
         "b4631100": {
@@ -2139,7 +2139,7 @@
         },
         "e4fe9391": {
             "label": "Retime Subtitle Files",
-            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the speech of its video.",
+            "description": "Every cue of a subtitle file moves by an offset, its timing can be stretched to another frame rate, or the file is lined up with the audio of its video.",
             "icon": "fa-stopwatch"
         },
         "e6079b05": {
@@ -2657,10 +2657,13 @@
             "label": "Link to a Tag"
         },
         "tag-policy": {
-            "label": "New Policy"
+            "label": "New Safety Policy"
         },
         "tag-rule": {
-            "label": "New Rule"
+            "label": "New Auto Tagging Rule"
+        },
+        "tag-rule-preview": {
+            "label": "Rule Preview"
         },
         "tag-set-export": {
             "label": "Export Tag Set"
@@ -3279,8 +3282,8 @@
         "Change Task",
         "Changed from the defaults",
         "Check Again",
+        "Check Against Audio",
         "Check Now",
-        "Check Speech",
         "Check Subtitle Content",
         "Check from {}",
         "Checked",
@@ -3481,6 +3484,7 @@
         "Next preset",
         "Not on",
         "Not on {}",
+        "Now",
         "OK",
         "Open Connections",
         "Open Full Page",
@@ -3665,6 +3669,7 @@
         "Sync now",
         "Sync settings",
         "Table Options",
+        "Take Out",
         "Task Monitor",
         "Task results",
         "Test Connection",
@@ -3889,10 +3894,10 @@
         "Files",
         "Flags",
         "Hide",
+        "Keep",
         "Language",
         "Matcher Calibration",
         "Metadata Matches",
-        "Now",
         "Outputs",
         "Purge Orphaned Files",
         "Record in Trash",
@@ -3906,7 +3911,7 @@
         "Show",
         "Skip",
         "Skipped",
-        "Sync to Speech",
+        "Sync to Audio",
         "Task",
         "Title",
         "UPPERCASE",

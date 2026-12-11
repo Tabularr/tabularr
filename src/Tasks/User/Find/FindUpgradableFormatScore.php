@@ -17,6 +17,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -27,6 +28,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -36,6 +38,7 @@ use App\Tasks\Facts\MediaManagerFiles;
 use App\Tasks\Logging\BatchLogPresenter;
 
 /** @return Result<ProcessOutcome> */
+#[ReadsConnections(through: [MediaManagerFiles::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Finder,
     resultWords  : ['match' => 'Upgradable', 'not_match' => 'At target'],
@@ -92,7 +95,7 @@ use App\Tasks\Logging\BatchLogPresenter;
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
 )]
-class FindUpgradableFormatScore extends AbstractBatchProcessor
+class FindUpgradableFormatScore extends AbstractBatchProcessor implements RunCompletionProcessorInterface
 {
     public const string TARGET_CUTOFF = 'cutoff';
     public const string TARGET_FIXED = 'fixed';
@@ -108,6 +111,10 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
 
     #[SkipReason(when: 'Sonarr or Radarr lists no score for the file, such as a file it does not track.', blocked: true)]
     private const string NO_SCORE = '{manager} has no score for this file';
+    private const string PROFILE_NOT_READ = 'The quality profile of this title could not be read from %s';
+
+    /** The titles this run could not read the scores of, which its end warns about. */
+    private readonly FormatScoreFailures $failures;
 
     #[SkipReason(when: 'The title is a copy in another root folder, and Sonarr or Radarr holds its series or movie at the other folder. Its answer follows the reason.', blocked: true)]
     public const string HELD_ELSEWHERE = '{manager} holds this title at another folder';
@@ -129,12 +136,32 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         private readonly TaskRunOptions $taskRunOptions,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+        $this->failures = new FormatScoreFailures();
     }
 
     #[\Override]
     public function getDefaultBatchMode(): string
     {
         return BatchMode::TITLE;
+    }
+
+    /** Each run starts with no title left unread, because a run's options are set before its discovery. */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        $this->failures->clear();
+
+        return parent::prepareDiscovery();
+    }
+
+    /** Writes one warning for each connection that left titles unread, with how many and why. */
+    #[\Override]
+    public function afterRun(): void
+    {
+        foreach ($this->failures->warnings() as $warning) {
+            $warning->log($this->resultHandler, __METHOD__);
+        }
+        $this->failures->clear();
     }
 
     #[\Override]
@@ -154,7 +181,8 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
 
         // A library with no media manager has no scores to read, so its files are not
         // compared rather than failed.
-        if ($this->mediaManagerFiles->managerName($titlePath) === null) {
+        $manager = $this->mediaManagerFiles->managerName($titlePath);
+        if ($manager === null) {
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_MEDIA_MANAGER)));
             }
@@ -168,7 +196,6 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
             // its item at the other folder. Asking for its files tells that apart from a failure.
             $known = $this->mediaManagerFiles->knownFilePaths($titlePath);
             if ($this->mediaManagerFiles->heldElsewhere($known)) {
-                $manager = $this->mediaManagerFiles->managerName($titlePath);
                 foreach ($taskRunFiles as $mi) {
                     $batch->setOutcome($mi, ProcessOutcome::skipped()->withReport(
                         TaskSkip::of(self::HELD_ELSEWHERE, manager: $manager)->withDetail(FileReportDetail::output($known->getMessage())),
@@ -177,10 +204,9 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
                 $batch->stopBatch();
                 return;
             }
-            $failure = Result::commandFailure('The media manager returned no custom format scores for this title', LogLevel::Warning);
-            if (!$known->isSuccess()) {
-                $failure = $failure->withCause($known);
-            }
+            // The title's line is logged at debug, because the run's end warns once for each
+            // connection with how many titles it left unread.
+            $failure = $this->failures->add($known, $manager);
             $this->resultHandler->log($failure, __METHOD__);
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::failure($failure)));
@@ -192,7 +218,7 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         $qualityProfile = $this->mediaManagerFiles->qualityCutoff($titlePath);
         if ($qualityProfile === null) {
             foreach ($taskRunFiles as $mi) {
-                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary('The media manager returned no quality profile for this title')));
+                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary(sprintf(self::PROFILE_NOT_READ, $manager))));
             }
             $batch->stopBatch();
             return;

@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
+
+/**
+ * The Sync to Audio panel of Edit Subtitles' step 2: the strip's rows a person clicks, How Sure,
+ * the switch of The Video Shows, Keep Every Line, the controls of a line the check takes out,
+ * and the waiting line while the audio is read.
+ */
+final class SubtitleStepSpeechViewTest extends TestCase
+{
+    /** The strip names the row of the lines before the sync as the switch does, and each row can be clicked and focused. */
+    public function testTheStripRowsPairBeforeAndAfterTheSyncAndTakeClicks(): void
+    {
+        $html = self::render(self::panel());
+
+        self::assertSame(['Speech', 'Before the Sync', 'After the Sync'], self::texts($html, '//span[contains(@class, "sm-speech-lane-name")]'));
+        self::assertCount(3, self::nodes($html, '//*[@data-lane][@role="slider"][@tabindex="0"]'));
+        self::assertSame(['Before the Sync', 'After the Sync'], self::texts($html, '//*[@data-action="subtitles.speech-view"]'));
+        self::assertCount(1, self::nodes($html, '//*[@data-speech-cursor]'));
+    }
+
+    /** The Video Shows is a control of the video, so it hides with the video and keeps its choice for when the video comes back. */
+    public function testTheVideoShowsHidesWithTheVideo(): void
+    {
+        $html = self::render(self::panel());
+
+        self::assertCount(1, self::nodes($html, '//div[contains(@class, "sm-vl-video-only")][.//span[.="The Video Shows"]]'));
+    }
+
+    /** How Sure says a word, with the figure in its tooltip, in the facts and in each part. */
+    public function testHowSureIsAWordWithItsFigureInTheTooltip(): void
+    {
+        $html = self::render(self::panel());
+
+        self::assertSame(['How Sure'], self::texts($html, '//dl[contains(@class, "sm-speech-facts")]//dt[.="How Sure"]'));
+        self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', (self::nodes($html, '//dt[.="How Sure"]/following-sibling::dd')[0] ?? null)?->getAttribute('data-tooltip'));
+        self::assertSame(['How Sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//th/span[@data-tooltip]'));
+        self::assertSame(['Fairly sure'], self::texts($html, '//table[contains(@class, "sm-speech-parts")]//td/span[@data-tooltip]'));
+    }
+
+    /** A line the check takes out offers Keep, says why when it has no place, and a kept line offers Take Out. */
+    public function testALineTakenOutCanBeKeptAndTakenOutAgain(): void
+    {
+        $html = self::render(self::panel());
+
+        self::assertSame(['Keep Every Line'], self::texts($html, '//label[contains(@class, "sm-speech-keep-every")]/span'));
+        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="2"]//button[@data-action="subtitles.speech-keep"][@data-choice="keep"]'));
+        self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="3"][contains(@class, "is-kept")]//button[@data-action="subtitles.speech-keep"][@data-choice=""]'));
+        self::assertCount(1, self::nodes($html, '//tr[td[1]="4"]//span[contains(@data-tooltip, "has no place")]'));
+        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="4"]//button[@data-choice="keep"][contains(@data-tooltip, "though the video lacks its scene")]'));
+        $tooltips = array_map(static fn(\DOMElement $button): string => $button->getAttribute('data-tooltip'), self::nodes($html, '//button[@data-action="subtitles.speech-keep"]'));
+        self::assertNotSame([], $tooltips);
+        foreach ($tooltips as $tooltip) {
+            self::assertStringEndsWith('.', $tooltip, 'Each Keep and Take Out tooltip is a sentence that ends with a full stop, as the step\'s other tooltips do.');
+        }
+    }
+
+    /**
+     * While Keep Every Line is on, a line of a scene the video lacks is kept and its row is marked,
+     * with a tooltip that says it had no place in the video, and its Take Out sends Remove, because
+     * the option would keep it otherwise.
+     */
+    public function testAKeptLineWithNoPlaceIsMarkedAndCanBeTakenOut(): void
+    {
+        $panel = self::panel();
+        $rows = $panel['rows'];
+        self::assertIsArray($rows);
+        self::assertIsArray($rows[2]);
+        $html = self::render([...$panel, 'keepEvery' => true, 'rows' => [$rows[0], [...$rows[2], 'n' => 4, 'keep' => 'placed']]]);
+
+        self::assertCount(1, self::nodes($html, '//tr[td[1]="4"][contains(@class, "is-placed")][contains(@data-tooltip, "has no place between the lines around it. It is kept after the line before it")]'));
+        self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="4"]//button[@data-action="subtitles.speech-keep"][@data-choice="remove"]'));
+        self::assertSame('Takes this line out, because the video lacks its scene.', (self::nodes($html, '//tr[td[1]="4"]//button[@data-choice="remove"]')[0] ?? null)?->getAttribute('data-tooltip'));
+    }
+
+    /** While the audio is read, the step says that the read may take a few minutes and holds the place where its progress shows. */
+    public function testTheWaitingStepSaysTheReadMayTakeAFewMinutes(): void
+    {
+        $html = self::render([...self::panel(), 'state' => 'waiting', 'rows' => [], 'strip' => null, 'after' => null]);
+
+        self::assertStringContainsString('The check reads the whole video file once, which can take a few minutes for a long video.', $html);
+        self::assertCount(1, self::nodes($html, '//*[@data-step-pending]//*[@data-speech-read-progress]'));
+    }
+
+    /** @return array<string, mixed> */
+    private static function panel(): array
+    {
+        $row = static fn(int $n, bool $removed, string $keep): array => [
+            'keep' => $keep, 'n' => $n, 'startMs' => $n * 4_000, 'endMs' => $n * 4_000 + 2_000, 'start' => '00:00:0' . $n . ',000', 'end' => '00:00:0' . $n . ',500',
+            'newStartMs' => $removed ? null : $n * 4_000 - 500, 'newEndMs' => $removed ? null : $n * 4_000 + 1_500,
+            'newStart' => $removed ? '' : '00:00:0' . $n . ',500', 'newEnd' => $removed ? '' : '00:00:0' . $n . ',900',
+            'removed' => $removed, 'join' => false, 'lines' => ['Line ' . $n . '.'], 'class' => '',
+        ];
+
+        return [
+            'focus' => 'external:7:/m/a.en.srt', 'external' => true, 'videoName' => 'S01E05', 'name' => 'a.en.srt', 'position' => 1, 'total' => 1, 'previous' => '', 'next' => '',
+            'state' => 'ready', 'reason' => '', 'mercureUrl' => 'https://hub.test/.well-known/mercure', 'playerKind' => 'text', 'videoId' => 7, 'kind' => 'parts',
+            'found' => 'Moves 3 lines in 2 parts, from 0.5 seconds earlier to 0.5 seconds earlier.', 'refusal' => '',
+            'facts' => [['label' => 'Spoken Lines', 'value' => '4 of 4'], ['label' => 'How Sure', 'value' => 'Sure', 'tooltip' => 'The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.']],
+            'coversOnlyPart' => '', 'takenOut' => 'Lines 2 and 4 are taken out.',
+            'strip' => ['lengthMs' => 20_000, 'speech' => [[1_000, 2_000]], 'now' => [[4_000, 6_000]], 'after' => [[3_500, 5_500]], 'joins' => []],
+            'parts' => [['number' => 1, 'lines' => '1', 'at' => '', 'moves' => '0.5 seconds earlier', 'speed' => 'No Change', 'sure' => 'Fairly sure', 'sureReason' => 'This part fits here 2.6 times better than anywhere else.', 'seekMs' => 0]],
+            'keepEvery' => false,
+            'rows' => [$row(1, false, ''), $row(2, true, 'can_keep'), $row(3, false, 'kept'), $row(4, true, 'can_place')],
+            'source' => ['kind' => 'text', 'text' => ''], 'after' => ['kind' => 'text', 'text' => ''],
+            'audioTracks' => [['value' => '0', 'label' => 'Chosen by Tabularr']], 'audioTrack' => '0', 'otherTrack' => null,
+            'speeds' => 'No Change', 'speedOptions' => [['value' => 'pal', 'label' => 'Changes to and from 25 fps']], 'speedChoice' => 'pal',
+            'options' => [], 'result' => null,
+        ];
+    }
+
+    /** @param array<string, mixed> $panel */
+    private static function render(array $panel): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-step-speech.php', ['panel' => $panel, 'cspNonce' => 'n']);
+    }
+
+    /**
+     * The elements a query finds, because every query here names elements.
+     *
+     * @return list<\DOMElement>
+     */
+    private static function nodes(string $html, string $query): array
+    {
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
+        $found = (new \DOMXPath($document))->query($query);
+        self::assertNotFalse($found, $query);
+        $elements = [];
+        foreach ($found as $node) {
+            if ($node instanceof \DOMElement) {
+                $elements[] = $node;
+            }
+        }
+
+        return $elements;
+    }
+
+    /** @return list<string> */
+    private static function texts(string $html, string $query): array
+    {
+        $texts = [];
+        foreach (self::nodes($html, $query) as $node) {
+            $texts[] = trim($node->textContent);
+        }
+
+        return $texts;
+    }
+}

@@ -339,14 +339,14 @@ class EpisodeOrderReviewRepository
      * @param string $tmdb The provider type of TMDB.
      * @param string $tvdb The provider type of TheTVDB.
      * @param string $setOrderTask The task key of Set Episode Order in Media Servers.
-     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
+     * @return Result<array<int, array{manager?: array{service: string, order: string, name: string, connectionId: int, slug: string}, servers?: list<array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo: bool, readsFrom: string, key: string, remoteId: string, run?: array{status: string, wish: string, error: string}}>, tabularr?: array<string, array{chosenAt: string, changedAt: string}>}>>
      */
     public function appOrders(array $titleIds, string $tmdb, string $tvdb, string $setOrderTask): Result
     {
         $in = SqlBoundList::in('mt.id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the winning row subquery is a literal built from constants */
         $managers = $this->runner->fetchAll(
-            'SELECT mt.id AS media_title_id, st.service, st.episode_order, st.episode_order_name
+            'SELECT mt.id AS media_title_id, st.service, st.episode_order, st.episode_order_name, st.connection_id, st.slug
                FROM media_titles mt
                JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
               WHERE ' . $in->sql,
@@ -360,7 +360,7 @@ class EpisodeOrderReviewRepository
         $of = SqlBoundList::in('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         /* sql-identifier: the in-use predicate is literal SQL over a literal alias */
         $servers = $this->runner->fetchAll(
-            'SELECT s.media_title_id, s.connection_id, c.name, c.config_key, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
+            'SELECT s.media_title_id, s.connection_id, c.name, c.config_key, s.service, s.remote_id, s.episode_order, s.remote_episode_order, s.remote_episode_order_name, s.remote_episode_orders_json,
                     (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
                     (SELECT l.reads_nfo FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS reads_nfo,
                     CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
@@ -407,6 +407,8 @@ class EpisodeOrderReviewRepository
                 'service' => RowCast::string($row['service'] ?? null),
                 'order'   => RowCast::string($row['episode_order'] ?? null),
                 'name'    => RowCast::string($row['episode_order_name'] ?? null),
+                'connectionId' => RowCast::int($row['connection_id'] ?? null),
+                'slug'    => RowCast::string($row['slug'] ?? null),
             ];
         }
         $seen = [];
@@ -429,6 +431,7 @@ class EpisodeOrderReviewRepository
                 'readsNfo'     => RowCast::int($row['reads_nfo'] ?? null) === 1,
                 'readsFrom'    => RowCast::string($row['reads_from'] ?? null),
                 'key'          => RowCast::string($row['config_key'] ?? null),
+                'remoteId'     => RowCast::string($row['remote_id'] ?? null),
             ] + (isset($runs->getValue()[$titleId][$connectionId]) ? ['run' => $runs->getValue()[$titleId][$connectionId]] : []);
         }
 

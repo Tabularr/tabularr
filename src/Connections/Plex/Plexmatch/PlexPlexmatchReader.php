@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchEpisode;
 use App\MediaServer\Plexmatch\PlexmatchLibrary;
 use App\MediaServer\Plexmatch\PlexmatchReader;
@@ -85,7 +86,7 @@ final class PlexPlexmatchReader implements PlexmatchReader
         $orders = [];
         foreach (Json::decodeArrayOrEmpty($order['remote_episode_orders_json'] ?? '') as $one) {
             if (is_array($one)) {
-                $orders[] = ['id' => Cast::toString($one['id'] ?? ''), 'name' => Cast::toString($one['name'] ?? ''), 'tmdb' => Cast::toString($one['tmdb'] ?? '')];
+                $orders[] = ['id' => Cast::toString($one['id'] ?? ''), 'name' => ShowOrder::of(Cast::toString($one['id'] ?? ''), Cast::toString($one['name'] ?? ''), stopped: ($one['stopped'] ?? false) === true)->name, 'tmdb' => Cast::toString($one['tmdb'] ?? '')];
             }
         }
 

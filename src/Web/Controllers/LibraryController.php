@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\Config;
+use App\Config\LibraryPathOverlap;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryDefaultView;
@@ -57,6 +58,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\MediaInfoWaitingCallout;
 use App\Web\Presenters\OwedRefreshCallout;
+use App\Web\Presenters\PathDisplay;
 use App\Web\Presenters\PathStatusPresenter;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\ConnectionFirstFill;
@@ -135,6 +137,7 @@ class LibraryController
         private readonly LibraryEditLock                           $libraryEditLock,
         private readonly LibraryRemoval                            $libraryRemoval,
         private readonly PurgeScannedDataLauncher                  $purgeLauncher,
+        private readonly PathDisplay                               $pathDisplay,
     ) {}
 
     public function index(Request $request): Response
@@ -213,7 +216,7 @@ class LibraryController
             $this->logger->notice('verifyPath path does not exist on disk path=' . Cast::toString($payload['path'] ?? $candidatePath), LogCategory::forClass(self::class));
             return Response::json([
                 'ok'    => false,
-                'error' => 'Path does not exist on disk: ' . Cast::toString($payload['path'] ?? $candidatePath),
+                'error' => 'Path does not exist on disk: ' . $this->pathDisplay->display(Cast::toString($payload['path'] ?? $candidatePath)),
                 'data'  => $payload,
             ], 400);
         }
@@ -465,7 +468,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertLibrary saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
 
@@ -531,7 +534,7 @@ class LibraryController
         $removed = $this->libraryRemoval->removeLibraryUnderLock($deleteId);
         if ($removed->isFailure()) {
             $this->logger->notice('deleteLibrary failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed, $this->pathDisplay->display(...))], 400);
         }
 
         return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
@@ -634,7 +637,7 @@ class LibraryController
             return $answer(
                 '<span class="dir-status--warn"><i class="' . Icon::StatusWarning->classes() . '"></i>'
                 . ' Folder exists, but it is already covered by <code>'
-                . ViewEscape::escape($duplicate) . '</code>.</span>',
+                . ViewEscape::escape($this->pathDisplay->display($duplicate)) . '</code>.</span>',
             );
         }
 
@@ -1105,7 +1108,7 @@ class LibraryController
                 $this->logger->notice('upsertPath path overlap path=' . $normalized . ' overlaps=' . $existingNorm, LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
-                    'error' => 'Path overlaps with "' . $existingNorm . '". Paths must not be parent/child of each other.',
+                    'error' => LibraryPathOverlap::refusal($normalized, $existingNorm)->spelled($this->pathDisplay->display(...)),
                 ], 400);
             }
         }
@@ -1193,7 +1196,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertPath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         $savedPath = $this->pathMetadata->stored($pathValue);
@@ -1269,7 +1272,7 @@ class LibraryController
                 $this->logger->notice('updatePaths selected path not found path=' . LogText::path($target['path']), LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
-                    'error' => 'A selected path is no longer in ' . SettingsPath::Libraries->value . ': ' . $target['path'] . '. Close the dialog and select the paths again.',
+                    'error' => 'A selected path is no longer in ' . SettingsPath::Libraries->value . ': ' . $this->pathDisplay->display($target['path']) . '. Close the dialog and select the paths again.',
                 ], 400);
             }
             $found[$target['library'] . "\0" . PathNormalizer::onDiskKey($target['path'])] = [$libraryIndex, $pathIndex, $stored];
@@ -1318,7 +1321,7 @@ class LibraryController
         $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('updatePaths saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $plans = [];
         foreach ($before as $path => $stored) {
@@ -1544,7 +1547,7 @@ class LibraryController
         $removed = $this->libraryRemoval->removePathUnderLock($libraryKey, $origPath);
         if ($removed->isFailure()) {
             $this->logger->notice('deletePath failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed, $this->pathDisplay->display(...))], 400);
         }
 
         return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
@@ -1638,7 +1641,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('movePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         $libraryIds = array_values(array_filter([
@@ -1650,7 +1653,7 @@ class LibraryController
         $configHash = Cast::toString(is_array($savedValue) ? $savedValue['config_hash'] ?? '' : '');
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', LogText::path($origPath), $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
-        $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
+        $saved = sprintf('Moved the path "%s" to the library "%s"', $this->pathDisplay->display(Cast::toString($moved['path'] ?? $origPath)), $targetName !== '' ? $targetName : $targetKey);
 
         $libraries = [];
         $libsResult = $this->libraryRepository->listLibrariesWithPaths();

@@ -56,9 +56,8 @@ use App\Web\Presenters\ViewEscape;
  *
  * Orange marks only a media server that shows files as the wrong episode, and teal everything
  * else that needs a look, as the badges and the marks of the season table do. Such a server's cell
- * in the season table, its line in the callout where the table has no cell for it, and its panel are
- * each a button that opens the server's
- * Set Episode Order over the page, on the order the server shows the series in now, with those files
+ * in the season table, and its line in the callout where the table has no cell for it, are each a
+ * button that opens the server's Set Episode Order over the page, on the order the server shows the series in now, with those files
  * marked and what fixes them at its top, so closing it leaves the card, the list, and its scroll as
  * they were.
  *
@@ -76,8 +75,8 @@ $viewGroup = isset($viewGroup) && is_string($viewGroup) ? $viewGroup : '';
 $viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
 $movedTo = !($inList ?? false) && $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
 $group = $row->group;
-// A media server's line that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
-$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');
+// A media server's line in the callout that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
+$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them.', $type !== '' ? $type : 'Media Servers');
 $wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
     ? ViewEscape::escape($text)
     : '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
@@ -246,18 +245,12 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     </div>
                     <?php if (in_array($panel->action, [EpisodeOrderWayAction::WritePlexmatch, EpisodeOrderWayAction::Rename, EpisodeOrderWayAction::RefreshInPlex], true)): ?><span class="pm-reach__status"></span><?php endif; ?>
                     <?php if ($panel->warn !== ''): ?><p class="pm-reach__warn"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($panel->warn) ?></p><?php endif; ?>
-                    <?php if ($panel->fact !== '' && $panel->factWrong): ?>
-                        <p class="pm-reach__fact"><?= $wrongButton($panel->fact, $panel->connection, $panel->typeLabel) ?></p>
-                    <?php elseif ($panel->fact !== ''): ?>
-                        <p class="pm-reach__fact"><?= ViewEscape::escape($panel->fact) ?></p>
-                    <?php endif; ?>
                     <?php if ($panel->predicts): ?>
                         <?php // A card asks a server nothing, so the count comes from the read the Set dialog kept, and until it arrives the panel says no read is kept.?>
                         <p class="pm-reach__why" hx-get="<?= ViewEscape::escape('/partials/title/' . $row->titleId . '/set-episode-order/would-show?' . http_build_query(['connection' => $panel->connection, 'wish' => $panel->wish, 'server' => $panel->name], '', '&', PHP_QUERY_RFC3986)) ?>" hx-trigger="load" hx-swap="outerHTML"><?= ViewEscape::escape(OrderPrediction::notKept($panel->name)) ?></p>
                     <?php elseif ($panel->why !== ''): ?>
                         <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
                     <?php endif; ?>
-                    <?php if ($panel->after !== ''): ?><p class="pm-reach__why"><?= ViewEscape::escape($panel->after) ?></p><?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>

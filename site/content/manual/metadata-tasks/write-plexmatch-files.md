@@ -55,7 +55,7 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 
 1. It works one series at a time, and each series is one row of the run, named after the series.
 2. It leaves alone a `.plexmatch` it did not write. It knows its own files by a fingerprint of the whole text, so a single line that you or another program adds makes the file yours, and the task stops touching it.
-3. It asks Plex which order it shows the series in, and which orders it lists for it. A series whose files are all at the same episode numbers in one of them gets no file, and the result names the order, because [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) writes nothing beside your videos. TVDB's order counts only for a series that ended, because Plex gets no new episodes of TVDB's.
+3. It asks Plex which order it shows the series in. A series whose files are all at the same episode numbers in that order, and that Plex shows right, gets no file, and the result names the order. A series that Plex could show in another order with every file at its own number still gets the file for the order Plex shows it in, because the task never changes the order. To use that other order instead, set it with [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers), which writes nothing beside your videos.
 4. It plans a line for each file whose episode Tabularr is sure of and whose name says another number, in the numbers of the TMDB order Plex uses now. [Episode orders](/manual/media-table/episode-orders) explains how Tabularr knows, and where you say which episode a file holds.
 5. With *Keep Watch History* on, it saves what people watched of the series. One run writes one save for each Plex server, listed under {page:Settings.Backups}, and those of the ten newest runs are kept. Each series after the first is read again right before its turn, and gets a save of its own where a mark was set since. A series whose watch history cannot be read then is left as it is.
 6. It writes the file.
@@ -154,5 +154,5 @@ A dry run over a folder of anime.
 | Lanternfish (2019) | Would write 24 lines for 37 files |
 | Paper Harbor (2011) | Would write 96 lines for 104 files. 8 files get no line for holding several episodes |
 | Cloud Chefs (2004) | Its .plexmatch was written by someone else |
-| Detective Marlow (1996) | Plex lists The Movie Database (Absolute), which has every file at its own episode number |
+| Detective Marlow (1996) | Would write 13 lines for 26 files |
 | Harbor Lights (2016) | Its Plex library reads NFO files, which a .plexmatch turns off |

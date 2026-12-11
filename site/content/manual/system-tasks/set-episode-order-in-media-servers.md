@@ -45,7 +45,7 @@ It sets the episode order of a series on one of your media servers, for one seri
 
 <!-- task:summary 79e7bc1a -->
 
-1. The dialog reads the series from Plex, with the orders Plex offers for it at that moment, under Plex's own names. Plex adds "Deprecated" to the name of an order it no longer offers, and the dialog leaves the word out and says "Plex stopped offering it" under *Order Now* instead, so an order has one name in every column. While the dialog reads, it says so, and after a few seconds it adds that a series with many episodes takes longer to read. Tabularr keeps what it read, so the next time you open the dialog it shows the series at once, as [What the dialog keeps](#what-the-dialog-keeps) explains.
+1. The dialog reads the series from Plex, with the orders Plex offers for it at that moment, under Plex's own names, and offers every one of them under *New Order*. Plex still offers TVDB's orders, under names such as `Deprecated - TheTVDB (Aired)`, or `TheTVDB (Aired)` for a series Plex shows in TMDB's order, but Plex has gotten no new data from TVDB since December 3, 2026. The dialog keeps the names Plex gives and says "Not updated" under *Order Now* when the series is in one of them, whichever name Plex uses. Choosing one for a series that has not ended adds a warning that new episodes and changes at TVDB do not reach Plex in that order, and in the list of several series, "Not updated" under *New Order* says the same when you point at it. Once Plex no longer lists an order, the dialog no longer offers it. While the dialog reads, it says so, and after a few seconds it adds that a series with many episodes takes longer to read. Tabularr keeps what it read, so the next time you open the dialog it shows the series at once, as [What the dialog keeps](#what-the-dialog-keeps) explains.
 2. It asks Plex's metadata service which episode the chosen order puts at each file's number, and lists every file before and after. With several series the dialog shows twenty at a time and reads only the page you see, five series in each request, one request after another. A series whose read gets no answer, such as when the connection to Tabularr drops for a moment, says "Tabularr could not read this series." in its row, the reading goes on with the next series, and the dialog says at the end how many series it could not read. Such a series is still set to the order you choose, because the task reads it again when it runs.
 3. With *Preserve Watch History for This Series* checked, the task saves what every account has watched of each series whose change can move watch marks, in a single save, and reads the accounts a few at a time. A series whose episodes all keep their season is not saved, and neither is a series *Pin to TVDB* sets in a single library, because a pin moves no episode.
 4. It reads each series again, and when the run saves several, the watch history of each one it saved too, so a mark set since the start goes to the right episode. If the watch history cannot be read then, the series is left out. It sets the order and reads the series from Plex once right after, so a series takes a second or two. Plex shows each file as its metadata service lists the order, which the dialog showed before the change, so a file that the list gives another episode, or none, is named in the run's result and is no fault of the run. A file Plex has not moved yet when the task reads it waits for Plex, and {task:aaae34bd} reads the series again after 1, 5, and 15 minutes. A file Plex still shows otherwise after the last of those reads is named in a warning in the series' row under *Episode: Set in Media Servers*. Where Tabularr wrote a .plexmatch file for the series that gives its files their episodes in another order, the task empties that file after it sets the order and asks Plex to scan the series' folder, because Plex keeps the episodes such a file gave after the order changes. A .plexmatch file Tabularr did not write, or one changed since, is never touched.
@@ -98,6 +98,8 @@ Putting marks back needs *Allow Writing Watch History* on the Plex connection. W
 ### A series in two libraries
 
 Plex keeps a single order for a series across the whole server. Setting it in one library sets it in the other too, and the dialog names both, each on a line of its own in the *Libraries* column, where a long name is shortened and its whole name shows when you point at it. The two libraries share watched marks, and the marks in the second one sit on the wrong episodes until Plex has refreshed the series there, so the task asks for that refresh, and the reads after 1, 5, and 15 minutes see it end. A file Plex matched to nothing has separate marks in each library. Once the order matches it, both libraries show the same mark.
+
+The counts above the list count each file once when both libraries hold it, as two libraries over one folder do, so they match the filters, which count the library chosen under *Library*. Libraries that hold files of their own are counted apart, and each count names its library, such as "4 stay right in Series KIDS".
 
 ### Undo
 
@@ -163,13 +165,17 @@ Nothing overrides it. It has no schedule and no setting of its own, so the choic
 
 Plex adds them when it refreshes a series. When Plex lists no TMDB order for a series but TMDB's own, the dialog says so, and its *Refresh in Plex* button asks Plex to refresh the series. An order Plex does not offer is never sent, because Plex would accept it and then match none of the episodes.
 
+### A server that does not answer
+
+The dialog and the run name the connection, with the address and why, such as "Lab Jellyfin did not answer, so Tabularr could not read the series there. Nothing is accepting connections at 192.168.1.20:8096." A server the connection monitor already found unavailable is not asked, and the dialog says since when.
+
 ### Accounts that cannot be put back
 
 When the order is set, the task names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.
 
 ### Plex no longer gets new data from TVDB
 
-Since December 3, 2026, Plex gets no new data from TVDB. What Plex already holds for a series stays, and the change is about what comes after, which is new seasons and new episodes. What Plex does with a series pinned to TVDB since then is not known yet, and the dialog of *Pin to TVDB* says so. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains which of your series that touches and what each way forward costs.
+Since December 3, 2026, Plex gets no new data from TVDB. Plex still offers TVDB's orders, and you can still set a series to one of them, in Plex or here. What Plex already holds for a series stays, and the change is about what comes after: episodes added and changes made at TVDB after that day do not reach Plex in TVDB's orders. That matters for a series that has not ended, so the dialog warns before you choose one of them for such a series, and the dialog of *Pin to TVDB* says the same of a pinned series. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains which of your series that touches and what each way forward costs.
 
 ### It takes a while
 

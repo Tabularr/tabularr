@@ -124,7 +124,7 @@ final class TagSetImporterTest extends TestCase
         $imported = $this->importer->apply(self::set(), []);
 
         self::assertTrue($imported->isSuccess(), $imported->getMessage());
-        self::assertSame('Added 2 tags, 1 group, and 2 rules, each off. Look at each rule’s preview and turn it on to tag the titles it matches.', $imported->getMessage());
+        self::assertSame('Added 2 tags, 1 group, and 2 rules, each off. Preview in a rule’s menu shows the titles it would tag, and turning the rule on tags them.', $imported->getMessage());
         self::assertSame(
             [['Dolby Vision', 'Dynamic HDR.', 'style-violet', 'fa-sun', 'Video', 1], ['Remux', '', 'style-amber', 'fa-compact-disc', 'Video', 0]],
             $this->rows('SELECT t.label, t.description, t.color, t.icon, g.name, t.show_in_media_panel FROM tags t JOIN tag_groups g ON g.id = t.group_id ORDER BY t.label'),

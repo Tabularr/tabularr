@@ -61,7 +61,7 @@ final readonly class ConnectionAvailabilityHealthCheck implements HealthCheck
             }
             $affected[] = [
                 $connection->name !== '' ? $connection->name : $connection->id,
-                $dates->absolute($outage->since),
+                $dates->absoluteUnbroken($outage->since),
                 $outage->failure,
                 ConnectionTypes::find($connection->type)?->role === ConnectionRole::SubtitleManager ? ConnectionTypeCatalog::label($connection->type) : '',
             ];

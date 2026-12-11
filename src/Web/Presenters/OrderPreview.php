@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderResult;
@@ -25,8 +26,11 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
  */
 final readonly class OrderPreview
 {
-    /** What Order Now and the New Order menu say of an order Plex marks as no longer offered. */
-    public const string STOPPED = 'Plex stopped offering it';
+    /**
+     * What Order Now says under an order Plex marks Deprecated, which Plex still offers but gets no
+     * new data for, in the words the In Plex column of a season table uses.
+     */
+    public const string DEPRECATED_NOTE = EpisodeOrderLine::NOT_UPDATED;
 
     /**
      * @param list<ServerShow> $shows The series in each library, none when Plex did not answer.
@@ -38,6 +42,8 @@ final readonly class OrderPreview
      * @param int|null $readAt When Plex was asked about the series, as a Unix time, null when it did not answer.
      * @param bool $kept Whether the answer is a kept read of an earlier open rather than Plex's answer now.
      * @param string $server The type of the media server the series is read from, such as Plex or Jellyfin, which the dialog names.
+     * @param bool $goesOn Whether a provider says the series goes on, so new episodes still come, which says whether an order
+     *                     Plex gets no new data for costs the series anything.
      */
     public function __construct(
         public int $titleId,
@@ -51,7 +57,22 @@ final readonly class OrderPreview
         public ?int $readAt = null,
         public bool $kept = false,
         public string $server = 'Plex',
+        public bool $goesOn = false,
     ) {}
+
+    /**
+     * What the order chosen costs the series where Plex marks it Deprecated and the series has not
+     * ended: Plex gets no new data from TVDB, so new episodes do not reach Plex in that order. '' for
+     * every other order and for a series that ended.
+     */
+    public function deprecatedCost(DateFormatter $dates): string
+    {
+        $show = $this->shows[0] ?? null;
+
+        return $show !== null && $this->goesOn && $this->orderId !== null && $show->noLongerUpdated($this->orderId)
+            ? EpisodeOrderLine::tvdbContinuingCost($dates)
+            : '';
+    }
 
     /** Whether the read is older than {@see SettingsRegistry::EPISODE_ORDER_READ_STALE_SECONDS}, so the dialog marks it. */
     public function isStale(int $now): bool
@@ -101,8 +122,8 @@ final readonly class OrderPreview
     /**
      * The orders to choose from, Library Default last on a server that has a library order. Jellyfin
      * and Emby list their Aired order under the empty ID, which on Plex is Library Default, so there
-     * Aired stands in its place. An order Plex stopped offering says so with the words Order Now says
-     * it with, so the menu and the columns agree.
+     * Aired stands in its place. Each order has the name the server lists it by, so an order Plex
+     * marks Deprecated says so as it does in Plex.
      *
      * @return list<array{value: string, label: string, selected: bool}>
      */
@@ -111,7 +132,7 @@ final readonly class OrderPreview
         $choices = [];
         foreach ($this->shows === [] ? [] : $this->shows[0]->orders as $order) {
             // Jellyfin and Emby list Aired under the empty ID, which a wish names as the library's order.
-            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->stopped ? $order->name . ', ' . self::STOPPED : $order->name, 'selected' => $order->id === $this->orderId];
+            $choices[] = ['value' => $order->id === '' ? 'library' : 'order:' . $order->id, 'label' => $order->name, 'selected' => $order->id === $this->orderId];
         }
         if (!$this->listsUnset()) {
             $choices[] = ['value' => 'library', 'label' => 'Library Default', 'selected' => $this->orderId === ''];
@@ -239,13 +260,7 @@ final readonly class OrderPreview
      */
     public function shownWrongCount(): int
     {
-        $files = [];
-        foreach ($this->plan === null ? [] : array_filter($this->plan->all(), self::shownWrong(...)) as $episode) {
-            $paths = $episode->now->paths;
-            $files[$paths === [] ? 'item:' . $episode->now->remoteId : 'path:' . min($paths)] = true;
-        }
-
-        return count($files);
+        return $this->plan?->files(self::shownWrong(...)) ?? 0;
     }
 
     /** What the Shown As column says of what the server shows of a file now. */
@@ -265,22 +280,19 @@ final readonly class OrderPreview
      */
     public function mixes(): int
     {
-        return $this->plan === null ? 0 : count(array_filter(
-            $this->plan->all(),
-            fn(PlannedEpisode $episode): bool => $episode->mixes() && !$this->movesUntilRefresh($episode),
-        ));
+        return $this->plan?->files(fn(PlannedEpisode $episode): bool => $episode->mixes() && !$this->movesUntilRefresh($episode)) ?? 0;
     }
 
     /** How many files of other libraries would have a mark that moves until Plex refreshes the series there, if an account had watched them. */
     public function moves(): int
     {
-        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->movesUntilRefresh(...)));
+        return $this->plan?->files($this->movesUntilRefresh(...)) ?? 0;
     }
 
     /** How many files would mix or move their watch marks if an account had watched them, which the Watch History Mixes filter shows. */
     public function marksCanMove(): int
     {
-        return $this->plan === null ? 0 : count(array_filter($this->plan->all(), $this->marksCanMoveOn(...)));
+        return $this->plan?->files($this->marksCanMoveOn(...)) ?? 0;
     }
 
     /**
@@ -322,13 +334,13 @@ final readonly class OrderPreview
         if ($this->plan->isSame()) {
             return ['text' => 'No Change', 'tone' => BadgeTone::Neutral];
         }
-        $total = count($this->plan->all());
+        $total = $this->plan->files();
         $of = ' of ' . CountFormatter::format($total);
         $notRight = $this->plan->notRight();
         if ($notRight > 0) {
             return ['text' => CountFormatter::format($notRight) . $of . ' not right', 'tone' => BadgeTone::Danger];
         }
-        $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
+        $unknown = $this->plan->files(static fn(PlannedEpisode $episode): bool => $episode->result === OrderResult::Unknown);
         if ($unknown > 0) {
             return ['text' => CountFormatter::format($unknown) . $of . ' not known', 'tone' => BadgeTone::Neutral];
         }
@@ -345,20 +357,22 @@ final readonly class OrderPreview
         if ($this->plan->isSame()) {
             return [['text' => 'No Change', 'tone' => BadgeTone::Neutral]];
         }
-        $counts = $this->plan->counts();
         $badges = [];
-        foreach ([
-            [OrderResult::StaysRight, 'stays right', 'stay right', BadgeTone::Neutral],
-            [OrderResult::BecomesRight, 'becomes right', 'become right', BadgeTone::Success],
-            [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong', BadgeTone::Danger],
-            [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched', BadgeTone::Danger],
-            [OrderResult::StaysWrong, 'stays wrong', 'stay wrong', BadgeTone::Warning],
-            [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched', BadgeTone::Warning],
-            [OrderResult::Unknown, 'is not known', 'are not known', BadgeTone::Neutral],
-        ] as [$result, $one, $many, $tone]) {
-            $count = $counts[$result->value] ?? 0;
-            if ($count > 0) {
-                $badges[] = ['text' => CountFormatter::withNoun($count, $one, $many), 'tone' => $tone];
+        foreach ($this->plan->countsByLibrary() as $library => $counts) {
+            $in = $library === '' ? '' : ' in ' . $library;
+            foreach ([
+                [OrderResult::StaysRight, 'stays right', 'stay right', BadgeTone::Neutral],
+                [OrderResult::BecomesRight, 'becomes right', 'become right', BadgeTone::Success],
+                [OrderResult::BecomesWrong, 'becomes wrong', 'become wrong', BadgeTone::Danger],
+                [OrderResult::BecomesUnmatched, 'becomes unmatched', 'become unmatched', BadgeTone::Danger],
+                [OrderResult::StaysWrong, 'stays wrong', 'stay wrong', BadgeTone::Warning],
+                [OrderResult::StaysUnmatched, 'stays unmatched', 'stay unmatched', BadgeTone::Warning],
+                [OrderResult::Unknown, 'is not known', 'are not known', BadgeTone::Neutral],
+            ] as [$result, $one, $many, $tone]) {
+                $count = $counts[$result->value] ?? 0;
+                if ($count > 0) {
+                    $badges[] = ['text' => CountFormatter::withNoun($count, $one, $many) . $in, 'tone' => $tone];
+                }
             }
         }
 

@@ -994,6 +994,17 @@
     color: var(--text-emphasis);
 }
 
+/* A run that completed with errors, or failed, may have done none of its work, so its Progress
+   bar, which says only how far the run went, takes the color of its status rather than reading
+   as success. task-stage-monitor.js keeps the two flags current. */
+[data-run-errors="1"] .tms-overall {
+    --progress-color: var(--task-status-completed-with-errors);
+}
+
+[data-run-failed="1"] .tms-overall {
+    --progress-color: var(--task-result-failed);
+}
+
 /* One grid serves the whole list rather than one per row.
    The columns are shared, or each row sizes its own label track and the details land
    at a different x on every line, which is what a list of library names, no two the
@@ -1061,6 +1072,16 @@
 
 .tms-stage.is-done .tms-stage-icon {
     color: var(--success-icon);
+}
+
+.tms-stage.is-failed .tms-stage-icon {
+    color: var(--danger-icon);
+}
+
+/* A step that finished with part of its work undone carries the warning color of a run that
+   completed with errors, so it never reads as a step that did all its work. */
+.tms-stage.is-partial .tms-stage-icon {
+    color: var(--warning-icon);
 }
 
 .tms-stage-label {

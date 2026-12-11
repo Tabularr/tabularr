@@ -231,6 +231,135 @@ final class TrackPresetResultPresenterTest extends TestCase
     }
 
     /**
+     * Edit Tracks keeps the Japanese subtitle by hand, which the preset removes, and removes
+     * the English one by hand, so the result shows what Apply writes: the Japanese track kept
+     * after the tracks the preset keeps, and the English one removed, each with the reason.
+     */
+    public function testAHandEditKeepsOrRemovesATrackAsApplyDoesAndSaysSoInTheTip(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'text' => ['keep' => ['mode' => 'except', 'languages' => ['ja']]]],
+            [7 => ['keep' => true], 5 => ['keep' => false]],
+        );
+        $text = $this->bySourceOrder($this->group($view, 'text')['after']);
+
+        self::assertFalse($text[7]['removed']);
+        self::assertSame('S3', $text[7]['position']);
+        self::assertSame('Kept by a hand edit in Edit Tracks. Without it, Tracks to Keep removes this track.', $text[7]['tip']);
+        self::assertSame([['label' => 'Forced', 'tone' => BadgeTone::Warning]], $text[7]['badges']);
+        self::assertTrue($text[5]['removed']);
+        self::assertSame('–', $text[5]['position']);
+        self::assertSame('Removed by a hand edit in Edit Tracks.', $text[5]['tip']);
+        self::assertSame(['S1', 'S2'], [$text[6]['position'], $text[8]['position']]);
+        self::assertSame('3 kept, 1 removed', $this->group($view, 'text')['summary']);
+    }
+
+    public function testALanguageATitleAndAFlagSetByHandShowAndAreNamedInTheTip(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'text' => ['keep' => ['mode' => 'except', 'languages' => ['ja']]]],
+            [6 => ['language' => 'de', 'title' => 'By Hand', 'flags' => ['forced' => 'on']]],
+        );
+        $row = $this->bySourceOrder($this->group($view, 'text')['after'])[6];
+
+        self::assertSame(['de', 'By Hand', true], [$row['language'], $row['name'], $row['changed']]);
+        self::assertSame('Changed by a hand edit in Edit Tracks.', $row['tip']);
+        self::assertContains(['label' => 'Forced', 'tone' => BadgeTone::Warning], $row['badges']);
+    }
+
+    public function testAHandEditThatPutsBackWhatThePresetChangesShowsTheTrackAsItIs(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'audio' => ['default' => ['mode' => 'position', 'position' => 2]]],
+            [1 => ['flags' => ['default' => 'leave']], 2 => ['flags' => ['default' => 'leave']]],
+        );
+        $audio = $this->bySourceOrder($this->group($view, 'audio')['after']);
+
+        self::assertSame([['label' => 'Default', 'tone' => BadgeTone::Accent]], $audio[1]['badges']);
+        self::assertSame([], $audio[2]['badges']);
+        self::assertSame('', $audio[2]['tip']);
+    }
+
+    /**
+     * Edit Tracks drags the Japanese audio track to the top, so Apply writes it first and the
+     * English tracks it passed after it. The result lists them in that order, numbered as Apply
+     * writes them, and says the hand edit moved them.
+     */
+    public function testATrackOrderDraggedByHandShowsAsApplyWritesItAndSaysSoInTheTip(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'audio' => ['default' => ['mode' => 'leave']]],
+            [0 => ['order' => 0], 3 => ['order' => 1], 1 => ['order' => 2], 2 => ['order' => 3], 4 => ['order' => 4]],
+        );
+        $audio = $this->group($view, 'audio')['after'];
+
+        self::assertSame([3, 1, 2, 4], array_column($audio, 'sourceOrder'));
+        self::assertSame(['A1', 'A2', 'A3', 'A4'], array_column($audio, 'position'));
+        self::assertSame([true, true, true, false], array_column($audio, 'changed'));
+        self::assertSame('Changed by a hand edit in Edit Tracks.', $audio[0]['tip']);
+        self::assertSame('Changed by a hand edit in Edit Tracks.', $audio[1]['tip']);
+        self::assertSame('', $audio[3]['tip']);
+        self::assertSame('All kept', $this->group($view, 'audio')['summary']);
+    }
+
+    /**
+     * The preset's Order puts Japanese first, and a hand order in Edit Tracks puts the tracks
+     * back as the file has them, so Apply leaves them in place and the tip says why.
+     */
+    public function testAHandOrderThatKeepsTracksWhereThePresetMovesThemSaysSoInTheTip(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'audio' => ['order' => ['mode' => 'sort', 'rules' => [['by' => 'language', 'values' => ['ja']]]]]],
+            [0 => ['order' => 0], 1 => ['order' => 1], 2 => ['order' => 2], 3 => ['order' => 3], 4 => ['order' => 4]],
+        );
+        $audio = $this->group($view, 'audio')['after'];
+
+        self::assertSame([1, 2, 3, 4], array_column($audio, 'sourceOrder'));
+        self::assertSame(['A1', 'A2', 'A3', 'A4'], array_column($audio, 'position'));
+        self::assertSame([false, false, false, false], array_column($audio, 'changed'));
+        self::assertSame('Kept in its place by a hand edit in Edit Tracks. Without it, Order moves this track.', $audio[2]['tip']);
+        self::assertSame('', $audio[3]['tip']);
+    }
+
+    /** A subtitle kept by hand and dragged to the top shows first, with both reasons. */
+    public function testATrackKeptByHandAndDraggedFirstShowsFirst(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'text' => ['keep' => ['mode' => 'except', 'languages' => ['ja']]]],
+            [7 => ['keep' => true, 'order' => 5], 5 => ['order' => 6], 6 => ['order' => 7], 8 => ['order' => 8]],
+        );
+        $text = $this->group($view, 'text')['after'];
+
+        self::assertSame([7, 5, 6, 8], array_column($text, 'sourceOrder'));
+        self::assertSame(['S1', 'S2', 'S3', 'S4'], array_column($text, 'position'));
+        self::assertSame(
+            'Kept by a hand edit in Edit Tracks. Without it, Tracks to Keep removes this track. Changed by a hand edit in Edit Tracks.',
+            $text[0]['tip'],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $recipe
+     * @param array<int, array{keep?: bool, language?: string, title?: string, flags?: array<string, 'on'|'off'|'leave'>, order?: int<0, max>}> $handEdits
+     * @return ResultView
+     */
+    private function presentWithHandEdits(array $recipe, array $handEdits): array
+    {
+        [$snapshot, $preview, $parsed] = $this->compile($recipe);
+
+        return $this->presenter()->present($snapshot, $preview, $parsed, (new LanguageUtils())->getIso2ToNameMap(), $handEdits);
+    }
+
+    /**
+     * @param list<ResultTrack> $rows
+     * @return array<int, ResultTrack>
+     */
+    private function bySourceOrder(array $rows): array
+    {
+        return array_column($rows, null, 'sourceOrder');
+    }
+
+    /**
      * @param array<string, mixed> $recipe
      * @return ResultView
      */

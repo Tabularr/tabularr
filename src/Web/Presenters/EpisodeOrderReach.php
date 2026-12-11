@@ -7,10 +7,9 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says Done, a button, Not needed, Not possible, Not counted, Not yet, or Check in the server with
- * its reason, and names no order but the card's, which its sentences call "this order", except a
- * server's panel and the .plexmatch panel, which point to another order Plex lists because it shows
- * files wrong in the card's.
+ * says Done, a button, Not needed, Not possible, Not counted, Not yet, Check in the server, Change
+ * in the server, or Refresh in Plex with its reason, names no order but the card's, which its sentences call "this order", and its button
+ * acts on the card's order alone.
  */
 final readonly class EpisodeOrderReach
 {
@@ -40,10 +39,21 @@ final readonly class EpisodeOrderReach
 
     /**
      * The server shows the series in the card's order but shows some of its files as the wrong
-     * episode, lists no other order that has every file at its number, and a person checks the
-     * series in the server, which the reason says how.
+     * episode, so a person checks the series in the server, which the reason says how.
      */
     public const string CHECK = 'check';
+
+    /**
+     * Tabularr cannot move a Jellyfin or Emby server to the card's order, but a person can by
+     * changing the series' library in the server, which the reason says how.
+     */
+    public const string CHANGE = 'change';
+
+    /**
+     * Plex has not listed TMDB's orders for the series, and Tabularr knows no connection to ask
+     * Plex for a refresh with, so a person refreshes the series in Plex, which the reason says how.
+     */
+    public const string REFRESH = 'refresh';
 
     /** The place of Tabularr itself, which draws the brand's mark. */
     public const string TABULARR = 'tabularr';
@@ -63,7 +73,7 @@ final readonly class EpisodeOrderReach
     /**
      * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
-     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, or {@see CHECK}.
+     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see CHECK}, {@see CHANGE}, or {@see REFRESH}.
      * @param string $why The sentence under the state, '' for none.
      * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
@@ -71,11 +81,6 @@ final readonly class EpisodeOrderReach
      * @param string $url The page a link opens, for {@see EpisodeOrderWayAction::CorrectOnSite}.
      * @param string $linkLabel The link's tooltip, which says what the link opens, because its words
      *                          name only the site.
-     * @param string $fact What a media server shows of the series now, such as "Plex shows all 100
-     *                     files as the right episode.", under the panel's state, '' for any other place.
-     * @param bool $factWrong Whether the server shows some files wrong, which makes the fact a
-     *                        button that opens the server's Set Episode Order on the order it
-     *                        shows the series in now, with those files marked.
      * @param string $warn A sentence that stands before the panel's button, which says what pressing
      *                     it would make worse, '' for none.
      * @param string $connection The key of the media server's connection Set Episode Order opens on,
@@ -85,7 +90,6 @@ final readonly class EpisodeOrderReach
      * @param bool $predicts Whether `$why` counts what the server would show from TMDB's or TVDB's
      *                       episodes, which the card replaces with the count from the server's own
      *                       list of the order as soon as it has read it.
-     * @param string $after A sentence after `$why` that the count from the server's list leaves standing.
      */
     public function __construct(
         public string $place,
@@ -97,13 +101,10 @@ final readonly class EpisodeOrderReach
         public string $wish = '',
         public string $url = '',
         public string $linkLabel = '',
-        public string $fact = '',
-        public bool $factWrong = false,
         public string $warn = '',
         public string $connection = '',
         public string $typeLabel = '',
         public bool $predicts = false,
-        public string $after = '',
     ) {}
 
     /**
@@ -117,12 +118,6 @@ final readonly class EpisodeOrderReach
             'Emby'     => 'Set in Emby…',
             default    => 'Set in Plex…',
         };
-    }
-
-    /** The same panel with what its media server shows of the series now. */
-    public function withFact(string $fact, bool $wrong): self
-    {
-        return clone($this, ['fact' => $fact, 'factWrong' => $wrong]);
     }
 
     /** The same panel, whose count the card replaces with the one from the server's own list where `$predicts`. */
@@ -151,6 +146,8 @@ final readonly class EpisodeOrderReach
                 'Emby'     => 'Check in Emby',
                 default    => 'Check in Plex',
             },
+            self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',
+            self::REFRESH      => 'Refresh in Plex',
             default            => '',
         };
     }

@@ -36,18 +36,20 @@ let open = null;
  *
  * @param {Array<*>} catalog
  * @param {BuilderColumn[]} columns
- * @param {{attributes: string, empty: string, title: string}} options `attributes` is the
- *     cell's own markup, `empty` is the label and `title` the tooltip of a cell with no column.
+ * @param {{attributes: string, empty: string, title: string, wrap?: boolean}} options `attributes` is the
+ *     cell's own markup, `empty` is the label and `title` the tooltip of a cell with no column, and
+ *     `wrap` lets a narrow cell, such as a condition row's Column, wrap the whole name onto more
+ *     lines rather than cut it.
  * @returns {string}
  */
-export function columnTriggerHtml(catalog, columns, {attributes, empty, title}) {
+export function columnTriggerHtml(catalog, columns, {attributes, empty, title, wrap = false}) {
     const names = columns.map((column) => columnLabel(catalog, column));
     const first = columns.length > 0 ? columnNames(catalog, columns[0]) : null;
     const label = first === null ? escapeHtml(empty)
         : `<span class="columns-picker-trigger-source">${escapeHtml(first.source + COLUMN_SEPARATOR)}</span>`
             + `<span class="columns-picker-trigger-field"><bdi>${escapeHtml(first.field)}</bdi></span>`;
     const more = columns.length > 1 ? badgeHtml("+" + formatCount(columns.length - 1), {tone: "accent", small: true}) : "";
-    return `<button class="columns-picker-trigger${columns.length === 0 ? " is-empty" : ""}" type="button" ${attributes}
+    return `<button class="columns-picker-trigger${wrap ? " columns-picker-trigger--wrap" : ""}${columns.length === 0 ? " is-empty" : ""}" type="button" ${attributes}
         aria-haspopup="dialog" aria-expanded="false" data-tooltip="${escapeHtml(names.join("\n") || title)}">`
         + `<span class="columns-picker-trigger-label">${label}</span>${more}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>`;
 }

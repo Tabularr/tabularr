@@ -187,9 +187,10 @@ ID, as Duplicate Preset gives it. A file without a description opens with none.
 ### Name and description
 
 The builder's header holds the preset's Name and its Description, which every preset menu shows
-under the name, the Edit Tracks preset picker among them. The Name field is as narrow as the Name
-field of the Column, Filter, and Style Preset Builders, because a wide field invites a long name,
-and the Description field takes the room the Name field leaves. Save posts both, as `preset_name` and
+under the name, the Edit Tracks preset picker among them. The Name field is as wide as the name it
+holds, and never narrower than the Name field of the Column, Filter, and Style Preset Builders, so a
+long name shows whole where the header has room, and the Description field takes the room the Name
+field leaves. Save posts both, as `preset_name` and
 `preset_description`, and the description loses what does not show, as a name does. A save that
 posts no `preset_description` keeps the stored description, and Rename Preset keeps it too.
 `PresetLimits::DESCRIPTION_LENGTH`, 400 characters, is the most a description holds, which the
@@ -652,7 +653,15 @@ and in place of the preset dialog wherever an Edit Tracks preset is created or e
 - Every setting starts on Leave as Is, so a new preset is valid and saves blank.
 - The result panel compiles the posted form of the preset being edited, unsaved, on the
   files of Edit Tracks or on a sample file picked from the library. It shows that preset
-  alone on the file's source tracks, and Edit Tracks shows the chain of presets.
+  alone on the file's source tracks, and Edit Tracks shows the chain of presets. Opened from
+  Edit Tracks, the form carries the dialog's hand edits as `_hand_edits`, which
+  `TrackHandEdits` reads, and `TrackPresetResultPresenter` lays them over the compiled tracks
+  as `applyManualOverrides()` lays them over the preview: a track kept or removed by hand,
+  and a language, a title, or a flag set by hand, each named in the track's tip. A track kept
+  by hand that the preset removes follows the kept tracks of its type. When the file's tracks
+  were dragged into another order, each track carries its place in that order, and the kept
+  tracks of each type follow it: a track the drag puts somewhere else than the preset does
+  names the hand edit in its tip, and one it keeps where the preset's Order moves it says so.
 - The picked sample file is remembered in the internal setting
   `track_preset_builder.sample_file`.
 - Apply to These Tracks runs the unsaved preset on the tracks open in Edit Tracks and saves

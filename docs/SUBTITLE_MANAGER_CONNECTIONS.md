@@ -191,7 +191,12 @@ provider, so a blacklist entry keeps nothing from being downloaded again, and it
 to Sync without Delete and Blacklist. `NewSubtitleRequests` writes one
 row per subtitle into `runtime.media_subtitle_requests` and starts the system task Ask the
 Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The task hands the
-rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker.
+rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The
+page's line above the list says that Tabularr is asking, by the name of the connection the run
+asks, and carries the request IDs in `data-subtitle-requests`. When the run ends, it publishes
+`subtitle.requests.ended` with those IDs and what happened, and the line says that instead: the
+request's own sentence for one request that did what it asked, nothing for one that did not,
+whose toast already said why, and how many did what was asked for several.
 
 | Column | What it holds |
 |---|---|
@@ -213,6 +218,11 @@ rows to `SubtitleManagerRequestRunner`, which sends them one after another from 
   at the name as Bazarr's work too. It then never asks again, because the newest download at that
   name in Bazarr's history is the new subtitle, which a second request would delete and blacklist,
   and it leaves the row to follow the new subtitle, which the hook or the next scan records.
+  The runner reads that stamp with `FileStamp::ofOpened()`, and asks whether the file is still
+  there by opening it, because the subtitle manager deletes the file from another computer, often
+  over a network mount, whose `stat()` can answer from its attribute cache with the file it had.
+  On an NFS mount on Debian 13 a `stat()` right after Bazarr deleted the file still found it, and
+  the page said Bazarr did not delete it, while an open goes to the server.
 - A resync keeps the subtitle as it is, asks Bazarr, and reads the progress every
   `SUBTITLE_RESYNC_POLL_SECONDS` for at most `SUBTITLE_RESYNC_WAIT_SECONDS`, from the history's sync
   row and the list of jobs. Bazarr calls no trigger after a sync, so the runner compares the file
@@ -223,7 +233,9 @@ rows to `SubtitleManagerRequestRunner`, which sends them one after another from 
 - A request that ends as failed also calls `NewSubtitlesNotifier::requestFailed()`, which
   publishes `subtitle.request.failed` with the sentence, and `app/subtitle-request-toast` raises
   one error toast for it on every open page, because the request can end a minute after the
-  button was pressed. The row shows the sentence no longer as text: it shows the Danger alert
+  button was pressed. A subtitle manager that was not reached or refused the API key is worded
+  by `ConnectionFailure::sentence()`, as the Test button words it, because the failure's own
+  message ends with the request the client sent, which the client's line on the Events page keeps. The row shows the sentence no longer as text: it shows the Danger alert
   Not blacklisted or Not synced, which `NewSubtitlePageRow::requestFailedLabel()` names, with
   the sentence as its tooltip.
 - A failed request the subtitle manager declined is counted apart: its history no longer lists the

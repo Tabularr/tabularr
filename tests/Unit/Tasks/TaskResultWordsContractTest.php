@@ -22,7 +22,7 @@ final class TaskResultWordsContractTest extends TestCase
 {
     private const string USER_TASK_DIR = __DIR__ . '/../../../src/Tasks/User';
 
-    private const array WORD_KEYS = [TaskResultWording::WORD_MATCH, TaskResultWording::WORD_RELATED, TaskResultWording::WORD_NOT_MATCH, TaskResultWording::WORD_NONE, TaskResultWording::WORD_NOUN, TaskResultWording::WORD_NOUNS];
+    private const array WORD_KEYS = [TaskResultWording::WORD_MATCH, TaskResultWording::WORD_RELATED, TaskResultWording::WORD_NOT_MATCH, TaskResultWording::WORD_NONE, TaskResultWording::WORD_NOUN, TaskResultWording::WORD_NOUNS, TaskResultWording::WORD_ROW, TaskResultWording::WORD_ROWS, TaskResultWording::WORD_BLOCKED];
 
     /** Every registered finder declares a match word, including tasks hidden from the picker. */
     public function testEveryRegisteredFinderDeclaresAMatchWord(): void
@@ -80,13 +80,13 @@ final class TaskResultWordsContractTest extends TestCase
         $offenders = [];
         foreach ($this->attributes() as $class => $attribute) {
             $words = $attribute->resultWords;
-            unset($words[TaskResultWording::WORD_NOUN], $words[TaskResultWording::WORD_NOUNS]);
+            unset($words[TaskResultWording::WORD_NOUN], $words[TaskResultWording::WORD_NOUNS], $words[TaskResultWording::WORD_ROW], $words[TaskResultWording::WORD_ROWS], $words[TaskResultWording::WORD_BLOCKED]);
             if ($attribute->resultProfile !== TaskResultProfile::Finder && $words !== []) {
                 $offenders[] = $class;
             }
         }
 
-        self::assertSame([], $offenders, 'Only a Finder task shows a Result column, so only it declares resultWords other than noun and nouns.');
+        self::assertSame([], $offenders, 'Only a Finder task shows a Result column, so only it declares resultWords other than noun, nouns, row, rows, and blocked.');
     }
 
     public function testDeclaredWordsAreKnownKeysWithText(): void
@@ -100,7 +100,7 @@ final class TaskResultWordsContractTest extends TestCase
             }
         }
 
-        self::assertSame([], $problems, 'resultWords takes match, related, not_match, none, noun and nouns, each with a word.');
+        self::assertSame([], $problems, 'resultWords takes match, related, not_match, none, noun, nouns, row, rows, and blocked, each with a word.');
     }
 
     /**
@@ -183,6 +183,24 @@ final class TaskResultWordsContractTest extends TestCase
             $actual[$class] = [$wording->noun, $wording->nouns];
         }
         self::assertSame($expected, $actual);
+    }
+
+    /**
+     * A task's words for what happened to the rows it left alone follow both "1 was" and "961
+     * were" in its closing line, so they hold no word that agrees with one count only, as "left as
+     * they were" does in "1 was left as they were".
+     */
+    public function testWhatHappenedToALeftRowReadsForOneRowAndForMany(): void
+    {
+        $agreeing = [];
+        foreach ($this->attributes() as $class => $attribute) {
+            $blocked = (string) ($attribute->resultWords[TaskResultWording::WORD_BLOCKED] ?? '');
+            if (preg_match('/\b(they|them|their|it|its|was|were|is|are)\b/i', $blocked) === 1) {
+                $agreeing[$class] = $blocked;
+            }
+        }
+
+        self::assertSame([], $agreeing);
     }
 
     public function testFindUntrackedEpisodeFilesNamesItsResults(): void

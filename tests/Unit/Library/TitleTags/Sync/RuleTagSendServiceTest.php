@@ -93,6 +93,31 @@ final class RuleTagSendServiceTest extends TestCase
         ], $sends->getValue()));
     }
 
+    /**
+     * A tag the rule's save makes, such as a starter's tag the library lacks, has a send to each
+     * connection by its name, in the place the dialog lists it, and an app rule that adds a tag of
+     * that name blocks it as it blocks a saved tag.
+     */
+    public function testATagTheSaveMakesHasASendToEachConnectionByItsName(): void
+    {
+        $sends = $this->service->sends([2, RuleTagSend::NEW_TAG_ID], 'Anime');
+
+        self::assertTrue($sends->isSuccess(), $sends->getMessage());
+        self::assertSame([
+            ['2:2', 'Remux', 'Radarr', 'remux', false, false, []],
+            ['2:1', 'Remux', 'Sonarr A', 'remux', true, false, []],
+            ['-1:2', 'Anime', 'Radarr', 'anime', true, false, []],
+            ['-1:1', 'Anime', 'Sonarr A', 'anime', false, false, ['Anime by Genre']],
+        ], array_map(static fn(RuleTagSend $send): array => [
+            $send->key(), $send->tagLabel, $send->connectionName, $send->remoteName, $send->createsRemote, $send->sends(), $send->blockingRules,
+        ], $sends->getValue()));
+
+        $refused = $this->service->check([RuleTagSend::NEW_TAG_ID], ['-1:1'], 'Anime');
+        self::assertTrue($refused->isFailure());
+        self::assertStringContainsString('“Anime by Genre” adds anime', $refused->getMessage());
+        self::assertSame([], $this->service->sends([RuleTagSend::NEW_TAG_ID])->getValue(), 'a new tag with no name has no send');
+    }
+
     /** Any app rule that adds the tag blocks the send, whether or not it also removes it. */
     public function testARuleThatAlsoRemovesBlocksTheSameWay(): void
     {

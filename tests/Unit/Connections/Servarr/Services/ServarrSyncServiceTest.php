@@ -48,6 +48,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 
 final class ServarrSyncServiceTest extends TestCase
 {
@@ -142,6 +143,64 @@ final class ServarrSyncServiceTest extends TestCase
 
         self::assertSame([[0, 0, '']], $advances);
         self::assertSame(0, $stats->getSkipped(), 'unconnected titles are outside the operation, not skipped work');
+    }
+
+    /**
+     * Inside a scan, a media manager the connection monitor holds unavailable is asked nothing,
+     * its titles keep what they hold, and the scan's watch names it with since when and why.
+     */
+    public function testAScanAsksAMediaManagerTheMonitorHoldsNothingAndNamesIt(): void
+    {
+        $meta = \App\Connections\Servarr\Models\ServarrTypeMeta::forType('radarr');
+        self::assertNotNull($meta);
+        $contextProcessor = self::createStub(ServarrContextProcessor::class);
+        $contextProcessor->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://192.168.1.201:7878', 'key', 1, 'Lab Radarr', [], \App\Connections\Registry\ScanRequests::Off, 'radarr_lab'));
+
+        $mediaRepository = self::createStub(MediaManagerSatelliteRepository::class);
+        $mediaRepository->method('upsertMediaTags')->willReturn(Result::successWithInt(0));
+        $mediaRepository->method('refreshMediaTagTitleCounts')->willReturn(Result::successWithInt(0));
+        $mediaRepository->method('findAllTitles')->willReturn([
+            ['id' => 1, 'title_path' => '/media/Movies/One (2001)'],
+            ['id' => 2, 'title_path' => '/media/Movies/Two (2002)'],
+        ]);
+        $bulkClient = $this->createMock(ServarrBulkClient::class);
+        $bulkClient->expects(self::never())->method('getAllItemsByPath');
+
+        $radarr = new \App\Connections\Registry\Connection('radarr_lab', 'Lab Radarr', 'radarr', true, '192.168.1.201', 7878, false, '', 'k', '');
+        $registry = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturn($radarr);
+        $outage = new \App\Connections\Registry\ConnectionOutage('2026-12-10 16:46:39', 'Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.');
+        $watch = new \App\Connections\Registry\ConnectionRunWatch(
+            \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class), ['radarr_lab' => $outage]),
+            $registry,
+        );
+        $watch->begin();
+
+        $transaction = self::createStub(MediaWriteTransaction::class);
+        $transaction->method('run')->willReturnCallback(static fn(callable $operation): mixed => $operation());
+        $logger = self::createStub(LoggerInterface::class);
+        $stats = $this->serviceWith(
+            $logger,
+            $contextProcessor,
+            $bulkClient,
+            self::createStub(ServarrTagClient::class),
+            self::createStub(LidarrAlbumClient::class),
+            self::createStub(LidarrTrackClient::class),
+            self::createStub(LidarrTrackFileClient::class),
+            self::createStub(ServarrFilesClient::class),
+            $mediaRepository,
+            self::createStub(MediaManagerTitleRepository::class),
+            self::createStub(MetadataMergeService::class),
+            $transaction,
+            runWatch: $watch,
+        )->syncForce();
+
+        self::assertSame(2, $stats->getSkipped());
+        self::assertSame(0, $stats->getFailed());
+        self::assertSame(
+            UnbrokenTimes::in('Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.'),
+            $watch->sentences('nothing was read from it', 'nothing was read from them'),
+        );
     }
 
     public function testARunThatDiscountsEveryTitleSaysSoAtWarning(): void
@@ -2673,6 +2732,7 @@ final class ServarrSyncServiceTest extends TestCase
         MediaWriteTransaction $transaction,
         ?LidarrArtistResolver $resolver = null,
         ?ServarrFetchFailureTracker $failures = null,
+        ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
     ): ServarrSyncService {
         // A REAL resolver over mocked collaborators, deliberately: these walks all use an
         // artist whose Lidarr `path` equals the titles' parent folder, so they exercise the
@@ -2716,6 +2776,8 @@ final class ServarrSyncServiceTest extends TestCase
             $this->owedReads ?? self::createStub(\App\MediaManager\MediaManagerOwedReads::class),
             self::createConfiguredStub(\App\Library\Identity\AbsoluteEpisodeLinks::class, ['linkTitle' => \App\Core\Models\Result::successWithArray([])]),
             self::createConfiguredStub(\App\Connections\Servarr\Services\ServarrHistoryLookup::class, ['recentImports' => \App\Connections\Servarr\Models\ServarrHistoryImports::none()]),
+            null,
+            $runWatch,
         );
     }
 

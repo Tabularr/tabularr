@@ -158,7 +158,6 @@ class EmbeddedTrackChecks
                 $after,
                 $change,
                 EmbeddedTrackFacts::indexesOf($facts->retimed, $before),
-                EmbeddedTrackFacts::indexesOf($facts->planned, $before),
                 $facts->sidecars,
             );
         }
@@ -197,7 +196,7 @@ class EmbeddedTrackChecks
      * track's UID, so the check of a removed track never passes to the track that took its
      * number. A row whose key names no UID, as in an MP4, follows the track at its number, and
      * so does any row after a cut, where every track waits again whichever row it takes. A cut
-     * puts every track back, a track the task recorded as retimed waits again or is checked as
+     * puts every track back, a track the task recorded as retimed waits again, as
      * {@see EmbeddedTrackCarry} decides, and any other track keeps its state. A new track with
      * no row is left alone unless the task cut or retimed it, because without the old tracks a
      * track the task added and one the page never listed look the same.
@@ -233,12 +232,10 @@ class EmbeddedTrackChecks
             }
         }
         $retimed = array_fill_keys(EmbeddedTrackFacts::indexesOf($facts->retimed, $after), true);
-        $planned = array_fill_keys(EmbeddedTrackFacts::indexesOf($facts->planned, $after), true);
         $decisions = [];
         foreach (array_keys($after) as $index) {
             $carry = match (true) {
                 $change === VideoChange::Cut => TrackCarry::VideoCut,
-                isset($retimed[$index], $planned[$index]) => TrackCarry::Checked,
                 isset($retimed[$index]) => TrackCarry::TimingChanged,
                 default => TrackCarry::Keep,
             };
@@ -250,11 +247,11 @@ class EmbeddedTrackChecks
 
     /**
      * One new track's row. A track the page held moves with the state its carry gives. A track it
-     * did not hold joins the page when a task changed its timing or cut its video, because
-     * Tabularr changed its timing, when a person saved its timing, when it holds a file the page
+     * did not hold joins the page when a task cut its video, when it holds a file the page
      * listed, and when it is a new track of Tabularr's while List Embedded Subtitles is on. A
-     * retimed track waits because its timing changed while tracks count as checked, and as a new
-     * subtitle otherwise, as a subtitle file does.
+     * track whose timing Tabularr changed, by a task run or a sync in Edit Subtitles, stays off
+     * the page when the page did not hold it, as a subtitle file does, because the page lists
+     * the subtitles that arrive and those changed from outside Tabularr.
      *
      * @return Result<SubtitleArrival>
      */
@@ -272,7 +269,6 @@ class EmbeddedTrackChecks
     ): Result {
         $how = match ($decision->carry) {
             TrackCarry::Keep => TrackRewrite::Kept,
-            TrackCarry::Checked => TrackRewrite::TimingSaved,
             TrackCarry::TimingChanged => TrackRewrite::TimingChanged,
             TrackCarry::VideoCut => TrackRewrite::VideoCut,
             TrackCarry::VideoChanged => TrackRewrite::VideoChanged,
@@ -284,14 +280,12 @@ class EmbeddedTrackChecks
                 return $moved;
             }
         }
-        $joins = $decision->carry === TrackCarry::FromSidecar || $decision->carry === TrackCarry::Checked;
-        if (!$listing && !$joins) {
+        if (!$listing && $decision->carry !== TrackCarry::FromSidecar) {
             return self::ignored('New subtitles are not listed while List New Subtitles is off.');
         }
 
         return match ($decision->carry) {
-            TrackCarry::TimingChanged => $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, $tracksCountAsChecked ? NewSubtitleReason::TimingChanged : NewSubtitleReason::New, $language),
-            TrackCarry::Checked => $this->arriveChecked($newVideoFileId, $number, $key, $language),
+            TrackCarry::TimingChanged => self::ignored('The page did not hold the track whose timing Tabularr changed.'),
             TrackCarry::VideoCut => $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, NewSubtitleReason::VideoCut, $language),
             TrackCarry::FromSidecar => $sidecar === null
                 ? self::ignored('The task recorded no content for the embedded file.')
@@ -301,29 +295,6 @@ class EmbeddedTrackChecks
                 : $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, NewSubtitleReason::New, $language),
             TrackCarry::Keep, TrackCarry::VideoChanged => self::ignored('The page did not hold the track.'),
         };
-    }
-
-    /**
-     * A track whose new timing a person saved in Edit Subtitles, which joins the page as checked.
-     *
-     * @return Result<SubtitleArrival>
-     */
-    private function arriveChecked(int $videoFileId, int $number, string $key, ?string $language): Result
-    {
-        $arrived = $this->checks->trackArrived($videoFileId, $number, $key, NewSubtitleSource::Checked, NewSubtitleReason::New, $language);
-        if ($arrived->isFailure()) {
-            return $arrived;
-        }
-        $arrival = $arrived->getValue();
-        if ($arrival->newSubtitleId === null || $arrival->kind !== SubtitleArrivalKind::Waiting) {
-            return $arrived;
-        }
-        $marked = $this->checks->markChecked([$arrival->newSubtitleId], SubtitleCheckKind::TimingSaved);
-        if ($marked->isFailure()) {
-            return $marked;
-        }
-
-        return Result::successWithObject(new SubtitleArrival(SubtitleArrivalKind::Checked, $arrival->newSubtitleId), 'A track whose timing a person saved is checked.', LogLevel::Debug)->withCategory(self::category());
     }
 
     /**

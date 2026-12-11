@@ -40,6 +40,8 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
 use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
+use App\Tasks\SubtitleChecks\TaskSubtitleTiming;
+use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
@@ -256,18 +258,6 @@ final class SubtitleChecksTest extends TestCase
         $this->markRow($arrival);
 
         self::assertSame(SubtitleContentHash::ofBytes(self::cues('Hello there')), $this->checksStored()[0][0], 'A person looked at the file as it is now, before any scan saw the change.');
-    }
-
-    public function testAnExistingSubtitleCheckedInEditSubtitlesJoinsThePage(): void
-    {
-        $this->video('Show - S01E01.mkv', 'video one');
-        $renamed = $this->renameFile($this->subtitle('Show - S01E01.en.srt', self::cues('Hello')), 'Show - S01E01.English.srt', DeleteReason::RENAMED);
-
-        $arrival = self::assertSucceeded($this->checks()->markFileChecked($renamed, SubtitleCheckKind::TimingSaved));
-
-        self::assertInstanceOf(SubtitleArrival::class, $arrival);
-        self::assertSame(SubtitleArrivalKind::Checked, $arrival->kind);
-        self::assertSame([[$renamed, null, 'checked', 'new', 'checked']], $this->rows());
     }
 
     public function testARenamedSubtitleKeepsItsRowAndItsCheck(): void
@@ -651,37 +641,80 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame([[$synced, null, 'scan', 'timing_changed', null]], $this->rows());
     }
 
-    public function testSavingTheTimingInEditSubtitlesChecksTheSubtitle(): void
+    /**
+     * A sync in Edit Subtitles, such as Sync to Audio, is a timing change Tabularr made, and a
+     * person may still want to fix something else, so the subtitle keeps waiting, under the
+     * content the sync wrote, which is the key the page reads the row's alerts by.
+     */
+    public function testASyncFromEditSubtitlesLeavesAWaitingSubtitleWaitingAsItIsAfterTheSync(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');
         $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
         $this->arrive($subtitle);
 
-        $saved = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
-        $arrival = self::assertSucceeded($this->checks()->subtitleRewritten($subtitle, $saved, SubtitleRewrite::TimingSaved));
+        $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
+        self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
 
-        self::assertInstanceOf(SubtitleArrival::class, $arrival);
-        self::assertSame(SubtitleArrivalKind::Checked, $arrival->kind);
-        self::assertSame(0, $this->waiting());
-        self::assertSame([$saved], array_column($this->rows(), 0));
-        self::assertSame([[SubtitleContentHash::ofBytes(self::cues('Hello', '00:00:03,000')), 'timing_saved']], array_map(
-            static fn(array $check): array => [$check[0], $check[3]],
-            $this->checksStored(),
-        ));
+        self::assertSame(1, $this->waiting(), 'Only a person marks a subtitle as checked.');
+        self::assertSame([[$synced, null, 'scan', 'new', null]], $this->rows());
+        self::assertSame([], $this->checksStored());
+        self::assertSame(SubtitleContentHash::ofBytes(self::cues('Hello', '00:00:03,000')), RowCast::string($this->db()->querySingle('SELECT subtitle_hash FROM media_new_subtitles')));
     }
 
-    public function testASubtitleCheckedOutsideThePageJoinsItAsChecked(): void
+    public function testASyncFromEditSubtitlesPutsACheckedSubtitleBackAsATimingChange(): void
     {
-        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->video('Show - S01E01.mkv', 'video one');
+        $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $this->markRow($this->arrive($subtitle));
+
+        $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
+        self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
+
+        self::assertSame(1, $this->waiting());
+        self::assertSame([[$synced, null, 'scan', 'timing_changed', null]], $this->rows());
+        self::assertSame(['marked'], array_column($this->checksStored(), 3), 'The check of the content before the sync is the only one.');
+    }
+
+    /** A check that a timing saved in Edit Subtitles stored still counts, because a person's action made it. */
+    public function testACheckStoredByATimingSavedInEditSubtitlesStillCounts(): void
+    {
+        $this->video('Show - S01E01.mkv', 'video one');
+        $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $this->markRow($this->arrive($subtitle));
+        self::assertTrue($this->db()->exec("UPDATE media_subtitle_checks SET check_kind = 'timing_saved'"));
+
+        $this->softDelete($subtitle, DeleteReason::TRASHED);
+        $again = $this->subtitle('Show - S01E01.eng.srt', self::cues('Hello'));
+        $arrival = $this->arrive($again, NewSubtitleSource::Bazarr);
+
+        self::assertSame(SubtitleArrivalKind::Followed, $arrival->kind);
+        self::assertSame(0, $this->waiting());
+    }
+
+    /**
+     * New Subtitles lists the subtitles that arrive and those changed from outside Tabularr, and a
+     * timing change Tabularr makes is neither, so a sync in Edit Subtitles or a retime task adds
+     * no subtitle the page never listed, while a subtitle the page lists stays on it, waiting.
+     */
+    public function testATimingChangeTabularrMadeAddsNoSubtitleThePageNeverListedAndAListedOneStaysWaiting(): void
+    {
+        $this->video('Show - S01E01.mkv', 'video one');
         $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
 
-        $arrival = self::assertSucceeded($this->checks()->markFileChecked($subtitle, SubtitleCheckKind::TimingSaved));
-        self::assertInstanceOf(SubtitleArrival::class, $arrival);
-        self::assertSame(SubtitleArrivalKind::Checked, $arrival->kind);
-        self::assertSame([[$subtitle, null, 'checked', 'new', 'checked']], $this->rows());
+        $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
+        self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
+        $retimed = $this->replaceAtPath($synced, self::cues('Hello', '00:00:04,000'));
+        self::assertSucceeded($this->checks()->subtitleRewritten($synced, $retimed, SubtitleRewrite::TimingChanged));
 
-        $upgrade = $this->replaceAtPath($video, 'an upgrade');
-        self::assertSame(1, self::assertSucceeded($this->checks()->videoArrived($upgrade)), 'The page holds it, so a new video puts it back.');
+        self::assertSame([], $this->rows(), 'Neither the sync nor the retime adds the subtitle.');
+        self::assertSame([], $this->checksStored());
+
+        $this->arrive($retimed);
+        $again = $this->replaceAtPath($retimed, self::cues('Hello', '00:00:05,000'));
+        self::assertSucceeded($this->checks()->fileRewritten($retimed, $again, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
+
+        self::assertSame([[$again, null, 'scan', 'new', null]], $this->rows(), 'A listed subtitle stays on the page.');
+        self::assertSame(1, $this->waiting(), 'Only a person marks a subtitle as checked.');
     }
 
     public function testTheContentOfATrashedSubtitleComesBackChecked(): void

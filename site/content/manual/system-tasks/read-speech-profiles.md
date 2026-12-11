@@ -1,6 +1,6 @@
 ---
-title: Read Speech Profiles
-description: Read Speech Profiles reads the speech of each video a subtitle sync asks for, in the background, and keeps it, so the sync can line a subtitle up with the people speaking in the video.
+title: Read Audio for Subtitle Checks
+description: Read Audio for Subtitle Checks reads the audio of each video that a subtitle check asks for, in the background, and keeps where people speak in it, so the check can line a subtitle up with the people speaking in the video.
 order: 62
 covers:
   - task:55d2172f
@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a check against the speech needs a video whose speech it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Speech*, *Sync to Speech* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
+You never start it yourself. Tabularr starts it whenever a check against the audio needs a video whose speech profile it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Against Audio*, *Sync to Audio* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
 
 ## What it does
 
@@ -29,11 +29,12 @@ It reads the audio track in the film's original language, as TMDB or TVDB gives 
 <!-- task:summary 55d2172f -->
 
 1. It reads the videos one at a time, the video asked for last first, so the subtitle you looked at last does not wait behind the rest.
-2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture.
+2. For each video, FFmpeg reads the chosen audio track from start to end. That means reading the whole video file from its drive, because a video's sound is stored mixed in with its picture. While it reads, the *Sync to Audio* step of *Edit Subtitles* that waits for the video says how far the read has got, such as "It has read 12 of the video's 43 minutes.", and updates the count every few seconds.
 3. It keeps each profile in Tabularr's runtime database, about 255 KB for each hour of audio, with the time the read took.
-4. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
+4. A check of a subtitle track inside a video needs the video's subtitle tracks extracted first, so the check starts that extraction, as the *New Subtitles* page does. At its end, the task waits for those extractions and runs each check as its extraction ends, for as long as an extraction ends at least every 5 minutes. A check whose extraction takes longer waits for the next run.
+5. Before each video, and every two seconds while FFmpeg reads one, it checks whether a library scan runs or waits to run. If one does, it stops FFmpeg and ends the run, so the scan has the drives to itself, and it starts again after the scan with the videos that are left.
 
-It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one. FFmpeg runs at low priority, so the read gives way to playback and to everything else on the computer: on Linux and macOS at a niceness of 10, on Linux also at the lowest best-effort disk priority when `ionice` is installed, and on Windows at below normal priority.
+It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one. FFmpeg runs at low priority, so the read gives way to playback and to everything else on the computer: on Linux and macOS at a niceness of 10, on Linux also at the lowest best-effort disk priority when `ionice` is installed, and on Windows at below normal priority. A Tabularr that already runs lower keeps FFmpeg as low as itself, so a niceness above 10, the idle disk priority, or the idle priority of Windows is never raised.
 
 <!-- fold How long does a read take? -->
 On a disk inside the computer, a read takes from about 10 to 30 seconds for each hour of audio, and about two minutes for each hour of a Dolby TrueHD track, the lossless sound of a Blu-ray copy, because decoding TrueHD is slow. So a two-hour film takes from about half a minute to about four minutes. A file on a network share can take longer, because FFmpeg reads the whole file: a 17 GB film on a share that reads 20 MB a second takes about 14 minutes. On a small computer with two cores reading over the network from a NAS, a 28-minute episode took 9 seconds and a 2-hour 14-minute film a minute, and the read used about one core of the two.
@@ -57,13 +58,13 @@ FFmpeg, and the video on a drive Tabularr can read. *Run Task* does not offer it
 
 <!-- task:skips 55d2172f -->
 
-A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan, in which case the next scan reads the file first. Each of these is kept with its reason and not read again until a sync asks again.
+A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan or while it was read, in which case the next scan reads the file first, and nothing read from the changed file is kept. Each of these is kept with its reason and not read again until a sync asks again.
 
 ## What overrides it
 
 <!-- task:overrides 55d2172f -->
 
-Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread and nothing was asked for since, such as a run you canceled, the next run waits a minute, then two, and so on up to an hour. A video asked for anew starts a run at once. A dry run reads nothing.
+Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread or subtitles unchecked and nothing was asked for since, such as a run you canceled or a subtitle whose track waits to be extracted from its video, the next run waits a minute after that run ended, then two, and so on up to an hour. A video or a subtitle asked for anew starts a run at once. A run that found nothing to do adds no row to {page:Settings.Events} and raises no notification. A dry run reads nothing.
 
 ## Pitfalls and quirks
 
@@ -78,13 +79,13 @@ FFmpeg has to read the whole video file to read its audio, so a film on a share 
 ## Examples
 
 ```text title="Closing line"
-Read the speech of 3 videos.
+Read the audio of 3 videos.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
-Paused for a library scan after reading the speech of 1 video. The next run goes on after the scan.
+Paused for a library scan after reading the audio of 1 video. The next run goes on after the scan.
 ```
 
 ```text title="Closing line of a run that found only a dubbed video"
-Tabularr could not read the speech of 1 video, such as a video whose audio is only dubbed.
+Tabularr could not read the audio of 1 video, such as a video whose audio is only dubbed.
 ```

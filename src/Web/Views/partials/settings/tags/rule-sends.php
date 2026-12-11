@@ -10,13 +10,16 @@ use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The rule dialog's Send to Apps list: one box per output tag and Sonarr, Radarr, or Lidarr
- * connection. A send one of the app's own auto tagging rules stops is shown off and locked,
- * with the rule named. `sends_shown` tells the save that the list was there to read, and
- * `shown[]` names each box, so the save changes only the sends it listed.
+ * The rule dialog's Send to Connections list: one box per output tag and Sonarr, Radarr, or
+ * Lidarr connection. A send one of the app's own auto tagging rules stops is shown off and
+ * locked, with the rule named. `sends_shown` tells the save that the list was there to read,
+ * and `shown[]` names each box, so the save changes only the sends it listed. A tag the rule's
+ * save makes is listed by its name, its boxes keyed by the tag id -1, and `new_tag` carries that
+ * name to the save, which links the boxes checked for it once the tag is made.
  *
  * @param list<RuleTagSend> $sends
  * @param bool $hasTags
+ * @param string $newTag the name of the tag the save makes, or "" when the rule holds none
  * @param list<string>|null $chosen the boxes the dialog had checked, or null for what the links do
  * @param list<string> $shown the boxes the dialog showed, which keep their check marks
  */
@@ -25,6 +28,7 @@ use App\Web\Presenters\ViewEscape;
 /** @var bool $hasTags */
 $chosen = isset($chosen) && is_array($chosen) ? $chosen : null;
 $shown = isset($shown) && is_array($shown) ? $shown : [];
+$newTag = isset($newTag) && is_string($newTag) ? $newTag : '';
 ?>
 <?php if (!$hasTags): ?>
     <?= EmptyState::line('Choose output tags to send them to a connection.') ?>
@@ -32,6 +36,9 @@ $shown = isset($shown) && is_array($shown) ? $shown : [];
     <?= EmptyState::line('No Sonarr, Radarr, or Lidarr connection is on.') ?>
 <?php else: ?>
     <input type="hidden" name="sends_shown" value="1">
+    <?php if ($newTag !== ''): ?>
+        <input type="hidden" name="new_tag" value="<?= ViewEscape::escape($newTag) ?>">
+    <?php endif; ?>
     <ul class="ttag-rule-sends">
         <?php foreach ($sends as $send): ?>
             <?php

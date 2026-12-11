@@ -6,6 +6,7 @@ namespace App\Connections\Plex\Clients;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionNameAt;
 use App\Core\Http\HttpClient;
 use App\Core\Http\HttpDate;
 use App\Core\Logging\LogCategory;
@@ -32,7 +33,11 @@ use Throwable;
 // a test double for it to exercise the partial-run sweep guard.
 class PlexApiClient
 {
-    /** The name a failed request's line gives Plex, since a read knows the server by its address alone. */
+    /**
+     * The name a failed request's line gives a server at no connection's address. A read is handed
+     * the server's address alone, so a line names the connection at that address, {@see label()},
+     * and this only when there is none.
+     */
     private const string LABEL = 'Plex';
 
     /** Plex's `tagType` for a label. */
@@ -47,6 +52,7 @@ class PlexApiClient
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly HttpClient      $httpClient,
+        private readonly ?ConnectionNameAt $names = null,
     ) {}
 
     /**
@@ -97,7 +103,7 @@ class PlexApiClient
             ]);
             $time = HttpDate::toUnixTime($response['headers']['date'] ?? null);
             if ($response['status'] < 200 || $response['status'] >= 300) {
-                return ConnectionFailure::resultFor($response, self::LABEL, 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token')
+                return ConnectionFailure::resultFor($response, $this->label($url), 'GET', $url, ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token')
                     ?? Result::runtimeFailure('Plex did not say its time. HTTP ' . $response['status'] . ' from ' . UrlRedactor::redact($url), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
 
@@ -253,7 +259,7 @@ class PlexApiClient
                 'follow_location' => true,
                 'log_failure' => false,
             ]);
-            $refused = self::notTaken($response, 'GET', $url, $token);
+            $refused = $this->notTaken($response, 'GET', $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -627,7 +633,7 @@ class PlexApiClient
         foreach ($asks as $key => $ask) {
             $pages[$key] = trim($ask['token']) === ''
                 ? Result::invalidArgumentFailure('Missing Plex token.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))
-                : $this->leavesPage(self::containerOf($answers[$key] ?? ['status' => 0, 'body' => ''], $requests[$key]['url'] ?? '', $ask['token'], true));
+                : $this->leavesPage($this->containerOf($answers[$key] ?? ['status' => 0, 'body' => ''], $requests[$key]['url'] ?? '', $ask['token'], true));
         }
 
         return $pages;
@@ -730,7 +736,7 @@ class PlexApiClient
                 'follow_location' => true,
                 'log_failure'     => false,
             ]);
-            $refused = self::notTaken($response, 'PUT', $url, $token);
+            $refused = $this->notTaken($response, 'PUT', $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -923,7 +929,7 @@ class PlexApiClient
             if ($response['status'] === 404 && $classifyNotFound) {
                 return Result::fileNotFoundFailure('HTTP 404 from ' . UrlRedactor::redact($url), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
             }
-            $refused = self::notTaken($response, 'PUT', $url, $token);
+            $refused = $this->notTaken($response, 'PUT', $url, $token);
             if ($refused !== null) {
                 return $refused;
             }
@@ -970,7 +976,7 @@ class PlexApiClient
             return Result::runtimeFailure('Request failed: ' . $detail)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return self::containerOf($response, $url, $token, $classifyNotFound);
+        return $this->containerOf($response, $url, $token, $classifyNotFound);
     }
 
     /** @return list<string> */
@@ -988,7 +994,7 @@ class PlexApiClient
      * @param array{status: int, body: string, error?: string|null, errno?: int} $response
      * @return Result<array<string, mixed>>
      */
-    private static function containerOf(array $response, string $url, #[\SensitiveParameter] string $token, bool $classifyNotFound): Result
+    private function containerOf(array $response, string $url, #[\SensitiveParameter] string $token, bool $classifyNotFound): Result
     {
         $body = $response['body'];
         $status = $response['status'];
@@ -1002,7 +1008,7 @@ class PlexApiClient
             // a batch of full details meets while Plex reads files it has not read before, so a
             // caller can ask again for a smaller batch.
             $failure = ConnectionFailure::fromResponse($response) ?? ($body === '' ? ConnectionFailure::Unreadable : ConnectionFailure::ServiceError);
-            $line = ConnectionFailure::lineFor($response, self::LABEL, 'GET', $url, $headers, 'token');
+            $line = ConnectionFailure::lineFor($response, $this->label($url), 'GET', $url, $headers, 'token');
 
             return Result::runtimeFailure($line, LogLevel::Warning)
                 ->withFailureReason($failure)
@@ -1012,13 +1018,13 @@ class PlexApiClient
             /** @var mixed $decoded */
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), $e->getMessage(), 'token'))
+            return Result::invalidJsonFailure(ConnectionFailure::Unreadable->requestLine($this->label(UrlRedactor::redact($url)), 'GET', UrlRedactor::redact($url), $e->getMessage(), 'token'))
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $container = is_array($decoded) ? ($decoded['MediaContainer'] ?? null) : null;
         if (!is_array($container)) {
-            return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine(self::LABEL, 'GET', UrlRedactor::redact($url), 'the answer holds no MediaContainer', 'token'), LogLevel::Warning)
+            return Result::runtimeFailure(ConnectionFailure::Unreadable->requestLine($this->label(UrlRedactor::redact($url)), 'GET', UrlRedactor::redact($url), 'the answer holds no MediaContainer', 'token'), LogLevel::Warning)
                 ->withFailureReason(ConnectionFailure::Unreadable)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -1079,13 +1085,13 @@ class PlexApiClient
      * @param array{status: int, ok?: bool, body?: string, error?: string|null, errno?: int, connected?: bool} $response
      * @return Result<never>|null
      */
-    private static function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
+    private function notTaken(array $response, string $method, string $url, #[\SensitiveParameter] string $token): ?Result
     {
         if ($response['status'] >= 200 && $response['status'] < 300) {
             return null;
         }
         // The line redacts the address and the token, as ConnectionFailure::lineFor() does.
-        $line = ConnectionFailure::lineFor($response, self::LABEL, $method, $url, ['X-Plex-Token: ' . $token], 'token');
+        $line = ConnectionFailure::lineFor($response, $this->label($url), $method, $url, ['X-Plex-Token: ' . $token], 'token');
 
         return Result::runtimeFailure($line, LogLevel::Warning)
             ->withFailureReason(ConnectionFailure::fromResponse($response) ?? ConnectionFailure::Unreadable)
@@ -1099,5 +1105,11 @@ class PlexApiClient
     public static function hasMore(?int $total, int $next, int $count, int $pageSize): bool
     {
         return $count > 0 && ($total === null ? $count >= $pageSize : $next < $total);
+    }
+
+    /** The name of the connection at the URL's address, which a failed request's line names. */
+    private function label(string $url): string
+    {
+        return $this->names?->nameAt($url, self::LABEL) ?? self::LABEL;
     }
 }

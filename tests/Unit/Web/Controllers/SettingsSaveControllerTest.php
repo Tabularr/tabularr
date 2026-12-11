@@ -834,7 +834,7 @@ final class SettingsSaveControllerTest extends TestCase
             'speech_sync.new_subtitles' => 'sometimes',
         ]));
 
-        self::assertStringContainsString('Check New Subtitles Against the Speech is not a recognized option.', $response->getBody());
+        self::assertStringContainsString('Check New Subtitles Against the Audio is not a recognized option.', $response->getBody());
         self::assertSame([], $this->written);
     }
 

@@ -191,6 +191,13 @@
     white-space: normal;
 }
 
+/* A described option's label wraps as its description does, so a long name, such as a
+   preset's beside its Removes Tracks badge, reads whole rather than ending in an ellipsis. */
+.combobox-option.menu-item--described .menu-item-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 /* A right-aligned menu grows to fit its labels, but a label with a description may shrink,
    because otherwise it grows as wide as the description on one line and the menu cuts the
    description off. The menu then grows only to its widest width, and the description wraps.
@@ -319,6 +326,14 @@
     --combobox-content-sized: 1;
     width: auto;
     min-width: 0;
+}
+
+/* A fitted combobox that stands in a row of fields and shows one chosen name, such as the
+   preset picker of the Tracks Preset Builder and of Edit Tracks, is as wide as that name, as a
+   toolbar's box is, so a long preset name reads whole and a short one leaves no blank beside
+   it. combobox.js reads the marker. */
+.combobox--fit-value .combobox-input {
+    --combobox-sized-to-value: 1;
 }
 
 /* Disabled state */

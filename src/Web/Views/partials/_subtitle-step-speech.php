@@ -15,21 +15,22 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
- * The Sync to Speech panel of step 2: what the check of the subtitle against the speech of its
+ * The Sync to Audio panel of step 2: what the check of the subtitle against the audio of its
  * video found, the speech strip, the parts, every cue with the times Sync writes, the video with
- * a switch between the subtitle now and after the sync, and the audio track the check listens to.
+ * a switch between the subtitle before and after the sync, and the audio track the check listens to.
  *
  * Included by partials/subtitle-step.php. While the check waits, the panel subscribes to the
- * video's speech topic and draws itself again when Read Speech Profiles publishes the check's end.
- * A check that found no change says why in one sentence, lists the figures behind it, and offers
- * Basic Sync and another audio track of the video. `app/subtitle-step-speech` switches the video
- * between the two texts and plays a part from its Check button. See docs/SUBTITLE_MANAGER.md.
+ * video's speech topic and draws itself again when Read Audio for Subtitle Checks publishes the
+ * check's end. A check that found no change says why in one sentence, lists the figures behind
+ * it, and offers Basic Sync and another audio track of the video. `app/subtitle-step-speech`
+ * switches the video between the two texts and plays a part from its Check button. See
+ * docs/SUBTITLE_MANAGER.md.
  *
  * @var array<string, mixed> $panel From `SubtitleSpeechSyncStep::panel()`.
  * @var string|null $cspNonce
  */
 
-/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, clearer: string, seekMs: int}>, rows: list<array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, options: array<string, mixed>, result: array<string, mixed>|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string, tooltip?: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}>, keepEvery?: bool, rows: list<array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: array<string, mixed>, result: array<string, mixed>|null} $panel */
 $ready = $panel['state'] === 'ready';
 $nonce = ViewEscape::escape(Cast::toString($cspNonce ?? ''));
 $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $row['removed']));
@@ -39,12 +40,18 @@ $trackCombo = ViewEscape::jsonAttribute([
     'value' => $panel['audioTrack'],
     'className' => 'sm-speech-track-combo',
 ]);
+$speedCombo = ViewEscape::jsonAttribute([
+    'name' => 'speech_speeds',
+    'options' => $panel['speedOptions'],
+    'value' => $panel['speedChoice'],
+    'className' => 'sm-speech-track-combo',
+]);
 $strip = $panel['strip'];
 ?>
 <div class="sm-act-head sm-act-head--video">
     <div class="sm-act-title">
-        <h3><?= Icon::SubtitleSpeech->html() ?> Sync to Speech</h3>
-        <span class="sm-act-desc">Lines the cues up with the speech of the video. The text and styling stay as they are.</span>
+        <h3><?= Icon::SubtitleSpeech->html() ?> Sync to Audio</h3>
+        <span class="sm-act-desc">Lines the cues up with the audio of the video. The text and styling stay as they are.</span>
         <span class="sm-spacer"></span>
     </div>
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
@@ -79,7 +86,7 @@ $strip = $panel['strip'];
             <?php if ($panel['state'] === 'waiting'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-pending-event' => 'SPEECH_CHECKED', 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
-                    <span>Tabularr is checking the subtitle against the speech of the video.</span>
+                    <span>Tabularr is checking the subtitle against the audio of the video. The check reads the whole video file once, which can take a few minutes for a long video. <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($panel['state'] === 'pending'): ?>
@@ -115,19 +122,21 @@ $strip = $panel['strip'];
                 <?php if ($panel['facts'] !== []): ?>
                     <dl class="sm-speech-facts">
                         <?php foreach ($panel['facts'] as $fact): ?>
-                            <div><dt><?= ViewEscape::escape($fact['label']) ?></dt><dd><?= ViewEscape::escape($fact['value']) ?></dd></div>
+                            <div><dt><?= ViewEscape::escape($fact['label']) ?></dt><dd<?= isset($fact['tooltip']) ? ' data-tooltip="' . ViewEscape::escape($fact['tooltip']) . '" tabindex="0"' : '' ?>><?= ViewEscape::escape($fact['value']) ?></dd></div>
                         <?php endforeach; ?>
                     </dl>
                 <?php endif; ?>
+                </div>
                 <?php if ($strip !== null): ?>
-                    <figure class="sm-speech-strip" aria-label="Where the speech is, where the cues are now, and where they are after the sync">
-                        <?php foreach (['speech' => ['Speech', 'sm-speech-span sm-speech-span--speech'], 'now' => ['Now', 'sm-speech-span sm-speech-span--now'], 'after' => ['After the Sync', 'sm-speech-span sm-speech-span--after']] as $key => [$label, $spanClass]): ?>
+                    <figure class="sm-speech-strip" data-speech-strip data-length-ms="<?= (int) $strip['lengthMs'] ?>" aria-label="Where people speak, where the lines are before the sync, and where they are after the sync. Click a point to play the video there and show its line.">
+                        <?php foreach (['speech' => ['Speech', 'sm-speech-span sm-speech-span--speech'], 'now' => ['Before the Sync', 'sm-speech-span sm-speech-span--now'], 'after' => ['After the Sync', 'sm-speech-span sm-speech-span--after']] as $key => [$label, $spanClass]): ?>
                             <?php if ($key === 'after' && $panel['after'] === null) {
                                 continue;
                             } ?>
                             <div class="sm-speech-lane">
-                                <span class="sm-speech-lane-name"><?= ViewEscape::escape($label) ?></span>
-                                <svg class="sm-speech-lane-svg" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">
+                                <span class="sm-speech-lane-name" id="sm-speech-lane-<?= ViewEscape::escape($key) ?>"><?= ViewEscape::escape($label) ?></span>
+                                <svg class="sm-speech-lane-svg" viewBox="0 0 1000 10" preserveAspectRatio="none" role="slider" tabindex="0" data-lane="<?= ViewEscape::escape($key) ?>"
+                                     aria-labelledby="sm-speech-lane-<?= ViewEscape::escape($key) ?>" aria-valuemin="0" aria-valuemax="<?= intdiv($strip['lengthMs'], 1000) ?>" aria-valuenow="0" aria-valuetext="00:00:00">
                                     <?php foreach ($strip[$key] as [$spanStart, $spanEnd]): ?>
                                         <rect class="<?= ViewEscape::escape($spanClass) ?>" x="<?= round($spanStart / $strip['lengthMs'] * 1000, 2) ?>" width="<?= max(0.8, round(($spanEnd - $spanStart) / $strip['lengthMs'] * 1000, 2)) ?>" height="10"></rect>
                                     <?php endforeach; ?>
@@ -139,9 +148,11 @@ $strip = $panel['strip'];
                                 </svg>
                             </div>
                         <?php endforeach; ?>
+                        <span class="sm-speech-cursor" data-speech-cursor hidden><span class="sm-speech-cursor-time"></span></span>
                     </figure>
                 <?php endif; ?>
                 <?php if ($panel['parts'] !== []): ?>
+                <div class="sm-speech-summary sm-speech-summary--parts">
                     <table class="data-table data-table--sm sm-speech-parts">
                         <thead>
                             <tr>
@@ -150,7 +161,7 @@ $strip = $panel['strip'];
                                 <th scope="col">In the Video</th>
                                 <th scope="col">Moves</th>
                                 <th scope="col">Speed</th>
-                                <th scope="col">Clearer Than the Next</th>
+                                <th scope="col"><span data-tooltip="How sure the check is that each part's lines belong where the sync puts them">How Sure</span></th>
                                 <th scope="col"><span class="sr-only">Check</span></th>
                             </tr>
                         </thead>
@@ -162,15 +173,15 @@ $strip = $panel['strip'];
                                     <td><?= ViewEscape::escape($part['at']) ?></td>
                                     <td><?= ViewEscape::escape($part['moves']) ?></td>
                                     <td><?= ViewEscape::escape($part['speed']) ?></td>
-                                    <td><?= ViewEscape::escape($part['clearer']) ?></td>
+                                    <td><span data-tooltip="<?= ViewEscape::escape($part['sureReason']) ?>" tabindex="0"><?= ViewEscape::escape($part['sure']) ?></span></td>
                                     <td><button type="button" class="btn btn--xs" data-action="subtitles.speech-seek" data-seek-ms="<?= (int) $part['seekMs'] ?>" data-view="after"
                                                 data-tooltip="Play the video after the sync from 5 seconds before this part's first line"><?= Icon::SubtitleReview->html() ?> Check</button></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
-                <?php endif; ?>
                 </div>
+                <?php endif; ?>
                 <?php if ($panel['rows'] === []): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php else: ?>
@@ -187,7 +198,25 @@ $strip = $panel['strip'];
                         </thead>
                         <tbody>
                             <?php foreach ($panel['rows'] as $row): ?>
-<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $row['join'] ? ' data-tooltip="This cue sits at a join between two parts."' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<?php
+// A kept line is marked at its number. A line of a scene the video lacks is marked as placed, and
+// its Take Out sends Remove while Keep Every Line keeps it, or clears the Keep a person chose.
+$keep = $row['keep'] ?? '';
+$keptLine = $keep === 'kept' || $keep === 'every';
+$placedLine = $keep === 'placed';
+$noPlace = 'The video lacks the scene of this line, so it has no place between the lines around it.';
+$keepChoice = !empty($panel['keepEvery']) ? '' : 'keep';
+$takeOutChoice = !empty($panel['keepEvery']) ? 'remove' : '';
+$takeOutTooltip = $placedLine ? 'Takes this line out, because the video lacks its scene.' : 'Takes this line out again, as the check would.';
+$keepTooltip = $keep === 'can_place' ? 'Keeps this line after the line before it, though the video lacks its scene.' : 'Keeps this line and moves it with the lines around it.';
+$rowTooltip = match (true) {
+    $placedLine => $noPlace . ' It is kept after the line before it, where it shows over the lines around it.',
+    $keep === 'every' => 'Keep Every Line keeps this line, which the check would take out.',
+    $row['join'] && !$keptLine => 'This cue sits at a join between two parts.',
+    default => '',
+};
+?>
+<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?><?= $keptLine ? ' is-kept' : '' ?><?= $placedLine ? ' is-placed' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $rowTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($rowTooltip) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"<?= $keep === 'can_place' ? ' data-tooltip="' . ViewEscape::escape($noPlace) . '"' : '' ?>><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><?php if ($keep === 'can_keep' || $keep === 'can_place'): ?><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $keepChoice ?>" data-tooltip="<?= ViewEscape::escape($keepTooltip) ?>">Keep</button><?php else: ?><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span><?php endif; ?></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($keep === 'kept' || $placedLine): ?><span class="sm-sync-take-out"><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $placedLine ? $takeOutChoice : '' ?>" data-tooltip="<?= ViewEscape::escape($takeOutTooltip) ?>">Take Out</button></span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -206,13 +235,13 @@ $strip = $panel['strip'];
             </div>
         <?php endif; ?>
         <div class="sm-vl-controls">
-            <div class="sm-sync-controls" role="group" aria-label="Sync to Speech">
+            <div class="sm-sync-controls" role="group" aria-label="Sync to Audio">
                 <?php if ($ready && $panel['after'] !== null): ?>
-                    <div class="sm-sync-setting">
+                    <div class="sm-sync-setting sm-vl-video-only">
                         <span class="sm-sync-label" id="sm-speech-view-label">The Video Shows</span>
                         <span class="segmented-control segmented-control--sm" role="group" aria-labelledby="sm-speech-view-label">
-                            <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.speech-view" data-view="now">Now</button>
-                            <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.speech-view" data-view="after">After the Sync</button>
+                            <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.speech-view" data-view="now">Before the Sync</button>
+                            <button type="button" class="segmented-control__item is-active" aria-pressed="true" data-action="subtitles.speech-view" data-view="after">After the Sync</button>
                         </span>
                     </div>
                 <?php endif; ?>
@@ -220,6 +249,16 @@ $strip = $panel['strip'];
                     <span class="sm-sync-label">Audio Track</span>
                     <div class="sm-speech-track" aria-label="Audio Track" data-combo="<?= $trackCombo ?>" data-action-change="subtitles.speech-track"></div>
                 </div>
+                <div class="sm-sync-setting">
+                    <span class="sm-sync-label">Speeds to Try</span>
+                    <div class="sm-speech-track" aria-label="Speeds to Try" data-combo="<?= $speedCombo ?>" data-action-change="subtitles.speech-speeds"></div>
+                </div>
+                <?php if ($ready && $panel['after'] !== null): ?>
+                    <label class="sm-sync-setting sm-speech-keep-every" data-tooltip="Keeps every line the check would take out. A line whose scene the video lacks is marked.">
+                        <span class="sm-sync-label">Keep Every Line</span>
+                        <input type="checkbox" data-action-change="subtitles.speech-keep-every"<?= !empty($panel['keepEvery']) ? ' checked' : '' ?>>
+                    </label>
+                <?php endif; ?>
                 <?php if ($panel['speeds'] !== ''): ?>
                     <div class="sm-sync-setting">
                         <span class="sm-sync-label">Speeds Tried</span>

@@ -1369,7 +1369,7 @@ final class BatchItemProcessorTest extends TestCase
     public function testTheTrackChecksHearOfTheBatchWithWhatEachRunRecorded(): void
     {
         $file = new TaskRunFile('/work/Show - S01E01.mkv');
-        $facts = (new \App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts())->withRetimed('uid:7', planned: false);
+        $facts = (new \App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts())->withRetimed('uid:7');
         $facts->recordOn($file);
         $other = new TaskRunFile('/work/Show - S01E02.mkv');
         $mutations = [MediaMutationFact::contentReplaced(40, 41), MediaMutationFact::contentReplaced(42, 43)];

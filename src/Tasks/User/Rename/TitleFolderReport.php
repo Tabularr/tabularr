@@ -7,6 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -35,6 +36,7 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -50,6 +52,7 @@ use App\Tasks\Logging\BatchLogPresenter;
  * anything. One row stands for each title: the title's first file carries its values, and the
  * rest of its files are counted as checked.
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not read', many: 'their titles were not read')]
 #[Task(
     resultProfile: TaskResultProfile::Finder,
     resultWords  : ['match' => 'Differs', 'not_match' => 'Matches', 'noun' => 'differing folder', 'nouns' => 'differing folders'],

@@ -30,6 +30,7 @@ import {withRemovesTracks} from "app/removes-tracks";
 import {presetMenuOption} from "app/task-preset-menu";
 import {initTrackPresetTokens} from "app/track-preset-tokens";
 import {supportedFiles} from "app/track-editor-model";
+import {handEditsByStreamOrder} from "app/track-editor-state";
 
 const PRESETS_URL = "/partials/ctx-dialog/edit-tracks/presets";
 const RECIPE_URL = "/partials/ctx-dialog/edit-tracks/preset-builder/recipe";
@@ -594,7 +595,38 @@ function importPlace() {
     return {
         standalone: !(inline instanceof HTMLElement),
         file_ids: inline instanceof HTMLElement ? editTracksFileIds().join(",") : "",
+        hand_edits: handEditsValue(),
     };
+}
+
+/**
+ * The hand edits of Edit Tracks as the result panel reads them, or an empty text outside
+ * Edit Tracks or when there are none, so the result shows what Apply writes.
+ * @returns {string}
+ */
+function handEditsValue() {
+    if (!(document.getElementById("et-builder-view") instanceof HTMLElement)) {
+        return "";
+    }
+    const edits = handEditsByStreamOrder();
+    return Object.keys(edits).length > 0 ? JSON.stringify(edits) : "";
+}
+
+/**
+ * Gives a builder kept in Edit Tracks the hand edits as they stand now, and draws its result
+ * again when they changed while it was out of sight.
+ * @param {HTMLElement} builder
+ */
+function syncHandEdits(builder) {
+    const field = builder.querySelector("[data-tpb-hand-edits]");
+    const value = handEditsValue();
+    if (!(field instanceof HTMLInputElement) || field.value === value) {
+        return;
+    }
+    field.value = value;
+    if (field.form && window.htmx && typeof window.htmx.trigger === "function") {
+        window.htmx.trigger(field.form, "tpb-input-pause");
+    }
 }
 
 /**
@@ -1004,6 +1036,10 @@ async function openTrackPresetBuilder(presetIdToOpen = 0, action = "") {
         if (fileIds.length > 0) {
             query.set("file_ids", fileIds.join(","));
         }
+        const handEdits = handEditsValue();
+        if (handEdits !== "") {
+            query.set("hand_edits", handEdits);
+        }
     }
     const queryString = query.toString();
     try {
@@ -1057,6 +1093,7 @@ async function reopenTrackPresetBuilder(held) {
     body.append("_name", held.name);
     body.append("_description", held.description ?? "");
     body.append("_file_ids", editTracksFileIds().join(","));
+    body.append("_hand_edits", handEditsValue());
     const response = await postForm(REOPEN_URL, body).catch(() => null);
     const builder = response?.ok ? showBuilderHtml(await response.text()) : null;
     if (!builder) {
@@ -1101,6 +1138,7 @@ function keptInlineBuilder() {
 function showKeptBuilder(kept) {
     showBuilderInPlaceOfEditTracks(true);
     holdBuilderEscape(kept);
+    syncHandEdits(kept);
 }
 
 /**
@@ -1145,7 +1183,7 @@ async function openUnsavedTrackPreset(key, recipe) {
  */
 async function openAppliedTrackPreset(applied) {
     try {
-        const response = await jsonRequest(IMPORT_URL, "POST", {...applied, standalone: false, file_ids: editTracksFileIds().join(",")});
+        const response = await jsonRequest(IMPORT_URL, "POST", {...applied, standalone: false, file_ids: editTracksFileIds().join(","), hand_edits: handEditsValue()});
         if (!response.ok) {
             throw new Error("builder request failed");
         }

@@ -137,11 +137,11 @@ final readonly class LayoutView
     }
 
     /**
-     * The document title: the page's own title and the site's name. The home page pairs the
-     * name with what Tabularr is.
+     * The document title: the page's own title and the site's name, separated by a dash, such as
+     * "Arch Linux - Tabularr". The home page pairs the name with what Tabularr is.
      */
     public function documentTitle(): string
     {
-        return $this->title === 'Tabularr' ? 'Tabularr · ' . self::DESCRIPTOR : $this->title . ' · Tabularr';
+        return $this->title === 'Tabularr' ? 'Tabularr - ' . self::DESCRIPTOR : $this->title . ' - Tabularr';
     }
 }

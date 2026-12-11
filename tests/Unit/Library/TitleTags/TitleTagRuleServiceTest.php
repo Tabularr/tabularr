@@ -1162,6 +1162,31 @@ final class TitleTagRuleServiceTest extends TestCase
     }
 
     /**
+     * A title with an unread file matches an Any File rule once another of its files matches, so
+     * it is not unknown, and a preview with no unknown title gives no reason why titles are
+     * unknown, which the Preview dialog would show beside "0 unknown".
+     */
+    public function testAPreviewWithNoUnknownTitleGivesNoReasonForOne(): void
+    {
+        $tag = $this->createTag('HEVC');
+        $rule = $this->saveRule('HEVC', [$tag->id], 'maintain', 'any_file', [
+            $this->condition('video', 'format', 'eq', ['HEVC']),
+        ]);
+        foreach ([100, 200, 300] as $fileId) {
+            self::assertTrue($this->db->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, file_size, created_at, updated_at)
+                VALUES ({$fileId}, 1, 1, 1, '2026-01-01', '2026-01-01')"));
+        }
+        self::assertTrue($this->db->exec("INSERT INTO mediainfo_video_tracks (media_file_id, format) VALUES (200, 'HEVC')"));
+
+        $preview = $this->rules->preview($rule->id);
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame([2], $preview->getValue()->matchingTitleIds, 'Title 2 matches through its read file, though its other file is unread.');
+        self::assertSame([], $preview->getValue()->unknownTitleIds);
+        self::assertSame([], $preview->getValue()->unknownReasons);
+    }
+
+    /**
      * A Maintain rule keeps its tag on a title whose only file the rule looks at is missing, because
      * the file may come back, as one on a drive that is not mounted does, and a title that never had
      * such a file stays one the rule does not match.
@@ -1401,7 +1426,11 @@ final class TitleTagRuleServiceTest extends TestCase
         return $rows;
     }
 
-    /** A preview says what the rule asks in the filter builder's words, And and Or included. */
+    /**
+     * A preview says what the rule asks as a person says it, And and Or included, rather than in
+     * the builder's symbols, which read "No file matches: Title Kind = “Movie” or File Filename
+     * contains “2160p”" on develop 528e928e9.
+     */
     public function testAPreviewSaysTheRuleInTheBuildersWords(): void
     {
         $preview = $this->rules->previewConditions([
@@ -1410,7 +1439,22 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'no_file');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('No file matches: Title Kind = “Movie” or File Filename contains “2160p”', $preview->getValue()->explanation);
+        self::assertSame('A title matches when none of its files matches: Title Kind is Movie, or File Filename contains “2160p”.', $preview->getValue()->explanation);
+    }
+
+    /** A preview says the Same track conditions of a rule as one track with what it is. */
+    public function testAPreviewSaysTheConditionsOfOneTrackAsOneTrack(): void
+    {
+        $preview = $this->rules->previewConditions([
+            ['track' => 'same'] + $this->condition('video', 'width', 'gte', ['3840']),
+            ['track' => 'same'] + $this->condition('video', 'format', 'neq', ['PNG', 'V_MJPEG', 'JPEG']),
+        ], 'every_file');
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame(
+            'A title matches when every one of its files matches: it has a video track whose Width is 3840 or more and whose Format is not PNG, V_MJPEG, or JPEG.',
+            $preview->getValue()->explanation,
+        );
     }
 
     /** A preview names the files the rule looks at, so a person reads why a cover image does not count. */
@@ -1421,7 +1465,18 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'any_file', fileExtensions: '@VIDEO, .iso');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('Any file matches among the @video, iso files: Title Kind = “Movie”', $preview->getValue()->explanation);
+        self::assertSame('A title matches when any of its @video or iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
+    }
+
+    /** Three or more groups and extensions read as a list, with commas and "or" before the last. */
+    public function testAPreviewJoinsThreeFileGroupsWithCommasAndOr(): void
+    {
+        $preview = $this->rules->previewConditions([
+            $this->condition('title', 'kind', 'eq', ['movie']),
+        ], 'every_file', fileExtensions: '@video, @disc, iso');
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame('A title matches when every one of its @video, @disc, or iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
     }
 
     /** A rule that cannot be read keeps its queued titles for Sync Title Tags, and the others run. */

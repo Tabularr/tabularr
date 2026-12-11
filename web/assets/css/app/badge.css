@@ -187,3 +187,59 @@ a.badge:focus-visible {
     color: var(--header-text);
     font-weight: 500;
 }
+
+/* The alert chip: the chips and the buttons of the Alerts column of New Subtitles, and of the strip
+   of Edit Subtitles that repeats a row's alerts. It lives with the badge because a chip is a badge
+   in its tone, with a size of its own.
+
+   `App\Web\Presenters\AlertChip` draws every chip, a badge in its tone with `.alert-chip`, and a
+   button of the cell is `btn alert-chip-action`. A chip and a button share one rule for their
+   size, so both are as tall as `--ctl-height-xs`, with the same inline padding, font size, and
+   line height. A line of them is then as tall as each of them, and in a cell that wraps, which
+   centers its lines, a second line lines up with the first. A chip keeps the badge's pill and a
+   button the corner of a small button, so each reads as what it is.
+
+   A chip's label wraps inside the chip in a column narrower than the label, and the chip then grows
+   taller than one line, but it stands on a line of its own, because the cell moves a chip that does
+   not fit to the next line before the chip's label wraps. `alert-chip--opens` is a chip that opens
+   something, such as the step of Edit Subtitles that fixes what the alert found, which takes a
+   button's hover fill and edge under its tone. A chip that only shows a tooltip takes no hover.
+   Either draws a button's focus ring only for the keyboard's focus. */
+
+.badge.alert-chip,
+.btn.alert-chip-action {
+    gap: var(--space-2);
+    height: auto;
+    min-height: var(--ctl-height-xs);
+    padding: var(--space-1) var(--space-4);
+    font-size: var(--text-caption);
+    line-height: 1.3;
+}
+
+.badge.alert-chip {
+    flex-shrink: 1;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.btn.alert-chip-action {
+    border-radius: var(--radius-md);
+}
+
+.alert-chip--opens {
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+/* The tone's wash stays over the hover fill, so the chip keeps its tone while it shows a button's hover. */
+.alert-chip--opens:hover {
+    border-color: var(--ctl-border-hover);
+    background-color: var(--ctl-bg-hover);
+}
+
+.alert-chip:focus-visible {
+    outline: none;
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}

@@ -7,6 +7,7 @@ namespace App\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -21,6 +22,7 @@ use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
@@ -42,7 +44,7 @@ use App\Tasks\Results\TaskResultRepository;
  * What the two lock tasks share: one row for each series or movie, which stands for its chosen files,
  * and the reasons.
  */
-abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface, LeadsWithConnectionsNotReadInterface
 {
     #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series or movie';
@@ -71,6 +73,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
     private const string ANOTHER_SERVER = 'Its locks are on another media server';
 
+    #[SkipReason(when: 'The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run\'s message names the server once, and why follows the reason.', blocked: true)]
+    private const string NOT_ASKED = '{server} was not asked';
+
     #[SkipReason(when: 'The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left.', blocked: true)]
     private const string ENDED = 'The run ended before it reached the series or movie';
 
@@ -81,6 +86,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     protected const string KEPT_ITEMS = 'items';
 
     private ?MetadataLockRun $run = null;
+
+    /** Whether a series or movie of this run could not be finished already. */
+    private bool $failedBefore = false;
 
     /** @var array<string, list<string>> the chosen files, by title folder */
     private array $chosen = [];
@@ -119,6 +127,35 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     /** The durable note a file's history keeps of it. */
     abstract protected function fact(string $fields): MetadataChangeFact;
 
+    /** What a run does to a series or movie, "locked" or "unlocked", as the counts of its closing line say it. */
+    abstract protected function verb(): string;
+
+    /**
+     * The sentence that names the media servers the run could not read, a server that did not answer
+     * or one the connection monitor holds unavailable, which the run asked nothing more, or ''.
+     *
+     * It says what the run did about them in the verb the closing line counts with, such as "Lab
+     * Jellyfin did not answer, so the run locked nothing more on it." beside "1 of 4 series and
+     * movies failed and 3 were not locked.", rather than what happened to every series of the server,
+     * because the run may have locked some of them before the server stopped answering. A server the
+     * run left out from its start had nothing locked on it, so its sentence says "nothing".
+     */
+    #[\Override]
+    public function connectionsNotReadLead(): string
+    {
+        $notRead = $this->run?->notRead();
+        if ($notRead === null) {
+            return '';
+        }
+        $asked = array_filter($notRead->names(), static fn(string $name): bool => !$notRead->wasLeftOut($name));
+        $nothing = $asked === [] ? 'nothing' : 'nothing more';
+
+        return $notRead->sentences(
+            sprintf('the run %s %s on it', $this->verb(), $nothing),
+            sprintf('the run %s %s on them', $this->verb(), $nothing),
+        );
+    }
+
     #[\Override]
     public function getDefaultBatchMode(): string
     {
@@ -131,6 +168,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     {
         $this->run = null;
         $this->chosen = [];
+        $this->failedBefore = false;
         $first = [];
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
@@ -168,11 +206,35 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
 
         return match ($result->kind) {
-            LockResultKind::Failed  => Result::commandFailure('The series or movie could not be finished')->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))->withCategory(LogCategory::forClass(self::class)),
+            LockResultKind::Failed  => $this->failed($result, basename(PathNormalizer::toUnix($titlePath))),
             LockResultKind::Refused => $this->refused($result),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
             LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
         };
+    }
+
+    /**
+     * A series or movie the run could not finish. The run's message names the server and why once,
+     * so only the first such series is an error row, which names the series on the line after "A
+     * series or movie could not be finished:", and the rest are in the task log. The failure the row of the
+     * run shows keeps the words every such row shares, because the row names its series already.
+     *
+     * @return Result<never>
+     */
+    private function failed(LockResult $result, string $name): Result
+    {
+        $cause = $result->failure ?? Result::runtimeFailure('The run ended early');
+        if (!$this->failedBefore) {
+            Result::commandFailure("A series or movie could not be finished:\n" . LogText::name($name), LogLevel::Error)
+                ->withCause($cause)
+                ->withCategory(LogCategory::forClass(self::class))
+                ->log($this->resultHandler, __METHOD__);
+        }
+        $this->failedBefore = true;
+
+        return Result::commandFailure('The series or movie could not be finished', LogLevel::Debug)
+            ->withCause($cause)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -259,6 +321,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
             LockRefusal::LockedAlready       => TaskSkip::of(self::LOCKED_ALREADY),
             LockRefusal::NothingToUnlock     => TaskSkip::of(self::NOTHING_TO_UNLOCK),
             LockRefusal::AnotherServer       => TaskSkip::of(self::ANOTHER_SERVER),
+            LockRefusal::NotAsked            => TaskSkip::of(self::NOT_ASKED, server: $result->server),
         };
         foreach (self::details($result) as $detail) {
             $skip = $skip->withDetail($detail);

@@ -3,8 +3,8 @@
  * their dialogs, and each row's menu.
  *
  * A dialog reads the row's server-rendered `data-ttag-rule-*` or `data-ttag-policy-*`
- * attributes every time it opens, and its tags from `/ui/tags/options`. Preview lands the
- * dry run in the slot under the rule, and Run Now and Delete answer with the pane. The rule
+ * attributes every time it opens, and its tags from `/ui/tags/options`. Preview opens the dry
+ * run of the rule in a dialog of its own, and Run Now and Delete answer with the pane. The rule
  * dialog's conditions belong to `title-tag-rule-conditions.js`.
  */
 
@@ -104,7 +104,7 @@ function setFileExtensions(list) {
  */
 export function openRuleDialog(row) {
     const data = row ? row.dataset : {};
-    setTitleText(document.getElementById("ttag-rule-modal-title"), row ? "Edit Rule" : "New Rule");
+    setTitleText(document.getElementById("ttag-rule-modal-title"), row ? "Edit Auto Tagging Rule" : "New Auto Tagging Rule");
     setValue("ttag-rule-id", data.ttagRuleId || "");
     setValue("ttag-rule-name", data.ttagRuleName || "");
     setComboValue("ttag-rule-assignment", data.ttagRuleAssignment || "add_only");
@@ -126,6 +126,7 @@ export function openRuleDialog(row) {
     starterPick++;
     starterTags = null;
     starterTagId = STARTER_TAG;
+    newTagLabel = "";
     // An edit posts no starter, so a pick from an earlier New Rule is cleared on every opening.
     setComboValue("ttag-rule-starter", "");
     if (row === null) {
@@ -169,6 +170,9 @@ let starterTags = null;
 
 /** The id of the starter's tag that Save makes or brings back, while the picker holds it. */
 let starterTagId = STARTER_TAG;
+
+/** The name of the tag of a starter that Save makes, which Send to Connections lists it by, or "". */
+let newTagLabel = "";
 
 /**
  * Says under Output Tags which tag Save makes or brings back, or hides the line with null.
@@ -255,6 +259,7 @@ export async function applyStarter(id) {
     const label = String(starter.tag?.label || "");
     starterTags = tagId > 0 && !archived ? null : options.tags;
     starterTagId = archived ? tagId : STARTER_TAG;
+    newTagLabel = tagId === 0 ? label : "";
     const tags = tagId === 0 ? [...options.tags, {
         id: STARTER_TAG,
         label: label,
@@ -289,12 +294,14 @@ function dropStarterTag() {
     picker.setOptions(starterTags.filter((tag) => !tag.archived), picker.getSelected().filter((tagId) => tagId !== pending));
     starterTags = null;
     starterTagId = STARTER_TAG;
+    newTagLabel = "";
     loadRuleSends();
 }
 
 /**
  * Lists the rule dialog's Send to Connections boxes for the output tags it holds. A box the open dialog
- * shows keeps its check mark when the tags change, and a new box shows what its link does.
+ * shows keeps its check mark when the tags change, and a new box shows what its link does. A
+ * tag of a starter that Save makes is listed by its name, because it has no id yet.
  */
 export function loadRuleSends() {
     const host = document.getElementById("ttag-rule-sends");
@@ -303,8 +310,12 @@ export function loadRuleSends() {
         return;
     }
     const params = new URLSearchParams();
-    for (const id of pickerOn("ttag-rule-tags")?.getSelected() || []) {
+    const selected = pickerOn("ttag-rule-tags")?.getSelected() || [];
+    for (const id of selected) {
         params.append("tag_ids[]", String(id));
+    }
+    if (newTagLabel !== "" && selected.includes(STARTER_TAG)) {
+        params.set("new_tag", newTagLabel);
     }
     if (host.querySelector('input[name="sends_shown"]')) {
         params.set("keep", "1");
@@ -327,7 +338,7 @@ export function openPolicyDialog(row) {
     const data = row ? row.dataset : {};
     const title = document.getElementById("ttag-policy-modal-title");
     if (title) {
-        title.textContent = row ? "Edit Policy" : "New Policy";
+        title.textContent = row ? "Edit Safety Policy" : "New Safety Policy";
     }
     setValue("ttag-policy-id", data.ttagPolicyId || "");
     setValue("ttag-policy-name", data.ttagPolicyName || "");
@@ -348,7 +359,7 @@ export async function runRuleAction(row, action) {
     if (action === "edit") {
         await openRuleDialog(row);
     } else if (action === "preview") {
-        void postToPane("/ui/tags/rules/preview", {id: id}, {target: "#title-tag-rule-preview-" + id, swap: "innerHTML"});
+        openRulePreview(id);
     } else if (action === "run") {
         // A rule that is off runs only once it is on, so Run Now on one asks to turn it on too.
         const off = row.dataset.ttagRuleEnabled === "0";
@@ -428,51 +439,43 @@ export async function setAllRules(enabled) {
     await postToPane("/ui/tags/rules/enabled", {enabled: enabled ? "1" : "0"});
 }
 
-/** @type {WeakSet<XMLHttpRequest>} the answers whose added rules' previews were asked for */
+/** @type {WeakSet<XMLHttpRequest>} the answers whose added rule had its preview opened */
 const previewedAnswers = new WeakSet();
 
 /**
- * Asks for each rule's preview in turn, because htmx keeps one request of the page's at a time and
- * drops the rest.
- * @param {string[]} ids
- * @returns {Promise<void>}
+ * Opens the dry run of a saved rule in a dialog titled with the name of the rule, which the
+ * server renders into the dialog anchor of the page.
+ * @param {string} id
  */
-export async function showPreviews(ids) {
-    for (const id of ids) {
-        if (document.getElementById("title-tag-rule-preview-" + id)) {
-            await postToPane("/ui/tags/rules/preview", {id: id}, {target: "#title-tag-rule-preview-" + id, swap: "innerHTML"});
-        }
+export function openRulePreview(id) {
+    const htmx = /** @type {any} */ (window).htmx;
+    if (htmx && typeof htmx.ajax === "function") {
+        htmx.ajax("GET", "/partials/tags/rules/preview?" + new URLSearchParams({id: id}).toString(), {target: "#ctx-dialog-anchor", swap: "innerHTML"});
     }
 }
 
-/** Binds New Rule, New Policy, the preview's Close and both row menus, once. */
+/** Binds New Rule, New Policy, the Close of Preview Matches, and both row menus, once. */
 export function initTitleTagDefinitions() {
     bindTitleTagRuleConditions();
     if (document.body.dataset.ttagDefinitionsBound === "1") {
         return;
     }
     document.body.dataset.ttagDefinitionsBound = "1";
-    // A starter or a tag set added from the page shows each new rule's preview under its row
-    // once the pane settles.
+    // A starter added from the page opens the preview dialog of its rule once the pane settles.
     document.body.addEventListener("htmx:afterSettle", (event) => {
         const xhr = /** @type {CustomEvent} */ (event).detail?.xhr;
-        // The pane, the nav, and the cards of one answer each settle, and the previews follow once.
+        // The pane, the nav, and the cards of one answer each settle, and the dialog opens once.
         if (!(xhr instanceof XMLHttpRequest) || previewedAnswers.has(xhr)) {
             return;
         }
         previewedAnswers.add(xhr);
-        const ids = (xhr.getResponseHeader("X-Ttag-Starter-Rule") || "").split(",");
-        void showPreviews(ids.filter((id) => /^[1-9][0-9]*$/.test(id)));
+        const id = xhr.getResponseHeader("X-Ttag-Starter-Rule") || "";
+        if (/^[1-9][0-9]*$/.test(id)) {
+            openRulePreview(id);
+        }
     });
     registerRowMenu("rule", (row, action) => void runRuleAction(row, action));
     registerRowMenu("policy", (row, action) => void runPolicyAction(row, action));
-    // A preview row shows once the dry run fills its slot.
-    document.body.addEventListener("htmx:afterSwap", (event) => {
-        const slot = event.target instanceof Element ? event.target.closest(".ttag-row-slot") : null;
-        if (slot?.parentElement) {
-            slot.parentElement.hidden = !slot.hasChildNodes();
-        }
-    });
     document.body.addEventListener("click", (event) => {
         const target = event.target instanceof Element ? event.target : null;
         if (target?.closest("[data-ttag-new-rule]")) {

@@ -26,7 +26,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The store gives a profile back only while the file's row keeps the size and modified time the
- * profile was read with, keeps it compressed, and drops what Keep Speech Profiles no longer keeps:
+ * profile was read with, keeps it compressed, and drops what Audio Reading Retention no longer keeps:
  * profiles unused for its days, profiles of changed or deleted files, and past its size the least
  * recently used first. An ask waits, newest first, until it is read or refused.
  */

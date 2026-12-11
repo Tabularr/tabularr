@@ -19,6 +19,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -71,7 +72,7 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
                 key: ConnectionAvailabilityHealthCheck::KEY,
                 severity: HealthSeverity::Warning,
                 title: 'Lab Sonarr is unavailable',
-                message: 'The connection "Lab Sonarr" has been unavailable since 2026-10-11 14:32:05. Sonarr '
+                message: UnbrokenTimes::in('The connection "Lab Sonarr" has been unavailable since 2026-10-11 14:32:05. Sonarr ')
                     . 'unreachable: HTTP 404. Syncs and updates that need it fail until the connection is '
                     . 'available again, and this clears when it is.',
                 actionUrl: '/settings/connections',
@@ -87,7 +88,7 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         $this->lose($bazarr, '2026-10-11 14:32:05');
 
         self::assertSame(
-            'The connection "Lab Bazarr" has been unavailable since 2026-10-11 14:32:05. Sonarr unreachable: HTTP 404. '
+            UnbrokenTimes::in('The connection "Lab Bazarr" has been unavailable since 2026-10-11 14:32:05. Sonarr unreachable: HTTP 404. ')
             . 'New Subtitles gets no provider or score for a subtitle Bazarr downloads, and Delete and Blacklist and '
             . 'Ask Bazarr to Sync fail, until Bazarr answers again, and this clears when it does.',
             $this->check([$bazarr])->issues()[0]->message,
@@ -125,8 +126,8 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         self::assertCount(1, $issues);
         self::assertSame('3 connections are unavailable', $issues[0]->title);
         self::assertSame(
-            'The connections "Lab Sonarr" since 2026-10-11 14:30:00, "Lab Plex" since 2026-10-11 14:31:00, and '
-            . '"emby_main" since 2026-10-11 14:32:00 have been unavailable. The check of "Lab Sonarr" says: '
+            UnbrokenTimes::in('The connections "Lab Sonarr" since 2026-10-11 14:30:00, "Lab Plex" since 2026-10-11 14:31:00, and ')
+            . UnbrokenTimes::in('"emby_main" since 2026-10-11 14:32:00 have been unavailable. The check of "Lab Sonarr" says: ')
             . 'Sonarr unreachable: HTTP 404. The check of "Lab Plex" says: Sonarr unreachable: HTTP 404. The '
             . 'check of "emby_main" says: Sonarr unreachable: HTTP 404. Syncs and updates that need them fail '
             . 'until the connection is available again, and this clears when it is.',
@@ -147,7 +148,7 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         $issues = $this->check([$sonarr])->issues();
 
         self::assertCount(1, $issues);
-        self::assertStringContainsString('since 2026-10-11 13:10:00. ' . $reason . ' Syncs', $issues[0]->message);
+        self::assertStringContainsString(UnbrokenTimes::in('since 2026-10-11 13:10:00. ') . $reason . ' Syncs', $issues[0]->message);
     }
 
     /**

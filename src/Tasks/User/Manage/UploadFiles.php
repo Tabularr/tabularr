@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\LibraryPathSpelling;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\ProgramFiles;
 use App\Core\Files\TransferOptions;
@@ -46,6 +47,7 @@ use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOperationNamePlanner;
@@ -94,6 +96,7 @@ use App\Tasks\Scripts\ScriptTaskMasterSwitch;
  *
  * @return Result<ProcessOutcome>
  */
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key                       : 'b985d9d8',
     label                     : 'Upload Files',

@@ -212,6 +212,9 @@ final class ViewEchoScanner
         // An app's icon in Used By escapes its logo key and its tooltip, and its classes, the
         // spinner, and the failure's mark are fixed.
         'appIconHtml'             => \App\Web\Presenters\EpisodeOrderUser::class,
+        // The same icon in a span, or in a link to the series in that app, escapes the link's
+        // address and its tooltip, and its classes and its target are fixed.
+        'usedByHtml'              => \App\Web\Presenters\EpisodeOrderUser::class,
     ];
 
     /**
@@ -389,6 +392,11 @@ final class ViewEchoScanner
         'Badge::close' => \App\Web\Presenters\Badge::class,
         // Several badges as a line of parts, each drawn through `Badge::html()`.
         'Badge::parts' => \App\Web\Presenters\Badge::class,
+        // An alert chip is a badge drawn through `Badge::html()`, whose label, tooltip and
+        // attributes it escapes, and its tone and icon are enum cases.
+        'AlertChip::state' => \App\Web\Presenters\AlertChip::class,
+        'AlertChip::note' => \App\Web\Presenters\AlertChip::class,
+        'AlertChip::opener' => \App\Web\Presenters\AlertChip::class,
         // An ID escapes the ID, its shortened text and its band part inside a fixed span.
         'IdNumber::html' => \App\Web\Presenters\IdNumber::class,
         // A callout's start escapes its element, classes and every attribute name and value it

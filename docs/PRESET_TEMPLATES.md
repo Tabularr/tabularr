@@ -92,7 +92,10 @@ Yes and No Marks and Yes and No Dots, and three new names. Schema step 315 does 
 third round: headers in whole words, such as Season and Episode for `SE` and Audio Tracks for a `#`
 over a track count, the wider percent columns of Series Completion, the name Video with Only AAC
 Audio for AAC Video, the 4K filters that ask for the resolution rather than a width, and gray for no
-on Proper and Repack. A copy takes a new name only while it has a name the template had and no other
+on Proper and Repack. Schema step 318 does the same for Media Tracks, Video Tracks, Audio Tracks, and
+Subtitle Tracks, which show the audio and subtitle Format in place of the codec ID, no video Codec
+column, and the video ID headed ID, and takes the Video Tracks and Audio Tracks descriptions that
+named the codecs to ones that name the formats. A copy takes a new name only while it has a name the template had and no other
 preset of its kind has the new one. `ShippedTemplatesSayWhatTheyShowTest`
 also holds a template that shows a media server column to the same column of every other media
 server, except one that server never fills, holds a filter of the last days to a name that says
@@ -939,7 +942,7 @@ Panel choices. A starter added alone brings its rule and its tag, and no group.
 `StarterRuleInstaller` adds one. Its tag is the tag here with the starter's label, compared
 without case and brought back when it is archived, or a new one with the starter's color and
 icon. Archived tags are searched too, because `tags.label_normalized` is unique across them. Starter Rules on the Auto Tagging
-pane saves the rule off and shows its preview, and Start From in the New Rule dialog fills the
+pane saves the rule off and opens its preview dialog, and Start From in the New Auto Tagging Rule dialog fills the
 dialog, off, and runs Preview Matches. Start From changes no tag. `fields()` answers the tag here
 with `tag_archived`, or the starter's label, color, and icon. The picker holds a missing tag as a
 pending token of ID `-1` and an archived one by its own ID, and Save Rule makes or brings it back

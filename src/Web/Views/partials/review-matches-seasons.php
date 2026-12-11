@@ -48,7 +48,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * Each media server's column says what that server shows of the series on the row of the order it
  * uses, in place of whether it offers that order: how many files it shows as the wrong episode and
- * as none, each on a line of its own so a number never wraps apart from its word, All right, or Not
+ * as none, each on a line of its own so a number never wraps apart from its word, All correct, or Not
  * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
  * Order over the page on the order it shows now, as the note's line for a server does.
  *
@@ -108,7 +108,6 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <?php foreach ($seasonTable['rows'] as $rowIndex => $line): ?>
                 <?php
                 $wish = $line['wish'] ?? '';
-                $tvdbRow = $line['tvdb'] ?? false;
                 // The first row is On Disk, so the row of line n is row n + 1.
                 $lineIndex = $rowIndex - 1;
                 $pick = $picks && ($line['service'] ?? '') !== '' ? ($seasonCardOrders[$lineIndex] ?? '') : '';
@@ -139,16 +138,17 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>
-                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><span class="pm-users__app" data-tooltip="<?= ViewEscape::escape($user->why) ?>"><?= $user->appIconHtml() ?></span><?php endforeach; ?></span></td>
+                            <td class="pm-seasons__users"><span class="pm-users"><?php foreach ($line['usedBy'] ?? [] as $user): ?><?= $user->usedByHtml(!$seasonInfo) ?><?php endforeach; ?></span></td>
                         <?php endif; ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
-                            <?php $plexTip = $tvdbRow ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
+                            <?php $plexTip = ($line['inPlex'] ?? '') === EpisodeOrderLine::NOT_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
                             <?php if (($line['plexShows'] ?? null) !== null): ?>
                                 <?php $serverShows = $line['plexShows']; ?>
-                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
+                                <?php // The order Plex shows the series in says what Plex shows of its files and, for one of TVDB's orders, that it is no longer updated too.?>
+                                <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?><?php if ($plexTip !== ''): ?><br><span data-tooltip="<?= ViewEscape::escape($plexTip) ?>"><?= ViewEscape::escape($line['inPlex'] ?? '') ?></span><?php endif; ?></td>
                             <?php else: ?>
-                                <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates) : ($line['inPlex'] ?? '')) ?></td>
+                                <td class="pm-seasons__plex"<?= $plexTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($plexTip) . '"' ?>><?= ViewEscape::escape($line['inPlex'] ?? '') ?></td>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php foreach ($displayColumns as $column => $displayColumn): ?>

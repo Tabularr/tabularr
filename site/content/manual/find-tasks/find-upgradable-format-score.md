@@ -71,7 +71,7 @@ The score is what Sonarr or Radarr gives the file today. A file renamed outside 
 
 ### A failed answer fails the title
 
-When Sonarr or Radarr returns no scores or no quality profile for the title, every file of the title fails, such as with "The media manager returned no custom format scores for this title".
+When Sonarr or Radarr returns no scores or no quality profile for the title, every file of the title fails, such as with "The custom format scores of this title could not be read", and the line under it names the connection and why, such as "Sonarr did not answer at 192.168.1.20:8989". When a connection did not answer, the task asks it nothing more in the run and names it once at the start of its message. When the run ends, {page:Settings.Events} gets one warning for each connection that left titles unread, which says how many and why, such as "The custom format scores of 12 titles could not be read, because Sonarr did not answer."
 
 A copy of a title in a second root folder is different. Sonarr or Radarr holds the series or movie at the other folder and scores the files there, so each file of the copy is skipped with "Sonarr holds this title at another folder", followed by that folder.
 

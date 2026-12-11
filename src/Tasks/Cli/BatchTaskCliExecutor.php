@@ -166,7 +166,9 @@ final class BatchTaskCliExecutor
                 ->log($this->resultHandler, __METHOD__);
 
             $value = $finalizeResult->isSuccess() ? $finalizeResult->getValue() : null;
-            $summary = $value instanceof TaskRunSummary ? $value->failingUnseenFiles() : null;
+            // The closing line counts the rows and names the blocked ones in the task's own
+            // words, as a run the worker starts does through BatchTaskAdapter.
+            $summary = $value instanceof TaskRunSummary ? $value->failingUnseenFiles()->inWords($definition->getResultWording()) : null;
 
             // Terminal status is a lifecycle transition, so only the job's owner performs
             // it. A standalone CLI invocation owns the job it created and marks it terminal
@@ -187,7 +189,7 @@ final class BatchTaskCliExecutor
         }
 
         // The job's closing event and the file list say what failed, so this line adds no event.
-        $verdict = TaskTerminalVerdict::fromOutcome($summary ?? $this->finalizer->summary()->failingUnseenFiles());
+        $verdict = TaskTerminalVerdict::fromOutcome($summary ?? $this->finalizer->summary()->failingUnseenFiles()->inWords($definition->getResultWording()));
 
         return $verdict->reportsFailure()
             ? Result::runtimeFailure($verdict->message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))

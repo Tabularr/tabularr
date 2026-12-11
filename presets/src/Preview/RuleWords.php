@@ -55,10 +55,10 @@ final readonly class RuleWords
         $this->fields = MediaTableMetadata::filterFields();
     }
 
-    /** A field as the builder names it, such as "Video · Format". */
+    /** A field as the builder names it, such as "Video - Format". */
     public function field(string $source, string $field): string
     {
-        return ($this->groups[$source] ?? $source) . ' · ' . Cast::toString($this->fields[$source . '.' . $field]['label'] ?? $field);
+        return ($this->groups[$source] ?? $source) . ' - ' . Cast::toString($this->fields[$source . '.' . $field]['label'] ?? $field);
     }
 
     /**

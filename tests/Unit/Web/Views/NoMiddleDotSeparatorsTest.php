@@ -19,11 +19,13 @@ use Tests\Support\ReadsFolders;
  * Parts that are separate elements on a line stand in a `parts` line, which sets them apart by
  * one gap, and parts inside one text, such as a tooltip, a menu item, a log line, or a toast,
  * become words. docs/STYLE_GUIDELINES.md "Parts of a line" states the rule. The test reads the
- * PHP under src, the scripts, and the stylesheets for a middle dot in any of its spellings, the
+ * PHP under src, the scripts, and the stylesheets, and the website's PHP, templates, pages, script,
+ * and stylesheet and the preset website's PHP and templates, which separate parts with a dash, for
+ * a middle dot in any of its spellings, the
  * character itself, `&middot;`, `&#183;`, `&#xB7;`, `·`, `\u{00B7}`, and a stylesheet's
  * `\00B7`, and the few that are not a separator are named below with why.
  */
-#[ReadsFolders('src', 'web/assets/js/app', 'web/assets/css/app')]
+#[ReadsFolders('src', 'web/assets/js/app', 'web/assets/css/app', 'site/src', 'site/templates', 'site/content', 'site/public/assets', 'presets/src', 'presets/templates')]
 final class NoMiddleDotSeparatorsTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';
@@ -95,9 +97,20 @@ final class NoMiddleDotSeparatorsTest extends TestCase
     {
         $files = [];
         $root = str_replace('\\', '/', (string) realpath(self::ROOT)) . '/';
-        foreach (['src' => 'php', 'web/assets/js/app' => 'js', 'web/assets/css/app' => 'css'] as $folder => $extension) {
+        $folders = [
+            'src' => ['php'],
+            'web/assets/js/app' => ['js'],
+            'web/assets/css/app' => ['css'],
+            'site/src' => ['php'],
+            'site/templates' => ['php'],
+            'site/content' => ['md'],
+            'site/public/assets' => ['css', 'js'],
+            'presets/src' => ['php'],
+            'presets/templates' => ['php'],
+        ];
+        foreach ($folders as $folder => $extensions) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
-                if (!$file instanceof SplFileInfo || $file->getExtension() !== $extension) {
+                if (!$file instanceof SplFileInfo || !in_array($file->getExtension(), $extensions, true)) {
                     continue;
                 }
                 $path = str_replace('\\', '/', $file->getPathname());

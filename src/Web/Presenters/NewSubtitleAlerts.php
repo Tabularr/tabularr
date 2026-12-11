@@ -33,9 +33,13 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * yet, File replaced, or Lines missing, names none.
  *
  * What a check against the speech of the video found is one more alert, marked with a wave, which
- * opens Sync to Speech: a change to write in the warning color, and a check that could not line
- * the lines up as a note in the neutral color. A subtitle the speech found in sync says so in the
- * check's tooltip, and a check that waits shows no alert, because the row says that it waits.
+ * opens Sync to Audio: a change to write in the warning color, and a check that could not line
+ * the lines up as a note in the neutral color, which takes the green check away, because such a
+ * check confirmed nothing. It stands after the timing alerts and before the others, in the order
+ * the Alerts filter lists the kinds. A subtitle the speech found in sync says so in the check's
+ * tooltip, a check that waits shows no alert, because the row says that it waits, and a check
+ * that found no change shows none beside May be forced, which already says that the subtitle has
+ * too few lines.
  */
 final readonly class NewSubtitleAlerts
 {
@@ -63,8 +67,18 @@ final readonly class NewSubtitleAlerts
         }
         $sentences = [];
         $linedUp = '';
+        $kind = $speech?->kind();
+        $speechAlert = $speech !== null && $kind !== null && NewSubtitleAlertKind::speechShows($facts, $speech)
+            ? new NewSubtitleAlert(SpeechCheckWords::label($speech), SpeechCheckWords::sentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true)
+            : null;
         foreach ($facts->facts() as $fact) {
             $sentences[] = $fact['sentence'];
+            // The speech alert stands with the timing alerts, before the alerts about the lines
+            // and the text, in the order the Alerts filter lists the kinds.
+            if ($speechAlert !== null && !self::isTiming($fact['kind'])) {
+                $alerts[] = $speechAlert;
+                $speechAlert = null;
+            }
             $step = $fact['pending'] ? null : self::stepOf($fact['kind']);
             if ($fact['kind'] === SubtitleRowFacts::CLEAN_KIND || str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)) {
                 if ($fact['warns']) {
@@ -81,15 +95,20 @@ final readonly class NewSubtitleAlerts
                 $linedUp = $fact['sentence'];
             }
         }
-        $kind = $speech?->kind();
+        if ($speechAlert !== null) {
+            $alerts[] = $speechAlert;
+        }
         if ($speech !== null && $kind !== null && $kind !== SpeechCheckKind::Waiting) {
             $sentences[] = SpeechCheckWords::sentence($speech);
-            if ($kind->asksForALook()) {
-                $alerts[] = new NewSubtitleAlert(SpeechCheckWords::label($speech), SpeechCheckWords::sentence($speech), $kind->hasChange() ? BadgeTone::Warning : BadgeTone::Neutral, step: SubtitleAction::SpeechSync, speech: true);
-            }
         }
 
         return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech));
+    }
+
+    /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */
+    private static function isTiming(string $kind): bool
+    {
+        return $kind === SubtitleRowFacts::COMPARE_KIND || SubtitleTimingKind::tryFrom($kind) !== null;
     }
 
     /**
@@ -171,12 +190,14 @@ final readonly class NewSubtitleAlerts
 
     /**
      * Whether the column shows the green check, because nothing asks for a look. A plain note,
-     * such as a timing comparison that is not sure, shows beside the check.
+     * such as a timing comparison that is not sure, shows beside the check, but a note of a check
+     * against the speech does not, because a check that could not line the lines up confirmed
+     * nothing.
      */
     public function isQuiet(): bool
     {
         foreach ($this->alerts as $alert) {
-            if ($alert->asksForALook()) {
+            if ($alert->asksForALook() || $alert->speech) {
                 return false;
             }
         }

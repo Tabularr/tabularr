@@ -7,6 +7,8 @@ namespace App\Connections\Jellyfin\Notify;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\MediaServerNotifyClient;
 use App\MediaServer\Notify\MediaServerRequests;
@@ -24,6 +26,11 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
     public function __construct(
         private JellyfinFamilyApiClient $apiClient,
         private ResultHandler           $resultHandler,
+        /**
+         * The open run's watch, which a request that did not answer tells, so the run asks the
+         * server nothing more and names it once. Optional for the tests, and the container names it.
+         */
+        private ?ConnectionRunWatch     $runWatch = null,
     ) {}
 
     public function types(): array
@@ -48,9 +55,13 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
 
         return new MediaServerRequests([
             function () use ($baseUrl, $connection, $updates, $method): void {
-                $this->apiClient
+                $told = $this->apiClient
                     ->notifyLibraryUpdates($baseUrl, $connection->apiKey, $updates)
                     ->log($this->resultHandler, $method);
+                $failure = ConnectionFailure::of($told);
+                if ($told->isFailure() && $failure !== null) {
+                    $this->runWatch?->failed($connection->id, $failure);
+                }
             },
         ]);
     }

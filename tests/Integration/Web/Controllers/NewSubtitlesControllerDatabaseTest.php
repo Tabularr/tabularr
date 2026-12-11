@@ -300,21 +300,22 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<button type="button" class="ns-alert ns-opens-step"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
+        self::assertSame(1, preg_match('/<button class="[^"]*\balert-chip--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
         self::assertStringContainsString('data-step="sync"', $alert[0] ?? '');
         self::assertStringContainsString('aria-label="Stops at 33%. ', $alert[0] ?? '');
         self::assertStringContainsString('Click the alert to open Basic Sync in Edit Subtitles.', $alert[0] ?? '');
     }
 
-    public function testAnAlertsLabelMayWrapInsideItsBadgeSoThatItNeverRunsUnderTheButtons(): void
+    /** The alert chip lets its label wrap inside the chip, which badge.css pins. */
+    public function testAnAlertsLabelMayWrapInsideItsChipSoThatItNeverRunsUnderTheButtons(): void
     {
         $this->shortTrack();
         $this->answerTrackCues(EmbeddedTrackCueRead::failed());
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<(?:span|button)[^>]* class="ns-alert[^"]*"[^>]*>\s*<span class="([^"]*)"/', $row, $badge), 'The alert holds a badge.');
-        self::assertContains('badge--wrap', explode(' ', $badge[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
+        self::assertSame(1, preg_match('/<(?:span|button) class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a chip.');
+        self::assertContains('alert-chip', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
     }
 
     public function testReviewOpensTheVideoWhoseNameTheSubtitleStartsWithAmongTheVideosOfItsItem(): void
@@ -345,6 +346,20 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame(NewSubtitlesController::CHANGED_EVENT, $response->getHeaders()['HX-Trigger'] ?? null);
         self::assertNotNull($this->column(self::ENGLISH, 'checked_at'));
         self::assertNull($this->column(self::FRENCH, 'checked_at'));
+    }
+
+    /**
+     * The rows the page asks for again, such as those whose requests to the subtitle manager
+     * ended, are drawn in their places, and a row no longer listed, such as one whose subtitle
+     * Bazarr deleted, leaves the page.
+     */
+    public function testRowsAskedForAgainTakeARowNoLongerListedOffThePage(): void
+    {
+        $this->db->exec('DELETE FROM media_new_subtitles WHERE id = ' . self::FRENCH);
+
+        $response = $this->controller()->rows(new Request('GET', '/partials/new-subtitles/rows', ['ids' => [(string) self::ENGLISH, (string) self::FRENCH]]));
+
+        $this->assertHtml($response, 200, ['id="new-subtitle-' . self::ENGLISH . '" data-new-subtitle-row', '<div id="new-subtitle-' . self::FRENCH . '" hx-swap-oob="delete"></div>']);
     }
 
     public function testAnActionOnNoSubtitleIsRefusedWithWhatToDo(): void

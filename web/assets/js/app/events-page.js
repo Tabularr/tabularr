@@ -134,7 +134,11 @@ function onEventsFlushed(event) {
     if (refresh instanceof HTMLElement) {
         refresh.hidden = false;
         const rows = Array.isArray(payload.rows) ? payload.rows.length : 0;
-        refresh.textContent = rows > 0 ? rows + " New Events" : "New Events";
+        if (rows === 1) {
+            refresh.textContent = "1 New Event";
+        } else {
+            refresh.textContent = rows > 0 ? rows + " New Events" : "New Events";
+        }
     }
 }
 

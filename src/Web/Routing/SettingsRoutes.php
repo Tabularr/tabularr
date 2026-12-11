@@ -103,6 +103,7 @@ final class SettingsRoutes
         $router->get('/partials/tags/rules/sends', fn(Request $request): Response => $titleTagController->ruleSends($request));
         $router->post('/ui/tags/rules/save', fn(Request $request): Response => $titleTagController->saveRule($request));
         $router->post('/ui/tags/rules/preview', fn(Request $request): Response => $titleTagController->previewRule($request));
+        $router->get('/partials/tags/rules/preview', fn(Request $request): Response => $titleTagController->previewRuleDialog($request));
         $router->post('/ui/tags/rules/run', fn(Request $request): Response => $titleTagController->runRule($request));
         $router->post('/ui/tags/rules/delete', fn(Request $request): Response => $titleTagController->deleteRule($request));
         $router->get('/ui/tags/rules/enable-summary', fn(Request $request): Response => $titleTagController->enableAllSummary($request));

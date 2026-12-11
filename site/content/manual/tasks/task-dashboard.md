@@ -81,7 +81,7 @@ Below the cards, *History* lists the runs, the newest first.
 |---|---|
 | The state | *Completed* did everything it set out to. *Completed with errors* finished, but some of its files or connections failed. *Failed* stopped partway, and *Canceled* was stopped by someone. *Nothing done* found every file in use by another program. A run of {task:eb7dd9e5} is never *Nothing done*, because it waits for the files in use and looks again by itself. |
 | *Task* | The task and the run's number, then what it worked on. A run that failed gives its reason in at most two lines, with a button that copies it. Point at the reason to read all of it. Only a reason longer than 600 characters, such as the output of a tool, is cut, and the button still copies all of it. A finished run shows its closing line under the task in gray, in at most two lines, when that line says more than its state and its reason already do. Point at it to read the whole line, which the run's task monitor also shows. A scan of some folders shows its closing line first and its folders under it, so a scan that the *Bulk Delete Guard* stopped or that skipped a folder says so in the list. A canceled run of a task that works on files says what it did before it stopped, such as "Canceled before any file was renamed." or "Canceled after 3 files were renamed.", in the task's own words, and a dry run says how many files it found that would change. A finder counts the files it checked. |
-| *Results* | How many files it changed, left alone, skipped, could not work on, and failed, as in "11 files processed" with "3 blocked". A run that works in steps, such as a library scan, doesn't count files, so this stays empty. A run that holds new files for you to check links to them in [Staged Files](staged-files.md). |
+| *Results* | How many files it changed, left alone, skipped, could not work on, and failed, as in "11 files processed" with "3 blocked". A task that says what it did with the files it could not work on uses its own words there, as in "4 not rescanned", and one that works on series and movies counts them, as in "961 not locked". A run that works in steps, such as a library scan, doesn't count files, so this stays empty. A run that holds new files for you to check links to them in [Staged Files](staged-files.md). |
 | *When* | When it ran, and how long it took |
 | *Actions* | The buttons below |
 
@@ -91,8 +91,8 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 
 | Button | Shows on | Does |
 |---|---|---|
-| *Run Again* | A failed run | Runs the whole task again, on the same folders and files with the same options |
-| *Retry failed files* | A run that completed with errors | Runs the task again on the files that failed |
+| *Run Again* | A failed run, or a run of a system task that completed with errors, such as {task:6e993606}, which works on series rather than files | Runs the whole task again, on the same folders and files with the same options |
+| *Retry failed files* | Any other run that completed with errors | Runs the task again on the files that failed |
 | *Retry deferred files* | A finished run that passed over files another program had open, except a run of {task:eb7dd9e5}, which waits for those files and looks again by itself | Runs the task again on those files |
 | *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file right before it works on it |
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |

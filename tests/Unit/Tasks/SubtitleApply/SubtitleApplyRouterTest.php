@@ -239,6 +239,46 @@ final class SubtitleApplyRouterTest extends TestCase
         ], $routing->refused);
     }
 
+    /**
+     * Sync to Audio sends the lines a person kept in the step, as Keep choices of their numbers,
+     * with each subtitle through the plan, and both Retime tasks apply them.
+     */
+    public function testSyncToAudioCarriesTheLinesAPersonKept(): void
+    {
+        $routing = $this->apply(SubtitleApplyAction::Sync, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['line:135' => 'keep']],
+            ['key' => 'embedded:' . $this->tideTable . ':uid:333', 'line_overrides' => ['line:7' => 'keep']],
+        ], ['sync_method' => 'speech']);
+
+        self::assertSame([], $routing->refused);
+        self::assertSame([TaskKeys::of(SyncSubtitleFiles::class), TaskKeys::of(SyncEmbeddedSubtitles::class)], array_column($this->launches, 'task_key'));
+        $files = SubtitleFilePlan::fromArray($this->launched(0, 'plan'));
+        self::assertTrue($files->isSuccess(), $files->getMessage());
+        self::assertSame(['line:135' => 'keep'], $files->getValue()->entries()[0]->lineOverrides);
+    }
+
+    /**
+     * Basic Sync moves every line, so it applies no choice of a line, and a sync against the audio
+     * applies only choices of lines: Keep, and the Remove that Take Out sends while Keep Every Line
+     * is on.
+     */
+    public function testASyncRefusesChoicesItDoesNotApply(): void
+    {
+        $routing = $this->route(SubtitleApplyAction::Sync, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['line:135' => 'keep']],
+        ], ['offset_ms' => 1500]);
+        $cueChoice = $this->route(SubtitleApplyAction::Sync, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['cue:135' => 'remove']],
+        ], ['sync_method' => 'speech']);
+        $takenOut = $this->route(SubtitleApplyAction::Sync, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['line:135' => 'remove']],
+        ], ['sync_method' => 'speech']);
+
+        self::assertSame(SubtitleApplyRouter::REASON_LINE_CHOICES, $routing->refused[0]['reason'] ?? '');
+        self::assertSame(SubtitleApplyRouter::REASON_LINE_CHOICES, $cueChoice->refused[0]['reason'] ?? '');
+        self::assertSame([], $takenOut->refused);
+    }
+
     /** Basic Sync sends a file of any text format to its file task and an SRT track to its video task. */
     public function testASyncRoutesTextFilesAndSrtTracksAndRefusesOtherTracks(): void
     {

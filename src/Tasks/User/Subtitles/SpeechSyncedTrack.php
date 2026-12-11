@@ -10,14 +10,16 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Speech\SpeechSync;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Tasks\Execution\TaskDeadline;
 
 /**
- * The change that lines one SRT track of a video up with the speech of the video, for Retime
- * Embedded Subtitles with the Sync Method Against the Speech. A track it leaves as it was gets a
+ * The change that lines one SRT track of a video up with the audio of the video, for Retime
+ * Embedded Subtitles with the Sync Method Against the Audio. A track it leaves as it was gets a
  * no-op whose message is the reason, which the video's report lists under the track.
  */
 final readonly class SpeechSyncedTrack
@@ -33,30 +35,37 @@ final readonly class SpeechSyncedTrack
      * @param int|null $videoId The video's media file, or null when Tabularr holds no row for it.
      * @param string $language The track's language, which chooses the audio track when the film's original language is not known.
      * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
+     * @param list<SubtitleSpeed>|null $speeds The speeds to try, or null for the aligner's own.
+     * @param bool $keepEveryLine Whether every line the check would take out is kept where it has a place.
+     * @param list<int> $keptLines The lines a person kept in Edit Subtitles, numbered from 1.
      * @return SubtitleSyncChange|Result<mixed>
      */
-    public function change(?int $videoId, string $language, string $text, ?int $audioStream): SubtitleSyncChange|Result
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $keptLines = []): SubtitleSyncChange|Result
     {
         if ($videoId === null) {
-            return Result::noOp('Not synced to the speech, because Tabularr holds no row for the video', LogLevel::Verbose);
+            return Result::noOp('Not synced to the audio, because Tabularr holds no row for the video', LogLevel::Verbose);
         }
         $cues = $this->cueLoader->fromText($text, 'srt', 'track.srt')->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
             return Result::noOp(SubtitleRetimer::NO_TIMING, LogLevel::Verbose);
         }
-        $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked())
+        $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked(), $speeds)
             ->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
-            return Result::noOp('Not synced to the speech, because the read of the speech was stopped', LogLevel::Verbose);
+            return Result::noOp('Not synced to the audio, because the read of the audio was stopped', LogLevel::Verbose);
         }
         if ($checked->isFailure()) {
-            return Result::dependencyFailure('Could not listen to the speech of the video')->withCause($checked);
+            return Result::dependencyFailure('Could not listen to the audio of the video')->withCause($checked);
         }
         $check = $checked->getValue();
         if ($check->kind() === SpeechCheckKind::InSync) {
-            return Result::noOp('Already in sync with the speech', LogLevel::Verbose);
+            return Result::noOp('Already in sync with the audio', LogLevel::Verbose);
         }
 
-        return $check->change() ?? Result::noOp('Not synced to the speech, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose);
+        $change = $check->change();
+
+        return $change === null
+            ? Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose)
+            : SpeechKeptLines::applied($change, $cues->getValue()->cues, $keepEveryLine, $keptLines);
     }
 }

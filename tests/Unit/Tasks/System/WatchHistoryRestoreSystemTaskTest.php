@@ -26,6 +26,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
@@ -60,7 +61,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $refused = $this->restoreWith([]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $refused->getMessage());
+        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.", $refused->getMessage());
         self::assertSame([], $this->server->writes);
 
         $this->allowed = [ConnectionChange::WatchHistory];
@@ -98,7 +99,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame('completed_with_errors', $result->getValue()->terminalStatus());
         self::assertSame([], $this->server->reads);
         self::assertSame(
-            'Plex was left out because it has been unavailable since 2026-12-10 09:00:00, so its watch history was not restored. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so its watch history was not restored, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $result->getMessage(),
         );
     }
@@ -278,11 +279,14 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             $report->add(new WatchRestoreLine('1', 'Robin', 'Some Show', new WatchState(true, 1), new WatchState(), $action, $problem));
         }
         $report->addUnread(new UnreadWatchAccount('Sam', 'Gone.', '2', true));
+        $report->addUnread(new UnreadWatchAccount('Kim', 'Another reason.', '3', true));
+        $report->addUnread(new UnreadWatchAccount('Lee', 'Gone.', '4', true));
 
+        // The accounts that were not restored for one reason are named in one sentence, with why.
         self::assertSame(
             'Restored 1 mark for 1 account. 1 mark is already so. 1 mark was played since the save and left alone. 1 mark was left alone, because the server holds more. '
             . '1 mark was left alone, because the change would reach a library the save does not hold. 1 mark was left out, because its file was not found or holds another episode. '
-            . '1 mark was not changed, because the server did not take it. Sam was not restored. Gone.',
+            . '1 mark was not changed, because the server did not take it. Sam and Lee were not restored. Gone. Kim was not restored. Another reason.',
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
         self::assertSame('Nothing would change.', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));

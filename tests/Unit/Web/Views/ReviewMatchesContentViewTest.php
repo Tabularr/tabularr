@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\DateFormatter;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
@@ -26,6 +27,7 @@ use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -81,7 +83,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testAnEpisodesGroupNamesItselfOverThePickerAndItsButtons(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null);
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS, search: 'star & co'), [$row], ['switch' => 133]);
 
         self::assertStringContainsString('<h2 class="pm-view-name">Order Found <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
@@ -116,7 +118,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testWhileNeitherProviderIsUsableAnEpisodeMatchingGroupSaysWhyAndListsNoSeries(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null);
         $note = '<span class="option-name">Episode Matching</span> needs TMDB or TVDB, and both are turned off. <a href="' . MatchesNote::EpisodesNeedTmdb->linkUrl() . '">';
         foreach (EpisodeOrderGroup::cases() as $group) {
             $off = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: $group->value, providers: self::PROVIDERS), [], [], episodes: false);
@@ -146,7 +148,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex');
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
         preg_match_all('~<li class="pm-reach__panel[^"]*" data-reach="(\w+)">\s*<div class="pm-reach__head">\s*<p class="pm-reach__place">.*?</p>\s*<div class="pm-reach__state">\s*(.*?)\s*</div>\s*</div>~s', $html, $heads, PREG_SET_ORDER);
@@ -179,7 +181,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ];
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [], false, connectionKey: 'plex_main');
         $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 0);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr, $user]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], $lines, '', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$tabularr, $user]);
         $render = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
 
         $uncounted = $render('themoviedb|alternate:g1');
@@ -206,7 +208,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(1, 1, 0, 0, null), false, EpisodeOrderLine::OFFERED),
         ];
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 1))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main');
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$user]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, '', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$user]);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|aired:']);
 
@@ -234,15 +236,15 @@ final class ReviewMatchesContentViewTest extends TestCase
             (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
             (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
         ];
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
         $plexCell = '<td class="pm-seasons__plex">' . $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows') . '</td>';
         $jellyfinCell = '<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows') . '</td>';
 
         $open = $card('themoviedb|alternate:g1');
-        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode.') . '</p>', $open);
-        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode.') . '</p>', $open);
+        self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
+        self::assertStringNotContainsString('as the wrong episode', $open);
         self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
         $closed = $card('');
         self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
@@ -267,8 +269,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
             (new EpisodeOrderUser('jellyfin', 'Jellyfin Den', 'Jellyfin Den shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den'),
         ];
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
-        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them"' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="now" data-set-order-connection="' . $connection . '" data-tooltip="Shows these files in Set Episode Order in ' . $type . ', and what fixes them."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
 
         $html = str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']));
 
@@ -292,14 +294,34 @@ final class ReviewMatchesContentViewTest extends TestCase
             new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 0),
             (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main'),
         ];
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
 
         self::assertStringNotContainsString('data-card-reason', $html, 'Nothing is left for a callout to say.');
         self::assertStringNotContainsString('files at the same episode number,', str_replace('&nbsp;', ' ', $html), 'No sentence repeats what the table shows.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table shows the order that has every file at its number.');
-        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right</td>", $html, 'The server\'s column says it shows every file right.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}correct</td>", $html, 'The server\'s column says it shows every file right.');
+    }
+
+    /**
+     * m498b item 3: the In Plex cell of the TVDB order Plex shows the series in said All right and
+     * nothing more, while the other TVDB rows said No longer updated, so the one row where it
+     * matters carried no reminder. The cell says both, each on a line of its own, with the tooltip
+     * that says since when and why.
+     */
+    public function testTheInPlexCellOfTheTvdbOrderPlexShowsSaysAllRightAndNoLongerUpdated(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $other = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TVDB Aired.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main')];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$tvdb, $other], 'Plex: TVDB Aired', '', '', true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
+        $tip = ViewEscape::escape(EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter()));
+
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}correct<br><span data-tooltip=\"{$tip}\">Not updated</span></td>", $html, 'The order Plex shows says both.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">Not updated</td>", $html, 'Another TVDB order keeps its words.');
     }
 
     /**
@@ -316,7 +338,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $render = static fn(EpisodeOrderReviewRow $row, string $order = ''): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
         $callout = '<div class="callout callout--info callout--sm" data-card-reason>';
         $closest = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(2, 5, 2, 1, null), true, best: true);
-        $noMatch = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$closest], '', '', '', false, true, null, tmdbService: 'themoviedb');
+        $noMatch = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$closest], '', '', '', true, null, tmdbService: 'themoviedb');
 
         $html = $render($noMatch);
         self::assertStringContainsString($callout, $html);
@@ -326,7 +348,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $fits = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), false, best: true);
         $tabularr = new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', 1);
-        $found = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 10], [$fits, $closest], '', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: [$tabularr]);
+        $found = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 10], [$fits, $closest], '', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$tabularr]);
         $html = $render($found);
         self::assertStringNotContainsString('has all 10 files at the same episode number', $html, 'No sentence says what the table shows.');
         self::assertStringNotContainsString('data-card-reason', $html, 'An Order Found card with nothing else to say has no callout.');
@@ -334,7 +356,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-season-name="TVDB Aired">.*?pm-users__logo--tabularr~s', $html, 'Tabularr\'s icon stands on the row of the order it uses.');
 
         $random = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null, 10), true, best: true);
-        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', false, true, null, orderRandomized: true, tmdbService: 'themoviedb');
+        $randomized = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 10], [$random], '', '', '', true, null, orderRandomized: true, tmdbService: 'themoviedb');
         $html = $render($randomized);
         self::assertStringContainsString('TVDB lists this series in a random order, so Tabularr asks a person to check each file. All 10 files are to review in <span class="order-name">TVDB Aired</span>.', $html);
         self::assertStringNotContainsString('TVDB marks the episode order of this series as randomized', $html, 'The card says it once.');
@@ -348,8 +370,8 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testEveryCardOfAViewCarriesTheViewsGroup(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
-        $fits = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
-        $found = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb');
+        $fits = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', true, null, tmdbService: 'themoviedb');
+        $found = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, tmdbService: 'themoviedb');
 
         $html = str_replace('&nbsp;', ' ', $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$fits, $found], ['switch' => 2]));
 
@@ -362,12 +384,12 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main');
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: [$user]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: [$user]);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
         self::assertStringNotContainsString('data-card-wrong', $html);
-        self::assertStringContainsString('<p class="pm-reach__fact">Plex Main shows all 2 files as the right episode.</p>', $html);
+        self::assertStringNotContainsString('Plex Main shows all 2 files as the right episode.', $html, 'The table\'s cell says All correct, and no panel repeats it.');
     }
 
     /**
@@ -380,7 +402,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
         $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user]);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
@@ -400,7 +422,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $hebrew = 'סדר הצפייה המומלץ לפי תאריכי השידור המקוריים ביפן ובארצות הברית';
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', $hebrew, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, tmdbService: 'themoviedb', tmdbId: '7');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -424,7 +446,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', $odd, 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
         $plex = new EpisodeServerShows(4, $odd, 'plex', 2, 0, 0, true, 'Plex');
-        $row = new EpisodeOrderReviewRow(5, $odd, 2024, '/tv/' . $odd, 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line, $tvdb], '', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
+        $row = new EpisodeOrderReviewRow(5, $odd, 2024, '/tv/' . $odd, 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line, $tvdb], '', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
             'row' => $row,
@@ -450,7 +472,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testASeriesNoPlexShowsHasNoInPlexColumn(): void
     {
         $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], '', '', '', true, null, tmdbService: 'themoviedb', tmdbId: '7');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -466,14 +488,14 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
     {
-        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, best: true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
-        $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
+        $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
 
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
-        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="Plex still offers this order but has gotten no new data from TVDB since [^"]*">Not updated<\/td>/', $html);
     }
 
     /**
@@ -488,7 +510,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex');
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $tvdb], 'Plex: the library\'s default order', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -525,8 +547,8 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $aired = new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $jellyfin = (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin');
-        $onJellyfin = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', false, true, null, servers: [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 2, 0, 0, false, 'Jellyfin')], tmdbService: 'themoviedb', tmdbId: '7', usedBy: [$jellyfin]);
-        $onNone = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '8');
+        $onJellyfin = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', true, null, servers: [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 2, 0, 0, false, 'Jellyfin')], tmdbService: 'themoviedb', tmdbId: '7', usedBy: [$jellyfin]);
+        $onNone = new EpisodeOrderReviewRow(6, 'Moon Harbor', 2024, '/tv/Moon Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$aired], '', '', '', true, null, tmdbService: 'themoviedb', tmdbId: '8');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$onJellyfin, $onNone], ['switch' => 2]);
 
@@ -544,7 +566,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testAnEpisodeMatchingCardNamesItsSeriesForTheOtherTabs(): void
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, tmdbService: 'themoviedb', tmdbId: '7');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -558,7 +580,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testAnEpisodeMatchingRowsSiteLinksNameTheirIds(): void
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', 'https://www.themoviedb.org/tv/7', false, true, null, tmdbService: 'themoviedb', tmdbId: '7', tvdbUrl: 'https://thetvdb.com/dereferrer/series/312964', tvdbId: '312964');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', 'https://www.themoviedb.org/tv/7', true, null, tmdbService: 'themoviedb', tmdbId: '7', tvdbUrl: 'https://thetvdb.com/dereferrer/series/312964', tvdbId: '312964');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -577,7 +599,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testTheOrderTabularrUsesHasItsIconAndSaysWhereItCameFrom(): void
     {
         $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', managedBy: 'Sonarr', orderSource: 'matches Sonarr', usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Seasons (matches Sonarr).', 0)]);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], 'Plex: the library\'s default order', '', '', true, null, tmdbService: 'themoviedb', managedBy: 'Sonarr', orderSource: 'matches Sonarr', usedBy: [new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Seasons (matches Sonarr).', 0)]);
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -602,7 +624,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         foreach ([[EpisodeOrderUser::TABULARR, 'Tabularr'], ['sonarr', 'Sonarr'], ['plex', 'Plex'], ['jellyfin', 'Jellyfin'], ['emby', 'Emby']] as [$logo, $name]) {
             $users[] = new EpisodeOrderUser($logo, $name, $name . ' uses TMDB Seasons.', 0);
         }
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $aired], 'Plex: the library\'s default order', '', '', false, true, null, tmdbService: 'themoviedb', usedBy: $users);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $aired], 'Plex: the library\'s default order', '', '', true, null, tmdbService: 'themoviedb', usedBy: $users);
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
@@ -834,7 +856,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testThePagerOfEpisodesCountsSeries(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
-        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, null);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', true, null);
         $orders = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['needs' => 318], 'series' => '', 'total' => 318, 'page' => 1, 'pages' => 13, 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS),
@@ -855,7 +877,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $servers = [new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')];
         $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in an order this table has no row for.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main')];
-        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', false, true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$line], '', '', '', true, null, servers: $servers, tmdbService: 'themoviedb', usedBy: $users);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['fits' => 1], 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'error' => ''],
@@ -974,7 +996,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(0, 0, 2, 0, null), true);
         $render = static fn(bool $randomized): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
-            'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, orderRandomized: $randomized)], 'changes' => [], 'groups' => ['needs' => 1]],
+            'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', true, orderRandomized: $randomized)], 'changes' => [], 'groups' => ['needs' => 1]],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
 

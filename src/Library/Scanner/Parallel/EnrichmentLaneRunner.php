@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner\Parallel;
 
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -58,6 +59,11 @@ final class EnrichmentLaneRunner
         private readonly LoggerInterface            $logger,
         private readonly LaneProgressWriterFactory $progressWriterFactory,
         private readonly MetadataProviderLaneRunner $metadataProviderLane,
+        /**
+         * The lane's own run watch, whose connections not read ride on the summary to the scan's
+         * process. Optional for the tests, and the container names it.
+         */
+        private readonly ?ConnectionRunWatch        $runWatch = null,
     ) {}
 
     /**
@@ -89,6 +95,7 @@ final class EnrichmentLaneRunner
             count($scope->skipTitleIds),
         ), LogChannel::SCAN_ENRICH_LANE);
 
+        $this->runWatch?->begin();
         try {
             $counts = match (true) {
                 $scope->isWaveTwo() => $this->runWaveTwoLane($scope, $writer, $abort, $deferredMerge, $waveTwo),
@@ -100,8 +107,11 @@ final class EnrichmentLaneRunner
             // Reported rather than rethrown, because the parent reads this summary and
             // degrades the scan rather than failing it.
             $this->logger->error(LogText::name($scope->lane->label()) . ' lane failed: ' . $throwable->getMessage(), LogChannel::SCAN_ENRICH_LANE);
-            $writer->summary([], false, $throwable->getMessage(), $deferredMerge->titleIds(), $changedRows);
+            $writer->summary([], false, $throwable->getMessage(), $deferredMerge->titleIds(), $changedRows, notRead: $this->runWatch?->notRead()?->toArray() ?? []);
             return 1;
+        } finally {
+            $notRead = $this->runWatch?->notRead()?->toArray() ?? [];
+            $this->runWatch?->end();
         }
 
         if ($counts === null) {
@@ -117,6 +127,7 @@ final class EnrichmentLaneRunner
             $changedRows,
             $serverReads,
             $waveTwo,
+            $notRead,
         );
 
         $this->logger->verbose(LogText::name($scope->lane->label()) . ' lane finished.', LogChannel::SCAN_ENRICH_LANE);

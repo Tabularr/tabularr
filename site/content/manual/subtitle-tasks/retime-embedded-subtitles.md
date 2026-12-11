@@ -23,7 +23,7 @@ For each selected SRT track, the task:
 
 The text of every cue stays as it was.
 
-With the *Sync Method* *Against the Speech*, each track is lined up with the speech of the video instead, and a track the speech does not line up clearly stays as it was, with the reason in the run's list.
+With the *Sync Method* *Against the Audio*, each track is lined up with the audio of the video instead, and a track the audio does not line up clearly stays as it was, with the reason in the run's list. With it, *Audio Track* chooses the track to listen to, *Original Language* by default for the track in the film's original language, or a track by its position, such as *Track 2* for the second audio track of the video, and *Speeds to Try* chooses which frame rate changes the check tries, *Changes to and from 25 fps* by default. *Keep Every Line*, on by default, keeps each line the check would take out and moves it with the lines around it, so the sync takes out no line. A line of a scene the video does not have, which has no place between them, is kept after the line before it, where it shows for its own length, and the lines of such a scene follow one another, so they show one at a time.
 
 ## How it works
 
@@ -37,6 +37,8 @@ With the *Sync Method* *Against the Speech*, each track is lined up with the spe
 6. It writes every changed track back in one pass and checks the new video before it goes further, then keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
 The task monitor's line says "Synced" and the change, with a row that counts the cues it moved. A track left as it was is listed under its reason, such as *Would lose every cue* or *No cue timing*.
+
+A synced track that {page:NewSubtitles} lists waits there until you mark it as checked, also when you synced it in *Edit Subtitles*, because a sync can be the first of several fixes a subtitle needs. A track you had already checked waits again with "A task changed the timing of this subtitle since you checked it."
 
 ### Undo
 

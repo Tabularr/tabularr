@@ -37,7 +37,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row"<?= $adv('memory.auto_release_enabled') ?>>
             <div class="settings-row-key">
                 <strong id="setting-title-memory-auto-release-enabled">Idle Memory Release</strong>
-                <span class="settings-row-desc">Tabularr's web workers release their cached data after the time set in <?= OptionName::html('Idle Timeout') ?>. The first page view afterward is slightly slower while the cache refills.</span>
+                <span class="settings-row-desc">Tabularr's web workers restart after the time set in <?= OptionName::html('Idle Timeout') ?>, which gives the memory they cached back to the system. The first page afterward is slightly slower while the caches fill again.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('memory.auto_release_enabled', $isBool($val('memory.auto_release_enabled') ?? $def('memory.auto_release_enabled'))) ?>
@@ -47,7 +47,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row"<?= $adv('memory.auto_release_idle_minutes') ?>>
             <div class="settings-row-key">
                 <strong>Idle Timeout</strong>
-                <span class="settings-row-desc">Cached memory is released after Tabularr has gone this long without a page or an action.</span>
+                <span class="settings-row-desc">The web workers restart and give their cached memory back after Tabularr has gone this long without a page or an action.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

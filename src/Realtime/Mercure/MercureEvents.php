@@ -71,6 +71,9 @@ final class MercureEvents
     /** A request to the subtitle manager did not end as asked, which raises a toast that says why. */
     public const string SUBTITLE_REQUEST_FAILED = 'subtitle.request.failed';
 
+    /** The run that sent requests to the subtitle manager ended, which tells New Subtitles' line what happened. */
+    public const string SUBTITLE_REQUESTS_ENDED = 'subtitle.requests.ended';
+
     /** The number of subtitles waiting on the New Subtitles page changed, or a row of it did. */
     public const string NEW_SUBTITLES_CHANGED = 'subtitles.new.changed';
 
@@ -94,6 +97,9 @@ final class MercureEvents
 
     /** A check of one of a video's subtitles against its speech ended, emitted on /subtitles/speech/{id}. */
     public const string SPEECH_CHECKED = 'subtitles.speech.checked';
+
+    /** How many minutes of a video's audio a speech profile read has read, emitted on /subtitles/speech/{id}. */
+    public const string SPEECH_READ_PROGRESS = 'subtitles.speech.read.progress';
 
     /** The MediaInfo of some files was stored, emitted on /mediainfo/read with their IDs. */
     public const string MEDIAINFO_READ = 'mediainfo.read';

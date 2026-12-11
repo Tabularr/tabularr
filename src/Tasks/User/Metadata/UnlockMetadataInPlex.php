@@ -14,6 +14,7 @@ use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\UnlockOptions;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Contracts\ChangesMediaServer;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionValidator;
@@ -28,9 +29,11 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
  *
  * Undo Lock runs it over one run's locks, whatever their field, and leaves every other lock.
  */
+#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not unlocked'],
     key          : 'f716a4f8',
     label        : 'Unlock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -131,5 +134,11 @@ final class UnlockMetadataInPlex extends AbstractMetadataLockTask implements Tas
     protected function fact(string $fields): MetadataChangeFact
     {
         return MetadataChangeFact::mediaServerFieldsUnlocked($fields);
+    }
+
+    #[\Override]
+    protected function verb(): string
+    {
+        return 'unlocked';
     }
 }

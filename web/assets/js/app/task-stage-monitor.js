@@ -88,6 +88,10 @@ function iconFor(state) {
             return iconClasses("status-success");
         case "skipped":
             return "fa-solid fa-circle-minus";
+        case "failed":
+            return iconClasses("status-failed");
+        case "partial":
+            return iconClasses("status-warning");
         default:
             return "fa-regular fa-circle";
     }
@@ -114,6 +118,10 @@ function wordFor(state) {
             return "done";
         case "skipped":
             return "nothing to do";
+        case "failed":
+            return "failed";
+        case "partial":
+            return "done with errors";
         default:
             return over ? "not reached" : "waiting";
     }
@@ -374,7 +382,7 @@ export function applyStageSnapshot(payload) {
         }
 
         const state = String(raw.state || "pending");
-        ["pending", "active", "done", "skipped"].forEach((known) => row.classList.remove(`is-${known}`));
+        ["pending", "active", "done", "skipped", "failed", "partial"].forEach((known) => row.classList.remove(`is-${known}`));
         row.classList.add(`is-${state}`);
 
         const icon = row.querySelector("[data-stage-icon]");
@@ -515,6 +523,7 @@ function applyOverall(payload) {
     if (modal && status !== "") {
         modal.dataset.runOver = ACTIVE_STATUSES.has(status) ? "0" : "1";
         modal.dataset.runFailed = status === "failed" ? "1" : "0";
+        modal.dataset.runErrors = status === "completed_with_errors" ? "1" : "0";
     }
     const loading = document.getElementById("tms-loading");
     if (loading && status !== "") {

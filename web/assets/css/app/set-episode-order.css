@@ -96,8 +96,8 @@
     -webkit-line-clamp: 2;
 }
 
-/* Under the order a series is in, that Plex no longer offers it, which Plex itself writes into
-   the order's name. */
+/* Under the order a series is in, that Plex gets no new data for it, which Plex marks by calling
+   the order Deprecated in its name. */
 .so-now__note {
     display: block;
     color: var(--text-muted);
