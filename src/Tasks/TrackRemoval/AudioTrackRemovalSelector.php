@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackRemoval;
 
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\AudioCodecMatcher;
@@ -123,7 +124,7 @@ final class AudioTrackRemovalSelector
     /** How many channels the track has, as a note says it, as in "it has 6 channels" or "it has 1 channel". */
     private static function hasChannels(TrackSnapshot $track): string
     {
-        return 'it has ' . $track->channels . ($track->channels === 1 ? ' channel' : ' channels');
+        return 'it has ' . CountFormatter::withNoun($track->channels ?? 0, 'channel', 'channels');
     }
 
     /** A value as a note names it, its tag as written when it has no name, or "none". */
