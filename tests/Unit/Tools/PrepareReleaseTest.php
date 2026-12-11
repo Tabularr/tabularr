@@ -998,7 +998,7 @@ final class PrepareReleaseTest extends TestCase
         $releases = Releases::from(Yaml::parse($yaml));
 
         self::assertInstanceOf(Releases::class, $releases, is_array($releases) ? implode("\n", $releases) : '');
-        self::assertSame(['0.2.0-beta', '0.2.0 beta', AppVersion::REPOSITORY_URL . '/releases/download/v0.2.0-beta/SHA256SUMS'], [$releases->version, $releases->label, $releases->checksums]);
+        self::assertSame(['0.2.0-beta', '0.2.0-beta', AppVersion::REPOSITORY_URL . '/releases/download/v0.2.0-beta/SHA256SUMS'], [$releases->version, $releases->label, $releases->checksums]);
         $names = [];
         foreach ($releases->platforms as $platform) {
             $names[$platform->id] = $platform->files === [] ? $platform->image : $platform->files[0]->name;

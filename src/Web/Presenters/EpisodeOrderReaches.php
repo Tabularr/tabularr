@@ -222,8 +222,8 @@ final class EpisodeOrderReaches
      * has not listed TMDB's orders for the series yet, the panel offers Tabularr's own refresh
      * of the series in Plex, or says Refresh in Plex with how where Tabularr knows no connection to
      * ask Plex with. Where Plex shows the series in the card's order and shows files of it
-     * as the wrong episode, the panel says Check in Plex with what a person does there, and offers
-     * no Set, because Plex uses the order already.
+     * as the wrong episode, the panel says In use and offers no Set, because Plex uses the order
+     * already and the season table's cell counts those files.
      */
     private static function plex(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, EpisodeOrderLine $line, int $card, bool $tvdb, DateFormatter $dates): EpisodeOrderReach
     {
@@ -254,7 +254,7 @@ final class EpisodeOrderReaches
                 // One of TVDB's orders gets nothing new in Plex, so the panel of the order Plex shows says so too.
                 return $panel(EpisodeOrderReach::DONE, $tvdb ? EpisodeOrderLine::tvdbShownNote($dates) : '');
             }
-            return $panel(EpisodeOrderReach::CHECK, 'Choose Refresh Metadata from the series\' menu in Plex.');
+            return $panel(EpisodeOrderReach::IN_USE, self::inUse($server, $tvdb, $dates));
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $server->typeLabel . '.' : $server->name . ' is being set to another order.');
@@ -281,6 +281,18 @@ final class EpisodeOrderReaches
     }
 
     /**
+     * The sentence of an In use panel, which names the server as the panel's other sentences do.
+     * The panel of a TVDB order Plex uses adds what Plex gets from TVDB, as the Done panel of that
+     * order says it, because it is about the order Plex uses.
+     */
+    private static function inUse(EpisodeOrderUser $server, bool $tvdb, ?DateFormatter $dates): string
+    {
+        $uses = $server->name . ' shows this series in this order.';
+
+        return $tvdb && $dates !== null ? $uses . ' ' . EpisodeOrderLine::tvdbNoNewData($dates) : $uses;
+    }
+
+    /**
      * The sentence that says Set in Plex empties the hints of the `.plexmatch` Tabularr wrote, where
      * `$hintsOrder`, the Plex order they hold the episodes of, differs from `$orderId`, the one the
      * Set sets, because Plex keeps those episodes after the order changes. It names no order,
@@ -292,8 +304,8 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * A Jellyfin or Emby server's panel, which says Check in Jellyfin or Check in Emby, as Plex's
-     * does, where the server shows the series in the card's order with files wrong in it, and
+     * A Jellyfin or Emby server's panel, which says In use, as Plex's does, where the server shows
+     * the series in the card's order with files wrong in it, and
      * Change in Jellyfin or Change in Emby where its sentence says what to change in the server. Set in
      * Jellyfin or Set in Emby opens Set Episode Order on that server with the card's order chosen,
      * for an order the server lists for the series, which
@@ -314,7 +326,7 @@ final class EpisodeOrderReaches
         if ($server->line === $card && $server->state === '') {
             return $shows === null || $shows->wrong() === 0
                 ? $panel(EpisodeOrderReach::DONE)
-                : $panel(EpisodeOrderReach::CHECK, 'Refresh the series\' metadata in ' . $type . ', and choose to replace all of it.');
+                : $panel(EpisodeOrderReach::IN_USE, self::inUse($server, false, null));
         }
         if ($server->state === EpisodeOrderUser::WAITING) {
             return $panel(EpisodeOrderReach::WORKING, $server->line === $card ? 'Tabularr sets this order in ' . $type . '.' : $server->name . ' is being set to another order.');
@@ -376,7 +388,8 @@ final class EpisodeOrderReaches
      * provider does. The hints are then for exactly those files, at the numbers Plex lists their
      * episodes at. Another order Plex lists that has every file at its own number changes nothing
      * here, because the panel is about the card's order alone. Not needed is said only while Plex
-     * shows every file right, and an order without counts gets no advice.
+     * shows the series in the card's order and shows every file right, and an order without counts
+     * gets no advice.
      */
     private static function plexmatch(EpisodeOrderReviewRow $row, int $card): EpisodeOrderReach
     {
@@ -386,13 +399,9 @@ final class EpisodeOrderReaches
         if ($no !== null) {
             return $panel($no[0], $no[1]);
         }
-        $shownWrong = self::plexShownWrong($row);
-        if ($line->fitsEvery() && $shownWrong === 0) {
-            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
-        }
         $facts = self::plexmatchFacts($row);
         if ($line->fitsEvery()) {
-            return self::plexmatchShownWrong($row, $card, $facts, $panel);
+            return self::plexmatchFits($row, $card, $facts, $panel);
         }
         if ($facts->ordersDiffer) {
             return $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER);
@@ -426,13 +435,15 @@ final class EpisodeOrderReaches
     }
 
     /**
-     * The .plexmatch panel of an order that has every file at its own number while Plex shows files of
-     * it as the wrong episode: Write Files where every Plex library shows the series in this order
-     * and none reads NFO files, with the hints for exactly those files.
+     * The .plexmatch panel of an order that has every file at its own number. Where Plex does not show
+     * the series in this order it says so, as it does for an order with files at other numbers, so
+     * the panel speaks of the card's order alone. Where Plex shows it, the panel is Not needed while
+     * Plex shows every file right, and otherwise offers Write Files where no library reads NFO files,
+     * with the hints for exactly the files Plex shows wrong.
      *
      * @param \Closure(string, string, ?EpisodeOrderWayAction=): EpisodeOrderReach $panel
      */
-    private static function plexmatchShownWrong(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, \Closure $panel): EpisodeOrderReach
+    private static function plexmatchFits(EpisodeOrderReviewRow $row, int $card, PlexmatchFacts $facts, \Closure $panel): EpisodeOrderReach
     {
         $plex = array_filter(self::servers($row), static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
         // The In Plex cell counts the files Plex shows wrong, so the sentence leaves the count out.
@@ -442,6 +453,7 @@ final class EpisodeOrderReaches
             $facts->ordersDiffer => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::LIBRARIES_DIFFER),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->orderUnread) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::ORDER_UNREAD),
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::NOT_SHOWN),
+            $facts->shownWrong === 0 => $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.'),
             $facts->readsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::READS_NFO),
             default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderWayAction::WritePlexmatch),
         };

@@ -7,8 +7,8 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says Done, a button, Not needed, Not possible, Not counted, Not yet, Check in the server, Change
- * in the server, or Refresh in Plex with its reason, names no order but the card's, which its sentences call "this order", and its button
+ * says Done, a button, Not needed, Not possible, Not counted, Not yet, In use, Change in the
+ * server, or Refresh in Plex with its reason, names no order but the card's, which its sentences call "this order", and its button
  * acts on the card's order alone.
  */
 final readonly class EpisodeOrderReach
@@ -39,9 +39,10 @@ final readonly class EpisodeOrderReach
 
     /**
      * The server shows the series in the card's order but shows some of its files as the wrong
-     * episode, so a person checks the series in the server, which the reason says how.
+     * episode, which the season table's cell counts, so the panel says only that the server uses
+     * the order and offers nothing.
      */
-    public const string CHECK = 'check';
+    public const string IN_USE = 'in-use';
 
     /**
      * Tabularr cannot move a Jellyfin or Emby server to the card's order, but a person can by
@@ -73,7 +74,7 @@ final readonly class EpisodeOrderReach
     /**
      * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
-     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see CHECK}, {@see CHANGE}, or {@see REFRESH}.
+     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see IN_USE}, {@see CHANGE}, or {@see REFRESH}.
      * @param string $why The sentence under the state, '' for none.
      * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
@@ -141,11 +142,7 @@ final readonly class EpisodeOrderReach
             self::NOT_POSSIBLE => 'Not possible',
             self::NOT_COUNTED  => 'Not counted',
             self::NOT_YET      => 'Not yet',
-            self::CHECK        => match ($this->typeLabel) {
-                'Jellyfin' => 'Check in Jellyfin',
-                'Emby'     => 'Check in Emby',
-                default    => 'Check in Plex',
-            },
+            self::IN_USE       => 'In use',
             self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',
             self::REFRESH      => 'Refresh in Plex',
             default            => '',

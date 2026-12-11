@@ -37,6 +37,15 @@ final class SiteReleasesTest extends TestCase
         self::assertSame(['windows', 'macos', 'deb', 'rpm', 'opensuse', 'arch', 'docker'], array_map(static fn(Platform $p): string => $p->id, $releases->platforms));
     }
 
+    /** 510 item 2: the website writes the version as the release is named, such as `0.1.0-beta`, as the preset website does. */
+    public function testTheWebsiteWritesTheVersionAsTheReleaseIsNamed(): void
+    {
+        $releases = Releases::load(self::SITE . '/content');
+
+        self::assertInstanceOf(Releases::class, $releases);
+        self::assertSame($releases->version, $releases->label);
+    }
+
     public function testEveryPlatformShowsItsStepsOrWaitsOnItsImage(): void
     {
         $releases = Releases::load(self::SITE . '/content');

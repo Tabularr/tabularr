@@ -2708,6 +2708,21 @@ describe('Title Folders — the loose file', () => {
         expect(mod.buildDepthPreview('/media/Movies', depth, mod.titleSlot(mod.depthWording(type)))).toBe(preview);
     });
 
+    /** With Show Paths As set to Client Paths, the layout names the typed server path as the person's own computer does. */
+    it('names the path as Show Paths As says', () => {
+        document.body.dataset.pathDisplay = 'client';
+        document.body.dataset.clientMounts = JSON.stringify({'Q:': 'S:/Windows/Temp/t509/media'});
+        try {
+            expect(mod.buildDepthPreview('S:\\Windows\\Temp\\t509\\media\\No Such Folder', 1, mod.titleSlot(mod.depthWording('series'))))
+                .toBe('Q:\\No Such Folder\\[series folder]');
+            expect(mod.buildDepthPreview('/srv/other', 1, mod.titleSlot(mod.depthWording('series'))))
+                .toBe('/srv/other/[series folder]');
+        } finally {
+            delete document.body.dataset.pathDisplay;
+            delete document.body.dataset.clientMounts;
+        }
+    });
+
     it('says under Title Folders that a loose file is a title of its own', () => {
         expect(mod.depthHelp(mod.depthWording('movie'))).toBe(
             'Movie folders sit at the selected location below this path.'

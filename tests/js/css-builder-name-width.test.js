@@ -11,7 +11,7 @@ import {describe, expect, it} from "vitest";
  * alike when the header is short of room. The three builders share the rule in
  * shared-builder.css. The Tracks Preset Builder lays out its own header, where its Name field takes
  * the same width at least and grows to the name it holds, so a long name shows whole where the
- * header has room, and its Description field takes what the name leaves. Bulk Rename's pattern
+ * header has room, and its Description field takes a row of its own. Bulk Rename's pattern
  * field is not a name, so it keeps its own width.
  */
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -61,11 +61,18 @@ describe("a builder's Name field", () => {
         expect(view, "control--fit sizes the field to its value").toMatch(/class="control control--sm control--fit tpb-name"/);
     });
 
-    it("gives the room it left in the Tracks Preset Builder to the Description field", () => {
+    /**
+     * The Preset list and the Name field fill the first row of the Tracks Preset Builder's header,
+     * so the Description field takes a row of its own and the whole width of it, whatever the
+     * preset's name, so the room the header has goes to the description.
+     */
+    it("leaves the Tracks Preset Builder's Description field a whole row of its own", () => {
+        const field = declared("track-preset-builder.css", ".tpb-header-field--description");
         const description = declared("track-preset-builder.css", ".tpb-description");
 
-        expect(description.flex, "a basis small enough that the header's fields move to a second row only when they do not fit").toBe("1 1 12rem");
-        expect(description["max-width"], "the 30rem cap and the 12rem the name gave up").toBe("42rem");
+        expect(field.flex, "a basis of the whole row puts the label and the field on a row of their own").toBe("1 1 100%");
+        expect(description.flex, "the field takes what the label leaves").toBe("1 1 auto");
+        expect(description["max-width"], "no cap stops it short of the end of its row").toBeUndefined();
         expect(declared("tokens.css", ":root")["--name-field-width"], "the token only the old width used").toBeUndefined();
     });
 

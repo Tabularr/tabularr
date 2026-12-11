@@ -208,7 +208,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                                 <?= Badge::open(BadgeTone::Neutral, attributes: ['data-order-waiting' => true]) . Spinner::html() . 'Working' . Badge::close() ?>
                             <?php elseif ($panel->state !== EpisodeOrderReach::ACTION): ?>
                                 <?php if ($panel->action !== EpisodeOrderWayAction::FetchOrders): ?>
-                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET => BadgeTone::Neutral, EpisodeOrderReach::CHECK => BadgeTone::Warning, default => BadgeTone::Info }) ?>
+                                    <?= Badge::html($panel->stateWords(), match ($panel->state) { EpisodeOrderReach::NOT_NEEDED, EpisodeOrderReach::NOT_YET, EpisodeOrderReach::IN_USE => BadgeTone::Neutral, default => BadgeTone::Info }) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php $tabularrPanel = $panel->place === EpisodeOrderReach::TABULARR; ?>

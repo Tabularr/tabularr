@@ -30,6 +30,7 @@ import {
 } from "app/track-editor-actions-title";
 import {batchEditorMutation} from "app/track-editor-batch";
 import {UNDO_CHANGED, beginEditTracksGesture, latestEditTracksUndo, undoEditTracks} from "app/track-editor-history";
+import {languageTagText} from "app/language-field";
 import {languageDisplayName} from "app/track-editor-rows";
 import {
     SELECTION_CHANGED,
@@ -136,7 +137,7 @@ function surfaceFor(kind) {
 
 /** A language as the bar names it: its name, or its code where the name is unknown. @param {string} code */
 function languageLabel(code) {
-    return code === "" ? "None" : languageDisplayName(code) || code;
+    return code === "" ? "None" : languageDisplayName(code) || languageTagText(code);
 }
 
 /** The kept selected tracks, which Language, Title and Flags write to. */

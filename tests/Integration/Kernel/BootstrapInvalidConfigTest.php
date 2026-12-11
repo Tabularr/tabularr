@@ -6,6 +6,7 @@ namespace Tests\Integration\Kernel;
 
 use App\Config\AppDataRoot;
 use App\Config\Loading\ConfigDocumentLoader;
+use App\Core\Utils\PathNormalizer;
 use App\Kernel\Bootstrap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class BootstrapInvalidConfigTest extends TestCase
             } catch (\RuntimeException $refusal) {
                 self::assertSame(
                     'A path of library movies has media_type "Blu-ray" in config.json, which may be movie, series, music, or unknown: '
-                    . $this->mediaPath,
+                    . PathNormalizer::forDisplay($this->mediaPath),
                     $refusal->getMessage(),
                     $try,
                 );

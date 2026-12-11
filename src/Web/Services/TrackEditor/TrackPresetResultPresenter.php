@@ -313,7 +313,8 @@ final class TrackPresetResultPresenter
             'sourceOrder' => $source->streamOrder,
             'sourceKind' => $source->streamKind->value,
             'position' => $removed ? '–' : $position,
-            'language' => $this->languageCode($hand['language'] ?? ($shown ? $track->language : $source->language)),
+            // A language the preset leaves as it is shows the whole tag the file states, as Edit Tracks does.
+            'language' => $this->languageCode($hand['language'] ?? ($shown && $track->language !== $source->language ? $track->language : $source->languageTag())),
             'name' => $title !== '' ? $title : $this->describe($source),
             'titled' => $title !== '',
             'badges' => [],
@@ -370,7 +371,7 @@ final class TrackPresetResultPresenter
             'sourceOrder' => $track->streamOrder,
             'sourceKind' => $track->streamKind->value,
             'position' => $position,
-            'language' => $this->languageCode($track->language),
+            'language' => $this->languageCode($track->languageTag()),
             'name' => $track->title !== '' ? $track->title : $this->describe($track),
             'titled' => $track->title !== '',
             'badges' => $this->badges($track, $track->flag('default')->value() === true, $track->flag('forced')->value() === true),
@@ -465,15 +466,43 @@ final class TrackPresetResultPresenter
         return $badges;
     }
 
-    /** The two-letter code of a language tag, the tag itself when it has none, or `und`. */
+    /**
+     * The two-letter code of a language tag, the whole tag when it states a region or a script,
+     * such as pt-BR, the tag itself when it has no code, or `und`.
+     */
     private function languageCode(string $language): string
     {
+        $regional = $this->languageNormalizer->regionalTag($language);
+        if ($regional !== null) {
+            return self::bcp47Casing($regional);
+        }
         $code = $this->languageNormalizer->normalize($language);
         if ($code !== null) {
             return $code;
         }
 
         return trim($language) === '' ? 'und' : strtolower(trim($language));
+    }
+
+    /**
+     * A lowercase tag cased as BCP 47 writes it, the language lowercase, a script capitalized,
+     * and a region of two letters uppercase, so `pt-br` reads pt-BR, `zh-hant` reads zh-Hant, and
+     * `es-419` stays as it is.
+     */
+    private static function bcp47Casing(string $tag): string
+    {
+        $subtags = explode('-', $tag);
+        foreach ($subtags as $index => $subtag) {
+            if ($index > 0) {
+                $subtags[$index] = match (strlen($subtag)) {
+                    2       => strtoupper($subtag),
+                    4       => ucfirst($subtag),
+                    default => $subtag,
+                };
+            }
+        }
+
+        return implode('-', $subtags);
     }
 
     /** What an untitled track is, such as `HEVC 1080p` or `AAC 2.0`. */

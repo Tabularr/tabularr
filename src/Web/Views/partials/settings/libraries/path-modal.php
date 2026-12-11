@@ -46,6 +46,10 @@ use App\Web\Services\LibraryPathMetadataFields;
  * fill. The footer saves, or saves and scans, and while the title folder exceptions or the metadata
  * fields show, Back leads it and returns to the form.
  *
+ * A save refused for a reason the line under the Path field already says, a folder that does not
+ * exist or one that overlaps a library path, leaves the footer's line empty and focuses the field,
+ * which `data-field-says-refusal` marks, so the problem is said once, beside the field.
+ *
  * The Metadata row says what the path has, and Edit Metadata opens its fields in place of the form's
  * rows. The form's hidden inputs hold the values, so the save posts them whether or not the fields
  * were opened.
@@ -118,10 +122,10 @@ $titleDepthCombo = [
                     </div>
                     <div class="modal-form-control dir-status-wrap">
                         <div class="control-join" data-directory-control>
-                            <input type="text" dir="auto" id="path-input" class="control control--mono" name="path" required
+                            <input type="text" dir="auto" id="path-input" class="control control--mono" name="path" required data-field-says-refusal
                                    hx-post="/settings/libraries/validate-path"
-                                   hx-trigger="input changed delay:500ms, path-recheck"
-                                   hx-params="path,orig_path" hx-target="#path-input-status" hx-swap="innerHTML">
+                                   hx-trigger="input changed delay:500ms, path-recheck, field-refused"
+                                   hx-params="path,orig_path,library_config_key" hx-target="#path-input-status" hx-swap="innerHTML">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden
                                     data-directory-scope="library-path"
                                     aria-label="Choose Library Path" data-tooltip="Choose a folder">

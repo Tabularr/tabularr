@@ -20,13 +20,12 @@
     min-height: 0;
 }
 
-/* The picker is as wide as the preset name it shows, beside the Modified mark, so the name is
-   never cut. The name and the description narrow first, and when the header still has no room,
-   its fields move to a second row. */
+/* The picker takes the width of the Preset list of the Column, Filter, and Style Preset Builders
+   from the shared rule its combobox names, so a long preset name is cut there as it is in theirs,
+   and the Name field shows it whole. Its host may narrow, which the combobox follows, and when the
+   header has no room its fields move to a second row. */
 .tpb-preset-select {
-    flex: none;
     min-width: 0;
-    max-width: 100%;
 }
 
 /* A label and its field, which move to the header's second row together. */
@@ -42,29 +41,26 @@
     margin-inline-start: auto;
 }
 
-/* The description's label and field take the room the row has left. */
+/* The description's label and field take a row of their own, the header's second, because the
+   Preset list and the Name field fill the first, so the description has the whole width of the
+   header whatever the preset's name. */
 .tpb-header-field--description {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
 }
 
 /* The name is a `control--fit` field, as wide as the name it holds, and never narrower than the
    Name field of the Column, Filter, and Style Preset Builders, so a long name shows whole where the
-   row has room, as the Preset field beside it does, and the description takes what is left. It
+   row has room, while the Preset list beside it cuts the name as the other builders' lists do. It
    stops at the width of its row. A browser without `field-sizing` keeps the builders' width. */
 .tpb-name {
     min-width: var(--builder-name-width);
     max-width: 100%;
 }
 
-/* The description takes the room the header has left after the name, up to a cap 12rem larger
-   than the name's, the room the Name field gave up when it went from 28rem to the builders'
-   width. Its basis is small, because the header's fields move to a second row only when their
-   bases do not fit, and a basis as large as the cap sent the description there while it had a
-   good width beside the name. */
+/* The description takes what its label leaves of its row, to the end of the header. */
 .tpb-description {
-    flex: 1 1 12rem;
+    flex: 1 1 auto;
     min-width: 0;
-    max-width: 42rem;
 }
 
 .tpb-body {
@@ -719,7 +715,7 @@
 /* One track: its position, language, name and flags. */
 .tpb-result-track {
     display: grid;
-    grid-template-columns: 2rem 2.2rem minmax(0, 1fr) auto;
+    grid-template-columns: 2rem 3rem minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-3);
     min-height: 1.9rem;
@@ -753,9 +749,14 @@
     text-align: right;
 }
 
+/* A track's whole language tag, such as pt-BR or zh-Hant, which its 3rem column holds on one
+   line. A longer tag, which few files state, is cut at the end of the column. */
 .tpb-result-language {
+    overflow: hidden;
     color: var(--text);
     font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .tpb-result-name {

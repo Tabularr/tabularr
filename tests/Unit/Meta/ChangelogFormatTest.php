@@ -347,6 +347,44 @@ final class ChangelogFormatTest extends TestCase
     }
 
     /**
+     * Every entry ends at the end of a sentence, so an entry a merge cut off partway, such as a
+     * copy of two lines that stops at "showed" before the next entry, fails here instead of
+     * reaching the release notes. An entry runs from its `- ` line over the indented lines below
+     * it, a blank line between its paragraphs included, and its last line ends with a full stop,
+     * a question mark, or an exclamation mark, which closing asterisks, quotes, or brackets may follow.
+     */
+    public function testEveryEntryEndsAtTheEndOfASentence(): void
+    {
+        $checked = 0;
+        $start = null;
+        $last = '';
+        $close = static function (?int $start, string $last) use (&$checked): void {
+            if ($start === null) {
+                return;
+            }
+            $checked++;
+            self::assertMatchesRegularExpression(
+                '/[.!?][*"”\')\]`]*$/u',
+                rtrim($last),
+                sprintf('CHANGELOG.md line %d opens an entry whose last line stops partway through a sentence: "…%s". A merge may have cut it off.', $start, substr(rtrim($last), -72)),
+            );
+        };
+        foreach ([...$this->lines(), '## '] as $index => $line) {
+            if (str_starts_with($line, '- ')) {
+                $close($start, $last);
+                [$start, $last] = [$index + 1, $line];
+            } elseif ($start !== null && str_starts_with($line, ' ') && trim($line) !== '') {
+                $last = $line;
+            } elseif (trim($line) !== '') {
+                $close($start, $last);
+                $start = null;
+            }
+        }
+
+        self::assertGreaterThan(100, $checked, 'The check read too few entries, so the shape of CHANGELOG.md has drifted from what it reads.');
+    }
+
+    /**
      * Every bold-lead bullet opens `Category. …`, and the category is a real one.
      *
      * The lead is what makes the file scannable: `[Unreleased]` runs to thousands of lines

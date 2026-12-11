@@ -45,6 +45,7 @@ use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Web\Controllers\LibraryController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Services\ConnectionRootFolderProbe;
 use App\Web\Services\MediaServerFolderCheck;
 use App\Web\Services\RebuildTitleMetadataTaskLauncher;
@@ -593,7 +594,12 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
             ['config_key' => 'series'], ['config_key' => 'movies', 'paths' => [['path' => '/media/old']]],
         ]));
-        self::assertSame([400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->{$action}($this->mockRequest($body))));
+        $expected = ['ok' => false, 'error' => $error];
+        // An overlap is what the line under the Path field already says, so the refusal names the field.
+        if (str_contains($error, 'library path')) {
+            $expected['field'] = 'path';
+        }
+        self::assertSame([400, ['Content-Type' => 'application/json; charset=UTF-8'], $expected], self::jsonSnapshot($this->controller->{$action}($this->mockRequest($body))));
     }
 
     public function testUpsertLibraryKeepsItsIdWhenEdited(): void
@@ -899,7 +905,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         self::assertSame(
-            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'This path is inside "S:\\Media\\Old", which is already a library path, and one library path cannot hold another.']],
+            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'This path is inside "S:\\Media\\Old", which is already a library path, and one library path cannot hold another.', 'field' => 'path']],
             self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'movies', 'path' => 'S:/Media/Old/Child', 'media_type' => 'movie']))),
         );
     }
@@ -943,8 +949,33 @@ final class LibraryControllerEndpointsTest extends TestCase
                 requirePathsExist: true,
                 mountMap: new \App\Config\Model\MountMap(['z:' => '/srv/library/media']),
             ),
-            'Library path does not exist on disk for library shows: Z:\\Shows',
+            'The library "Shows" cannot use the path "Z:\\Shows".',
         ];
+        // 510 item 5: the Media Type mismatch, an invalid media_type, and the title folder exception refusals.
+        $refused = static fn(array $path, array $connections = []): \Closure => static fn(): Result => (new ConfigNormalizer())->normalizeLibraries(
+            [['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => 'Z:/Shows', 'media_type' => 'series', ...$path]]]],
+            $connections === [] ? [] : (new ConfigNormalizer())->normalizeConnections($connections)->getValue(),
+            mountMap: new \App\Config\Model\MountMap(['z:' => '/srv/library/media']),
+        );
+        yield 'a Media Type the connection does not hold' => [
+            $refused(['connection_id' => 'radarr_main'], ['radarr_main' => ['type' => 'radarr', 'address' => 'localhost', 'name' => 'Radarr']]),
+            'Radarr holds movies, so Media Type of Z:\\Shows must be Movie.',
+        ];
+        yield 'an invalid media_type' => [
+            $refused(['media_type' => 'bluray']),
+            'A path of library shows has media_type "bluray" in config.json, which may be movie, series, music, or unknown: Z:\\Shows',
+        ];
+        $exceptions = [
+            'title folder exceptions that are not a list' => ['Kids', 'The title folder exceptions of path Z:\\Shows must be a list.'],
+            'a title folder exception that is not an object' => [['Kids'], 'Each title folder exception of path Z:\\Shows must name a folder and a depth.'],
+            'a title folder exception with no folder' => [[['folder' => '', 'title_depth' => 1]], 'A title folder exception of path Z:\\Shows names no folder.'],
+            'a title folder exception deeper than one folder' => [[['folder' => 'Kids/Bluey', 'title_depth' => 1]], 'The title folder exception "Kids/Bluey" of path Z:\\Shows must name one folder directly under the path.'],
+            'a title folder exception with no depth' => [[['folder' => 'Kids', 'title_depth' => 4]], 'The title folder exception "Kids" of path Z:\\Shows must set a depth from 0 to 3.'],
+            'two title folder exceptions of one folder' => [[['folder' => 'Kids', 'title_depth' => 1], ['folder' => 'Kids', 'title_depth' => 2]], 'Path Z:\\Shows names the folder "Kids" in two title folder exceptions.'],
+        ];
+        foreach ($exceptions as $case => [$raw, $expected]) {
+            yield $case => [$refused(['title_folder_exceptions' => $raw]), $expected];
+        }
     }
 
     /** Two library paths that overlap, as a save of every library refuses them, are named as the person's own computer names them. */
@@ -958,9 +989,58 @@ final class LibraryControllerEndpointsTest extends TestCase
         ], []));
 
         self::assertSame(
-            ['ok' => false, 'error' => 'The path "Z:\\Shows\\Anime" of the library "Shows" is inside "Z:\\Shows", which is already a path of the library "Foreign Shows", and one library path cannot hold another.'],
+            // The folder does not exist here, which the line under the Path field says, so the refusal names the field.
+            ['ok' => false, 'error' => 'The path "Z:\\Shows\\Anime" of the library "Shows" is inside "Z:\\Shows", which is already a path of the library "Foreign Shows", and one library path cannot hold another.', 'field' => 'path'],
             self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => 'Z:/Shows/Anime', 'media_type' => 'series'])))[2],
         );
+    }
+
+    /**
+     * A save refused for a reason the line under the Path field already says, a folder that does
+     * not exist or one that overlaps a library path, names the field, so the dialog says it once.
+     */
+    public function testARefusalThePathLineSaysNamesTheField(): void
+    {
+        $root = $this->createTemporaryDirectory('field-refused-509');
+        mkdir($root . '/Shows');
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => 'shows', 'name' => 'Shows', 'paths' => []],
+            ['config_key' => 'foreign', 'name' => 'Foreign Shows', 'paths' => [['path' => PathNormalizer::normalize($root . '/Shows')]]],
+        ]));
+        // The save refuses with a sentence about the path, as the refusal of a missing folder and of an overlap carry one.
+        $this->syncService->method('saveLibraries')->willReturnCallback(static fn(): Result => Result::invalidArgumentFailure('refused for the test')
+            ->withPathMessage(\App\Core\Models\PathMessage::of('The path "{path}" is refused for the test.', ['{path}' => $root])));
+
+        foreach (['a folder that does not exist' => $root . '/No Such Folder', 'a folder inside a path of another library' => $root . '/Shows'] as $case => $path) {
+            $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => $path, 'media_type' => 'series'])))[2];
+            self::assertIsArray($body, $case);
+            self::assertSame('path', $body['field'] ?? null, $case);
+        }
+    }
+
+    /**
+     * A save refused for a reason the line under the Path field does not say names no field, so
+     * the dialog says it, also when the folder is missing and the refusal is about something else.
+     */
+    public function testARefusalThePathLineDoesNotSayNamesNoField(): void
+    {
+        $root = $this->createTemporaryDirectory('field-not-refused-509');
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'name' => 'Shows', 'paths' => []]]));
+        $this->syncService->method('saveLibraries')->willReturn(Result::fileSystemFailure('Configuration is read only'));
+
+        foreach ([$root, $root . '/No Such Folder'] as $path) {
+            $body = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => $path, 'media_type' => 'series'])))[2];
+
+            self::assertIsArray($body);
+            self::assertArrayNotHasKey('field', $body, $path);
+        }
+    }
+
+    /** Show Paths As set to Client Paths, with `$root` mounted as `Q:` on the person's computer. */
+    private function showClientPathsFrom(string $root): void
+    {
+        $this->config->method('settingString')->willReturnCallback(static fn(string $key): string => $key === 'ui.path_display' ? 'client' : '');
+        $this->config->method('getMountMap')->willReturn(new \App\Config\Model\MountMap(['q:' => PathNormalizer::normalize($root)]));
     }
 
     /** Show Paths As set to Client Paths, with the server's `/srv/library/media` mounted as `Z:` on the person's computer. */
@@ -1772,7 +1852,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     #[RequiresOperatingSystemFamily('Windows')]
     public function testValidatePathJudgesAFolderWhoseChildStartsLateOnItsAnswer(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
         $this->probe = new ChildProcessPathAnswerProbe(PathAnswerChild::windows(
             SlowStartPhp::prefix(1.0),
             'foreach (array_slice($argv, 2) as $p) { fwrite(STDOUT, "
@@ -1806,7 +1886,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     /** The dialog asks the media servers only after an answer that carries this marker. */
     public function testValidatePathMarksAFolderThatExists(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
 
         $found = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]))->getBody();
         $missing = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir() . '/no-such-folder-' . bin2hex(random_bytes(4))]))->getBody();
@@ -1818,7 +1898,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     /** The dialog opens its monitoring note for a share, read from the path without touching it. */
     public function testValidatePathMarksANetworkShare(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
 
         $local = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]))->getBody();
         // Windows asks the network for a share's host, and gives this one up within seconds.
@@ -1868,7 +1948,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
     public function testValidatePathReportsAFolderThatExists(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
 
         $response = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]));
 
@@ -1885,7 +1965,7 @@ final class LibraryControllerEndpointsTest extends TestCase
      */
     public function testValidatePathReportsAFolderThatCannotBeWritten(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
         $this->pathIsWritable = false;
 
         $response = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]));
@@ -1898,7 +1978,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     /** A folder that takes new files and refuses their delete is named for what it refuses. */
     public function testValidatePathSaysTabularrCanAddFilesAndNotDeleteThem(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
         $this->verificationResult = Result::successWithArray([
             'path'     => sys_get_temp_dir(),
             'exists'   => true,
@@ -1918,7 +1998,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     /** A probe the guard skipped says nothing, so the hint stays on the plain answer. */
     public function testValidatePathSaysNothingAboutWritingWhenTheProbeWasSkipped(): void
     {
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
         $this->pathIsWritable = null;
 
         $response = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]));
@@ -1968,37 +2048,85 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->assertStringNotContainsString('Save it anyway', $response->getBody());
     }
 
-    public function testValidatePathNamesTheConfiguredPathThatAlreadyCoversIt(): void
+    /**
+     * A folder that overlaps a library path is refused by the save, so the line under the Path
+     * field says which path holds which, in the sentence the save's refusal uses.
+     *
+     * @param \Closure(string): array{string, string, string} $paths the typed path, the stored path, and the expected sentence, from the temporary root
+     */
+    #[DataProvider('overlappingFolders')]
+    public function testValidatePathSaysWhichPathHoldsWhich(\Closure $paths, string $storedLibrary): void
     {
-        $dir = sys_get_temp_dir();
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([$dir]));
+        $root = $this->createTemporaryDirectory('overlap-509');
+        mkdir($root . '/Child');
+        [$typed, $stored, $expected] = $paths($root);
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => $storedLibrary, 'name' => $storedLibrary === 'shows' ? 'Shows' : 'Foreign Shows', 'paths' => [['path' => $stored]]],
+        ]));
 
-        $response = $this->controller->validatePath($this->mockRequest(['path' => $dir]));
+        $response = $this->controller->validatePath($this->mockRequest(['path' => $typed, 'library_config_key' => 'shows']));
 
-        $this->assertStringContainsString('already covered by', $response->getBody());
+        $this->assertStringContainsString(ViewEscape::escape($expected), $response->getBody());
+        $this->assertStringNotContainsString('covered', $response->getBody());
     }
 
-    /**
-     * The configured path is stored with forward slashes, so on Windows the line shows it
-     * with backslashes as the Libraries page does, and elsewhere the two spellings agree.
-     */
-    public function testValidatePathNamesTheCoveringPathAsTheLibrariesPageShowsIt(): void
+    /** @return iterable<string, array{\Closure(string): array{string, string, string}, string}> */
+    public static function overlappingFolders(): iterable
     {
-        $stored = str_replace('\\', '/', sys_get_temp_dir());
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([$stored]));
+        yield 'a folder inside a path of the same library' => [
+            static fn(string $root): array => [$root . '/Child', $root, 'This path is inside "' . PathNormalizer::forDisplay($root) . '", which is already a library path, and one library path cannot hold another.'],
+            'shows',
+        ];
+        yield 'a folder that holds a path of the same library' => [
+            static fn(string $root): array => [$root, $root . '/Child', 'This path holds "' . PathNormalizer::forDisplay($root . '/Child') . '", which is already a library path, and one library path cannot hold another.'],
+            'shows',
+        ];
+        yield 'a folder that is a path already' => [
+            static fn(string $root): array => [$root, $root, 'This path is already a library path, and one folder can be a library path only once.'],
+            'shows',
+        ];
+        yield 'a folder inside a path of another library' => [
+            static fn(string $root): array => [$root . '/Child', $root, 'This path is inside "' . PathNormalizer::forDisplay($root) . '", which is already a path of the library "Foreign Shows", and one library path cannot hold another.'],
+            'foreign',
+        ];
+    }
 
-        $response = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]));
+    /** With Show Paths As set to Client Paths, the line names the path that holds the folder as the person's own computer does. */
+    public function testValidatePathNamesTheOverlappingPathAsTheClientSeesIt(): void
+    {
+        $root = $this->createTemporaryDirectory('overlap-client-509');
+        mkdir($root . '/Shows');
+        mkdir($root . '/Shows/Extras');
+        $this->showClientPathsFrom($root);
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => 'shows', 'name' => 'Shows', 'paths' => [['path' => PathNormalizer::normalize($root . '/Shows')]]],
+        ]));
 
-        $this->assertStringContainsString(
-            'already covered by <code>' . htmlspecialchars(PathNormalizer::forDisplay($stored)) . '</code>',
-            $response->getBody(),
-        );
+        $response = $this->controller->validatePath($this->mockRequest(['path' => $root . '/Shows/Extras', 'library_config_key' => 'shows']));
+
+        $this->assertStringContainsString(ViewEscape::escape('This path is inside "Q:\\Shows", which is already a library path'), $response->getBody());
+    }
+
+    /** With Show Paths As set to Client Paths, the line under the Path field names the folder above a missing path as the person's own computer does. */
+    public function testValidatePathNamesTheFolderAboveAMissingPathAsTheClientSeesIt(): void
+    {
+        $root = $this->createTemporaryDirectory('missing-client-509');
+        $this->showClientPathsFrom($root);
+
+        $response = $this->controller->validatePath($this->mockRequest(['path' => $root . '/No Such Folder']));
+        // The Add Anyway button carries the path as the server holds it, which the save reads.
+        $line = explode('<button', $response->getBody())[0];
+
+        $this->assertStringContainsString('the folder above it (Q:) does.', $line);
+        $this->assertStringNotContainsString(PathNormalizer::forDisplay($root), $line);
     }
 
     public function testValidatePathDoesNotAccuseAnEditedPathOfDuplicatingItself(): void
     {
         $dir = sys_get_temp_dir();
-        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([$dir]));
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => 'shows', 'name' => 'Shows', 'paths' => [['path' => $dir]]],
+        ]));
 
         // Editing the very path that is configured: orig_path names it, so the
         // row it already owns must not be reported as a clash.
@@ -2007,7 +2135,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         $this->assertStringContainsString('Folder exists', $response->getBody());
-        $this->assertStringNotContainsString('already covered', $response->getBody());
+        $this->assertStringNotContainsString('library path', $response->getBody());
     }
 
     /**

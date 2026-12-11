@@ -31,7 +31,7 @@ final readonly class Releases
     ];
 
     /**
-     * @param string         $label     The version as a visitor reads it, such as `0.1.0 beta`.
+     * @param string         $label     The version as a visitor reads it, written as the release is named, such as `0.1.0-beta`.
      * @param string         $checksums The URL of the release's `SHA256SUMS`, or blank.
      * @param list<Platform> $platforms
      */

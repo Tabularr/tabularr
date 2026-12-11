@@ -121,11 +121,11 @@ function historyHandleRestore(event, fileId) {
         toast.info("Restore queued.");
         followRestoreJob(jobId, (end) => {
             if (end.success) {
-                toast.success("Version restored.");
+                toast.success("Version restored.", {placement: "stack"});
                 reloadHistoryModal();
                 return;
             }
-            toast.error(end.message);
+            toast.error(end.message, {placement: "stack"});
             liveUpdateLog("history restore job " + jobId + " failed for media_file_id=" + String(fileId) + ": " + end.message);
         });
         return;

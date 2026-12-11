@@ -735,20 +735,20 @@ changed offers to restore the backup the update made before it changed anything.
   closing it leaves the card as it was. The On Disk row is the only bold row. A tip above the first
   card, which you can hide for good, says to click an order's name. Clicking it gives the row a
   highlight and opens a panel for Tabularr, each media server, the .plexmatch files, the files on
-  disk, and TMDB or TVDB, each with a badge, green Done, gray Not needed, blue Not possible, blue
-  Change in Jellyfin, Change in Emby, or Refresh in Plex, or orange Check in Plex, Jellyfin, or
-  Emby, and one sentence on why, or with the button that does it: *Set in Tabularr*, *Set in Plex…*,
-  *Set in Jellyfin…*, *Set in Emby…*, *Write .plexmatch Files*, *Rename Files*, or *Open on TMDB*.
-  Every panel is about the clicked order alone, names no other order, and repeats no count the table
-  shows. Clicking the name again closes them, and *Compare Episodes* compares that order. Each media
-  server's Set says which files the server would show as the right episode, counts them from the
-  server's own list of the order once Set Episode Order has read it, and warns when that is fewer
-  than now. After a Set, the icons of the order in use move at once, with a spinner until the work
-  has finished and a red mark if it failed, and *Undo* puts back the order and the first source. A
-  Set, a finished task, or a live update draws the one card again in its place, keeping the scroll
-  and the focus, and a card whose series now belongs in another group says where it moves when the
-  page is loaded again. The card offers *Fetch Other Orders* until the other orders of TMDB and TVDB
-  are fetched. The parts of a line stand apart by a gap rather than a middle dot.
+  disk, and TMDB or TVDB, each with a badge, green Done, gray Not needed or In use, blue Not
+  possible, or blue Change in Jellyfin, Change in Emby, or Refresh in Plex, and one sentence on why,
+  or with the button that does it: *Set in Tabularr*, *Set in Plex…*, *Set in Jellyfin…*, *Set in
+  Emby…*, *Write .plexmatch Files*, *Rename Files*, or *Open on TMDB*. Every panel is about the
+  clicked order alone, names no other order, and repeats no count the table shows. Clicking the name
+  again closes them, and *Compare Episodes* compares that order. Each media server's Set says which
+  files the server would show as the right episode, counts them from the server's own list of the
+  order once Set Episode Order has read it, and warns when that is fewer than now. After a Set, the
+  icons of the order in use move at once, with a spinner until the work has finished and a red mark
+  if it failed, and *Undo* puts back the order and the first source. A Set, a finished task, or a
+  live update draws the one card again in its place, keeping the scroll and the focus, and a card
+  whose series now belongs in another group says where it moves when the page is loaded again. The
+  card offers *Fetch Other Orders* until the other orders of TMDB and TVDB are fetched. The parts of
+  a line stand apart by a gap rather than a middle dot.
 - **UI — The Compare Episodes dialog keeps every row the same height.** Its rows are the app's
   usual height, tall enough for two lines, so a row whose episode title wraps is as tall as the
   rest, and the file's column and the provider's episode column share the width alike.
@@ -1953,6 +1953,30 @@ changed offers to restore the backup the update made before it changed anything.
   Preview Matches does, and the table no longer opens a row under the rule. Adding a starter rule
   opens its preview dialog, and adding a tag set says that Preview in each rule's menu shows the
   titles it would tag.
+- **Library — The Add Library Path dialog says a missing folder or an overlapping path once.** A
+  save refused for a folder that does not exist or a path that overlaps a library path leaves the
+  line beside Save empty and puts the cursor back in the Path field, where the line under the
+  field already says why. Both lines said it before.
+- **Library — The line under the Path field of the Add Library Path dialog says which path holds
+  which.** For a folder that overlaps a library path it shows the sentence the save refuses the
+  folder with, such as This path holds "Q:\Foreign Shows", which is already a library path, and
+  one library path cannot hold another., and names the library of a path that belongs to another
+  library. It said "Folder exists, but it is already covered by" whichever way the two paths
+  overlapped.
+- **Library — The message about a missing library folder names the library by its name.** It
+  reads, for example, The library "Foreign Shows Q" cannot use the path "Q:\No Such Folder". The
+  folder does not exist, though the folder above it (Q:) does., where it named the library by its
+  key, as in "for library foreign-shows-q".
+- **UI — Regional languages show their names in the Edit Tracks language picker and their
+  whole tag in the Tracks Preset Builder's Result.** The picker lists pt-BR as pt-BR Portuguese
+  (Brazil) and es-419 as es-419 Spanish (Latin America), as the Language field shows them, and the
+  Result shows a pt-BR track as pt-BR and an es-419 track as es-419, where it showed pt and es.
+- **UI — The Preset list of the Tracks Preset Builder is as wide as the Preset list of the
+  Column, Filter, and Style Preset Builders.** A long preset name is cut there as it is in the other
+  builders, and the Name field beside it shows the whole name. The Description field takes a row
+  of its own below them, as wide as the header, so a preset's description shows whole.
+- **Internal — The check of CHANGELOG.md refuses an entry that stops partway through a sentence.** A
+  union merge left a copy of an entry that stopped after two lines, and nothing caught it.
 
 ### Fixed
 
@@ -3771,6 +3795,32 @@ changed offers to restore the backup the update made before it changed anything.
   in the Docker image, and on Windows four that grew by 75 MB give back 76 MB. A page that loads
   during the restart is answered, and nothing a page needs is lost. Idle Memory Release, Idle
   Timeout, Web Workers, the manual, and the More web workers guide say so.
+- **UI — The result of a task the page waited on shows in the corner, not beside the last button
+  pressed.** Set Episode Order's result, a restore from the trash, the history, or the watch
+  history, emptying the trash, and a moved library path or title folder showed their result beside
+  whatever was pressed last, such as over the season table of an Episode Matching card.
+- **UI — The websites write the version as the release is named, such as 0.1.0-beta.** The home
+  page, the download page, and the changelog pages wrote "0.1.0 beta", while the preset website
+  wrote "0.1.0-beta".
+- **UI — Edit Tracks names every regional language and writes its tag the same way everywhere.**
+  The language picker, a track's Language field, and the Select bar name each regional tag, such
+  as en-US English (United States) and es-MX Spanish (Mexico), as they named es-419 and pt-BR. A
+  tag Tabularr has no name for is written as tags are, such as en-AU, where the Select bar wrote
+  en-au.
+- **Library — The refusals for a Media Type, a media_type in config.json, and a title folder
+  exception name their path as Show Paths As says.** With Client Paths, the refusal for a Media
+  Type its connection does not hold, for an invalid media_type in config.json, and for each kind
+  of invalid title folder exception named the path as the server holds it.
+- **UI — Edit Tracks shows every Info chip whole in windows from about 1140 to 1400 pixels
+  wide.** A list narrower than 1313 pixels puts each track on two lines, as it already did in a
+  1024 pixel window, so the chips of a 4K Dolby Vision video no longer read "4… 2… 1… D…".
+- **Library — The Add Library Path dialog names every path as Show Paths As says.** With Client
+  Paths, the line under the Path field and the Folder layout line named the typed path and the
+  folder above a missing path as the server holds them, while the message under them named them as
+  your computer does.
+- **Library — The messages about a library path listed twice, a media server bound to a path, and
+  a path that overlaps a work folder name their paths as Show Paths As says.** With Client Paths
+  they named them as the server holds them.
 
 ### Security
 

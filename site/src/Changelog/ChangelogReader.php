@@ -95,7 +95,7 @@ final readonly class ChangelogReader
             if ($heading) {
                 $versions[] = [
                     'slug'       => $m[1] === 'Unreleased' ? 'next' : $m[1],
-                    'label'      => $m[1] === 'Unreleased' ? 'Next version' : str_replace('-', ' ', $m[1]),
+                    'label'      => $m[1] === 'Unreleased' ? 'Next version' : $m[1],
                     'date'       => ($m[2] ?? '') === '' ? null : $m[2],
                     'summary'    => '',
                     'highlights' => [],

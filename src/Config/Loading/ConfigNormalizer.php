@@ -422,12 +422,15 @@ final class ConfigNormalizer
             if ($requirePathsExist && !is_dir($path) && !self::wasAcknowledged($path, $acknowledgedPaths)) {
                 // Saying the path does not exist is true and rarely the useful half. On
                 // Windows the commonest cause is a mapped network drive, which exists for
-                // the person typing it and for nobody else. See {@see PathReachability}.
+                // the person typing it and for nobody else, so the sentence names the library
+                // by the name a person gave it and the reason {@see PathReachability} gives
+                // follows it.
                 $reason = PathReachability::explanation($path);
+                $because = PathReachability::refusesAccess($path) ? ', because Tabularr is not allowed to open the folder.' : ', because the folder does not exist.';
                 $missing = PathMessage::of(
-                    'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk') . ' for library {library}: {path}',
+                    'The library "{library}" cannot use the path "{path}"' . ($reason->isEmpty() ? $because : ''),
                     ['{path}' => $path],
-                    ['{library}' => $libraryId],
+                    ['{library}' => LogText::name($libraryName)],
                 );
                 $missing = $reason->isEmpty() ? $missing : $missing->followedBy('. ', $reason);
 
@@ -436,7 +439,7 @@ final class ConfigNormalizer
                     ->withCategory(LogCategory::forClass(self::class));
             }
 
-            $mediaTypeResult = $this->normalizeMediaType(Cast::toString($pathDefinition['media_type'] ?? MediaKind::UNKNOWN_PATH_TYPE), $libraryId, $written);
+            $mediaTypeResult = $this->normalizeMediaType(Cast::toString($pathDefinition['media_type'] ?? MediaKind::UNKNOWN_PATH_TYPE), $libraryId, $path);
             if ($mediaTypeResult->isFailure()) {
                 return $mediaTypeResult;
             }
@@ -452,13 +455,15 @@ final class ConfigNormalizer
                 if ($expectedKind !== null && MediaKind::fromPathType($mediaType) !== $expectedKind) {
                     // The words are the dialog's, because the Add Library Path save shows them
                     // beside the fields they name.
-                    return Result::invalidArgumentFailure(sprintf(
-                        '%s holds %s, so Media Type of %s must be %s.',
-                        LogText::name($connections[$connectionId]->name),
-                        $expectedKind->pluralNoun(),
-                        LogText::path($path),
-                        LogText::name($expectedKind->label()),
-                    ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    $mismatch = PathMessage::of('{connection} holds {kinds}, so Media Type of {path} must be {kind}.', ['{path}' => $path], [
+                        '{connection}' => LogText::name($connections[$connectionId]->name),
+                        '{kinds}'      => $expectedKind->pluralNoun(),
+                        '{kind}'       => LogText::name($expectedKind->label()),
+                    ]);
+
+                    return Result::invalidArgumentFailure($mismatch->text(), LogLevel::Warning)
+                        ->withPathMessage($mismatch)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
             }
 
@@ -479,7 +484,11 @@ final class ConfigNormalizer
                     return Result::invalidArgumentFailure('Unknown media_servers entry "' . $key . '" in library ' . $libraryId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
                 if (isset($connections[$key]) && ConnectionRole::forType($connections[$key]->type) !== ConnectionRole::MediaServer) {
-                    return Result::invalidArgumentFailure('Connection "' . $key . '" is not a media server, so it cannot be bound to path: ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    $notAServer = PathMessage::of('Connection "{key}" is not a media server, so it cannot be bound to path: {path}', ['{path}' => $path], ['{key}' => $key]);
+
+                    return Result::invalidArgumentFailure($notAServer->text(), LogLevel::Warning)
+                        ->withPathMessage($notAServer)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
                 if (!in_array($key, $mediaServerIds, true)) {
                     $mediaServerIds[] = $key;
@@ -488,7 +497,11 @@ final class ConfigNormalizer
 
             $dedupeKey = strtolower($path);
             if (isset($seenPaths[$dedupeKey])) {
-                return Result::invalidArgumentFailure('Duplicate library path detected for library ' . $libraryId . ': ' . LogText::path($path), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                $duplicate = LibraryPathOverlap::refusal($path, $seenPaths[$dedupeKey], LogText::name($libraryName), LogText::name($libraryName));
+
+                return Result::invalidArgumentFailure($duplicate->text(), LogLevel::Warning)
+                    ->withPathMessage($duplicate)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             $titleDepth = max(1, Cast::toInt($pathDefinition['title_depth'] ?? 1));
@@ -517,7 +530,7 @@ final class ConfigNormalizer
                 self::certificationCountry($pathDefinition['certification_country'] ?? null),
                 self::useOriginalTitle($pathDefinition['use_original_title'] ?? null),
             );
-            $seenPaths[$dedupeKey] = true;
+            $seenPaths[$dedupeKey] = $path;
             $pathEntries[] = ['path' => $path, 'library' => $libraryName, 'kind' => $kind];
         }
 
@@ -589,35 +602,34 @@ final class ConfigNormalizer
             return Result::successWithArray([], '', LogLevel::Debug);
         }
         if (!is_array($raw)) {
-            return self::refuseException('The title folder exceptions of path ' . $path . ' must be a list.');
+            return self::refuseException(PathMessage::of('The title folder exceptions of path {path} must be a list.', ['{path}' => $path]));
         }
 
         $exceptions = [];
         $seen = [];
         foreach ($raw as $entry) {
             if (!is_array($entry)) {
-                return self::refuseException('Each title folder exception of path ' . $path . ' must name a folder and a depth.');
+                return self::refuseException(PathMessage::of('Each title folder exception of path {path} must name a folder and a depth.', ['{path}' => $path]));
             }
             $folder = Cast::toString($entry['folder'] ?? '');
             if (PathNormalizer::isBlank($folder)) {
-                return self::refuseException('A title folder exception of path ' . $path . ' names no folder.');
+                return self::refuseException(PathMessage::of('A title folder exception of path {path} names no folder.', ['{path}' => $path]));
             }
             if (str_contains($folder, '/') || str_contains($folder, '\\') || $folder === '.' || $folder === '..') {
-                return self::refuseException('The title folder exception "' . $folder . '" of path ' . $path . ' must name one folder directly under the path.');
+                return self::refuseException(PathMessage::of('The title folder exception "{folder}" of path {path} must name one folder directly under the path.', ['{path}' => $path], ['{folder}' => $folder]));
             }
             $rawDepth = $entry['title_depth'] ?? null;
             $depth = is_int($rawDepth) || (is_string($rawDepth) && preg_match('/^\d+$/', $rawDepth) === 1) ? (int) $rawDepth : -1;
             if ($depth < 0 || $depth > TitleFolderException::MAX_TITLE_DEPTH) {
-                return self::refuseException(sprintf(
-                    'The title folder exception "%s" of path %s must set a depth from 0 to %d.',
-                    $folder,
-                    $path,
-                    TitleFolderException::MAX_TITLE_DEPTH,
+                return self::refuseException(PathMessage::of(
+                    'The title folder exception "{folder}" of path {path} must set a depth from 0 to {most}.',
+                    ['{path}' => $path],
+                    ['{folder}' => $folder, '{most}' => (string) TitleFolderException::MAX_TITLE_DEPTH],
                 ));
             }
             $key = PathNormalizer::onDiskKey($folder);
             if (isset($seen[$key])) {
-                return self::refuseException('Path ' . $path . ' names the folder "' . $folder . '" in two title folder exceptions.');
+                return self::refuseException(PathMessage::of('Path {path} names the folder "{folder}" in two title folder exceptions.', ['{path}' => $path], ['{folder}' => $folder]));
             }
             $seen[$key] = true;
             // A depth counted from the folder reads one component more than it says.
@@ -631,13 +643,16 @@ final class ConfigNormalizer
     }
 
     /**
-     * The failure for an invalid title folder exception.
+     * The failure for an invalid title folder exception, which carries its sentence with the path
+     * kept apart, so the Libraries dialogs name the path as Show Paths As says.
      *
      * @return Result<list<TitleFolderException>>
      */
-    private static function refuseException(string $message): Result
+    private static function refuseException(PathMessage $message): Result
     {
-        return Result::invalidArgumentFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        return Result::invalidArgumentFailure($message->text(), LogLevel::Warning)
+            ->withPathMessage($message)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -726,7 +741,9 @@ final class ConfigNormalizer
 
                 $workFolderOverlap = self::workFolderOverlap($pathEntries[$i], $pathEntries[$j]);
                 if ($workFolderOverlap !== null) {
-                    return Result::invalidArgumentFailure($workFolderOverlap, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                    return Result::invalidArgumentFailure($workFolderOverlap->text(), LogLevel::Warning)
+                        ->withPathMessage($workFolderOverlap)
+                        ->withCategory(LogCategory::forClass(self::class));
                 }
 
                 $overlap = LibraryPathOverlap::refusal(
@@ -757,7 +774,7 @@ final class ConfigNormalizer
      * @param array{path: string, library: string, kind: LibraryKind} $left
      * @param array{path: string, library: string, kind: LibraryKind} $right
      */
-    private static function workFolderOverlap(array $left, array $right): ?string
+    private static function workFolderOverlap(array $left, array $right): ?PathMessage
     {
         if ($left['kind'] !== LibraryKind::WorkFolder && $right['kind'] !== LibraryKind::WorkFolder) {
             return null;
@@ -773,13 +790,10 @@ final class ConfigNormalizer
             default                                                         => 'contains',
         };
 
-        return sprintf(
-            'The path "%s" (%s) %s the work folder "%s" at "%s". Remove the work folder first.',
-            $other['path'],
-            $other['library'],
-            $relation,
-            $workFolder['library'],
-            $workFolder['path'],
+        return PathMessage::of(
+            'The path "{path}" ({library}) ' . $relation . ' the work folder "{workFolder}" at "{workFolderPath}". Remove the work folder first.',
+            ['{path}' => $other['path'], '{workFolderPath}' => $workFolder['path']],
+            ['{library}' => $other['library'], '{workFolder}' => $workFolder['library']],
         );
     }
 
@@ -799,7 +813,7 @@ final class ConfigNormalizer
     /**
      * A path's `media_type`, lowercased: a {@see MediaKind} value, or `unknown` for a path
      * with no kind. A refusal names the library, the value as written, what it may be, and
-     * the path.
+     * the path, which it carries apart from the words, so it follows Show Paths As.
      *
      * @return Result<string>
      */
@@ -808,12 +822,15 @@ final class ConfigNormalizer
         $mediaType = strtolower(trim($written));
         if ($mediaType !== MediaKind::UNKNOWN_PATH_TYPE && MediaKind::fromPathType($mediaType) === null) {
             $allowed = array_map(static fn(MediaKind $kind): string => $kind->value, MediaKind::cases());
+            $invalid = PathMessage::of(
+                'A path of library {library} has media_type "{written}" in config.json, which may be {allowed}, or {unknown}: {path}',
+                ['{path}' => $path],
+                ['{library}' => $libraryId, '{written}' => $written, '{allowed}' => implode(', ', $allowed), '{unknown}' => MediaKind::UNKNOWN_PATH_TYPE],
+            );
 
-            return Result::invalidArgumentFailure(
-                'A path of library ' . $libraryId . ' has media_type "' . $written . '" in config.json, which may be '
-                . implode(', ', $allowed) . ', or ' . MediaKind::UNKNOWN_PATH_TYPE . ': ' . LogText::path($path),
-                LogLevel::Warning,
-            )->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($invalid->text(), LogLevel::Warning)
+                ->withPathMessage($invalid)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithString($mediaType, '', LogLevel::Debug);

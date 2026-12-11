@@ -388,6 +388,60 @@ describe('settleModalFormRequest()', () => {
         }));
     }
 
+    /**
+     * A refusal the line beside a field already says, which the answer names with `field`, is
+     * said once: the dialog's own line stays empty, the field takes the focus, and the field is
+     * told, so its line checks the value again.
+     */
+    it('leaves a refusal the field already says to the field', () => {
+        const {form, probe, message} = buildPathDialog();
+        probe.name = 'path';
+        probe.dataset.fieldSaysRefusal = '';
+        message.textContent = 'previous error';
+        let told = 0;
+        probe.addEventListener('field-refused', () => told++);
+
+        const settled = settleModalFormRequest(
+            makeEvent(form, {successful: false, status: 400, responseText: JSON.stringify({ok: false, error: 'The folder does not exist.', field: 'path'})}),
+            'path-form',
+            'path-modal',
+            'path-modal-message',
+        );
+
+        expect(settled).toBe(false);
+        expect(message.textContent).toBe('');
+        expect(document.activeElement).toBe(probe);
+        expect(told).toBe(1);
+    });
+
+    it('says a refusal itself when the field it names is not in the form', () => {
+        const {form, message} = buildPathDialog();
+
+        settleModalFormRequest(
+            makeEvent(form, {successful: false, status: 400, responseText: JSON.stringify({ok: false, error: 'Library is required.', field: 'library'})}),
+            'path-form',
+            'path-modal',
+            'path-modal-message',
+        );
+
+        expect(message.textContent).toContain('Library is required.');
+    });
+
+    /** The connection dialog marks Display Name itself and keeps its own line, so a field without the marker leaves the refusal here. */
+    it('says a refusal itself when the field it names does not say refusals', () => {
+        const {form, probe, message} = buildPathDialog();
+        probe.name = 'name';
+
+        settleModalFormRequest(
+            makeEvent(form, {successful: false, status: 409, responseText: JSON.stringify({ok: false, error: 'Choose another name.', field: 'name'})}),
+            'path-form',
+            'path-modal',
+            'path-modal-message',
+        );
+
+        expect(message.textContent).toContain('Choose another name.');
+    });
+
     it('treats an HTTP 2xx with no successful flag as a save, not a failure flash', () => {
         // HTMX's hx-on handler has been seen without detail.successful even on
         // a 200, which used to paint "Save failed" for a frame and then close.

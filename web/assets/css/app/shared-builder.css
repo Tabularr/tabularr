@@ -269,8 +269,8 @@
 /* The same applies when the class sits on the host the combobox is built into
    rather than on the .combobox wrapper. The column, filter and style builders hand
    the class to the combobox through data-combo's `className`, so they land on the
-   rule above. Edit Tracks, under Apply presets, and the tracks preset builder, under
-   Preset, put it on the `data-combo` host instead, where the field chrome painted a second,
+   rule above, and so does the Tracks Preset Builder. Edit Tracks, under Apply presets,
+   puts it on the `data-combo` host instead, where the field chrome painted a second,
    larger surface around a control that draws its own, which is the pale box reported
    around the presets dropdown. The sizing, meaning min-width, max-width and flex,
    applies either way, and only the surface is dropped. */

@@ -393,11 +393,11 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A server that shows the series in the card's order and shows files wrong in it, and lists no
-     * other order that has every file at its number, is never Done: its panel says Check in Plex with
-     * a warning badge and what a person does in Plex.
+     * A server that shows the series in the card's order and shows files wrong in it is never Done:
+     * its panel says In use in a gray badge and that the server shows the series in this order, with
+     * no Check badge and no refresh note, because the table's cell counts the files shown wrong.
      */
-    public function testAServerThatShowsFilesWrongInTheCardsOrderSaysCheckWithAWarning(): void
+    public function testAServerThatShowsFilesWrongInTheCardsOrderSaysInUse(): void
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
@@ -406,8 +406,10 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
-        self::assertMatchesRegularExpression('~<span class="badge badge--warning[^"]*"[^>]*>Check in Plex</span>~', $html);
-        self::assertStringContainsString('Choose Refresh Metadata from the series&#039; menu in Plex', $html);
+        self::assertMatchesRegularExpression('~<span class="badge"[^>]*>In use</span>~', $html);
+        self::assertStringContainsString('Plex Main shows this series in this order.', $html);
+        self::assertStringNotContainsString('Check in Plex', $html);
+        self::assertStringNotContainsString('Refresh Metadata', $html);
         self::assertStringNotContainsString('>Done<', $html);
     }
 

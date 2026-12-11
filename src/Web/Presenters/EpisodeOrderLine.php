@@ -78,6 +78,16 @@ final readonly class EpisodeOrderLine
     }
 
     /**
+     * What Plex gets of one of TVDB's orders it shows a series in, which the In use panel of that
+     * order says after the sentence that Plex shows the series in it.
+     */
+    public static function tvdbNoNewData(DateFormatter $dates): string
+    {
+        return 'Plex has gotten no new data from TVDB ' . $dates->sinceDay(self::TVDB_LAST_UPDATE_DAY)
+            . ', so episodes added and changes made at TVDB after that day do not reach Plex in this order.';
+    }
+
+    /**
      * What choosing one of TVDB's orders in Plex costs a series that has not ended, which Set in Plex
      * on an Episode Matching card and the Set Episode Order dialog say before the order is set.
      */

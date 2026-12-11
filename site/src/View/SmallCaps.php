@@ -21,7 +21,7 @@ final class SmallCaps
 
     /** @var list<string> The names of more than one word that keep their capitals. */
     private const array NAMES = [
-        '/^Version \d[\d.]*(?: beta)?$/D',
+        '/^Version \d[\d.]*(?:-beta)?$/D',
         '/^Auto Tagging$/D',
         '/^Media Table$/D',
         '/^New Subtitles$/D',

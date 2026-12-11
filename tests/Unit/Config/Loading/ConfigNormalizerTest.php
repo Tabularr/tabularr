@@ -284,6 +284,13 @@ final class ConfigNormalizerTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString('not a media server', $result->getMessage());
+        $this->assertStringEndsWith('client[' . PathNormalizer::normalize($this->tempDir . '/movies') . ']', ReaderMessage::of($result, self::clientSpelling()));
+    }
+
+    /** A path spelled `client[...]`, as a speller for Client Paths spells it, so a test sees each path the message carries. */
+    private static function clientSpelling(): \Closure
+    {
+        return static fn(string $path): string => 'client[' . $path . ']';
     }
 
     public function testOverlappingPathsAcrossLibrariesFails(): void
@@ -313,7 +320,7 @@ final class ConfigNormalizerTest extends TestCase
         ], []);
         $this->assertTrue($result->isFailure());
         $this->assertSame(
-            'A path of library a has media_type "bluray" in config.json, which may be movie, series, music, or unknown: ' . $this->tempDir . '/movies',
+            'A path of library a has media_type "bluray" in config.json, which may be movie, series, music, or unknown: ' . PathNormalizer::forDisplay($this->tempDir . '/movies'),
             $result->getMessage(),
         );
     }
@@ -324,7 +331,7 @@ final class ConfigNormalizerTest extends TestCase
             ['id' => 'a', 'name' => 'A', 'paths' => [['path' => $this->tempDir . '/does-not-exist', 'media_type' => 'movie']]],
         ], [], requirePathsExist: true);
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('does not exist on disk', $result->getMessage());
+        $this->assertStringContainsString('cannot use the path', $result->getMessage());
     }
 
     /** A missing Windows folder is named with backslashes, as the Libraries page shows it. */
@@ -335,7 +342,22 @@ final class ConfigNormalizerTest extends TestCase
         ], [], requirePathsExist: true);
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('for library a: S:\\no-such-folder-502\\Foreign Shows', $result->getMessage());
+        $this->assertStringStartsWith('The library "A" cannot use the path "S:\\no-such-folder-502\\Foreign Shows". ', $result->getMessage());
+    }
+
+    /** A missing folder's message names its library by the name a person gave it, never by its key. */
+    public function testAMissingFolderNamesItsLibraryByItsName(): void
+    {
+        $result = $this->normalizer->normalizeLibraries([
+            ['config_key' => 'foreign-shows-q', 'name' => 'Foreign Shows Q', 'paths' => [['path' => $this->tempDir . '/No Such Folder', 'media_type' => 'series']]],
+        ], [], requirePathsExist: true);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringStartsWith(
+            'The library "Foreign Shows Q" cannot use the path "' . PathNormalizer::forDisplay($this->tempDir . '/No Such Folder') . '". The folder does not exist, though the folder above it (',
+            $result->getMessage(),
+        );
+        $this->assertStringNotContainsString('foreign-shows-q', $result->getMessage());
     }
 
     /**
@@ -351,7 +373,7 @@ final class ConfigNormalizerTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $spelled = ReaderMessage::of($result, static fn(string $path): string => 'client[' . $path . ']');
-        $this->assertStringStartsWith('Library path does not exist on disk for library a: client[' . PathNormalizer::normalize($missing) . ']. ', $spelled);
+        $this->assertStringStartsWith('The library "A" cannot use the path "client[' . PathNormalizer::normalize($missing) . ']". ', $spelled);
         $this->assertStringContainsString('the folder above it (client[' . PathNormalizer::normalize($this->tempDir) . ']) does.', $spelled);
     }
 
@@ -419,7 +441,7 @@ final class ConfigNormalizerTest extends TestCase
         ], [], requirePathsExist: true, acknowledgedPaths: ['']);
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('does not exist on disk', $result->getMessage());
+        $this->assertStringContainsString('cannot use the path', $result->getMessage());
     }
 
     public function testConnectionConfigKeyAliasIsAccepted(): void
@@ -1138,7 +1160,14 @@ final class ConfigNormalizerTest extends TestCase
         ], []);
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('Duplicate library path', (string) $result->getMessage());
+        $this->assertSame(
+            sprintf(
+                'The path "client[%s]" of the library "movies" differs only by case from "client[%s]", which is already a path of the library "movies", and Tabularr reads two paths that differ only by case as one folder.',
+                PathNormalizer::normalize($this->tempDir . '/MOVIES'),
+                PathNormalizer::normalize($this->tempDir . '/movies'),
+            ),
+            ReaderMessage::of($result, self::clientSpelling()),
+        );
     }
 
     /**
@@ -1237,12 +1266,12 @@ final class ConfigNormalizerTest extends TestCase
                 $this->assertTrue($result->isFailure(), $relation);
                 $this->assertSame(
                     sprintf(
-                        'The path "%s" (Films) %s the work folder "Downloads" at "%s". Remove the work folder first.',
+                        'The path "client[%s]" (Films) %s the work folder "Downloads" at "client[%s]". Remove the work folder first.',
                         PathNormalizer::normalize($libraryPath),
                         $relation,
                         PathNormalizer::normalize($workFolderPath),
                     ),
-                    $result->getMessage(),
+                    ReaderMessage::of($result, self::clientSpelling()),
                     $relation,
                 );
             }
@@ -1291,7 +1320,7 @@ final class ConfigNormalizerTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(
-            sprintf('The path "%s" (Films) is the work folder "Work" at "%s". Remove the work folder first.', $path, $path),
+            sprintf('The path "%s" (Films) is the work folder "Work" at "%s". Remove the work folder first.', PathNormalizer::forDisplay($path), PathNormalizer::forDisplay($path)),
             $result->getMessage(),
         );
     }
@@ -1373,7 +1402,7 @@ final class ConfigNormalizerTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString($reason, $result->getMessage());
-        $this->assertStringContainsString(PathNormalizer::normalize($this->tempDir . '/shows'), $result->getMessage());
+        $this->assertStringContainsString(PathNormalizer::forDisplay($this->tempDir . '/shows'), $result->getMessage());
     }
 
     /** Two spellings of one folder are one folder exactly where two spellings of a path are. */
