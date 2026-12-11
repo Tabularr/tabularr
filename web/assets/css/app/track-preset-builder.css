@@ -712,11 +712,14 @@
     list-style: none;
 }
 
-/* One track: its position, language, name and flags. */
+/* One track: its position, language, name and flags. A title that wraps takes a second line, and
+   the other cells stay on the line of its first words, while a track of one line stands in the
+   middle of its row's height. */
 .tpb-result-track {
     display: grid;
     grid-template-columns: 2rem 3rem minmax(0, 1fr) auto;
-    align-items: center;
+    align-content: center;
+    align-items: first baseline;
     gap: var(--space-3);
     min-height: 1.9rem;
     padding: var(--space-1) var(--space-4);
@@ -759,11 +762,10 @@
     white-space: nowrap;
 }
 
+/* The whole title Apply writes, such as English (United States), on as many lines as it needs. */
 .tpb-result-name {
-    overflow: hidden;
     color: var(--text-emphasis);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .tpb-result-name--untitled {

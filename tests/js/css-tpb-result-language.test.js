@@ -42,3 +42,25 @@ describe("the Result's language column", () => {
         expect(declared(".tpb-result-language")["white-space"]).toBe("nowrap");
     });
 });
+
+/**
+ * BUILDER-RESULT-WHOLE-NAME: a track's title, such as English (United States), is the whole title
+ * Apply writes, so it wraps to a second line where it does not fit rather than being cut, and the
+ * position, the language, and the flags stay on the first line beside its start.
+ */
+describe("the Result's track title", () => {
+    it("wraps to a second line rather than being cut", () => {
+        const name = declared(".tpb-result-name");
+
+        expect(name["white-space"] ?? "normal").toBe("normal");
+        expect(name["text-overflow"]).toBeUndefined();
+        expect(name["overflow-wrap"]).toBe("anywhere");
+    });
+
+    it("leaves the language and the flags on its first line", () => {
+        const track = declared(".tpb-result-track");
+
+        expect(track["align-items"]).toBe("first baseline");
+        expect(track["align-content"]).toBe("center");
+    });
+});
