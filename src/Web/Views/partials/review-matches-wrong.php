@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
  * The kind toggle and Export Table as CSV are in the toolbar the content partial draws.
  *
  * The table reads as a list of episodes under their series. A heading row names each series once,
- * at the size of a title on Potential Match, with how many files of it the view holds, which `seriesFiles`
+ * at the size of a title on No Match, with how many files of it the view holds, which `seriesFiles`
  * counts across every page, and Hide All at the right edge, in line with each row's Hide. A series
  * whose files the page's order parts has a heading over each run of them. Each file is one row:
  * its season and episode number in a code token, then the name of the episode the file holds, in

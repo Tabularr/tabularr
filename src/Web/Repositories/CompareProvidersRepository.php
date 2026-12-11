@@ -34,7 +34,7 @@ use App\Web\Presenters\CompareSide;
  *
  * - Only on TVDB or TMDB: a movie or series the having site holds a fetched record of, and the lacking
  *   site holds no record of, because the lacking site's last search found nothing for it or a
- *   person marked it as not on that site. A title that waits under Potential Match for the lacking site
+ *   person marked it as not on that site. A title that waits under Title: No Match for the lacking site
  *   is counted apart, because a search found candidates for it.
  * - Unlinked Records: a title both sites hold a fetched record of, whose record on the lacking
  *   site names no record of the having site, or names another one.
@@ -110,7 +110,7 @@ class CompareProvidersRepository
 
     /**
      * How many titles Only on TVDB or TMDB lists, and with `$state` Review, how many titles the having
-     * site holds that wait under Potential Match for the lacking site instead.
+     * site holds that wait under Title: No Match for the lacking site instead.
      *
      * @return Result<int>
      */

@@ -380,13 +380,13 @@ titles in the reference library on 2026-11-17.
 step, turns the search off, which `MetadataProviderMatching` reads. While it is off,
 `MetadataProviderTitleSync` sets no pass to search, so a title that nothing anchors stays on
 the owed list and the next pass after it is turned on searches it. `ProviderMatchReview` then
-gives Title: Potential Match and Title: No Match an empty scope, so nothing waits there, and the titles that lack a
+gives both halves of Title: No Match an empty scope, so nothing waits there, and the titles that lack a
 match their kind needs wait under Title Matching in their place. The top bar shows Metadata
 Matches while any of its three areas, Title Matching, Episode Matching, and Media Server Matching, holds something,
 which `TopbarCounts::alerts()` reads. Its count is what waits in the area the overview suggests,
 the first of the three that has something waiting, and its tooltip names that area, as
 `MatchesOverview::waiting()` reads them, and the link opens the overview. Settings → Metadata says
-so in a sentence under Match Titles by Name, because that count can be thousands where Title: Potential Match
+so in a sentence under Match Titles by Name, because that count can be thousands where Title: No Match
 held a few. The wrong episode guard's two switches decide what Media Server Matching holds, so a
 change of either refreshes every open top bar as a change of Match Titles by Name does. An anchored title is fetched as
 before, a match an earlier search made is kept, and a person can still search a title by hand
@@ -524,13 +524,17 @@ in scope. A title stays without an ID only while a source that covers it has not
   `MetadataProviderMatchDecisions` refuses any other name.
 
 Metadata Matches, at `/metadata-matches`, lists the titles waiting with their candidates, posters,
-and signals. The top bar links to it while titles wait, and Settings → Metadata and the
+and signals on Title: No Match, the titles Tabularr could not match by itself on a provider they
+need, whose switch parts the titles a search found more than one candidate for, With Candidates
+(`group=candidates`, attempts in review), from those it found nothing for, No Candidates
+(`group=none`, attempts not found). The view counts both halves, and opens on the half that holds
+a title, With Candidates first. The top bar links to it while titles wait, and Settings → Metadata and the
 Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
 delete left, which the top bar counts too, and MEDIA_IDENTITY.md
 [A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
 describes them. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
-anchors stays matched. Title: Potential Match, Title: No Match, and the top bar count ask only about the providers
+anchors stays matched. Title: No Match and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
 `metadata.required_series_providers`, TMDB for a movie and TheTVDB for a series by default. Each
 setting names a provider by its ID scheme, `tmdb`, `tvdb`, or `both`, and nothing stored about a
@@ -539,7 +543,7 @@ connection of one provider holds a fetched row for, by title, with what keeps it
 decision, a failed fetch, the last attempt, or no search yet. Its Search Missing queues
 `ScanGates::searchMissingMetadataProvider()` over every library, the provider's `Missing` pass
 with no disk walk, under the provider's Get Latest task. Hide sets `hidden_at` on the
-title's choice for that provider type, which keeps the title out of Title: Potential Match, Title: No Match, that
+title's choice for that provider type, which keeps the title out of Title: No Match, that
 provider's Missing view and the count. Hidden lists every hidden title still missing its
 provider, over every provider, and Unhide clears the column. It lives on the choice, not the
 attempt, so the 180-day expiry and a fresh search leave it, and Clear Decision keeps it. Hidden
@@ -549,7 +553,7 @@ over 47,000 movies and series. The counts of Missing, Matched, Fetch Failed, and
 a needed match read the titles a provider holds a fetched row for once, as a list from the index
 of fetched rows that V293 makes, and never look each title up in `metadataprovider_titles`, which
 read a row of the table for each title, 36 to 65 ms a count on a large library and 13 to 22 ms
-after. Title: No Match's count starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
+after. The count of Title: No Match's half with no candidates starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
 movie and series a usable connection of the provider holds a fetched row for and no decision or
 gone record keeps missing, through `matchedPage()` and `matchedCount()`, with the match tools and
 the candidates a search left. Nothing in it waits, so its count is `MatchesTone::Quiet`, only the

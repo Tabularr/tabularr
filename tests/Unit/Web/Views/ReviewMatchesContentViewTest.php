@@ -50,8 +50,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testEveryViewNamesAndDescribesItselfOverItsToolbar(): void
     {
         $views = [
-            ReviewMatchesQuery::NEEDS_REVIEW => ['Potential Match', 'Each title here has more than one candidate'],
-            ReviewMatchesQuery::NOT_FOUND => ['Not Found', 'Each title listed here was searched for by its folder name'],
+            ReviewMatchesQuery::NOT_FOUND => ['No Match', 'Each title here has more than one candidate'],
             ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'The mark above each title says why it has no TMDB match'],
             ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'The mark above each title says why it has no TVDB match'],
             ReviewMatchesQuery::MOVED => ['Moved', 'Keep as One Title moves the title to the new folder'],
@@ -64,7 +63,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 3, $label, groups: str_starts_with($view, ReviewMatchesQuery::WRONG) ? ['another' => 2, 'unmatched' => 1] : []);
             $head = strpos($html, '<div class="pm-view-head" id="review-matches-head"');
             self::assertNotFalse($head, $view);
-            $icon = $view === ReviewMatchesQuery::NEEDS_REVIEW ? '<i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> ' : '';
+            $icon = $view === ReviewMatchesQuery::NOT_FOUND ? '<i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> ' : '';
             self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
             // A view whose sentence leaves out what it lists carries that in the sentence's tooltip.
             self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub"(?: role="note" tabindex="0" data-tooltip="[^"]+")?>' . preg_quote($opening, '~') . '~', $html, $match, PREG_OFFSET_CAPTURE), $view . ' describes itself as "' . $opening . '".');
@@ -73,6 +72,33 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
+    }
+
+    /**
+     * Title: No Match is one page with a switch inside between the titles that have candidates and
+     * the titles that have none, each half with its count. Its heading counts both halves, as the
+     * Matches list does, and each title with candidates shows them on its card, while a title with
+     * none shows only the search. A search that finds nothing in one half says when the other half
+     * holds what it finds.
+     */
+    public function testNoMatchSwitchesBetweenTheTitlesWithCandidatesAndThoseWithNone(): void
+    {
+        $groups = [ReviewMatchesQuery::NO_MATCH_CANDIDATES => 11, ReviewMatchesQuery::NO_MATCH_NONE => 19];
+        $query = new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, providers: self::PROVIDERS, group: ReviewMatchesQuery::NO_MATCH_CANDIDATES);
+        $candidates = $this->render($query, [self::row('review')], 11, 'No Match', ['movie' => 11, 'series' => 0], $groups);
+        $none = $this->render($query->withGroup(ReviewMatchesQuery::NO_MATCH_NONE), [self::row('not_found')], 19, 'No Match', ['movie' => 19, 'series' => 0], $groups);
+
+        self::assertStringContainsString('<h2 class="pm-view-name"><i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> No Match <span class="pm-view-count" id="review-matches-total">30</span></h2>', $candidates);
+        self::assertStringContainsString('<h2 class="pm-view-name"><i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> No Match <span class="pm-view-count" id="review-matches-total">30</span></h2>', $none);
+        foreach ([[$candidates, 'true', 'false'], [$none, 'false', 'true']] as [$html, $with, $without]) {
+            self::assertMatchesRegularExpression('~<div class="segmented-control" id="review-matches-groups" role="group" aria-label="Whether a title has candidates">\s*<button type="button" class="segmented-control__item" aria-pressed="' . $with . '"\s+hx-get="/partials/metadata-matches\?view=notfound&amp;group=candidates"[^>]*>With Candidates <span class="segmented-control__count">11</span></button>\s*<button type="button" class="segmented-control__item" aria-pressed="' . $without . '"\s+hx-get="/partials/metadata-matches\?view=notfound&amp;group=none"[^>]*>No Candidates <span class="segmented-control__count">19</span></button>~', $html);
+        }
+        self::assertStringContainsString('Each title here has more than one candidate on a provider it needs', $candidates);
+        self::assertStringContainsString('<h3 class="pm-label">Possible Matches</h3>', $candidates, 'A title with candidates shows them.');
+        self::assertStringContainsString('Each title here was searched for by its folder name on a provider it needs, and the search found nothing.', $none);
+        self::assertStringNotContainsString('<h3 class="pm-label">Possible Matches</h3>', $none, 'A title with none shows only the search.');
+        $empty = $this->render($query, [], 0, 'No Match', [], [ReviewMatchesQuery::NO_MATCH_CANDIDATES => 0, ReviewMatchesQuery::NO_MATCH_NONE => 19]);
+        self::assertStringContainsString('Choose No Candidates to list the 19 titles that have none.', $empty, 'An empty half points to the other.');
     }
 
     /**
@@ -827,19 +853,19 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertSame(1, preg_match('~<div class="pm-row-actions">(.*?)</div>~s', $html, $actions));
         self::assertStringNotContainsString('badge', $actions[1] ?? 'badge', 'No pill sits between the buttons.');
         self::assertSame(1, preg_match('~<p class="pm-row-status">(.*?)</p>\s*<h2 class="pm-row-title">~s', $html, $status));
-        self::assertStringContainsString('Potential Match', $status[1] ?? '', 'The badge of a title waiting for a decision says the name of the view that lists it.');
+        self::assertStringContainsString('With Candidates', $status[1] ?? '', 'The badge of a title waiting for a decision says the half of Title: No Match that lists it.');
         self::assertStringNotContainsString('Needs Review', $html);
     }
 
     /**
-     * An address that names a view that is not there opens Potential Match, and one line above its
+     * An address that names a view that is not there opens No Match, and one line above its
      * heading says which view the address named and why it is not there.
      */
     public function testToDecideSaysWhenTheAddressNamedAViewThatIsNotThere(): void
     {
-        $line = 'The address names the Missing TVDB view, which is not there while TVDB is turned off, so Potential Match is shown in its place.';
+        $line = 'The address names the Missing TVDB view, which is not there while TVDB is turned off, so No Match is shown in its place.';
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'Potential Match', 'absent' => $line, 'error' => ''],
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'absent' => $line, 'error' => ''],
             'query' => new ReviewMatchesQuery('missing-thetvdb', providers: ['themoviedb']),
         ]);
         $plain = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [], 0);
@@ -957,7 +983,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testEveryViewDrawsTheSearchFieldWithTheViewItAsksAbout(): void
     {
-        foreach ([ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::MOVED, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
+        foreach ([ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::MOVED, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
             $html = $this->render(new ReviewMatchesQuery($view, 'all', 1, 50, self::PROVIDERS, search: 'Alien & "Co"'), [], 0);
 
             self::assertSame(1, preg_match('~<input type="search" id="review-matches-search"[^>]*>~', $html, $field), $view);
@@ -1007,14 +1033,14 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * Potential Match opens with the settings that choose what it lists, linked, and says no more of
+     * No Match opens with the settings that choose what it lists, linked, and says no more of
      * its buttons, which a person sees under each title. It says nothing of a series matched on TVDB
      * needing a TMDB match, because Episode Matching reads the orders of either provider.
      */
     public function testToDecideLeadsWithTheSettingsThatChooseWhatItLists(): void
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'Potential Match', 'episodes' => true, 'error' => ''],
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'episodes' => true, 'error' => ''],
             'query' => new ReviewMatchesQuery(providers: self::PROVIDERS),
         ]);
 
@@ -1032,7 +1058,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     /** No view of Title Matching lists in its lead the buttons that each title shows. */
     public function testNoTitlesViewListsItsButtonsInItsLead(): void
     {
-        foreach ([ReviewMatchesQuery::NOT_FOUND => 'Not Found', ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => 'Missing TMDB', ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb' => 'Matched TMDB'] as $view => $label) {
+        foreach ([ReviewMatchesQuery::NOT_FOUND => 'No Match', ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => 'Missing TMDB', ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb' => 'Matched TMDB'] as $view => $label) {
             $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 0, $label);
 
             self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub">(.*?)</p>~s', $html, $lead), $view);
@@ -1182,7 +1208,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('aria-pressed="true" data-row-action="details"', $matched);
         self::assertStringContainsString('<li class="pm-candidate is-details">', $matched);
         self::assertDoesNotMatchRegularExpression('~<input type="checkbox"[^>]* checked~', $toDecide);
-        self::assertStringContainsString('data-details-view="review" data-details-default="off"', $toDecide);
+        self::assertStringContainsString('data-details-view="notfound" data-details-default="off"', $toDecide);
         self::assertStringContainsString('<li class="pm-candidate">', $toDecide);
         self::assertStringNotContainsString('is-details', $toDecide);
     }
@@ -1261,7 +1287,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderYours([], 0);
 
         self::assertStringContainsString('You have decided no title match yet.', $html);
-        self::assertStringContainsString('A match you confirm, or a Mark as Not on you choose, in Title: Potential Match or Title: No Match or in the Metadata Matches dialog of a title is listed here.', $html);
+        self::assertStringContainsString('A match you confirm, or a Mark as Not on you choose, in Title: No Match or in the Metadata Matches dialog of a title is listed here.', $html);
     }
 
     /**
@@ -1341,9 +1367,10 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testEveryLineOfAViewSaysOneFactAndNeverABareName(): void
     {
         $views = [
-            'needs review' => [ReviewMatchesQuery::NEEDS_REVIEW, '', []],
-            'matching off' => [ReviewMatchesQuery::NEEDS_REVIEW, '', ['matching' => false]],
-            'not found' => [ReviewMatchesQuery::NOT_FOUND, '', []],
+            'with candidates' => [ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::NO_MATCH_CANDIDATES, []],
+            'matching off' => [ReviewMatchesQuery::NOT_FOUND, '', ['matching' => false]],
+            'no candidates' => [ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::NO_MATCH_NONE, []],
+            'no candidates with some elsewhere' => [ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::NO_MATCH_NONE, ['elsewhere' => 4]],
             'missing' => [ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb', '', []],
             'matched' => [ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', '', []],
             'hidden titles' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_TITLES, ['groups' => [ReviewMatchesQuery::HIDDEN_FILES => 3]]],
@@ -1352,7 +1379,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             'wrong' => [ReviewMatchesQuery::WRONG, '', []],
             'wrong waiting' => [ReviewMatchesQuery::WRONG_WAITING, '', []],
             'yours' => [ReviewMatchesQuery::YOURS, '', []],
-            'search' => [ReviewMatchesQuery::NEEDS_REVIEW, '', [], 'heat'],
+            'search' => [ReviewMatchesQuery::NOT_FOUND, '', [], 'heat'],
+            'search with some elsewhere' => [ReviewMatchesQuery::NOT_FOUND, '', ['elsewhere' => 2], 'heat'],
         ];
         foreach ($views as $case => $view) {
             [$name, $group, $extra] = $view;
@@ -1390,7 +1418,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      * @param array<string, int> $kinds
      * @param array<string, int> $groups The kinds of wrong episode of a view of Media Server Matching.
      */
-    private function render(ReviewMatchesQuery $query, array $rows, int $total, string $label = 'Potential Match', array $kinds = [], array $groups = []): string
+    private function render(ReviewMatchesQuery $query, array $rows, int $total, string $label = 'No Match', array $kinds = [], array $groups = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => $rows, 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => $label, 'kinds' => $kinds, 'error' => ''],

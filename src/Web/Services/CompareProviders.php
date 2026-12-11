@@ -98,7 +98,7 @@ class CompareProviders
     /**
      * One page of a view of Compare Providers: its rows, its total under the search, the count of
      * the whole view on the side shown, which the page writes beside the view's name, and for
-     * Only on TVDB or TMDB how many titles wait under Potential Match instead and whether its titles carry the
+     * Only on TVDB or TMDB how many titles wait under Title: No Match instead and whether its titles carry the
      * having site's count of votes, which orders them, and for Unlinked Records how many records
      * name another record and how many name none.
      *
@@ -183,7 +183,7 @@ class CompareProviders
 
     /**
      * The count of Only on TVDB or TMDB on one side, or with `$state` Review the count of the titles
-     * that wait under Potential Match instead, stored until a table it read changes for the same reason and
+     * that wait under Title: No Match instead, stored until a table it read changes for the same reason and
      * under the same rule as {@see self::recordsCounted()}.
      *
      * @return Result<int>
