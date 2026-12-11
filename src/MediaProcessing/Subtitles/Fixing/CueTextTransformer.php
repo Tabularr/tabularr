@@ -30,6 +30,16 @@ namespace App\MediaProcessing\Subtitles\Fixing;
  */
 final class CueTextTransformer
 {
+    /**
+     * An ASS override tag that nothing closes, as in {\an8 Where are you: the brace and the run of
+     * codes after it, each a backslash and a name with its value, when no closing brace follows on
+     * the row, and the spaces that part the codes from the words.
+     */
+    private const string UNCLOSED_OVERRIDE_TAG = '/\{((?:\\\\[a-z]+(?:\([^(){}\n]*\)|&H[0-9a-f]+&?|-?[\d.]+)?)+)(?![^{}\n]*\})\h*/i';
+
+    /** A row that holds only a dialogue dash. */
+    private const string DASH_ROW = '/^\h*-\h*$/m';
+
     public function __construct(
         private readonly SubFixerTextTools    $utils,
         private readonly ConsoleReportPrinter $printer,
@@ -245,7 +255,8 @@ final class CueTextTransformer
     /**
      * Applies one rule when its option is on, and records its reason when it changed the text.
      * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
-     * parenthesis open that the source closed, or closes one the source left open.
+     * parenthesis open that the source closed, or closes one the source left open, and through
+     * {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
      *
      * @param list<\Closure(string): string> $rewrites
      * @param array<string, true> $reasons
@@ -266,7 +277,7 @@ final class CueTextTransformer
         }
         $origText = $text;
         foreach ($rewrites as $rewrite) {
-            $text = BracketBalance::keep($text, $rewrite($text));
+            $text = self::withoutNewDashRows($text, BracketBalance::keep($text, $rewrite($text)));
         }
         if ($text !== $origText) {
             $reasons[$reason->value] = true;
@@ -346,6 +357,119 @@ final class CueTextTransformer
         return implode("\n", $rows);
     }
 
+    /**
+     * The text with each brace that opens or closes no ASS override block repaired, so no word
+     * a player shows ends up inside one. A player hides everything between two braces, and an
+     * override tag starts with a backslash, as {\an8} and {\i1} do.
+     *
+     * An override tag that nothing closes, as in {\an8 Where are you, is closed right after its
+     * codes. A brace that a bracket or a parenthesis closes on its row, as in {Heyman] or
+     * {sighs), is that bracket typed with the wrong key, so it becomes the bracket, and a closing
+     * brace that ends a bracket or a parenthesis the row opened, as in [Heyman}, becomes the
+     * closing bracket. Any other brace that pairs with none on its row is removed, and the words
+     * around it stay. A block the source closed stays as it is, because a player hides it already.
+     */
+    public static function withRepairedBraces(string $text): string
+    {
+        $text = preg_replace(self::UNCLOSED_OVERRIDE_TAG, '{$1}', $text) ?? $text;
+
+        return implode("\n", array_map(self::rowWithRepairedBraces(...), explode("\n", $text)));
+    }
+
+    /** One row with its stray braces repaired, as {@see self::withRepairedBraces()} describes. */
+    private static function rowWithRepairedBraces(string $row): string
+    {
+        if (preg_match_all('/\{[^{}]*\}|(\h*)(?!\{[^{}]*\})([{}])(\h*)/u', $row, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) < 1) {
+            return $row;
+        }
+        $result = '';
+        $from = 0;
+        foreach ($matches as $match) {
+            [$whole, $at] = $match[0];
+            $result .= substr($row, $from, $at - $from);
+            $from = $at + strlen((string) $whole);
+            if (!isset($match[2][0])) {
+                $result .= $whole;
+                continue;
+            }
+            $before = (string) $match[1][0];
+            $after = (string) $match[3][0];
+            $bracket = $match[2][0] === '{'
+                ? self::openingBracketFor($result . $before, substr($row, (int) $match[2][1] + 1))
+                : self::closingBracketFor($result . $before);
+            if ($bracket !== '') {
+                $result .= $before . $bracket . $after;
+            } elseif (self::spacedApart($result, substr($row, $from), $before . $after !== '')) {
+                $result .= ' ';
+            }
+        }
+
+        return $result . substr($row, $from);
+    }
+
+    /**
+     * Whether the brace removed between two parts of a row leaves a space between them, which it
+     * does when a space stood beside it or a word stands on each side of it, as in Hello}{world,
+     * where a rule removed the spaces beside the braces.
+     */
+    private static function spacedApart(string $before, string $after, bool $spaced): bool
+    {
+        if ($before === '' || $after === '' || preg_match('/\s\z/u', $before) === 1 || preg_match('/\A\s/u', $after) === 1) {
+            return false;
+        }
+
+        return $spaced || (preg_match('/[\p{L}\p{N}]\z/u', $before) === 1 && preg_match('/\A[\p{L}\p{N}]/u', $after) === 1);
+    }
+
+    /**
+     * The opening bracket a stray opening brace stands for, which is the one that the first
+     * bracket after it closes when nothing before it opened that bracket, or none.
+     */
+    private static function openingBracketFor(string $before, string $after): string
+    {
+        if (preg_match('/[\[\](){}]/', $after, $next) !== 1) {
+            return '';
+        }
+
+        return match ($next[0]) {
+            ']' => BracketBalance::openAtEnd($before, '[', ']') === 0 ? '[' : '',
+            ')' => BracketBalance::openAtEnd($before, '(', ')') === 0 ? '(' : '',
+            default => '',
+        };
+    }
+
+    /**
+     * The closing bracket a stray closing brace stands for, which closes the bracket or the
+     * parenthesis the row opened last and nothing closed yet, or none.
+     */
+    private static function closingBracketFor(string $before): string
+    {
+        $square = BracketBalance::openAtEnd($before, '[', ']') > 0 ? (int) strrpos($before, '[') : -1;
+        $round = BracketBalance::openAtEnd($before, '(', ')') > 0 ? (int) strrpos($before, '(') : -1;
+        if ($square < 0 && $round < 0) {
+            return '';
+        }
+
+        return $square > $round ? ']' : ')';
+    }
+
+    /**
+     * The text after a change, without the rows holding only a dialogue dash when the change left
+     * more of them than the text held before, as a repair that takes away the symbol after a
+     * speaker's dash does. A row with only its dash shows no words, so it goes with the symbol.
+     */
+    public static function withoutNewDashRows(string $before, string $after): string
+    {
+        if ($before === $after || preg_match_all(self::DASH_ROW, $after) <= preg_match_all(self::DASH_ROW, $before)) {
+            return $after;
+        }
+
+        return implode("\n", array_filter(
+            explode("\n", $after),
+            static fn(string $row): bool => preg_match('/\A\h*-\h*\z/', $row) !== 1,
+        ));
+    }
+
     /** Whether the option that owns a rule of this reason is on. */
     private static function runs(FixReason $reason, SubFixerOptions $config): bool
     {
@@ -362,7 +486,9 @@ final class CueTextTransformer
      * frozen behavior. Do not recompute it per iteration.
      *
      * An unclosed italic tag or ASS brace is a mistake no correct subtitle holds, so its repair
-     * runs under Repair Text Errors. A closing italic tag with no opening tag is a mistake too,
+     * runs under Repair Text Errors. A brace is repaired as {@see self::withRepairedBraces()}
+     * says, and never closed at the end of the cue, because a player hides everything between two
+     * braces, so the words after a stray brace would leave the screen. A closing italic tag with no opening tag is a mistake too,
      * but adding the opening tag turns an upright cue italic on a guess, so that restyles. A bracket, a parenthesis, a quotation mark, or a note may
      * open in one cue and close in a later one, as a quotation or a song does, so balancing
      * those restyles. A quotation mark that pairs with another cue's, which
@@ -445,6 +571,9 @@ final class CueTextTransformer
                         }
                     }
                     break;
+                case '{':
+                    $text = self::withRepairedBraces($text);
+                    break;
                 case '<i>':
                     // A player ends the italics of a cue at its end, so the missing closing tag
                     // changes nothing on screen and is a repair. A closing tag with no opening
@@ -468,6 +597,7 @@ final class CueTextTransformer
                         $text = $this->outputFixedOpenSymbols($text, $openPunctuation);
                     }
             }
+            $text = self::withoutNewDashRows($symbolBefore, $text);
             if ($text !== $symbolBefore) {
                 $reasons[$reason->value] = true;
             }

@@ -504,10 +504,6 @@ class SrtFile
             $this->applyInitReplacements($line, $text, [
                 '/\\n' . $range . '\Z/m' => ''], __LINE__);
 
-            // compress repeating lines
-            $this->applyInitReplacements($line, $text, [
-                '/(^.+$)\n\1\n(?=\1)/m' => ''], __LINE__, reason: FixReason::TextRestyled);
-
             // remove line breaks if there are 3 lines
             if (substr_count($text, "\n") >= 2) {
                 $this->applyInitReplacements($line, $text, [
