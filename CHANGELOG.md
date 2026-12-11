@@ -549,6 +549,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — A sync that would release every title of a connection releases none.** When
+  Sonarr, Radarr, or Lidarr lists none of the titles Tabularr holds for it, as after a wrong path
+  mapping, Tabularr keeps all of them as managed by that connection and says why in the log and on
+  the Events page. The titles one sync releases are released together or not at all.
+- **Library — Tabularr never moves a series to an episode order with no file at its number.** A
+  scan, a sync, or a media server's order passes over an order that has none of the series' files
+  at the same episode number, and the series keeps the order it has. Aired is never passed over.
+- **UI — Media Server Matching judges a series by every library of a Plex server that holds it.** A
+  series that Plex holds in two libraries is judged by every row, and a series whose order Tabularr
+  has not read from the server yet counts as unknown rather than as not shown.
+- **UI — Set Episode Order counts Jellyfin and Emby from a fresh copy of the order.** The forecast,
+  the message after the run, and the warnings that follow read the provider's order again, and
+  where Tabularr cannot tell where a file goes, because the order lists no episode for it, they say
+  so. The *Will Show* column of the dialog writes episode titles.
+- **UI — Write .plexmatch Files says why it wrote nothing.** The task checks each series before it
+  writes, and when no file gets a line, its row in the task monitor says why, for example that each
+  number a line would give belongs to another file. The series' card on Episode Matching then keeps
+  its *Write .plexmatch Files* button off, with that reason as its tooltip, until a sync of the Plex
+  server changes the series or you say which episode a file holds.
+- **UI — A New Subtitles row whose check against the audio waits has no green check.** While the
+  check waits, the row shows that it is checking and is not under *No Alerts* in the Alerts filter,
+  because the check can still find something.
+- **Processing — Sync Subtitles from Bazarr to the Audio changes only a subtitle that still waits.**
+  It leaves a subtitle you checked or ignored, and one listed again after its check was asked for.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
@@ -2534,10 +2558,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order keeps a line for each series in its stored log.** The log of a run
+  named only its totals, and its warnings named a series by its server's GUID instead of its title.
+- **UI — Order Now names the order a media server shows.** It could show a key such as
+  `tmdbAiring` instead of the order's name.
+- **UI — The message after Set in Plex names both Matches areas.** It names the page of Media
+  Server Matching where the series is listed, the same way it names the page of Episode Matching.
+- **UI — The CSV files of Media Server Matching and Episode Matching are written the same way.** The
+  Media Server CSV has a Group column and writes its dates in one format, the Compare CSV writes its
+  Aired dates as days, and the file names of both areas are made the same way.
+- **Tasks — Finish Media Server Reads makes one task history row for each run.** It made a row
+  every minute while media servers had not shown a series in its new order yet, and now waits in one
+  run for the next read.
+- **Processing — A waiting subtitle whose video changes is read again.** A New Subtitles row that
+  still waited kept the alerts of the old video, so the Alerts filter could list it under Audio
+  Sync. The row is now listed again and checked against the new video, as a checked row is.
 - **Processing — A check against the audio kept from before an update meets the rule on parts that cross.**
   A check kept from before Sync to Audio refused answers whose parts cross could still offer such an
   answer. The update checks every kept answer that moves the lines in several parts again, from the
-  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check.
+  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check. It
+  forgets a kept answer whose video or subtitle file changed since, instead of checking it again,
+  makes all its changes or none, and the checks it leaves waiting finish in one run.
 - **UI — Sync to Audio writes a refused answer's times as unchanged.** The New Start and New End of
   an answer that moves no line were in the color of a change.
 - **UI — A Delete and Blacklist that Bazarr refuses says Bazarr's answer in plain words.** The toast
