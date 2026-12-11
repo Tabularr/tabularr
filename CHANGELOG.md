@@ -559,8 +559,8 @@ All notable changes to this project are documented here. The format follows
   says that an episode group on TMDB with the seasons of TVDB gives every Tabularr user an order
   that matches their files.
 - **Docs — The website separates parts with a dash, not a middle dot.** The browser tab reads
-  "Tabularr - Media Library Manager" on the home page and a page's title, a dash, and Tabularr on
-  every other page, such as "Arch Linux - Tabularr". The home page's badge and the footer use the
+  Tabularr, a dash, and what Tabularr is on the home page, and a page's title, a dash, and Tabularr
+  on every other page, such as "Arch Linux - Tabularr". The home page's badge and the footer use the
   same dash, and so do the page titles of the preset website and the field names in its rule
   descriptions, such as "Video - Format".
 
