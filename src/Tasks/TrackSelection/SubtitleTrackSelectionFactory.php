@@ -19,7 +19,8 @@ final class SubtitleTrackSelectionFactory
     public function __construct(private readonly TaskRunOptions $options, private readonly TrackSelector $selector) {}
 
     /**
-     * Decides every subtitle track and keeps a report line for each. The collection narrows
+     * Decides every subtitle track and keeps a report line for each, which says in plain words
+     * whether Tabularr picked the subtitle and why. The collection narrows
      * when a Tracks option is set or the caller asks for its filters, and a per-file plan
      * replaces the run-wide choices.
      *
@@ -35,12 +36,16 @@ final class SubtitleTrackSelectionFactory
             $source = self::snapshot($track, $index);
             $match = $planned === null
                 ? $this->selector->match($source, $track->getSourceKindCount() ?? $tracks->count(), $rule, $languages, $formats)
-                : new TrackSelectionMatch($planned->includes($track), $planned->includes($track) ? 'Per-file plan' : 'Outside per-file plan');
+                : new TrackSelectionMatch(
+                    $planned->includes($track),
+                    $planned->includes($track) ? 'Per-file plan' : 'Outside per-file plan',
+                    'the plan Edit Subtitles made for this video ' . ($planned->includes($track) ? 'includes it' : 'leaves it out'),
+                );
             if ($match->selected) {
                 $selected[] = $track;
             }
-            $details[] = FileReportDetail::text('Subtitle ' . ($source->streamKindOrder + 1)
-                . ($match->selected ? ' selected: ' : ' left unchanged: ') . $match->reason);
+            $details[] = FileReportDetail::text('Tabularr ' . ($match->selected ? 'picked ' : 'did not pick ')
+                . $this->selector->trackName($source, 'subtitle') . ', because ' . $match->because . '.');
         }
         return new SubtitleTrackSelection(
             $applyFilters || ($planned === null && $rule->isActive()) ? new SubtitleTrackCollection($selected) : $tracks,

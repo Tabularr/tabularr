@@ -118,7 +118,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
             $helper ?? self::createStub(SubtitleHelper::class),
             $this->taskRunOptions,
             new LanguageUtils(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             new \App\Core\Utils\LanguageMatcher(new LanguageUtils()),
             new \App\Tasks\Facts\LiveFileQuery($this->config->runOptions(), new \App\MediaProcessing\Pipeline\Utils\QueryPathFilter()),
         );
@@ -184,7 +184,7 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
             self::createStub(SubtitleHelper::class),
             $this->taskRunOptions,
             new LanguageUtils(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             new \App\Core\Utils\LanguageMatcher(new LanguageUtils()),
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
         );
