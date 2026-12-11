@@ -47,7 +47,7 @@ use Override;
 final readonly class TaskRunSummary implements TaskOutcome
 {
     /** The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`. */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ files? failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
 
     /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
     private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
@@ -91,7 +91,18 @@ final readonly class TaskRunSummary implements TaskOutcome
          * line, so the part of it the Tasks row shows before it is cut names them.
          */
         public string $closingLead = '',
+        /**
+         * The task's own words for what a row stands for and what happened to a blocked row, so a
+         * task whose rows are titles counts "961 series and movies" and says "left unchanged".
+         */
+        public TaskResultWording $words = new TaskResultWording(),
     ) {}
+
+    /** The same run, counted in the task's own words. */
+    public function inWords(TaskResultWording $words): self
+    {
+        return clone($this, ['words' => $words]);
+    }
 
     /**
      * The same run, led by the sentence that names the connections it could not read, after any
@@ -416,6 +427,20 @@ final readonly class TaskRunSummary implements TaskOutcome
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
     }
 
+    /**
+     * The run's counts in the task's own words, as "of 961 series and movies, 961 were left as
+     * they were.", for a task that names its rows or what happened to the rows it left alone, or
+     * null for a task that counts plain files. The Events page puts it after the task's name.
+     */
+    public function countedInWords(): ?string
+    {
+        if ($this->words->row === '' && $this->words->blocked === '') {
+            return null;
+        }
+
+        return $this->noted($this->failed > 0 ? $this->failureSentence() : $this->describeBreakdownInWords() . '.');
+    }
+
     private function noted(string $sentence): string
     {
         return $this->closingNote === '' ? $sentence : $sentence . ' ' . $this->closingNote;
@@ -459,7 +484,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     private function failureSentence(): string
     {
-        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), CountFormatter::withNoun($this->total, 'file', 'files'))];
+        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), $this->words->rowsCounted($this->total))];
         if ($this->checked() > 0) {
             $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
         }
@@ -471,7 +496,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
         }
         if ($this->blocked() > 0) {
-            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was blocked', 'were blocked') . $this->blockedReasons();
+            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was ' . $this->words->blockedWords(), 'were ' . $this->words->blockedWords()) . $this->blockedReasons();
         }
 
         return ListWords::joined($clauses) . '.';
@@ -479,10 +504,15 @@ final readonly class TaskRunSummary implements TaskOutcome
 
     /**
      * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase of the completed
-     * message.
+     * message. A task that names its rows or what happened to its blocked rows counts them in
+     * those words, as "of 961 series and movies, 961 were left unchanged", because a phrase
+     * such as "left unchanged" cannot stand before "of 961".
      */
     private function describeBreakdown(): string
     {
+        if ($this->words->row !== '' || $this->words->blocked !== '') {
+            return $this->describeBreakdownInWords();
+        }
         $parts = [CountFormatter::format($this->checked()) . ' checked'];
         if ($this->changed > 0) {
             $parts[] = CountFormatter::format($this->changed) . ' changed';
@@ -500,10 +530,38 @@ final readonly class TaskRunSummary implements TaskOutcome
                 : sprintf('%s skipped (%s)', CountFormatter::format($this->plainlySkipped()), $reasons);
         }
         if ($this->blocked() > 0) {
-            $parts[] = CountFormatter::format($this->blocked()) . ' blocked' . $this->blockedReasons();
+            $parts[] = CountFormatter::format($this->blocked()) . ' ' . $this->words->blockedWords() . $this->blockedReasons();
         }
 
         return implode(', ', $parts) . ' of ' . CountFormatter::format($this->total);
+    }
+
+    /**
+     * The completed message's counts in the task's own words, led by the rows they are counted
+     * of, as "of 18 files, 14 were checked and 4 were not rescanned". A run that checked nothing
+     * leaves out "0 were checked" when another clause says what happened.
+     */
+    private function describeBreakdownInWords(): string
+    {
+        $clauses = [];
+        if ($this->checked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->checked(), 'was checked', 'were checked');
+        }
+        foreach ($this->effectClauses() as $clause) {
+            $clauses[] = $clause;
+        }
+        if ($this->plainlySkipped() > 0) {
+            $reasons = $this->skipReasons();
+            $clauses[] = CountFormatter::withNoun($this->plainlySkipped(), 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+        }
+        if ($this->blocked() > 0) {
+            $clauses[] = CountFormatter::withNoun($this->blocked(), 'was ' . $this->words->blockedWords(), 'were ' . $this->words->blockedWords()) . $this->blockedReasons();
+        }
+        if ($clauses === []) {
+            $clauses[] = CountFormatter::withNoun(0, 'was checked', 'were checked');
+        }
+
+        return 'of ' . $this->words->rowsCounted($this->total) . ', ' . ListWords::joined($clauses);
     }
 
     /**

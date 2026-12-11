@@ -25,7 +25,8 @@ A received `Result` is handled, propagated, or translated.
 3. Translate it by returning a new `Result` when crossing an abstraction boundary or
    improving the domain meaning. Attach the inner result with `->withCause($inner)`, which
    folds the inner message into the outer log line as `… | cause: …`, so the lineage lands
-   in one correlated entry. Pre-logging the inner result separately stays safe, because
+   in one correlated entry. The Events row of a warning or an error shows the cause as its own
+   sentence instead, as [LOGGING.md](./LOGGING.md#events) says. Pre-logging the inner result separately stays safe, because
    logging is idempotent, and it is not required at a translation site.
 
 Two questions decide it. Is there meaningful context to add? If not, propagate, and if so,

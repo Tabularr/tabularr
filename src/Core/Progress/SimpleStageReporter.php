@@ -132,6 +132,20 @@ final class SimpleStageReporter
         });
     }
 
+    /** Reached, and its work was not done, which the note says. It is never the same as {@see skip()}. */
+    public function fail(string $key, string $note = ''): void
+    {
+        $now = $this->clock->now();
+        $this->mutate($key, static function (array $stage) use ($note, $now): array {
+            $stage['state'] = StageState::Failed;
+            $stage['done'] = null;
+            $stage['total'] = null;
+            $stage['note'] = $note;
+            $stage['elapsed'] = self::elapsedSince($stage['startedAt'], $now);
+            return $stage;
+        });
+    }
+
     /**
      * Seconds between a recorded start and now, or null when the step never started.
      *

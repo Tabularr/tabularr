@@ -166,7 +166,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         self::assertSame(
             [
                 'completed_with_errors',
-                'Plex was left out because it has been unavailable since 2026-12-09 15:14:00, so Tabularr did not look for new orders there. '
+                'Plex was left out, so Tabularr did not look for new orders there, because it has been unavailable since 2026-12-09 15:14:00. '
                 . 'Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there. '
                 . 'Tabularr fetched the orders of 1 series from TMDB and TVDB again.',
             ],

@@ -178,7 +178,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
                     $failureLevel = LogLevel::Error;
                 }
                 $onlyInternet = $onlyInternet && $result->getFailureReason() === FailureCause::Internet;
-                $steps->leftOut('Failed: ' . ReaderMessage::of($result));
+                $steps->failed(ReaderMessage::of($result));
                 $reporter->emit('running', $base + $span, $package->label() . ' failed: ' . ReaderMessage::of($result), null, 'warning');
                 continue;
             }

@@ -174,23 +174,21 @@ export function initSettingsRail() {
     }
 
     /**
-     * The section whose top is nearest above the header's bottom edge is the one being
-     * read. Before the first section reaches it, the first section is active.
+     * The section being read is the first one whose bottom is still under the reading line, a
+     * little below the header's bottom edge. That is the section the line falls in, or the one
+     * after the gap the line falls in, so a section that has scrolled away under the header
+     * never stays active while the next one fills the view. Before the first section reaches
+     * the line the first section is active, and once every section has passed it the last one is.
      */
     function activate() {
         const headerBottom = readingTop();
         const threshold = headerBottom + 24;
         const entries = present();
-        let current = entries[0];
-        for (const entry of entries) {
-            // A section hidden by Show Advanced has no box and is skipped.
-            if (entry.section.offsetParent === null) {
-                continue;
-            }
-            if (entry.section.getBoundingClientRect().top <= threshold) {
-                current = entry;
-            }
-        }
+        // A section hidden by Show Advanced has no box and is skipped.
+        const shown = entries.filter((entry) => entry.section.offsetParent !== null);
+        const current = shown.find((entry) => entry.section.getBoundingClientRect().bottom > threshold)
+            ?? shown.at(-1)
+            ?? entries[0];
         for (const entry of entries) {
             const active = entry === current;
             entry.link.classList.toggle(ACTIVE_CLASS, active);

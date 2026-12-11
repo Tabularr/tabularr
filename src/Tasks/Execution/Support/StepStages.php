@@ -55,10 +55,17 @@ final class StepStages
         $this->next();
     }
 
-    /** Ends a step that did nothing or failed, which the note says. */
+    /** Ends a step that had nothing to do, which the note says. */
     public function leftOut(string $note): void
     {
         $this->stages->skip(self::key($this->step), $note);
+        $this->next();
+    }
+
+    /** Ends a step whose work was not done, such as a server that did not answer, which the note says. */
+    public function failed(string $note): void
+    {
+        $this->stages->fail(self::key($this->step), $note);
         $this->next();
     }
 

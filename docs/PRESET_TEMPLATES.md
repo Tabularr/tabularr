@@ -939,7 +939,7 @@ Panel choices. A starter added alone brings its rule and its tag, and no group.
 `StarterRuleInstaller` adds one. Its tag is the tag here with the starter's label, compared
 without case and brought back when it is archived, or a new one with the starter's color and
 icon. Archived tags are searched too, because `tags.label_normalized` is unique across them. Starter Rules on the Auto Tagging
-pane saves the rule off and shows its preview, and Start From in the New Rule dialog fills the
+pane saves the rule off and opens its preview dialog, and Start From in the New Auto Tagging Rule dialog fills the
 dialog, off, and runs Preview Matches. Start From changes no tag. `fields()` answers the tag here
 with `tag_archived`, or the starter's label, color, and icon. The picker holds a missing tag as a
 pending token of ID `-1` and an archived one by its own ID, and Save Rule makes or brings it back

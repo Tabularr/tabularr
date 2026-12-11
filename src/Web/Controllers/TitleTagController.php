@@ -135,7 +135,8 @@ final class TitleTagController
         }
         $tagIds = Cast::toUniquePositiveIntListFromScalarOrArray($request->getBodyParam('tag_ids', []));
         $postedTagIds = $request->getBodyParam('tag_ids', []);
-        $makesStarterTag = in_array(self::STARTER_TAG, array_map(Cast::toString(...), is_array($postedTagIds) ? $postedTagIds : [$postedTagIds]), true);
+        $postsNewTag = in_array(self::STARTER_TAG, array_map(Cast::toString(...), is_array($postedTagIds) ? $postedTagIds : [$postedTagIds]), true);
+        $makesStarterTag = $postsNewTag;
         $ruleId = $request->getIntInputOrNull('id');
         // Start From belongs to a new rule, so an edit leaves alone the starter that its dialog
         // may still hold from an earlier New Rule.
@@ -148,10 +149,14 @@ final class TitleTagController
             $makesStarterTag = $restores->getValue();
         }
         // The sends are read only when the dialog listed them, so a list that failed to load
-        // stops no send. A starter's new tag had no box to check, so its sends need no check.
+        // stops no send. The list names a starter's new tag in `new_tag` and keys its boxes -1,
+        // and those boxes count only while the rule still posts that tag.
         $sendsShown = $request->getBoolInput('sends_shown');
+        $newTag = $sendsShown && $postsNewTag ? trim($request->getStringInput('new_tag')) : '';
         $wanted = $sendsShown ? self::sendKeys($request->getBodyParam('sends', [])) : [];
-        $sends = $sendsShown ? $this->ruleTagSends->check($tagIds, $wanted)->log($this->resultHandler, __METHOD__) : null;
+        $sends = $sendsShown
+            ? $this->ruleTagSends->check($newTag === '' ? $tagIds : [...$tagIds, RuleTagSend::NEW_TAG_ID], $wanted, $newTag)->log($this->resultHandler, __METHOD__)
+            : null;
         if ($sends !== null && $sends->isFailure()) {
             return $this->dialogError(ReaderMessage::of($sends));
         }
@@ -159,6 +164,7 @@ final class TitleTagController
         if ($description !== null && $description->isFailure()) {
             return $this->dialogError(ReaderMessage::of($description));
         }
+        $madeTagId = null;
         // A starter's tag that the library lacks is posted as -1, and the rule's save makes it,
         // or brings back the starter's archived tag, in the same write as the rule, so Start From
         // alone, or a save that is refused or fails, changes no tag.
@@ -171,7 +177,12 @@ final class TitleTagController
             $request->getStringInput('file_extensions', TitleTagFileScope::EVERY_FILE),
             $validation->getValue(),
             $tagIds,
-            $makesStarterTag ? fn(): Result => $this->starterInstaller->tagForSave($starter)->log($this->resultHandler, __METHOD__) : null,
+            $makesStarterTag ? function () use ($starter, &$madeTagId): Result {
+                $made = $this->starterInstaller->tagForSave($starter)->log($this->resultHandler, __METHOD__);
+                $madeTagId = $made->isSuccess() ? $made->getValue()->id : null;
+
+                return $made;
+            } : null,
             $description?->getValue() ?? '',
         )->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
@@ -181,7 +192,17 @@ final class TitleTagController
         if ($sends !== null) {
             // Only the boxes the dialog showed change, so a tag whose list did not load keeps its links.
             $shown = self::sendKeys($request->getBodyParam('shown', []));
-            $listed = array_values(array_filter($sends->getValue(), static fn(RuleTagSend $send): bool => in_array($send->key(), $shown, true)));
+            $listed = array_values(array_filter($sends->getValue(), static fn(RuleTagSend $send): bool => $send->tagId > 0 && in_array($send->key(), $shown, true)));
+            if ($newTag !== '' && is_int($madeTagId)) {
+                // The new tag's boxes now stand for the tag the save made, read again by its id.
+                $shown = self::madeTagKeys($shown, $madeTagId);
+                $wanted = self::madeTagKeys($wanted, $madeTagId);
+                $madeSends = $this->ruleTagSends->check([$madeTagId], $wanted)->log($this->resultHandler, __METHOD__);
+                if ($madeSends->isFailure()) {
+                    return $this->pane->answer($request, 'Rule saved, but its sends were not changed. ' . ReaderMessage::of($madeSends));
+                }
+                $listed = [...$listed, ...array_filter($madeSends->getValue(), static fn(RuleTagSend $send): bool => in_array($send->key(), $shown, true))];
+            }
             $applied = $this->ruleTagSends->apply($listed, $wanted)->log($this->resultHandler, __METHOD__);
             if ($applied->isFailure()) {
                 return $this->pane->answer($request, 'Rule saved, but its sends were not changed. ' . ReaderMessage::of($applied));
@@ -197,14 +218,27 @@ final class TitleTagController
     /**
      * GET /partials/tags/rules/sends
      *
-     * The rule dialog's Send to Apps list for the output tags it holds. A box the dialog already
-     * showed, named in `shown[]`, is checked when `sends[]` names it, and any other box shows what
-     * its link does.
+     * The rule dialog's Send to Connections list for the output tags it holds, where the tag id -1
+     * is the tag the rule's save makes, named by `new_tag`. A box the dialog already showed, named
+     * in `shown[]`, is checked when `sends[]` names it, and any other box shows what its link does.
      */
     public function ruleSends(Request $request): Response
     {
-        $tagIds = Cast::toUniquePositiveIntListFromScalarOrArray($request->getQueryParam('tag_ids', []));
-        $sends = $this->ruleTagSends->sends($tagIds)->log($this->resultHandler, __METHOD__);
+        $posted = $request->getQueryParam('tag_ids', []);
+        $tagIds = [];
+        foreach (is_array($posted) ? $posted : [$posted] as $value) {
+            $id = Cast::toInt($value);
+            if ($id > 0 || $id === RuleTagSend::NEW_TAG_ID) {
+                $tagIds[$id] = $id;
+            }
+        }
+        $tagIds = array_values($tagIds);
+        // A tag the save makes is listed by the name `new_tag` gives it, and with no name it has no box.
+        $newTag = in_array(RuleTagSend::NEW_TAG_ID, $tagIds, true) ? trim($request->getStringQuery('new_tag')) : '';
+        if ($newTag === '') {
+            $tagIds = array_values(array_filter($tagIds, static fn(int $id): bool => $id > 0));
+        }
+        $sends = $this->ruleTagSends->sends($tagIds, $newTag)->log($this->resultHandler, __METHOD__);
         if ($sends->isFailure()) {
             return Response::html(StatusCallout::error('The connections could not be listed. ' . ReaderMessage::of($sends)));
         }
@@ -212,13 +246,15 @@ final class TitleTagController
         return Response::html($this->viewRenderer->render('partials/settings/tags/rule-sends.php', [
             'sends' => $sends->getValue(),
             'hasTags' => $tagIds !== [],
+            'newTag' => $newTag,
             'chosen' => $request->getBoolQuery('keep') ? self::sendKeys($request->getQueryParam('sends', [])) : null,
             'shown' => $request->getBoolQuery('keep') ? self::sendKeys($request->getQueryParam('shown', [])) : [],
         ]));
     }
 
     /**
-     * The `tagId:connectionId` keys a form posts for the sends it checks.
+     * The `tagId:connectionId` keys a form posts for the sends it checks, where the tag id -1
+     * stands for the tag the rule's save makes.
      *
      * @return list<string>
      */
@@ -227,7 +263,7 @@ final class TitleTagController
         $keys = [];
         foreach (is_array($posted) ? $posted : [$posted] as $value) {
             $key = is_string($value) ? trim($value) : '';
-            if (preg_match('/^[1-9][0-9]*:[1-9][0-9]*$/', $key) === 1) {
+            if (preg_match('/^(?:-1|[1-9][0-9]*):[1-9][0-9]*$/', $key) === 1) {
                 $keys[$key] = $key;
             }
         }
@@ -236,39 +272,77 @@ final class TitleTagController
     }
 
     /**
+     * The keys of the tag the save made in place of the -1 keys of the tag it was to make, with
+     * every other key as it was.
+     *
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    private static function madeTagKeys(array $keys, int $madeTagId): array
+    {
+        $prefix = RuleTagSend::NEW_TAG_ID . ':';
+
+        return array_values(array_unique(array_map(
+            static fn(string $key): string => str_starts_with($key, $prefix) ? $madeTagId . ':' . substr($key, strlen($prefix)) : $key,
+            $keys,
+        )));
+    }
+
+    /**
+     * GET /partials/tags/rules/preview
+     *
+     * The dry run of a saved rule in a dialog titled with the rule's name, which Preview in the
+     * rule's menu opens and a starter's Add opens for the rule it added. A rule that is gone or
+     * cannot be previewed opens the page's error dialog with the reason.
+     */
+    public function previewRuleDialog(Request $request): Response
+    {
+        $ruleId = $request->getIntQuery('id');
+        self::releaseSessionLock();
+        $rule = $this->titleTagRuleService->find($ruleId)->log($this->resultHandler, __METHOD__);
+        if ($rule->isFailure()) {
+            return Response::html($this->viewRenderer->render('partials/settings/tags/dialog-error.php', ['message' => ReaderMessage::of($rule)]));
+        }
+        if ($rule->getValue() === null) {
+            return Response::html($this->viewRenderer->render('partials/settings/tags/dialog-error.php', ['message' => 'This rule no longer exists.']));
+        }
+        $preview = $this->titleTagRuleService->preview($ruleId)->log($this->resultHandler, __METHOD__);
+        if ($preview->isFailure()) {
+            return Response::html($this->viewRenderer->render('partials/settings/tags/dialog-error.php', ['message' => ReaderMessage::of($preview)]));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/settings/tags/rule-preview-dialog.php', [
+            'name' => $rule->getValue()->name,
+            'preview' => $preview->getValue(),
+        ]));
+    }
+
+    /**
      * POST /ui/tags/rules/preview
      *
-     * The dry run of a saved rule, which lands in the row under it, or of the conditions in
-     * the rule dialog.
+     * The dry run of the conditions in the rule dialog, which Preview Matches shows under them.
      */
     public function previewRule(Request $request): Response
     {
-        $ruleId = $request->getIntInputOrNull('id');
-        if ($ruleId !== null && $ruleId > 0) {
-            self::releaseSessionLock();
-            $result = $this->titleTagRuleService->preview($ruleId)
-                ->log($this->resultHandler, __METHOD__);
-        } else {
-            $conditions = RequestJson::decodeValue($request->getStringInput('conditions_json', '[]'), $jsonError);
-            if ($jsonError !== null || !is_array($conditions)) {
-                $this->logger->notice('Title tag preview conditions are invalid JSON: ' . ($jsonError ?? 'Expected an array.'), LogCategory::forClass(self::class));
-                return Response::html(StatusCallout::error('The conditions could not be read. Reload the page and try again.'), 422);
-            }
-            $validation = $this->ruleConditionValidator->validate($conditions);
-            if ($validation->isFailure()) {
-                return Response::html(
-                    StatusCallout::error(ReaderMessage::of($validation)),
-                    422,
-                );
-            }
-
-            self::releaseSessionLock();
-            $result = $this->titleTagRuleService->previewConditions(
-                $validation->getValue(),
-                $request->getStringInput('file_match_mode', 'any_file'),
-                fileExtensions: $request->getStringInput('file_extensions', TitleTagFileScope::EVERY_FILE),
-            )->log($this->resultHandler, __METHOD__);
+        $conditions = RequestJson::decodeValue($request->getStringInput('conditions_json', '[]'), $jsonError);
+        if ($jsonError !== null || !is_array($conditions)) {
+            $this->logger->notice('Title tag preview conditions are invalid JSON: ' . ($jsonError ?? 'Expected an array.'), LogCategory::forClass(self::class));
+            return Response::html(StatusCallout::error('The conditions could not be read. Reload the page and try again.'), 422);
         }
+        $validation = $this->ruleConditionValidator->validate($conditions);
+        if ($validation->isFailure()) {
+            return Response::html(
+                StatusCallout::error(ReaderMessage::of($validation)),
+                422,
+            );
+        }
+
+        self::releaseSessionLock();
+        $result = $this->titleTagRuleService->previewConditions(
+            $validation->getValue(),
+            $request->getStringInput('file_match_mode', 'any_file'),
+            fileExtensions: $request->getStringInput('file_extensions', TitleTagFileScope::EVERY_FILE),
+        )->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             return Response::html(
                 StatusCallout::error(ReaderMessage::of($result)),

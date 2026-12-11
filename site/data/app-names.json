@@ -2657,10 +2657,13 @@
             "label": "Link to a Tag"
         },
         "tag-policy": {
-            "label": "New Policy"
+            "label": "New Safety Policy"
         },
         "tag-rule": {
-            "label": "New Rule"
+            "label": "New Auto Tagging Rule"
+        },
+        "tag-rule-preview": {
+            "label": "Rule Preview"
         },
         "tag-set-export": {
             "label": "Export Tag Set"

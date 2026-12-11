@@ -540,6 +540,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — Only a person marks a subtitle as checked.** Sync to Audio, Basic Sync, a retime,
   and a saved timing change leave the subtitle waiting on New Subtitles, shown as it is after the
   change, and only Checked, Mark as Checked, or Mark New Subtitles as Checked mark it as checked.
+- **UI — The rule and policy dialogs on the Title Tags page are named after their sections.** They
+  read New Auto Tagging Rule, Edit Auto Tagging Rule, New Safety Policy, and Edit Safety Policy.
+- **UI — Preview in an Auto Tagging rule's menu opens a dialog.** The dialog is titled with the
+  rule's name and shows the counts, the conditions as one sentence, and the matching titles, as
+  Preview Matches does, and the table no longer opens a row under the rule. Adding a starter rule
+  opens its preview dialog, and adding a tag set says that Preview in each rule's menu shows the
+  titles it would tag.
 - **Connections — A connection that has never answered is held unavailable too.** After the same
   two failed checks in a row that hold a connection that answered before, Settings → Connections
   shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
@@ -2264,6 +2271,75 @@ All notable changes to this project are documented here. The format follows
   subtitle while Bazarr is unavailable says the request was not sent, because Bazarr has been
   unavailable since the time the monitor first held it, and to check it on the Connections page and
   try again once it is available.
+- **UI — An Auto Tagging rule's preview gives no reason for unknown titles when none is unknown.**
+  A title with a file MediaInfo has not read matches a rule once another of its files does, and the
+  preview said "0 unknown" beside "MediaInfo has not read every file of the title yet".
+- **UI — Send to Connections lists a starter rule's new tag.** After Start From picks a starter
+  whose tag does not exist yet, such as 4K, the New Auto Tagging Rule dialog lists that tag with
+  each Sonarr, Radarr, and Lidarr connection and says what each box does, and Save Rule makes the
+  tag and then sends it where you checked. It said "Choose output tags to send them to a
+  connection."
+- **Tasks — A message about connections left out says what happened before their times.** A run
+  that left out connections the connection monitor holds unavailable says what it did about them
+  first, as "Lab Radarr and Lab Sonarr were left out, so nothing was read from them, because they
+  have been unavailable, Lab Radarr since …", so the two lines the Task Dashboard shows end with the
+  consequence rather than with the times.
+- **Tasks — Lock Titles and Summaries in Media Servers counts series and movies, and says what
+  happened to those it left.** Its closing line reads "4 of 961 series and movies failed and 957
+  were left unchanged" where it counted files that "were blocked", and a series on a server the
+  run asks nothing more, because it did not answer earlier or the connection monitor holds it
+  unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
+  a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to
+  Rescan says "not rescanned" where it said "blocked". A run that completes says it the same way, as
+  "Completed: of 18 files, 14 were checked and 4 were not rescanned.", and so does a run started
+  from the command line, which said "blocked", and the run's row on the Events page, which said "0
+  files were checked; no changes were needed".
+- **Tasks — A step that failed says failed, never nothing to do.** Save Watch History's row for a
+  server that did not answer or was left out said "nothing to do" beside "The watch history was not
+  saved". A step whose work was not done says "failed" with a red mark, in Save Watch History,
+  Prune History and Logs, Clean Up Tabularr Data, Optimize Databases, and Install External Tools.
+- **Tasks — A system task that completed with errors has no bar the color of success.** Save Watch
+  History, Get Latest from Jellyfin, and the other system tasks drew a full success bar on the Task
+  Dashboard when they completed with errors, as when their server did not answer and nothing was
+  done. The bar, and the Progress bar of the task's dialog, take the color of Completed with errors.
+- **Tasks — A library scan whose connection stopped answering partway no longer says nothing was
+  read from it.** Another lane, or an earlier step of the scan, may have read from it, so the line
+  says a later scan of the same folders reads what this scan could not. Get Latest from Jellyfin,
+  Get Latest from Media Managers, Scan & Update, and the other runs that do more than a plain scan
+  say that what they could not read stays as it was, because a later plain scan refreshes nothing.
+- **Tasks — Show Custom Format Score and Find Upgradable Format Score write one warning for each
+  connection.** When Sonarr or Radarr leaves titles unread, the run writes one row on the Events
+  page for each connection, which says how many titles and why, such as "The custom format scores of
+  12 titles could not be read, because Lab Radarr has been unavailable since 2026-12-10 20:03:36.",
+  in place of a row about "this title" with " | cause: " in it.
+- **UI — The Events page shows each warning and error as whole sentences.** A warning the log writes
+  on two lines, or with its cause after it, no longer runs together, as in "the release group of this
+  file Lab Radarr gave no answer.", and never shows "| cause:". The log files keep their lines as
+  they were.
+- **Processing — Rename from MediaInfo says which quality a file name keeps and which one Sonarr or
+  Radarr holds.** While Allow Changing File Qualities is off, the line under a file whose quality
+  stays names the connection by the name you gave it and says to open it on the Connections page of
+  Settings. When Sonarr or Radarr holds another quality than the one in the file name, the reason
+  reads "The name keeps its own quality, not the one Lab Sonarr holds", and the line names the
+  quality the connection holds and says its quality can change to the one in the name.
+- **UI — A dialog about one title keeps one header whether its pictures load or not.** Set Episode
+  Order, Edit Title, Metadata Choices, Compare Episodes, and Delete, Move, Copy, and Rename of one
+  title always draw the poster's frame in their header, so a poster that does not load leaves its
+  glyph in the frame rather than shrinking the header a few seconds after the dialog opens, and a
+  title with no poster gets the same header.
+- **Settings — The On This Page list follows the scroll into the next section.** On the settings
+  pages, the list on the right marks the section the reader has scrolled into as soon as the one
+  above it has scrolled away, the last sections and those Show Advanced shows included, rather than
+  keeping a section that is no longer on the screen.
+- **Diagnostics — A web worker that restarts after the idle memory release writes no "Tabularr started"
+  row.** The Events page said Tabularr started after every idle period, because each restarted
+  worker recorded the start again. One row is written for each start of Tabularr.
+- **Tasks — A script task whose #[ReadsConnections] mark cannot be read is refused when it loads.**
+  The runner read the mark when the run ended, after the script had changed its files, so the run
+  failed at its end.
+
+- **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
+  row whose check came back Audio sync unclear, Too few lines, Only a dub, or Audio not read showed
 - **Connections — A library scan and Get Latest name each connection they could not read.** Library
   Scan, Scan & Update, and Get Latest from Media Managers, TheTVDB, TMDB, or a media server open
   their message with one sentence that names each Sonarr, Radarr, Lidarr, provider, or media
@@ -2408,9 +2484,9 @@ All notable changes to this project are documented here. The format follows
   time set in Idle Timeout without a page or an action, each web worker now restarts, where it only
   cleared its caches and kept most of the memory: on Linux, four workers that had grown by 78 MB
   gave back 10 MB, and four that grew by 73 MB now give back 56 MB in the Debian package and 57 MB
-  in the Docker image. A page that loads during the restart is answered, and
-  nothing a page needs is lost. Idle Memory Release, Idle Timeout, Web Workers, the manual, and the
-  More web workers guide say so.
+  in the Docker image, and on Windows four that grew by 75 MB give back 76 MB. A page that loads
+  during the restart is answered, and nothing a page needs is lost. Idle Memory Release, Idle
+  Timeout, Web Workers, the manual, and the More web workers guide say so.
 - **Connections — A connection a firewall drops is said to have run out of time.** Settings →
   Connections, Events, and a task's message said the server "accepted the connection and sent
   nothing back" when the connection was never made, which sent a person looking at a stuck service
