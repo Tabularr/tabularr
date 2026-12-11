@@ -20,6 +20,8 @@ use App\Web\Presenters\ViewEscape;
  * view that draws a cue diff includes this partial, and `CueDiffMarkupOwnershipTest` holds
  * that. A cue whose row marks words draws the words only its side has as `del` in Before and
  * `ins` in After. A cue the diff marks empty, because it shows nothing, writes Empty in its place.
+ * A row whose change labels carry a tooltip, as each rule of Fix says what it did, makes them a
+ * note a keyboard reaches and a screen reader reads with the tooltip.
  *
  * @var CueDiff $diff
  * @var array{scope: string, key: string, choiceAction?: string, optionAction?: string, pickAction?: string, class?: string} $diffView
@@ -84,7 +86,7 @@ $rows = $diff->rows;
             <?php endforeach; ?>
             <?php if ($row->isChanged()): ?>
                 <div class="diff-view__note">
-                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
+                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><?php if ($row->labelTooltip !== ''): ?><span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row->labelTooltip) ?>" aria-label="<?= ViewEscape::escape($row->label . '. ' . $row->labelTooltip) ?>"><?= ViewEscape::escape($row->label) ?></span><?php else: ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php endif; ?><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
                     <?php if ($offer !== '' || $row->notes !== []): ?>
                         <span class="diff-view__note-actions">
                             <?php foreach ($row->notes as $note): ?><?php if ($optionAction !== '' && $note->option !== null): ?><button type="button" class="btn btn--link" data-action="<?= ViewEscape::escape($optionAction) ?>" data-option="<?= ViewEscape::escape($note->option) ?>"><?= ViewEscape::escape($note->label) ?></button><?php else: ?><span><?= ViewEscape::escape($note->label) ?></span><?php endif; ?><?php endforeach; ?>

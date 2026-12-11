@@ -239,6 +239,7 @@ class SrtFile
             $line->getText(),
             $line->getSourceIndexes(),
             $line->getFixSteps(),
+            $line->getFixRules(),
         );
     }
 
@@ -389,42 +390,42 @@ class SrtFile
 
             // Font tags carry the color some broadcasters give each speaker.
             $this->applyInitReplacements($line, $text, [
-                '/(<font.+?>|<\/font>)+/isum' => ''], __LINE__, reason: FixReason::TextRestyled);
+                '/(<font.+?>|<\/font>)+/isum' => ''], FixRule::FontTags);
 
             // A music note that a wrong encoding broke, or that a converter wrote as a tag.
             $this->applyInitReplacements($line, $text, [
-                '/(�™\?|â™\?|â™ª|в™Є|â™|<s m\/>)/miu' => '♪'], __LINE__);
+                '/(�™\?|â™\?|â™ª|в™Є|â™|<s m\/>)/miu' => '♪'], FixRule::BrokenNote);
 
             // A music note that a code page without one turned into a question mark, in a
             // subtitle whose cues show the signs, before a rule below reads the question mark.
             if ($this->lostMusicNotes) {
-                $this->applyInitReplacements($line, $text, LostMusicNotes::replacements(), __LINE__);
+                $this->applyInitReplacements($line, $text, LostMusicNotes::replacements(), FixRule::LostNote);
             }
 
             $this->applyInitReplacements($line, $text, [
-                '/[♫♪♬]«/u' => '♪'], __LINE__, reason: FixReason::TextRestyled);
+                '/[♫♪♬]«/u' => '♪'], FixRule::NoteBeforeGuillemet);
 
             if ($this->config->OTHER_LYRIC_MARKERS_ENABLED) {
                 $this->applyInitReplacements($line, $text, [
-                    '/¶/u' => '♪'], __LINE__, reason: FixReason::OtherLyricMarkers);
+                    '/¶/u' => '♪'], FixRule::PilcrowNote);
             }
 
             // remove chinese characters
             if ($this->config->REMOVE_CHINESE_CHARACTERS_ENABLED) {
                 $this->applyInitReplacements($line, $text, [
-                    '/\p{Han}/um' => ''], __LINE__, reason: FixReason::ChineseCharactersRemoved);
+                    '/\p{Han}/um' => ''], FixRule::ChineseCharacters);
             }
 
             // Greek text that a wrong encoding broke: a capital Xi followed by a symbol of the
             // Latin-1 range or a capital with an accent, which no Greek word holds. A Greek
             // word that starts with Xi, such as Ξέρω, is kept.
             $this->applyInitReplacements($line, $text, [
-                '/Ξ[\x{00A0}-\x{00BF}\x{0384}-\x{038F}][\x{0384}-\x{03FF}\x{0080}-\x{00FF}]*/u' => ''], __LINE__, reason: FixReason::TextRestyled);
+                '/Ξ[\x{00A0}-\x{00BF}\x{0384}-\x{038F}][\x{0384}-\x{03FF}\x{0080}-\x{00FF}]*/u' => ''], FixRule::BrokenGreek);
 
             // A space of another kind, such as the no-break space French writes before a
             // question mark, becomes a plain space.
             $this->applyInitReplacements($line, $text, [
-                '/[^\H ]|&nbsp;/um' => ' '], __LINE__, reason: FixReason::TextRestyled);
+                '/[^\H ]|&nbsp;/um' => ' '], FixRule::OtherSpaces);
 
             // Full-width brackets become ASCII ones, except in Chinese, Japanese, or Korean
             // text, which writes them.
@@ -433,7 +434,7 @@ class SrtFile
                     '/（/um' => '(',
                     '/）/um' => ')',
                     '/［/um' => '[',
-                    '/］/um' => ']'], __LINE__, reason: FixReason::TextRestyled);
+                    '/］/um' => ']'], FixRule::FullWidthBrackets);
             }
 
             // HTML escape codes, which a player shows as written.
@@ -441,30 +442,30 @@ class SrtFile
                 '/&amp;/m'  => '&',
                 '/&quot;/m' => "\"",
                 '/&lt;/m'   => '<',
-                '/&gt;/m'   => '>'], __LINE__);
+                '/&gt;/m'   => '>'], FixRule::HtmlEscapeCodes);
 
             // An apostrophe that a wrong encoding broke, or written as an escape code.
             $this->applyInitReplacements($line, $text, [
-                '/â€™|&#39;/u' => "'"], __LINE__);
+                '/â€™|&#39;/u' => "'"], FixRule::BrokenApostrophe);
 
             // An ellipsis that a wrong encoding broke, which may also have lost the character
             // between its first and last, as in â¦that's.
             $this->applyInitReplacements($line, $text, [
-                '/â(?:€|\x{80})?¦/u' => '…'], __LINE__);
+                '/â(?:€|\x{80})?¦/u' => '…'], FixRule::BrokenEllipsis);
 
             $this->applyInitReplacements($line, $text, [
-                '/`|’/u' => "'"], __LINE__, reason: FixReason::TextRestyled);
+                '/`|’/u' => "'"], FixRule::CurlyApostrophe);
 
             // A quotation mark written as an escape code.
             $this->applyInitReplacements($line, $text, [
-                '/\\\\"/u' => "\""], __LINE__);
+                '/\\\\"/u' => "\""], FixRule::EscapedQuotationMark);
 
             $this->applyInitReplacements($line, $text, [
-                '/”|“/u' => "\""], __LINE__, reason: FixReason::TextRestyled);
+                '/”|“/u' => "\""], FixRule::CurlyQuotationMarks);
 
             // Line breaks: a carriage return, and the \N and <br> escape codes of other formats.
             $this->applyInitReplacements($line, $text, [
-                '/\r\n|\r|\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>)/im' => "\n"], __LINE__);
+                '/\r\n|\r|\\\\N|(&lt;|&gt;|<)br ?\/?(&lt;|&gt;|>)/im' => "\n"], FixRule::LineBreakCodes);
 
             // replace weird musical notes
             if (!preg_match('/episode|\bep\./im', $text)) {
@@ -475,11 +476,11 @@ class SrtFile
                 if ($markers !== '') {
                     // One pattern serves both options, so the marker that opens the line
                     // names the option that rewrote it.
-                    $markerReason = preg_match('/\A\h*(?:\{.+?\})?\h*(<.+?>)?\h*=/u', $text) === 1
-                        ? FixReason::EqualsToNotes
-                        : FixReason::OtherLyricMarkers;
+                    $markerRule = preg_match('/\A\h*(?:\{.+?\})?\h*(<.+?>)?\h*=/u', $text) === 1
+                        ? FixRule::EqualsLyricMarkers
+                        : FixRule::SymbolLyricMarkers;
                     $this->applyInitReplacements($line, $text, [
-                        '/\A\h*(?:\{.+?\})?\h*(<.+?>)?\h*(?:[' . $markers . '])\h*(.+?)\h*(?:[' . $markers . '])\h*(<.+?>)?\h*\Z/sum' => '♪ $1$2$3 ♪'], __LINE__, reason: $markerReason);
+                        '/\A\h*(?:\{.+?\})?\h*(<.+?>)?\h*(?:[' . $markers . '])\h*(.+?)\h*(?:[' . $markers . '])\h*(<.+?>)?\h*\Z/sum' => '♪ $1$2$3 ♪'], $markerRule);
                 }
             }
 
@@ -489,38 +490,38 @@ class SrtFile
             // This has to come before any line modification or compression.
             // The header of a WebVTT file, left in a cue by a converter.
             $this->applyInitReplacements($line, $text, [
-                '/^WEBVTT$/m' => ''], __LINE__);
+                '/^WEBVTT$/m' => ''], FixRule::WebVttHeader);
 
             // replace italics to SDH
             // A lyric's italics are music, which Fix Music writes itself, and not a sound.
             if ($this->config->ITALICS_TO_SDH_ENABLED && preg_match('/[♪♫♬]/u', $text) !== 1) {
                 $this->applyInitReplacements($line, $text, [
                     '/<i>/im'   => '[',
-                    '/<\/i>/im' => ']'], __LINE__, reason: FixReason::ItalicsToSdh);
+                    '/<\/i>/im' => ']'], FixRule::ItalicsToBrackets);
             }
 
             // The cue's own number, left on a row of its own below its text.
             $range = $this->generateRegexNumberRange($line->getIndex(), 5);
             $this->applyInitReplacements($line, $text, [
-                '/\\n' . $range . '\Z/m' => ''], __LINE__);
+                '/\\n' . $range . '\Z/m' => ''], FixRule::StrayCueNumber);
 
             // remove line breaks if there are 3 lines
             if (substr_count($text, "\n") >= 2) {
                 $this->applyInitReplacements($line, $text, [
-                    '/\\n/m' => ' '], __LINE__, reason: FixReason::TextRestyled);
+                    '/\\n/m' => ' '], FixRule::ThreeRows);
             }
 
             // remove smileys
             $this->applyInitReplacements($line, $text, [
-                '/:\)/m' => ''], __LINE__, reason: FixReason::TextRestyled);
+                '/:\)/m' => ''], FixRule::Smiley);
 
             // remove bold and underline tags
             $this->applyInitReplacements($line, $text, [
-                '/<([bu])>|<\/([bu])>/im' => ''], __LINE__, reason: FixReason::TextRestyled);
+                '/<([bu])>|<\/([bu])>/im' => ''], FixRule::BoldAndUnderline);
 
             // replace long spaces
             $this->applyInitReplacements($line, $text, [
-                '/\h{4,}/um' => ' -- '], __LINE__, reason: FixReason::TextRestyled);
+                '/\h{4,}/um' => ' -- '], FixRule::LongSpace);
 
             // An English OCR slip elsewhere is a word in another language: French and
             // Italian write l' and a lone i, so these run only for English or no language.
@@ -528,50 +529,50 @@ class SrtFile
                 // I misread as a pipe, as in |'m or | think. A pipe between words of another
                 // kind, such as a name in capitals, stays.
                 $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-])\|(?=[\'’](?:ll|m|d|ve)\b|\h+\p{Ll})/u' => 'I'], __LINE__);
+                    '/(?<![\p{L}\p{N}<\/\-])\|(?=[\'’](?:ll|m|d|ve)\b|\h+\p{Ll})/u' => 'I'], FixRule::PipeForI);
 
                 // I misread as a small or capital L before a contraction, as in l'm or L'll.
                 $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’])[lL](?=[\'’](?:ll|m|d|ve)\b)/u' => 'I'], __LINE__);
+                    '/(?<![\p{L}\p{N}<\/\-\'’])[lL](?=[\'’](?:ll|m|d|ve)\b)/u' => 'I'], FixRule::LetterLBeforeContraction);
 
                 // I misread as a small L standing alone before a word, as in l have. A capital
                 // L, as in L.A. or a name, and a unit after a number, as in 2 l, stay.
                 $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\d\h)l(?=\h+\p{L})/u' => 'I'], __LINE__);
+                    '/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\d\h)l(?=\h+\p{L})/u' => 'I'], FixRule::LetterLForI);
 
                 // A lone small i, as in i think or i'm. The i of Hawai'i and of i.e. stays, and
                 // so does an i cut off by a dash, as in Nicole, i--, which may start any word.
                 $this->applyInitReplacements($line, $text, [
-                    '/(?<![\p{L}\p{N}<\/\-\'’.])i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'], __LINE__);
+                    '/(?<![\p{L}\p{N}<\/\-\'’.])i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'], FixRule::LowercaseI);
             }
 
             // fix I"m duck"s can"t I��m I''m
             $this->applyInitReplacements($line, $text, [
                 '/(?<=\bi)("|��|\'\')(?=(ll|m|d|ve)\b)/imu'    => '\'',
-                '/(?<=\S)("|��|\'\')(?=(d|s|t|re|ve|ll)\b)/mu' => '\''], __LINE__);
+                '/(?<=\S)("|��|\'\')(?=(d|s|t|re|ve|ll)\b)/mu' => '\''], FixRule::BrokenContraction);
 
             // standardize tags to lower: <i><b>
             $this->applyInitReplacements($line, $text, [
                 '/<(\/?(?:[IB]))>/m' => function (array $matches) {
                     /** @var string[] $matches */
                     return strtolower($matches[0]);
-                }], __LINE__);
+                }], FixRule::TagCase);
 
             // fix musical lines with symbol wrapping
             $this->applyInitReplacements($line, $text, [
                 '/^-+\h*([♫♪♬])/um' => "$1",
-                '/([♫♪♬])\h*-+$/um' => "$1"], __LINE__, reason: FixReason::TextRestyled);
+                '/([♫♪♬])\h*-+$/um' => "$1"], FixRule::DashBesideNote);
 
             // Two rows of one lyric, each between notes, become one lyric between two notes.
             // The rows must be apart, by a line break or a tag, so the words of a short lyric
             // such as ♪ La ♪, and a cue of notes alone, stay.
             $this->applyInitReplacements($line, $text, [
-                '/\h*([♫♪♬])\h*(?:<\/i>\s*<i>|<br ?\/?>|\R)\h*([♫♪♬])\h*/u' => "\n"], __LINE__, reason: FixReason::TextRestyled);
+                '/\h*([♫♪♬])\h*(?:<\/i>\s*<i>|<br ?\/?>|\R)\h*([♫♪♬])\h*/u' => "\n"], FixRule::LyricRows);
 
             // A space after the -- of an interruption that runs into the next word, as in
             // gonna--I'm. A -- before punctuation or a quotation mark stays as it is.
             $this->applyInitReplacements($line, $text, [
-                '/(?<=[\p{L}\p{N}])--(?=\p{L})/u' => '-- '], __LINE__, reason: FixReason::TextRestyled);
+                '/(?<=[\p{L}\p{N}])--(?=\p{L})/u' => '-- '], FixRule::InterruptionSpace);
 
             // fix punctuations outside quote
             //            $this->applyInitReplacements($line, $text, [
@@ -586,26 +587,26 @@ class SrtFile
                 // account for time and thousands separator
                 '/(:|,)(?!' . $regexNotAfter . '|\d)/um'                                                               => '$1 ',
                 '/(?<=[a-zA-Z])([:,])(?=\d)/m'                                                                         => '$1 ',
-                '/(?<=\d)([:,])(?=[a-zA-Z])/m'                                                                         => '$1 '], __LINE__, reason: FixReason::TextRestyled);
+                '/(?<=\d)([:,])(?=[a-zA-Z])/m'                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
 
             // A possessive that OCR split from its name, as in sarah 's fate. Dutch writes 's
             // apart from the word before it, as in dan 's avonds, so this runs only for
             // English or no language.
             if ($this->englishRepairs) {
                 $this->applyInitReplacements($line, $text, [
-                    '/ \'s /m' => '\'s '], __LINE__);
+                    '/ \'s /m' => '\'s '], FixRule::SplitPossessive);
             }
 
             // fix equals to dash with no matching pair
             $this->applyInitReplacements($line, $text, [
-                '/^(?:<.+?>|\{.+?\})*=(?!.+=(?:<.+?>|\{.+?\})*($|\Z))/m' => "-"], __LINE__, reason: FixReason::TextRestyled);
+                '/^(?:<.+?>|\{.+?\})*=(?!.+=(?:<.+?>|\{.+?\})*($|\Z))/m' => "-"], FixRule::EqualsToDash);
 
             // fix equals border with no space. =TITLE= -> = TITLE =
             $this->applyInitReplacements($line, $text, [
                 '/^=(.+)=$/m' => function (array $matches) {
                     /** @var string[] $matches */
                     return '= ' . trim($matches[1]) . ' =';
-                }], __LINE__, reason: FixReason::TextRestyled);
+                }], FixRule::EqualsBorderSpace);
 
             // Remove translator notes enclosed in parentheses.
             // This runs before the parenthesis to SDH rewrite below. A translator note is
@@ -618,7 +619,7 @@ class SrtFile
             if ($this->config->REMOVE_TRANSLATOR_NOTES_ENABLED) {
                 $this->applyInitReplacements($line, $text, [
                     '/(?(DEFINE)(?<bal>\((?:[^()]++|(?&bal))*+\)))'
-                    . '\(\s*(?:T\/N|Translation taken from|excerpt from)(?:[^()]++|(?&bal))*+\)/ims' => ''], __LINE__, reason: FixReason::TranslatorNotesRemoved);
+                    . '\(\s*(?:T\/N|Translation taken from|excerpt from)(?:[^()]++|(?&bal))*+\)/ims' => ''], FixRule::TranslatorNote);
             }
 
             // convert parenthesis to SDH. (CRYING) -> [CRYING]
@@ -627,7 +628,7 @@ class SrtFile
                     '/^\((.+)\)$/m' => function (array $matches) {
                         /** @var string[] $matches */
                         return '[' . trim($matches[1]) . ']';
-                    }], __LINE__, reason: FixReason::ParenthesesToSdh);
+                    }], FixRule::ParenthesesToBrackets);
             }
 
 
@@ -645,7 +646,7 @@ class SrtFile
                 '/<(\/?(?:I|B))>/m' => function (array $matches) {
                     /** @var string[] $matches */
                     return strtolower($matches[0]);
-                }], __LINE__);
+                }], FixRule::TagCase);
 
             $line->setText($text);
         }
@@ -728,7 +729,7 @@ class SrtFile
                 '/(' . $regexNotBeforePeriod . '\.|\!|\?|' . $regexDash . ')\s+\K\w/ium' => function (array $matches) {
                     /** @var string[] $matches */
                     return strtoupper($matches[0]);
-                }], __LINE__, reason: FixReason::TextRestyled);
+                }], FixRule::SentenceCapital);
         }
 
         // Capitalize next line if previous line is end of sentence
@@ -737,7 +738,7 @@ class SrtFile
                 '/\A((?:\{[^}]*\}|<[^>]+>|\s|-|"|¿|¡|[♫♪♬])*)(\p{Ll})/u' => function (array $matches) {
                     /** @var string[] $matches */
                     return $matches[1] . mb_strtoupper($matches[2]);
-                }], __LINE__, reason: FixReason::TextRestyled);
+                }], FixRule::CueStartCapital);
         }
     }
 
@@ -790,21 +791,20 @@ class SrtFile
      * @param SrtLine $line
      * @param string $text
      * @param array<string, mixed> $patterns
-     * @param int $codeLine
+     * @param FixRule $rule The rule, whose option it runs under, which the cue records when the patterns change its text.
      * @param string $log
-     * @param FixReason $reason What the cue records when the patterns change its text.
      * @return void
      */
     private function applyInitReplacements(
         SrtLine $line,
         string &$text,
         array $patterns,
-        int $codeLine,
+        FixRule $rule,
         string $log = '',
-        FixReason $reason = FixReason::TextNormalized,
     ): void {
         // A repair runs under Repair Text Errors and a restyle under Restyle Punctuation and
         // Capitals. Every other reason is an option whose caller checks it.
+        $reason = $rule->reason();
         if ($reason === FixReason::TextNormalized && !$this->config->NORMALIZE_TEXT_ENABLED) {
             return;
         }
@@ -826,13 +826,13 @@ class SrtFile
         // opening bracket with one pattern and the closing bracket with the next.
         $text = BracketBalance::keep($origText, $text);
         if ($text !== $origText) {
-            $line->addFixReason($reason, FixStep::aspectsOfText($origText, $text));
+            $line->addFixRule($rule, FixStep::aspectsOfText($origText, $text));
         }
         $this->printer->printPregReplace(
             $line,
             $origText,
             $text,
-            basename(__FILE__) . ' (' . $codeLine . ')',
+            basename(__FILE__) . ' (' . $rule->value . ')',
             $log,
         );
     }

@@ -12,6 +12,8 @@ use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
 use App\MediaProcessing\Subtitles\Fixing\FixPreviewGroup;
+use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\MediaProcessing\Subtitles\Fixing\FixRule;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\Realtime\Mercure\MercureSettings;
@@ -154,6 +156,24 @@ final class SubtitleFixStepTest extends TestCase
 
         self::assertSame([true, true, true, false, false], array_map(static fn($row): bool => $row->before[0]->empty, $diff->rows));
         self::assertFalse($diff->rows[4]->after[0]->empty);
+    }
+
+    /** The change labels of a Fix row carry one sentence for each rule that changed its cues. */
+    public function testTheFixDiffSaysWhatEachRuleDidInTheLabelsTooltip(): void
+    {
+        $before = new Cue(176, 1000, 2000, 'Yes?', '<i>Yes?', true, false, false);
+        $after = new Cue(176, 1000, 2000, 'Yes?', '<i>Yes?</i>', true, false, false);
+        $group = new FixPreviewGroup([0], [0], [FixReason::TextNormalized], [FixChangeKind::Rewritten], true, [FixRule::UnclosedItalic]);
+
+        /** @var CueDiff $diff */
+        $diff = (new \ReflectionMethod(SubtitleFixStep::class, 'diff'))->invoke(null, [
+            'before' => new CueList([$before]),
+            'after' => new CueList([$after]),
+            'groups' => [$group],
+            'kindCounts' => ['rewritten' => 1],
+        ]);
+
+        self::assertSame('Repair Text Errors closed an italic tag the cue opened and never closed.', $diff->rows[0]->labelTooltip);
     }
 
     private function step(): SubtitleFixStep

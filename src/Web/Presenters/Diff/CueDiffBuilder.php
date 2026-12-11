@@ -115,6 +115,7 @@ final class CueDiffBuilder
                 jumpMs: $first === null ? 0 : intdiv($first->startMs + $first->endMs, 2),
                 top: ($afterCues[0] ?? $first)->top ?? false,
                 timingOnly: $timingOnly,
+                labelTooltip: $changed ? $group->labelTooltip : '',
             );
         }
 

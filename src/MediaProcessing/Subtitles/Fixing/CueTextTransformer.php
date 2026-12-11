@@ -57,65 +57,63 @@ final class CueTextTransformer
      * @param SrtLine $line the cue being rewritten, for echo labeling only
      * @param string $text the cue's current text
      * @param SubFixerOptions $config
-     * @param array<string, true> $reasons Receives the value of each reason whose rule changed the text.
+     * @param array<string, true> $rules Receives the value of each {@see FixRule} that changed the text.
      * @return string the rewritten text
      */
-    public function transform(SrtLine $line, string $text, SubFixerOptions $config, array &$reasons = []): string
+    public function transform(SrtLine $line, string $text, SubFixerOptions $config, array &$rules = []): string
     {
-        $restyle = FixReason::TextRestyled;
-
         // Fix hyphenated words
         $text = $this->applyReplacements($line, $text, [
-            '/-.?in-.?law\b/m' => '-in-law'], __LINE__, $config, $reasons, $restyle);
+            '/-.?in-.?law\b/m' => '-in-law'], FixRule::InLawHyphen, $config, $rules);
 
         // Fix quotations
         $text = $this->applyReplacements($line, $text, [
-            '/(?<!\=)\'\'+|""/m' => '"'], __LINE__, $config, $reasons, $restyle);
+            '/(?<!\=)\'\'+|""/m' => '"'], FixRule::DoubledQuotes, $config, $rules);
 
         // Fix leading commas
         $text = $this->applyReplacements($line, $text, [
-            '/^\h*,\h*/m' => ''], __LINE__, $config, $reasons, $restyle);
+            '/^\h*,\h*/m' => ''], FixRule::LeadingComma, $config, $rules);
 
         // Add space after dash (dialogs). Checks that the setting asks for the space.
         if ($config->DASH_DIALOG_STYLE === '- ') {
             $text = $this->applyReplacements($line, $text, [
-                '/(?<!\S)-(?!-)(?!\s)(?!\d)/um' => $config->DASH_DIALOG_STYLE], __LINE__, $config, $reasons, $restyle);
+                '/(?<!\S)-(?!-)(?!\s)(?!\d)/um' => $config->DASH_DIALOG_STYLE], FixRule::DashSpace, $config, $rules);
         }
 
         // Remove lines containing only symbols, excluding musical notes
         $text = $this->applyReplacements($line, $text, [
-            '/\A(?![♫♪♬])\W+\Z/um' => ''], __LINE__, $config, $reasons, $restyle);
+            '/\A(?![♫♪♬])\W+\Z/um' => ''], FixRule::SymbolsOnly, $config, $rules);
 
         // Remove trailing [ or (
         $text = $this->applyReplacements($line, $text, [
-            '/(?:\[|\()$/m' => ''], __LINE__, $config, $reasons, $restyle);
+            '/(?:\[|\()$/m' => ''], FixRule::TrailingBracket, $config, $rules);
 
         // An empty row inside a cue, which an SRT file cannot hold.
         $text = $this->applyReplacements($line, $text, [
-            '/\n(\s*\n)+/um' => "\n"], __LINE__, $config, $reasons);
+            '/\n(\s*\n)+/um' => "\n"], FixRule::EmptyRow, $config, $rules);
 
         // Remove leading line break
         $text = $this->applyReplacements($line, $text, [
-            '/^\s*\n/uim' => ''], __LINE__, $config, $reasons);
+            '/^\s*\n/uim' => ''], FixRule::LeadingLineBreak, $config, $rules);
 
         // Replace double spaces
         $text = $this->applyReplacements($line, $text, [
-            '/\h\h+/um' => ' '], __LINE__, $config, $reasons, $restyle);
+            '/\h\h+/um' => ' '], FixRule::DoubleSpaces, $config, $rules);
 
         // Remove double dash with space
         if ($config->DASH_DIALOG_STYLE === '- ') {
             $text = $this->applyReplacements($line, $text, [
-                '/' . $config->DASH_DIALOG_STYLE . '-/m' => $config->DASH_DIALOG_STYLE], __LINE__, $config, $reasons, $restyle);
+                '/' . $config->DASH_DIALOG_STYLE . '-/m' => $config->DASH_DIALOG_STYLE], FixRule::DoubleDash, $config, $rules);
         }
 
         // Remove lone dash
         $text = $this->applyReplacements($line, $text, [
-            '/^\s*-\s*$/m' => ''], __LINE__, $config, $reasons, $restyle);
+            '/^\s*-\s*$/m' => ''], FixRule::LoneDash, $config, $rules);
 
         // The dash of a cue with one speaker. A second speaker's dash may follow a tag, as in
         // <i>- Yeah?</i>, and then both dashes stay.
         $text = $this->applyReplacements($line, $text, [
-            '/^-\s(?=\S)(?!.+(?:\s|>)-\h\S)/s' => ''], __LINE__, $config, $reasons, $restyle);
+            '/^-\s(?=\S)(?!.+(?:\s|>)-\h\S)/s' => ''], FixRule::SingleSpeakerDash, $config, $rules);
 
         // An italic span inside an italic span, which closes the outer span early. The text
         // before, inside, and after the inner span holds no italic tag of its own, so two
@@ -123,12 +121,12 @@ final class CueTextTransformer
         // around the other. An inner span that starts right where the outer one starts is a
         // tag written twice, which the rule below repairs.
         $text = $this->applyReplacements($line, $text, [
-            '/(?<=<i>)((?:(?!<\/?i>).)+)<i>((?:(?!<\/?i>).)*)<\/i>((?:(?!<\/?i>).)*)(?=<\/i>)/uim' => '$1$2$3'], __LINE__, $config, $reasons);
+            '/(?<=<i>)((?:(?!<\/?i>).)+)<i>((?:(?!<\/?i>).)*)<\/i>((?:(?!<\/?i>).)*)(?=<\/i>)/uim' => '$1$2$3'], FixRule::NestedItalics, $config, $rules);
 
         // A tag written twice in a row. A space between the two stays, because it may be the
         // space between two words.
         $text = $this->applyReplacements($line, $text, [
-            '/(<\/?(?:i|b)>)(?:(\s*)\1)+/uim' => '$1$2'], __LINE__, $config, $reasons);
+            '/(<\/?(?:i|b)>)(?:(\s*)\1)+/uim' => '$1$2'], FixRule::DoubledTag, $config, $rules);
 
         // A tag around nothing. A tag around a space or a line break leaves the space or the
         // line break, because it may stand between two words, as in is<i> </i>colonized.
@@ -136,67 +134,67 @@ final class CueTextTransformer
             '/<(i|b)><\/\1>/ui'                       => '',
             '/<(i|b)>\h*\R\s*<\/\1>/ui'               => "\n",
             '/(?<=\S)\h*<(i|b)>\h+<\/\1>\h*(?=\S)/ui' => ' ',
-            '/\h*<(i|b)>\h+<\/\1>\h*/ui'              => ''], __LINE__, $config, $reasons, log: 'remove_empty_tags');
+            '/\h*<(i|b)>\h+<\/\1>\h*/ui'              => ''], FixRule::EmptyTag, $config, $rules, log: 'remove_empty_tags');
 
         // Fix punctuation outside of tags
         $text = $this->applyReplacements($line, $text, [
-            '/(<\/(?:i|b)>)([.?!;,])(?=\s|$)/im' => '$2$1'], __LINE__, $config, $reasons, $restyle, 'remove_empty_tags');
+            '/(<\/(?:i|b)>)([.?!;,])(?=\s|$)/im' => '$2$1'], FixRule::PunctuationInsideTag, $config, $rules, 'remove_empty_tags');
 
         // Fix extra spaces in tags
         $text = $this->applyReplacements($line, $text, [
             '/(\[|\{|\(|<(?:i|b)>) /im'   => '$1',
-            '/ (\]|\}|\)|<\/(?:i|b)>)/im' => '$1'], __LINE__, $config, $reasons, $restyle, 'fix_extra_spaces_in_tags');
+            '/ (\]|\}|\)|<\/(?:i|b)>)/im' => '$1'], FixRule::SpaceInsideBrackets, $config, $rules, 'fix_extra_spaces_in_tags');
 
         // Add space before/after tags
         $text = $this->applyReplacements($line, $text, [
             '/(?<=\S)(?<!\})(<(?:i|b)>)/ium' => ' $1',
-            '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], __LINE__, $config, $reasons, $restyle);
+            '/(<\/(?:i|b)>)(?=\S)/ium'       => '$1 '], FixRule::SpaceAroundTags, $config, $rules);
 
         // Add space in parentheses
         $text = $this->applyReplacements($line, $text, [
             '/(?<!<i>|\})(?<=\S)(\[|\()/ium'             => ' $1',
-            '/(\]|\))(?=\S)(?!<\/i>|\{|[[:punct:]])/ium' => '$1 '], __LINE__, $config, $reasons, $restyle);
+            '/(\]|\))(?=\S)(?!<\/i>|\{|[[:punct:]])/ium' => '$1 '], FixRule::SpaceAroundBrackets, $config, $rules);
 
         // Remove space in ASS tags
         $text = $this->applyReplacements($line, $text, [
             '/(?<=\})\h+(\[|\()/um' => '$1',
-            '/(\]|\))\h+(?=\{)/um'  => '$1'], __LINE__, $config, $reasons, $restyle, 'remove_space_in_ass_tags');
+            '/(\]|\))\h+(?=\{)/um'  => '$1'], FixRule::SpaceBesideOverrideTag, $config, $rules, 'remove_space_in_ass_tags');
 
         // Brackets, parentheses, or braces around nothing.
         $text = $this->applyRewrites($line, $text, [
             static fn(string $text): string => self::withoutEmptyPair($text, '[', ']'),
             static fn(string $text): string => self::withoutEmptyPair($text, '(', ')'),
-            static fn(string $text): string => preg_replace('/\{\s*\}/um', '', $text) ?? $text], __LINE__, $config, $reasons, log: 'remove_empty_tags');
+            static fn(string $text): string => preg_replace('/\{\s*\}/um', '', $text) ?? $text], FixRule::EmptyPair, $config, $rules, log: 'remove_empty_tags');
 
         // A tag left alone on the first or the last row, which leaves that row empty.
         $text = $this->applyReplacements($line, $text, [
-            '/(?<=^<(?:i|b)>)\h*\n\h*|\h*\n\h*(?=<\/(?:i|b)>$)/im' => ''], __LINE__, $config, $reasons);
+            '/(?<=^<(?:i|b)>)\h*\n\h*|\h*\n\h*(?=<\/(?:i|b)>$)/im' => ''], FixRule::TagAloneOnRow, $config, $rules);
 
         // Remove wrong tag placement
         $text = $this->applyReplacements($line, $text, [
-            '/(^\s*<\/(i|b)>|<(i|b)>\s*$)/uim' => ''], __LINE__, $config, $reasons, $restyle);
+            '/(^\s*<\/(i|b)>|<(i|b)>\s*$)/uim' => ''], FixRule::MisplacedTag, $config, $rules);
 
         // Fix bracket placement
         $text = $this->applyReplacements($line, $text, [
             '/(\[|\()\h+?(<i>)/um'   => '$2$1',
-            '/(<\/i>)\h+?(\]|\))/um' => '$2$1'], __LINE__, $config, $reasons, $restyle);
+            '/(<\/i>)\h+?(\]|\))/um' => '$2$1'], FixRule::BracketInsideTag, $config, $rules);
 
         // Trim every line
         $text = $this->applyReplacements($line, $text, [
-            '/(^\h+|\h+$)/um' => ''], __LINE__, $config, $reasons, $restyle, 'trim_every_line');
+            '/(^\h+|\h+$)/um' => ''], FixRule::TrimmedRows, $config, $rules, 'trim_every_line');
 
         // Replace double musical notes
         $text = $this->applyRewrites($line, $text, [
-            self::withSingleNotes(...)], __LINE__, $config, $reasons, $restyle);
+            self::withSingleNotes(...)], FixRule::DoubledNotes, $config, $rules);
 
         // The top-of-screen tag written twice.
         $text = $this->applyReplacements($line, $text, [
-            '/\{\\\\an8\}(\{\\\\an8\})+/m' => '{\an8}'], __LINE__, $config, $reasons);
+            '/\{\\\\an8\}(\{\\\\an8\})+/m' => '{\an8}'], FixRule::DoubledTopTag, $config, $rules);
 
         // A space before punctuation, as in Wait ! or 1 ,272. The space before an ellipsis that
         // opens a word, as in [Andrea] ...it was, stays.
         $text = $this->applyReplacements($line, $text, [
-            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L})/um' => ''], __LINE__, $config, $reasons, $restyle);
+            '/(?:(?<![♫♪♬\h-])|(?<=[♫♪♬-]\h))\h++(?=[!?.;,])(?!\.{2,}\s*\p{L})/um' => ''], FixRule::SpaceBeforePunctuation, $config, $rules);
 
         // Replace double punctuations. Brackets and parentheses each run on their own, so a pair
         // the guard keeps, as in (sighs (quietly)), keeps nothing else from being repaired.
@@ -205,24 +203,24 @@ final class CueTextTransformer
             '/([()])(?:\h*\1)+/mu'                 => '$1',
             '/([:;,’~=+\/\\\\])(?:\h*\1)+/mu' => '$1',
             '/--(\h*-)+/mu'                        => '--',
-            '/\.{3}\.+/m'                          => '...'], __LINE__, $config, $reasons, $restyle);
+            '/\.{3}\.+/m'                          => '...'], FixRule::DoubledPunctuation, $config, $rules);
 
         // Fix dangling 1-letter word
         $text = $this->applyReplacements($line, $text, [
-            '/([.,!?;)\]]) ([a-zA-Z])\n/m' => "$1\n$2 "], __LINE__, $config, $reasons, $restyle);
+            '/([.,!?;)\]]) ([a-zA-Z])\n/m' => "$1\n$2 "], FixRule::DanglingLetter, $config, $rules);
 
         // A period that ends the first speaker's words before the second speaker's dash, as in
         // - Yes - No. It runs only in a cue that opens with a dialogue dash, because elsewhere a
         // dash between words, as in the rest of it - the 23rd Psalm, is punctuation.
         if (!preg_match('/\[|]|\(|\)/m', $text) && preg_match('/\A(?:\{[^}]*\}|<[^>]+>)*' . $config->DASH_DIALOG_STYLE . '/u', $text) === 1) {
             $text = $this->applyReplacements($line, $text, [
-                '/(?<=\w)(?<!\d|episode)(?= ' . $config->DASH_DIALOG_STYLE . '\w)/im' => '.'], __LINE__, $config, $reasons, $restyle);
+                '/(?<=\w)(?<!\d|episode)(?= ' . $config->DASH_DIALOG_STYLE . '\w)/im' => '.'], FixRule::PeriodBetweenSpeakers, $config, $rules);
         }
 
         // Add dash if line has dash dialog
         $text = $this->applyReplacements($line, $text, [
             '/\A(?!' . $config->DASH_DIALOG_STYLE . ')(?=[A-Z]).*\s' . $config->DASH_DIALOG_STYLE . '.*/m'
-            => $config->DASH_DIALOG_STYLE . '$0'], __LINE__, $config, $reasons, $restyle);
+            => $config->DASH_DIALOG_STYLE . '$0'], FixRule::MissingFirstDash, $config, $rules);
 
         return $text;
     }
@@ -231,17 +229,15 @@ final class CueTextTransformer
      * Applies one rule's patterns when its option is on, as {@see self::applyRewrites()} does.
      *
      * @param array<string, string> $patterns
-     * @param array<string, true> $reasons
-     * @param FixReason $reason Repair Text Errors or Restyle Punctuation and Capitals.
+     * @param array<string, true> $rules
      */
     private function applyReplacements(
         SrtLine $line,
         string $text,
         array $patterns,
-        int $codeLine,
+        FixRule $rule,
         SubFixerOptions $config,
-        array &$reasons,
-        FixReason $reason = FixReason::TextNormalized,
+        array &$rules,
         string $log = '',
     ): string {
         $rewrites = [];
@@ -249,30 +245,28 @@ final class CueTextTransformer
             $rewrites[] = static fn(string $text): string => preg_replace($pattern, $replacement, $text) ?? $text;
         }
 
-        return $this->applyRewrites($line, $text, $rewrites, $codeLine, $config, $reasons, $reason, $log);
+        return $this->applyRewrites($line, $text, $rewrites, $rule, $config, $rules, $log);
     }
 
     /**
-     * Applies one rule when its option is on, and records its reason when it changed the text.
+     * Applies one rule when its option is on, and records the rule when it changed the text.
      * Each rewrite's change passes through {@see BracketBalance}, so no rule leaves a bracket or a
      * parenthesis open that the source closed, or closes one the source left open, and through
      * {@see self::withoutNewDashRows()}, so no rule leaves a dialogue row holding only its dash.
      *
      * @param list<\Closure(string): string> $rewrites
-     * @param array<string, true> $reasons
-     * @param FixReason $reason Repair Text Errors or Restyle Punctuation and Capitals.
+     * @param array<string, true> $rules
      */
     private function applyRewrites(
         SrtLine $line,
         string $text,
         array $rewrites,
-        int $codeLine,
+        FixRule $rule,
         SubFixerOptions $config,
-        array &$reasons,
-        FixReason $reason = FixReason::TextNormalized,
+        array &$rules,
         string $log = '',
     ): string {
-        if (!self::runs($reason, $config)) {
+        if (!self::runs($rule->reason(), $config)) {
             return $text;
         }
         $origText = $text;
@@ -280,13 +274,13 @@ final class CueTextTransformer
             $text = self::withoutNewDashRows($text, BracketBalance::keep($text, $rewrite($text)));
         }
         if ($text !== $origText) {
-            $reasons[$reason->value] = true;
+            $rules[$rule->value] = true;
         }
         $this->printer->printPregReplace(
             $line,
             $origText,
             $text,
-            basename(__FILE__) . ' (' . $codeLine . ')',
+            basename(__FILE__) . ' (' . $rule->value . ')',
             $log,
         );
 
@@ -498,7 +492,7 @@ final class CueTextTransformer
      * @param string $text the cue's current text
      * @param string $textCleanKeepNotes cleaned text snapshot, notes preserved
      * @param string $realPath the source file, for the unfixable report
-     * @param array<string, true> $reasons Receives the value of each reason whose symbol changed the text.
+     * @param array<string, true> $rules Receives the value of each {@see FixRule} whose symbol changed the text.
      * @return string the rewritten text
      */
     public function fixOpenCloseSymbols(
@@ -507,7 +501,7 @@ final class CueTextTransformer
         string $textCleanKeepNotes,
         string $realPath,
         SubFixerOptions $config,
-        array &$reasons = [],
+        array &$rules = [],
     ): string {
         $origText = $text;
 
@@ -521,12 +515,19 @@ final class CueTextTransformer
             '♪'   => '♪',
             '♬'   => '♬',
         ];
+        $symbolRules = [
+            '{'   => FixRule::StrayBrace,
+            '['   => FixRule::UnpairedBracket,
+            '('   => FixRule::UnpairedParenthesis,
+            '"'   => FixRule::UnpairedQuotationMark,
+            '<i>' => FixRule::UnclosedItalic,
+        ];
 
         foreach ($openPunctuations as $openPunctuation => $closePunctuation) {
             $htmlTag = '';
             $assTag = '';
-            $reason = in_array($openPunctuation, ['{', '<i>'], true) ? FixReason::TextNormalized : FixReason::TextRestyled;
-            if (!self::runs($reason, $config)) {
+            $rule = $symbolRules[$openPunctuation] ?? FixRule::UnpairedNote;
+            if (!self::runs($rule->reason(), $config)) {
                 continue;
             }
             if ($openPunctuation === '"' && $line->quoteSpansCues()) {
@@ -587,7 +588,7 @@ final class CueTextTransformer
                         && preg_match('/\A(?:\{[^}]*\})?<i>/i', $text) !== 1
                     ) {
                         $text = $this->outputFixedOpenSymbols($text, $openPunctuation);
-                        $reason = FixReason::TextRestyled;
+                        $rule = FixRule::UnopenedItalic;
                     }
                     break;
                 default:
@@ -599,7 +600,7 @@ final class CueTextTransformer
             }
             $text = self::withoutNewDashRows($symbolBefore, $text);
             if ($text !== $symbolBefore) {
-                $reasons[$reason->value] = true;
+                $rules[$rule->value] = true;
             }
         }
         $this->printer->printPregReplace($line, $origText, $text, basename(__FILE__) . ' (' . __LINE__ . ')');

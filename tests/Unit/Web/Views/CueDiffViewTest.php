@@ -76,6 +76,19 @@ final class CueDiffViewTest extends TestCase
         self::assertStringNotContainsString('cue-diff__empty', $this->render(['scope' => 'compare', 'key' => 'k']), 'A diff that does not ask for it writes no Empty.');
     }
 
+    /** A row's change labels with a tooltip are a note a keyboard reaches and a screen reader reads with the tooltip. */
+    public function testTheChangeLabelsCarryTheirTooltip(): void
+    {
+        $cue = new Cue(176, 1000, 1900, 'Yes?', '<i>Yes?', true, false, false);
+        $closed = new Cue(176, 1000, 1900, 'Yes?', '<i>Yes?</i>', true, false, false);
+        $sentence = 'Repair Text Errors closed an italic tag the cue opened and never closed.';
+        $diff = CueDiffBuilder::build(new CueList([$cue]), new CueList([$closed]), [new CueDiffGroup([0], [0], ['rewritten'], labelTooltip: $sentence)], [new DiffKind('rewritten', 'Rewritten', DiffTone::Info)]);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => $diff, 'diffView' => ['scope' => 'subtitle-step', 'key' => 't']]);
+
+        self::assertStringContainsString('<span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="' . $sentence . '" aria-label="Rewritten. ' . $sentence . '">Rewritten</span>', $html);
+        self::assertStringContainsString('<span class="diff-view__note-text">Removed</span>', $this->render(['scope' => 'compare', 'key' => 'k']), 'A row with no tooltip keeps its plain labels.');
+    }
+
     /** @param array<string, string> $diffView */
     private function render(array $diffView): string
     {
