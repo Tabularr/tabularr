@@ -21,7 +21,6 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistories;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistory;
-use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadLookup;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
