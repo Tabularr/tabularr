@@ -614,9 +614,10 @@ All notable changes to this project are documented here. The format follows
   though you are already in it, and the tooltips of Ignore and Checked end with a period. The New
   Subtitles page keeps its own words.
 - **UI — The tooltips of the buttons on New Subtitles end with a period.** On a row, the tooltips
-  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, and Check Against Audio,
-  and in the strip of Edit Subtitles, those of Ask Bazarr to Sync and Still Fits the Video, now end
-  with a period, as the tooltips of the alerts beside them do.
+  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, Check Against Audio,
+  Ask Bazarr to Sync, Still Fits the Video, Basic Sync, Compare, and Stop Ignoring, and of the
+  Always Check Against Audio link, and in the strip of Edit Subtitles, those of Ask Bazarr to Sync
+  and Still Fits the Video, now end with a period, as the tooltips of the alerts beside them do.
 - **UI — A button that Library Access turns off says where to change it in the banner's words.**
   Its tooltip now reads "Library Access is read only. Change it in Settings → General to allow file
   changes.", where it said "Change it on Settings → General", while the banner above it said
