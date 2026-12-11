@@ -108,7 +108,8 @@ final class NewSubtitleAlertsTest extends TestCase
     /**
      * Text errors opens Fix with Repair Text Errors and the text corrections of Subtitle Cleaning,
      * and with every option that retimes, merges, splits, wraps, moves, restyles, or removes
-     * anything else off. Long lines opens Fix with its preset, as every other way into Fix does.
+     * anything else off. Long lines opens Fix with Wrap Long Lines alone, and every other way into
+     * Fix keeps its preset.
      */
     public function testTextErrorsOpensFixWithOnlyTheOptionsThatRepairATextError(): void
     {
@@ -122,7 +123,9 @@ final class NewSubtitleAlertsTest extends TestCase
             $byLabel[$alert->label] = $alert;
         }
 
-        self::assertSame([], $byLabel['Long lines']->stepOptions());
+        self::assertSame(SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines), $byLabel['Long lines']->stepOptions());
+        self::assertTrue($byLabel['Long lines']->stepOptions()['break_long_lines']);
+        self::assertFalse($byLabel['Long lines']->stepOptions()['repair_timing']);
         $options = $byLabel['Text errors']->stepOptions();
         self::assertSame(SubtitleAction::Fix, $byLabel['Text errors']->step);
         self::assertSame(SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors), $options);

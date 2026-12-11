@@ -47,9 +47,9 @@ final readonly class SubtitleTreeTrack
     public function hearingImpairedSource(): string
     {
         return match (true) {
-            $this->external => 'Hearing impaired, read from the file name',
-            $this->hearingImpairedFlag => 'Hearing impaired, set by the track\'s flag',
-            default => 'Hearing impaired, read from the track title',
+            $this->external => 'Hearing Impaired (SDH), read from the file name',
+            $this->hearingImpairedFlag => 'Hearing Impaired (SDH), set by the track\'s flag',
+            default => 'Hearing Impaired (SDH), read from the track title',
         };
     }
 

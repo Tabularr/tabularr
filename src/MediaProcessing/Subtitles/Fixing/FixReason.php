@@ -109,7 +109,7 @@ enum FixReason: string
             self::LongLinesSplit => 'Split Long Cues',
             self::LongLinesWrapped => 'Wrap Long Lines',
             self::ShortLinesUnwrapped => 'Unwrap Short Lines',
-            self::EmptyRemoved => 'Empty line removal',
+            self::EmptyRemoved => 'Empty Line Removal',
         };
     }
 

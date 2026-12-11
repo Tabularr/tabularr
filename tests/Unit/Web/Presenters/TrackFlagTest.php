@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\TrackFlag;
+use App\Web\Services\TrackEditor\TrackPresetLabels;
 use PHPUnit\Framework\TestCase;
 
 final class TrackFlagTest extends TestCase
@@ -23,8 +24,8 @@ final class TrackFlagTest extends TestCase
         $html = TrackFlag::toggle(TrackFlag::HearingImpaired, true, ['data-field' => 'sdh', 'data-ready' => true], extra: 'is-modified');
 
         self::assertSame(
-            '<label class="track-flag is-on is-modified" data-tooltip="Hearing impaired (SDH)">'
-            . '<input type="checkbox" aria-label="Hearing impaired (SDH)" data-field="sdh" data-ready checked>'
+            '<label class="track-flag is-on is-modified" data-tooltip="Hearing Impaired (SDH)">'
+            . '<input type="checkbox" aria-label="Hearing Impaired (SDH)" data-field="sdh" data-ready checked>'
             . '<i class="fa-solid fa-ear-listen" aria-hidden="true"></i></label>',
             $html,
         );
@@ -41,7 +42,9 @@ final class TrackFlagTest extends TestCase
     public function testEveryFlagExposesItsGlyphAndTitle(): void
     {
         self::assertSame(['fa-toggle-on', \App\Web\Config\Icon::ForcedTrack->glyph(), \App\Web\Config\Icon::DefaultTrack->glyph(), 'fa-ear-listen', \App\Web\Config\Icon::CommentaryTrack->glyph(), 'fa-universal-access', 'fa-crown'], array_map(static fn(TrackFlag $flag): string => $flag->glyph(), TrackFlag::cases()));
-        self::assertSame(['Enabled', 'Forced', 'Default', 'Hearing impaired (SDH)', 'Commentary', 'Visual impaired (AD)', 'Original'], array_map(static fn(TrackFlag $flag): string => $flag->title(), TrackFlag::cases()));
+        self::assertSame(['Enabled', 'Forced', 'Default', 'Hearing Impaired (SDH)', 'Commentary', 'Visually Impaired (AD)', 'Original'], array_map(static fn(TrackFlag $flag): string => $flag->title(), TrackFlag::cases()));
+        self::assertSame(TrackFlag::HearingImpaired->title(), TrackPresetLabels::FLAGS['hearing_impaired'], 'Edit Tracks names the flags as Label does.');
+        self::assertSame(TrackFlag::VisualImpaired->title(), TrackPresetLabels::FLAGS['visual_impaired']);
     }
 
     /**

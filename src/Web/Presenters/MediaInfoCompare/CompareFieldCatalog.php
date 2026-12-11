@@ -138,7 +138,7 @@ final class CompareFieldCatalog
         return [
             'format' => self::field('Format', $track?->format),
             ...$this->labelFields($track->languageNormalized ?? $track?->language, $track?->title, $track?->default, $track?->forced),
-            'hearing_impaired' => self::field('Hearing impaired', $serviceKind === null ? '' : (ServiceKind::contains($serviceKind, 'HI') ? 'Yes' : 'No')),
+            'hearing_impaired' => self::field('Hearing Impaired (SDH)', $serviceKind === null ? '' : (ServiceKind::contains($serviceKind, 'HI') ? 'Yes' : 'No')),
             'element_count' => self::field('Cues', $track?->elementCount === null ? '' : CountFormatter::format($track->elementCount)),
         ];
     }

@@ -202,7 +202,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame(1, preg_match('/id="new-subtitle-' . self::TRACK . '".*?<span class="sm-ty ns-flags">(.*?)<\/span>\s*<span class="ns-source">/s', $html, $match), 'The track row draws its flags.');
         $flags = $match[1] ?? '';
         preg_match_all('/<span class="sr-only">([^<]+)<\/span>/', $flags, $names);
-        self::assertSame(['Forced', 'Default', 'Hearing impaired (SDH)', 'Commentary'], $names[1]);
+        self::assertSame(['Forced', 'Default', 'Hearing Impaired (SDH)', 'Commentary'], $names[1]);
         self::assertSame(4, substr_count($flags, ' is-on"'));
         self::assertStringContainsString('<span class="sm-flag sm-flag--forced is-on"', $flags, 'Forced is drawn in its own color.');
         self::assertStringContainsString('<span class="sm-flag is-on"', $flags, 'Default is drawn in the teal every flag that is on takes.');

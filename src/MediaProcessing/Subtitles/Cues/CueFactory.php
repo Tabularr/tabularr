@@ -9,14 +9,17 @@ use App\MediaProcessing\Subtitles\Fixing\CueAnalyzer;
 /**
  * Builds a {@see Cue} from a cue's timing and its text as the source wrote it.
  *
- * It reads SRT and WebVTT tags, such as `<i>`, and ASS override blocks, such as `{\i1}`, and
- * ASS line breaks. The sound description and lyrics flags come from {@see CueAnalyzer}, so a
- * cue reads the same here as it does to SubFixer.
+ * It reads the tags a player hides as styling, the SRT tags `<i>`, `<b>`, `<u>`, `<s>`, and
+ * `<font>` and the WebVTT tags of a class, a voice, a language, ruby text, or a time, and ASS
+ * override blocks, such as `{\i1}`, and ASS line breaks. Any other text between angle
+ * brackets, such as `5 < 6 and 7 > 3` or `<Applause>`, is text a player shows, so the cue keeps
+ * it. The sound description and lyrics flags come from {@see CueAnalyzer}, so a cue reads the
+ * same here as it does to SubFixer.
  */
 final readonly class CueFactory
 {
-    /** An ASS override block or an HTML-style tag. */
-    private const string TAG_PATTERN = '/(\{[^}]*}|<[^>]*>)/';
+    /** An ASS override block, or a tag a player hides as styling, as the doc of the class lists them. */
+    private const string TAG_PATTERN = '/(\{[^}]*}|<\/?(?:[ibus]|font|c|v|lang|ruby|rt)(?:[\s.][^<>]*)?>|<\d{2}(?::\d{2}){1,2}\.\d{3}>)/i';
 
     /** An ASS italic switch inside an override block, such as `\i1`, but not `\iclip`. */
     private const string ASS_ITALIC_PATTERN = '/\\\\i([01]?)(?![a-z0-9])/i';
