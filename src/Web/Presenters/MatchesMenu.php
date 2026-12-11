@@ -214,8 +214,8 @@ final readonly class MatchesMenu
      * An area's views with those that wait for a person first, each part in the order it was built,
      * so the divider the list draws after the last of them parts the area in two.
      *
-     * @param list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}> $views
-     * @return list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}>
+     * @param list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool, start: bool}> $views
+     * @return list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool, start: bool}>
      */
     private static function waitingFirst(array $views): array
     {
