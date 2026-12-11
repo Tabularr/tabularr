@@ -16,6 +16,7 @@ use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use DOMDocument;
 use DOMElement;
+use DOMNodeList;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 
@@ -65,7 +66,9 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
         $alert = new NewSubtitleAlert('Lines 2.8 s late', 'The lines start 2.8 s after the speech.', BadgeTone::Warning, step: SubtitleAction::Sync);
 
         $cell = self::cell(self::render(self::STRIP, ['newSubtitleId' => 8, 'alerts' => [$alert], 'waiting' => true]), 'ns-strip-alerts');
-        $chip = (new DOMXPath($cell->ownerDocument ?? new DOMDocument()))->query('./button', $cell)?->item(0);
+        $buttons = (new DOMXPath($cell->ownerDocument ?? new DOMDocument()))->query('./button', $cell);
+        self::assertInstanceOf(DOMNodeList::class, $buttons);
+        $chip = $buttons->item(0);
 
         self::assertInstanceOf(DOMElement::class, $chip);
         self::assertSame('The lines start 2.8 s after the speech. Click the alert to open Basic Sync.', $chip->getAttribute('data-tooltip'));

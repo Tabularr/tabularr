@@ -64,7 +64,10 @@ final class SubtitleStepSpeechViewTest extends TestCase
     public function testAKeptLineWithNoPlaceIsMarkedAndCanBeTakenOut(): void
     {
         $panel = self::panel();
-        $html = self::render([...$panel, 'keepEvery' => true, 'rows' => [$panel['rows'][0], [...$panel['rows'][2], 'n' => 4, 'keep' => 'placed']]]);
+        $rows = $panel['rows'];
+        self::assertIsArray($rows);
+        self::assertIsArray($rows[2]);
+        $html = self::render([...$panel, 'keepEvery' => true, 'rows' => [$rows[0], [...$rows[2], 'n' => 4, 'keep' => 'placed']]]);
 
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"][contains(@class, "is-placed")][contains(@data-tooltip, "has no place between the lines around it. It is kept after the line before it")]'));
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="4"]//button[@data-action="subtitles.speech-keep"][@data-choice="remove"]'));

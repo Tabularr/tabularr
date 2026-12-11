@@ -12,12 +12,18 @@ namespace Tests\Support\Clock;
  */
 final class UnbrokenTimes
 {
+    /**
+     * @param non-empty-string $text
+     * @return non-empty-string
+     */
     public static function in(string $text): string
     {
-        return preg_replace_callback(
+        $unbroken = preg_replace_callback(
             '/\b\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\b/',
             static fn(array $m): string => strtr($m[0], ['-' => "\u{2011}", ' ' => "\u{00A0}"]),
             $text,
-        ) ?? $text;
+        );
+
+        return $unbroken === null || $unbroken === '' ? $text : $unbroken;
     }
 }
