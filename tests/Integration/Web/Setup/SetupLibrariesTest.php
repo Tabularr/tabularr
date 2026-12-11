@@ -452,7 +452,7 @@ final class SetupLibrariesTest extends SettingsControllerFixture
         [$status, $error] = $this->create([$this->missingMusic()], ['0-0' => $this->root . '/media/music']);
 
         self::assertSame(400, $status);
-        self::assertStringContainsString('overlaps', $error);
+        self::assertStringEndsWith('is already a path of the library "Music", and one folder can be a library path only once.', $error);
         self::assertSame([], $this->service(ConnectionRegistry::class)->getConnection('plex')?->pathMappings);
     }
 
