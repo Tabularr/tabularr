@@ -229,9 +229,12 @@ refuses is listed under "Can't be processed" with the gate's reason.
   those of its own options, so the change label of a Fix row has a tooltip, `labelTooltip`, with
   a sentence for each rule, and `FixRuleTest` holds that every rule has one. A cue whose Before and
   After look the same, such as `<i>Yes?` whose italic tag was closed, says what changed in it.
-- A Before cue of Fix that shows no words, because it holds nothing, only spaces, or only tags a
-  player hides, writes Empty where its text would be, in the size and italics of Removed and the
-  muted color, as `CueDiffCue::$empty` marks it.
+- A cue of Fix that shows no words, because it holds nothing, only spaces, or only tags a player
+  hides, writes Empty where its text would be, on its Before side and on its After side when the
+  fix keeps it, in the size and italics of Removed and the muted color, as `CueDiffCue::$empty`
+  marks it. The panes draw each cue as `CueFactory` reads it, which hides the tags a player hides
+  as styling, `<i>`, `<b>`, `<u>`, `<s>`, `<font>`, the WebVTT tags, and ASS override blocks, and
+  keeps any other text between angle brackets, such as `5 < 6 and 7 > 3`.
 - A repair of Repair Text Errors or a restyle never leaves fewer words on screen.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
@@ -1332,11 +1335,12 @@ passes the step as `data-open-step`, which `subtitles.mount` opens once the tree
 subtitle, as it opens Basic Sync for `data-open-speed`. In the strip it runs `subtitles.open-step`
 on the subtitle the dialog already checked.
 
-Two alerts open their step with values of their own, and every other way into a step keeps what it
-starts with today. Text errors opens Fix with `SubtitleFixChecks::fixOptionsFor()`, Repair Text
+Four alerts open their step with values of their own, and every other way into a step keeps what
+it starts with today. Text errors opens Fix with `SubtitleFixChecks::fixOptionsFor()`, Repair Text
 Errors and the text corrections of Subtitle Cleaning on and every option that retimes, merges,
-splits, wraps, moves, restyles, or removes anything else off: the row's address names
-`check=text_errors`, the dialog passes the options as `data-open-options`, and the strip's chip
+splits, wraps, moves, restyles, or removes anything else off, and Long lines opens it with Wrap
+Long Lines and Keep Line Breaks on and every other option off: the row's address names
+`check=text_errors` or `check=long_lines`, the dialog passes the options as `data-open-options`, and the strip's chip
 carries them as `data-step-options`. A language alert opens Label with its row's language set to
 the language the text reads as, and May be forced with its row's role set to Forced: the address
 names `label_language` or `label_role`, the dialog passes them as `data-open-label-values`, and

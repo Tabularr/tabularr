@@ -122,7 +122,7 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 | Alert | Step it opens |
 |---|---|
 | *Ads found* | *Clean* |
-| *Long lines* | *Fix* |
+| *Long lines* | *Fix*, with only *Wrap Long Lines* turned on |
 | *Text errors* | *Fix*, with only the options that repair text errors turned on |
 | Reads as French, French, no tag, or *No language tag* | *Label*, with the subtitle's language set to French |
 | *May be forced* | *Label*, with the subtitle's role set to *Forced* |

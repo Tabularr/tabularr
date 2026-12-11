@@ -549,6 +549,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — The Long lines alert on New Subtitles opens Fix with only Wrap Long Lines.** Fix
+  opens with Wrap Long Lines and Keep Line Breaks on and every other option off, so its After shows
+  the wrapped lines alone. Fix Options shows which options are on, and you can still change them
+  there. Fix opened any other way keeps its preset.
+- **Processing — Restyle Punctuation and Capitals repairs Greek text that a wrong character set
+  broke.** It removed such text, so a cue such as "Ξ“ΞµΞΉΞ± ΟƒΞΏΟ…" lost its words. It now turns the
+  text back into the Greek it was, "Γεια σου", and removes only a run that cannot be turned back
+  because a byte of it was lost. The change label's tooltip says which it did.
+- **UI — Fix in Edit Subtitles writes Empty on the After side of a cue that shows no words.** It
+  wrote Empty on the Before side alone.
+- **UI — The flags Hearing Impaired (SDH) and Visually Impaired (AD) are written alike everywhere.**
+  Label wrote "Hearing impaired (SDH)" and "Visual impaired (AD)", and Edit Tracks wrote
+  "Visual Impaired".
+- **UI — Label in Edit Subtitles writes None for a subtitle with no language, and lists the cues
+  right under the rows.** It wrote "none", and with one subtitle a tall empty band stood between
+  the row and the cue list.
+- **UI — The change label Empty Line Removal of Fix in Edit Subtitles is written in capitals like
+  the others.** It read "Empty line removal".
 - **Processing — The Text errors alert on New Subtitles opens Fix with only the text repairs.**
   Fix opens with Repair Text Errors and the text corrections of Subtitle Cleaning on and every
   option that retimes, merges, splits, wraps, moves, restyles, or removes anything else off, so its
@@ -2458,6 +2476,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Fix in Edit Subtitles shows text between angle brackets that a player shows.** Its Before
+  and After removed every span between `<` and `>`, so "Is 5 < 6 and 7 > 3 true?" showed as "Is 5 3
+  true?". They now hide only the styling tags a player hides, such as `<i>` and `<font>`, and the
+  `{...}` blocks of ASS.
 - **Processing — Fix keeps every word when it repairs a brace or a tag.** Repair Text Errors closed a
   stray `{` with a `}` at the end of the cue, which hid every word after it, so a line such as
   "{Heyman] Speed." showed only its dash. A brace that opens no ASS tag now becomes the bracket that

@@ -72,7 +72,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 
 The last six are under *More*. A selection that mixes external files and embedded tracks starts two runs, one for each kind. *Save As* beside the options saves them as a preset, and only shows when the action starts a single run.
 
-Each change label of a row in *Fix*, such as *Rewritten* or *Removed*, has a tooltip that says what each repair did to that cue, such as "Repair Text Errors closed an italic tag the cue opened and never closed." Point at the label, or move to it with the Tab key. A cue that shows no words, because it holds nothing or only tags a player hides, writes *Empty* on its *Before* side.
+Each change label of a row in *Fix*, such as *Rewritten* or *Removed*, has a tooltip that says what each repair did to that cue, such as "Repair Text Errors closed an italic tag the cue opened and never closed." Point at the label, or move to it with the Tab key. A cue that shows no words, because it holds nothing or only tags a player hides, writes *Empty* on its *Before* side, and on its *After* side too when the fix keeps it. The two sides hide the tags a player hides, the italic, bold, underline, strikethrough, and font tags and the `{...}` blocks of ASS, and show any other text between angle brackets as written, such as `5 < 6 and 7 > 3`.
 
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 
