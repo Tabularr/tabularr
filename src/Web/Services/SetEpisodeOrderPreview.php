@@ -459,6 +459,7 @@ class SetEpisodeOrderPreview
             $readAt,
             $kept,
             $server->typeLabel(),
+            $target->goesOn(),
         );
     }
 }

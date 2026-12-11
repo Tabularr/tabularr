@@ -466,14 +466,14 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
     {
-        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, best: true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
         $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
 
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
-        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="Plex still offers this order but has gotten no new data from TVDB since [^"]*">No longer updated<\/td>/', $html);
     }
 
     /**

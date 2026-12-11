@@ -29,11 +29,10 @@ final readonly class ShowOrder
     public const string LIBRARY_ALTERNATE = 'aired';
 
     /**
-     * The day Plex stopped offering TheTVDB's orders. From that day on Tabularr sets none of them in
-     * Plex, so neither an Episode Matching card nor Write .plexmatch Files counts one Plex still lists
-     * as an order that fixes the files.
+     * What Plex signed in to plex.tv puts before the name of one of TheTVDB's orders, which it still
+     * lists and can still be set to but gets no new data for.
      */
-    public const string PLEX_TVDB_OFFERED_UNTIL_DAY = '2026-12-03';
+    public const string DEPRECATED_MARK = 'Deprecated - ';
 
     /**
      * The names of the two orders a library can follow, for a show whose list leaves one out, in
@@ -42,13 +41,15 @@ final readonly class ShowOrder
     private const array LIBRARY_ORDER_NAMES = ['tmdbAiring' => 'The Movie Database (Aired)', 'tvdbAiring' => 'TVDB (Aired)'];
 
     /**
-     * @param string $name The order's own name, without the mark a server adds to an order it no
-     *                     longer offers, so one order has one name wherever Tabularr shows it.
+     * @param string $name The order's name as the server lists it, with Plex's Deprecated mark
+     *                     where Plex puts one, so Tabularr shows an order by the name a person
+     *                     sees for it in the server.
      * @param string $tmdb TMDB's order the id names: `aired`, an episode group's id, or '' for
      *                     another provider's, or for one that no answer of the server ties to a
      *                     group.
-     * @param bool $stopped Whether the server marks the order as one it no longer offers, as Plex
-     *                      marks TheTVDB's orders since it dropped TheTVDB.
+     * @param bool $stopped Whether the server marks the order Deprecated, as Plex marks TheTVDB's
+     *                      orders, which it still lists and can still be set to but gets no new
+     *                      data for since {@see \App\Web\Presenters\EpisodeOrderLine::TVDB_LAST_UPDATE_DAY}.
      * @param string $tvdb TheTVDB's order the id names on a server that reads the series from
      *                     TheTVDB, by TheTVDB's season type with `aired` for its official one, such
      *                     as `dvd` or `altdvd`, or '' where it names none. Plex names TheTVDB's
@@ -61,19 +62,21 @@ final readonly class ShowOrder
     public function __construct(public string $id, public string $name, public string $tmdb = '', public bool $stopped = false, public string $tvdb = '', public string $tmdbGroup = '') {}
 
     /**
-     * An order as a server names it, with the mark a server puts before the name of an order it no
-     * longer offers taken out and kept as `stopped` instead. Plex signed in to plex.tv names such an
-     * order "Deprecated - TheTVDB (Aired)", and a list or a read Tabularr kept before it took the
-     * mark out still holds that name, so every path that makes an order makes it here and one
-     * order has one name everywhere.
+     * An order as a server names it, with `stopped` set where the name carries Plex's Deprecated
+     * mark. Plex signed in to plex.tv names such an order "Deprecated - TheTVDB (Aired)", and a list
+     * or a read Tabularr kept earlier may hold the name without the mark and the flag set, so every
+     * path that makes an order makes it here, and one order has Plex's one name, mark included,
+     * everywhere Tabularr shows it.
      */
     public static function of(string $id, string $name, string $tmdb = '', bool $stopped = false, string $tvdb = '', string $tmdbGroup = ''): self
     {
         $id = trim($id);
         $name = trim($name);
         $own = trim((string) preg_replace('/\ADeprecated\s*[-\x{2013}\x{2014}:]\s*/iu', '', $name));
+        $own = $own !== '' ? $own : $id;
+        $stopped = $stopped || $own !== $name;
 
-        return new self($id, $own !== '' ? $own : $id, $tmdb, $stopped || $own !== $name, $tvdb, $tmdbGroup);
+        return new self($id, $stopped ? self::DEPRECATED_MARK . $own : $own, $tmdb, $stopped, $tvdb, $tmdbGroup);
     }
 
     /**
@@ -138,7 +141,7 @@ final readonly class ShowOrder
         $id = self::LIBRARY_ORDERS[$libraryOrder] ?? $libraryOrder;
         foreach (Json::decodeArrayOrEmpty($listJson ?? '') as $one) {
             if (is_array($one) && ($one['id'] ?? null) === $id && is_string($one['name'] ?? null) && trim($one['name']) !== '') {
-                return self::of($id, $one['name'])->name;
+                return self::of($id, $one['name'], stopped: ($one['stopped'] ?? false) === true)->name;
             }
         }
 

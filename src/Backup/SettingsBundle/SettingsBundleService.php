@@ -391,6 +391,9 @@ class SettingsBundleService
      *    another build, it makes the next start record an update that never happened. See
      *    {@see \App\Web\Services\WebRuntimeBootstrapper::recordStartupEvents()}.
      *  - `library.missing_files_guard`, which names scans and folders of this library.
+     *  - `episode_orders.fetch_owed`, whether an update owes this library a run of Fetch Other
+     *    Orders. Carried to another installation, that one runs the task it does not owe, or
+     *    skips the run it does.
      *  - `track_presets.template_copies_version`, how far this installation upgraded its
      *    unchanged copies of the track templates. Carried to another, that one skips the
      *    upgrade of copies it has not upgraded.
@@ -410,6 +413,7 @@ class SettingsBundleService
     public const array NON_PORTABLE_SETTING_KEYS = [
         'app.install_id',
         'app.last_seen_version',
+        'episode_orders.fetch_owed',
         'library.missing_files_guard',
         'media_table.starter_presets_pending',
         'setup.saved_steps',

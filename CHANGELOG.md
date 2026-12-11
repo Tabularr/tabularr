@@ -30,15 +30,13 @@ All notable changes to this project are documented here. The format follows
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
-- **Tasks — Run Fetch Other Orders once after you update, so every series gets its episode orders.**
-  Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
-  and Absolute, and a scan fetches them for each series it finds, but not for a series it found
-  before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
-  Tabularr does not hold, and on a library of about 10,900 series it sends about 49,000 requests
-  over about 45 minutes, so let it run while you go on using Tabularr.
 
 ### Added
 
+- **UI — Each icon in the Used By column of a season table opens the series in that app.** Sonarr's
+  icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
+  tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
+  order and adds where a click goes. An app with no address keeps a plain icon.
 - **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
   parts table say Clear, Clear enough, or Unclear, instead of how many times better the best place
   is than the next, and the tooltip gives that figure with the one Tabularr needs. Clear enough
@@ -209,9 +207,13 @@ All notable changes to this project are documented here. The format follows
   is listed.
 - **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
   The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
-  for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
-  series a scan found before it get their orders too. A series whose orders Tabularr holds costs no
-  request, and a run that stops partway leaves the rest for the next run.
+  for every series whose orders Tabularr does not hold yet. Tabularr runs it once by itself in the
+  background after an update from 0.1.0-beta, so the series a scan found before the update get
+  their orders too, and the task list shows the run. On a library of about 10,900 series it sends
+  about 49,000 requests over about 45 minutes, so go on using Tabularr while it runs. It asks only
+  the providers whose connections are on, a run that its time limit stops leaves the rest for the
+  next run until every series is done, and a new install never runs it. A series whose orders
+  Tabularr holds costs no request.
 
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
@@ -535,6 +537,14 @@ All notable changes to this project are documented here. The format follows
   trash twice, setting a flag and clearing it, or typing a title or a language back to what the
   track had leaves the track to the presets, so a preset you choose afterwards changes it as the
   Tracks Preset Builder's Result shows.
+- **Connections — Tabularr sets a series in Plex to every order Plex lists for it, TheTVDB's
+  included.** Plex still offers "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", but
+  Set Episode Order, Set in Plex on an Episode Matching card, and Write .plexmatch Files treated
+  them as gone after December 3, 2026. Whether Tabularr sets an order now comes only from the
+  orders the server lists for the series when Tabularr reads it, for Plex, Jellyfin, and Emby
+  alike. Where you choose one of TVDB's orders for a series that has not ended, Tabularr warns that
+  Plex gets no new data from TVDB, so new episodes and changes at TVDB do not reach Plex in that
+  order.
 - **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
   Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
   the audio, and a check that found no place to move the lines says No sync found, with a tooltip
@@ -1009,7 +1019,7 @@ All notable changes to this project are documented here. The format follows
   icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
   order is compared with it.
 - **UI — Each media server's panel on an Episode Matching card says what the server shows.** What
-  Each Media Server Shows under the card and the line about Plex no longer offering TVDB's orders
+  Each Media Server Shows under the card and the line about TVDB's orders in Plex
   are gone, and each server's panel says how many of the files it shows as the right episode, with
   the media servers' panels together after Tabularr's. Set in Plex says how many files Plex would
   show as the right episode in the order, and warns first when that is fewer than Plex shows now. A
@@ -1199,10 +1209,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — Title Matching names where Tabularr's own values came from.** The column of what Tabularr
   knows of a title is headed, for example, *In Tabularr (from Sonarr)*, after the source that gave
   the most of the title's details, and pointing at the heading lists how many each source gave.
-- **UI — Set Episode Order in Plex holds the whole count in its chip and names an order Plex
-  stopped offering.** The result of a series reads as one chip, such as "12 not right of 89", the
-  reason a series cannot be set is muted text, and the *New Order* menu marks an order Plex stopped
-  offering with the words *Order Now* uses. The *Changed in Plex* view of *Episode Matching* is named
+- **UI — Set Episode Order in Plex holds the whole count in its chip and names each order as Plex
+  does.** The result of a series reads as one chip, such as "12 not right of 89", the reason a
+  series cannot be set is muted text, and the *New Order* menu names each order by Plex's own name,
+  "Deprecated" included. The *Changed in Plex* view of *Episode Matching* is named
   *Set in Plex*.
 
 - **UI — A note that explains how something works has an X that hides it.** The notes above the
@@ -1303,9 +1313,9 @@ All notable changes to this project are documented here. The format follows
   a series' name are gone, and the line under it says whether the series continues, how many
   seasons and episodes it has, and its TMDB and TVDB IDs with their links and copy buttons. The
   row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
-  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of an
-  order Plex stopped offering reads "Library Default, but Plex stopped offering it", with the date
-  in its tooltip. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of one
+  of TVDB's orders reads "No longer updated", and its tooltip says that Plex has gotten no new data
+  from TVDB since December 3, 2026. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
   seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
   remembered, and the captions are in the normal text color with only Baseline and Compared in
   color.
@@ -1512,9 +1522,9 @@ All notable changes to this project are documented here. The format follows
   from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
   TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
   *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and on TVDB's, where it said *Until
-  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
-  the warning of Set Episode Order in Plex now says too.
+  library's order where the series follows its library, and *No longer updated* on one of
+  TVDB's orders Plex still lists, because Plex has gotten no new data from TVDB since December 3,
+  2026, as the warning of Set Episode Order in Plex now says too.
 
 - **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
   tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
@@ -2790,11 +2800,12 @@ All notable changes to this project are documented here. The format follows
   for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
   these sentences now names the media server the dialog is for.
 
-- **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
-  Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
+- **Connections — Write .plexmatch Files writes the hints of a series that goes on and fits only TheTVDB's order.**
+  Plex has gotten no new data from TheTVDB since December 3, 2026, but the task still counted a TVDB
   order Plex listed as one that fits, so it skipped such a series and said to set that order in
-  Plex, which Tabularr can no longer do. A TVDB order now counts only before that day, so the task
-  writes the hints, and the .plexmatch panel of an Episode Matching card offers them.
+  Plex, where the series' next episodes would not arrive. A TVDB order now counts only for a series
+  that ended, so the task writes the hints of a series that goes on, says why when it skips one
+  that ended, and the .plexmatch panel of an Episode Matching card offers them.
 
 - **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
   Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
@@ -3117,7 +3128,7 @@ All notable changes to this project are documented here. The format follows
   and its tooltip says why. It replaces the Used in Tabularr tag, which said "from Sonarr" when
   Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
   when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
-  In Plex says only Offered, Not offered, or No longer offered.
+  In Plex says only Offered, Not offered, or No longer updated.
 - **UI — The Used By icons no longer run into the next column.** At a narrow width, the season
   table's Used By icons ran into the Matches on Disk counts beside them. Each row now shows only the
   apps that use its order, side by side in the middle of the column, Tabularr first, then the media
@@ -3521,10 +3532,10 @@ All notable changes to this project are documented here. The format follows
   the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
   copy already in the backup folder is compressed now.
 
-- **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
-  column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
-  (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
-  note under Order Now says "Plex stopped offering it".
+- **UI — Set Episode Order in Plex names each of TVDB's orders the same way in every column.** On a
+  Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB (Aired)" while the
+  New Order menu said "TheTVDB (Aired)". Both now say Plex's name, and a note under Order Now says
+  "No longer updated".
 - **UI — Every row of Set Episode Order in Plex for several series keeps one height.** A long reason
   why a series cannot be set, such as that Plex holds it as the same show as a series in another
   library, wrapped to three lines and made its row taller than the others. It is cut after two lines

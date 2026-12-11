@@ -51,9 +51,8 @@ final readonly class EpisodeOrderFix
      * episode, or null where the row has no such server. The order the card calls Closest is tried
      * first, then the others in the card's order, and the order the server shows now is skipped.
      *
-     * @param string|null $today The configured zone's today, which says whether Plex still offers TVDB's orders, or null for today.
      */
-    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates, ?string $today = null): ?self
+    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): ?self
     {
         $server = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionKey === $connection);
         if ($server === null || $connection === '') {
@@ -70,7 +69,7 @@ final readonly class EpisodeOrderFix
             if ($index === $server->line || !$line->fitsEvery()) {
                 continue;
             }
-            $panel = array_find(EpisodeOrderReaches::of($row, $index, $dates, $today), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::SERVER && $one->connection === $connection);
+            $panel = array_find(EpisodeOrderReaches::of($row, $index, $dates), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::SERVER && $one->connection === $connection);
             if ($panel !== null && $panel->action === EpisodeOrderWayAction::SetInPlex && $panel->wish !== '' && $panel->warn === '') {
                 return new self($panel->wish, order: $line->name());
             }
@@ -80,10 +79,10 @@ final readonly class EpisodeOrderFix
             ? 'No order ' . $server->name . ' lists shows these files as the right episode.'
             : 'No order ' . $server->name . ' lists for this series has every file at its own episode number.';
         $plex = $server->kind === EpisodeOrderUser::SHOW_ORDER;
-        if ($plex && self::writesHints($row, $server, $dates, $today)) {
+        if ($plex && self::writesHints($row, $server, $dates)) {
             return new self('', $note, EpisodeOrderWayAction::WritePlexmatch, 'Writes a .plexmatch file that tells Plex the episode of each of these files.');
         }
-        $renames = !$shownFits && self::renames($row, $dates, $today);
+        $renames = !$shownFits && self::renames($row, $dates);
 
         return new self(
             '',
@@ -99,9 +98,9 @@ final readonly class EpisodeOrderFix
     }
 
     /** Whether the card's .plexmatch panel offers Write .plexmatch Files on the order the server shows now. */
-    private static function writesHints(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, DateFormatter $dates, ?string $today): bool
+    private static function writesHints(EpisodeOrderReviewRow $row, EpisodeOrderUser $server, DateFormatter $dates): bool
     {
-        $panel = $server->kind !== EpisodeOrderUser::SHOW_ORDER || $server->line === null ? null : array_find(EpisodeOrderReaches::of($row, $server->line, $dates, $today), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::PLEXMATCH);
+        $panel = $server->kind !== EpisodeOrderUser::SHOW_ORDER || $server->line === null ? null : array_find(EpisodeOrderReaches::of($row, $server->line, $dates), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::PLEXMATCH);
 
         return $panel?->action === EpisodeOrderWayAction::WritePlexmatch;
     }
@@ -112,10 +111,10 @@ final readonly class EpisodeOrderFix
      * name in the order it shows the series in, and Jellyfin and Emby number each episode by its
      * file, so a file whose file name holds the number its episode has in that order shows right.
      */
-    private static function renames(EpisodeOrderReviewRow $row, DateFormatter $dates, ?string $today): bool
+    private static function renames(EpisodeOrderReviewRow $row, DateFormatter $dates): bool
     {
         $tabularr = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
-        $panel = $tabularr?->line === null ? null : array_find(EpisodeOrderReaches::of($row, $tabularr->line, $dates, $today), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::FILES);
+        $panel = $tabularr?->line === null ? null : array_find(EpisodeOrderReaches::of($row, $tabularr->line, $dates), static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::FILES);
 
         return $panel?->action === EpisodeOrderWayAction::Rename;
     }

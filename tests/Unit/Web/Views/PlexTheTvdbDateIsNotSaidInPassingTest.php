@@ -14,8 +14,8 @@ use SplFileInfo;
  * Tabularr names the day Plex stops getting new data from TheTVDB only where a person needs it to
  * choose an episode order, and never says it in passing, because it is not something to advertise.
  * The places that need it are the guide about it, the manual page of the Set Episode Order task, and
- * `EpisodeOrderLine`, which holds the day for the detail panel's Until column and for the Set Episode
- * Order dialog's callout, so both show it in the date format of Settings.
+ * `EpisodeOrderLine`, which holds the day for the tooltip of the season table's In Plex column and for
+ * the Set Episode Order dialog's notes, so both show it in the date format of Settings.
  */
 final class PlexTheTvdbDateIsNotSaidInPassingTest extends TestCase
 {
@@ -28,7 +28,7 @@ final class PlexTheTvdbDateIsNotSaidInPassingTest extends TestCase
     private const array NEEDED = [
         'site/content/guides/connections/plex-after-thetvdb.md' => 'The guide about the change.',
         'site/content/manual/system-tasks/set-episode-order-in-media-servers.md' => 'What the task does to a series after that day.',
-        'src/Web/Presenters/EpisodeOrderLine.php' => 'The Until column of the detail panel, and the callout a person reads in the Set Episode Order dialog before choosing an order in Plex.',
+        'src/Web/Presenters/EpisodeOrderLine.php' => 'The tooltip of the season table\'s In Plex column, and the notes a person reads in the Set Episode Order dialog before choosing an order in Plex.',
     ];
 
     #[Test]
