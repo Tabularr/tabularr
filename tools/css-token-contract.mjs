@@ -166,6 +166,8 @@ const THEME_OVERRIDE_TOKENS = [
     "--ctl-primary-warning-text-hover",
     "--ctl-text",
     "--ctl-text-hover",
+    "--ctl-faded-text",
+    "--ctl-faded-border",
     "--header-band-ground",
     "--header-glow",
     "--header-chip-bg",

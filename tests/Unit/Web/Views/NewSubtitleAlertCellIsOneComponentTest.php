@@ -7,7 +7,11 @@ namespace Tests\Unit\Web\Views;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\NewSubtitleAlerts;
@@ -20,6 +24,7 @@ use DOMElement;
 use DOMNodeList;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Speech\SpeechCheckExamples;
 
 /**
  * Every chip and every button of the Alerts column of New Subtitles, and of the strip of Edit
@@ -76,6 +81,50 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
         self::assertInstanceOf(DOMElement::class, $chip);
         self::assertSame('The lines start 2.8 s after the speech. Click the alert to open Basic Sync.', $chip->getAttribute('data-tooltip'));
         self::assertSame('Click the alert to open Basic Sync in Edit Subtitles.', $alert->stepSentence());
+    }
+
+    /**
+     * A check against the speech that found nothing to change, such as No sync found, is drawn
+     * faded on the row of New Subtitles, because there is nothing to do and it must not read as
+     * Sync to Audio beside it. It stays a button that opens Sync to Audio. A check that found a
+     * change, and the strip of Edit Subtitles, draw the alert as before.
+     */
+    public function testOnlyTheRowDrawsASpeechCheckThatFoundNoChangeFaded(): void
+    {
+        $listing = new NewSubtitleListing(8, 108, null, 'Show - S01E08.en.srt', '/media/tv/Show/Show - S01E08.en.srt', NewSubtitleSource::Scan, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Show', 2020, 'series', 1, 8);
+        $row = static function (SpeechCheck $speech) use ($listing): DOMElement {
+            $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976), $speech);
+            $pageRow = new NewSubtitlePageRow($listing, NewSubtitlesView::Waiting, '', 'en', 'English', false, false, false, '', '', $alerts);
+
+            return self::cell(self::render(self::ROW, ['pageRow' => $pageRow, 'dateFormatter' => null]), 'ns-alerts');
+        };
+        $speechButton = static function (DOMElement $cell): DOMElement {
+            $found = (new DOMXPath($cell->ownerDocument ?? new DOMDocument()))->query('./button[@data-step="' . SubtitleAction::SpeechSync->value . '"]', $cell);
+            $button = $found === false ? null : $found->item(0);
+            self::assertInstanceOf(DOMElement::class, $button, 'The speech alert opens Sync to Audio.');
+
+            return $button;
+        };
+
+        $quietChecks = [
+            ['No sync found', SpeechCheckExamples::refused()],
+            ['No sync found', SpeechCheckExamples::crossing()],
+            ['Too few lines', SpeechCheckExamples::refused(SpeechRefusal::TooFewLines)],
+            ['Only a dub', SpeechCheckExamples::refused(SpeechRefusal::DubOnly)],
+            ['Audio not read', SpeechCheck::profileRefused(SpeechProfileRefusal::NoAudio, '2026-12-09 10:00:00')],
+        ];
+        foreach ($quietChecks as [$label, $speech]) {
+            self::assertFalse($speech->kind()->hasChange(), $label);
+            $quiet = $speechButton($row($speech));
+            self::assertSame($label, trim(str_replace("\u{a0}", ' ', $quiet->textContent)));
+            self::assertContains('alert-chip-action--faded', self::classes($quiet), 'A speech check that found no change is faded on the row: ' . $label);
+            self::assertFalse($quiet->hasAttribute('disabled') || $quiet->hasAttribute('aria-disabled'), 'The faded alert is no off button: ' . $label);
+        }
+        self::assertNotContains('alert-chip-action--faded', self::classes($speechButton($row(SpeechCheckExamples::late(2_300)))), 'A speech check that found a change is drawn in its tone.');
+
+        $alert = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976), SpeechCheckExamples::refused())->alerts;
+        $strip = self::cell(self::render(self::STRIP, ['newSubtitleId' => 8, 'alerts' => $alert, 'waiting' => true]), 'ns-strip-alerts');
+        self::assertStringNotContainsString('alert-chip-action--faded', (string) $strip->ownerDocument?->saveHTML($strip), 'The strip of Edit Subtitles draws the alert as before.');
     }
 
     /**

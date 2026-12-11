@@ -81,6 +81,17 @@ final readonly class NewSubtitleAlert
         return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . '.';
     }
 
+    /**
+     * Whether the alert is a check against the speech that found nothing to change, such as No
+     * sync found, which the row of New Subtitles draws faded, because there is nothing to do and
+     * the alert must not read as the Sync to Audio button of a row whose check found a change.
+     * Such a check is the speech alert in the neutral color, as `NewSubtitleAlerts::of()` tones it.
+     */
+    public function isQuietSpeech(): bool
+    {
+        return $this->speech && $this->tone === BadgeTone::Neutral;
+    }
+
     /** Whether the alert asks for a look, which every alert but a plain note in the neutral color does. */
     public function asksForALook(): bool
     {

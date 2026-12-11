@@ -55,6 +55,13 @@
     --text: oklch(73.0% 0.012 251);
     /* Muted text fades by the same amount as light.css's, at 3.7 to 1 on a card. */
     --text-muted: oklch(59.0% 0.008 251);
+    /* The text of a faded button, which tokens.css sets to muted text. Muted text reads at 3.7 to
+     * 1 here, under the 4.5 to 1 of text, so the text moves only 0.08 toward the background, which
+     * reads at 4.7 to 1 on a button. */
+    --ctl-faded-text: oklch(from var(--text) calc(l - 0.08) c h);
+    /* Its edge sits halfway between a button's edge and the plain border, because the muted border
+     * reads at 1.05 to 1 on a button here and cannot be seen. */
+    --ctl-faded-border: color-mix(in oklab, var(--edge), var(--border));
     --text-disabled: oklch(42.0% 0.006 251);
     /* The strongest text, white here and black in the light theme. A style names it as `contrast`
      * for a number written across a bar's fill and the empty track behind it. */

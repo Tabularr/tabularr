@@ -2947,6 +2947,14 @@ Sync. One markup source for a chip: `App\Web\Presenters\AlertChip`, which
   the button's corner, hover, focus ring, and keyboard states, and keeps the wash, edge, and text of
   its tone, so it still reads as an alert. `NewSubtitleAlertCellIsOneComponentTest` refuses a click
   handler or a link on a badge of that column and of the strip.
+- An alert button that leaves nothing to do adds `alert-chip-action--faded`, which draws its text
+  in `--ctl-faded-text` and its edge in `--ctl-faded-border`, both lighter than a button's, so it
+  does not read as the button beside it that has something to do. The row of New Subtitles fades
+  a check against the speech that found nothing to change, such as No sync found, which would
+  otherwise look like Sync to Audio. The fill, the pointer, the hover, and the focus ring stay a
+  button's, so it never looks like an off button, and its text reads at 4.5 to 1 on the button in
+  every theme, which `css-alert-chip.test.js` measures. The light theme's muted text does, and the
+  dark themes set a text of their own, because their muted text reads at 3.7 to 1.
 - A label wider than its column wraps inside its chip, which then stands on a line of its own.
 
 ```php
