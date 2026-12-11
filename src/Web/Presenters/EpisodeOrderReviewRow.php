@@ -257,8 +257,8 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The line over the Order tab's season table, which names the group the series is listed in
-     * on Episode Matching with the area, such as "Episode: Wrong Order", because the tab is outside
-     * the Matches list.
+     * on Episode Matching with the area, such as "Episode: No Match (Wrong Order)", because the tab
+     * is outside the Matches list.
      */
     public function standing(): string
     {

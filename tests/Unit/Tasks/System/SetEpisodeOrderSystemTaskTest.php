@@ -243,13 +243,13 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $report = new OrderRunReport();
         $report->set = ['A', 'B', 'C'];
         $report->same = ['D'];
-        $report->left = ['E' => 'Plex does not offer the order.'];
+        $report->left = ['E' => 'Plex no longer lists this order.'];
         $report->unsaved = ['Alex'];
         $report->outcomes = ['A' => new OrderOutcome('All as saved', 'good'), 'B' => new OrderOutcome('2 marks put back', 'good'), 'C' => new OrderOutcome('1 mark moved', 'warning')];
         $request = new OrderRequest([], true, true);
 
         self::assertSame(
-            'The order of 3 series is set. 1 series follows its order already. C: 1 mark moved. The watch history of 2 series is as saved. The watch history of Alex was not saved. E was left out. Plex does not offer the order.',
+            'The order of 3 series is set. 1 series follows its order already. C: 1 mark moved. The watch history of 2 series is as saved. The watch history of Alex was not saved. E was left out. Plex no longer lists this order.',
             SetEpisodeOrderSystemTask::sentence($report, $request),
         );
         self::assertTrue($report->hasWarnings());
@@ -262,12 +262,12 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     public function testALongRunNamesTheFirstOfEachKindAndCountsTheRest(): void
     {
         $report = new OrderRunReport();
-        $report->left = array_fill_keys(['A', 'B', 'C', 'D', 'E'], 'Plex does not offer the order.') + ['F' => 'Changed in Plex since.', 'G' => 'Changed in Plex since.'];
+        $report->left = array_fill_keys(['A', 'B', 'C', 'D', 'E'], 'Plex no longer lists this order.') + ['F' => 'Changed in Plex since.', 'G' => 'Changed in Plex since.'];
         $report->outcomes = array_map(static fn(): OrderOutcome => new OrderOutcome('1 mark moved', 'warning'), array_flip(['K', 'L', 'M', 'N', 'O']));
 
         self::assertSame(
             'No order was set. K: 1 mark moved. L: 1 mark moved. M: 1 mark moved. 2 more series need a look, and the log of the run names them.'
-            . ' A, B, C, and 2 more were left out. Plex does not offer the order. F and G were left out. Changed in Plex since.',
+            . ' A, B, C, and 2 more were left out. Plex no longer lists this order. F and G were left out. Changed in Plex since.',
             SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], true, true)),
         );
     }

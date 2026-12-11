@@ -124,8 +124,10 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         $show = self::assertSucceeded($orders->shows($this->connection('emby'), self::BASE, ['s1']))[0];
         $this->requests = [];
 
-        self::assertFailed($orders->setOrder($this->connection('emby'), self::BASE, $show, 'storyArc'));
+        $refused = $orders->setOrder($this->connection('emby'), self::BASE, $show, 'storyArc');
+        self::assertFailed($refused);
         self::assertSame([], $this->requests);
+        self::assertSame('Emby no longer lists this order for Lanternfish (2019).', $refused->getMessage(), 'The refusal speaks of the orders the server lists, in the words Set in Plex uses.');
     }
 
     public function testEachEpisodeIsNamedByTheProvidersEpisodeItShowsAndKeepsItsFiles(): void

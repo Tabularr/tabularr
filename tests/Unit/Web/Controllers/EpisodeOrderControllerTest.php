@@ -419,6 +419,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('data-card-moved', $view('switch'));
         self::assertStringContainsString('hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;switch&quot;}"', $view('switch'), 'The card carries its view\'s group into every request sent from it.');
         self::assertStringContainsString('data-card-moved', $view('needs'));
+        self::assertStringContainsString('This series now belongs in Episode: No Match (Wrong Order), and it moves there when the page is loaded again.', str_replace('&nbsp;', ' ', $view('needs')), 'A card that moved between the halves names its half as the Set Episode Order message does.');
         self::assertStringNotContainsString('data-card-moved', $view('chosen'), 'A view of what was set lists series of every group.');
         self::assertStringNotContainsString('data-card-moved', $view(''));
     }

@@ -39,7 +39,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:nonsense');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
         self::assertSame(0, $this->changes()->count()->getValue());
     }
 
@@ -53,7 +53,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd', save: true);
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
     }
 
     /**
@@ -81,7 +81,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked, 'Nothing is set that Plex no longer lists.');
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
         self::assertSame($keptRows, $this->rows('SELECT read_at, fingerprint FROM runtime.mediaserver_order_reads'), 'A run that sets nothing neither reads nor writes the kept read.');
 
         $this->orders->offered[] = new \App\MediaServer\EpisodeOrders\ShowOrder('tvdbDvd', 'TheTVDB (DVD)');
@@ -320,7 +320,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         );
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['Reading Some Show.', 'Some Show was left out. Plex does not offer the order.'], $said);
+        self::assertSame(['Reading Some Show.', 'Some Show was left out. Plex no longer lists this order.'], $said);
     }
 
     public function testWithoutPuttingBackTheMarksThatMovedAreCounted(): void

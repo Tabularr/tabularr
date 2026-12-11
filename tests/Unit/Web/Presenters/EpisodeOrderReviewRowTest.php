@@ -51,8 +51,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
      */
     public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
-        self::assertSame(['No Perfect Match', 'Episode: No Perfect Match', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
-        self::assertSame(['Wrong Order', 'Episode: Wrong Order', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
+        self::assertSame(['No Perfect Match', 'Episode: No Match (No Perfect Match)', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
+        self::assertSame(['Wrong Order', 'Episode: No Match (Wrong Order)', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');
         self::assertSame('TMDB Aired matches every file once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());

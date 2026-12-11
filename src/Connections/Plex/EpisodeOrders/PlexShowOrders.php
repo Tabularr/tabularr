@@ -174,7 +174,7 @@ final class PlexShowOrders implements MediaServerShowOrders
     public function setOrder(Connection $connection, string $baseUrl, ServerShow $show, string $orderId): Result
     {
         if (!$show->offers($orderId)) {
-            return Result::invalidArgumentFailure(self::label($connection) . ' does not offer this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(self::label($connection) . ' no longer lists this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $set = $this->plex->putShowOrder($baseUrl, $connection->apiKey, $show->remoteId, $orderId);
 
