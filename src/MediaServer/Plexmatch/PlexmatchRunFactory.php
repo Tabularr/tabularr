@@ -37,6 +37,7 @@ class PlexmatchRunFactory
         private readonly ResultHandler $resultHandler,
         private readonly SeriesWriters $writers,
         private readonly MediaServerPause $pause,
+        private readonly PlexmatchNoLineRepository $noLines,
     ) {}
 
     /** @return Result<PlexmatchRun> */
@@ -61,6 +62,7 @@ class PlexmatchRunFactory
             $this->sync,
             $this->resultHandler,
             $this->writers,
+            $this->noLines,
         ), '', LogLevel::Debug);
     }
 }

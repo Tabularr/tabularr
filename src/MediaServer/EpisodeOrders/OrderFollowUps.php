@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
@@ -123,7 +124,14 @@ class OrderFollowUps
     /** Reads one series once and notes what still waits, or ends its follow-up. */
     private function readSeries(OrderServer $server, OrderFollowUp $followUp): void
     {
-        $still = $this->stillWaiting($server, $followUp)->log($this->resultHandler, __METHOD__);
+        $target = $this->targets->targets($server->connection, [$followUp->titleId])->log($this->resultHandler, __METHOD__);
+        $first = $target->isSuccess() ? ($target->getValue()[0] ?? null) : null;
+        $still = match (true) {
+            $target->isFailure() => $target,
+            $first === null      => Result::successWithArray([], 'The series is gone.', LogLevel::Debug),
+            default              => $this->stillWaiting($server, $first, $followUp),
+        };
+        $still->log($this->resultHandler, __METHOD__);
         if ($still->isFailure()) {
             // A failed read is no answer, so the series waits for the next one, and the last one ends it as it was.
             $still = Result::successWithArray($followUp->waiting, '', LogLevel::Debug);
@@ -146,10 +154,19 @@ class OrderFollowUps
         $still = (new OrderShown($label, [], $waiting))->stillText();
         $this->note($server, $followUp, $still, OrderOutcome::WARNING);
         Result::success(
-            LogText::name($server->connection->name) . ' still shows ' . count($waiting) . ' files of the series with the GUID ' . LogText::name($followUp->guid)
+            LogText::name($server->connection->name) . ' still shows ' . CountFormatter::withNoun(count($waiting), 'file', 'files') . ' of ' . self::seriesName($first, $followUp)
             . SentenceEnd::of(' otherwise than its list of the order Tabularr set: ' . implode(', ', array_map(static fn(OrderWaitingFile $file): string => LogText::name($file->label), $waiting))),
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The series as the warning names it: by its title and year, as every other line about it does,
+     * or by the GUID the server keeps it under where Tabularr could not read which series that is.
+     */
+    private static function seriesName(?OrderTarget $target, OrderFollowUp $followUp): string
+    {
+        return $target !== null ? LogText::name($target->name) : 'the series with the GUID ' . LogText::name($followUp->guid);
     }
 
     /**
@@ -158,17 +175,9 @@ class OrderFollowUps
      *
      * @return Result<list<OrderWaitingFile>>
      */
-    private function stillWaiting(OrderServer $server, OrderFollowUp $followUp): Result
+    private function stillWaiting(OrderServer $server, OrderTarget $target, OrderFollowUp $followUp): Result
     {
-        $target = $this->targets->targets($server->connection, [$followUp->titleId]);
-        if ($target->isFailure()) {
-            return $target;
-        }
-        $first = $target->getValue()[0] ?? null;
-        if ($first === null) {
-            return Result::successWithArray([], 'The series is gone.', LogLevel::Debug);
-        }
-        $shows = $this->planner->shows($server, $first);
+        $shows = $this->planner->shows($server, $target);
         if ($shows->isFailure()) {
             return $shows;
         }

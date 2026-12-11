@@ -35,6 +35,7 @@ use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\EpisodeOrderChain;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\MetadataProviderEpisodesRegistry;
 use App\MetadataProvider\MetadataProviderFailure;
@@ -624,7 +625,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         return new EpisodeOrderChoices(
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
             $titleChoices,
-            new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers()),
+            new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers(), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             new MetadataProviderEpisodesRegistry(['themoviedb' => new FakeMetadataProviderEpisodes(), 'thetvdb' => new FakeMetadataProviderEpisodes()]),
             $this->availability(),
             $this->editor($launch),
@@ -716,7 +717,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         return new MetadataChoiceOrders(
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
             $titleChoices,
-            new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers()),
+            new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers(), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             $this->precedence(),
             $this->requests(),
         );

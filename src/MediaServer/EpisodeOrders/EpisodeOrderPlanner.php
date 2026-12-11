@@ -7,12 +7,15 @@ namespace App\MediaServer\EpisodeOrders;
 use App\Config\Model\PathMapper;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -30,6 +33,7 @@ final class EpisodeOrderPlanner
         private readonly HeldEpisodeRepository $held,
         private readonly OrderTargetRepository $targets,
         private readonly ResultHandler $resultHandler,
+        private readonly EpisodeOrderFetch $providerOrders,
     ) {}
 
     /**
@@ -99,22 +103,118 @@ final class EpisodeOrderPlanner
     }
 
     /**
+     * What setting the order does to each file in every library. On a server that numbers each
+     * episode by its file, Jellyfin and Emby, the episode at each number comes from the provider's
+     * order, and `$fresh` fetches that order from the provider first, so the plan counts from what
+     * the provider lists now rather than from a copy Tabularr fetched earlier, which can be old or
+     * hold a part of the order. The dialog's read of the server and a run ask for it, and a plan
+     * drawn from what the dialog kept does not, because a page that shows it asks no provider. An
+     * order the provider did not give again tells no file's place, which the plan says.
+     *
      * @param non-empty-list<ServerShow> $shows
      * @return Result<EpisodeOrderPlan>
      */
-    public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId): Result
+    public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId, bool $fresh = false): Result
     {
+        $byFile = array_any($shows, static fn(ServerShow $show): bool => $show->numbersByFile);
+        $notFetched = '';
+        if ($fresh && $byFile) {
+            $fetched = $this->fetchOrders($server, $target);
+            if ($fetched->isFailure()) {
+                return $fetched;
+            }
+            $notFetched = $fetched->getValue();
+        }
         $lists = [];
         $planned = [];
         foreach ($shows as $show) {
-            $read = $this->planShow($server, $target, $show, $show->effectiveOrderId($orderId), $lists);
+            $effective = $show->effectiveOrderId($orderId);
+            if ($notFetched !== '' && $show->numbersByFile) {
+                $lists[$effective] ??= [];
+            }
+            $read = $this->planShow($server, $target, $show, $effective, $lists);
             if ($read->isFailure()) {
                 return $read;
             }
             $planned[$show->remoteId] = $read->getValue();
         }
+        $listedBy = $byFile ? self::listedBy($lists, $target) : '';
 
-        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned), '', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned, $listedBy, $notFetched), '', LogLevel::Debug);
+    }
+
+    /**
+     * What the server shows of each file of the series now, beside the episode Tabularr knows the file
+     * holds, in no order: each episode the server shows, as a plan that lists no order, so only its
+     * `shownNow` says anything. It reads the server's episodes of each library and no listing of an
+     * order, so a kept read answers it whatever order the dialog drew the series in.
+     *
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<EpisodeOrderPlan>
+     */
+    public function shownNow(OrderServer $server, OrderTarget $target, array $shows): Result
+    {
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $planned = [];
+        foreach ($shows as $show) {
+            $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+            if ($episodes->isFailure()) {
+                return $episodes;
+            }
+            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
+            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+            if ($held->isFailure()) {
+                return $held;
+            }
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $mapper, false, $show->numbersByFile);
+        }
+
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned), '', LogLevel::Debug);
+    }
+
+    /**
+     * Fetches every order of the provider the server reads the series from, through the fetch
+     * Fetch Other Orders makes for one series, and keeps them, so the provider's order the plan
+     * reads next is the one the provider lists now. Where no provider can be asked, because none is
+     * on or none holds an ID of the series, the plan reads what Tabularr stores, which says what is
+     * missing.
+     *
+     * @return Result<string> why the provider gave no order, '' when it did or could not be asked
+     */
+    private function fetchOrders(OrderServer $server, OrderTarget $target): Result
+    {
+        $from = $this->targets->providerOf($server->connection, $target->titleId);
+        if ($from->isFailure()) {
+            return $from;
+        }
+        $fetched = $this->providerOrders->fetch($target->titleId, only: $from->getValue());
+        if ($fetched->isDatabaseFailure()) {
+            return Result::databaseFailure($fetched->getMessage())->withCategory(LogCategory::forClass(self::class))->withCause($fetched);
+        }
+        $fetched->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+
+        return Result::successWithString($fetched->isFailure() && !$fetched->isInvalidArgumentFailure() ? SentenceEnd::of(ReaderMessage::of($fetched)) : '', '', LogLevel::Debug);
+    }
+
+    /**
+     * The provider whose order names the episode at each number, by the IDs of the episodes the
+     * order lists, or the provider the series is counted from where it lists none.
+     *
+     * @param array<string, array<string, ServerEpisode>> $lists
+     */
+    private static function listedBy(array $lists, OrderTarget $target): string
+    {
+        foreach ($lists as $list) {
+            foreach ($list as $episode) {
+                foreach ([ExternalIdScheme::Tvdb, ExternalIdScheme::Tmdb] as $scheme) {
+                    if (str_starts_with($episode->guid, $scheme->value . '://')) {
+                        return $scheme->label();
+                    }
+                }
+            }
+        }
+
+        return $target->provider()->label();
     }
 
     /**
@@ -194,7 +294,7 @@ final class EpisodeOrderPlanner
             return $held;
         }
 
-        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode), '', LogLevel::Debug);
+        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
     }
 
     /**
@@ -275,9 +375,10 @@ final class EpisodeOrderPlanner
      * @param array<string, list<HeldEpisode>> $held by path
      * @param bool $marksMove Whether the server keeps a watch mark by the episode rather than by the
      *                        item, as Plex and Emby do, so a change can move it to another file.
+     * @param bool $byFile Whether the server numbers each episode by its file, so the list is the provider's order.
      * @return list<PlannedEpisode>
      */
-    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true): array
+    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true, bool $byFile = false): array
     {
         usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
         $then = [];
@@ -293,7 +394,7 @@ final class EpisodeOrderPlanner
         }
         $origins = $marksMove ? WatchMarkMoves::origins($episodes, $then) : [];
 
-        return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins): PlannedEpisode {
+        return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins, $byFile): PlannedEpisode {
             $holds = null;
             foreach ($episode->paths as $path) {
                 $local = $mapper->toLocal($path);
@@ -307,7 +408,7 @@ final class EpisodeOrderPlanner
                 $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId]);
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile);
         }, $episodes);
     }
 

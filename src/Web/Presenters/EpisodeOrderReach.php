@@ -91,6 +91,7 @@ final readonly class EpisodeOrderReach
      * @param bool $predicts Whether `$why` counts what the server would show from TMDB's or TVDB's
      *                       episodes, which the card replaces with the count from the server's own
      *                       list of the order as soon as it has read it.
+     * @param string $off Why the button is off, which its tooltip says, '' while it is on.
      */
     public function __construct(
         public string $place,
@@ -106,6 +107,7 @@ final readonly class EpisodeOrderReach
         public string $connection = '',
         public string $typeLabel = '',
         public bool $predicts = false,
+        public string $off = '',
     ) {}
 
     /**
@@ -125,6 +127,12 @@ final readonly class EpisodeOrderReach
     public function predicting(bool $predicts): self
     {
         return clone($this, ['predicts' => $predicts]);
+    }
+
+    /** The same panel with its button off for this reason, or on for ''. */
+    public function withOff(string $off): self
+    {
+        return clone($this, ['off' => $off]);
     }
 
     /** The same panel with a sentence before its button. */

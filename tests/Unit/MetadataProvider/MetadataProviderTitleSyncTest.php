@@ -3080,6 +3080,37 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A media server set to an order that has none of the series' files at their own numbers does
+     * not move the series to it in any pass that covers the series, so the episodes stay in the
+     * order they are stored in and are not fetched again. Once the files fit that order, it answers.
+     */
+    public function testAPassDoesNotMoveASeriesToAServersOrderWithNoFileAtItsNumber(): void
+    {
+        $this->seriesInTwoSeasons();
+        $this->episodes->episodes['10|absolute|'] = [
+            new MetadataProviderEpisode(1, 2, null, '41', 'The Amber Gate', '2026-01-01', null),
+            new MetadataProviderEpisode(1, 3, null, '42', 'Salt and Copper', '2026-01-02', null),
+        ];
+        $this->sync([1]);
+        self::assertSame(
+            [['episode_order' => 'absolute', 'at_number' => 0], ['episode_order' => 'aired', 'at_number' => 1], ['episode_order' => 'alternate', 'at_number' => 2]],
+            $this->rows('SELECT episode_order, at_number FROM metadataprovider_episode_orders ORDER BY episode_order'),
+        );
+        $asked = count($this->episodes->asked);
+
+        $this->plex(1, ['episode_order' => 'absolute', 'remote_episode_order' => 'tvdbAbsolute']);
+        $this->sync([1]);
+
+        self::assertSame(['aired', 'aired', 'default'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']]);
+        self::assertCount($asked, $this->episodes->asked, 'The series is not fetched again.');
+
+        $this->exec("UPDATE metadataprovider_episode_orders SET at_number = 1, at_another = 1 WHERE episode_order = 'absolute'");
+        $this->sync([1]);
+
+        self::assertSame(['absolute', 'absolute', 'media_server'], [$this->row(1)['episode_order'], $this->row(1)['episode_order_request'], $this->row(1)['episode_order_source']], 'An order with a file at its number answers.');
+    }
+
+    /**
      * A new series whose files fit the Aired order has every other order fetched by the pass that
      * finds it too, as a scan fills in everything a new item needs, and Aired is not asked again,
      * because its episodes are the series' own list the pass stores.
@@ -4194,7 +4225,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         return new MetadataProviderTitleSync(
             new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider]),
             new MetadataProviderEpisodesRegistry([FakeMetadataProviderTitles::TYPE => $this->episodes]),
-            new EpisodeOrderChain($choices, $sourceIds, $libraries, new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider])),
+            new EpisodeOrderChain($choices, $sourceIds, $libraries, new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider]), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, $owedMerges),
             $anchors = new MetadataProviderAnchors($handler),
             new MetadataProviderAnchorCheck($anchors, $rows = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owedMerges), $handler),

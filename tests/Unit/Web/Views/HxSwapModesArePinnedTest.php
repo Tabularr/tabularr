@@ -361,6 +361,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
+        // A server's cell whose only read of the series is Set Episode Order's kept read replaces itself with the counts of that read.
+        'partials/review-matches-server-cell.php' => [
+            ['hx-get=(php)', 'outerHTML'],
+        ],
         // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [
             ['hx-target=closest tr', 'outerHTML'],

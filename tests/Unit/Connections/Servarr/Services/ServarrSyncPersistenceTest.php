@@ -30,6 +30,7 @@ use App\Core\Models\Result;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaWriteTransaction;
@@ -241,13 +242,16 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
 
     /**
      * A manager that answers it no longer holds a title keeps the title's identity, records one
-     * negative probe, and lets the title go, so none of its rows of the title stay.
+     * negative probe, and lets the title go, so none of its rows of the title stay. The
+     * connection holds a second title the pass does not ask about, so the answer is not one
+     * that lists none of the connection's titles.
      */
     #[DataProvider('products')]
     public function testRemoteAbsenceKeepsIdentityReleasesTheManagersRowsAndRecordsOneNegativeProbe(string $product): void
     {
         $service = $this->service($product);
         $service->syncChangedTitles($product, [$this->titlePath]);
+        $this->holdTitle(2, $product);
         $this->removed = true;
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
@@ -255,10 +259,93 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame([], $stats->getUpdatedTitleIds());
         self::assertSame([], $stats->getUpsertedFileIds());
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
-        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+        self::assertSame('2', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_titles'));
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
         self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
         self::assertSame([[1], [1]], $this->merged);
+    }
+
+    /**
+     * An answer that lists none of the titles a connection holds releases none of them, because
+     * an empty catalog or a wrong path mapping answers that way, and the warning names the
+     * connection and the count it kept.
+     */
+    #[DataProvider('products')]
+    public function testAnAnswerThatListsNoneOfTheConnectionsTitlesReleasesNoneAndSaysWhy(string $product): void
+    {
+        $spy = new SpyLogger();
+        $this->logger = $spy;
+        $service = $this->service($product);
+        $service->syncForceForDirectories($product, [], preferBulkPathLookup: true);
+        self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+        $filesBefore = $this->db->querySingle('SELECT count(*) FROM mediamanager_files');
+        $this->removed = true;
+
+        $stats = $service->syncForceForDirectories($product, [], preferBulkPathLookup: true);
+
+        self::assertSame([0, 0, 0, 2], $this->counts($stats));
+        self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+        self::assertSame($filesBefore, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
+        $titles = $product === 'sonarr' ? '2 series' : '2 movies';
+        self::assertContains(
+            $product . ' listed none of the ' . $titles . ' Tabularr holds for it, so Tabularr kept all of them as managed by ' . $product
+            . '. Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
+            $spy->messagesAt(LogLevel::Warning),
+        );
+    }
+
+    /** A connection that holds one title keeps it when the answer lists none, as it keeps many. */
+    #[DataProvider('products')]
+    public function testAnAnswerThatListsNotTheOneTitleAConnectionHoldsKeepsIt(string $product): void
+    {
+        $spy = new SpyLogger();
+        $this->logger = $spy;
+        $service = $this->service($product);
+        $service->syncChangedTitles($product, [$this->titlePath]);
+        $this->removed = true;
+
+        $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
+
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
+        $title = $product === 'sonarr' ? 'series' : 'movie';
+        self::assertContains(
+            $product . ' did not list the one ' . $title . ' Tabularr holds for it, so Tabularr kept it as managed by ' . $product
+            . '. Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
+            $spy->messagesAt(LogLevel::Warning),
+        );
+    }
+
+    /**
+     * The releases of one pass commit together, so a delete that fails partway through the second
+     * title rolls back the first title's release and the second title's earlier deletes.
+     */
+    #[DataProvider('products')]
+    public function testAFailedDeleteRollsBackEveryReleaseOfThePass(string $product): void
+    {
+        $service = $this->service($product);
+        $service->syncForceForDirectories($product, [], preferBulkPathLookup: true);
+        $this->seedTrackedFile(3, '/elsewhere/Third/third.mkv', 'Third', $product === 'sonarr' ? 'series' : 'movie');
+        $this->holdTitle(3, $product);
+        $neighborPath = Cast::toString($this->db->querySingle('SELECT title_path FROM media_titles WHERE id = 2'));
+        $titlesBefore = $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles');
+        $filesBefore = $this->db->querySingle('SELECT group_concat(media_file_id ORDER BY media_file_id) FROM mediamanager_files');
+        self::assertSame('1,2,3', $titlesBefore);
+        $this->execute('CREATE TEMP TRIGGER refuse_second_release BEFORE DELETE ON main.mediamanager_titles WHEN old.media_title_id = 2 BEGIN SELECT RAISE(ABORT, \'refused\'); END');
+        $this->removed = true;
+
+        $service->syncForceForDirectories($product, [$this->titlePath, $neighborPath], preferBulkPathLookup: true);
+
+        self::assertSame($titlesBefore, $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+        self::assertSame($filesBefore, $this->db->querySingle('SELECT group_concat(media_file_id ORDER BY media_file_id) FROM mediamanager_files'));
+    }
+
+    /** Gives connection 1 a row of the title, as a sync that matched it writes one. */
+    private function holdTitle(int $titleId, string $product): void
+    {
+        $this->execute(
+            'INSERT INTO mediamanager_titles (media_title_id, connection_id, service, created_at, updated_at) VALUES (:id, 1, :service, \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\')',
+            [':id' => $titleId, ':service' => $product],
+        );
     }
 
     /** A failed lookup leaves the title unprobed so recovery can retry it. */

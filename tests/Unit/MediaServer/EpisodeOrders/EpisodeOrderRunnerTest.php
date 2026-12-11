@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaServer\EpisodeOrders;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
@@ -28,6 +29,7 @@ use App\MediaServer\WatchHistory\WatchState;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\FakePlexmatchReader;
 use Tests\Support\FakeShowOrders;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Setting, pinning, and undoing an order against the real schema and a media server in memory. */
@@ -347,6 +349,32 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame(['Reading Some Show.', 'Some Show was left out. Plex no longer lists this order.'], $said);
+    }
+
+    /**
+     * The closing line of a run says that the log of the run names the series and the files it
+     * leaves out of its sentence, so the stored log keeps a line for each series, and the lab found
+     * it held the closing line alone (lab guest 1159, 2026-12-11, job 17).
+     */
+    public function testTheStoredLogOfTheRunNamesASeriesThatWasLeftOut(): void
+    {
+        $this->logger = $spy = new SpyLogger();
+
+        $this->setOrder('order:nothing');
+
+        self::assertContains('Some Show was left out. Plex no longer lists this order.', $spy->messagesAt(LogLevel::Info));
+    }
+
+    /** The stored log names every file the server's list of the order puts at another episode, which the closing line counts. */
+    public function testTheStoredLogOfTheRunNamesEveryFileTheListPutsAtAnotherEpisode(): void
+    {
+        $this->logger = $spy = new SpyLogger();
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a'];
+
+        $this->setOrder('order:tvdbAiring');
+
+        self::assertContains("Some Show is set. Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four.", $spy->messagesAt(LogLevel::Info));
     }
 
     public function testWithoutPuttingBackTheMarksThatMovedAreCounted(): void

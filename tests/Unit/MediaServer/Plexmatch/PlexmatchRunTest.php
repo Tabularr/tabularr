@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Library\Merge\MetadataMergeService;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchNoLine;
 use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchRefusal;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
@@ -598,6 +599,46 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertSame(['Its .plexmatch by Tabularr is still there. Remove .plexmatch Files takes it away.'], $result->details);
     }
 
+    /** A run that finds no line writes nothing and says why, naming the cause its plan found. */
+    public function testARunWithoutALineWritesNothingAndSaysWhy(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertRefused(PlexmatchRefusal::NoLines, $result);
+        self::assertSame(PlexmatchNoLine::Unsure, $result->noLine);
+        self::assertNull($this->file());
+    }
+
+    /**
+     * A run that finds no line remembers why for the series' card, a dry run remembers nothing, and
+     * a later run that decides otherwise forgets it.
+     */
+    public function testARunWithoutALineIsRememberedUntilARunDecidesOtherwise(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
+
+        $this->plexmatchRun(dryRun: true)->write($this->folder);
+        self::assertSame([], $this->remembered(), 'A dry run changes nothing.');
+
+        $this->plexmatchRun()->write($this->folder);
+        self::assertSame([1 => [PlexmatchNoLine::Unsure, 'The Movie Database (Aired)']], $this->remembered());
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'sure'");
+        $this->plexmatchRun()->write($this->folder);
+        self::assertSame([], $this->remembered(), 'The run wrote lines, so the card offers the button again.');
+    }
+
+    /** @return array<int, array{PlexmatchNoLine, string}> */
+    private function remembered(): array
+    {
+        $read = $this->noLines()->current([1]);
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+
+        return array_map(static fn(array $found): array => [$found['cause'], $found['order']], $read->getValue());
+    }
+
     public function testAFolderOfNoSeriesIsRefused(): void
     {
         self::assertRefused(PlexmatchRefusal::NotSeries, $this->plexmatchRun()->write(dirname($this->folder)));
@@ -704,6 +745,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
             $sync,
             $this->handler(),
             $this->writers(),
+            $this->noLines(),
         );
     }
 

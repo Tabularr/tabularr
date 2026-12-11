@@ -6,6 +6,9 @@ namespace App\Web\Presenters;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
+use App\MediaServer\EpisodeOrders\PlannedEpisode;
+use App\MediaServer\EpisodeOrders\ShownAs;
 
 /**
  * What one media server shows of one series on Metadata Matches' Episode Matching area: how many of the
@@ -34,6 +37,30 @@ final readonly class EpisodeServerShows
     public static function of(array $row, bool $readsHints, string $typeLabel): self
     {
         return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0);
+    }
+
+    /**
+     * What the server shows of the series by the read Set Episode Order in Media Servers kept, each
+     * file once by its path: how many files it shows as another episode or as none, with a file it
+     * shows in season 0 counted apart as a special, as a sync's count leaves the specials out.
+     *
+     * @param EpisodeOrderPlan $shownNow The server's episodes, each with what it shows of its file now.
+     */
+    public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel): self
+    {
+        $special = static fn(PlannedEpisode $episode): bool => $episode->now->season === 0;
+        $counted = static fn(ShownAs $shown, bool $ofSpecials): int => $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->shownNow === $shown && $special($episode) === $ofSpecials);
+
+        return new self(
+            0,
+            $name,
+            '',
+            $shownNow->files(static fn(PlannedEpisode $episode): bool => !$special($episode)),
+            $counted(ShownAs::Another, false),
+            $counted(ShownAs::Unmatched, false),
+            typeLabel: $typeLabel,
+            specials: $counted(ShownAs::Another, true),
+        );
     }
 
     /** Whether every file the server shows as the wrong episode is a special. */

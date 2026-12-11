@@ -899,6 +899,8 @@ class ServarrSyncService implements MediaManagerScanSync
         $unmatchedTitleIds = [];
         /** @var array<int, int> $releasedConnectionOf the connection of each title it answered it no longer holds, by title */
         $releasedConnectionOf = [];
+        /** @var array<int, ServarrContext> $releasingContexts the context of each connection in $releasedConnectionOf, by connection */
+        $releasingContexts = [];
         /** @var list<int> $matchedTitleIds titles that matched, so any stale absence row must go */
         $matchedTitleIds = [];
         /** @var list<int> $unplacedTitleIds albums no answer placed or ruled out, so any absence row must go */
@@ -1106,6 +1108,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 if (!$consultedFailedBulkMap && !$lookupSkipped && $this->fetchFailures->count() === $lookupFailuresBefore) {
                     $unmatchedTitleIds[] = (int) $titleRow['id'];
                     $releasedConnectionOf[(int) $titleRow['id']] = $verdictConnectionId;
+                    $releasingContexts[$verdictConnectionId] = $context;
                     $titleVerdicts[$verdictConnectionId]['unmatched'][] = $titlePath;
                     $reason = $service . ' lists no title in this folder';
                 } else {
@@ -1331,6 +1334,7 @@ class ServarrSyncService implements MediaManagerScanSync
             );
             foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
                 $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
+                $releasingContexts[$bucket['context']->getDbId() ?? 0] = $bucket['context'];
             }
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no
@@ -1375,14 +1379,13 @@ class ServarrSyncService implements MediaManagerScanSync
             // answered that it lists no title in the folder go, and the merge below draws a title
             // that lost rows again from the sources that still hold it. A manager that did not
             // answer is in neither list and changes nothing.
-            foreach ($releasedConnectionOf as $releasedTitleId => $releasedConnectionId) {
-                if ($releasedConnectionId <= 0 || isset($syncedTitleIds[$releasedTitleId])) {
-                    continue;
-                }
-                $released = $this->servarrTitleRepository->release($releasedTitleId, $releasedConnectionId)->log($this->resultHandler, __METHOD__);
-                if ($released->isSuccess() && $released->getValue() === true) {
-                    $syncedTitleIds[$releasedTitleId] = true;
-                }
+            $releasing = array_filter(
+                $releasedConnectionOf,
+                static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]),
+                ARRAY_FILTER_USE_BOTH,
+            );
+            foreach ($this->releaseTitles($releasing, $releasingContexts) as $releasedTitleId) {
+                $syncedTitleIds[$releasedTitleId] = true;
             }
             $this->logger->verbose(sprintf(
                 'Recorded %s title(s) as probed with no Servarr match.',
@@ -1441,6 +1444,94 @@ class ServarrSyncService implements MediaManagerScanSync
         )));
 
         return $stats;
+    }
+
+    /**
+     * Releases each title whose manager answered that it lists no title in the title's folder, all
+     * in one transaction, and returns the titles that lost rows.
+     *
+     * A connection whose answer lists none of the titles it holds keeps all of them, because an
+     * empty catalog or a wrong path mapping answers that way for every title at once, and the
+     * releases would empty the connection until a later sync wrote every row again. A failed
+     * delete rolls back every release of the pass, so no title is left half released.
+     *
+     * @param array<int, int> $releasing the connection of each title to release, by title
+     * @param array<int, ServarrContext> $contexts each connection's context, by connection
+     * @return list<int>
+     */
+    private function releaseTitles(array $releasing, array $contexts): array
+    {
+        /** @var array<int, array<int, true>> $byConnection */
+        $byConnection = [];
+        foreach ($releasing as $titleId => $connectionId) {
+            $byConnection[$connectionId][$titleId] = true;
+        }
+
+        /** @var list<array{int, int}> $pairs */
+        $pairs = [];
+        foreach ($byConnection as $connectionId => $titleIds) {
+            $held = $this->servarrTitleRepository->heldTitleIds($connectionId)->log($this->resultHandler, __METHOD__);
+            if ($held->isFailure()) {
+                continue;
+            }
+            $heldIds = array_fill_keys($held->getValue(), true);
+            if ($heldIds !== [] && array_diff_key($heldIds, $titleIds) === []) {
+                $this->warnEveryTitleKept($contexts[$connectionId] ?? null, $connectionId, count($heldIds));
+                continue;
+            }
+            foreach (array_keys($titleIds) as $titleId) {
+                $pairs[] = [$titleId, $connectionId];
+            }
+        }
+        if ($pairs === []) {
+            return [];
+        }
+
+        /** @var list<int> $released */
+        $released = [];
+        $written = $this->mediaWriteTransaction->run(function () use ($pairs, &$released): Result {
+            // A retried transaction starts its list again, because the rollback undid its deletes.
+            $released = [];
+            foreach ($pairs as [$titleId, $connectionId]) {
+                $result = $this->servarrTitleRepository->release($titleId, $connectionId);
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                if ($result->getValue() === true) {
+                    $released[] = $titleId;
+                }
+            }
+
+            return Result::successWithInt(count($released), 'Released the titles their managers no longer hold.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        });
+        if (!$written instanceof Result) {
+            return [];
+        }
+        $written->log($this->resultHandler, __METHOD__);
+
+        return $written->isSuccess() ? $released : [];
+    }
+
+    /**
+     * Warns that a connection listed none of the titles it holds, so the sync kept all of them,
+     * and names the connection and how many titles it kept.
+     */
+    private function warnEveryTitleKept(?ServarrContext $context, int $connectionId, int $held): void
+    {
+        $name = $context !== null ? self::connectionName($context) : 'Connection ' . $connectionId;
+        $singular = match (true) {
+            $context === null => 'title',
+            $context->isLidarr() => 'album',
+            default => $context->getEntityLabel(),
+        };
+        $plural = $singular === 'series' ? $singular : $singular . 's';
+        $check = ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
+        $message = $held === 1
+            ? sprintf('%1$s did not list the one %2$s Tabularr holds for it, so Tabularr kept it as managed by %1$s.', $name, $singular)
+            : sprintf('%1$s listed none of the %2$s Tabularr holds for it, so Tabularr kept all of them as managed by %1$s.', $name, CountFormatter::withNoun($held, $singular, $plural));
+
+        $this->logger->warning($message . $check, LogCategory::forClass(self::class));
     }
 
     /** The connection's own name, or its type's label when it has none. */

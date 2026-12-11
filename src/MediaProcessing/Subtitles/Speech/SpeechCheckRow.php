@@ -63,6 +63,19 @@ final readonly class SpeechCheckRow
         return $speeds;
     }
 
+    /**
+     * The subtitle file's size and modified time in a file's key, which ends with them and then
+     * the video's, see {@see SpeechCheckSubject::key()}. It is read from the end, because neither
+     * stamp holds a bar and a path can.
+     */
+    private static function fileStampOf(string $key): string
+    {
+        $videoBar = strrpos($key, '|');
+        $fileBar = $videoBar === false ? false : strrpos(substr($key, 0, $videoBar), '|');
+
+        return $videoBar === false || $fileBar === false ? '' : substr($key, $fileBar + 1, $videoBar - $fileBar - 1);
+    }
+
     /** @param array<string, mixed> $row */
     public static function fromRow(array $row): self
     {
@@ -79,7 +92,7 @@ final readonly class SpeechCheckRow
                 RowCast::string($row['video_stamp']),
                 RowCast::nullableString($row['subtitle_language'] ?? null) ?? '',
                 $path,
-                $path === null ? '' : (string) substr($key, (int) strrpos($key, '|') + 1),
+                $path === null ? '' : self::fileStampOf($key),
                 RowCast::nullableInt($row['stream_order'] ?? null),
                 RowCast::nullableString($row['unique_id'] ?? null),
                 RowCast::nullableInt($row['new_subtitle_id'] ?? null),

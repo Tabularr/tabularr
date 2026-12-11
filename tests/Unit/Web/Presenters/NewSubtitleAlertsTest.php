@@ -440,6 +440,18 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertStringNotContainsString('speech', $alerts->measured);
     }
 
+    /**
+     * A row whose check against the audio waits shows no green check and is not under No Alerts,
+     * because the check may yet find that the lines need a sync, and the row says that it waits.
+     */
+    public function testAWaitingSpeechCheckTakesTheGreenCheckAwayAndKeepsTheRowOutOfNoAlerts(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::waiting());
+
+        self::assertFalse($alerts->isQuiet());
+        self::assertNotContains(NewSubtitleAlertKind::NoAlerts, NewSubtitleAlertKind::fromMask($alerts->kinds));
+    }
+
     private static function comparison(int $offsetMs): SubtitleComparison
     {
         return SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, $offsetMs, SubtitleSpeed::None, 412, 450, 430, 0.85), 'English (track 2)', 'track:text:order:2', 5);

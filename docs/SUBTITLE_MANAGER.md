@@ -557,7 +557,13 @@ another part's line comes after, and the offset and factor ranges above.
   `R111KeptSpeechChecksMeetTheCrossingRule` applies the rule once to the checks kept from before
   it: a check that moves the lines in several parts holds no times of the lines, so it waits to be
   checked again, from the kept speech profile where there is one, and its New Subtitles row is read
-  again.
+  again. It does this in one transaction, because a step that stopped between a check and its row
+  would leave the row with the alerts of the old answer, and the step run again takes only the
+  kept checks. Many of those checks are of a subtitle file a sync has written since, and
+  `SpeechChecks::settle()` takes away a waiting check whose file's size or modified time no longer
+  matches its key before it asks for a profile, so no video is read again for a check that nothing
+  shows. Read Audio for Subtitle Checks takes batch after batch of `SpeechChecks::RUN_BATCH` checks
+  while each batch settles a full one, so such a backlog is checked in one run.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
@@ -686,7 +692,7 @@ hash is the key the caller gives the track's content.
 | A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
 | Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it, because the page lists the subtitles that arrive and those changed from outside Tabularr, and a change Tabularr made is neither. |
 | Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. |
-| A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. |
+| A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. A subtitle of the video that still waits, and that nobody ignored, keeps its reason and is listed again at the time of the scan (`NewSubtitleRow::listedAgain()`), so the alerts kept from the old video no longer hold and Read New Subtitles reads it, and asks for its check against the audio, under the new video. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
 | Tabularr embeds a subtitle file it knows by content | `contentEmbedded($subtitleHash, $newVideoFileId, $trackNumber, $trackHash)` | Finds the media item's file row with that content and calls `subtitleEmbedded()`. A content the page holds no file of is an existing subtitle the page never listed, so nothing is listed. |
 | The top bar | `waitingCount()` | Counts the rows the settings keep that wait and name a live file. An ignored row never counts. |
@@ -913,7 +919,7 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `no_language_tag` | The `language` fact as a note |
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
-| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check |
+| `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which a row whose check against the audio waits is not, because the check may still find a change |
 
 ### Mark as Checked of a large selection
 

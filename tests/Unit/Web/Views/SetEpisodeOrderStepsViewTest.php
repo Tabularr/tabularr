@@ -180,6 +180,27 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
+     * Order Now in the list of several series names the order a show matched to nothing follows by
+     * the name a card gives it, because Plex lists no order for such a show, and the lab's dialog
+     * showed Plex's key `tmdbAiring` there.
+     */
+    public function testOrderNowNamesAnOrderPlexDoesNotListAsTheCardNamesIt(): void
+    {
+        $series = new ServerShow('900', 'tv.plex.agents.none://1', 'Some Show', 2015, '1', 'TV Shows', '', [], 'tmdbAiring', null, 47);
+
+        $html = self::render('partials/set-episode-order/row.php', [
+            'preview'    => new OrderPreview(7, 'Some Show', [$series], null, '', null),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
+        self::assertSame('TMDB Aired, the library\'s default', trim(html_entity_decode((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? '')), ENT_QUOTES | ENT_HTML5)));
+        self::assertStringNotContainsString('tmdbAiring<', $html);
+    }
+
+    /**
      * The reason a series cannot be set is a sentence, so it stands in its Result cell as muted text,
      * as Order Now's note does, and not in a chip, which holds a name or a count. It wraps inside the
      * cell, cut to two lines with the whole reason on hover, so a long reason never grows its row

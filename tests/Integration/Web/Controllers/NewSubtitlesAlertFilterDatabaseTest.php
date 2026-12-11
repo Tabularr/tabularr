@@ -9,6 +9,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\System\ReadNewSubtitlesSystemTask;
@@ -52,7 +53,9 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
             ]);
         }
         $this->db->exec('UPDATE media_files SET library_id = 1');
-        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en']);
+        // No check against the audio is asked for by itself, because a check that waits keeps a
+        // row from the green check, and these rows are about what the read of the text finds.
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => SpeechCheckSetting::WhenAsked->value]);
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::noReference(time())));
     }
 

@@ -341,6 +341,39 @@ final class SpeechChecksTest extends TestCase
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'The kept profile is of track 1.');
     }
 
+    /**
+     * A waiting check of a subtitle file that changed since it was asked is about a version of the
+     * file that is gone, and nothing shows a check under its key, because the page asks under the
+     * file's new size and modified time. It is taken away rather than read for, so no video is
+     * read again for it, as for a check the update to the rule for parts that cross set waiting.
+     */
+    public function testAWaitingCheckOfASubtitleFileThatChangedIsTakenAwayWithoutAskingForTheProfile(): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+        $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
+        $this->rewrite($subject, SpeechProgram::srt(7_300) . "\n");
+
+        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
+
+        self::assertSame([], $this->checks->known([$subject]), 'The check of the old version is taken away.');
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'), 'No profile is asked for, so no video is read.');
+    }
+
+    /** A waiting check of a subtitle file that changed is taken away even while its video's profile is kept, rather than kept under a key nothing asks for. */
+    public function testAWaitingCheckOfASubtitleFileThatChangedIsNotAlignedFromAKeptProfile(): void
+    {
+        $subject = $this->subtitle(SpeechProgram::srt(7_300));
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+        $this->keepProgram();
+        $this->rewrite($subject, SpeechProgram::srt(7_300) . "\n");
+
+        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
+
+        self::assertSame([], $this->checks->known([$subject]));
+        self::assertSame('', $this->checks->owedState()->getValue());
+    }
+
     public function testARunStopsWhenAskedTo(): void
     {
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
@@ -357,6 +390,15 @@ final class SpeechChecksTest extends TestCase
         clearstatcache();
 
         return new SpeechCheckSubject(7, '1000:1700000000', 'en', $path, (string) filesize($path) . ':' . (string) filemtime($path), newSubtitleId: 3);
+    }
+
+    /** Writes the subtitle file again with other bytes, so its size and modified time no longer match its check's key. */
+    private function rewrite(SpeechCheckSubject $subject, string $srt): void
+    {
+        self::assertNotNull($subject->filePath);
+        file_put_contents($subject->filePath, $srt);
+        touch($subject->filePath, time() + 60);
+        clearstatcache();
     }
 
     private function mainOf(): MainDatabase

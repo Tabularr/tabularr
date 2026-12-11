@@ -22,6 +22,8 @@ final readonly class PlexmatchResult
         public ?PlexmatchRefusal $refusal = null,
         public string $orderName = '',
         public ?Result $failure = null,
+        /** Why a refusal for want of a line found none, see {@see PlexmatchPlan::noLine()}. */
+        public ?PlexmatchNoLine $noLine = null,
     ) {}
 
     public static function refused(PlexmatchRefusal $refusal, string $orderName = ''): self
@@ -56,6 +58,11 @@ final readonly class PlexmatchResult
     /** @param list<string> $details */
     public function withDetails(array $details): self
     {
-        return new self($this->kind, $this->summary, [...$this->details, ...$details], $this->file, $this->refusal, $this->orderName, $this->failure);
+        return new self($this->kind, $this->summary, [...$this->details, ...$details], $this->file, $this->refusal, $this->orderName, $this->failure, $this->noLine);
+    }
+
+    public function withNoLine(?PlexmatchNoLine $noLine): self
+    {
+        return new self($this->kind, $this->summary, $this->details, $this->file, $this->refusal, $this->orderName, $this->failure, $noLine);
     }
 }
