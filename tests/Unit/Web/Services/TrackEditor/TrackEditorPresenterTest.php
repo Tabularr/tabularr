@@ -423,9 +423,14 @@ final class TrackEditorPresenterTest extends TestCase
         foreach ($languageUtils->getIso2ToNameMap() as $iso2 => $name) {
             $expected[] = ['value' => strtolower($iso2), 'label' => $iso2 . ' (' . $name . ')'];
         }
+        // A regional tag shows its name beside it where the language field shows one, as pt-BR
+        // reads "pt-BR Portuguese (Brazil)", and stands alone where the field shows none.
+        $names = $languageUtils->displayNameMap();
         foreach ($languageUtils->getCommonRegionalTags() as $tag) {
-            $expected[] = ['value' => $tag, 'label' => $tag];
+            $expected[] = ['value' => $tag, 'label' => isset($names[$tag]) ? $tag . ' ' . $names[$tag] : $tag];
         }
+        self::assertContains(['value' => 'pt-BR', 'label' => 'pt-BR Portuguese (Brazil)'], $expected);
+        self::assertContains(['value' => 'es-419', 'label' => 'es-419 Spanish (Latin America)'], $expected);
         $presenter = new TrackEditorPresenter(
             self::createStub(MediaFileRepository::class),
             self::createStub(MediaInfoRepository::class),

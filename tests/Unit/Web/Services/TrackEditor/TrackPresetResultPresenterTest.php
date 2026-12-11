@@ -188,6 +188,23 @@ final class TrackPresetResultPresenterTest extends TestCase
         self::assertSame('ja', $this->group($view, 'audio')['before'][2]['language'], 'A three-letter tag reads as its two-letter code.');
     }
 
+    /** A track whose language states a region or a script keeps it, as Edit Tracks shows it, so pt-BR does not read as pt. */
+    public function testARegionalTagKeepsItsRegionAndScript(): void
+    {
+        $view = $this->present(['version' => 2, 'text' => ['missing_language' => ['mode' => 'language', 'language' => 'fr']]], $this->snapshot([
+            $this->make(0, StreamKind::Video, 0, '', '', 'HEVC', height: 1080),
+            // A snapshot holds the language alone and the whole tag the file states, as MediaInfo reads them.
+            $this->make(1, StreamKind::Text, 0, 'pt', 'Portuguese', 'UTF-8', rawLanguage: 'pt-BR'),
+            $this->make(2, StreamKind::Text, 1, 'es', 'Spanish', 'UTF-8', rawLanguage: 'es-419'),
+            $this->make(3, StreamKind::Text, 2, 'zh', 'Chinese', 'UTF-8', rawLanguage: 'zh-hant'),
+            $this->make(4, StreamKind::Text, 3, 'ja', 'Japanese', 'UTF-8', rawLanguage: 'jpn'),
+        ]));
+        $text = $this->group($view, 'text');
+
+        self::assertSame(['pt-BR', 'es-419', 'zh-Hant', 'ja'], array_column($text['before'], 'language'));
+        self::assertSame(['pt-BR', 'es-419', 'zh-Hant', 'ja'], array_column($text['after'], 'language'));
+    }
+
     public function testRolesAndFlagsAreBadges(): void
     {
         $text = $this->group($this->present(['version' => 2]), 'text');
@@ -430,14 +447,14 @@ final class TrackPresetResultPresenterTest extends TestCase
     }
 
     /** @param array<string, bool> $flags */
-    private function make(int $order, StreamKind $kind, int $kindOrder, string $language, string $title, string $format, ?int $channels = null, array $flags = [], ?int $height = null): TrackSnapshot
+    private function make(int $order, StreamKind $kind, int $kindOrder, string $language, string $title, string $format, ?int $channels = null, array $flags = [], ?int $height = null, ?string $rawLanguage = null): TrackSnapshot
     {
         $states = [];
         foreach (['default', 'forced', 'enabled', 'hearing_impaired', 'visual_impaired', 'commentary', 'original'] as $name) {
             $states[$name] = TrackFlagState::fromNullable($flags[$name] ?? ($name === 'enabled'));
         }
 
-        return TrackSnapshotFactory::create('uid-' . $order, $kind, $order, $kindOrder, $language, $language, $title, $format, $channels, '', '', $states, height: $height);
+        return TrackSnapshotFactory::create('uid-' . $order, $kind, $order, $kindOrder, $language, $rawLanguage ?? $language, $title, $format, $channels, '', '', $states, height: $height);
     }
 
     /** @param list<TrackSnapshot> $tracks */

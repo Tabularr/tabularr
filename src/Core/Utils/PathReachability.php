@@ -189,21 +189,26 @@ final class PathReachability
      *
      * It probes the real filesystem and reads the real registry and the real platform. The
      * rule itself lives in {@see classify()}, which takes all three as arguments.
-     * `$mountsUnknown` is as {@see explain()} describes it.
+     * `$mountsUnknown` is as {@see explain()} describes it. `$spell` spells the folder above the
+     * path that the sentence names, so the Add Library Path dialog can name it as Show Paths As
+     * says, and without it the folder is spelled as the server holds it.
+     *
+     * @param (\Closure(string): string)|null $spell
      */
-    public static function verdict(string $path, bool $mountsUnknown = false): ReachabilityVerdict
+    public static function verdict(string $path, bool $mountsUnknown = false, ?\Closure $spell = null): ReachabilityVerdict
     {
         $verdict = self::platformVerdict($path);
         if ($verdict->message !== '') {
             return $verdict;
         }
-
         // Nothing platform-specific to say. "Does not exist on disk" is true of a folder
         // whose name is misspelled, a folder that is really a file, a folder the app is
         // not allowed to read, a mount point whose whole subtree is gone and a share that
         // answers with an error, and those five need five different things done about them.
         // So the filesystem is asked.
-        return new ReachabilityVerdict(self::diagnose($path, self::stateProbe(), shape: InstallShape::current(), mountsUnknown: $mountsUnknown));
+        $diagnosis = self::diagnosis($path, self::stateProbe(), shape: InstallShape::current(), mountsUnknown: $mountsUnknown);
+
+        return new ReachabilityVerdict($spell === null ? $diagnosis->text() : $diagnosis->spelled($spell));
     }
 
     /**

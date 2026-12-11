@@ -121,7 +121,7 @@ $titleDepthCombo = [
                             <input type="text" dir="auto" id="path-input" class="control control--mono" name="path" required
                                    hx-post="/settings/libraries/validate-path"
                                    hx-trigger="input changed delay:500ms, path-recheck"
-                                   hx-params="path,orig_path" hx-target="#path-input-status" hx-swap="innerHTML">
+                                   hx-params="path,orig_path,library_config_key" hx-target="#path-input-status" hx-swap="innerHTML">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden
                                     data-directory-scope="library-path"
                                     aria-label="Choose Library Path" data-tooltip="Choose a folder">

@@ -20,13 +20,12 @@
     min-height: 0;
 }
 
-/* The picker is as wide as the preset name it shows, beside the Modified mark, so the name is
-   never cut. The name and the description narrow first, and when the header still has no room,
-   its fields move to a second row. */
+/* The picker takes the width of the Preset list of the Column, Filter, and Style Preset Builders
+   from the shared rule its combobox names, so a long preset name is cut there as it is in theirs,
+   and the Name field shows it whole. Its host may narrow, which the combobox follows, and when the
+   header has no room its fields move to a second row. */
 .tpb-preset-select {
-    flex: none;
     min-width: 0;
-    max-width: 100%;
 }
 
 /* A label and its field, which move to the header's second row together. */
@@ -719,7 +718,7 @@
 /* One track: its position, language, name and flags. */
 .tpb-result-track {
     display: grid;
-    grid-template-columns: 2rem 2.2rem minmax(0, 1fr) auto;
+    grid-template-columns: 2rem 3rem minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-3);
     min-height: 1.9rem;
@@ -753,9 +752,14 @@
     text-align: right;
 }
 
+/* A track's whole language tag, such as pt-BR or zh-Hant, which its 3rem column holds on one
+   line. A longer tag, which few files state, is cut at the end of the column. */
 .tpb-result-language {
+    overflow: hidden;
     color: var(--text);
     font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .tpb-result-name {

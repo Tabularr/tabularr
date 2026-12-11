@@ -30,6 +30,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\PathMessage;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -621,7 +622,7 @@ class LibraryController
         }
 
         if (!is_dir($path)) {
-            return $answer(PathStatusPresenter::unreachable(PathReachability::verdict($path), $path));
+            return $answer(PathStatusPresenter::unreachable(PathReachability::verdict($path, spell: $this->pathDisplay->display(...)), $path));
         }
 
         $boundary = AppFileBoundary::folderRefusal($path, $this->config);
@@ -632,20 +633,21 @@ class LibraryController
             );
         }
 
-        $duplicate = $this->pathAlreadyConfigured($path, trim(Cast::toString($request->getBodyParams()['orig_path'] ?? '')));
-        if ($duplicate !== '') {
+        $body = $request->getBodyParams();
+        $overlap = $this->overlappingLibraryPath($path, trim(Cast::toString($body['orig_path'] ?? '')), trim(Cast::toString($body['library_config_key'] ?? '')));
+        if ($overlap !== null) {
             return $answer(
-                '<span class="dir-status--warn"><i class="' . Icon::StatusWarning->classes() . '"></i>'
-                . ' Folder exists, but it is already covered by <code>'
-                . ViewEscape::escape($this->pathDisplay->display($duplicate)) . '</code>.</span>',
+                '<span class="dir-status--error"><i class="' . Icon::StatusNegative->classes() . '"></i> '
+                . ViewEscape::escape($overlap->spelled($this->pathDisplay->display(...))) . '</span>',
             );
         }
 
         // The two answers below carry `data-folder-exists`, which is how the dialog knows to ask
-        // the media servers about this folder. A covered folder is refused on save, so it does not.
+        // the media servers about this folder. A folder that overlaps a library path is refused
+        // on save, so it does not.
         //
-        // Whether the app can write into it, asked by writing. The folder exists and is not
-        // already covered, so this is the last thing left to say about it, and saying it
+        // Whether the app can write into it, asked by writing. The folder exists and overlaps
+        // no library path, so this is the last thing left to say about it, and saying it
         // while the dialog is open is what stops a library being added that every task will
         // later refuse one job log at a time. The Access field is left alone: read only is a
         // choice the user makes, and the app pre-selecting it would hide the fault behind a
@@ -929,42 +931,40 @@ class LibraryController
     }
 
     /**
-     * The configured path that already covers `$candidate`, whether as itself, an ancestor
-     * or a descendant, or '' when none does. `$origPath`, the path being edited, never
-     * counts against itself.
+     * The refusal for `$candidate` when it overlaps a library path, or null when it overlaps none.
+     * `$origPath`, the path being edited, never counts against itself.
      *
-     * It is checked across every library, unlike the overlap rejection in
-     * {@see upsertPath()}, which refuses an overlap only inside the same library. Two
-     * libraries pointing at the same tree is a supported if unusual setup, so this reports
-     * rather than blocks. Accepting a folder the scanner already walks under another name
-     * is how a library ends up double-counting.
+     * It is the sentence the save refuses the folder with, {@see LibraryPathOverlap::refusal()},
+     * so the line under the Path field says which path holds which as the save would. A path of
+     * another library than `$libraryKey`, the one the dialog adds the path to, is named with its
+     * library, because the save refuses an overlap across libraries too.
      */
-    private function pathAlreadyConfigured(string $candidate, string $origPath): string
+    private function overlappingLibraryPath(string $candidate, string $origPath, string $libraryKey): ?PathMessage
     {
         $normalized = PathNormalizer::normalize($candidate);
         $orig = PathNormalizer::normalize($origPath);
         if ($normalized === '' || $normalized === '/') {
-            return '';
+            return null;
         }
 
-        $result = $this->libraryRepository->listPathStrings()->log($this->resultHandler, __METHOD__);
+        $result = $this->libraryRepository->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            return '';
+            return null;
         }
 
-        foreach ($result->getValue() as $existing) {
-            $existingNorm = PathNormalizer::normalize(Cast::toString($existing));
-            if ($existingNorm === '' || $existingNorm === '/' || $existingNorm === $orig) {
-                continue;
-            }
-            if ($existingNorm === $normalized
-                || str_starts_with($normalized, $existingNorm . '/')
-                || str_starts_with($existingNorm, $normalized . '/')) {
-                return $existingNorm;
+        foreach ($result->getValue() as $library) {
+            foreach (is_array($library['paths'] ?? null) ? $library['paths'] : [] as $entry) {
+                $existing = PathNormalizer::normalize(Cast::toString(is_array($entry) ? ($entry['path'] ?? '') : ''));
+                if ($existing === '' || $existing === '/' || $existing === $orig || !PathNormalizer::pathsOverlap($normalized, $existing)) {
+                    continue;
+                }
+                $otherLibrary = Cast::toString($library['config_key'] ?? '') === $libraryKey ? null : LogText::name(Cast::toString($library['name'] ?? ''));
+
+                return LibraryPathOverlap::refusal($normalized, $existing, otherLibrary: $otherLibrary);
             }
         }
 
-        return '';
+        return null;
     }
 
     /**

@@ -61,7 +61,8 @@ $presetCombo = ViewEscape::jsonAttribute([
     'name' => 'track_preset_id',
     'value' => (string) $id,
     'options' => $presetOptions ?? [],
-    'className' => 'combobox--fit combobox--fit-value',
+    // The class the Column, Filter, and Style Preset Builders name, so the list is as wide as theirs.
+    'className' => 'shared-builder-preset-select',
 ]);
 $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []] + ($suggestions ?? ['languages' => [], 'formats' => []]));
 ?>
@@ -74,7 +75,7 @@ $suggestionData = ViewEscape::jsonAttribute(['entries' => $languageEntries ?? []
         </div>
         <div class="modal-header__toolbar modal-header__toolbar--wrap" data-tpb-view="default export import">
             <label class="shared-builder-field-label" for="track-preset-selector-input">Preset</label>
-            <div id="track-preset-selector" class="shared-builder-preset-select tpb-preset-select" data-combo="<?= $presetCombo ?>"></div>
+            <div id="track-preset-selector" class="tpb-preset-select" data-combo="<?= $presetCombo ?>"></div>
             <div class="shared-builder-hamburger-wrap">
                 <button class="shared-builder-hamburger-btn" type="button" data-track-preset-menu-toggle
                         aria-label="Preset menu" aria-expanded="false" aria-haspopup="menu">
