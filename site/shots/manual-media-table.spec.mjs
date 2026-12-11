@@ -349,12 +349,34 @@ shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) 
     return modal;
 });
 
+/**
+ * Chooses TMDB, TVDB, or Both for Series Matching on Settings, Metadata, and saves the page.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {"TMDB" | "TVDB" | "Both"} choice
+ */
+async function seriesMatching(page, choice) {
+    await open(page, "/settings/metadata");
+    const group = page.getByRole("radiogroup", {name: "Series Matching"});
+    if (await group.getByRole("radio", {name: choice, exact: true}).isChecked()) {
+        return;
+    }
+    await group.locator("label").filter({hasText: new RegExp(`^${choice}$`)}).click();
+    const saved = page.waitForResponse((response) => new URL(response.url()).pathname === "/settings/metadata/save");
+    await page.locator('button[type="submit"][form="settings-metadata-form"], #settings-metadata-form button[type="submit"]').first().click();
+    await saved;
+    await settle(page);
+}
+
 // Metadata Matches on Title: No Match, on With Candidates and its Series tab with a folder named only The Office, whose three
 // candidates, The Office (2024), The Office (2005), and The Office (2001), share its name, so with no year to tell
 // them apart none leads by enough for Tabularr to choose and a person decides. The first candidate's details are
 // open, so the shot shows what its score is made of. The showcase build scores the candidates with the app's own
 // matcher, as a scan scores them, and the shot finds the title by its own heading, so a later run shows it too.
-shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => {
+// The showcase has a TMDB connection and no TVDB one, and Series Matching starts on TVDB, so Title: No Match asks
+// about no series on TMDB until the shot sets Series Matching to TMDB, and its after step sets it back.
+shot("review-matches", {viewport: {width: 1440, height: 1200}, after: (page) => seriesMatching(page, "TVDB")}, async (page) => {
+    await seriesMatching(page, "TMDB");
     await open(page, "/metadata-matches/titles?view=notfound&group=candidates&type=series");
     const row = page.locator("[data-match-target]").filter({has: page.locator(".pm-row-title", {hasText: /^The Office$/})}).first();
     if (await row.count() === 0) {

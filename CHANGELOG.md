@@ -549,6 +549,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The website's pictures show this version's screens.** Sixteen pictures on tabularr.com
+  were taken again in both themes: the task icons of Run Task, the selection band, the task monitor,
+  File History, and Staged Files, the Metadata line of the media panel, the Plex permissions that name
+  the tasks in Media Servers, the date and time fields of Add Schedule, New Auto Tagging Rule, the bit
+  rates of the style templates, the Episode Order line of Metadata Choices, Title: No Match, Compare
+  Episodes, and Set Episode Order in Plex.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
@@ -2534,6 +2540,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Docs — The guide to episode names says where a media server's wrong episodes are listed, and that
+  Plex still lists TVDB's orders.** Names and episode numbers in each app said that *Episode
+  Matching* lists the series a media server shows wrong, which *Media Server Matching* lists, and
+  that Plex offers only TMDB's orders. Plex also still lists TVDB's orders, which get no new data
+  from TVDB in Plex.
 - **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
   Emby, the page jumped to the card's first button when the dialog closed, because the button that
   opened it is turned off while the order is set. The page now stays where it was.
