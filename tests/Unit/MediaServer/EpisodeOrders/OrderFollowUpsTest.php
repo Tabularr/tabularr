@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Core\Models\LogLevel;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderRequest;
@@ -11,6 +12,7 @@ use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
 
 /**
  * OWNER-SET-ORDER-NO-WAIT: a series whose new order the server had not shown yet when the run read it
@@ -56,6 +58,28 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($change);
         self::assertSame('Plex still shows 3 files elsewhere than its list of this order puts them: S01E02 Two, S02E01 Three, and S02E02 Four', $change->outcome);
         self::assertSame('warning', $change->outcomeKind);
+    }
+
+    /**
+     * The warning a person reads on the Events page names the series by its title and year, as
+     * every other line about it does, and not by the GUID the server keeps it under (lab guest 1159,
+     * 2026-12-11: "the series with the GUID 7031").
+     */
+    public function testTheWarningAfterTheLastReadNamesTheSeriesByItsTitle(): void
+    {
+        $this->setLagging();
+        foreach ([1, 2] as $read) {
+            $this->service()->run();
+            $this->due();
+        }
+        $this->logger = $spy = new SpyLogger();
+
+        self::assertSame(1, $this->service()->run());
+
+        self::assertSame(
+            ['Plex still shows 3 files of Some Show otherwise than its list of the order Tabularr set: S01E02 Two, S02E01 Three, S02E02 Four.'],
+            $spy->messagesAt(LogLevel::Warning),
+        );
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
@@ -556,7 +557,8 @@ final class EpisodeOrderControllerTest extends TestCase
 
     /**
      * The CSV file of a half of Media Server: No Match holds the wrong files of the series that half
-     * lists, of the kinds that are on, and is named after the half.
+     * lists, of the kinds that are on, and is named after the area, its No Match page, and the half,
+     * as the file of a group of Episode Matching is.
      */
     public function testTheWrongEpisodesCsvHoldsTheFilesOfTheSeriesOfItsHalf(): void
     {
@@ -581,8 +583,48 @@ final class EpisodeOrderControllerTest extends TestCase
 
         self::assertSame([[EpisodeOrderGroup::Switch, [ShownEpisodeKind::Another], -1], [EpisodeOrderGroup::Needs, [ShownEpisodeKind::Another], -1]], $halves);
         self::assertEquals([ShownEpisodeSeries::only([1])], $series, 'A half with no series reads no files.');
-        self::assertStringContainsString('attachment; filename="media-server-wrong-order.csv"', $switch->getHeaders()['Content-Disposition'] ?? '');
-        self::assertStringContainsString('attachment; filename="media-server-no-perfect-match.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
+        self::assertStringContainsString('attachment; filename="media-server-no-match-wrong-order.csv"', $switch->getHeaders()['Content-Disposition'] ?? '');
+        self::assertStringContainsString('attachment; filename="media-server-no-match-no-perfect-match.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
+    }
+
+    /**
+     * The CSV file of a group of Episode Matching is named after the group as a page outside the
+     * Matches list names it, so a half of Episode: No Match is named after the area, the page, and
+     * the half, as the file of a half of Media Server: No Match is.
+     */
+    public function testTheGroupsCsvIsNamedAfterTheAreaAndTheGroup(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('page')->willReturn(Result::successWithArray([]));
+        $named = fn(string $group): string => $this->controller($orders)->exportGroup($this->get(['group' => $group]))->getHeaders()['Content-Disposition'] ?? '';
+
+        self::assertStringContainsString('attachment; filename="episode-no-match-wrong-order.csv"', $named('switch'));
+        self::assertStringContainsString('attachment; filename="episode-no-match-no-perfect-match.csv"', $named('needs'));
+        self::assertStringContainsString('attachment; filename="episode-matched.csv"', $named('fits'));
+        self::assertStringContainsString('attachment; filename="episode-no-episode-number.csv"', $named('unnumbered'));
+    }
+
+    /**
+     * The CSV file of Media Server: No Match says the half of each row in a Group column, worded as
+     * the Episode file's Group column is, and writes every day a server dates an episode in one
+     * format, `YYYY-MM-DD`, as the Aired columns of Compare Episodes are, though Jellyfin and Emby
+     * store the day's midnight and Plex the day alone. When a file was first shown wrong is a moment,
+     * written in the time zone of Settings with its offset, as a library list writes its moments.
+     */
+    public function testTheWrongEpisodesCsvSaysTheHalfAndWritesOneDateFormat(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverPage')->willReturn(Result::successWithArray(['rows' => [self::card(group: EpisodeOrderGroup::Fits)], 'total' => 1]));
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('kinds')->willReturn([ShownEpisodeKind::Another]);
+        $shown = static fn(string $server, string $date): ShownEpisodeRow => new ShownEpisodeRow(1, 1, '24', 2001, 'jellyfin', $server, 3, '1', '77', ShownEpisodeKind::Another, 1, 2, '1:00 a.m.', '2:00 a.m.', $date, '2026-12-11 18:50:47');
+        $wrong->method('page')->willReturn(Result::successWithArray([['row' => $shown('Lab Jellyfin', '2016-10-17 00:00:00')], ['row' => $shown('Lab Plex', '2020-07-09')]]));
+
+        $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders, $wrong)->exportWrong($this->get(['group' => 'switch']))->getBody())));
+
+        self::assertSame('Group,Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since', $lines[0]);
+        self::assertSame('Wrong Order,24,2001,S01E02,1:00 a.m.,Lab Jellyfin,Shows Another Episode,2:00 a.m.,2016-10-17,2026-12-11 18:50:47 +00:00', $lines[1]);
+        self::assertSame('Wrong Order,24,2001,S01E02,1:00 a.m.,Lab Plex,Shows Another Episode,2:00 a.m.,2020-07-09,2026-12-11 18:50:47 +00:00', $lines[2]);
     }
 
     /** The CSV file of a group holds the series the page shows, so it reads the group with the page's search. */
@@ -619,7 +661,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $response = $this->controller($orders, $wrong)->exportWrong($this->get(['group' => 'needs', 'title' => '7', 'q' => 'zzqx']));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame("\u{FEFF}Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since", trim(str_replace("\r", '', $response->getBody())), 'A search that matches nothing saves the header alone.');
+        self::assertSame("\u{FEFF}Group,Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since", trim(str_replace("\r", '', $response->getBody())), 'A search that matches nothing saves the header alone.');
     }
 
     public function testTheGroupsCsvSaysWhetherTheNewestEpisodeFits(): void

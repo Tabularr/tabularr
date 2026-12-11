@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
+
 /** What a change of a series' order does on a media server, in every library that holds it. */
 final readonly class EpisodeOrderPlan
 {
@@ -11,12 +14,18 @@ final readonly class EpisodeOrderPlan
      * @param non-empty-list<ServerShow> $shows The series in each library, the first one asked about.
      * @param string $orderId The order to set, '' for the library's.
      * @param array<array-key, list<PlannedEpisode>> $episodes By the server's id of the show.
+     * @param string $listedBy On a server that numbers each episode by its file, the provider whose
+     *                         order says which episode each number names, such as TVDB, '' elsewhere.
+     * @param string $notFetched Why Tabularr could not fetch that order from the provider just now,
+     *                           so it tells no file's place in it, '' when it could.
      */
     public function __construct(
         public int $titleId,
         public array $shows,
         public string $orderId,
         public array $episodes,
+        public string $listedBy = '',
+        public string $notFetched = '',
     ) {}
 
     public function show(): ServerShow
@@ -121,6 +130,34 @@ final readonly class EpisodeOrderPlan
         }
 
         return false;
+    }
+
+    /** How many files of every library Tabularr cannot tell the place of in the order, each file once, see {@see PlannedEpisode::$unlisted}. */
+    public function unlisted(): int
+    {
+        return $this->files(static fn(PlannedEpisode $episode): bool => $episode->unlisted);
+    }
+
+    /**
+     * The sentence that says how many files Tabularr cannot tell the place of in the order and why,
+     * such as "Tabularr cannot tell where 30 files go in TVDB's DVD order, because TVDB lists no
+     * episode for them in that order.", '' for none. A Jellyfin or Emby server numbers each file by
+     * its name and reads the episode at that number from the provider, so where the provider's order
+     * lists none, the server may show no episode or one it reads elsewhere, and Tabularr says neither.
+     */
+    public function unlistedText(): string
+    {
+        $count = $this->unlisted();
+        if ($count === 0) {
+            return '';
+        }
+        $provider = $this->listedBy !== '' ? $this->listedBy : 'the provider';
+        $order = ($this->listedBy !== '' ? $this->listedBy . '\'s ' : 'the ') . LogText::name($this->show()->orderName($this->orderId)) . ' order';
+        $why = $this->notFetched !== ''
+            ? 'Tabularr could not fetch that order from ' . $provider . '. ' . $this->notFetched
+            : $provider . ' lists no episode for ' . ($count === 1 ? 'it' : 'them') . ' in that order.';
+
+        return 'Tabularr cannot tell where ' . CountFormatter::withNoun($count, 'file goes', 'files go') . ' in ' . $order . ', because ' . $why;
     }
 
     /** How many files are shown wrong, or as no episode, afterward, in any library, each file once. */

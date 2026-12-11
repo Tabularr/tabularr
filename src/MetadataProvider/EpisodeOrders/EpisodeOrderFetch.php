@@ -75,12 +75,15 @@ readonly class EpisodeOrderFetch
      * series. A provider already in it is not asked again, and its failure is not among the
      * problems this returns.
      *
+     * Set Episode Order in Media Servers passes `$only`, the provider a Jellyfin or Emby server reads
+     * the series from, because it needs that provider's orders alone, and the other is not asked.
+     *
      * @return Result<list<string>> The names of the providers whose orders were fetched, such as
      *                              TMDB and TVDB, which is empty when every provider was left
      *                              out, or a failure that says why nothing or not everything was
      *                              fetched.
      */
-    public function fetch(int $titleId, ?ConnectionsNotRead $notRead = null): Result
+    public function fetch(int $titleId, ?ConnectionsNotRead $notRead = null, ?ExternalIdScheme $only = null): Result
     {
         $found = $this->orders->seriesRow($this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb), $titleId);
         if ($found->isFailure()) {
@@ -99,7 +102,7 @@ readonly class EpisodeOrderFetch
         $asked = false;
         foreach (self::PROVIDERS as $provider) {
             $providerId = RowCast::string($row[$provider['column']] ?? null);
-            if ($providerId === '' || !$this->availableFor($provider['scheme'])) {
+            if ($providerId === '' || !$this->availableFor($provider['scheme']) || ($only !== null && $provider['scheme'] !== $only)) {
                 continue;
             }
             $asked = true;

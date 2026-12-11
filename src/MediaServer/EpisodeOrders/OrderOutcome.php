@@ -28,6 +28,8 @@ final readonly class OrderOutcome
      * @param string $listed The sentence that names the files the server's list of the order puts at another episode or leaves out, '' for none.
      * @param string $briefText The text without the names of the files, which the closing line of a run says, '' where it is the text.
      * @param string $briefShown What the server showed without the names of the files, '' where it is what the server showed.
+     * @param string $unlisted The sentence that counts the files whose place in the order Tabularr cannot tell, '' for none.
+     * @param string $logged The text with every file named, which the run's log keeps, '' where it is the text.
      */
     public function __construct(
         public string $text,
@@ -40,16 +42,28 @@ final readonly class OrderOutcome
         public string $listed = '',
         public string $briefText = '',
         public string $briefShown = '',
+        public string $unlisted = '',
+        public string $logged = '',
     ) {}
 
     /**
-     * What a later read of the server keeps beside what it finds: what became of the watch marks
-     * and the files the server's list of the order puts at another episode, but not the files that
-     * waited, which the read itself says again.
+     * What the run's log says of the series: the text, with every file named where the text names
+     * only the first few, because the closing line and the toast say that the log names them.
+     */
+    public function logText(): string
+    {
+        return $this->logged !== '' ? $this->logged : $this->text;
+    }
+
+    /**
+     * What a later read of the server keeps beside what it finds: what became of the watch marks,
+     * the files the server's list of the order puts at another episode, and the files whose place
+     * in the order Tabularr cannot tell, but not the files that waited, which the read itself says
+     * again.
      */
     public function kept(): string
     {
-        return SentenceEnd::joined([$this->marks, $this->listed]);
+        return SentenceEnd::joined([$this->marks, $this->listed, $this->unlisted]);
     }
 
     /**
@@ -105,16 +119,30 @@ final readonly class OrderOutcome
 
     /**
      * The same outcome with what the server showed right after the change: the files its list of the
-     * order puts at another episode or leaves out, which a person was told before the change, and how many
-     * files it did not show in the new order yet, which Finish Media Server Reads reads again. Neither
-     * is a warning, because neither is a fault of the run.
+     * order puts at another episode or leaves out, which a person was told before the change, the
+     * files whose place in the order Tabularr cannot tell, which the dialog said too, and how many
+     * files it did not show in the new order yet, which Finish Media Server Reads reads again. None
+     * is a warning, because none is a fault of the run.
      */
     public function withShown(OrderShown $shown): self
     {
-        $seen = SentenceEnd::joined([$shown->listedWrongText(), $shown->waitingText()]);
-        $brief = SentenceEnd::joined([$shown->listedWrongCounted(), $shown->waitingShort()]);
+        $seen = SentenceEnd::joined([$shown->listedWrongText(), $shown->unlisted, $shown->waitingText()]);
+        $brief = SentenceEnd::joined([$shown->listedWrongCounted(), $shown->unlisted, $shown->waitingShort()]);
 
-        return new self(SentenceEnd::joined([$this->text, $seen]), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText(), SentenceEnd::joined([$this->text, $brief]), $brief);
+        return new self(
+            text: SentenceEnd::joined([$this->text, $seen]),
+            kind: $this->kind,
+            settled: $this->settled,
+            waiting: $shown->waiting,
+            marks: $this->text,
+            marksKind: $this->kind,
+            shown: $seen,
+            listed: $shown->listedWrongText(),
+            briefText: SentenceEnd::joined([$this->text, $brief]),
+            briefShown: $brief,
+            unlisted: $shown->unlisted,
+            logged: SentenceEnd::joined([$this->logText(), $shown->listedWrongAll(), $shown->unlisted, $shown->waitingText()]),
+        );
     }
 
     /** The same outcome with one more sentence, which makes it a warning. */
@@ -123,6 +151,7 @@ final readonly class OrderOutcome
         return clone($this, [
             'text' => SentenceEnd::joined([$this->text, $sentence]),
             'briefText' => $this->briefText === '' ? '' : SentenceEnd::joined([$this->briefText, $sentence]),
+            'logged' => $this->logged === '' ? '' : SentenceEnd::joined([$this->logged, $sentence]),
             'kind' => self::WARNING,
         ]);
     }

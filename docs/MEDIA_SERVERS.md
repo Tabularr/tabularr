@@ -1208,11 +1208,11 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 | Class | Does |
 |---|---|
 | `OrderTargetRepository` | Names the server's items of the app's series, the provider the server reads each from (`providerOf()`, by the TMDB or TVDB IDs on the episodes it shows), and the order the dialog's best fit sets on each, which is that provider's stored order with the most files at their own episode numbers, or its Aired order where its episodes fit and no other is stored. A series whose episodes hold neither ID is counted by TMDB's orders, because every server offers TMDB's Aired order. `EpisodeOrderPlanner::bestOf()` turns the order into the server's ID for it, and a refusal names the provider and the server. |
-| `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
+| `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. A plan with `fresh`, which the dialog's read of the server and the run ask for, fetches the provider's orders of a Jellyfin or Emby series first through `EpisodeOrderFetch::fetch()` with the provider the server reads it from, so the plan counts from the order as the provider lists it now, and a plan drawn from a kept read asks no provider. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
-| `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
+| `EpisodeOrderRunner` | Saves, sets, reads the series once, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. Each series' line goes to the run's log through the `ResultHandler` as well as to the progress line, and names every file `OrderShown` counts, because the closing line names only the first series of each kind and says that the log names the rest. |
 | `OrderShown` | Says what one read of the server right after the change shows: the files the server's own list of the order puts at another episode or leaves out, which the dialog named before the change and the run counts in its closing message and names in its log, and the files the server did not show as that list gives them yet. Nothing waits for the server, because what it will show is known from its own list before the change. |
-| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged. Each read also has the app read the series' titles again, so the card follows. |
+| `OrderFollowUps` | Reads again each series with files that waited, in Finish Media Server Reads at the owed reads' times of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 1, 5, and 15 minutes after the change, from `runtime.mediaserver_order_follow_ups` (`OrderFollowUpRepository`). A file the server shows as its list gives it leaves the wait, and a file it still shows otherwise after the last read is named in the series' outcome as a warning and logged with the series' title and year. Each read also has the app read the series' titles again, so the card follows. A run of Finish Media Server Reads that leaves a series to read later waits in the queue through `RunWait` until the next read falls due, so the whole wait is one row of the task history. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `OrderOutcome` | Says what a Set did of one series: the watch marks, then what `OrderShown` found. Its `kind` is a warning only for a fault of the run, while its `rowKind()`, the tone Set in Media Servers draws the row in, is a warning also when the server's list puts files at another episode, because a person has to look at those files. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
@@ -1323,7 +1323,12 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - The server numbers the episodes from the files and reads each number's episode from the provider the
   library fetches it from, so `ServerShow::$numbersByFile` is true, the show's GUID is the item ID, and the
   planner takes what each file becomes in another order from the episodes Tabularr stores of that order
-  (`OrderTargetRepository::listing()`), by the provider the server reads the series from. A series whose
+  (`OrderTargetRepository::listing()`), by the provider the server reads the series from, fetched again
+  first for the dialog's read of the server and for a run, because a stored copy can be old or hold a part
+  of the order (19-2's TVDB DVD order held season 4 alone on the lab). A file whose number that order lists
+  no episode at is `PlannedEpisode::$unlisted`: the server may still show it right from another source, so
+  its result is Not known and `EpisodeOrderPlan::unlistedText()` says that Tabularr cannot tell where it
+  goes, rather than that it leaves the order. A series whose
   files all fit that provider's Aired order has no stored order of it, because the orders are fetched only
   for a series that does not fit, so Aired is then listed from the provider's episodes Tabularr holds in
   Aired, with no request to the provider. Jellyfin keeps a

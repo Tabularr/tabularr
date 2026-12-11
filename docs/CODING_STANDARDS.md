@@ -1150,6 +1150,8 @@ A call site names its intent rather than a format:
 - `styled()` for a media table column's own date style.
 - `periodLabel()` for a chart bucket.
 - `calendarPeriod()` for a library growth period, cut in UTC.
+- `isoDay()` for a day a source dates something with, such as the day a media server dates an
+  episode, as `YYYY-MM-DD` in a CSV file, whether the source stored the day or its midnight.
 
 - Never `date()`/`gmdate()`/`strftime()` or hand-rolled "N minutes ago" in `App\Web\Views` /
   `App\Web\Presenters`; never echo a raw DB datetime. Enforced: `DateDisplayMustUseFormatterRule`.

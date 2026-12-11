@@ -56,6 +56,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
     private ?EpisodeOrderReviewRow $row = null;
 
+    /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
+    private array $lines = [];
+
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
@@ -324,6 +327,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<th>Plex Shows</th><th>Shown As</th>', $html);
         self::assertStringContainsString('&quot;value&quot;:&quot;' . $dvd->plexWish(ExternalIdScheme::Tmdb) . '&quot;', $html);
         self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
+    }
+
+    /**
+     * Order Now names a TMDB episode group Plex no longer lists for the series by the name the card's
+     * season table gives it, and never by Plex's id for it, `tmdbGroup-5eb730`.
+     */
+    public function testOrderNowNamesAGroupPlexNoLongerListsAsTheCardNamesIt(): void
+    {
+        $this->orders->order = 'tmdbGroup-5eb730';
+        $this->lines = [new EpisodeOrderLine('themoviedb', 'TMDB', 'Story Order', 'dvd:5eb730', [1 => 2], null, false)];
+
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+
+        preg_match('~<div class="so-plan__cell so-plan__now">(.*?)</div>~s', $html, $now);
+        self::assertSame('Order Now TMDB Story Order', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
+        self::assertStringNotContainsString('tmdbGroup-5eb730<', $html);
     }
 
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
@@ -706,7 +725,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $review = self::createStub(EpisodeOrderReview::class);
         $review->method('titleIds')->willReturnCallback(static fn(EpisodeOrderGroup $group): Result => Result::successWithArray($group === EpisodeOrderGroup::Switch ? [1] : []));
-        $review->method('linesFor')->willReturn(Result::successWithArray([]));
+        $review->method('linesFor')->willReturnCallback(fn(): Result => Result::successWithArray($this->lines));
         $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {

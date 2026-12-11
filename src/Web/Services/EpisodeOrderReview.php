@@ -486,7 +486,7 @@ class EpisodeOrderReview
 
         return [
             $this->renames->managersOf($ids)->log($this->resultHandler, __METHOD__),
-            $this->review->appOrders($ids, $tmdb, $tvdb, $this->tasks->keyFor(SetEpisodeOrderSystemTask::class))->log($this->resultHandler, __METHOD__),
+            $this->review->appOrders($ids, $tmdb, $tvdb, $this->tasks->keyFor(SetEpisodeOrderSystemTask::class), $this->orderListServers())->log($this->resultHandler, __METHOD__),
             $wanted->isFailure() ? $wanted : Result::successWithArray($byTitle, 'Orders resolved.', LogLevel::Debug),
         ];
     }
@@ -519,8 +519,10 @@ class EpisodeOrderReview
     }
 
     /**
-     * The sentence that names the views of Episode Matching these series are listed under now,
-     * which the toast of a finished Set Episode Order in Media Servers adds, '' when none is listed.
+     * The sentences that name the views of Episode Matching and the half of Media Server: No Match
+     * these series are listed under now, which the toast of a finished Set Episode Order in Media
+     * Servers adds, '' when none is listed. When the halves of Media Server: No Match cannot be read,
+     * the sentences name only Episode Matching.
      *
      * @param list<int> $titleIds
      * @return Result<string>
@@ -539,12 +541,17 @@ class EpisodeOrderReview
         if ($changed->isFailure()) {
             return $changed;
         }
+        $halves = $this->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
         $byTitle = [];
+        $halfOf = $halves->isSuccess() ? [] : null;
         foreach ($titleIds as $titleId) {
             $byTitle[$titleId] = EpisodeOrderGroup::tryFrom($groups->getValue()[$titleId] ?? '');
+            if ($halfOf !== null) {
+                $halfOf[$titleId] = EpisodeOrderGroup::tryFrom($halves->getValue()[$titleId] ?? '');
+            }
         }
 
-        return Result::successWithString(EpisodeOrderListedNow::sentence($byTitle, array_values(array_intersect($titleIds, $changed->getValue()))), '', LogLevel::Debug);
+        return Result::successWithString(EpisodeOrderListedNow::sentence($byTitle, array_values(array_intersect($titleIds, $changed->getValue())), $halfOf), '', LogLevel::Debug);
     }
 
     /**

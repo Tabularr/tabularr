@@ -427,13 +427,16 @@ class SetEpisodeOrderPreview
     /**
      * @param non-empty-list<ServerShow> $shows
      * @param int $readAt When Plex was asked about the series.
-     * @param bool $kept Whether the answer is a kept read of an earlier open.
+     * @param bool $kept Whether the answer is a kept read of an earlier open. A read of the server
+     *                   now plans a Jellyfin or Emby series from the provider's order as the provider
+     *                   lists it now, see {@see EpisodeOrderPlanner::plan()}, and a kept read from the
+     *                   copy that read fetched, so drawing a kept read asks no provider.
      */
     private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept): OrderPreview
     {
         $plan = null;
         if ($orderId !== null) {
-            $planned = $this->planner->plan($server, $target, $shows, $orderId)->log($this->resultHandler, __METHOD__);
+            $planned = $this->planner->plan($server, $target, $shows, $orderId, fresh: !$kept)->log($this->resultHandler, __METHOD__);
             $plan = $planned->isSuccess() ? $planned->getValue() : null;
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
         }
@@ -446,6 +449,7 @@ class SetEpisodeOrderPreview
         $wish = $bestId === '' || $target->provider() !== ExternalIdScheme::Tmdb ? '' : OrderWish::forOrder($bestId)->toString();
         $best = $wish === '' ? null : array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->plexWish(ExternalIdScheme::Tmdb) === $wish);
         $fits = $best?->score !== null && $best->score->fits();
+        $shows = array_map(static fn(ServerShow $show): ServerShow => $show->withKnownNames(self::groupNames($lines->isSuccess() ? $lines->getValue() : [])), $shows);
 
         return new OrderPreview(
             $target->titleId,
@@ -461,5 +465,26 @@ class SetEpisodeOrderPreview
             $server->typeLabel(),
             $target->goesOn(),
         );
+    }
+
+    /**
+     * The name a card's season table gives each TMDB episode group of the series, by the id a server
+     * gives the group, so the dialog names a group the server lists without a name, or no longer
+     * lists, as the card does. TMDB's lines come before TVDB's, so the first line of an id names it.
+     *
+     * @param list<EpisodeOrderLine> $lines
+     * @return array<string, string>
+     */
+    private static function groupNames(array $lines): array
+    {
+        $names = [];
+        foreach ($lines as $line) {
+            $id = $line->plexOrderId(ExternalIdScheme::Tmdb);
+            if (str_starts_with($id, ServerShow::GROUP_PREFIX)) {
+                $names[$id] ??= $line->name();
+            }
+        }
+
+        return $names;
     }
 }

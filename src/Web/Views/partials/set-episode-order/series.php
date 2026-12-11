@@ -138,6 +138,10 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
             <?= Callout::close() ?>
         </div>
     <?php endif; ?>
+    <?php if (($unlisted = $preview->unlistedText()) !== ''): ?>
+        <?php // A Jellyfin or Emby file whose number the provider's order lists no episode at may still show right, so its place is not known.?>
+        <?= Callout::html(ViewEscape::escape($unlisted), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+    <?php endif; ?>
     <?php if ($preview->absoluteMovesMarks() && $mode === SetEpisodeOrderController::SET): ?>
         <?= Callout::html(ViewEscape::escape('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.'), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-tooltip' => 'Emby keeps a watched mark on the episode number. Setting Aired again brings the marks back.']) ?>
     <?php endif; ?>

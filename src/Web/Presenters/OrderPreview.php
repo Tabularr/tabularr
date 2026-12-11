@@ -313,6 +313,16 @@ final readonly class OrderPreview
         return $order?->tvdb === 'absolute' && count($seasons) > 1;
     }
 
+    /**
+     * The sentence that says how many files Tabularr cannot tell the place of in the order chosen and
+     * why, which the dialog shows over the list, '' for none and for the order the server shows the
+     * series in now. See {@see EpisodeOrderPlan::unlistedText()}.
+     */
+    public function unlistedText(): string
+    {
+        return $this->plan === null || $this->plan->isSame() ? '' : $this->plan->unlistedText();
+    }
+
     /** Whether the file's watch marks would mix or move if an account had watched it. */
     public function marksCanMoveOn(PlannedEpisode $episode): bool
     {

@@ -24,6 +24,12 @@ final readonly class ServerShow
     /** The ids of TheTVDB's own orders, by {@see EpisodeOrder} value. */
     private const array TVDB_ORDERS = ['aired' => 'tvdbAiring', 'dvd' => 'tvdbDvd', 'absolute' => 'tvdbAbsolute'];
 
+    /** What {@see nameOf()} calls a TMDB episode group no one names. */
+    public const string UNNAMED_GROUP = 'TMDB Episode Group';
+
+    /** What {@see nameOf()} calls an order that neither the server nor Tabularr names. */
+    public const string UNNAMED_ORDER = 'Unnamed Order';
+
     /**
      * @param string $remoteId The server's id of the item.
      * @param list<ShowOrder> $orders The orders it offers, without Library Default, and on Jellyfin
@@ -46,6 +52,9 @@ final readonly class ServerShow
      *                                 shows rather than on the file, so a change of order can move it
      *                                 to another file, as Plex and Emby do. Jellyfin keeps it on the
      *                                 file.
+     * @param array<string, string> $knownNames The names Tabularr holds for orders by the server's id,
+     *                                          such as a TMDB episode group's, which {@see nameOf()}
+     *                                          uses where the server lists no name for the order.
      */
     public function __construct(
         public string $remoteId,
@@ -63,7 +72,19 @@ final readonly class ServerShow
         public bool $numbersByFile = false,
         public bool $matchedByServer = true,
         public bool $marksFollowEpisode = true,
+        public array $knownNames = [],
     ) {}
+
+    /**
+     * The show with the names Tabularr holds for orders, by the server's id, such as the name of a
+     * TMDB episode group a card's season table shows.
+     *
+     * @param array<string, string> $names
+     */
+    public function withKnownNames(array $names): self
+    {
+        return clone($this, ['knownNames' => $names]);
+    }
 
     /**
      * The id the server gives one of a metadata provider's orders: TMDB's own seasons, a TMDB
@@ -127,10 +148,39 @@ final readonly class ServerShow
         return $orderId !== '' ? $orderId : $this->libraryOrderId;
     }
 
-    /** The name the server gives an order, its id where the server no longer names it. */
+    /**
+     * The name the server gives an order. Where the server lists the order without a name, or no
+     * longer lists it, as Plex lists no order for a show it matched to nothing, the order takes the
+     * name Tabularr holds for it, or the name a card's season table gives its kind, such as "TMDB
+     * Aired", so a person never reads the server's id for it, such as `tmdbAiring`.
+     */
     public function nameOf(string $orderId): string
     {
-        return array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $orderId)->name ?? $orderId;
+        $listed = array_find($this->orders, static fn(ShowOrder $order): bool => $order->id === $orderId);
+        if ($listed !== null && $listed->name !== '' && $listed->name !== $orderId) {
+            return $listed->name;
+        }
+
+        return $this->knownNames[$orderId] ?? self::kindName($orderId);
+    }
+
+    /**
+     * The name a card's season table gives the kind of order an id names: TMDB's or TheTVDB's own
+     * order by its provider and kind, such as "TVDB DVD", a kind of order Jellyfin or Emby names by
+     * its kind alone, such as "DVD", {@see UNNAMED_GROUP} for a TMDB episode group, and
+     * {@see UNNAMED_ORDER} for any other.
+     */
+    private static function kindName(string $orderId): string
+    {
+        $tvdb = array_search($orderId, self::TVDB_ORDERS, true);
+
+        return match (true) {
+            $orderId === 'tmdbAiring'                       => ExternalIdScheme::Tmdb->label() . ' ' . EpisodeOrder::Aired->label(),
+            is_string($tvdb)                                => ExternalIdScheme::Tvdb->label() . ' ' . EpisodeOrder::from($tvdb)->label(),
+            str_starts_with($orderId, self::GROUP_PREFIX)   => self::UNNAMED_GROUP,
+            EpisodeOrder::tryFrom(strtolower($orderId)) !== null => EpisodeOrder::from(strtolower($orderId))->label(),
+            default                                         => self::UNNAMED_ORDER,
+        };
     }
 
     /**
