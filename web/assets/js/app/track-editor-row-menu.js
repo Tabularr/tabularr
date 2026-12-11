@@ -12,6 +12,7 @@ import {escapeHtml} from "app/core";
 import {openMenu} from "app/menu-controller";
 import {iconClasses} from "app/icons";
 import {fixedOriginFor, pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
+import {languageTagText} from "app/language-field";
 import {languageDisplayName} from "app/track-editor-rows";
 import {trackOfElement} from "app/track-editor-model";
 import {applySelection, describedTrackRow, shownTrackRows, trackSelection} from "app/track-editor-selected";
@@ -54,7 +55,7 @@ function rowMenu() {
 
 /** @param {string} key */
 function languageName(key) {
-    return languageDisplayName(key) || key;
+    return languageDisplayName(key) || languageTagText(key);
 }
 
 /** @param {LikeEntry} entry @param {string} type */

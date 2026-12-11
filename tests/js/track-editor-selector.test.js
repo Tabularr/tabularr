@@ -19,6 +19,7 @@ vi.mock('app/toast', () => ({toast: {error: vi.fn()}}));
 
 const FLAGS = ['forced', 'default', 'hearing_impaired', 'commentary', 'visual_impaired', 'original', 'enabled'];
 const NAMES = {en: 'English', ja: 'Japanese', es: 'Spanish', fr: 'French', de: 'German', ko: 'Korean'};
+const REGIONAL = {'en-US': 'English (United States)'};
 
 function trackRow({uid, type, codec = 'AAC', channels = '', language = 'en', title = '', flags = {}}) {
     const flagInputs = FLAGS.map((flag) => `<input type="checkbox" data-field="${flag}"${flags[flag] ? ' checked' : ''}>`).join('');
@@ -51,7 +52,7 @@ async function mount(files = SEASON, stored = 'shown') {
     const shown = stored !== 'hidden';
     document.body.innerHTML = '';
     mountDialog(files, {outside: `
-            <script type="application/json" id="et-title-format-config" data-lang-names>${JSON.stringify({languageNames: NAMES})}</script>
+            <script type="application/json" id="et-title-format-config" data-lang-names>${JSON.stringify({languageNames: NAMES, regionalNames: REGIONAL})}</script>
             <button type="button" id="et-selector-toggle" aria-expanded="${shown}" aria-pressed="${shown}">
                 Bulk select <i class="fa-solid fa-chevron-${shown ? 'up' : 'down'} et-selector-toggle-caret"></i>
             </button>
@@ -125,6 +126,16 @@ describe('the chips', () => {
         ]));
 
         expect(facets().find(([name]) => name === 'Language')[1]).toEqual(['fil', 'None']);
+    });
+
+    it('names a regional tag as the Language field does and writes one with no name in its own casing', async () => {
+        await mount(fileHtml(1, [
+            trackRow({uid: 'a', type: 'audio', language: 'en-US'}),
+            trackRow({uid: 'b', type: 'audio', language: 'en-us'}),
+            trackRow({uid: 'c', type: 'audio', language: 'en-AU'}),
+        ]));
+
+        expect(facets().find(([name]) => name === 'Language')[1]).toEqual(['English (United States)', 'en-AU']);
     });
 });
 

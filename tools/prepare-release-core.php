@@ -71,9 +71,9 @@ final readonly class ReleaseFacts
     }
 
     /**
-     * The release as a visitor reads it, such as `0.1.0 beta`. It keeps all three numbers, so a
-     * fix release such as 0.1.1 never reads like the release it fixes, and the website writes a
-     * version the way the changelog does.
+     * The release as the title of its GitHub release writes it, such as `0.1.0 beta`. It keeps all
+     * three numbers, so a fix release such as 0.1.1 never reads like the release it fixes. The
+     * websites write the release as it is named, such as `0.1.0-beta`, instead.
      */
     public function label(): string
     {
@@ -2109,7 +2109,8 @@ final readonly class ReleaseWriter
     public function downloads(string $yaml): string
     {
         $yaml = self::set($yaml, '/^version:.*$/m', "version: '{$this->facts->release}'");
-        $yaml = self::set($yaml, '/^label:.*$/m', "label: '{$this->facts->label()}'");
+        // The website writes the version as the release is named, as the preset website does.
+        $yaml = self::set($yaml, '/^label:.*$/m', "label: '{$this->facts->release}'");
         $yaml = self::set($yaml, '/^checksums:.*$/m', 'checksums: ' . $this->facts->downloadUrl(ReleaseFile::CHECKSUMS));
         // The three websites go live together, so a release keeps both links in place.
         $yaml = self::set($yaml, '/^presets:.*$/m', 'presets: ' . SiteUrls::PRESETS);

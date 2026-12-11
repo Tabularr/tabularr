@@ -245,7 +245,7 @@ function settleMove(jobId, status, message) {
         return;
     }
     const said = message.trim();
-    toast.error(said !== "" ? said : "Change Media Location did not finish. Its run on the Task Dashboard page has the log.");
+    toast.error(said !== "" ? said : "Change Media Location did not finish. Its run on the Task Dashboard page has the log.", {placement: "stack"});
 }
 
 /**

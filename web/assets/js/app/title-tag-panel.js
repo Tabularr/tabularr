@@ -93,7 +93,7 @@ export function settleTitleMove(status) {
             }
         }
     } else {
-        toast.error("The title move did not complete. View the task for details.");
+        toast.error("The title move did not complete. View the task for details.", {placement: "stack"});
     }
 }
 

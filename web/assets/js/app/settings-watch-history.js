@@ -165,11 +165,11 @@ function reportJob(jobId, failed) {
     followJob(jobId, ({status, message}) => {
         refreshTable();
         if (status === "completed") {
-            toast.success(message);
+            toast.success(message, {placement: "stack"});
         } else if (status === "canceled") {
-            toast.info("The run was canceled.");
+            toast.info("The run was canceled.", {placement: "stack"});
         } else {
-            toast.error(message || failed);
+            toast.error(message || failed, {placement: "stack"});
         }
     });
 }

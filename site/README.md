@@ -369,7 +369,7 @@ capitals.
 - Headings, menu entries, page titles, and buttons are in sentence case, as in "Your first
   hour" and "Add a library", because a site page reads as a guide.
 - A small heading shows in capitals only when it is a single word, a number, or a name, such as
-  About, 404, Auto Tagging, or Version 0.1.0 beta, and one that reads as a phrase, such as "Make
+  About, 404, Auto Tagging, or Version 0.1.0-beta, and one that reads as a phrase, such as "Make
   it yours" or "Before 2018", shows as written in sentence case. The small headings are the
   kickers over a page's or a section's heading, the menu's group headings, the footer's
   column headings, the changelog's kinds, and the head cells of a table. `Site\View\SmallCaps`

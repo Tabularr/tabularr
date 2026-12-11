@@ -951,6 +951,31 @@ final class LibraryControllerEndpointsTest extends TestCase
             ),
             'The library "Shows" cannot use the path "Z:\\Shows".',
         ];
+        // 510 item 5: the Media Type mismatch, an invalid media_type, and the title folder exception refusals.
+        $refused = static fn(array $path, array $connections = []): \Closure => static fn(): Result => (new ConfigNormalizer())->normalizeLibraries(
+            [['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => 'Z:/Shows', 'media_type' => 'series', ...$path]]]],
+            $connections === [] ? [] : (new ConfigNormalizer())->normalizeConnections($connections)->getValue(),
+            mountMap: new \App\Config\Model\MountMap(['z:' => '/srv/library/media']),
+        );
+        yield 'a Media Type the connection does not hold' => [
+            $refused(['connection_id' => 'radarr_main'], ['radarr_main' => ['type' => 'radarr', 'address' => 'localhost', 'name' => 'Radarr']]),
+            'Radarr holds movies, so Media Type of Z:\\Shows must be Movie.',
+        ];
+        yield 'an invalid media_type' => [
+            $refused(['media_type' => 'bluray']),
+            'A path of library shows has media_type "bluray" in config.json, which may be movie, series, music, or unknown: Z:\\Shows',
+        ];
+        $exceptions = [
+            'title folder exceptions that are not a list' => ['Kids', 'The title folder exceptions of path Z:\\Shows must be a list.'],
+            'a title folder exception that is not an object' => [['Kids'], 'Each title folder exception of path Z:\\Shows must name a folder and a depth.'],
+            'a title folder exception with no folder' => [[['folder' => '', 'title_depth' => 1]], 'A title folder exception of path Z:\\Shows names no folder.'],
+            'a title folder exception deeper than one folder' => [[['folder' => 'Kids/Bluey', 'title_depth' => 1]], 'The title folder exception "Kids/Bluey" of path Z:\\Shows must name one folder directly under the path.'],
+            'a title folder exception with no depth' => [[['folder' => 'Kids', 'title_depth' => 4]], 'The title folder exception "Kids" of path Z:\\Shows must set a depth from 0 to 3.'],
+            'two title folder exceptions of one folder' => [[['folder' => 'Kids', 'title_depth' => 1], ['folder' => 'Kids', 'title_depth' => 2]], 'Path Z:\\Shows names the folder "Kids" in two title folder exceptions.'],
+        ];
+        foreach ($exceptions as $case => [$raw, $expected]) {
+            yield $case => [$refused(['title_folder_exceptions' => $raw]), $expected];
+        }
     }
 
     /** Two library paths that overlap, as a save of every library refuses them, are named as the person's own computer names them. */

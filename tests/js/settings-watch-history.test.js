@@ -132,7 +132,7 @@ describe("watch history", () => {
         expect(request.mock.calls[1][1].json).toEqual({account_ids: [], title_ids: [], clear: false, dry_run: false});
         expect(document.getElementById("watch-history-restore-modal").hidden).toBe(true);
         follow.get("41")({status: "completed", message: "Restored 12 marks for 2 accounts."});
-        expect(toast.success).toHaveBeenCalledWith("Restored 12 marks for 2 accounts.");
+        expect(toast.success).toHaveBeenCalledWith("Restored 12 marks for 2 accounts.", {placement: "stack"});
     });
 
     it("names the accounts only when some are left out, and needs one", async () => {

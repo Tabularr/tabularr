@@ -14,7 +14,8 @@
  * caller names nothing: a strip above the dialog's footer, else pinned to the trigger, else
  * the shared stack in the corner. `{anchor: element}` pins it to that element instead, for a
  * message whose subject is a field rather than the button that submitted it.
- * `{placement: "stack"}` forces the corner, for an event that answers no click at all.
+ * `{placement: "stack"}` forces the corner, for an event that answers no click at all, such as
+ * the end of a task the page followed or an event Mercure pushed.
  * `{action: {label, onClick}}` adds one button, such as Undo, which runs `onClick` and
  * dismisses the toast. A toast that reports a Library Access refusal gets the button to its
  * switch without asking, and one that reports libraries on hold the button to Settings → Status. docs/STYLE_GUIDELINES.md "Toast" is the design.

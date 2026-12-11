@@ -13,7 +13,7 @@
 # set, because the website, the preset website, and the feedback website go live at the same time.
 
 version: '0.1.0-beta'
-label: '0.1.0 beta'
+label: '0.1.0-beta'
 checksums: https://github.com/tabularr/tabularr/releases/download/v0.1.0-beta/SHA256SUMS
 repository: https://packages.tabularr.com
 presets: https://presets.tabularr.com

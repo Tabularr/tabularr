@@ -1416,11 +1416,11 @@ async function ended(jobId, titles, status, message, name) {
     markRunning();
     if (status === "completed") {
         const listed = await listedNow(titles);
-        toast.success(listed === "" ? message : message + " " + listed);
+        toast.success(listed === "" ? message : message + " " + listed, {placement: "stack"});
     } else if (status === "canceled") {
-        toast.info("The run was canceled.");
+        toast.info("The run was canceled.", {placement: "stack"});
     } else {
-        toast.error(message || name + " failed.");
+        toast.error(message || name + " failed.", {placement: "stack"});
     }
     document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
     document.body.dispatchEvent(new CustomEvent(CARDS_EVENT, {bubbles: true, detail: {titleIds: [...titles]}}));

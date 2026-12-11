@@ -6,7 +6,7 @@
  * re-targeted between fields, its keyboard handling, and the name beside a field's code.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {installLanguageField, languageDisplayName, syncLanguageName} from "app/language-field";
+import {installLanguageField, languageDisplayName, languageTagText, syncLanguageName} from "app/language-field";
 
 // Delegated wiring is registered once for the document; installing per test
 // would stack duplicate click handlers and break the popover's toggle.
@@ -224,12 +224,12 @@ describe("language popover keyboard handling", () => {
 });
 
 describe("the language name beside a row's code", () => {
-    function mountNamed(value, names = {en: "English", "zh-Hant": "Chinese (Traditional)"}) {
+    function mountNamed(value, names = {en: "English", "zh-Hant": "Chinese (Traditional)"}, regionalNames = undefined) {
         const config = document.createElement("script");
         config.type = "application/json";
         config.id = "et-title-format-config";
         config.setAttribute("data-lang-names", "");
-        config.textContent = JSON.stringify({languageNames: names});
+        config.textContent = JSON.stringify({languageNames: names, regionalNames});
         document.body.appendChild(config);
         const root = document.createElement("div");
         root.id = "edit-tracks-root";
@@ -251,6 +251,22 @@ describe("the language name beside a row's code", () => {
         mountNamed("en");
         expect(languageDisplayName("en")).toBe("English");
         expect(languageDisplayName("ZH-hant")).toBe("Chinese (Traditional)");
+    });
+
+    it("names a regional tag from the dialog's regional names, which the title tokens do not read", () => {
+        mountNamed("en-US", {en: "English"}, {"en-US": "English (United States)", "es-419": "Spanish (Latin America)"});
+        expect(languageDisplayName("en-US")).toBe("English (United States)");
+        expect(languageDisplayName("en-us")).toBe("English (United States)");
+        expect(languageDisplayName("es-419")).toBe("Spanish (Latin America)");
+        expect(languageDisplayName("en")).toBe("English");
+    });
+
+    it("writes a tag in the casing tags are written in, whatever casing it came in", () => {
+        expect(languageTagText("en-us")).toBe("en-US");
+        expect(languageTagText("ZH-HANT")).toBe("zh-Hant");
+        expect(languageTagText("es-419")).toBe("es-419");
+        expect(languageTagText("ENG")).toBe("eng");
+        expect(languageTagText("")).toBe("");
     });
 
     it("gives no name for no language, und, or a code the map does not know", () => {

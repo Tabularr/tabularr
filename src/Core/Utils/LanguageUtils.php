@@ -132,6 +132,14 @@ class LanguageUtils
         'ja-JP', 'ko-KR', 'zh-CN', 'zh-TW', 'zh-HK', 'sv-SE', 'nb-NO',
     ];
 
+    /** The name of the region of each tag in {@see COMMON_REGIONAL_TAGS}, by its region subtag. */
+    private const array REGION_NAMES = [
+        'US' => 'United States', 'GB' => 'United Kingdom', 'ES' => 'Spain', 'MX' => 'Mexico', '419' => 'Latin America',
+        'BR' => 'Brazil', 'PT' => 'Portugal', 'FR' => 'France', 'CA' => 'Canada', 'DE' => 'Germany', 'IT' => 'Italy',
+        'NL' => 'Netherlands', 'BE' => 'Belgium', 'RU' => 'Russia', 'JP' => 'Japan', 'KR' => 'South Korea', 'CN' => 'China',
+        'TW' => 'Taiwan', 'HK' => 'Hong Kong', 'SE' => 'Sweden', 'NO' => 'Norway',
+    ];
+
     /** The tags that name a language or a variety of their own, which {@see normalizeToIso2()} reduces to a wider one. */
     private const array OWN_TAGS = ['yue' => 'yue', 'cmn' => 'cmn', 'pob' => 'pt-br', 'zhtw' => 'zh-tw'];
 
@@ -323,6 +331,30 @@ class LanguageUtils
     public function getCommonRegionalTags(): array
     {
         return self::COMMON_REGIONAL_TAGS;
+    }
+
+    /**
+     * The name of every regional tag the Edit Tracks language picker offers, which its Language
+     * field and its Select bar show too: each common regional tag as its language with its region,
+     * such as `English (United States)` for en-US, and each tag of
+     * {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} as that list names it. The keys keep the
+     * tags' own casing. {@see displayName()} still names en-US `English`, because a report or a
+     * track title says the language alone.
+     *
+     * @return array<string, string>
+     */
+    public function regionalTagNames(): array
+    {
+        $names = [];
+        foreach (self::COMMON_REGIONAL_TAGS as $tag) {
+            [$language, $region] = explode('-', $tag, 2) + [1 => ''];
+            $names[$tag] = $this->displayName($language) . ' (' . (self::REGION_NAMES[$region] ?? $region) . ')';
+        }
+        foreach (SettingsRegistry::REGIONAL_LANGUAGE_NAMES as $tag => $name) {
+            $names[$tag] = $name;
+        }
+
+        return $names;
     }
 
     /**

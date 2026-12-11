@@ -116,7 +116,7 @@ describe('historyHandleRestore()', () => {
         historyHandleRestore({detail: {successful: true, xhr: {responseText: QUEUED}}}, 42);
         expect(toast.info).toHaveBeenCalledExactlyOnceWith('Restore queued.');
         expect(followRestoreJob).toHaveBeenCalledWith('7', expect.any(Function));
-        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Version restored.');
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Version restored.', {placement: "stack"});
         expect(toast.error).not.toHaveBeenCalled();
         expect(window.htmx.ajax).toHaveBeenCalledExactlyOnceWith(
             'GET', '/partials/history/file/42', {target: '#history-modal-body', swap: 'innerHTML'},
@@ -150,7 +150,7 @@ describe('historyHandleRestore()', () => {
         openHistoryModal('file', {fileId: 42});
         window.htmx.ajax.mockClear();
         historyHandleRestore({detail: {successful: true, xhr: {responseText: QUEUED}}}, 42);
-        expect(toast.error).toHaveBeenCalledExactlyOnceWith('The original file is no longer available.');
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith('The original file is no longer available.', {placement: "stack"});
         expect(liveUpdateLog).toHaveBeenCalledExactlyOnceWith('history restore job 7 failed for media_file_id=42: The original file is no longer available.');
         expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
@@ -166,7 +166,7 @@ describe('historyHandleRestore()', () => {
         closeHistoryModal();
         window.htmx.ajax.mockClear();
         historyHandleRestore({detail: {successful: true, xhr: {responseText: QUEUED}}}, 42);
-        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Version restored.');
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Version restored.', {placement: "stack"});
         expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
 

@@ -6,7 +6,8 @@
  * `.lang-field-pick` caret. The picker lists the buttons of the dialog's
  * `<template data-lang-options>`, and the names come from the dialog's
  * `<script type="application/json" data-lang-names>`, which holds a code-to-name map or an
- * object whose `languageNames` is one. A pick writes the input and fires `input` and
+ * object whose `languageNames` is one, with the names of the regional tags, such as
+ * `English (United States)` for en-US, in its `regionalNames`. A pick writes the input and fires `input` and
  * `change` on it. Edit Tracks and Edit Subtitles' Label table use it.
  */
 import {openMenu} from "app/menu-controller";
@@ -41,7 +42,8 @@ function dialogLanguageNames() {
         try {
             const parsed = JSON.parse(element?.textContent || "{}");
             const names = parsed && typeof parsed.languageNames === "object" ? parsed.languageNames : parsed;
-            languageNames = names && typeof names === "object" ? names : {};
+            const regional = parsed && typeof parsed.regionalNames === "object" ? parsed.regionalNames : {};
+            languageNames = names && typeof names === "object" ? {...names, ...regional} : {};
         } catch {
             languageNames = {};
         }
@@ -59,6 +61,23 @@ export function languageDisplayName(code) {
     const value = String(code || "").trim();
     const name = languageName(dialogLanguageNames(), value);
     return name.toLowerCase() === value.toLowerCase() ? "" : name;
+}
+
+/**
+ * A language tag written in the casing tags are written in, whatever casing it came in: the
+ * language in lowercase, a script with a capital, and a region in capitals, such as `en-US`,
+ * `zh-Hant`, and `es-419`. A place that shows a tag without its name writes it so, the same as
+ * the picker does.
+ *
+ * @param {string} code @returns {string}
+ */
+export function languageTagText(code) {
+    return String(code || "").trim().split("-").map((part, index) => {
+        if (index > 0 && /^[a-z]{4}$/i.test(part)) {
+            return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        }
+        return index > 0 && part.length === 2 ? part.toUpperCase() : part.toLowerCase();
+    }).join("-");
 }
 
 /**

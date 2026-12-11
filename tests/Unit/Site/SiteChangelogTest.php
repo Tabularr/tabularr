@@ -64,7 +64,7 @@ final class SiteChangelogTest extends TestCase
         $versions = $this->reader('/missing')->parse(self::FIXTURE);
 
         self::assertSame(['next', '0.1.0-beta'], array_column($versions, 'slug'));
-        self::assertSame(['Next version', '0.1.0 beta'], array_column($versions, 'label'));
+        self::assertSame(['Next version', '0.1.0-beta'], array_column($versions, 'label'), 'A version is written as the release is named.');
         self::assertSame([null, '2026-07-26'], array_column($versions, 'date'));
 
         $next = $versions[0]['entries'];
@@ -158,7 +158,7 @@ final class SiteChangelogTest extends TestCase
 
         self::assertSame([
             'changelog/0.1.0-beta.md has version "0.1.0", and its file name says "0.1.0-beta"',
-            'changelog/0.1.0-beta.md highlights "Restore refuses a newer backup.", which matches 2 entries of 0.1.0 beta',
+            'changelog/0.1.0-beta.md highlights "Restore refuses a newer backup.", which matches 2 entries of 0.1.0-beta',
             'changelog/9.9.9.md names no version in CHANGELOG.md',
             'changelog/broken.md names no version in CHANGELOG.md',
             'changelog/next.md highlights "Logs hide your address." twice',

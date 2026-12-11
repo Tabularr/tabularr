@@ -305,6 +305,11 @@ final class TrackEditorPresenterTest extends TestCase
         self::assertSame([['id' => '7', 'name' => 'My Format', 'template' => '{language_name} {codec}']], $config['saved']);
         self::assertSame('English', $config['languageNames']['EN']);
         self::assertSame('Spanish (Latin America)', $config['languageNames']['es-419']);
+        self::assertArrayNotHasKey('en-US', $config['languageNames'], 'The title token keeps its own names.');
+        // 510 item 3: the Language field names every regional tag the picker offers.
+        self::assertSame('English (United States)', $config['regionalNames']['en-US']);
+        self::assertSame('Spanish (Latin America)', $config['regionalNames']['es-419']);
+        self::assertSame('Chinese (Traditional)', $config['regionalNames']['zh-Hant']);
     }
 
     public function testSnapshotFailureAddsVisibleMediaInfoFallbackWarning(): void
@@ -423,14 +428,31 @@ final class TrackEditorPresenterTest extends TestCase
         foreach ($languageUtils->getIso2ToNameMap() as $iso2 => $name) {
             $expected[] = ['value' => strtolower($iso2), 'label' => $iso2 . ' (' . $name . ')'];
         }
-        // A regional tag shows its name beside it where the language field shows one, as pt-BR
-        // reads "pt-BR Portuguese (Brazil)", and stands alone where the field shows none.
-        $names = $languageUtils->displayNameMap();
-        foreach ($languageUtils->getCommonRegionalTags() as $tag) {
-            $expected[] = ['value' => $tag, 'label' => isset($names[$tag]) ? $tag . ' ' . $names[$tag] : $tag];
-        }
-        self::assertContains(['value' => 'pt-BR', 'label' => 'pt-BR Portuguese (Brazil)'], $expected);
-        self::assertContains(['value' => 'es-419', 'label' => 'es-419 Spanish (Latin America)'], $expected);
+        // 510 item 3: every regional tag shows its name beside it, as the language field shows it,
+        // such as "pt-BR Portuguese (Brazil)" and "en-US English (United States)".
+        $expected = [...$expected, ...[
+            ['value' => 'en-US', 'label' => 'en-US English (United States)'],
+            ['value' => 'en-GB', 'label' => 'en-GB English (United Kingdom)'],
+            ['value' => 'es-ES', 'label' => 'es-ES Spanish (Spain)'],
+            ['value' => 'es-MX', 'label' => 'es-MX Spanish (Mexico)'],
+            ['value' => 'es-419', 'label' => 'es-419 Spanish (Latin America)'],
+            ['value' => 'pt-BR', 'label' => 'pt-BR Portuguese (Brazil)'],
+            ['value' => 'pt-PT', 'label' => 'pt-PT Portuguese (Portugal)'],
+            ['value' => 'fr-FR', 'label' => 'fr-FR French (France)'],
+            ['value' => 'fr-CA', 'label' => 'fr-CA French (Canada)'],
+            ['value' => 'de-DE', 'label' => 'de-DE German (Germany)'],
+            ['value' => 'it-IT', 'label' => 'it-IT Italian (Italy)'],
+            ['value' => 'nl-NL', 'label' => 'nl-NL Dutch (Netherlands)'],
+            ['value' => 'nl-BE', 'label' => 'nl-BE Dutch (Belgium)'],
+            ['value' => 'ru-RU', 'label' => 'ru-RU Russian (Russia)'],
+            ['value' => 'ja-JP', 'label' => 'ja-JP Japanese (Japan)'],
+            ['value' => 'ko-KR', 'label' => 'ko-KR Korean (South Korea)'],
+            ['value' => 'zh-CN', 'label' => 'zh-CN Chinese (China)'],
+            ['value' => 'zh-TW', 'label' => 'zh-TW Chinese (Taiwan)'],
+            ['value' => 'zh-HK', 'label' => 'zh-HK Chinese (Hong Kong)'],
+            ['value' => 'sv-SE', 'label' => 'sv-SE Swedish (Sweden)'],
+            ['value' => 'nb-NO', 'label' => 'nb-NO Norwegian Bokmål (Norway)'],
+        ]];
         $presenter = new TrackEditorPresenter(
             self::createStub(MediaFileRepository::class),
             self::createStub(MediaInfoRepository::class),

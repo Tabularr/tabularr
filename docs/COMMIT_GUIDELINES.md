@@ -154,7 +154,8 @@ Two gates read the wording, and neither of them judges whether the writing is an
 - `Tests\Unit\Meta\ChangelogFormatTest` checks the file's structure, and requires every
   bullet that opens with a bold lead (`- **…**`) to read `**Category — …**` and name a
   category from the table above. A missing prefix, a misspelled category, or an invented one
-  all fail the build.
+  all fail the build. It also requires every entry to end at the end of a sentence, so an entry
+  that a merge cut off partway fails before it reaches the release notes.
 
 The form is required for every bold-lead bullet. A new entry with no category, or a
 near-miss spelling, fails immediately with the table to pick from in the message.

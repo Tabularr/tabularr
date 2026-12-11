@@ -1465,14 +1465,16 @@ fits them. A provider holds a series' episodes when its row was fetched and list
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
   order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
   server holds the series, the files on disk, and the order's provider, so the media servers stand
-  together. Each panel is Done, Working, a button, Not needed, Not possible, or Check in the
-  server with its reason, names no other order, and offers a button for the card's order alone,
+  together. Each panel is Done, Working, a button, Not needed, Not possible, In use, or Change or
+  Refresh in the server with its reason, names no other order, and offers a button for the card's order alone,
   and a panel with a button says what pressing it would do, from the score of the order's
   `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
   shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
   panel warns when the order would show fewer files right than Plex shows now. A server that shows
-  the series in the card's order with files wrong says Check in the server, and offers no Set of
-  another order, even one the server lists that has every file at its number. The `.plexmatch` panel asks
+  the series in the card's order with files wrong says In use and that the server shows the series
+  in this order, and the panel of a TVDB order Plex uses adds what Plex gets
+  from TVDB, as its Done panel does. Such a panel offers no Set of another order, even one the
+  server lists that has every file at its number. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
   button stands only where the task would write a file. The files panel is Not possible while a

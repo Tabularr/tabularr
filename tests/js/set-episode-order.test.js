@@ -292,7 +292,7 @@ describe("set-episode-order", () => {
 
         expect(buttons()).toEqual([[false, null, null, false], [false, null, null, false]]);
         expect(requestJson).toHaveBeenCalledWith("/ui/episode-orders/listed?titles=1", {method: "GET"});
-        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Matched and Set in Plex now.");
+        expect(toast.success).toHaveBeenCalledWith("The order of 1 series is set. It is listed under Matched and Set in Plex now.", {placement: "stack"});
         expect(redraws).toHaveBeenCalledTimes(1);
         expect(redraws.mock.calls[0][0].detail).toEqual({titleIds: ["1"]}, "The cards of the series the run set are drawn again in their places.");
     });
