@@ -253,24 +253,6 @@ final class V317MediaTracksCopiesShowFormatsTest extends TestCase
         self::assertSame(count($rows), $imported->getValue());
     }
 
-    /** @return list<string> The IDs of the presets of a kind and name. */
-    private function names(string $kind, string $name): array
-    {
-        $statement = $this->db->prepare('SELECT id FROM ui_presets WHERE kind = :kind AND name = :name');
-        self::assertNotFalse($statement);
-        $statement->bindValue(':kind', $kind, SQLITE3_TEXT);
-        $statement->bindValue(':name', $name, SQLITE3_TEXT);
-        $result = $statement->execute();
-        self::assertNotFalse($result);
-        $ids = [];
-        while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $ids[] = Cast::toString($row[0]);
-        }
-        $statement->close();
-
-        return $ids;
-    }
-
     /** @return array{string, string} The stored config and description of the preset of a kind and name. */
     private function stored(string $kind, string $name): array
     {
