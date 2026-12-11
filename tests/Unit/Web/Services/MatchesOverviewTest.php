@@ -8,7 +8,6 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
