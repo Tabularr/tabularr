@@ -111,7 +111,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->tvdbTitles->scheme = ExternalIdScheme::Tvdb;
         $this->tvdbEpisodes = new FakeMetadataProviderEpisodes();
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach (\App\Core\Database\Schema\RuntimeSchema::plexmatchNoLineStatements() as $sql) {
+        foreach ([...\App\Core\Database\Schema\RuntimeSchema::plexmatchNoLineStatements(), ...\App\Core\Database\Schema\RuntimeSchema::episodeOrderReadStatements()] as $sql) {
             $this->exec($sql);
         }
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TVDB', 'thetvdb')");
@@ -955,6 +955,26 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another'");
         self::assertSame('', $row()->plexmatchOff, 'A sync changed what Plex shows of the series, so a run may find a line now.');
+    }
+
+    /**
+     * m519i: a row names each server whose series Set Episode Order read and kept while no sync
+     * stored the series' episodes there, so its cell counts from that read rather than say Not read
+     * yet. A server a sync counted is left out, because its own count stands.
+     */
+    public function testARowNamesTheServersWhoseOnlyReadOfTheSeriesIsTheDialogs(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', 'r1', '" . self::NOW . "', '" . self::NOW . "')");
+        $row = fn(): EpisodeOrderReviewRow => $this->review()->rowFor(1)->getValue() ?? self::fail('no row');
+        self::assertSame([], $row()->keptReads);
+
+        $this->exec("INSERT INTO runtime.mediaserver_order_reads (connection_id, media_title_id, server_id, fingerprint, remote_ids, read_at, shows_json, episodes_json) VALUES (2, 1, 's', 'f', 'r1', 1, '[]', '{}')");
+        self::assertSame([2], $row()->keptReads);
+
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1101, 2, 'plex', '7', 'e1', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame([], $row()->keptReads, 'A sync counted the series there, so its own count stands.');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
@@ -2070,6 +2090,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory),
             $this->links(),
             new \App\MediaServer\Plexmatch\PlexmatchNoLineRepository($this->main, $this->logger, $this->factory),
+            new \App\MediaServer\EpisodeOrders\KeptOrderRepository($this->main, $this->logger, $this->factory),
         );
     }
 

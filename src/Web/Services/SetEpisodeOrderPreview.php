@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
@@ -106,6 +107,12 @@ class SetEpisodeOrderPreview
         return array_find($this->servers->connections(), static fn(Connection $connection): bool => $connection->id === $key);
     }
 
+    /** The connection with this key that is turned on and whose server has orders, for {@see keptShownNow()}, which needs no address or key. */
+    public function keptConnection(string $key): ?Connection
+    {
+        return $this->servers->keptReadConnection($key);
+    }
+
     /**
      * @param list<int> $titleIds
      * @return Result<list<OrderTarget>>
@@ -189,6 +196,32 @@ class SetEpisodeOrderPreview
         }
 
         return Result::successWithArray($previews, '', LogLevel::Debug);
+    }
+
+    /**
+     * What the server shows of each file of the series now, from the read the dialog kept alone, so
+     * the server is asked nothing: the server's episodes of the series, each judged against the
+     * episode Tabularr knows its file holds, as a plan that lists no order. Null when no read of the
+     * series is kept, or the kept read lacks the server's episodes. A connection without an address
+     * or a key still counts, because nothing is asked of its server.
+     */
+    public function keptShownNow(Connection $connection, int $titleId): ?EpisodeOrderPlan
+    {
+        $server = $this->servers->forKeptRead($connection);
+        $targets = $server === null ? null : $this->targets->targets($connection, [$titleId])->log($this->resultHandler, __METHOD__);
+        $target = $targets !== null && $targets->isSuccess() ? $targets->getValue()[0] ?? null : null;
+        $rowId = $this->connections->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+        $kept = $target === null || $rowId->isFailure() ? null : $this->kept->find($rowId->getValue(), $titleId)->log($this->resultHandler, __METHOD__);
+        $keptRead = $kept !== null && $kept->isSuccess() ? $kept->getValue() : null;
+        if ($server === null || $target === null || $keptRead === null || $rowId->isFailure()) {
+            return null;
+        }
+        $orders = $this->servers->kept($server, $this->kept, $this->resultHandler, $rowId->getValue(), $keptRead, time(), keptOnly: true);
+        $through = $this->servers->through($server, $orders);
+        $shows = $this->planner->shows($through, $target)->log($this->resultHandler, __METHOD__);
+        $plan = $shows->isFailure() ? null : $this->planner->shownNow($through, $target, $shows->getValue())->log($this->resultHandler, __METHOD__);
+
+        return $plan === null || $plan->isFailure() || $orders->lacked() ? null : $plan->getValue();
     }
 
     /**

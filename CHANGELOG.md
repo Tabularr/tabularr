@@ -2573,6 +2573,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A media server's cell on an Episode Matching card says what Set Episode Order read.** After
+  Set Episode Order in Media Servers read a series, the cell of the order the server shows it in
+  said *Not read yet* until the next sync. It now counts from that read, as *All correct*, *N wrong*,
+  or *N missing*, for Plex, Jellyfin, and Emby alike.
 - **UI — Set Episode Order keeps a line for each series in its stored log.** The log of a run
   named only its totals, and its warnings named a series by its server's GUID instead of its title.
 - **UI — Order Now names the order a media server shows.** It could show a key such as

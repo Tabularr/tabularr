@@ -144,6 +144,35 @@ final class EpisodeOrderPlanner
     }
 
     /**
+     * What the server shows of each file of the series now, beside the episode Tabularr knows the file
+     * holds, in no order: each episode the server shows, as a plan that lists no order, so only its
+     * `shownNow` says anything. It reads the server's episodes of each library and no listing of an
+     * order, so a kept read answers it whatever order the dialog drew the series in.
+     *
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<EpisodeOrderPlan>
+     */
+    public function shownNow(OrderServer $server, OrderTarget $target, array $shows): Result
+    {
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
+        $planned = [];
+        foreach ($shows as $show) {
+            $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+            if ($episodes->isFailure()) {
+                return $episodes;
+            }
+            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
+            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
+            if ($held->isFailure()) {
+                return $held;
+            }
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $mapper, false, $show->numbersByFile);
+        }
+
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, '', $planned), '', LogLevel::Debug);
+    }
+
+    /**
      * Fetches every order of the provider the server reads the series from, through the fetch
      * Fetch Other Orders makes for one series, and keeps them, so the provider's order the plan
      * reads next is the one the provider lists now. Where no provider can be asked, because none is

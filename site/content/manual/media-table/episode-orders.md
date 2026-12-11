@@ -125,7 +125,9 @@ On the row of the order a media server shows the series in, that server's own co
 |---|---|
 | A count, such as "20 wrong" and "1 missing" | The server shows 20 files as the wrong episode and 1 file as no episode. Each count stands on a line of its own, and the cell is orange. On a card, the cell opens [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) for that server over the page, on the order the server shows the series in now, with those files marked, and pointing at the cell says so. |
 | *All correct* | The server shows every file as the right episode. |
-| *Not read yet* | Tabularr has not read which episode the server shows for the series' files. |
+| *Not read yet* | Tabularr has not read which episode the server shows for the series' files, neither in a sync of the server nor when [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers) read the series. |
+
+The counts come from the last sync of the server. Where no sync has read the series' episodes there, but *Set Episode Order in Media Servers* read the series when you opened it, the cell counts from that read, which it keeps, so the card asks the server nothing.
 
 The other cells of the column still say *Offered* or *Not offered*. A server whose order has no row in the table has no such cell, so the blue note on the card says how many files it shows as the wrong episode.
 

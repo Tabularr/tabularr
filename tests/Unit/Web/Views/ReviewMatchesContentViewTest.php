@@ -221,6 +221,31 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * m519i: a server that no sync read the series' episodes of, but whose series Set Episode Order
+     * read and kept, asks for its cell from that read as the card is drawn, for Plex and for Jellyfin
+     * alike. Not read yet stays only where Tabularr holds no read of the series on that server.
+     */
+    public function testAServersCellAsksForTheCountOfTheDialogsReadWhereNoSyncCountedIt(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $render = static fn(bool $kept): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
+            'row'       => new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$plex, $jellyfin], keptReads: $kept ? [4, 6] : []),
+            'cardOrder' => 'themoviedb|alternate:g1',
+        ]);
+
+        $unread = $render(false);
+        self::assertSame(2, substr_count($unread, "Not\u{a0}read\u{a0}yet"), 'Without a read, both cells say so.');
+        self::assertStringNotContainsString('shows-now', $unread);
+
+        $read = $render(true);
+        self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $read);
+        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=plex_main&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
+        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=jellyfin_den&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.1 and 8.4: an open card on an order not counted yet offers
      * Fetch Other Orders in Tabularr's panel, which draws the card again once it counted them, and
      * marks every other panel Not counted. A Plex server that has not listed TMDB's orders offers

@@ -23,6 +23,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Models\ArtworkKind;
 use App\Library\Scanner\MediaKindEntryParsers;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
@@ -108,6 +109,7 @@ class EpisodeOrderReview
         private readonly PlexmatchRepository $plexmatch,
         private readonly MediaRowEnricher $links,
         private readonly PlexmatchNoLineRepository $plexmatchNoLines,
+        private readonly KeptOrderRepository $keptOrders,
     ) {}
 
     /**
@@ -383,6 +385,7 @@ class EpisodeOrderReview
             [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
             $hints = $this->hintsOrders($chunk);
             $plexmatchOff = $this->plexmatchOff($ids);
+            $keptReads = $this->keptReads($apps->isSuccess() ? $apps->getValue() : [], $servers->isSuccess() ? $servers->getValue() : []);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -401,6 +404,7 @@ class EpisodeOrderReview
                     $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? [] : [],
                     $hints[$titleId] ?? '',
                     $plexmatchOff[$titleId] ?? '',
+                    $keptReads[$titleId] ?? [],
                 );
             }
         }
@@ -427,6 +431,40 @@ class EpisodeOrderReview
         }
 
         return $orders;
+    }
+
+    /**
+     * The connections of each series' media servers whose only read of the series is the one Set
+     * Episode Order in Media Servers kept, because no sync stored what the server shows of its
+     * episodes, by title, so the card counts that server's cell from the kept read rather than say
+     * Not read yet. It reads only which reads are kept, one query for each server, and a failed read
+     * is logged and the cells say Not read yet.
+     *
+     * @param array<int, array{servers?: list<array{connectionId: int}>}> $apps The orders the apps use, by title, as {@see appsOf()} gives them.
+     * @param array<int, list<array{connectionId: int}>> $counted What the servers a sync read show, by title.
+     * @return array<int, list<int>>
+     */
+    private function keptReads(array $apps, array $counted): array
+    {
+        $waiting = [];
+        foreach ($apps as $titleId => $orders) {
+            $done = array_column($counted[$titleId] ?? [], 'connectionId');
+            foreach ($orders['servers'] ?? [] as $server) {
+                $connectionId = $server['connectionId'];
+                if ($connectionId > 0 && !in_array($connectionId, $done, true)) {
+                    $waiting[$connectionId][] = $titleId;
+                }
+            }
+        }
+        $kept = [];
+        foreach ($waiting as $connectionId => $titleIds) {
+            $states = $this->keptOrders->states($connectionId, array_values(array_unique($titleIds)))->log($this->resultHandler, __METHOD__);
+            foreach ($states->isSuccess() ? array_keys($states->getValue()) : [] as $titleId) {
+                $kept[$titleId][] = $connectionId;
+            }
+        }
+
+        return $kept;
     }
 
     /**
@@ -1070,8 +1108,9 @@ class EpisodeOrderReview
      * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider Tabularr is to fetch the series in now, by provider type.
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
      * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
+     * @param list<int> $keptReads The connections whose only read of the series is the one Set Episode Order kept.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = ''): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = '', array $keptReads = []): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1119,6 +1158,7 @@ class EpisodeOrderReview
             $users,
             $hintsOrder,
             $plexmatchOff,
+            $keptReads,
         );
     }
 

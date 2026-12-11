@@ -15,6 +15,7 @@ use App\Library\Identity\MediaTitleMovePairRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
@@ -174,6 +175,19 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         foreach (['mediaserver_titles', 'mediaserver_entries', 'metadataprovider_entry_matches'] as $table) {
             self::assertStringNotContainsString('SCAN', $this->naming($plans, $table), $table . ' is read through the series, never whole.');
         }
+    }
+
+    /**
+     * m519i: a page of Episode Matching cards asks which of its series Set Episode Order read and
+     * kept on each server through the key of that server's kept reads, never every kept read.
+     */
+    public function testTheKeptOrderReadsOfAPagesSeriesSeekTheirServer(): void
+    {
+        $kept = $this->service(KeptOrderRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $kept->states(2, [7, 8])->isSuccess());
+
+        self::assertMatchesRegularExpression('/SEARCH runtime\.mediaserver_order_reads USING (COVERING )?INDEX sqlite_autoindex_mediaserver_order_reads_1 \(connection_id=\? AND media_title_id=\?\)/', $this->naming($plans, 'mediaserver_order_reads'));
     }
 
     /**
