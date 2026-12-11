@@ -108,9 +108,9 @@ Track 3  Audio  French   AC-3  6 channels
 Extracted 1 audio track
 Outputs: Track 1 (English, AC-3, L R C LFE Ls Rs)
 
-Audio 1 selected: All tracks; Track Languages to Extract: en
-Audio 2 left unchanged: Extract Commentary Tracks is off
-Audio 3 left unchanged: Outside Track Languages to Extract: en
+Tabularr picked audio 1 (English, AC3), because its language, English, is in Track Languages to Extract.
+Tabularr did not pick audio 2 (English, AC3), because it is a commentary track, and Extract Commentary Tracks is off.
+Tabularr did not pick audio 3 (French, AC3), because its language, French, is not in Track Languages to Extract.
 
 Movie (2010).en.mka
 ```

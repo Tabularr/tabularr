@@ -202,7 +202,7 @@ final class TrackRemovalTasksTest extends TestCase
             self::assertTrue($result->isSuccess());
             self::assertTrue($result->getValue()->wouldChange);
             self::assertNotNull($result->getValue()->report);
-            self::assertStringContainsString('Subtitle Positions to Remove: ' . $position, $result->getValue()->report->toLogLine());
+            self::assertStringContainsString('Tabularr picked subtitle 2 (French, SRT) to remove, because it is at ' . ($position === 'last' ? 'the last position' : 'position 2') . ', which Subtitle Positions to Remove names.', $result->getValue()->report->toLogLine());
         }
         foreach ([['track_positions' => ['3']], ['track_positions' => ['1'], 'languages_to_remove' => ['fr']]] as $options) {
             $result = $this->decide(false, $options, $subtitle);
@@ -272,6 +272,48 @@ final class TrackRemovalTasksTest extends TestCase
         self::assertSame(FileReportTagTone::Removed, $outcome->report->details[0]->tone);
         self::assertStringContainsString($reason, $outcome->report->details[0]->items[0]['title']);
         self::assertSame(0, $this->writes);
+    }
+
+    /** @return iterable<string, array{bool, array<string, mixed>, MediaInfoAudio|MediaInfoText, list<string>}> */
+    public static function plainNotes(): iterable
+    {
+        $french = new MediaInfoAudio(streamOrder: 3, language: 'fr', format: 'AC-3', channels: 2);
+        $kept = 'Tabularr did not pick audio 1 (English, AAC), because no removal option names it.';
+        yield 'audio keep languages' => [true, ['languages_to_keep' => ['en']], $french, [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because its language, French, is not in Audio Languages to Keep.']];
+        yield 'audio remove languages' => [true, ['languages_to_remove' => ['fr']], $french, [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because its language, French, is in Audio Languages to Remove.']];
+        yield 'audio keep codecs' => [true, ['codecs_to_keep' => ['aac']], $french, [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because its codec, AC3, is not in Audio Codecs to Keep.']];
+        yield 'audio remove codecs' => [true, ['codecs_to_remove' => ['ac3']], $french, [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because its codec, AC3, is in Audio Codecs to Remove.']];
+        yield 'audio min channels' => [true, ['min_channels' => 6], $french, [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because it has 2 channels, fewer than Minimum Channels to Keep, which is 6.']];
+        yield 'audio max channels' => [true, ['max_channels' => 6], new MediaInfoAudio(streamOrder: 3, language: 'fr', format: 'AC-3', channels: 8), [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because it has 8 channels, more than Maximum Channels to Keep, which is 6.']];
+        yield 'audio commentary' => [true, ['remove_commentary' => true], new MediaInfoAudio(streamOrder: 3, language: 'fr', format: 'AC-3', title: 'Director commentary'), [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because it is a commentary track, which Remove Commentary Tracks removes.']];
+        yield 'audio description' => [true, ['remove_audio_description' => true], new MediaInfoAudio(streamOrder: 3, language: 'fr', format: 'AC-3', serviceKind: 'VI'), [$kept, 'Tabularr picked audio 2 (French, AC3) to remove, because it is an audio description track, which Remove Audio Description Tracks removes.']];
+        yield 'audio undetermined' => [true, ['remove_untagged' => true], new MediaInfoAudio(streamOrder: 3, format: 'AC-3'), [$kept, 'Tabularr picked audio 2 (no language, AC3) to remove, because it has no language, and Remove Undetermined Audio is on.']];
+        yield 'audio position' => [true, ['track_positions' => ['2']], $french, ['Tabularr did not pick audio 1 (English, AAC), because it is not at position 2, which Audio Positions to Remove names.', 'Tabularr picked audio 2 (French, AC3) to remove, because it is at position 2, which Audio Positions to Remove names.']];
+        $pgs = new MediaInfoText(streamOrder: 3, language: 'fr', format: 'PGS');
+        $srt = 'Tabularr did not pick subtitle 1 (English, SRT), because no removal option names it.';
+        yield 'subtitle keep formats' => [false, ['formats_to_keep' => ['SRT']], $pgs, [$srt, 'Tabularr picked subtitle 2 (French, PGS) to remove, because its format, PGS, is not in Subtitle Formats to Keep.']];
+        yield 'subtitle remove formats' => [false, ['formats_to_remove' => ['PGS']], $pgs, [$srt, 'Tabularr picked subtitle 2 (French, PGS) to remove, because its format, PGS, is in Subtitle Formats to Remove.']];
+        yield 'subtitle SDH' => [false, ['remove_sdh' => true], new MediaInfoText(streamOrder: 3, language: 'fr', format: 'PGS', serviceKind: 'HI'), [$srt, 'Tabularr picked subtitle 2 (French, PGS) to remove, because it is an SDH track, which Remove SDH Subtitles removes.']];
+        yield 'subtitle position and language' => [false, ['languages_to_remove' => ['fr'], 'track_positions' => ['2']], $pgs, ['Tabularr did not pick subtitle 1 (English, SRT), because it is not at position 2, which Subtitle Positions to Remove names.', 'Tabularr picked subtitle 2 (French, PGS) to remove, because its language, French, is in Subtitle Languages to Remove and it is at position 2, which Subtitle Positions to Remove names.']];
+    }
+
+    /**
+     * Every track of the file gets a note that says in plain words whether Tabularr picked it to
+     * remove and why, as the subtitle tasks' notes do.
+     *
+     * @param array<string, mixed> $options
+     * @param list<string> $expected
+     */
+    #[DataProvider('plainNotes')]
+    public function testEachTrackSaysInPlainWordsWhyTabularrPickedItToRemoveOrNot(bool $audio, array $options, MediaInfoAudio|MediaInfoText $track, array $expected): void
+    {
+        $result = $this->decide($audio, $options, $track);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $report = $result->getValue()->report;
+        self::assertNotNull($report);
+        $notes = array_values(array_map(static fn($detail): string => $detail->text, array_filter($report->details, static fn($detail): bool => $detail->kind === \App\Tasks\Batch\Results\FileReportDetail::TEXT)));
+
+        self::assertSame($expected, $notes);
     }
 
     /** @return iterable<string, array{bool}> */
@@ -435,7 +477,10 @@ final class TrackRemovalTasksTest extends TestCase
         self::assertSame(FileReportTagTone::Kept, $tags[0]->tone);
         self::assertSame(['English', 'French'], array_column($tags[0]->items, 'text'));
         $lines = array_map(static fn($detail): string => $detail->text, array_filter($report->details, static fn($detail): bool => $detail->kind !== \App\Tasks\Batch\Results\FileReportDetail::TAGS));
-        self::assertSame(['Audio 1: Not in Audio Languages to Keep', 'Audio 2: Not in Audio Languages to Keep'], array_values($lines));
+        self::assertSame([
+            'Tabularr would remove audio 1 (English, AAC), because its language, English, is not in Audio Languages to Keep.',
+            'Tabularr would remove audio 2 (French, AC3), because its language, French, is not in Audio Languages to Keep.',
+        ], array_values($lines));
         self::assertSame(0, $this->writes);
     }
 
