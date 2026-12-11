@@ -9,16 +9,26 @@ use App\Web\Config\AppDestination;
 /**
  * The Matches list down the left side of every Metadata Matches page, in the sidebar the settings
  * pages use: Overview first, then each area's name over its views, each view with its count, and
- * Hidden as a link at the end, each view named by the term {@see MatchesViewName} defines. The
- * Titles views end with each provider's Matched view and Set by You, whose counts stay quiet, because
- * a matched or decided title waits for nothing. Below 960 pixels the same list is drawn as two rows of tabs above
- * the page, the areas with what waits in each, then the current area's views.
+ * Hidden as a link at the end, each view named by the term {@see MatchesViewName} defines. Below
+ * 960 pixels the same list is drawn as two rows of tabs above the page, the areas with what waits
+ * in each, then the current area's views.
+ *
+ * Each area lists first the views that wait for a person, which `waits` marks, and then the lists,
+ * and the list draws a divider between the two, so every area reads the same: what needs the person
+ * first, then the lists. In Title Matching, No Match and Moved wait, and the lists are each
+ * provider's Missing and Matched views and Set by You. A view waits by what it is, not by what it
+ * holds, so the divider keeps its place while a waiting view holds nothing. A view built with a tone
+ * other than quiet waits unless it says otherwise, so a waiting view added to an area takes its
+ * place above the divider by itself.
  *
  * A view's count is colored by its tone while it holds something: the accent for what waits for
- * the person and the warning color for files a media server shows wrong. Compare Providers comes
- * last, and its views count the side of it on screen, or the side it opens on, and stay quiet,
- * because nothing in it waits for the person. A group of Episode Matching that
- * is listed only while it holds a series is left out while it holds none, unless it is on screen.
+ * the person and the warning color for files a media server shows wrong. A Missing view's count
+ * takes the accent while Match Titles by Name is off and titles of a kind that needs its provider
+ * lack a match, because no search fills No Match then, but it stays a list below the divider.
+ * Compare Providers comes last, and its views count the side of it on screen, or the side it
+ * opens on, and stay quiet, because nothing in it waits for the person, so it has no divider. A
+ * group of Episode Matching that is listed only while it holds a series is left out while it
+ * holds none, unless it is on screen.
  */
 final readonly class MatchesMenu
 {
@@ -26,7 +36,7 @@ final readonly class MatchesMenu
     public const string REFRESH_PATH = '/partials/metadata-matches/menu';
 
     /**
-     * @param list<array{area: MatchesArea, url: string, waiting: int, tone: MatchesTone, opens: array{0: string, 1: string}|array{}, views: list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string}>}> $areas
+     * @param list<array{area: MatchesArea, url: string, waiting: int, tone: MatchesTone, opens: array{0: string, 1: string}|array{}, views: list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}>}> $areas
      */
     private function __construct(
         public array $areas,
@@ -43,14 +53,13 @@ final readonly class MatchesMenu
     {
         $here = static fn(string $view, string $group = ''): bool => $query !== null && $query->view === $view && ($group === '' || $query->group === $group);
         $titles = [
-            self::view(MatchesViewName::label(ReviewMatchesQuery::NEEDS_REVIEW), $figures->toDecide, MatchesTone::Wait, ReviewMatchesQuery::NEEDS_REVIEW, $here(ReviewMatchesQuery::NEEDS_REVIEW)),
-            self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), array_sum($figures->notFound), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), $figures->noMatch(), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND)),
+            self::view(MatchesViewName::label(ReviewMatchesQuery::MOVED), $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED)),
         ];
         foreach ($figures->missing as $missing) {
             $view = ReviewMatchesQuery::MISSING_PREFIX . $missing['service'];
-            $titles[] = self::view(MatchesViewName::label($view, provider: $missing['label']), $missing['count'], !$figures->matchingOn && $missing['needed'] > 0 ? MatchesTone::Wait : MatchesTone::Quiet, $view, $here($view));
+            $titles[] = self::view(MatchesViewName::label($view, provider: $missing['label']), $missing['count'], !$figures->matchingOn && $missing['needed'] > 0 ? MatchesTone::Wait : MatchesTone::Quiet, $view, $here($view), waits: false);
         }
-        $titles[] = self::view(MatchesViewName::label(ReviewMatchesQuery::MOVED), $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED));
         foreach ($figures->matched as $matched) {
             $view = ReviewMatchesQuery::MATCHED_PREFIX . $matched['service'];
             $titles[] = self::view(MatchesViewName::label($view, provider: $matched['label']), $matched['count'], MatchesTone::Quiet, $view, $here($view));
@@ -73,7 +82,7 @@ final readonly class MatchesMenu
         $areas = [];
         foreach ([[MatchesArea::Titles, $titles], [MatchesArea::Episodes, $episodes], [MatchesArea::Servers, $servers]] as [$area, $views]) {
             $step = $overview->step($area);
-            $areas[] = ['area' => $area, 'url' => $area->path(), 'waiting' => $step->waiting(), 'tone' => $step->tone(), 'opens' => $step->opens, 'views' => $views];
+            $areas[] = ['area' => $area, 'url' => $area->path(), 'waiting' => $step->waiting(), 'tone' => $step->tone(), 'opens' => $step->opens, 'views' => self::waitingFirst($views)];
         }
         $side = $query?->isCompare() === true ? $query->side : CompareSide::FIRST;
         $compare = [];
@@ -87,7 +96,7 @@ final readonly class MatchesMenu
 
     /**
      * A Suggested sentence as HTML, followed by a button that opens the view it names, such as
-     * "Open Title: Potential Match", on the overview and in an area's heading alike, so a person need not work
+     * "Open Title: No Match", on the overview and in an area's heading alike, so a person need not work
      * out where the sentence means. The button names the view, because the line also shows on the
      * area's other views, and a count there would otherwise read as the count of the view on
      * screen. The sentence is escaped text, and a sentence that names no view the list holds has
@@ -189,14 +198,35 @@ final readonly class MatchesMenu
             return [$entry['views'][0]['view'], $entry['views'][0]['group']];
         }
 
-        return [ReviewMatchesQuery::NEEDS_REVIEW, ''];
+        return [ReviewMatchesQuery::NOT_FOUND, ''];
     }
 
-    /** @return array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string} */
-    private static function view(string $label, int $count, MatchesTone $tone, string $view, bool $current, string $group = '', ?CompareSide $side = null): array
+    /**
+     * An area's views with those that wait for a person first, each part in the order it was built,
+     * so the divider the list draws after the last of them parts the area in two.
+     *
+     * @param list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}> $views
+     * @return list<array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}>
+     */
+    private static function waitingFirst(array $views): array
+    {
+        return [
+            ...array_values(array_filter($views, static fn(array $view): bool => $view['waits'])),
+            ...array_values(array_filter($views, static fn(array $view): bool => !$view['waits'])),
+        ];
+    }
+
+    /**
+     * One view of the list. `$tone` is the color its count takes while it holds something, and
+     * `$waits` says whether it is a view that waits for a person, above the divider, which a tone
+     * other than quiet means unless it is given.
+     *
+     * @return array{label: string, count: int, tone: MatchesTone, url: string, current: bool, view: string, group: string, has: string, waits: bool}
+     */
+    private static function view(string $label, int $count, MatchesTone $tone, string $view, bool $current, string $group = '', ?CompareSide $side = null, ?bool $waits = null): array
     {
         $has = $side === null || $side === CompareSide::FIRST ? '' : $side->value;
 
-        return ['label' => $label, 'count' => $count, 'tone' => $count > 0 ? $tone : MatchesTone::Quiet, 'url' => self::viewUrl($view, $group, $has), 'current' => $current, 'view' => $view, 'group' => $group, 'has' => $has];
+        return ['label' => $label, 'count' => $count, 'tone' => $count > 0 ? $tone : MatchesTone::Quiet, 'url' => self::viewUrl($view, $group, $has), 'current' => $current, 'view' => $view, 'group' => $group, 'has' => $has, 'waits' => $waits ?? $tone->waits()];
     }
 }

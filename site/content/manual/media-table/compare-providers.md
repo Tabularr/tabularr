@@ -63,7 +63,7 @@ When Sonarr or Radarr names an ID on the site that lacks the title, and that sit
 | Search TMDB or Search TVDB | That site's search for the title's name, so you can check whether the site lists it under another name |
 | Add to TMDB or Add to TVDB | That site's page for adding a movie or a series. TMDB shows its sign-in page first and then the page for adding, and TVDB's page for adding a movie asks for the movie's TMDB ID first |
 
-A search that found nothing is a strong hint that the site lacks the title, but not proof, because the site may list it under a name the search did not try. The titles whose search found more than one candidate are not listed here, because the site has them, and they wait under *Title: Potential Match* in *Title Matching* instead. The line under the list says how many there are and links there.
+A search that found nothing is a strong hint that the site lacks the title, but not proof, because the site may list it under a name the search did not try. The titles whose search found more than one candidate are not listed here, because the site has them, and they wait on *With Candidates* of *Title: No Match* in *Title Matching* instead. The line under the list says how many there are and links there.
 
 On the side of What TMDB Has and TVDB Lacks, the best known titles come first, by the number of votes they have on TMDB, once Tabularr has fetched their counts of votes. Until then the titles are listed by name, and the line under the list says nothing about votes.
 

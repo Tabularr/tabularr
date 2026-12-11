@@ -13,9 +13,9 @@ use App\Web\Http\Request;
 /**
  * What an area of Metadata Matches shows: a view, a type, a group, a search, and a page of a page size.
  *
- * The Title Matching area's views are Potential Match, No Match, Missing with a provider type, such as
- * `missing-thetvdb`, Moved, Matched with a provider type, such as `matched-themoviedb`,
- * Set by You, and Hidden. The Episode Matching area's view is Episode Orders, split in
+ * The Title Matching area's views are No Match, which a switch splits into the titles with candidates
+ * and the titles with none, Moved, Missing with a provider type, such as `missing-thetvdb`, Matched
+ * with a provider type, such as `matched-themoviedb`, Set by You, and Hidden. The Episode Matching area's view is Episode Orders, split in
  * groups, and the Media Server Episode Matching area's views are Wrong Episodes and Order Pending, which
  * split the files a media server shows wrong by whether their series still waits under Episode Matching.
  * {@see MatchesArea::ofView()} names the area of each view, and the address is that area's.
@@ -28,16 +28,26 @@ use App\Web\Http\Request;
  * for one title looks for it in every view. Every value lives in the query string, so a reload,
  * Back and the pager keep it, and a value the page does not offer reads as the default. A view
  * the address names that is not there, an unknown one or the Missing view of a provider that is
- * turned off, reads as Potential Match, and the query keeps the name it asked for, so the page can say
- * which view it was and why it is not there.
+ * turned off, reads as No Match, and the query keeps the name it asked for, so the page can say
+ * which view it was and why it is not there. The address of the titles with candidates from when
+ * they had a page of their own, `view=review`, opens that half of No Match, so a kept link still works.
  */
 final readonly class ReviewMatchesQuery
 {
-    /** Potential Match, the view of the titles waiting for a decision on a required provider. */
-    public const string NEEDS_REVIEW = 'review';
-
-    /** The view of the titles whose search found nothing on a required provider. */
+    /**
+     * No Match, the view of the titles Tabularr could not match by itself on a provider they need,
+     * which the area of Title Matching opens on while nothing else waits.
+     */
     public const string NOT_FOUND = 'notfound';
+
+    /** The half of No Match that lists the titles a search found more than one candidate for, undecided. */
+    public const string NO_MATCH_CANDIDATES = 'candidates';
+
+    /** The half of No Match that lists the titles a search by the folder's name found nothing for. */
+    public const string NO_MATCH_NONE = 'none';
+
+    /** The address of No Match's half with candidates from when that half was a view of its own. */
+    private const string CANDIDATES_ADDRESS = 'review';
 
     /** The prefix of a Missing view, followed by the provider type. */
     public const string MISSING_PREFIX = 'missing-';
@@ -108,9 +118,11 @@ final readonly class ReviewMatchesQuery
     public CompareSide $side;
 
     /**
-     * The group of Episode Matching, the kind of Media Server Matching, the group of Hidden, or the
-     * group of Unlinked Records, '' in any other view. Hidden's group is '' until the page picks
-     * the one that lists something, {@see \App\Web\Services\ProviderMatchReview::hiddenGroup()}.
+     * The half of No Match, the group of Episode Matching, the kind of Media Server Matching, the
+     * group of Hidden, or the group of Unlinked Records, '' in any other view. The groups of No Match
+     * and of Hidden are '' until the page picks the one that lists something,
+     * {@see \App\Web\Services\ProviderMatchReview::noMatchGroup()} and
+     * {@see \App\Web\Services\ProviderMatchReview::hiddenGroup()}.
      */
     public string $group;
 
@@ -120,7 +132,7 @@ final readonly class ReviewMatchesQuery
     /** The text the search field holds, trimmed, or '' when it narrows nothing. */
     public string $search;
 
-    /** The view the address named when it is not there and Potential Match is shown in its place, or ''. */
+    /** The view the address named when it is not there and No Match is shown in its place, or ''. */
     public string $asked;
 
     /**
@@ -129,16 +141,20 @@ final readonly class ReviewMatchesQuery
      * @param array<string, string> $startTypes The type each view starts on, keyed by view, which is `all` for a view not named.
      * @param CompareSide|null $side The side of Compare Providers, or null for the side it opens on.
      */
-    public function __construct(string $view = self::NEEDS_REVIEW, string $type = '', int $page = 1, int $pageSize = SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_ROWS, array $providers = [], string $group = '', ?int $titleId = null, string $search = '', private array $startTypes = [], ?CompareSide $side = null)
+    public function __construct(string $view = self::NOT_FOUND, string $type = '', int $page = 1, int $pageSize = SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_ROWS, array $providers = [], string $group = '', ?int $titleId = null, string $search = '', private array $startTypes = [], ?CompareSide $side = null)
     {
         $this->search = TitleSearch::of($search)->text ?? '';
+        if ($view === self::CANDIDATES_ADDRESS) {
+            [$view, $group] = [self::NOT_FOUND, self::NO_MATCH_CANDIDATES];
+        }
         $missing = str_starts_with($view, self::MISSING_PREFIX) ? substr($view, strlen(self::MISSING_PREFIX)) : '';
         $matched = str_starts_with($view, self::MATCHED_PREFIX) ? substr($view, strlen(self::MATCHED_PREFIX)) : '';
         $named = $missing . $matched;
-        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::WRONG_WAITING, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NEEDS_REVIEW;
+        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::WRONG_WAITING, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NOT_FOUND;
         $this->asked = $view !== '' && $view !== $this->view ? $view : '';
         $this->side = $side ?? CompareSide::FIRST;
         $this->group = match ($this->view) {
+            self::NOT_FOUND => in_array($group, [self::NO_MATCH_CANDIDATES, self::NO_MATCH_NONE], true) ? $group : '',
             self::ORDERS => (EpisodeOrderGroup::tryFrom($group) ?? EpisodeOrderGroup::Needs)->value,
             self::WRONG, self::WRONG_WAITING => ShownEpisodeKind::tryFrom($group)->value ?? '',
             self::COMPARE_RECORDS => in_array($group, self::RECORD_GROUPS, true) ? $group : '',
@@ -161,7 +177,7 @@ final readonly class ReviewMatchesQuery
      * @param array<string, string> $startTypes The type each view starts on, keyed by view.
      * @param string $view The view to show when the address names none.
      */
-    public static function fromRequest(Request $request, array $providers, array $startTypes = [], string $view = self::NEEDS_REVIEW): self
+    public static function fromRequest(Request $request, array $providers, array $startTypes = [], string $view = self::NOT_FOUND): self
     {
         return new self(
             $request->getStringQuery('view', $view),
@@ -213,7 +229,7 @@ final readonly class ReviewMatchesQuery
         return TitleSearch::of($this->search);
     }
 
-    /** The provider type of a Missing view, or null on Needs Review. */
+    /** The provider type of a Missing view, or null on any other view. */
     public function missingProvider(): ?string
     {
         return str_starts_with($this->view, self::MISSING_PREFIX) ? substr($this->view, strlen(self::MISSING_PREFIX)) : null;
@@ -261,10 +277,19 @@ final readonly class ReviewMatchesQuery
         return in_array($this->view, [self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true);
     }
 
-    /** Whether the view is Not Found. */
+    /** Whether the view is No Match. */
     public function isNotFound(): bool
     {
         return $this->view === self::NOT_FOUND;
+    }
+
+    /**
+     * Whether No Match shows its half with candidates, which it does too while the page has not
+     * picked a half yet.
+     */
+    public function hasCandidates(): bool
+    {
+        return $this->view === self::NOT_FOUND && $this->group !== self::NO_MATCH_NONE;
     }
 
     /** The group Episode Orders shows. */
@@ -318,10 +343,14 @@ final readonly class ReviewMatchesQuery
         return new self($this->view, $type, 1, $this->pageSize, $this->providers(), $this->group, $this->titleId, '', $this->startTypes, $this->side);
     }
 
-    /** The same query with another group, and its view, type, series, search, and page as they are. */
+    /**
+     * The same query with another group, and its view, type, series, search, and page as they are.
+     * A view the address named that is not there is passed on as the view, as {@see self::withPage()}
+     * does, so No Match still says so on the half it opens on.
+     */
     public function withGroup(string $group): self
     {
-        return new self($this->view, $this->type(), $this->page, $this->pageSize, $this->providers(), $group, $this->titleId, $this->search, $this->startTypes, $this->side);
+        return new self($this->asked !== '' ? $this->asked : $this->view, $this->type(), $this->page, $this->pageSize, $this->providers(), $group, $this->titleId, $this->search, $this->startTypes, $this->side);
     }
 
     /** The same query in another view, with its type, group, series, search, and page as they are. */
@@ -332,7 +361,7 @@ final readonly class ReviewMatchesQuery
 
     /**
      * The same query on another page. A view the address named that is not there is passed on as
-     * the view, which reads as Potential Match again, so every page of Potential Match still says so.
+     * the view, which reads as No Match again, so every page of No Match still says so.
      */
     public function withPage(int $page): self
     {
@@ -380,7 +409,7 @@ final readonly class ReviewMatchesQuery
     }
 
     /**
-     * The address of Potential Match that keeps the view the address named in place of Potential Match's own,
+     * The address of No Match that keeps the view the address named in place of No Match's own,
      * for a redirect from another area or from an old address, so the page it opens still says
      * which view was asked for. It is the view's own address when the view is there.
      */

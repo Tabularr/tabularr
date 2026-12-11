@@ -350,7 +350,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
         if ($review['undecided'] > 0) {
             $notes[] = [
                 ViewEscape::escape(CountFormatter::withNoun($review['undecided'], 'more title has candidates on ' . $lacks . ', and it waits under', 'more titles have candidates on ' . $lacks . ', and they wait under'))
-                    . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NEEDS_REVIEW)) . '">' . ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW)) . '</a>.',
+                    . ' <a href="' . ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::NO_MATCH_CANDIDATES)) . '">' . ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND)) . '</a>.',
                 '',
             ];
         }

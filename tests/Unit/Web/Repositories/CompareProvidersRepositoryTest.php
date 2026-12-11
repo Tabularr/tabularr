@@ -97,7 +97,7 @@ final class CompareProvidersRepositoryTest extends LibraryMutationDatabaseTest
 
         $rows = $this->ok($this->repository->titlesPage(CompareSide::Tvdb, $this->sites, null, 10, 0));
 
-        self::assertSame([1, 4], array_column($rows, 'id'), 'A title with a record on TMDB, one that waits under Potential Match, and one never searched are left out.');
+        self::assertSame([1, 4], array_column($rows, 'id'), 'A title with a record on TMDB, one that waits under Title: No Match with candidates, and one never searched are left out.');
         self::assertSame(['312964', '467036'], array_column($rows, 'hasId'));
         self::assertSame(['', 'sonarr'], array_column($rows, 'namedBy'));
         self::assertSame(['', '314622'], array_column($rows, 'namedId'));

@@ -70,7 +70,7 @@ final class ProviderMatchController
     /**
      * GET /metadata-matches, the overview, the first item of the Matches list. An address of the
      * page from before each area had its own, which names a view, is sent on to that view's area,
-     * and one that names a view that is not there to Potential Match with the name it asked for.
+     * and one that names a view that is not there to No Match with the name it asked for.
      */
     public function page(Request $request): Response
     {
@@ -86,7 +86,7 @@ final class ProviderMatchController
     /**
      * GET /metadata-matches/{area}, one area of Metadata Matches. An address that names no view opens
      * the area's first view that has something waiting, or its first view when nothing waits. An
-     * address that names a view that is not there opens Potential Match in Title Matching, and keeps the name
+     * address that names a view that is not there opens No Match in Title Matching, and keeps the name
      * it asked for, so the page says which view it was and why it is not there.
      */
     public function area(Request $request): Response
@@ -96,7 +96,7 @@ final class ProviderMatchController
             return Response::html(self::errorLine('Metadata Matches has no such area.'), 404);
         }
         $read = $this->overview->page(null);
-        $query = $this->query($request, $read === null ? [$area === MatchesArea::Compare ? ReviewMatchesQuery::COMPARE_TITLES : ReviewMatchesQuery::NEEDS_REVIEW, ''] : $read['menu']->firstWaiting($area));
+        $query = $this->query($request, $read === null ? [$area === MatchesArea::Compare ? ReviewMatchesQuery::COMPARE_TITLES : ReviewMatchesQuery::NOT_FOUND, ''] : $read['menu']->firstWaiting($area));
         // A view narrowed to one series may be another view than the address names, and the address follows it.
         $asked = $request->getStringQuery('view');
         if ($query->area() !== $area || ($query->isWrong() && $asked !== '' && $asked !== $query->view)) {
@@ -160,8 +160,8 @@ final class ProviderMatchController
             [$suggestion, $opens] = [$step->suggestion, $step->opens];
         }
 
-        // A group of Media Server Matching is a tab of one view, so every tab of the view the line counts is that view.
-        $onIt = $opens === [$query->view, $query->group] || ($query->isWrong() && ($opens[0] ?? '') === $query->view);
+        // A group of Media Server Matching and a half of No Match are tabs of one view, so every tab of the view the line counts is that view.
+        $onIt = $opens === [$query->view, $query->group] || (($query->isWrong() || $query->isNotFound()) && ($opens[0] ?? '') === $query->view);
         if ($onIt || $suggestion === '') {
             return '';
         }
@@ -513,15 +513,15 @@ final class ProviderMatchController
     /**
      * The query a request asks for, with the view and group given here when the address names no
      * view. A view of Media Server Matching that is narrowed to one series becomes the view that
-     * lists that series' files, whichever of the two the address names, and Hidden opens on the
-     * group that lists something when the address names none.
+     * lists that series' files, whichever of the two the address names, and No Match and Hidden open
+     * on the half or the group that lists something when the address names none.
      *
      * @param array{0: string, 1: string}|null $start The view and group to start on.
      */
     private function query(Request $request, ?array $start): ReviewMatchesQuery
     {
         if ($start !== null && $request->getStringQuery('view') === '') {
-            return new ReviewMatchesQuery(
+            $started = new ReviewMatchesQuery(
                 $start[0],
                 $request->getStringQuery('type'),
                 1,
@@ -533,8 +533,13 @@ final class ProviderMatchController
                 $this->review->startTypes(),
                 CompareSide::tryFrom($request->getStringQuery('has')),
             );
+
+            return $started->isNotFound() && $started->group === '' ? $started->withGroup($this->review->noMatchGroup()) : $started;
         }
         $query = ReviewMatchesQuery::fromRequest($request, $this->review->missingProviders(), $this->review->startTypes());
+        if ($query->isNotFound() && $query->group === '') {
+            return $query->withGroup($this->review->noMatchGroup());
+        }
         if ($query->isHidden() && $query->group === '') {
             return $query->withGroup($this->review->hiddenGroup());
         }

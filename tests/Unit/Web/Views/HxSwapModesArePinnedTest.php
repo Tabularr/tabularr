@@ -310,6 +310,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
+            ['hx-target=#review-matches', 'innerHTML'],
             ['id=review-matches-search', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
