@@ -2938,16 +2938,22 @@ Sync. One markup source for a chip: `App\Web\Presenters\AlertChip`, which
   wrapper sets the badge on its own line of text, lower than a chip beside it.
 - A chip keeps the badge's pill and a button the `--radius-md` corner of a small button, so each
   reads as what it is.
-- `AlertChip::state()` names a state, such as Checked. `note()` holds its whole sentence in its
-  tooltip, which a keyboard reaches, and takes no hover. `opener()` is a button that opens
-  something, such as the step of Edit Subtitles that fixes what the alert found, and is
-  `alert-chip--opens`, which takes a button's hover fill and edge under the tone's wash. Either
-  draws a button's focus ring for the keyboard's focus alone.
+- An alert that only reports is a badge. `AlertChip::state()` names a state, such as Checked, and
+  `note()` holds its whole sentence in its tooltip, which a keyboard reaches, and takes no hover,
+  such as Timing check waiting.
+- An alert that does something when clicked is a button. In the Alerts column of New Subtitles it
+  is `AlertChip::action()`, `btn alert-chip-action alert-chip-action--opens` with a tone modifier
+  such as `alert-chip-action--warning`, so it takes the button's corner, hover, focus ring, and
+  keyboard states, and keeps the wash, edge, and text of its tone, so it still reads as an alert.
+  `NewSubtitleAlertCellIsOneComponentTest` refuses a click handler or a link on a badge of that
+  column. The strip of Edit Subtitles still draws such an alert with `opener()`, a badge that is a
+  button, `alert-chip--opens`, which takes a button's hover fill and edge under the tone's wash and
+  a button's focus ring for the keyboard's focus alone.
 - A label wider than its column wraps inside its chip, which then stands on a line of its own.
 
 ```php
 <?= AlertChip::note('Lines missing', $sentence, BadgeTone::Warning) ?>
-<?= AlertChip::opener('Ends 96 min late', $tooltip, BadgeTone::Warning, ['data-action' => 'new-subtitles.review', 'data-url' => $url]) ?>
+<?= AlertChip::action('Ends 96 min late', $tooltip, BadgeTone::Warning, ['data-action' => 'new-subtitles.review', 'data-url' => $url]) ?>
 <button type="button" class="btn alert-chip-action">Basic Sync</button>
 ```
 

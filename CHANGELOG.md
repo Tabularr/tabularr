@@ -549,6 +549,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
+  buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
+  trash, and Checked stand in the order each row shows them.
+- **UI — Every row of New Subtitles shows the same buttons in the same places.** A subtitle that
+  waits shows Delete and Blacklist, Review, the trash button, and Checked, in that order, so Delete
+  and Blacklist now comes before Review. A button that does not apply to a subtitle stays in its
+  place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
+  Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
+  row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
+  off, so a screen reader reads its reason too. While no subtitle manager is connected, no row shows
+  Delete and Blacklist. A row drawn again on its own, such as one that gains Delete and Blacklist
+  once Tabularr reads Bazarr's history of its subtitle, keeps the same places.
+- **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
+  Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
+  or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
+  keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
+  rounded shape of a label, so you can tell what you can click from what only tells you something.
 - **Processing — The Text errors alert on New Subtitles opens Fix with only the text repairs.**
   Fix opens with Repair Text Errors and the text corrections of Subtitle Cleaning on and every
   option that retimes, merges, splits, wraps, moves, restyles, or removes anything else off, so its
@@ -2458,6 +2475,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After
+  the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
+  in their place, the selection clears, and the list is drawn again when the run ends, so a
+  file the run could not move comes back. Before, the rows stayed on the page, still selected.
 - **Processing — Fix keeps every word when it repairs a brace or a tag.** Repair Text Errors closed a
   stray `{` with a `}` at the end of the cue, which hid every word after it, so a line such as
   "{Heyman] Speed." showed only its dash. A brace that opens no ASS tag now becomes the bracket that
@@ -2566,9 +2587,6 @@ All notable changes to this project are documented here. The format follows
   many of them have no place in the video. It counts again when a line is taken out.
 - **UI — The Keep and Take Out tooltips end with a full stop.** In Sync to Audio, the tooltips of a
   kept line's buttons end like the step's other tooltips.
-- **UI — The buttons of New Subtitles line up from row to row.** A row without Delete and Blacklist,
-  such as a subtitle a scan found, keeps an empty place for it, so Review, Delete, and Checked stand
-  in the same place in every row.
 - **UI — An Auto Tagging rule's sentence joins its file groups with or.** The rule's preview says
   "any of its @video or @disc files", and lists three or more with commas and "or".
 - **Tasks — A system task that ends with errors offers Run Again.** A row of a task that works on

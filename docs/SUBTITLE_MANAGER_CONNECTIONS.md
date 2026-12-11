@@ -188,7 +188,10 @@ while a subtitle manager connection is turned on, when Bazarr's trigger listed i
 manager's history holds it, as `SubtitleManagerOffer` says for the page, the strip of Edit
 Subtitles, and the request alike. A subtitle someone uploaded in the subtitle manager came from no
 provider, so a blacklist entry keeps nothing from being downloaded again, and it offers Ask Bazarr
-to Sync without Delete and Blacklist. `NewSubtitleRequests` writes one
+to Sync while its Delete and Blacklist is off. While a subtitle manager connection is turned on,
+every waiting row of the page shows Delete and Blacklist in the same place, and a row the request
+does not apply to shows it `aria-disabled` with the reason `NewSubtitlePageRow::rejectOff()`
+gives in its tooltip. `NewSubtitleRequests` writes one
 row per subtitle into `runtime.media_subtitle_requests` and starts the system task Ask the
 Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The task hands the
 rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The

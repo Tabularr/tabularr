@@ -191,12 +191,15 @@ final class NewSubtitlesWalkDatabaseTest extends ControllerDatabaseTest
         self::assertStringNotContainsString('new-subtitles-notice', $rows);
     }
 
-    /** The bar of a selection offers Review beside Mark as Checked, which opens Edit Subtitles on the selected rows. */
-    public function testTheBarOffersReviewBesideMarkAsChecked(): void
+    /**
+     * The bar of a selection offers Review, which opens Edit Subtitles on the selected rows,
+     * followed by Move to Trash and Mark as Checked, in the order a row shows its own buttons.
+     */
+    public function testTheBarOffersReviewBeforeMoveToTrashAndMarkAsChecked(): void
     {
         $page = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
 
-        self::assertSame(1, preg_match('/<button[^>]*data-action="new-subtitles\.review-selection"[^>]*>.*?Review\s*<\/button>\s*<button[^>]*data-bulk-post="\/ui\/new-subtitles\/check"/s', $page));
+        self::assertSame(1, preg_match('/<button[^>]*data-action="new-subtitles\.review-selection"[^>]*>.*?Review\s*<\/button>\s*<button[^>]*data-bulk-trash[^>]*>.*?Move to Trash\s*<\/button>\s*<button[^>]*data-bulk-post="\/ui\/new-subtitles\/check"/s', $page));
     }
 
     /** @param list<string> $walk */
