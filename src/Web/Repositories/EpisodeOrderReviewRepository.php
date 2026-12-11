@@ -33,6 +33,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Services\MediaServerOrderAnswer;
 
 /**
  * Reads the series of Metadata Matches' Episode Orders view by group. A series whose files have not
@@ -81,27 +82,205 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * The group of every series that a media server shows a file of as the wrong episode, hidden
-     * files left out, keyed by the series' id. Metadata Matches splits Media Server Matching by it.
-     * It reads the stored group of each of those series, about 370 on the reference library, and
-     * keeps which series those are until a table it read changes.
+     * The half of Media Server: No Match each series a media server shows a file of as the wrong
+     * episode is in, `switch` for Wrong Order and `needs` for the other, keyed by the series' id,
+     * which {@see \App\Web\Services\MediaServerOrderAnswer} decides from {@see serverOrderFacts()}.
+     * The Matches list counts it on every page of Metadata Matches, so it is kept until a table it
+     * read changes, with the kinds that are on in its key.
      *
+     * @param list<string> $kinds The kinds of wrong file that are on, as `shown_episode` holds them.
+     * @param list<string> $orderListServers The media server types that show a series in an order chosen from a list.
      * @return Result<array<int, string>>
      */
-    public function wrongSeriesGroups(EpisodeOrderGroupSnapshot $snapshot): Result
+    public function serverGroups(array $kinds, string $tmdb, string $tvdb, array $orderListServers): Result
     {
-        $series = $this->kept->remember('series-shown-wrong', fn(): Result => $this->runner->fetchColumnList(
-            /* sql-identifier: JUDGED is a literal constant */
-            'SELECT /* bulk-read-allow: one row per series with a file a media server shows wrong, about 370 on the reference library */ DISTINCT me.media_title_id FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
-               CROSS JOIN media_entries me ON me.id = s.media_entry_id
-               JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
-              WHERE s.shown_episode IS NOT NULL AND s.shown_episode_hidden_at IS NULL',
-            [],
-            'series shown wrong',
-            LogCategory::forClass(self::class),
-        ));
+        $read = $this->kept->remember('server-order-groups:' . implode(',', $kinds), function () use ($kinds, $tmdb, $tvdb, $orderListServers): Result {
+            $facts = $this->serverOrderFacts($kinds, $tmdb, $tvdb);
+            if ($facts->isFailure()) {
+                return $facts;
+            }
+            $groups = [];
+            foreach ($facts->getValue() as $titleId => $fact) {
+                $groups[$titleId] = MediaServerOrderAnswer::group($fact['fitting'], $fact['servers'], $fact['tmdbGroups'], $orderListServers);
+            }
 
-        return $series->isFailure() ? $series : $this->store->groupsOf($snapshot, array_map(RowCast::int(...), $series->getValue()));
+            return Result::successWithArray($groups, 'Media Server: No Match split.', LogLevel::Debug);
+        });
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $groups = [];
+        foreach ($read->getValue() as $titleId => $group) {
+            $groups[(int) $titleId] = RowCast::string($group);
+        }
+
+        return Result::successWithArray($groups, 'Media Server: No Match split read.', LogLevel::Debug);
+    }
+
+    /**
+     * What Media Server: No Match splits its series by: each series a media server shows a file of
+     * as the wrong episode, of the kinds that are on, hidden files and servers that are off left out,
+     * with each such server's order, the orders it offers, and the provider it reads the episodes
+     * from, whether one of its wrong files is no special, every order of TMDB and TVDB that has every
+     * file of the series at its episode number, and how many episode groups of each kind TMDB has
+     * for the series. {@see \App\Web\Services\MediaServerOrderAnswer} decides the half from it.
+     *
+     * Every column it reads has a change count, so {@see serverGroups()} keeps the halves.
+     *
+     * @param list<string> $kinds The kinds of wrong file that are on, as `shown_episode` holds them.
+     * @return Result<array<int, array{servers: list<array{service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
+     */
+    public function serverOrderFacts(array $kinds, string $tmdb, string $tvdb): Result
+    {
+        if ($kinds === []) {
+            return Result::successWithArray([], 'No kind of wrong file is on.', LogLevel::Debug);
+        }
+        $on = SqlFragment::inList('s.shown_episode', $kinds, new SqlPlaceholderAllocator());
+        $wrong = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant, and the kinds are a bound list */
+            'SELECT /* bulk-read-allow: one row per series and media server that shows a file of it wrong, about 370 series on the reference library */ me.media_title_id AS title_id, s.connection_id,
+                    MAX(CASE WHEN mv.number IS 0 THEN 0 ELSE 1 END) AS regular
+               FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
+               CROSS JOIN media_entries me ON me.id = s.media_entry_id
+               LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
+               JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
+              WHERE s.shown_episode IS NOT NULL AND ' . $on->sql . ' AND s.shown_episode_hidden_at IS NULL
+              GROUP BY me.media_title_id, s.connection_id',
+            $on->bindings,
+            'media servers that show a series wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($wrong->isFailure()) {
+            return $wrong;
+        }
+        $regular = [];
+        foreach ($wrong->getValue() as $row) {
+            $regular[RowCast::int($row['title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = RowCast::int($row['regular'] ?? null) === 1;
+        }
+        $facts = [];
+        foreach (array_chunk(array_keys($regular), 500) as $ids) {
+            $read = $this->orderFactsOf($ids, $regular, $tmdb, $tvdb);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $facts += $read->getValue();
+        }
+
+        return Result::successWithArray($facts, 'What the media servers show wrong read.', LogLevel::Debug);
+    }
+
+    /**
+     * {@see serverOrderFacts()} for one batch of series.
+     *
+     * @param non-empty-list<int> $ids
+     * @param array<int, array<int, bool>> $regular Whether a server shows a file of the series that is no special wrong, by series and connection.
+     * @return Result<array<int, array{servers: list<array{service: string, own: string, kind: string, library: string, list: string, readsFrom: string, regular: bool}>, fitting: list<array{provider: string, kind: string, group: string}>, tmdbGroups: array<string, int>}>>
+     */
+    private function orderFactsOf(array $ids, array $regular, string $tmdb, string $tvdb): Result
+    {
+        $of = SqlBoundList::in('s.media_title_id', $ids, new SqlPlaceholderAllocator());
+        /* sql-identifier: the in-use predicates are literal SQL over literal aliases */
+        $servers = $this->runner->fetchAll(
+            'SELECT s.media_title_id, s.connection_id, s.service, s.episode_order, s.remote_episode_order, s.remote_episode_orders_json,
+                    (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = s.connection_id AND l.remote_library_id = s.remote_library_id) AS library_order,
+                    CASE WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tmdb_id IS NOT NULL) THEN \'TMDB\'
+                         WHEN EXISTS (SELECT 1 FROM media_entries me JOIN mediaserver_entries e ON e.media_entry_id = me.id AND e.connection_id = s.connection_id AND ' . ConnectionInUseSql::predicate('e.connection_id') . ' WHERE me.media_title_id = s.media_title_id AND e.tvdb_id IS NOT NULL) THEN \'TVDB\'
+                         ELSE \'\' END AS reads_from
+               FROM mediaserver_titles s
+              WHERE ' . $of->sql . ' AND s.matched_another_work = 0' . MediaServerWinningRow::inUsePredicate('s') . '
+              ORDER BY s.media_title_id, s.connection_id, s.id',
+            $of->bindings,
+            'episode orders of the media servers that show a series wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+        // The stored order of each provider's row, as the grouping reads the row, through counted columns alone, so the halves are kept.
+        $titles = SqlBoundList::in('mt.id', $ids, new SqlPlaceholderAllocator());
+        /* sql-identifier: episodesFirstRowIdSql() is literal SQL over the literal alias mt and bound service placeholders */
+        $rows = $this->runner->fetchAll(
+            'SELECT mt.id, p.service, p.episodes_fit, p.episode_order, p.episode_order_request, p.episode_order_fell_back
+               FROM media_titles mt
+               JOIN metadataprovider_titles p ON p.id IN (' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . ', ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . ')
+              WHERE ' . $titles->sql,
+            $titles->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'stored episode orders of the series a media server shows wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $in = SqlBoundList::in('o.media_title_id', $ids, new SqlPlaceholderAllocator());
+        $orders = $this->runner->fetchAll(
+            'SELECT o.media_title_id, o.service, o.episode_order, o.order_id,
+                    o.at_number > 0 AND o.at_another = 0 AND o.needs_review = 0 AND o.without_match = 0 AS fits
+               FROM metadataprovider_episode_orders o
+              WHERE ' . $in->sql . ' AND o.service IN (:tmdb, :tvdb)',
+            $in->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'episode orders of the series a media server shows wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($orders->isFailure()) {
+            return $orders;
+        }
+        $fitting = [];
+        $tmdbGroups = [];
+        $shownBy = [];
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            $id = RowCast::int($row['id'] ?? null);
+            $provider = RowCast::string($row['service'] ?? null) === $tmdb ? 'tmdb' : 'tvdb';
+            $held[$id][$provider] = true;
+            if (RowCast::int($row['episodes_fit'] ?? null) !== 1) {
+                continue;
+            }
+            $request = RowCast::string($row['episode_order_request'] ?? null);
+            $group = $provider === 'tmdb' && str_starts_with($request, 'id:') && RowCast::int($row['episode_order_fell_back'] ?? null) === 0 ? substr($request, 3) : '';
+            $fitting[$id][] = ['provider' => $provider, 'kind' => RowCast::string($row['episode_order'] ?? null), 'group' => $group];
+        }
+        foreach ($orders->getValue() as $row) {
+            $id = RowCast::int($row['media_title_id'] ?? null);
+            $provider = RowCast::string($row['service'] ?? null) === $tmdb ? 'tmdb' : 'tvdb';
+            $kind = RowCast::string($row['episode_order'] ?? null);
+            $group = RowCast::string($row['order_id'] ?? null);
+            if (!($held[$id][$provider] ?? false)) {
+                continue;
+            }
+            if ($provider === 'tmdb' && $group !== '') {
+                $tmdbGroups[$id][$kind] = ($tmdbGroups[$id][$kind] ?? 0) + 1;
+            }
+            if (RowCast::int($row['fits'] ?? null) === 1) {
+                $fitting[$id][] = ['provider' => $provider, 'kind' => $kind, 'group' => $group];
+            }
+        }
+        foreach ($servers->getValue() as $row) {
+            $id = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            if (!isset($regular[$id][$connectionId])) {
+                continue;
+            }
+            $shownBy[$id][] = [
+                'service'   => RowCast::string($row['service'] ?? null),
+                'own'       => RowCast::string($row['remote_episode_order'] ?? null),
+                'kind'      => RowCast::string($row['episode_order'] ?? null),
+                'library'   => RowCast::string($row['library_order'] ?? null),
+                'list'      => RowCast::string($row['remote_episode_orders_json'] ?? null),
+                'readsFrom' => RowCast::string($row['reads_from'] ?? null),
+                'regular'   => $regular[$id][$connectionId],
+            ];
+            unset($regular[$id][$connectionId]);
+        }
+        $facts = [];
+        foreach ($ids as $id) {
+            // A server that shows a file of the series wrong but holds no item of it Tabularr reads still shows the series, with no order it offers.
+            foreach ($regular[$id] ?? [] as $special) {
+                $shownBy[$id][] = ['service' => '', 'own' => '', 'kind' => '', 'library' => '', 'list' => '', 'readsFrom' => '', 'regular' => $special];
+            }
+            $facts[$id] = ['servers' => $shownBy[$id] ?? [], 'fitting' => $fitting[$id] ?? [], 'tmdbGroups' => $tmdbGroups[$id] ?? []];
+        }
+
+        return Result::successWithArray($facts, 'What the media servers show wrong read.', LogLevel::Debug);
     }
 
     /**

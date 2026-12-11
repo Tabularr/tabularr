@@ -9,7 +9,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\TitleYear;
-use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\Web\Config\AppDestination;
@@ -58,8 +57,10 @@ use App\Web\Services\TopbarPagesNotifier;
  * about what is missing. Set by You lists each title match a person decided, with Clear Decision,
  * through a partial of its own. Hidden lists the titles a person put out of the
  * way, which no other view lists until they are unhidden, and under its Files switch the files a
- * person hid on Media Server Matching, which the files' table draws with Unhide. Episode Orders and the two views of
- * Media Server Matching have partials of their own, and so do the views of Compare Providers.
+ * person hid on Media Server Matching, which the files' table draws with Unhide. Episode Orders and
+ * Media Server: No Match share the partial of the series' cards, and the views of Compare Providers
+ * have partials of their own. Episode: No Match and Media Server: No Match each have a switch under
+ * their heading between their halves, Wrong Order and No Matching Order, each with its count.
  *
  * A decision or a scan raises the events the top bar count follows, and the view's heading fetches
  * the page again on them for its count, the line above the rows, and the pager, while the rows a
@@ -98,8 +99,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * in one line above No Match's heading, so a kept link to a view that is gone does not look as
  * if it worked. The heading's refresh leaves the line where it is.
  *
- * A view of Media Server Matching narrowed to one series counts the whole view beside its name,
- * from `whole`, as the Matches list does, and the series alone on its kind buttons.
+ * Media Server: No Match narrowed to one series counts the series alone on its switch.
  *
  * While no TMDB connection is usable, `episodes` is false, and a group of Episode Matching lists no
  * series and says only that Episode Matching needs TMDB, with the link to the Connections page of
@@ -128,8 +128,8 @@ $yoursView = $query->isYours();
 $matchingOff = ($review['matching'] ?? true) === false;
 $searchText = $query->search;
 $found = match (true) {
-    $wrong || $hiddenFiles => CountFormatter::withNoun($total, 'file matches', 'files match'),
-    $orders => CountFormatter::withNoun($total, 'series matches', 'series match'),
+    $hiddenFiles => CountFormatter::withNoun($total, 'file matches', 'files match'),
+    $orders || $wrong => CountFormatter::withNoun($total, 'series matches', 'series match'),
     default => CountFormatter::withNoun($total, 'title matches', 'titles match'),
 };
 // Hidden's own heading is above, so its view heading names the group it lists, with that group's count.
@@ -152,12 +152,10 @@ $absent = $review['absent'] ?? '';
 // The sentence under a view's name says one fact, and what the view lists, which its rows show,
 // or how it works is that sentence's tooltip.
 [$viewText, $viewTip] = match (true) {
-    $hiddenFiles => ['A file you hid stays hidden while the media server shows it wrong in the same way.', 'Each file listed here is one you hid on Media Server: Wrong Episodes or Media Server: Order Pending.'],
+    $hiddenFiles => ['A file you hid stays hidden while the media server shows it wrong in the same way.', 'Each file listed here is one a media server shows as the wrong episode, or as no episode, that you hid on Media Server: No Match.'],
     $hidden => ['A title you unhide goes back to Title: No Match or its Title: Missing view.', 'Each title listed here is one you hid, with why it still has no match.'],
-    $orders => ['Each season table marks where the second order chosen above differs from the first.', 'Specials are not counted in how many episodes are at the same episode number.'],
+    $orders, $wrong => ['Each season table marks where the second order chosen above differs from the first.', 'Specials are not counted in how many episodes are at the same episode number.'],
     $moved => ['Keep as One Title moves the title to the new folder with its tags, matches, and file history.', 'Each pair listed here is a title whose files are all gone and a title with the same folder name and ID at another folder, as a move that copies and then deletes leaves them.'],
-    $query->view === ReviewMatchesQuery::WRONG_WAITING => ['A file here often shows right once its series has the order that fits it, so start with the series under Episode Matching.', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that waits under Episode Matching.'],
-    $wrong => ['A file leaves the list when the media server shows the episode it holds.', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that does not wait under Episode Matching.'],
     $matchedView !== null => ['Each title listed here has a ' . substr($viewLabel, strlen('Matched ')) . ' match.', ''],
     $notFound && $matchingOff => ['Match Titles by Name is off, so no title waits here to be matched.', ''],
     $notFound && $withCandidates => ['Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them.', ''],
@@ -180,16 +178,44 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     <?= Callout::html($episodesNote->matchesNoteHtml() . ' <a href="' . ViewEscape::escape($episodesNote->linkUrl()) . '">' . ViewEscape::escape($episodesNote->linkText()) . '</a>.', CalloutTone::Info) ?>
     <?php return; ?>
 <?php endif; ?>
-<?php if ($orders): ?>
-    <?php $orderGroup = $query->orderGroup(); ?>
+<?php if ($orders || $wrong): ?>
+    <?php
+    $orderGroup = $query->orderGroup();
+    // Episode: No Match and Media Server: No Match are one page each, with a switch between Wrong Order and No Matching Order.
+    $half = $wrong ? $query->serverHalf() : ($orderGroup->offersWays() ? $orderGroup : null);
+    $halves = [EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs];
+    $pageSentence = match (true) {
+        $wrong => 'Each series listed here has files that a media server shows as the wrong episode, or as no episode.',
+        $half !== null => 'Each series listed here has some files at another episode number in the order Tabularr numbers it by, of TMDB or of TVDB.',
+        default => $orderGroup->description(),
+    };
+    // Media Server: No Match says one fact and where its kinds turn on, and how its cards work goes to the sentence's tooltip.
+    $wrongTip = 'The column of each media server on a card counts them, and a click on the count opens Set Episode Order with those files marked. ' . $viewText . ' ' . $viewTip;
+    $halfTips = $wrong
+        ? [EpisodeOrderGroup::Switch->value => 'Each series here is shown by a media server in an order that does not match every file, and the server offers another order that matches every file.', EpisodeOrderGroup::Needs->value => 'Each series here is shown in an order that matches every file already, no other order the server offers matches every file, or only specials are shown wrong.']
+        : [EpisodeOrderGroup::Switch->value => EpisodeOrderGroup::Switch->description(), EpisodeOrderGroup::Needs->value => EpisodeOrderGroup::Needs->description()];
+    ?>
     <div class="pm-view-head" id="review-matches-head">
         <div>
-            <h2 class="pm-view-name"><?= ViewEscape::escape($orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
-            <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($orderGroup->description()) ?><?php if (!$orderGroup->listsWhatWasSet()): ?> <?= MatchesArea::sentenceHtml($viewText . ' ' . $viewTip) ?><?php endif; ?></p>
+            <h2 class="pm-view-name"><?= ViewEscape::escape($half !== null ? MatchesViewName::NO_MATCH : $orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($half !== null ? ($wrong ? $review['whole'] ?? null : null) ?? ($review['groups'][EpisodeOrderGroup::Switch->value] ?? 0) + ($review['groups'][EpisodeOrderGroup::Needs->value] ?? 0) : $review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
+            <?php if ($wrong): ?>
+            <p class="pm-view-sub" id="review-matches-view-sub" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($wrongTip) ?>"><?= MatchesArea::sentenceHtml($pageSentence) ?>
+            <?php else: ?>
+            <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($pageSentence) ?><?php if (!$orderGroup->listsWhatWasSet()): ?> <?= MatchesArea::sentenceHtml($viewText . ' ' . $viewTip) ?><?php endif; ?>
+            <?php endif; ?>
+                <?php if ($wrong): ?><?= AppLink::html(SettingsDestination::Metadata, setting: 'episode_guard.another_episode', section: 'title-matching') ?> turns each kind of wrong file on or off.<?php endif; ?></p>
+            <?php if ($half !== null): ?>
+                <div class="segmented-control" id="review-matches-groups" role="group" aria-label="<?= $wrong ? 'Whether a media server offers an order that matches every file' : 'Whether another order matches every file' ?>">
+                    <?php foreach ($halves as $one): ?>
+                        <button type="button" class="segmented-control__item" aria-pressed="<?= $one === $half ? 'true' : 'false' ?>" data-tooltip="<?= ViewEscape::escape($halfTips[$one->value]) ?>"
+                                hx-get="<?= ViewEscape::escape($query->url(['group' => $one->value], partial: true)) ?>" hx-target="#review-matches" hx-swap="innerHTML"><?= ViewEscape::escape($one->label()) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($review['groups'][$one->value] ?? 0)) ?></span></button>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
         <?php if ($orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== []): ?>
             <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
-        <?php elseif ($review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch): ?>
+        <?php elseif (!$wrong && $review['orders'] !== [] && $orderGroup === EpisodeOrderGroup::Switch): ?>
             <button type="button" class="btn btn--sm btn--primary" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-group="<?= ViewEscape::escape($orderGroup->value) ?>"><?= Icon::EpisodeOrder->html() ?> Set Episode Order…</button>
         <?php endif; ?>
     </div>
@@ -205,7 +231,6 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                 <?php if ($toDecide && !$matchingOff): ?><?= $matchingSettings ?>
                 <?php elseif ($toDecide && $matchingOff): ?>Turn it on in the <?= OptionName::html('Title Matching') ?> section of <?= AppLink::html(SettingsDestination::Metadata, setting: 'metadata.match_titles', section: 'title-matching') ?> to list them here again.
                 <?php elseif ($titlesView && !$toDecide && !$yoursView): ?><?= $matchingSettings ?><?php endif; ?>
-                <?php if ($wrong): ?><?= AppLink::html(SettingsDestination::Metadata, setting: 'episode_guard.another_episode', section: 'title-matching') ?> turns each kind on or off.<?php endif; ?>
             </p>
             <?php
             $listedTypes = array_values(array_unique(array_map(static fn(ReviewMatchRow $row): string => $row->service, array_filter($review['rows'], static fn(ReviewMatchRow $row): bool => $row->candidates !== []))));
@@ -215,7 +240,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === ''): ?>
-    <?php $showsPicker = !($titlesView || $hiddenFiles) && !($wrong && $review['groups'] !== []) && $orders && !$query->orderGroup()->listsWhatWasSet(); ?>
+    <?php $showsPicker = $wrong || ($orders && !$query->orderGroup()->listsWhatWasSet()); ?>
     <div class="list-toolbar list-toolbar--pinned pm-toolbar<?= $showsPicker ? ' list-toolbar--top' : '' ?>">
         <?php if ($titlesView || $hiddenFiles): ?>
             <div class="pm-toolbar__start">
@@ -253,15 +278,6 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
-        <?php elseif ($wrong && $review['groups'] !== []): ?>
-            <div class="pm-toolbar__start">
-                <div class="segmented-control" id="review-matches-groups" role="group" aria-label="Kind of wrong episode">
-                    <?php foreach (['' => array_sum($review['groups'])] + $review['groups'] as $kind => $kindCount): ?>
-                        <button type="button" class="segmented-control__item" aria-pressed="<?= (string) $kind === $query->group ? 'true' : 'false' ?>"
-                                hx-get="<?= ViewEscape::escape($query->url(['group' => (string) $kind], partial: true)) ?>" hx-target="#review-matches" hx-swap="innerHTML"><?= ViewEscape::escape(ShownEpisodeKind::tryFrom((string) $kind)?->label() ?? 'All') ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($kindCount)) ?></span></button>
-                    <?php endforeach; ?>
-                </div>
-            </div>
         <?php elseif ($showsPicker): ?>
             <div class="pm-toolbar__start pm-toolbar__start--top">
                 <?php require __DIR__ . '/review-matches-season-picker.php'; ?>
@@ -274,8 +290,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                        hx-get="<?= ViewEscape::escape(ReviewMatchesQuery::PARTIAL_PATH) ?>" hx-trigger="input changed delay:300ms, search"
                        hx-include="#review-matches-params" hx-target="#review-matches" hx-swap="innerHTML" hx-sync="this:replace" hx-preserve>
             <?= SearchField::close() ?>
-            <?php if ($wrong && $review['wrong'] !== []): ?>
-                <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
+            <?php if ($wrong && $review['orders'] !== []): ?>
+                <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download data-tooltip="Saves each file a media server shows as the wrong episode in the series of this half"><?= Icon::Export->html() ?> Export Table as CSV</a>
             <?php endif; ?>
             <?php if ($orders && $review['orders'] !== []): ?>
                 <a class="btn btn--sm" href="<?= ViewEscape::escape((string) $query->csvUrl()) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
@@ -299,14 +315,14 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($searchText !== ''): ?>
-    <p class="pm-found<?= $total > 0 ? '' : ' pm-found--unseen' ?>" id="review-matches-found" role="status"><?= ViewEscape::escape($total > 0 ? $found . ' “' . $searchText . '”.' : match (true) { $wrong || $hiddenFiles => 'No file matches “', $orders => 'No series matches “', default => 'No title matches “' } . $searchText . '”.') ?></p>
+    <p class="pm-found<?= $total > 0 ? '' : ' pm-found--unseen' ?>" id="review-matches-found" role="status"><?= ViewEscape::escape($total > 0 ? $found . ' “' . $searchText . '”.' : match (true) { $hiddenFiles => 'No file matches “', $orders || $wrong => 'No series matches “', default => 'No title matches “' } . $searchText . '”.') ?></p>
 <?php endif; ?>
 
 <?php if ($review['error'] !== ''): ?>
     <?= InlineStatus::error($review['error']) ?>
-<?php elseif ($orders): ?>
+<?php elseif ($orders || $wrong): ?>
     <?php require __DIR__ . '/review-matches-orders.php'; ?>
-<?php elseif ($wrong || $hiddenFiles): ?>
+<?php elseif ($hiddenFiles): ?>
     <?php require __DIR__ . '/review-matches-wrong.php'; ?>
 <?php elseif ($yoursView): ?>
     <?php
@@ -533,8 +549,8 @@ $pagination = [
     'totalPages'      => Cast::toInt($review['pages']),
     'rangeStart'      => ($page - 1) * $query->pageSize + 1,
     'rangeEnd'        => min($total, $page * $query->pageSize),
-    'itemSingular'    => match (true) { $wrong || $hiddenFiles => 'file', $orders => 'series', default => 'title' },
-    'itemPlural'      => match (true) { $wrong || $hiddenFiles => 'files', $orders => 'series', default => 'titles' },
+    'itemSingular'    => match (true) { $hiddenFiles => 'file', $orders || $wrong => 'series', default => 'title' },
+    'itemPlural'      => match (true) { $hiddenFiles => 'files', $orders || $wrong => 'series', default => 'titles' },
     'pageSizeOptions' => array_map(static fn(int $size): array => ['value' => (string) $size, 'label' => (string) $size], SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_SIZES),
     'pageSizeName'    => 'page_size',
     'pageSizeComboId' => 'review-matches-page-size',

@@ -132,7 +132,7 @@ final readonly class MatchesOverviewModel
         $unnumbered = $figures->group(EpisodeOrderGroup::NoEpisodeNumber);
         $right = $figures->group(EpisodeOrderGroup::Fits);
         [$suggestion, $opens] = self::firstSuggestion([
-            [$switch, ['Set the order that has every file at the same episode number for the series that has one.', 'Set the order that has every file at the same episode number for the ' . CountFormatter::format($switch) . ' series that have one.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
+            [$switch, ['Set the order that has every file at the same episode number in Tabularr for the series that has one.', 'Set the order that has every file at the same episode number in Tabularr for the ' . CountFormatter::format($switch) . ' series that have one.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
             [$needs, ['Choose an order for the series that has some files at another episode number in every order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that have some files at another episode number in every order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
             [$unnumbered, ['Rename the files of the series that have no episode number in their names.', 'Rename the files of the ' . CountFormatter::format($unnumbered) . ' series that have no episode number in their names.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::NoEpisodeNumber->value]],
         ]);
@@ -146,10 +146,10 @@ final readonly class MatchesOverviewModel
         return new MatchesStep(
             MatchesArea::Episodes,
             [
-                new MatchesCount($switch, 'series has an order with every file at the same episode number that is not set yet.', 'series have an order with every file at the same episode number that is not set yet.', MatchesTone::Wait),
+                new MatchesCount($switch, 'series has an order with every file at the same episode number that Tabularr does not number it by yet.', 'series have an order with every file at the same episode number that Tabularr does not number them by yet.', MatchesTone::Wait),
                 new MatchesCount($needs, 'series has some files at another episode number in every order of TMDB and TVDB.', 'series have some files at another episode number in every order of TMDB and TVDB.', MatchesTone::Wait),
                 new MatchesCount($unnumbered, 'series has a file with no episode number in its name, which no episode is matched to.', 'series have a file with no episode number in its name, which no episode is matched to.', MatchesTone::Wait),
-                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every file at the same episode number in the order Tabularr numbers it by, and no media server shows one wrong.', 'series have every file at the same episode number in the order Tabularr numbers them by, and no media server shows one wrong.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every file at the same episode number in the order Tabularr numbers it by.', 'series have every file at the same episode number in the order Tabularr numbers them by.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its match under Title Matching.', 'series wait for their match under Title Matching.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB or TVDB.', 'series wait for their episodes from TMDB or TVDB.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes yet on the provider it is matched on.', 'series have no episodes yet on the provider they are matched on.'),
@@ -157,7 +157,7 @@ final readonly class MatchesOverviewModel
             $notes,
             $counted > 0 ? [[$right, 'accent'], [$switch, 'accent-soft']] : [],
             $counted,
-            CountFormatter::format($right) . ' of ' . CountFormatter::format($counted) . ' series ' . ($counted === 1 ? 'shows' : 'show') . ' the right episodes.',
+            CountFormatter::format($right) . ' of ' . CountFormatter::format($counted) . ' series ' . ($counted === 1 ? 'has' : 'have') . ' every file at the same episode number in Tabularr.',
             suggestion: $suggestion,
             noun: ['series', 'series'],
             opens: $opens,
@@ -167,17 +167,20 @@ final readonly class MatchesOverviewModel
     private static function servers(MatchesFigures $figures): MatchesStep
     {
         if (!$figures->serversOn) {
-            return new MatchesStep(MatchesArea::Servers, [], [$figures->serversConnected > 0 ? MatchesNote::ServerNotRead : MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['file', 'files']);
+            return new MatchesStep(MatchesArea::Servers, [], [$figures->serversConnected > 0 ? MatchesNote::ServerNotRead : MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series']);
         }
-        $counts = $figures->episodesOn
-            ? [
-                new MatchesCount($figures->wrongShown, 'file shows the wrong episode in a series that does not wait under Episode Matching.', 'files show the wrong episode in series that do not wait under Episode Matching.', MatchesTone::Worry),
-                new MatchesCount($figures->wrongWaiting, 'file shows the wrong episode in a series that waits under Episode Matching.', 'files show the wrong episode in series that wait under Episode Matching.'),
-            ]
-            : [new MatchesCount($figures->wrongShown, 'file shows the wrong episode.', 'files show the wrong episode.', MatchesTone::Worry)];
+        $switch = $figures->serverGroup(EpisodeOrderGroup::Switch);
+        $needs = $figures->serverGroup(EpisodeOrderGroup::Needs);
+        $counts = [
+            new MatchesCount($switch, 'series is shown by a media server in an order that does not match every file, while the server offers one that does.', 'series are shown by a media server in an order that does not match every file, while the server offers one that does.', MatchesTone::Worry),
+            new MatchesCount($needs, 'series has files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', MatchesTone::Worry),
+        ];
         $shown = array_sum(array_column($figures->servers, 'shown'));
-        $right = max(0, $shown - $figures->wrongShown - $figures->wrongWaiting);
-        [$suggestion, $opens] = self::firstSuggestion([[$figures->wrongShown, ['Look at the file that a media server shows as the wrong episode or has not matched.', 'Look at the ' . CountFormatter::format($figures->wrongShown) . ' files that a media server shows as the wrong episode or has not matched.'], [ReviewMatchesQuery::WRONG, '']]]);
+        $right = max(0, $shown - $figures->wrongFiles);
+        [$suggestion, $opens] = self::firstSuggestion([
+            [$switch, ['Set the order that matches every file on the media server that shows the series in another order.', 'Set the order that matches every file on the media servers that show the ' . CountFormatter::format($switch) . ' series in another order.'], [ReviewMatchesQuery::WRONG, EpisodeOrderGroup::Switch->value]],
+            [$needs, ['Look at the series whose files a media server shows as the wrong episode.', 'Look at the ' . CountFormatter::format($needs) . ' series whose files a media server shows as the wrong episode.'], [ReviewMatchesQuery::WRONG, EpisodeOrderGroup::Needs->value]],
+        ]);
 
         return new MatchesStep(
             MatchesArea::Servers,
@@ -188,14 +191,14 @@ final readonly class MatchesOverviewModel
             CountFormatter::format($right) . ' of ' . CountFormatter::format($shown) . ' episodes on your media servers ' . ($shown === 1 ? 'is the right one.' : 'are the right ones.'),
             self::serversSentence($figures->servers),
             $suggestion,
-            ['file', 'files'],
+            ['series', 'series'],
             $opens,
         );
     }
 
     /**
-     * The sentence that splits the wrong files by media server, such as "Plex Main shows 2,872 of
-     * these files wrong, Jellyfin shows 4,703, and Emby shows 656.", or '' when no server shows one.
+     * The sentence that splits the wrong files by media server, such as "Plex Main shows 2,872 files
+     * wrong, Jellyfin shows 4,703, and Emby shows 656.", or '' when no server shows one.
      *
      * @param list<array{name: string, shown: int, wrong: int}> $servers
      */
@@ -205,7 +208,7 @@ final readonly class MatchesOverviewModel
         foreach ($servers as $server) {
             if ($server['wrong'] > 0) {
                 $parts[] = $parts === []
-                    ? $server['name'] . ' shows ' . CountFormatter::format($server['wrong']) . ' of these files wrong'
+                    ? $server['name'] . ' shows ' . CountFormatter::withNoun($server['wrong'], 'file', 'files') . ' wrong'
                     : $server['name'] . ' shows ' . CountFormatter::format($server['wrong']);
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\DateFormatter;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\OrderNamedText;
@@ -19,18 +20,20 @@ use App\Web\Presenters\ViewEscape;
  * the order a person set, or Plex is being set to an order, the app's spinner stands in its icon's
  * place and the tab draws itself again when a task ends. The tab shows and changes
  * nothing, because choosing an order and setting it in Plex happen on Metadata Matches, so its one
- * button opens the page of Metadata Matches that lists the series, with the series found by its ID,
- * while the series waits there under Order Found or No Match, or a media server shows one of
- * its files as the wrong episode. What a media server shows wrong and what it will not match of the
+ * button opens the No Match page that lists the series, with the series found by its ID: Episode:
+ * No Match while the order Tabularr numbers the series by does not have every file, else Media
+ * Server: No Match on the half that lists it while a media server shows one of its files as the
+ * wrong episode. What a media server shows wrong and what it will not match of the
  * next episode stand above it as warnings.
  *
  * @var int $titleId
  * @var EpisodeOrderReviewRow|null $row The series as its card shows it, or null for a title with no episode files.
  * @var string $wrong What the media servers show wrong, '' when nothing.
+ * @var EpisodeOrderGroup|null $serverHalf The half of Media Server: No Match that lists the series, or null while no media server shows a file of it wrong.
  * @var DateFormatter $dates The request's, so a day follows the date format of Settings.
  */
 
-$place = $row?->matchesPlace($wrong !== '');
+$place = $row?->matchesPlace($serverHalf);
 $next = $row?->nextEpisodeWarning($dates) ?? '';
 ?>
 <?php // While an app is being moved to an order the tab draws itself again when a task ends, so its spinner turns into the app's icon, or the failure's mark, without polling.?>

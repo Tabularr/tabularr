@@ -24,7 +24,6 @@ use App\Core\Utils\TitleYear;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Models\ArtworkKind;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
@@ -152,7 +151,6 @@ class ProviderMatchReview
         $services = $this->services();
         $groups = [];
         $whole = 0;
-        $split = null;
         $series = '';
         if ($query->isOrders()) {
             $orders = $this->orders->counts();
@@ -161,29 +159,27 @@ class ProviderMatchReview
             }
             $groups = $orders->getValue();
         }
+        $serverHalves = [];
         if ($query->isWrong()) {
-            $splitRead = $this->orders->wrongViewSeries($query->view === ReviewMatchesQuery::WRONG_WAITING, $query->titleId);
-            if ($splitRead->isFailure()) {
-                return $splitRead;
+            $split = $this->orders->serverGroups($this->wrong->kinds());
+            if ($split->isFailure()) {
+                return $split;
             }
-            $split = $splitRead->getValue();
-            $kinds = $this->wrong->counts($query->titleId, null, $split);
-            if ($kinds->isFailure()) {
-                return $kinds;
+            $serverHalves = $split->getValue();
+            // No halves while every kind of wrong file is off, so the page says where to turn one on.
+            $groups = $this->wrong->kinds() === [] ? [] : [EpisodeOrderGroup::Switch->value => 0, EpisodeOrderGroup::Needs->value => 0];
+            foreach ($serverHalves as $titleId => $half) {
+                if ($query->titleId === null || $query->titleId === $titleId) {
+                    $groups[$half] = ($groups[$half] ?? 0) + 1;
+                }
             }
-            $groups = $kinds->getValue();
-            $whole = array_sum($groups);
+            $whole = count($serverHalves);
             if ($query->titleId !== null) {
                 $name = $this->wrong->seriesName($query->titleId);
                 if ($name->isFailure()) {
                     return $name;
                 }
                 $series = $name->getValue() !== '' ? $name->getValue() : 'A series that is gone';
-                $counted = $this->wholeWrongView($query->view === ReviewMatchesQuery::WRONG_WAITING);
-                if ($counted->isFailure()) {
-                    return $counted;
-                }
-                $whole = $counted->getValue();
             }
         }
         $search = $query->titleSearch();
@@ -195,7 +191,7 @@ class ProviderMatchReview
                 return $halves;
             }
             $groups = $halves->getValue();
-            $other = $this->viewTotal($services, $schemes, $query->withGroup($query->hasCandidates() ? ReviewMatchesQuery::NO_MATCH_NONE : ReviewMatchesQuery::NO_MATCH_CANDIDATES), [], null, $search);
+            $other = $this->viewTotal($services, $schemes, $query->withGroup($query->hasCandidates() ? ReviewMatchesQuery::NO_MATCH_NONE : ReviewMatchesQuery::NO_MATCH_CANDIDATES), [], $search);
             if ($other->isFailure()) {
                 return $other;
             }
@@ -209,7 +205,7 @@ class ProviderMatchReview
             $groups = $hiddenGroups->getValue();
             $whole = array_sum($groups);
         }
-        $found = $this->viewTotal($services, $schemes, $query, $groups, $split, $search);
+        $found = $this->viewTotal($services, $schemes, $query, $groups, $search);
         if ($found->isFailure()) {
             return $found;
         }
@@ -217,7 +213,7 @@ class ProviderMatchReview
         $kinds = [];
         if (!$query->isOrders() && !$query->isWrong() && !$query->isHiddenFiles()) {
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
-                $count = $this->viewTotal($services, $schemes, $query->withType($kind->value), [], null, null);
+                $count = $this->viewTotal($services, $schemes, $query->withType($kind->value), [], null);
                 if ($count->isFailure()) {
                     return $count;
                 }
@@ -265,13 +261,11 @@ class ProviderMatchReview
                 : Result::successWithArray(['wrong' => $files->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isWrong()) {
-            $wrongKinds = $query->wrongKinds($this->wrong->kinds());
-            $wrong = $this->wrong->page($wrongKinds, $query->pageSize, $offset, $query->titleId, $search, $split);
-            $seriesFiles = $wrong->isFailure() ? $wrong : $this->wrong->seriesFiles($wrongKinds, $wrong->getValue());
+            $cards = $this->orders->serverPage($query->serverHalf(), $this->wrong->kinds(), $query->pageSize, $offset, $search, $query->titleId);
 
-            return $seriesFiles->isFailure()
-                ? $seriesFiles
-                : Result::successWithArray(['wrong' => $wrong->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return $cards->isFailure()
+                ? $cards
+                : Result::successWithArray(['orders' => $cards->getValue()['rows']] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isMoved()) {
             $pairs = $this->moved->page($query->movedKinds(), $query->pageSize, $offset, $search);
@@ -319,23 +313,6 @@ class ProviderMatchReview
             'Metadata Matches read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * How many files a view of Media Server Matching lists for every series, under each kind turned
-     * on: Order Pending when `$waiting`, and Wrong Episodes when not.
-     *
-     * @return Result<int>
-     */
-    private function wholeWrongView(bool $waiting): Result
-    {
-        $split = $this->orders->wrongViewSeries($waiting, null);
-        if ($split->isFailure()) {
-            return $split;
-        }
-        $kinds = $this->wrong->counts(null, null, $split->getValue());
-
-        return $kinds->isFailure() ? $kinds : Result::successWithInt(array_sum($kinds->getValue()), 'Whole view counted.', LogLevel::Debug);
     }
 
     /**
@@ -528,16 +505,16 @@ class ProviderMatchReview
     }
 
     /**
-     * The view of Media Server Matching that lists the files of one series: Order Pending
-     * while the series waits under Episode Matching, and Wrong Episodes when it does not, or when that
-     * cannot be read. A view narrowed to one series is this view, so the page never lists a
-     * waiting series' files under the name and the count of the other view.
+     * The half of Media Server: No Match that lists one series, `switch` for Wrong Order or `needs`
+     * for No Matching Order, or '' while no media server shows a file of it wrong or the halves
+     * cannot be read. Media Server: No Match narrowed to one series opens on this half, so the page
+     * never lists the series under the name and the count of the other half.
      */
-    public function wrongViewOf(int $titleId): string
+    public function serverHalfOf(int $titleId): string
     {
-        $waiting = $this->orders->waitingSeries()->log($this->resultHandler, __METHOD__);
+        $groups = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
 
-        return $waiting->isSuccess() && in_array($titleId, $waiting->getValue(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+        return $groups->isSuccess() ? $groups->getValue()[$titleId] ?? '' : '';
     }
 
     /**
@@ -975,10 +952,10 @@ class ProviderMatchReview
      *
      * @param array<string, non-empty-list<int>> $services
      * @param array<string, string> $schemes Each provider type's own id scheme, as {@see self::ownSchemes()} gives it.
-     * @param array<string, int> $groups The groups of Episode Orders, or the kinds of the view of Media Server Matching.
+     * @param array<string, int> $groups The groups of Episode Orders, or the halves of Media Server: No Match.
      * @return Result<int>
      */
-    private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?ShownEpisodeSeries $split, ?TitleSearch $search): Result
+    private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?TitleSearch $search): Result
     {
         if ($query->isOrders()) {
             return $search === null
@@ -986,13 +963,13 @@ class ProviderMatchReview
                 : $this->orders->searchedCount($query->orderGroup(), $search);
         }
         if ($query->isWrong()) {
-            $kinds = $search === null ? Result::successWithArray($groups) : $this->wrong->counts($query->titleId, $search, $split);
+            $found = $search === null ? null : $this->orders->serverPage($query->serverHalf(), $this->wrong->kinds(), 0, 0, $search, $query->titleId);
 
-            return $kinds->isFailure() ? $kinds : Result::successWithInt(
-                array_sum(array_intersect_key($kinds->getValue(), $query->group === '' ? $groups : [$query->group => 0])),
-                'Wrong files counted.',
-                LogLevel::Debug,
-            );
+            return match (true) {
+                $found === null => Result::successWithInt($groups[$query->group] ?? 0, 'Half counted.', LogLevel::Debug),
+                $found->isFailure() => $found,
+                default => Result::successWithInt($found->getValue()['total'], 'Half searched.', LogLevel::Debug),
+            };
         }
         if ($query->isMoved()) {
             return Result::successWithInt($this->moved->count($query->movedKinds(), $search), 'Pairs counted.', LogLevel::Debug);

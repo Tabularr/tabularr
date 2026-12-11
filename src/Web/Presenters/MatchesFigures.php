@@ -33,8 +33,8 @@ final readonly class MatchesFigures
      * @param int $titles The movies and series of the library.
      * @param int $lacking The movies and series that lack a match their kind needs.
      * @param array<string, int> $orderGroups How many series each group of Episode Matching holds, keyed by group, none while Episode Matching is off.
-     * @param int $wrongShown The files a media server shows wrong in series that do not wait under Episode Matching.
-     * @param int $wrongWaiting The files a media server shows wrong in series that wait under Episode Matching.
+     * @param array<string, int> $serverGroups How many series each half of Media Server: No Match holds, keyed by `switch` for Wrong Order and `needs` for No Matching Order.
+     * @param int $wrongFiles The files the media servers show as the wrong episode, or as none, in all.
      * @param list<array{name: string, shown: int, wrong: int}> $servers Each media server, with the episodes it shows and the files it shows wrong.
      * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.
      * @param list<array{service: string, label: string, count: int}> $matched Each usable provider with the movies and series its Matched view lists.
@@ -55,8 +55,8 @@ final readonly class MatchesFigures
         public int $titles = 0,
         public int $lacking = 0,
         public array $orderGroups = [],
-        public int $wrongShown = 0,
-        public int $wrongWaiting = 0,
+        public array $serverGroups = [],
+        public int $wrongFiles = 0,
         public array $servers = [],
         public ?CompareFigures $compare = null,
         public array $matched = [],
@@ -75,5 +75,23 @@ final readonly class MatchesFigures
     public function group(EpisodeOrderGroup $group): int
     {
         return $this->orderGroups[$group->value] ?? 0;
+    }
+
+    /** The series a half of Media Server: No Match holds. */
+    public function serverGroup(EpisodeOrderGroup $half): int
+    {
+        return $this->serverGroups[$half->value] ?? 0;
+    }
+
+    /** The series Episode: No Match holds, both halves. */
+    public function episodeNoMatch(): int
+    {
+        return $this->group(EpisodeOrderGroup::Switch) + $this->group(EpisodeOrderGroup::Needs);
+    }
+
+    /** The series Media Server: No Match holds, both halves. */
+    public function serverNoMatch(): int
+    {
+        return $this->serverGroup(EpisodeOrderGroup::Switch) + $this->serverGroup(EpisodeOrderGroup::Needs);
     }
 }

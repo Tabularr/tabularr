@@ -30,15 +30,15 @@ final class MatchesMenuDividerViewTest extends TestCase
             moved: 1,
             missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 40, 'needed' => 30, 'unneeded' => [], 'fetchFailed' => 0]],
             orderGroups: [EpisodeOrderGroup::Switch->value => 4, EpisodeOrderGroup::Needs->value => 5, EpisodeOrderGroup::NoEpisodeNumber->value => 1, EpisodeOrderGroup::Fits->value => 90],
-            wrongShown: 7,
-            wrongWaiting: 3,
+            serverGroups: [EpisodeOrderGroup::Switch->value => 2, EpisodeOrderGroup::Needs->value => 3],
+            wrongFiles: 7,
         );
         $menu = MatchesMenu::of($figures, MatchesOverviewModel::of($figures), null);
 
         self::assertSame([
             MatchesArea::Titles->label()   => [['No Match', 'Moved'], ['Missing TMDB', 'Set by You']],
-            MatchesArea::Episodes->label() => [[EpisodeOrderGroup::Switch->label(), EpisodeOrderGroup::Needs->label(), EpisodeOrderGroup::NoEpisodeNumber->label()], array_slice(self::labels(MatchesArea::Episodes, $menu), 3)],
-            MatchesArea::Servers->label()  => [['Wrong Episodes'], ['Order Pending']],
+            MatchesArea::Episodes->label() => [['No Match', EpisodeOrderGroup::NoEpisodeNumber->label()], array_slice(self::labels(MatchesArea::Episodes, $menu), 2)],
+            MatchesArea::Servers->label()  => [['No Match'], []],
             MatchesArea::Compare->label()  => [array_slice(self::labels(MatchesArea::Compare, $menu), 0), []],
         ], self::parted(self::render($menu)));
         foreach ($menu->areas as $area) {
@@ -54,7 +54,7 @@ final class MatchesMenuDividerViewTest extends TestCase
         $parted = self::parted(self::render(MatchesMenu::of($figures, MatchesOverviewModel::of($figures), null)));
 
         self::assertSame([['No Match', 'Moved'], ['Missing TMDB', 'Set by You']], $parted[MatchesArea::Titles->label()]);
-        self::assertSame(['Wrong Episodes'], $parted[MatchesArea::Servers->label()][0]);
+        self::assertSame(['No Match'], $parted[MatchesArea::Servers->label()][0]);
     }
 
     /** @return list<string> */

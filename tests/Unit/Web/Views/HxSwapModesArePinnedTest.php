@@ -306,8 +306,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches', 'innerHTML'],
         ],
         'partials/review-matches-content.php' => [
-            ['id=review-matches-head', 'outerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
+            ['id=review-matches-head', 'outerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
@@ -327,7 +327,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
-            // Fetch Other Orders, Hide, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again.
+            // Fetch Other Orders, both Hides, the Undo, Set in Tabularr, and the next episode's Hide for This Series draw the card again,
+            // and the Hide of Media Server: No Match answers with nothing and draws the page again in place.
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -347,6 +349,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/review-matches-order-chosen.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
+        // The chip of the one series Media Server: No Match is narrowed to takes the filter off and draws the page again.
+        'partials/review-matches-orders.php' => [
+            ['hx-target=#review-matches', 'innerHTML'],
+        ],
         'partials/review-matches-search.php' => [
             ['hx-target=#review-matches-search', 'outerHTML'],
         ],
@@ -354,10 +360,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
+        // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [
-            ['hx-target=#review-matches', 'innerHTML'],
-            ['hx-target=closest tbody', 'outerHTML'],
-            ['hx-target=closest tr', 'outerHTML'],
             ['hx-target=closest tr', 'outerHTML'],
         ],
         'partials/review-matches-yours.php' => [

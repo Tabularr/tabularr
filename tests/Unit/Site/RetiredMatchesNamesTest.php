@@ -19,7 +19,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A released version's changelog keeps the names it shipped with, and a migration step that a
  * release holds never changes, so neither is read. Code comments are no text a person reads.
  * Names whose words still name something else, such as Not Found, the *Match State* value of the
- * filter builder, and Changed in Plex since, a badge of Set in Plex, are left out, because the
+ * filter builder, Changed in Plex since, a badge of Set in Plex, and Wrong Episodes, which the
+ * task option Skip Wrong Episodes still says, are left out or read with their area, because the
  * test could not tell the old view from the current name.
  */
 final class RetiredMatchesNamesTest extends TestCase
@@ -34,7 +35,7 @@ final class RetiredMatchesNamesTest extends TestCase
         'Potential Match'              => 'Title: No Match',
         'Moved Titles'                 => 'Title: Moved',
         'Missing Titles'               => 'Compare: Only on TVDB or Compare: Only on TMDB',
-        'Ready to Switch'              => 'Episode: Order Found',
+        'Ready to Switch'              => 'Episode: Wrong Order',
         'Needs You'                    => 'Episode: No Match',
         'Ended, Shows Right'           => 'Episode: Matched',
         'Kept on TVDB'                 => 'Episode: Matched',
@@ -44,6 +45,9 @@ final class RetiredMatchesNamesTest extends TestCase
         'Best Fit of Each Series'      => 'Closest Order of Each Series',
         'Next Episode Fit'             => 'Next Episode at Same Number',
         'Episode: Set in Plex'         => 'Episode: Set in Media Servers',
+        'Order Found'                  => 'Episode: Wrong Order',
+        'Media Server: Wrong Episodes' => 'Media Server: No Match',
+        'Order Pending'                => 'Media Server: No Match',
     ];
 
     /** The folders and files whose text is read, below the repository. */

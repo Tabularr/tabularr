@@ -540,6 +540,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Episode Matching judges only the order Tabularr numbers a series by.** A series is
+  under *Episode: Matched* when that order has every file at its episode number, whatever a media
+  server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
+  Match*, with a switch inside the page between *Wrong Order*, where another order of TMDB or TVDB
+  has every file, and *No Matching Order*, where none has. The series are grouped again once after
+  the update.
+- **UI — Media Server Matching lists each series a media server shows wrong as its Episode
+  Matching card.** *Media Server: Wrong Episodes* and *Media Server: Order Pending* became one page,
+  *Media Server: No Match*, which judges Plex, Jellyfin, and Emby alike, each on its own, with a
+  switch between *Wrong Order*, where an order the server offers has every file, and *No Matching
+  Order*, where none does. The count in a server's column of a card opens *Set Episode Order* with
+  the wrong files marked, and *Hide* on a card hides every wrong file of the series, which *Hidden*
+  lists with *Unhide*.
+- **UI — Every text that names these pages uses the new names.** The Matches list, the *Suggested*
+  boxes, the legends, the overview, the line over a card, and the *Order* tab's button say
+  *Episode: No Match*, *Wrong Order*, *No Matching Order*, and *Media Server: No Match*, and an
+  *Order* tab button opens the half of the page that lists the series.
 - **UI — Title: No Match takes in Title: Potential Match.** Title Matching lists every title that
   Tabularr could not match by itself on a provider it needs on one page, Title: No Match, with a
   switch between With Candidates, where you choose the right one of the candidates a search found,

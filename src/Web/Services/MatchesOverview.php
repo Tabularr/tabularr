@@ -12,9 +12,9 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
+use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
@@ -90,8 +90,8 @@ class MatchesOverview implements SharedCountSource
             titles: $t['titles'],
             lacking: $t['lacking'],
             orderGroups: $groups,
-            wrongShown: $s['shown'],
-            wrongWaiting: $s['waiting'],
+            serverGroups: $s['groups'],
+            wrongFiles: $s['files'],
             servers: $s['servers'],
             compare: $compare->getValue(),
             matched: $t['matched'],
@@ -193,8 +193,8 @@ class MatchesOverview implements SharedCountSource
             moved: $figures->moved,
             missing: $figures->missing,
             orderGroups: $groups,
-            wrongShown: $s['shown'],
-            wrongWaiting: $s['waiting'],
+            serverGroups: $s['groups'],
+            wrongFiles: $s['files'],
             servers: $s['servers'],
         ));
     }
@@ -230,7 +230,7 @@ class MatchesOverview implements SharedCountSource
      * Media Server Matching, all from one read of the stored groups. Without what was set, the
      * groups leave out Set by You and Set in Media Servers, which the top bar never counts.
      *
-     * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
+     * @return Result<array{on: bool, groups: array<string, int>, servers: array{groups: array<string, int>, files: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
      */
     private function episodes(bool $whatWasSet): Result
     {
@@ -243,7 +243,7 @@ class MatchesOverview implements SharedCountSource
         if ($groups->isFailure()) {
             return $groups;
         }
-        $servers = $this->servers($on, $snapshot->getValue());
+        $servers = $this->servers();
         if ($servers->isFailure()) {
             return $servers;
         }
@@ -252,12 +252,12 @@ class MatchesOverview implements SharedCountSource
     }
 
     /**
-     * The files shown wrong split by whether their series waits under Episode Matching, and each media
-     * server with its counts.
+     * How many series each half of Media Server: No Match holds, how many files the media servers
+     * show wrong in all, of the kinds that are on, and each media server with its counts.
      *
-     * @return Result<array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}>
+     * @return Result<array{groups: array<string, int>, files: int, servers: list<array{name: string, shown: int, wrong: int}>}>
      */
-    private function servers(bool $episodesOn, EpisodeOrderGroupSnapshot $snapshot): Result
+    private function servers(): Result
     {
         $servers = $this->wrong->servers();
         if ($servers->isFailure()) {
@@ -267,22 +267,18 @@ class MatchesOverview implements SharedCountSource
         if ($all->isFailure()) {
             return $all;
         }
-        $waiting = 0;
-        if ($episodesOn) {
-            $series = $this->orders->waitingSeries($snapshot);
-            if ($series->isFailure()) {
-                return $series;
-            }
-            $counts = $series->getValue() === [] ? Result::successWithArray([]) : $this->wrong->counts(null, null, ShownEpisodeSeries::only($series->getValue()));
-            if ($counts->isFailure()) {
-                return $counts;
-            }
-            $waiting = array_sum($counts->getValue());
+        $split = $this->orders->serverGroups($this->wrong->kinds());
+        if ($split->isFailure()) {
+            return $split;
+        }
+        $groups = [EpisodeOrderGroup::Switch->value => 0, EpisodeOrderGroup::Needs->value => 0];
+        foreach ($split->getValue() as $group) {
+            $groups[$group] = ($groups[$group] ?? 0) + 1;
         }
 
         return Result::successWithArray([
-            'shown'   => array_sum($all->getValue()) - $waiting,
-            'waiting' => $waiting,
+            'groups'  => $groups,
+            'files'   => array_sum($all->getValue()),
             'servers' => array_map(static fn(array $server): array => ['name' => $server['name'], 'shown' => $server['shown'], 'wrong' => $server['wrong']], $servers->getValue()),
         ], 'Media servers counted.', LogLevel::Debug);
     }

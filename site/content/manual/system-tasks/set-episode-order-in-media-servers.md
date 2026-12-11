@@ -37,7 +37,7 @@ It sets the episode order of a series on one of your media servers, for one seri
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
-| *Set Episode Order* | *Set Episode Order…* on {page:ReviewMatches}, on its *Episode: Order Found* group, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in the panel of that server, for an order whose name you click on a series' card under *Episode Matching*, and the count of wrong files in a server's column of the card's season table, such as "20 wrong". *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in *Compare Episodes* opens it on that server with the order chosen and a *Back* to the list. *Set Episode Order in Media Servers…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
+| *Set Episode Order* | *Set Episode Order…* on {page:ReviewMatches}, on the *Wrong Order* half of *Episode: No Match*, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in the panel of that server, for an order whose name you click on a series' card under *Episode Matching*, and the count of wrong files in a server's column of the card's season table, such as "20 wrong". *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in *Compare Episodes* opens it on that server with the order chosen and a *Back* to the list. *Set Episode Order in Media Servers…* under *Edit* in a series' ⋯ menu and in the right-click menu of the media table | The order you choose |
 | *Pin to TVDB* | *Pin to TVDB…* under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
 | *Undo Episode Order* | *Undo…* and *Undo All…* under *Episode: Set in Media Servers* | The order from before |
 

@@ -102,11 +102,11 @@ final class ReviewMatchesQueryTest extends TestCase
 
     public function testWrongInMediaServerCanBeNarrowedToOneSeries(): void
     {
-        $query = new ReviewMatchesQuery('wrong', 'all', 2, 25, self::PROVIDERS, 'unmatched', 7);
+        $query = new ReviewMatchesQuery('wrong', 'all', 2, 25, self::PROVIDERS, 'needs', 7);
 
-        self::assertSame('/metadata-matches/servers?view=wrong&group=unmatched&title=7&page=2', $query->url());
-        self::assertSame('/metadata-matches/servers?view=wrong&title=7', $query->url(['group' => '']), 'Another kind keeps the series.');
-        self::assertSame('/metadata-matches/servers?view=wrong&group=unmatched', $query->url(['title' => 0]), 'The filter comes off.');
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs&title=7&page=2', $query->url());
+        self::assertSame('/metadata-matches/servers?view=wrong&group=switch&title=7', $query->url(['group' => 'switch']), 'The other half keeps the series.');
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs', $query->url(['title' => 0]), 'The filter comes off.');
         self::assertSame('/metadata-matches/titles?view=moved', $query->url(['view' => 'moved']), 'Another view is of every title.');
         self::assertSame(7, $query->withPage(3)->titleId);
         self::assertStringContainsString('title=7', $query->refreshUrl());
@@ -124,9 +124,10 @@ final class ReviewMatchesQueryTest extends TestCase
         $first = new ReviewMatchesQuery('orders', 'all', 1, 25, self::PROVIDERS, 'nonsense');
         self::assertSame(EpisodeOrderGroup::Needs, $first->orderGroup());
 
-        $wrong = new ReviewMatchesQuery('wrong', 'all', 1, 25, self::PROVIDERS, 'another');
+        $wrong = new ReviewMatchesQuery('wrong', 'all', 1, 25, self::PROVIDERS, 'needs');
         self::assertTrue($wrong->isWrong());
-        self::assertSame('/metadata-matches/servers?view=wrong&group=another', $wrong->url());
+        self::assertSame(EpisodeOrderGroup::Needs, $wrong->serverHalf());
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs', $wrong->url());
         self::assertSame('', (new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, 'all', 1, 25, self::PROVIDERS, 'another'))->group);
     }
 
@@ -208,12 +209,12 @@ final class ReviewMatchesQueryTest extends TestCase
     public function testTheCsvFileKeepsTheGroupTheSeriesAndTheSearchOfThePage(): void
     {
         $orders = new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS, group: 'unmatched', search: 'Alien & "Co"');
-        $wrong = new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'another', titleId: 7, search: 'star');
+        $wrong = new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'needs', titleId: 7, search: 'star');
 
         self::assertSame('/ui/metadata-matches/episode-orders.csv?group=unmatched&q=Alien%20%26%20%22Co%22', $orders->csvUrl());
-        self::assertSame('/ui/metadata-matches/wrong-episodes.csv?group=another&title=7&q=star', $wrong->csvUrl());
+        self::assertSame('/ui/metadata-matches/wrong-episodes.csv?group=needs&title=7&q=star', $wrong->csvUrl());
         self::assertSame('/ui/metadata-matches/episode-orders.csv?group=needs', (new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS))->csvUrl());
-        self::assertSame('/ui/metadata-matches/wrong-episodes.csv', (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS))->csvUrl());
+        self::assertSame('/ui/metadata-matches/wrong-episodes.csv?group=switch', (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS))->csvUrl());
         self::assertNull((new ReviewMatchesQuery(providers: self::PROVIDERS, search: 'star'))->csvUrl(), 'Needs Review has no CSV file.');
     }
 
@@ -233,8 +234,12 @@ final class ReviewMatchesQueryTest extends TestCase
         self::assertSame('/metadata-matches/titles?view=missing-thetvdb&type=all', $tvdb->url(['type' => 'all']), 'All is a choice away from the start, so the address says it.');
         self::assertSame('/metadata-matches/titles?view=missing-themoviedb', $tvdb->url(['view' => 'missing-themoviedb']), 'Missing TMDB opens on its own start, movies.');
         self::assertSame('/metadata-matches/titles?view=notfound', (new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, providers: self::PROVIDERS))->url());
-        self::assertSame('/metadata-matches/servers?view=wrong-waiting', (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG_WAITING, providers: self::PROVIDERS))->url());
-        self::assertTrue((new ReviewMatchesQuery(ReviewMatchesQuery::WRONG_WAITING, providers: self::PROVIDERS))->isWrong());
+        self::assertSame('/metadata-matches/servers?view=wrong&group=needs', (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'needs'))->url());
+        self::assertTrue((new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'needs'))->isWrong());
+        self::assertSame([EpisodeOrderGroup::Needs, EpisodeOrderGroup::Switch], [
+            (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'needs'))->serverHalf(),
+            (new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS, group: 'fits'))->serverHalf(),
+        ], 'Media Server: No Match opens on Wrong Order when the address names no half of it.');
     }
 
     public function testAnotherPageKeepsTheView(): void

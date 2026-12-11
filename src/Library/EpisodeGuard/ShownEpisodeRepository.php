@@ -54,7 +54,7 @@ class ShownEpisodeRepository
     private const string SURE_SPECIAL = "(m.joined = 1 AND m.state IN ('sure', 'person'))";
 
     /**
-     * The name of the episode a file holds, for the On Disk column of Wrong Episodes: the episode of
+     * The name of the episode a file holds, for the On Disk column of Hidden Files: the episode of
      * its sure or a person's match, a person's answer first, because a special's number names no
      * special and a file's own name can name another episode than Sonarr's at its number. A file with
      * no such match is named by Sonarr's episode at its number, or the episode Tabularr numbers it by.

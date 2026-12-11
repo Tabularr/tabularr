@@ -38,8 +38,8 @@ final class EpisodeOrderSheetTest extends TestCase
 
     /**
      * The line names the view with its area, and the note between the line and the button names
-     * the order that matches every file, whether or not Plex offers it, because Order Found is about
-     * matching and not about Plex.
+     * the order that matches every file, whether or not Plex offers it, because Wrong Order is about
+     * matching in Tabularr and not about Plex. The button names the page, Episode: No Match.
      */
     public function testTheLineNamesTheViewAndTheNoteSaysWhatItsTermLeavesOut(): void
     {
@@ -47,7 +47,7 @@ final class EpisodeOrderSheetTest extends TestCase
         $notOffered = self::render(self::row('Seasons', EpisodeOrderLine::NOT_OFFERED));
 
         foreach ([$offered, $notOffered] as $html) {
-            self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Order Found</p>\s*<p class="eo-detail"><span class="order-name">TMDB Seasons</span> matches every file</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: Order Found</a>~', $html);
+            self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Wrong Order</p>\s*<p class="eo-detail"><span class="order-name">TMDB Seasons</span> matches every file</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: No Match</a>~', $html);
         }
     }
 
@@ -73,6 +73,7 @@ final class EpisodeOrderSheetTest extends TestCase
             'titleId' => 7,
             'row' => $row,
             'wrong' => $wrong,
+            'serverHalf' => null,
             'dates' => new DateFormatter(),
         ]);
     }

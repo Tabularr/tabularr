@@ -417,9 +417,9 @@ refused swap, and an out-of-band part with no element or with another swap style
 A patch that takes the control holding the focus gives the focus to its nearest neighbor in its
 list, as `app/focus-place` finds it. Rows without an ID of their own pair by `data-morph-key`, so a
 row that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly
-as the person left them. Metadata Matches patches its page box that way after a Hide, a Hide All,
-or an Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open
-Details, the rows below move up, and the focus moves to the same button of the next row.
+as the person left them. Metadata Matches patches its page box that way after a Hide or an
+Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open Details,
+the rows below move up, and the focus moves to the same button of the next row.
 
 A patch pairs elements by ID and pairs the rest by position, so each item of a list in such a
 region carries an ID of its own, such as `sidebar-task-<job>` and `sched-row-<schedule>`.

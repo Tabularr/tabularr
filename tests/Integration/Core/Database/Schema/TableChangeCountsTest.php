@@ -12,6 +12,7 @@ use App\Core\Database\Migration\Steps\V280FilterTableChangeCounts;
 use App\Core\Database\Migration\Steps\V284FetchTimesCountedWhenSet;
 use App\Core\Database\Migration\Steps\V286FileSignaturesCounted;
 use App\Core\Database\Migration\Steps\V288LibrariesCounted;
+use App\Core\Database\Migration\Steps\V320MediaServerLibraryOrdersCounted;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -244,7 +245,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertSame($start['main.metadataprovider_title_choices'] + 3, $this->counts()['main.metadataprovider_title_choices']);
     }
 
-    /** V279, V280, V284, V286, and V288 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
+    /** V279, V280, V284, V286, V288, and V320 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
     public function testTheStepGivesAnOlderDatabaseWhatAFreshOneHas(): void
     {
         $fresh = $this->countObjects();
@@ -254,7 +255,7 @@ final class TableChangeCountsTest extends TestCase
             }
         }
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 

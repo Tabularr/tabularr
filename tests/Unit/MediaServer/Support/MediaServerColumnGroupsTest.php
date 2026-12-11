@@ -175,8 +175,8 @@ final class MediaServerColumnGroupsTest extends TestCase
 
     /**
      * The Episode Match column's values are Shows Another Episode and Not Matched, which differ
-     * from the name of the view Wrong Episodes that lists both kinds, so a person never reads one
-     * kind's name as the view's. The stored values stay `another` and `unmatched`, so no saved
+     * from the name of the page Media Server: No Match that lists both kinds, so a person never reads
+     * one kind's name as the page's. The stored values stay `another` and `unmatched`, so no saved
      * filter or rule changes.
      */
     public function testTheShownEpisodeValuesAreShowsAnotherEpisodeAndNotMatched(): void

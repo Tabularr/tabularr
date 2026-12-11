@@ -22,6 +22,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\CompareSide;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
@@ -97,9 +98,8 @@ final class ProviderMatchController
         }
         $read = $this->overview->page(null);
         $query = $this->query($request, $read === null ? [$area === MatchesArea::Compare ? ReviewMatchesQuery::COMPARE_TITLES : ReviewMatchesQuery::NOT_FOUND, ''] : $read['menu']->firstWaiting($area));
-        // A view narrowed to one series may be another view than the address names, and the address follows it.
-        $asked = $request->getStringQuery('view');
-        if ($query->area() !== $area || ($query->isWrong() && $asked !== '' && $asked !== $query->view)) {
+        // Media Server: No Match narrowed to one series opens on the half the series is in, and the address follows it.
+        if ($query->area() !== $area || ($query->isWrong() && $query->titleId !== null && $request->getStringQuery('group') !== $query->group)) {
             return Response::redirect($query->askedUrl());
         }
         $menu = $read === null ? null : MatchesMenu::of($read['figures'], $read['overview'], $query);
@@ -160,8 +160,9 @@ final class ProviderMatchController
             [$suggestion, $opens] = [$step->suggestion, $step->opens];
         }
 
-        // A group of Media Server Matching and a half of No Match are tabs of one view, so every tab of the view the line counts is that view.
-        $onIt = $opens === [$query->view, $query->group] || (($query->isWrong() || $query->isNotFound()) && ($opens[0] ?? '') === $query->view);
+        // The two halves of a No Match page are one page, so the line that opens either half is on it on both.
+        $halves = EpisodeOrderGroup::tryFrom($opens[1] ?? '')?->offersWays() === true && EpisodeOrderGroup::tryFrom($query->group)?->offersWays() === true;
+        $onIt = $opens === [$query->view, $query->group] || (($opens[0] ?? '') === $query->view && ($halves || $query->isNotFound()));
         if ($onIt || $suggestion === '') {
             return '';
         }
@@ -546,9 +547,9 @@ final class ProviderMatchController
         if (!$query->isWrong() || $query->titleId === null) {
             return $query;
         }
-        $own = $this->review->wrongViewOf($query->titleId);
+        $half = $this->review->serverHalfOf($query->titleId);
 
-        return $own === $query->view || !in_array($own, [ReviewMatchesQuery::WRONG, ReviewMatchesQuery::WRONG_WAITING], true) ? $query : $query->withView($own);
+        return $half === '' || $half === $query->group ? $query : $query->withGroup($half);
     }
 
     /** Where an action was taken: `review` for a row of Metadata Matches, else the Match block. */

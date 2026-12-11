@@ -19,7 +19,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Models\ArtworkKind;
 use App\Library\Scanner\MediaKindEntryParsers;
@@ -160,7 +160,7 @@ class EpisodeOrderReview
 
     /**
      * What one read of the stored episode order groups adds to them, which a caller that reads
-     * both {@see counts()} and {@see waitingSeries()} reads once and hands to each.
+     * {@see counts()} more than once reads once and hands to each.
      *
      * @return Result<EpisodeOrderGroupSnapshot>
      */
@@ -216,58 +216,58 @@ class EpisodeOrderReview
     }
 
     /**
-     * The series that a media server shows a file of as the wrong episode and that wait under
-     * Episodes, in one of {@see EpisodeOrderGroup::waiting()}, whose files show right once the
-     * series has its order. Media Server Matching lists their files under Order Pending and
-     * the rest under Wrong Episodes. None while Episode Matching is off.
+     * The half of Media Server: No Match each series a media server shows a file of as the wrong
+     * episode is in, `switch` for Wrong Order and `needs` for the other, keyed by the series' id,
+     * counting the files of these kinds alone. Media Server Matching asks only what each media server
+     * shows, so a series is here whatever group of Episode Matching it is in.
      *
-     * @return Result<list<int>>
+     * @param list<ShownEpisodeKind> $kinds The kinds of wrong file that are on.
+     * @return Result<array<int, string>>
      */
-    public function waitingSeries(?EpisodeOrderGroupSnapshot $snapshot = null): Result
+    public function serverGroups(array $kinds): Result
     {
-        if (!$this->available()) {
-            return Result::successWithArray([], 'Episode Matching is off.', LogLevel::Debug);
-        }
-        $taken = $this->snapshotOr($snapshot);
-        if ($taken->isFailure()) {
-            return $taken;
-        }
-        $snapshot = $taken->getValue();
-        $groups = $this->review->wrongSeriesGroups($snapshot);
-        if ($groups->isFailure()) {
-            return $groups;
-        }
-        $waiting = array_map(static fn(EpisodeOrderGroup $group): string => $group->value, EpisodeOrderGroup::waiting());
-
-        return Result::successWithArray(array_keys(array_filter($groups->getValue(), static fn(string $group): bool => in_array($group, $waiting, true))), 'Waiting series read.', LogLevel::Debug);
+        return $this->review->serverGroups(
+            array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds),
+            $this->service(ExternalIdScheme::Tmdb),
+            $this->service(ExternalIdScheme::Tvdb),
+            $this->orderListServers(),
+        );
     }
 
     /**
-     * The series a view of Media Server Matching keeps: Order Pending those that wait under
-     * Episodes, and Wrong Episodes every other series. While Episode Matching is off no series waits there,
-     * so Wrong Episodes keeps every file and Order Pending none. A view narrowed to one series
-     * keeps every file of it, because Metadata Matches opens the one view that lists that series'
-     * files, which {@see ProviderMatchReview::wrongViewOf()} names.
+     * One page of a half of Media Server: No Match as cards, by title, narrowed to the series a
+     * search finds by name, year, folder, or ID, or to one series, with how many series the half
+     * holds after the search. A negative limit reads the half whole, and a limit of 0 only counts.
      *
-     * @return Result<ShownEpisodeSeries|null> Null for every series.
+     * @param list<ShownEpisodeKind> $kinds The kinds of wrong file that are on.
+     * @return Result<array{rows: list<EpisodeOrderReviewRow>, total: int}>
      */
-    public function wrongViewSeries(bool $waiting, ?int $titleId = null): Result
+    public function serverPage(EpisodeOrderGroup $half, array $kinds, int $limit, int $offset, ?TitleSearch $search = null, ?int $titleId = null): Result
     {
-        if ($titleId !== null) {
-            return Result::successWithNullableObject(null, ShownEpisodeSeries::class, 'One series keeps every file.', LogLevel::Debug);
+        $groups = $this->serverGroups($kinds);
+        if ($groups->isFailure()) {
+            return $groups;
         }
-        $series = $this->waitingSeries();
-        if ($series->isFailure()) {
-            return $series;
+        $ids = array_keys(array_filter($groups->getValue(), static fn(string $group, int $id): bool => $group === $half->value && ($titleId === null || $id === $titleId), ARRAY_FILTER_USE_BOTH));
+        $total = $search === null ? Result::successWithArray($ids) : $this->review->seriesAmong($ids, -1, 0, $search);
+        $listed = $total->isFailure() || $limit === 0 ? $total : $this->review->seriesAmong($ids, $limit, $offset, $search);
+        if ($listed->isFailure()) {
+            return $listed;
         }
-        $ids = $series->getValue();
-        $split = match (true) {
-            $waiting => ShownEpisodeSeries::only($ids),
-            $ids === [] => null,
-            default => ShownEpisodeSeries::except($ids),
-        };
+        $count = count($total->getValue());
+        if ($limit === 0 || $listed->getValue() === []) {
+            return Result::successWithArray(['rows' => [], 'total' => $count], 'Media Server: No Match counted.', LogLevel::Debug);
+        }
+        $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        $read = $this->review->rowsOf($listed->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers());
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $rows = $this->rowsOf($read->getValue(), $tmdb);
 
-        return Result::successWithNullableObject($split, ShownEpisodeSeries::class, 'Series of the view read.', LogLevel::Debug);
+        return $rows->isFailure()
+            ? $rows
+            : Result::successWithArray(['rows' => $rows->getValue(), 'total' => $count], 'Media Server: No Match page read.', LogLevel::Debug);
     }
 
     /**

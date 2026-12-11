@@ -65,19 +65,27 @@ final readonly class MatchesMenu
             $titles[] = self::view(MatchesViewName::label($view, provider: $matched['label']), $matched['count'], MatchesTone::Quiet, $view, $here($view));
         }
         $titles[] = self::view(MatchesViewName::label(ReviewMatchesQuery::YOURS), $figures->yours, MatchesTone::Quiet, ReviewMatchesQuery::YOURS, $here(ReviewMatchesQuery::YOURS));
+        // Each No Match page opens on Wrong Order, unless only No Matching Order holds a series.
+        $half = static fn(int $switch, int $needs): string => ($switch === 0 && $needs > 0 ? EpisodeOrderGroup::Needs : EpisodeOrderGroup::Switch)->value;
+        $onHalf = static fn(string $view): bool => $query !== null && $query->view === $view && EpisodeOrderGroup::tryFrom($query->group)?->offersWays() === true;
         $episodes = [];
         foreach (EpisodeOrderGroup::cases() as $group) {
+            if ($group === EpisodeOrderGroup::Switch) {
+                $episodes[] = self::view(MatchesViewName::NO_MATCH, $figures->episodeNoMatch(), MatchesTone::Wait, ReviewMatchesQuery::ORDERS, $onHalf(ReviewMatchesQuery::ORDERS), $half($figures->group(EpisodeOrderGroup::Switch), $figures->group(EpisodeOrderGroup::Needs)));
+            }
+            if ($group->offersWays()) {
+                continue;
+            }
             $count = $figures->group($group);
             $current = $here(ReviewMatchesQuery::ORDERS, $group->value);
             if ($group->whileFilled() && $count === 0 && !$current) {
                 continue;
             }
-            $tone = $group === EpisodeOrderGroup::Switch || $group === EpisodeOrderGroup::Needs || $group === EpisodeOrderGroup::NoEpisodeNumber ? MatchesTone::Wait : MatchesTone::Quiet;
+            $tone = $group === EpisodeOrderGroup::NoEpisodeNumber ? MatchesTone::Wait : MatchesTone::Quiet;
             $episodes[] = self::view($group->label(), $count, $tone, ReviewMatchesQuery::ORDERS, $current, $group->value);
         }
         $servers = [
-            self::view(MatchesViewName::label(ReviewMatchesQuery::WRONG), $figures->wrongShown, MatchesTone::Worry, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG)),
-            self::view(MatchesViewName::label(ReviewMatchesQuery::WRONG_WAITING), $figures->wrongWaiting, MatchesTone::Quiet, ReviewMatchesQuery::WRONG_WAITING, $here(ReviewMatchesQuery::WRONG_WAITING)),
+            self::view(MatchesViewName::NO_MATCH, $figures->serverNoMatch(), MatchesTone::Worry, ReviewMatchesQuery::WRONG, $here(ReviewMatchesQuery::WRONG), $half($figures->serverGroup(EpisodeOrderGroup::Switch), $figures->serverGroup(EpisodeOrderGroup::Needs))),
         ];
         $areas = [];
         foreach ([[MatchesArea::Titles, $titles], [MatchesArea::Episodes, $episodes], [MatchesArea::Servers, $servers]] as [$area, $views]) {
