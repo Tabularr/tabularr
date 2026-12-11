@@ -549,6 +549,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit Tracks' Flags menu writes each flag's full name, and its Language box writes None.**
+  The Flags menu of a selection names Hearing Impaired (SDH) and Visually Impaired (AD) as a
+  track's flags do, and is wider so each name keeps its state beside it, while the SDH chip of
+  the Select bar stays short. An empty Language box reads None.
+- **UI — A flag Tabularr has not read says what that means.** The tooltip of such a flag in
+  Edit Tracks now ends "Tabularr has not read whether the file sets this flag, so the flag stays
+  as the file has it unless you turn it on or off."
 - **UI — The bar of a selection on New Subtitles lists its actions in the order of a row's
   buttons.** The bar now reads Ignore, Review, Move to Trash, and Mark as Checked, so Review, the
   trash, and Checked stand in the order each row shows them.
@@ -2493,6 +2500,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A Fix row whose styling changed shows what changed.** When Restyle Punctuation and
+  Capitals or another fix removes a bold, underline, strikethrough, or font tag, such as the red
+  color of "Red means stop.", the row shows both sides with their tags, so the two sides no longer
+  read the same while the row says it was rewritten.
 - **UI — Move to Trash on New Subtitles takes the trashed rows off the page at once.** After
   the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
   in their place, the selection clears, and the list is drawn again when the run ends, so a
