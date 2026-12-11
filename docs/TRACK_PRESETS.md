@@ -655,7 +655,7 @@ and in place of the preset dialog wherever an Edit Tracks preset is created or e
 - The result panel compiles the posted form of the preset being edited, unsaved, on the
   files of Edit Tracks or on a sample file picked from the library. It shows that preset
   alone on the file's source tracks, and Edit Tracks shows the chain of presets. Opened from
-  Edit Tracks, the builder is posted the dialog's file ids and hand edits, because the hand
+  Edit Tracks, the builder is posted the files the dialog lists and its hand edits, because the hand
   edits of a few hundred files outgrow an address, and its form carries the hand edits as
   `_hand_edits`, which `TrackHandEdits` reads. `TrackPresetResultPresenter` lays them over the
   compiled tracks as `applyManualOverrides()` lays them over the preview: a track kept or
