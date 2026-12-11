@@ -173,8 +173,8 @@ class SpeechProfileStore
 
     /**
      * Drops the profiles no sync used for Audio Reading Retention's days, those of files that are
-     * gone or were replaced, and then, while the rest take more than Most Space for Speech
-     * Profiles, the least recently used, in one transaction.
+     * gone or were replaced, and then, while the rest take more than Most Space for Audio
+     * Readings, the least recently used, in one transaction.
      *
      * @return Result<int> How many profiles it dropped.
      */

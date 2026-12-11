@@ -765,8 +765,9 @@ class SubtitleChecks
      * is now. A check carries only when the timing was kept. A change of the timing leaves a
      * waiting row waiting and puts a checked one back on the list, even a sync a person started
      * in Edit Subtitles, because only a person marks a subtitle as checked and the sync may be
-     * the first of several fixes. A subtitle the page did not hold joins it only when its timing
-     * changed, because then a task wrote a subtitle nobody has watched.
+     * the first of several fixes. A subtitle the page did not hold stays off it, whatever the
+     * rewrite did, because the page lists the subtitles that arrive and those changed from
+     * outside Tabularr, and a change Tabularr made is neither.
      *
      * @return Result<SubtitleArrival>
      */
@@ -791,9 +792,7 @@ class SubtitleChecks
         }
         $earlier = $row->getValue();
         if ($earlier === null) {
-            return $how === SubtitleRewrite::TimingChanged
-                ? $this->list($subtitle, $hash, NewSubtitleSource::Task, NewSubtitleReason::New)
-                : self::arrival(SubtitleArrivalKind::Earlier, null, 'The page never listed the subtitle a task rewrote and kept the timing of.');
+            return self::arrival(SubtitleArrivalKind::Earlier, null, 'The page never listed the subtitle Tabularr rewrote, so the new version stays off it.');
         }
 
         $moved = NewSubtitleRow::of($earlier)->at($subtitle->mediaItemId, $subtitle->id, $hash)->inLanguage($this->languageOf($subtitle));

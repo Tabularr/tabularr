@@ -27,6 +27,7 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\SubtitleChecks\SpeechCheckFollowUp;
+use Closure;
 use Override;
 
 /**
@@ -44,9 +45,15 @@ use Override;
  * the whole video through FFmpeg, which reads the whole file from its drive, so it reads nothing
  * while a library scan runs or waits: a scan that starts ends the read under way, whose ask
  * waits for the next run, and the next run goes on after the scan. A cancel ends the read under
- * way the same way. After a run that read a profile, the profiles past Most Space for Speech
- * Profiles go, the least recently used first. While New Subtitles is off a run first takes away the
+ * way the same way. After a run that read a profile, the profiles past Most Space for Audio
+ * Readings go, the least recently used first. While New Subtitles is off a run first takes away the
  * asks that only a setting made, so it reads only what a person asked for.
+ *
+ * A check of a track inside a video starts the extraction of the video's tracks when none is kept,
+ * and the run waits for those extractions at its end and runs each check as its extraction ends,
+ * for as long as one ends at least every {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS},
+ * as Read New Subtitles does, so the check is settled in this run and no later run is started
+ * only to look at it again.
  *
  * While FFmpeg reads a video, the video's {@see MercureTopics::speechChecks()} topic hears how many
  * whole minutes of the track are read, at most every
@@ -55,6 +62,11 @@ use Override;
  */
 final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 {
+    private Closure $pause;
+
+    /**
+     * @param (Closure(int): void)|null $pause How the run waits that many seconds for an extraction, which a test replaces.
+     */
     public function __construct(
         private SpeechProfileAsks $asks,
         private SpeechProfileFileRead $fileRead,
@@ -66,7 +78,12 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         private RunOptions $runOptions,
         private ResultHandler $resultHandler,
         private MercurePublisher $publisher,
-    ) {}
+        ?Closure $pause = null,
+    ) {
+        $this->pause = $pause ?? static function (int $seconds): void {
+            sleep($seconds);
+        };
+    }
 
     /** @return Result<null> */
     #[Override]
@@ -92,7 +109,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 
         $read = 0;
         $refused = 0;
-        $checked = $this->runChecks($reporter);
+        [$checked, $extracting] = $this->runChecks($reporter);
         $stopped = '';
         /** @var array<string, true> $seen the asks this run took, so one it could not settle is not taken again */
         $seen = [];
@@ -128,10 +145,15 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             $read += $done === SpeechProfileRead::READ ? 1 : 0;
             $refused += $done === SpeechProfileRead::REFUSED ? 1 : 0;
             if ($done === SpeechProfileRead::READ || $done === SpeechProfileRead::REFUSED) {
-                $checked += $this->runChecks($reporter);
+                [$ran, $extracting] = $this->runChecks($reporter);
+                $checked += $ran;
             }
             $taken = count($seen);
             $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the audio of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
+        }
+        if ($stopped === '' && $extracting > 0) {
+            [$ran, $stopped] = $this->waitForExtractions($extracting, $reporter);
+            $checked += $ran;
         }
         if ($read > 0) {
             $this->profiles->prune(time())->log($this->resultHandler, __METHOD__);
@@ -160,17 +182,51 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 
     /**
      * Runs the checks against the speech whose profile is kept now, and draws again what waits
-     * on them. It answers how many it ran.
+     * on them. It answers how many it ran, and how many wait for their track to be extracted.
+     *
+     * @return array{int, int}
      */
-    private function runChecks(TaskProgressReporter $reporter): int
+    private function runChecks(TaskProgressReporter $reporter): array
     {
-        $settled = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
-        if ($settled->isFailure()) {
-            return 0;
+        $ran = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
+        if ($ran->isFailure()) {
+            return [0, 0];
         }
-        $this->followUp->after($settled->getValue());
+        $run = $ran->getValue();
+        $this->followUp->after($run->settled);
 
-        return count($settled->getValue());
+        return [count($run->settled), $run->extracting];
+    }
+
+    /**
+     * Waits for the extractions the checks started and runs each check as its extraction ends,
+     * for as long as one ends at least every {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS}.
+     * It answers how many checks it ran, and why the run stops when a cancel or a library scan
+     * ended the wait. A check whose extraction has not ended then waits for the next run.
+     *
+     * @return array{int, string}
+     */
+    private function waitForExtractions(int $extracting, TaskProgressReporter $reporter): array
+    {
+        $reporter->emit('running', 96, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun($extracting, 'subtitle', 'subtitles')), null, 'info');
+        $checked = 0;
+        $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
+        while ($extracting > 0 && $this->clock->now() < $until) {
+            ($this->pause)(SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS);
+            $stopped = $this->stopReason($reporter);
+            if ($stopped !== '') {
+                return [$checked, $stopped];
+            }
+            [$ran, $still] = $this->runChecks($reporter);
+            $checked += $ran;
+            if ($ran > 0) {
+                // An extraction ended, so more are under way, and the wait starts again.
+                $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
+            }
+            $extracting = $still;
+        }
+
+        return [$checked, ''];
     }
 
     /**

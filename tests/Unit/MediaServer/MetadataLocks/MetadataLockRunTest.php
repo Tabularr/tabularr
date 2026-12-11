@@ -37,6 +37,7 @@ use App\MediaServer\SeriesWriters\SeriesTwins;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\FakeMetadataLocks;
 use Tests\Support\SeriesWritersFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -852,7 +853,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         // Nothing was asked, so nothing failed: the series is left as it was, and its row says why.
         self::assertSame(LockResultKind::Refused, $locked->kind);
         self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $locked->refusal);
-        self::assertSame(['Plex has been unavailable since 2026-12-10 09:00:00.'], $locked->details);
+        self::assertSame([UnbrokenTimes::in('Plex has been unavailable since 2026-12-10 09:00:00.')], $locked->details);
         self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
     }
 

@@ -68,7 +68,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
 
         $message = $this->runTheTask();
 
-        self::assertSame('Read 2 new subtitles, whose alerts New Subtitles now shows.', $message);
+        self::assertSame('Read 2 new subtitles. Their alerts show on the New Subtitles page.', $message);
         $after = $this->page();
         self::assertStringNotContainsString('data-unread', $after, 'No row asks for a read after the page draws.');
         self::assertStringContainsString('class="ns-ok"', $this->rowOf(self::ENGLISH, $after));
@@ -87,7 +87,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         self::assertSame('Every new subtitle was read already.', $this->runTheTask());
 
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::ENGLISH);
-        self::assertSame('Read 1 new subtitle, whose alerts New Subtitles now shows.', $this->runTheTask());
+        self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
         self::assertSame([NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
     }
 
@@ -108,7 +108,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         $this->service(NewSubtitlesController::class)->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH]]));
 
         self::assertSame([self::ENGLISH => [NewSubtitleAlertKind::NoAlerts]], $this->keptKinds());
-        self::assertSame('Read 1 new subtitle, whose alerts New Subtitles now shows.', $this->runTheTask());
+        self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
     }
 
     /** The run's closing sentence. */

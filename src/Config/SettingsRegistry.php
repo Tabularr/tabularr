@@ -614,7 +614,7 @@ final class SettingsRegistry
         'speech_sync.bazarr_write' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
         // Audio Reading Retention is how many days a video's speech profile, which the settings
         // page calls its audio reading, is kept after a subtitle sync last used it, and Most Space
-        // for Speech Profiles is the most megabytes all of them may take in runtime.db, past which
+        // for Audio Readings is the most megabytes all of them may take in runtime.db, past which
         // the least recently used go first. A profile takes about 255 KB for each hour of
         // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
         'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650, 'advanced' => true],

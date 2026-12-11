@@ -53,7 +53,7 @@ final class SpeechCheckWords
             SpeechCheckKind::Drift => 'The lines drift up to ' . self::long($check->driftMs()) . ' off the speech by the end of the video.',
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
-            SpeechCheckKind::Unclear => 'Tabularr found no place in the audio to move the lines to, because ' . self::reason($check) . '. It moved no line, and Basic Sync still moves them by hand.',
+            SpeechCheckKind::Unclear => 'Tabularr found no place in the audio to move the lines to, because ' . self::reason($check) . '. It moved no line, and you can still move the lines yourself with Basic Sync.',
             SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
         };
     }
@@ -126,12 +126,12 @@ final class SpeechCheckWords
     public static function certaintyReason(SpeechCheck $check): string
     {
         $certainty = SpeechCertainty::of($check);
-        $checkLines = $certainty === SpeechCertainty::ClearEnough ? ' Check a few lines before you sync.' : '';
+        $checkLines = $certainty === SpeechCertainty::FairlySure ? ' Check a few lines before you sync.' : '';
         if ($check->acceptedByStandout()) {
             return 'The lines fit here only ' . self::times($check->ratio) . ' better than a place a few seconds away, as in dense dialogue, '
                 . 'but far better than anywhere further off, so Tabularr takes it.' . $checkLines;
         }
-        if ($certainty === SpeechCertainty::Unclear) {
+        if ($certainty === SpeechCertainty::NotSure) {
             return $check->ratio < $check->requiredRatio
                 ? 'The lines fit the best place only ' . self::times($check->ratio) . ' better than anywhere else, and Tabularr needs ' . self::times($check->requiredRatio) . '.'
                 : 'The lines fit the best place ' . self::times($check->ratio) . ' better than anywhere else, but ' . self::reason($check) . '.';
@@ -148,7 +148,7 @@ final class SpeechCheckWords
     public static function partCertaintyReason(float $ratio): string
     {
         return 'This part fits here ' . self::times($ratio) . ' better than anywhere else, and Tabularr needs at least ' . self::times(SpeechAligner::PIECE_RATIO) . '.'
-            . (SpeechCertainty::ofRatio($ratio) === SpeechCertainty::ClearEnough ? ' Check a few of its lines before you sync.' : '');
+            . (SpeechCertainty::ofRatio($ratio) === SpeechCertainty::FairlySure ? ' Check a few of its lines before you sync.' : '');
     }
 
     /** A ratio as "4.6 times". */

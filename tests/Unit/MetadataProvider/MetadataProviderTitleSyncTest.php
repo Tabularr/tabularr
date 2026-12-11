@@ -101,6 +101,7 @@ use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Nfo\Storage\NfoTitleIdRepository;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Contracts\ContractFixtureLibrary;
 use Tests\Support\Contracts\ReplayHttpClient;
@@ -2323,7 +2324,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sync([1], found: [1]);
 
         self::assertSame(
-            'TMDB was left out, so nothing was read from it, because it has been unavailable since ' . self::NOW . '. TMDB could not be reached.',
+            'TMDB was left out, so nothing was read from it, because it has been unavailable since ' . UnbrokenTimes::in(self::NOW) . '. TMDB could not be reached.',
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

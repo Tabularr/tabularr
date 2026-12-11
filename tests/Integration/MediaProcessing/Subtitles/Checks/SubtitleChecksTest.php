@@ -691,16 +691,30 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(0, $this->waiting());
     }
 
-    public function testASyncFromEditSubtitlesListsASubtitleThePageNeverHeldAsWaiting(): void
+    /**
+     * New Subtitles lists the subtitles that arrive and those changed from outside Tabularr, and a
+     * timing change Tabularr makes is neither, so a sync in Edit Subtitles or a retime task adds
+     * no subtitle the page never listed, while a subtitle the page lists stays on it, waiting.
+     */
+    public function testATimingChangeTabularrMadeAddsNoSubtitleThePageNeverListedAndAListedOneStaysWaiting(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');
         $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
 
         $synced = $this->replaceAtPath($subtitle, self::cues('Hello', '00:00:03,000'));
         self::assertSucceeded($this->checks()->fileRewritten($subtitle, $synced, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
+        $retimed = $this->replaceAtPath($synced, self::cues('Hello', '00:00:04,000'));
+        self::assertSucceeded($this->checks()->subtitleRewritten($synced, $retimed, SubtitleRewrite::TimingChanged));
 
-        self::assertSame([[$synced, null, 'task', 'new', null]], $this->rows());
+        self::assertSame([], $this->rows(), 'Neither the sync nor the retime adds the subtitle.');
         self::assertSame([], $this->checksStored());
+
+        $this->arrive($retimed);
+        $again = $this->replaceAtPath($retimed, self::cues('Hello', '00:00:05,000'));
+        self::assertSucceeded($this->checks()->fileRewritten($retimed, $again, VideoRewrite::TimingKept, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class)));
+
+        self::assertSame([[$again, null, 'scan', 'new', null]], $this->rows(), 'A listed subtitle stays on the page.');
+        self::assertSame(1, $this->waiting(), 'Only a person marks a subtitle as checked.');
     }
 
     public function testTheContentOfATrashedSubtitleComesBackChecked(): void

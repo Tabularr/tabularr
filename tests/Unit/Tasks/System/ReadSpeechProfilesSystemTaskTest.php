@@ -20,7 +20,11 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextManifest;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
@@ -83,6 +87,8 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     private array $streams = [];
     /** @var list<array{float, float}> what the stand-in reports while it reads: the seconds the clock moves on, then the seconds read */
     private array $readSteps = [];
+    /** @var (Closure(int): void)|null what happens while the run waits for an extraction */
+    private ?Closure $whilePaused = null;
 
     protected function setUp(): void
     {
@@ -308,6 +314,35 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         );
     }
 
+    /**
+     * A check of a track inside a video starts the extraction of the video's tracks, and the run
+     * waits for it and runs the check when it ends, so no later run is started only to look at
+     * the check again, which left a row on the Task Dashboard each time.
+     */
+    public function testACheckOfATrackWaitsForItsExtractionInTheSameRun(): void
+    {
+        $subject = new SpeechCheckSubject(1, '100:1', 'en', null, '', 2, 'u2');
+        $task = $this->task(self::createStub(RunOptions::class), null);
+        self::assertNotNull($this->checks);
+        self::assertTrue($this->checks->ask($subject)->isSuccess());
+        $pauses = 0;
+        $this->whilePaused = function (int $seconds) use (&$pauses): void {
+            $this->clock->advance($seconds);
+            if (++$pauses === 2) {
+                $this->extract(1, 2, "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
+            }
+        };
+
+        $result = $task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Read the audio of 1 video. Checked 1 subtitle against the audio.', $outcome->message);
+        self::assertSame(2, $pauses, 'The run looked again until the extraction ended.');
+        self::assertSame('', $this->checks->owedState()->getValue(), 'No check waits for a later run.');
+    }
+
     public function testADryRunReadsNothing(): void
     {
         $this->askAt(1, '2026-12-09 10:00:00');
@@ -381,11 +416,13 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
 
         $profiles = new SpeechProfiles($store, $this->asks, $languages, $config, $handler);
+        $launcher = self::createStub(EmbeddedTextExtractionLauncher::class);
+        $launcher->method('launch')->willReturn(Result::success('Queued.'));
         $this->checks = new SpeechChecks(
             new SpeechCheckStore($main, $logger, new SqliteRunnerFactory()),
             $profiles,
             CueListLoaderFactory::real(),
-            new EmbeddedTextCache(new EmbeddedTextStore($this->folder), self::createStub(EmbeddedTextExtractionLauncher::class), $handler, $logger),
+            new EmbeddedTextCache(new EmbeddedTextStore($this->folder), $launcher, $handler, $logger),
             new SpeechAligner(),
             $languages,
             $config,
@@ -398,17 +435,22 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
             return Result::success();
         });
+        $comparisons = self::createStub(SubtitleComparisonRepository::class);
+        $comparisons->method('deleteWithReference')->willReturn(Result::success());
         $followUp = new SpeechCheckFollowUp(
             self::createStub(SubtitleChecks::class),
             self::createStub(NewSubtitleReads::class),
             self::createStub(NewSubtitlesNotifier::class),
-            self::createStub(SubtitleComparisonRepository::class),
+            $comparisons,
             $publisher,
             $handler,
             new BazarrSpeechSync($config, self::createStub(TaskHandler::class), new TaskRegistry(), $handler, $logger),
         );
 
-        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler, $publisher);
+        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler, $publisher, function (int $seconds): void {
+            self::assertNotNull($this->whilePaused, 'The run waits only for an extraction it started.');
+            ($this->whilePaused)($seconds);
+        });
     }
 
     /** @param list<array<string, mixed>> $streams */
@@ -427,6 +469,18 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             filemtime($path),
         ));
         $this->streams[$id] = $streams;
+    }
+
+    /** Writes a finished extraction of the video with one text track at the stream order given. */
+    private function extract(int $id, int $order, string $text): void
+    {
+        $store = new EmbeddedTextStore($this->folder);
+        $key = EmbeddedTextKey::forFile($id, $this->folder . '/' . $id . '.mkv');
+        self::assertNotNull($key);
+        self::assertTrue($store->ensureEntryDirectory($key));
+        $track = new EmbeddedTextTrack($order, 'u' . $order, 'S_TEXT/UTF8', EmbeddedTextTrackKind::Text, 't' . $order . '.srt', 'srt');
+        file_put_contents($store->trackPath($key, $track), $text);
+        self::assertTrue($store->writeManifest(EmbeddedTextManifest::fromExtraction($key, [$track], 1))->isSuccess());
     }
 
     private function askAt(int $id, string $at): void

@@ -300,6 +300,17 @@ final class DateFormatterTest extends TestCase
         self::assertSame('2024-06-15 14:00:00', $berlin->absolute('2024-06-15 12:00:00'));
     }
 
+    /**
+     * A time in a toast broke after "2026-", so the unbroken form joins its parts with
+     * characters a browser never breaks at, and reads the same.
+     */
+    public function testAbsoluteUnbrokenJoinsTheDateAndTimeWithNoBreakCharacters(): void
+    {
+        $formatter = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
+        self::assertSame("2026\u{2011}12\u{2011}10\u{00A0}23:56:52", $formatter->absoluteUnbroken('2026-12-10 23:56:52'));
+        self::assertSame('—', $formatter->absoluteUnbroken(null));
+    }
+
     public function testInvalidTimezoneFallsBackToUtc(): void
     {
         $formatter = new DateFormatter(DateFormatter::FORMAT_ISO, 'Not/AZone');

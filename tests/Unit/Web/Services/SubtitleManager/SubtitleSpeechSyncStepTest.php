@@ -27,18 +27,18 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         self::assertSame(['Audio', 'Spoken Lines', 'How Sure'], array_column($facts, 'label'));
         self::assertSame('76 of 76, over 74% of the video', $facts[1]['value']);
-        self::assertSame('Clear enough', $facts[2]['value']);
+        self::assertSame('Fairly sure', $facts[2]['value']);
         self::assertSame('The lines fit here 3.8 times better than anywhere else, and Tabularr needs 1.4 times. Check a few lines before you sync.', $facts[2]['tooltip'] ?? '');
     }
 
-    /** From the ratio the corpus found right in 98 of 100 made cases, the step says Clear and asks for no check. */
-    public function testALineUpFromFiveTimesIsClear(): void
+    /** From the ratio the corpus found right in 98 of 100 made cases, the step says Sure and asks for no check. */
+    public function testALineUpFromFiveTimesIsSure(): void
     {
         $alignment = SpeechAlignment::lined(76, [SubtitleSyncPart::everyLine(1.0, -2_700)], [7.2], 76, 0.74, 7.2, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_700, 1.0);
 
         $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
 
-        self::assertSame('Clear', $fact['value']);
+        self::assertSame('Sure', $fact['value']);
         self::assertSame('The lines fit here 7.2 times better than anywhere else, and Tabularr needs 1.4 times.', $fact['tooltip'] ?? '');
     }
 
@@ -53,19 +53,19 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
 
-        self::assertSame('Clear enough', $fact['value']);
+        self::assertSame('Fairly sure', $fact['value']);
         self::assertSame('The lines fit here only 1.2 times better than a place a few seconds away, as in dense dialogue, but far better than anywhere further off, so Tabularr takes it. Check a few lines before you sync.', $fact['tooltip'] ?? '');
         self::assertStringNotContainsString('needs 1 times', $fact['tooltip'] ?? '');
     }
 
-    /** A check that found no clear place says Unclear, as the row's alert No sync found does, and what Tabularr needs. */
-    public function testACheckWithNoClearPlaceIsUnclear(): void
+    /** A check that found no clear place says Not sure, as the row's alert No sync found does, and what Tabularr needs. */
+    public function testACheckWithNoClearPlaceIsNotSure(): void
     {
         $alignment = SpeechAlignment::refused(400, SpeechRefusal::NotClearlyBest, 400, 0.9, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0);
 
         $fact = SubtitleSpeechSyncStep::facts(self::checkOf($alignment))[2];
 
-        self::assertSame('Unclear', $fact['value']);
+        self::assertSame('Not sure', $fact['value']);
         self::assertSame('The lines fit the best place only 1.1 times better than anywhere else, and Tabularr needs 1.4 times.', $fact['tooltip'] ?? '');
     }
 
@@ -76,7 +76,7 @@ final class SubtitleSpeechSyncStepTest extends TestCase
 
         $parts = SubtitleSpeechSyncStep::parts(self::checkOf($alignment));
 
-        self::assertSame(['Clear', 'Clear enough'], array_column($parts, 'sure'));
+        self::assertSame(['Sure', 'Fairly sure'], array_column($parts, 'sure'));
         self::assertSame('This part fits here 6.1 times better than anywhere else, and Tabularr needs at least 1.3 times.', $parts[0]['sureReason']);
         self::assertSame('This part fits here 2.6 times better than anywhere else, and Tabularr needs at least 1.3 times. Check a few of its lines before you sync.', $parts[1]['sureReason']);
     }

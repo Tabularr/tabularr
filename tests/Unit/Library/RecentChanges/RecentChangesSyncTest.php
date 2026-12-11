@@ -48,6 +48,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 
 /**
@@ -458,7 +459,7 @@ final class RecentChangesSyncTest extends TestCase
 
         self::assertCount(0, $this->queries, 'no request is sent to a connection held unavailable');
         self::assertSame(
-            'Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00. '
+            UnbrokenTimes::in('Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00. ')
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. No connection was read.',
             $outcome->sentence(),
         );
@@ -1699,7 +1700,7 @@ final class RecentChangesSyncTest extends TestCase
         self::assertFalse($asked, 'the owed reads run inside the run\'s watch, which holds Sonarr out');
         self::assertNull($watch->notRead(), 'the run closes the watch it opened');
         self::assertStringStartsWith('Sonarr was left out, so ', $outcome->sentence());
-        self::assertStringContainsString('because it has been unavailable since 2026-12-10 20:03:36.', $outcome->sentence());
+        self::assertStringContainsString(UnbrokenTimes::in('because it has been unavailable since 2026-12-10 20:03:36.'), $outcome->sentence());
     }
 
     /** A media manager whose recent changes did not answer is asked nothing more by the run's owed reads. */
