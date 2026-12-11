@@ -370,8 +370,9 @@ class SubtitleManagerRequestRunner
 
     /**
      * What the line New Subtitles showed when the requests were asked says once the run ended:
-     * the request's own sentence when the run sent one, and otherwise how many of them did what
-     * was asked, by the connections' names, because each row says how its own request ended.
+     * the request's own sentence when the run sent one that did what it asked, nothing when that
+     * one did not, because its toast said why, and otherwise how many of them did what was asked,
+     * by the connections' names, because each row says how its own request ended.
      *
      * @param list<string> $names    the connections the run asked
      * @param list<string> $messages each request's sentence, in the order they ended
@@ -379,7 +380,7 @@ class SubtitleManagerRequestRunner
     public static function endedSentence(SubtitleManagerRequestAction $action, array $names, int $done, int $total, array $messages): string
     {
         if ($total === 1 && count($messages) === 1) {
-            return $messages[0];
+            return $done === 1 ? $messages[0] : '';
         }
         $who = $names === [] ? 'The subtitle manager' : ListWords::joined($names);
         $subtitles = CountFormatter::withNoun($total, 'subtitle', 'subtitles');

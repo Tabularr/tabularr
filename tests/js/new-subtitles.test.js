@@ -90,12 +90,32 @@ describe("new-subtitles", () => {
         });
 
         it("writes a run that ended before its line was drawn into the line once it is drawn", () => {
-            drawRequestsEnded({id: "e4", requests: [7], message: "The request was not sent, because Lab Bazarr has been unavailable since 2026-12-10 07:02:02. Check Lab Bazarr on the Connections page of Settings, and try again once it is available.", done: false});
+            drawRequestsEnded({id: "e4", requests: [7], message: "Lab Bazarr deleted the subtitle.", done: true});
             const line = notice("7");
 
             document.dispatchEvent(new CustomEvent("htmx:afterSettle", {detail: {target: line}}));
 
-            expect(line.textContent?.trim()).toBe("The request was not sent, because Lab Bazarr has been unavailable since 2026-12-10 07:02:02. Check Lab Bazarr on the Connections page of Settings, and try again once it is available.");
+            expect(line.textContent?.trim()).toBe("Lab Bazarr deleted the subtitle.");
+        });
+
+        it("empties the line when the run says nothing, because the toast of its one failed request said why", () => {
+            const line = notice("10");
+
+            drawRequestsEnded({id: "e7", requests: [10], message: "", done: false});
+
+            expect(line.textContent?.trim()).toBe("");
+            expect(line.querySelector(".inline-status--error")).toBeNull();
+            expect(line.hasAttribute("data-subtitle-requests")).toBe(false);
+        });
+
+        it("empties a line drawn after its run ended without a sentence", () => {
+            drawRequestsEnded({id: "e8", requests: [11], message: "", done: false});
+            const line = notice("11");
+
+            document.dispatchEvent(new CustomEvent("htmx:afterSettle", {detail: {target: line}}));
+
+            expect(line.textContent?.trim()).toBe("");
+            expect(line.hasAttribute("data-subtitle-requests")).toBe(false);
         });
     });
 

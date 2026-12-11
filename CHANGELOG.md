@@ -2430,6 +2430,10 @@ All notable changes to this project are documented here. The format follows
   episode.", where it went on to say "That series is no longer on the media server."
 - **UI — The Events page counts one new event as one.** Its button reads "1 New Event" where it
   read "1 New Events".
+- **UI — New Subtitles says once that a subtitle manager could not do a request.** When Delete
+  and Blacklist or Ask Bazarr to Sync on one subtitle fails, such as when Bazarr does not answer,
+  the toast says why and the line above the list goes away, where the line said the toast's
+  sentence again in red.
 - **UI — An Events row says each fact once and leaves the request to the log file.** A row about a
   connection that did not answer reads "Lab Jellyfin did not answer at 192.168.1.142:8096; nothing
   is accepting connections there." where it said that Lab Jellyfin did not answer, then said it

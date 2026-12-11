@@ -21,7 +21,7 @@ final readonly class SubtitleRequestsEndedEvent implements MercureEvent
     /**
      * @param string    $id       one run's own id
      * @param list<int> $requests the ids of the requests the run sent
-     * @param string    $message  the line's sentence, such as "Lab Bazarr did not sync 2 subtitles. The row of each subtitle says why."
+     * @param string    $message  the line's sentence, such as "Lab Bazarr did not sync 2 subtitles. The row of each subtitle says why.", or '' when the run's one request failed, whose toast said why, so the line says nothing
      * @param bool      $done     whether every request did what it asked
      */
     public function __construct(
