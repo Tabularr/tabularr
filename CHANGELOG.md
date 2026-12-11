@@ -2427,6 +2427,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Tracks Preset Builder's Result shows what Apply writes for a language cleared by
+  hand in Edit Tracks.** Apply keeps the track's own language, and the Result showed the language
+  the preset gives the track instead.
+- **UI — The Tracks Preset Builder's Result shows the hand edits of a file the preset skips.**
+  A hand edit in Edit Tracks brings such a file back into the run, and the Result numbered its
+  tracks as the file holds them and said that nothing in the file changes.
+- **UI — The Tracks Preset Builder opens from Edit Tracks when many files hold a hand edit.** A
+  track order moved by hand on a few hundred files kept the builder from opening.
+- **Tasks — Find Tracks Longer Than Video skips a file in which no compared track has a
+  duration.** It said that every track ends within the tolerance of the video, which is true of
+  no track, and now skips the file as "No track to compare has a duration", with the tracks it
+  could not check named.
+- **UI — A library path chosen with Add Anyway whose save is refused for another reason says
+  that reason beside Save.** The line beside Save stayed empty, and the line under the Path field
+  offered Add Anyway again.
+- **UI — Closing a dialog whose row is gone puts the focus on the next row.** When a row's
+  Delete or Remove opened a confirm and the row was gone by the time it closed, the focus went to
+  the first row of the list.
 - **UI — A media server that shows a series in an Episode Matching card's order says In use,
   even while it shows some files as the wrong episode.** Its panel said Check in Plex, Check in
   Jellyfin, or Check in Emby with a note to refresh the series in the server. It now says In use

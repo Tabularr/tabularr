@@ -158,6 +158,35 @@ final class TrackPresetResultPresenterTest extends TestCase
         self::assertSame(['A1', 'A2', 'A3', 'A4'], array_column($this->group($view, 'audio')['after'], 'position'));
     }
 
+    public function testAFileThePresetSkipsShowsTheHandEditsApplyWritesAndSaysTheyChangeIt(): void
+    {
+        $view = $this->presentWithHandEdits(
+            ['version' => 2, 'audio' => ['keep' => ['mode' => 'only', 'languages' => ['ko'], 'if_none_match' => 'skip_file']]],
+            [5 => ['keep' => false], 6 => ['title' => 'By Hand']],
+        );
+        $text = $this->bySourceOrder($this->group($view, 'text')['after']);
+
+        self::assertSame(['–', 'S1', 'S2', 'S3'], [$text[5]['position'], $text[6]['position'], $text[7]['position'], $text[8]['position']]);
+        self::assertSame('By Hand', $text[6]['name']);
+        self::assertSame(2, $view['changed']);
+        self::assertSame(['Changes 2 of 9 tracks. Hover or focus a track to see which settings changed it.'], $view['foot']);
+    }
+
+    /**
+     * A language cleared by hand keeps the track's own, so a track with no language, which
+     * Edit Tracks holds as an empty language and the file states as und, shows unchanged.
+     */
+    public function testALanguageClearedByHandOnATrackWithNoLanguageShowsTheTrackUnchanged(): void
+    {
+        $tracks = $this->tracks();
+        $tracks[1] = $this->make(1, StreamKind::Audio, 0, 'und', 'English Stereo', 'AAC', 2, ['default' => true], rawLanguage: '');
+        [$snapshot, $preview, $parsed] = $this->compile(['version' => 2, 'audio' => ['missing_language' => ['mode' => 'language', 'language' => 'en']]], $this->snapshot(array_values($tracks)));
+        $view = $this->presenter()->present($snapshot, $preview, $parsed, (new LanguageUtils())->getIso2ToNameMap(), [1 => ['language' => '']]);
+        $row = $this->bySourceOrder($this->group($view, 'audio')['after'])[1];
+
+        self::assertSame(['und', false, ''], [$row['language'], $row['changed'], $row['tip']]);
+    }
+
     public function testKeepAllTracksNotesItAndNamesSkipTheFile(): void
     {
         $view = $this->present(['version' => 2, 'audio' => ['keep' => ['mode' => 'only', 'languages' => ['ko']], 'names' => ['mode' => 'language_name']]]);
