@@ -1243,8 +1243,8 @@ while another step shows, so Back keeps its scroll and every check and choice.
 - Every order of that list can be set, TheTVDB's included. Plex gets no new data from TheTVDB since
   December 3, 2026, and still offers its orders and sets a series to them. Some versions of Plex name
   them "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", which `ShowOrder::of()` keeps with
-  the mark and `stopped` set, and Plex Media Server 1.43.6, signed in to plex.tv, still names them
-  "TheTVDB (Aired)". `ServerShow::noLongerUpdated()` is true for every Plex order whose ID starts with
+  the mark and `stopped` set, and a Plex that has not reached plex.tv since it started still names
+  them "TheTVDB (Aired)", as a lab Plex 1.43.6 did for its first minutes on 2026-12-10. `ServerShow::noLongerUpdated()` is true for every Plex order whose ID starts with
   `tvdb`, whatever its name, so the dialog shows the order by Plex's name, Order Now says No longer
   updated under it, and choosing it for a series whose provider says it goes on shows
   `EpisodeOrderLine::tvdbContinuingCost()`. Nothing decides by a date:

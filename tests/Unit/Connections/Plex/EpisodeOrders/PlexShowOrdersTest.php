@@ -102,8 +102,8 @@ final class PlexShowOrdersTest extends TestCase
     }
 
     /**
-     * Plex Media Server 1.43.6, signed in to plex.tv, still names TheTVDB's orders "TheTVDB (DVD)"
-     * with no mark, and Plex gets no new data for them all the same, so each counts as no longer
+     * A Plex that has not reached plex.tv since it started names TheTVDB's orders "TheTVDB (DVD)"
+     * with no mark, as lab guest 1142's Plex 1.43.6 did for its first minutes, and Plex gets no new data for them all the same, so each counts as no longer
      * updated whatever Plex calls it, and the show keeps the name Plex gives.
      */
     public function testATheTvdbOrderPlexNamesWithoutTheMarkIsNoLongerUpdatedAllTheSame(): void
