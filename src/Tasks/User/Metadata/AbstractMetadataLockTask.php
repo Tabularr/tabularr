@@ -6,6 +6,7 @@ namespace App\Tasks\User\Metadata;
 
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -224,7 +225,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     {
         $cause = $result->failure ?? Result::runtimeFailure('The run ended early');
         if (!$this->failedBefore) {
-            Result::commandFailure("A series or movie could not be finished:\n" . $name, LogLevel::Error)
+            Result::commandFailure("A series or movie could not be finished:\n" . LogText::name($name), LogLevel::Error)
                 ->withCause($cause)
                 ->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
