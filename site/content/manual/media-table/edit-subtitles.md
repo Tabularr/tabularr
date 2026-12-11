@@ -24,7 +24,7 @@ help:
 
 ## Opened from New Subtitles
 
-*Review* on {page:NewSubtitles} opens the dialog with a strip at the bottom, in place of the *Close* button. The subtitles *Review* named are selected, and no other subtitle of their videos, so a step acts on all of them, and the preview opens on the first of them. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes an alert of a selected subtitle is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
+*Review* on {page:NewSubtitles} opens the dialog with a strip at the bottom, in place of the *Close* button. The subtitles *Review* named are selected, and no other subtitle of their videos, so a step acts on all of them, and the preview opens on the first of them. The strip shows what asks for a look, with *Back to New Subtitles*, *Ignore*, and *Checked*, and every step that fixes an alert of a selected subtitle is highlighted in the bar under the list. Pressing an alert opens the step that fixes it. *Text errors* opens *Fix* with only the options that repair text errors turned on, so the result shows no retiming, wrapping, or other change, and you can turn other options on in *Fix Options*. A language alert, such as *English, no tag*, opens *Label* with the subtitle's language set to that language, and *May be forced* opens it with the role set to *Forced*. You can still change them, and nothing is written until you apply. [Checking a subtitle](new-subtitles.md#checking-a-subtitle) describes the strip and its buttons.
 
 ## Choose subtitles
 
@@ -71,6 +71,10 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 | *Move to Trash* | Moves an external subtitle file to the trash, or removes an embedded track. A file that a program wrote less than 2 minutes before stays where it is, in case it is still being written, and once the run ends a note names each such file with the time from which it can move, so you can apply *Move to Trash* to it again then |
 
 The last six are under *More*. A selection that mixes external files and embedded tracks starts two runs, one for each kind. *Save As* beside the options saves them as a preset, and only shows when the action starts a single run.
+
+Each change label of a row in *Fix*, such as *Rewritten* or *Removed*, has a tooltip that says what each repair did to that cue, such as "Repair Text Errors closed an italic tag the cue opened and never closed." Point at the label, or move to it with the Tab key. A cue that shows no words, because it holds nothing or only tags a player hides, writes *Empty* on its *Before* side.
+
+Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 
 The options of *Clean* and *Fix* are those of their tasks, and the result updates as you change one, while the options panel stays scrolled where it was. An option under a master switch, such as *Merge Fast Cues* under *Merge and Split Cues*, is folded away while its master switch is off, and so is *More Options* when every option in it is, as for *Clean* while *Advertisements* is off. A button that would do nothing is turned off, with the reason when you point at it: *Apply* while no checked subtitle would change, as for a subtitle that needs no cleaning, and a chip whose kind of cue has none to show.
 
