@@ -13,7 +13,7 @@
  */
 
 import {registerActions} from "app/actions";
-import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
+import {listenTo, stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {focusKey, requestStepRender, setChoice, setOption} from "app/subtitle-step-table";
 
 export const AUDIO_TRACK = "speech_audio_track";
@@ -251,6 +251,20 @@ function showRow(row) {
 }
 
 /**
+ * The audio track the panel's check listened to, by its place among the video's audio tracks,
+ * or null when the panel names none.
+ *
+ * @param {HTMLElement} panel
+ * @returns {number | null}
+ */
+function listenedTrack(panel) {
+    const value = panel.dataset.audioIndex ?? "";
+    const index = value === "" ? NaN : Number(value);
+
+    return Number.isInteger(index) && index >= 0 ? index : null;
+}
+
+/**
  * Moves the video to a point of a row of the strip and the lines to the line there. Before the
  * Sync moves the video to the time the line has now and After the Sync to the time the sync
  * gives it, so a person hears both, and Speech to the point itself. While the video is hidden,
@@ -276,6 +290,7 @@ function jumpTo(lane, ms) {
     const host = root.querySelector("[data-step-player]");
     const player = stepPlayer(root);
     if (player && host instanceof HTMLElement && !host.hidden) {
+        listenTo(root, listenedTrack(panel));
         player.seek(at / 1000);
         player.play();
         followPlayback(root, player, name);
@@ -491,6 +506,7 @@ registerActions({
             paintSpeech(root);
         }
         followLane = null;
+        listenTo(root, listenedTrack(panel));
         player.seek(seekSeconds(element, panel.dataset.hasAfter === "1" ? view : "now"));
         player.play();
     },

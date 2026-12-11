@@ -2457,6 +2457,25 @@ All notable changes to this project are documented here. The format follows
   the Delete dialog sends a selection or a row's subtitle to the trash, the rows leave the list
   in their place, the selection clears, and the list is drawn again when the run ends, so a
   file the run could not move comes back. Before, the rows stayed on the page, still selected.
+- **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The
+  step showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it
+  into the subtitle anyway. Both tasks now leave out every line a person took out, as the step
+  shows.
+- **Processing — Sync to Audio writes the kept lines in the order they start.** With Keep Every
+  Line on, a run of kept lines between two parts could be written after lines that start later,
+  so a player showed them out of order. A synced subtitle now lists every line by the time it
+  starts.
+- **UI — The video in Sync to Audio plays the audio track the check listened to.** It started on
+  the track in the subtitle's language, such as a dub, while the check had listened to another
+  track. The player now starts on the track the check listened to, a part's Check button and a
+  click on the strip move it there, and a track a person picks in the player stays.
+- **UI — The strip of Sync to Audio draws speech only for the audio track the check listened
+  to.** Its Speech row showed the speech of whichever track Tabularr read last for the video,
+  which could be another track than the one the check compared. The row is now left out when
+  Tabularr holds the speech of no track or of another track.
+- **UI — Delete and Blacklist keeps the buttons of the New Subtitles page in line.** When a row
+  that gained Delete and Blacklist was drawn again on its own, its Review button moved out of line
+  with the Review buttons of the other rows. The page now keeps room for the button on every row.
 - **UI — Metadata Matches keeps its place after an action draws cards again.** After Set Episode
   Order, Set in a media server, Hide, Confirm, or a live update, the card acted on stands where it
   stood on the screen, and when it left the list, the card that took its place stands there. The
@@ -2537,9 +2556,6 @@ All notable changes to this project are documented here. The format follows
   many of them have no place in the video. It counts again when a line is taken out.
 - **UI — The Keep and Take Out tooltips end with a full stop.** In Sync to Audio, the tooltips of a
   kept line's buttons end like the step's other tooltips.
-- **UI — The buttons of New Subtitles line up from row to row.** A row without Delete and Blacklist,
-  such as a subtitle a scan found, keeps an empty place for it, so Review, Delete, and Checked stand
-  in the same place in every row.
 - **UI — An Auto Tagging rule's sentence joins its file groups with or.** The rule's preview says
   "any of its @video or @disc files", and lists three or more with commas and "or".
 - **Tasks — A system task that ends with errors offers Run Again.** A row of a task that works on
@@ -2603,6 +2619,8 @@ All notable changes to this project are documented here. The format follows
   library that a move left with both saves again. The current record keeps its first scan, its
   media servers, and every file under it, and it takes the old record's first scan when it had none
   and Tabularr still holds files under the path, so the library does not wait for Start First Scan.
+- **Library — The update that folds a path a library holds twice counts one folded record as
+  one.** Its line in the log said "Folded 1 retired library path rows" where it folded one.
 - **Library — A library save that fails says which library and path it could not save.** The
   dialog names the library, and the path when one path failed, says when the reason is that the
   database already holds that path, and says that nothing was saved, where it said only that the
@@ -3325,6 +3343,11 @@ All notable changes to this project are documented here. The format follows
   because the run looks again by itself. A run of the task whose files were all in use, such as a
   dry run during a copy, is no longer an orange Nothing done row, and its result ends with the
   sentence that says what holds the title.
+- **Tasks — A rescan held past the 12-hour limit waits as one run while the media manager does
+  not take it.** When Sonarr or Radarr did not answer, the run ended with errors and queued a new
+  run for the same title, so a media manager that stayed down added a row to the Tasks page every
+  30 minutes. The run now goes back to Queued as itself, its row first says which media manager did
+  not answer, and it sends the rescan once the media manager answers again.
 - **Library — A file's own episode title decides which episode it holds.** Where a file's name
   names one of the provider's episodes, by the same name or one very like it, such as "The End"
   for "The End?", Tabularr matches the file to that episode, even when Sonarr, Plex, Jellyfin, or

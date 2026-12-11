@@ -39,7 +39,7 @@ final class SpeechKeptLines
      */
     public static function linesOf(array $choices): ?array
     {
-        return self::chosen($choices, 'keep');
+        return self::choiceLines($choices, 'keep');
     }
 
     /**
@@ -51,14 +51,14 @@ final class SpeechKeptLines
      */
     public static function takenOutOf(array $choices): ?array
     {
-        return self::chosen($choices, 'remove');
+        return self::choiceLines($choices, 'remove');
     }
 
     /**
      * @param array<string, 'keep'|'remove'> $choices
      * @return list<int>|null
      */
-    private static function chosen(array $choices, string $wanted): ?array
+    private static function choiceLines(array $choices, string $wanted): ?array
     {
         $lines = [];
         foreach ($choices as $identity => $choice) {
@@ -73,6 +73,20 @@ final class SpeechKeptLines
         sort($lines);
 
         return $lines;
+    }
+
+    /**
+     * The change with the lines a subtitle's choices keep in it, which the Sync to Audio step and
+     * both Retime tasks write alike: every line the change takes out when `$every` is on, less the
+     * lines a person took out with Take Out, and otherwise the lines a person kept with Keep. A
+     * choice that is not a choice of a line keeps nothing, because a sync does not apply it.
+     *
+     * @param list<Cue> $cues The subtitle's cues before the change, in the order of the file.
+     * @param array<string, 'keep'|'remove'> $choices
+     */
+    public static function chosen(SubtitleSyncChange $change, array $cues, bool $every, array $choices): SubtitleSyncChange
+    {
+        return self::applied($change, $cues, $every, self::linesOf($choices) ?? [], self::takenOutOf($choices) ?? []);
     }
 
     /**

@@ -519,7 +519,13 @@ another part's line comes after, and the offset and factor ranges above.
   there, so the written file never overlaps a join. A line that would still start at or before a
   line of an earlier part keeps the time its part gives, and an SRT or WebVTT file is then written
   in the order the cues start, numbered again in SRT, while an ASS or SSA file keeps its event
-  order. Lines that overlap inside one part keep their overlap.
+  order. A change that holds lines Keep Every Line placed is written in start order the same way
+  whenever one of its lines starts before a line ahead of it in the file, because a run of placed
+  lines can reach past the next part's first line without any part crossing another. Lines that
+  overlap inside one part keep their overlap.
+- `SpeechKeptLines::chosen()` applies Keep Every Line and a person's Keep and Take Out choices
+  to a change, and the step, Retime Subtitle Files and Retime Embedded Subtitles all call it, so
+  a line taken out stays out of the written file while Keep Every Line is on.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
@@ -568,6 +574,13 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   the video, which it names apart (`SubtitleSpeechSyncStep::found()`). The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
   draws the stretches louder than the median of the kept profile, where 255 is the loudest.
+  Tabularr keeps one profile a video, so `SubtitleSpeechSyncStep::speechLane()` leaves the lane
+  out when the kept profile is of another audio track than the check listened to, or when no
+  profile is kept, since an empty lane would read as a video in which nobody speaks.
+- The panel carries the audio track the check listened to in `data-audio-index`, and the step's
+  player starts on that track. A part's Check button and a click on the strip switch the player
+  to it before they play, unless the person picked a track in the player's Audio menu, which
+  stays (`subtitle-step-player.js` `listenTo()`).
 - The parts table lists each part's lines, where it starts, how far it moves, its speed, and its
   Best Place, how much better the part's lines fit the speech at its shift than at the next best
   place. Its Check button plays the video from 5 seconds before
@@ -1414,7 +1427,7 @@ what cannot be a partial.
 | `subtitle-step-layout.js` | Step 2's video size, and the list that folds to a rail |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video |
-| `subtitle-audio.js` | The audio track menu of both players, which starts on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
+| `subtitle-audio.js` | The audio track menu of both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
 | `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
 | `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |
 | `subtitle-step-cover.js` | Cover's Position strip, the box drag on the video, its Before and After switch, and Jump to Cue |

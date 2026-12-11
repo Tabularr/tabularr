@@ -507,7 +507,10 @@ reported missing while it is on disk. A run with it on rescans no title whose fi
 disk are in use. The run waits for such a title as one run, which goes back to the queue and
 looks again once they settle, and a scan's later ask for the title joins it. A run that also sent
 other rescans hands the title to `MediaManagerRescanLauncher::queueHeld()` instead. A title held
-for 12 hours is rescanned whatever is in use.
+for 12 hours is rescanned whatever is in use. While the media manager does not take that rescan,
+the title stays held and the attempt counts as no rescan sent, so the run waits again as itself
+and tries every `MediaManagerRescanLauncher::OTHER_USE_WAIT_SECONDS`, rather than ending with
+errors and queuing a new run each time.
 [FILE_USE.md](FILE_USE.md#where-the-check-runs) has the rule.
 
 `ServarrCommandWaiter` waits on one command by reading its status in the task worker. This is
