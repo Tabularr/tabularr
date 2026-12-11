@@ -1125,8 +1125,8 @@ website's PHP, templates, pages, script, and stylesheet, and the preset website'
 templates, for a middle dot in any spelling, and
 names the few that separate nothing, such as a character the symbol picker offers. The website and
 the preset website set parts apart with a dash, a hyphen with a space on each side, such as the
-browser tab title "Arch Linux - Tabularr" and the footer's "Created by Christian Malazarte -
-© 2023–2026", which the owner chose for them.
+browser tab title "Arch Linux - Tabularr" and the footer's line, where the author's name and the
+years of the copyright stand on either side of a dash.
 
 ---
 

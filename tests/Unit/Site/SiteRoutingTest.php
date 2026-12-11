@@ -332,13 +332,13 @@ final class SiteRoutingTest extends TestCase
         yield 'a guide page' => ['/guides/getting-started/your-first-hour', '<title>Your first hour - Tabularr</title>'];
     }
 
-    /** The owner separates the parts of the home page's badge and of the footer's line with a dash, never a middle dot. */
+    /** The parts of the home page's badge and of the footer's line are separated by a dash, never a middle dot. */
     public function testTheHomeBadgeAndTheFooterSeparateTheirPartsWithADash(): void
     {
         $body = $this->get('/')->body;
 
         self::assertMatchesRegularExpression('~<span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr [^<]+ - Media Library Manager</span>~', $body);
-        self::assertStringContainsString('<p class="made-by">Created by Christian Malazarte - &copy; 2023&ndash;2026 <span>', $body);
+        self::assertMatchesRegularExpression('~<p class="made-by">Created by [^<&]+ - &copy; 2023&ndash;2026 <span>~', $body);
     }
 
     #[DataProvider('fixedPages')]
