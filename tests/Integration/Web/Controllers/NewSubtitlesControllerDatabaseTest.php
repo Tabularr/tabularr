@@ -347,7 +347,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(1, preg_match('/<div class="bulk-bar" data-new-subtitles-bulk hidden>(.*?)<\/div>/s', $response->getBody(), $bar), 'The page draws the bar of a selection.');
 
-        preg_match_all('/<button\b[^>]*>(.*?)<\/button>/s', $bar[1], $buttons);
+        preg_match_all('/<button\b[^>]*>(.*?)<\/button>/s', $bar[1] ?? '', $buttons);
         $labels = array_map(static fn(string $inner): string => trim(strip_tags($inner)), $buttons[1]);
         self::assertSame(['Clear', 'Ignore', 'Review', 'Move to Trash', 'Mark as Checked'], $labels);
     }
@@ -363,7 +363,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         self::assertSame(1, preg_match('/id="new-subtitle-' . self::ENGLISH . '"[^>]*\bdata-file="4"/', $body), 'The English row names its subtitle file.');
         self::assertSame(1, preg_match('/id="new-subtitle-' . self::TRACK . '"([^>]*)>/', $body, $track));
-        self::assertStringNotContainsString('data-file=', $track[1], 'The row of a track names no file.');
+        self::assertStringNotContainsString('data-file=', $track[1] ?? '', 'The row of a track names no file.');
     }
 
     public function testMarkAsCheckedWritesTheCheckAndAnswersTheRowCrossedOut(): void
