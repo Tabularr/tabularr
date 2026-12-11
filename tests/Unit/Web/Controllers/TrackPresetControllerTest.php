@@ -1055,6 +1055,20 @@ final class TrackPresetControllerTest extends TestCase
         self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
     }
 
+    /** Edit Tracks posts its files and hand edits, because those of a few hundred files outgrow an address. */
+    public function testBuilderPostedByEditTracksShowsTheHandEditsOfItsBody(): void
+    {
+        $this->repo->method('listAll')->willReturn(Result::successWithArray([]));
+        $this->samplePaths = [11 => '/m/Show/a.mkv'];
+        $this->sampleFile();
+        $handEdits = (string) json_encode(['11' => ['1' => ['keep' => false]]]);
+
+        $html = $this->renderingController()->builder(new Request('POST', '/b', body: ['file_ids' => '11', 'hand_edits' => $handEdits]))->getBody();
+
+        self::assertStringContainsString('name="_hand_edits" value="' . htmlspecialchars($handEdits, ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
+    }
+
     public function testFormWithNoFileSaysSo(): void
     {
         self::assertStringContainsString('No file is chosen yet.', $this->renderingController()->form($this->post([]))->getBody());

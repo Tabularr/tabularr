@@ -34,6 +34,8 @@ import {handEditsByStreamOrder} from "app/track-editor-state";
 
 const PRESETS_URL = "/partials/ctx-dialog/edit-tracks/presets";
 const RECIPE_URL = "/partials/ctx-dialog/edit-tracks/preset-builder/recipe";
+/** Where the builder dialog comes from. Edit Tracks posts to it, and the builder on its own asks for it. */
+const BUILDER_URL = "/partials/ctx-dialog/edit-tracks/preset-builder";
 const REOPEN_URL = "/partials/ctx-dialog/edit-tracks/preset-builder/reopen";
 const IMPORT_URL = "/partials/ctx-dialog/edit-tracks/preset-builder/import";
 
@@ -1043,7 +1045,11 @@ async function openTrackPresetBuilder(presetIdToOpen = 0, action = "") {
     }
     const queryString = query.toString();
     try {
-        const response = await fetch(`/partials/ctx-dialog/edit-tracks/preset-builder${queryString ? `?${queryString}` : ""}`, {credentials: "same-origin"});
+        // Edit Tracks posts its files and hand edits, because those of a few hundred files make
+        // an address longer than the server reads, and the builder would not open.
+        const response = inline instanceof HTMLElement
+            ? await postForm(BUILDER_URL, query)
+            : await fetch(`${BUILDER_URL}${queryString ? `?${queryString}` : ""}`, {credentials: "same-origin"});
         if (!response.ok) {
             throw new Error("builder request failed");
         }
