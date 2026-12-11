@@ -2,7 +2,10 @@
  * The Edit Tracks state the dialog's parts share.
  *
  * It owns the writes to a track that every part makes the same way, restoring the source
- * baseline, and the overlay of hand edits that is applied after a preset preview. It works on
+ * baseline, and the overlay of hand edits that is applied after a preset preview. A hand edit
+ * is a value that differs from what the track shows without it: what the applied presets give
+ * the track, or how the dialog opened it when no preset applies. A value put back is no hand
+ * edit, so the presets change that track again as their preview shows. It works on
  * the records of app/track-editor-model, so it covers every file whether or not its rows are
  * drawn, and it is separate from the dialog's wiring, which makes the identity and three-state
  * rules testable without the event handlers.
@@ -25,6 +28,17 @@ import {
 const manualOverrides = new Map();
 /** @type {Map<string, string[]>} */
 const manualOrders = new Map();
+
+/**
+ * What each track shows under the applied presets alone, by `fileId:identity`, from the last
+ * preview. A track it does not name shows how the dialog opened it.
+ *
+ * @typedef {{keep: boolean, language: string, title: string, flags: Record<string, "leave"|"on"|"off">}} TrackBase
+ * @type {Map<string, TrackBase>}
+ */
+const presetBase = new Map();
+/** How many presets the last preview applied. */
+let presetCount = 0;
 
 /**
  * Whether an HTMX lifecycle event can have changed the Edit Tracks dialog's track list.
@@ -58,6 +72,79 @@ function settleReachesTrackList(event) {
 function clearManualState() {
     manualOverrides.clear();
     manualOrders.clear();
+}
+
+/** Forgets the last preview, when a new dialog starts or no preset applies. */
+function clearPresetBase() {
+    presetBase.clear();
+    presetCount = 0;
+}
+
+/** How the dialog opened a track. @param {TrackRecord} track @returns {TrackBase} */
+function openingBase(track) {
+    return {
+        keep: true,
+        language: track.originalLanguage,
+        title: track.originalTitle,
+        flags: Object.fromEntries(FLAG_FIELDS.map((field) => [field, "leave"])),
+    };
+}
+
+/**
+ * Remembers what each track shows under the applied presets alone, from their plan before the
+ * hand edits are laid over it. A track the plan leaves out of its file is removed.
+ *
+ * @param {*} plan @param {number} [presets] how many presets the plan applies
+ */
+function setPresetBase(plan, presets = 1) {
+    presetBase.clear();
+    presetCount = presets;
+    if (!plan || !Array.isArray(plan.entries)) {
+        return;
+    }
+    plan.entries.forEach((/** @type {*} */ entry) => {
+        const fileId = String(entry?.media_file_id || "");
+        const file = fileById(fileId);
+        if (!file || !Array.isArray(entry.tracks)) {
+            return;
+        }
+        const planned = new Map(entry.tracks.map((/** @type {*} */ track) => [streamIdentity(track), track]));
+        file.tracks.forEach((track) => {
+            const planTrack = planned.get(streamIdentity(sourceTrack(track)));
+            const base = openingBase(track);
+            if (!planTrack) {
+                base.keep = false;
+            } else {
+                if (planTrack.language_edit !== null && planTrack.language_edit !== undefined) {
+                    base.language = String(planTrack.language_edit);
+                }
+                if (planTrack.title_edit?.operation === "set") {
+                    base.title = String(planTrack.title_edit.value || "");
+                }
+                FLAG_FIELDS.forEach((field) => {
+                    const decision = String(planTrack.flags?.[field] || "leave");
+                    base.flags[field] = decision === "on" || decision === "off" ? decision : "leave";
+                });
+            }
+            presetBase.set(fileId + ":" + track.identity, base);
+        });
+    });
+}
+
+/** What a track shows without a hand edit. @param {TrackRecord} track @returns {TrackBase} */
+function trackBase(track) {
+    return presetBase.get(track.fileId + ":" + track.identity) ?? openingBase(track);
+}
+
+/**
+ * Whether a flag decision shows the same state as another, as a leave decision on a flag that
+ * is on shows it on.
+ *
+ * @param {TrackRecord} track @param {string} field @param {string} left @param {string} right
+ */
+function sameFlagState(track, field, left, right) {
+    const source = track.flags[field]?.source ?? "unknown";
+    return (left === "leave" ? source : left) === (right === "leave" ? source : right);
 }
 
 /** Whether a track is kept. @param {TrackRecord|null|undefined} track */
@@ -218,7 +305,8 @@ function restoreManualState(snapshot) {
 }
 
 /**
- * Records a write to a track as a hand edit, so a preset preview paints its plan under it.
+ * Records a write to a track as a hand edit, so a preset preview paints its plan under it. A
+ * value put back to what the track shows without the edit drops that edit.
  *
  * @param {TrackRecord} track @param {string} field
  */
@@ -228,16 +316,162 @@ function recordManualOverride(track, field) {
     }
     const key = track.fileId + ":" + track.identity;
     const current = manualOverrides.get(key) || {};
+    const base = trackBase(track);
     if (field === "keep") {
-        current.keep = track.keep;
+        if (track.keep === base.keep) {
+            delete current.keep;
+        } else {
+            current.keep = track.keep;
+        }
     } else if (field === "language") {
-        current.language = {value: track.language.trim(), original: track.originalLanguage};
+        const value = track.language.trim();
+        if (value === base.language.trim()) {
+            delete current.language;
+        } else {
+            current.language = {value, original: track.originalLanguage};
+        }
     } else if (field === "title") {
-        current.title = {value: track.title, original: track.originalTitle};
+        if (track.title === base.title) {
+            delete current.title;
+        } else {
+            current.title = {value: track.title, original: track.originalTitle};
+        }
     } else {
-        current.flags = {...(current.flags || {}), [field]: flagDecision(track, field)};
+        const decision = flagDecision(track, field);
+        const flags = {...(current.flags || {})};
+        if (sameFlagState(track, field, decision, base.flags[field] ?? "leave")) {
+            delete flags[field];
+        } else {
+            flags[field] = decision;
+        }
+        if (Object.keys(flags).length > 0) {
+            current.flags = flags;
+        } else {
+            delete current.flags;
+        }
     }
-    manualOverrides.set(key, current);
+    if (Object.keys(current).length > 0) {
+        manualOverrides.set(key, current);
+    } else {
+        manualOverrides.delete(key);
+    }
+}
+
+/**
+ * One change the applied presets make to a track that a hand edit holds back: removing the
+ * track, or the language, the title, or a flag state they give it.
+ *
+ * @typedef {{field: string, value: string}} HeldChange
+ */
+
+/**
+ * The changes the applied presets make to a file's tracks that hand edits hold back, from the
+ * last preview, with the tracks they belong to. A track removed by hand holds back nothing,
+ * because none of its changes would be written.
+ *
+ * @param {FileRecord} file
+ * @returns {{presets: number, tracks: Array<{track: TrackRecord, changes: HeldChange[]}>}}
+ */
+function heldPresetChanges(file) {
+    /** @type {Array<{track: TrackRecord, changes: HeldChange[]}>} */
+    const tracks = [];
+    file.tracks.forEach((track) => {
+        const key = file.id + ":" + track.identity;
+        const override = manualOverrides.get(key);
+        const base = presetBase.get(key);
+        if (!override || !base || override.keep === false) {
+            return;
+        }
+        const opening = openingBase(track);
+        /** @type {HeldChange[]} */
+        const changes = [];
+        if (override.keep === true && !base.keep) {
+            changes.push({field: "keep", value: ""});
+        }
+        if (override.language && base.language.trim() !== opening.language.trim() && override.language.value !== base.language.trim()) {
+            changes.push({field: "language", value: base.language.trim()});
+        }
+        if (override.title && base.title !== opening.title && override.title.value !== base.title) {
+            changes.push({field: "title", value: base.title});
+        }
+        FLAG_FIELDS.forEach((field) => {
+            const decision = override.flags?.[field];
+            const preset = base.flags[field] ?? "leave";
+            if (decision !== undefined && !sameFlagState(track, field, preset, "leave") && !sameFlagState(track, field, decision, preset)) {
+                changes.push({field, value: preset});
+            }
+        });
+        if (changes.length > 0) {
+            tracks.push({track, changes});
+        }
+    });
+    return {presets: presetCount, tracks};
+}
+
+/**
+ * Drops the hand edits that hold back a preset's change to a file's tracks, so the next
+ * preview gives those tracks what the presets give them. Every other hand edit stays.
+ *
+ * @param {FileRecord} file
+ */
+function releaseHeldChanges(file) {
+    heldPresetChanges(file).tracks.forEach(({track, changes}) => {
+        const key = file.id + ":" + track.identity;
+        const override = manualOverrides.get(key);
+        if (!override) {
+            return;
+        }
+        changes.forEach(({field}) => {
+            if (field === "keep" || field === "language" || field === "title") {
+                delete override[field];
+            } else if (override.flags) {
+                delete override.flags[field];
+                if (Object.keys(override.flags).length === 0) {
+                    delete override.flags;
+                }
+            }
+        });
+        if (Object.keys(override).length === 0) {
+            manualOverrides.delete(key);
+        }
+    });
+}
+
+/**
+ * The hand edits as the Tracks Preset Builder's result reads them, by file id and then by each
+ * track's stream order: the keep, the language, the title, and the flag decisions, as
+ * applyManualOverrides lays them over a plan. A language cleared by hand leaves the track's
+ * own, as it does there.
+ *
+ * @returns {Record<string, Record<string, {keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}>>}
+ */
+function handEditsByStreamOrder() {
+    /** @type {Record<string, Record<string, {keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}>>} */
+    const edits = {};
+    manualOverrides.forEach((override, key) => {
+        const split = key.indexOf(":");
+        const fileId = key.slice(0, split);
+        const track = fileById(fileId)?.tracks.find((record) => record.identity === key.slice(split + 1));
+        if (!track) {
+            return;
+        }
+        /** @type {{keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}} */
+        const edit = {};
+        if (typeof override.keep === "boolean") {
+            edit.keep = override.keep;
+        }
+        if (override.language && override.language.value !== "") {
+            edit.language = override.language.value;
+        }
+        if (override.title) {
+            edit.title = override.title.value;
+        }
+        if (override.flags) {
+            edit.flags = {...override.flags};
+        }
+        (edits[fileId] ??= {})[track.id] = edit;
+    });
+    return edits;
 }
 
 /** Whether a hand edit of the file is kept. @param {string} fileId */
@@ -319,19 +553,24 @@ export {
     FLAG_FIELDS,
     applyManualOverrides,
     clearManualState,
+    clearPresetBase,
     cycleFlagDecision,
     flagDecision,
+    handEditsByStreamOrder,
+    heldPresetChanges,
     isHandEdited,
     isKept,
     nextFlagDecision,
     readField,
     recordManualOrder,
     recordManualOverride,
+    releaseHeldChanges,
     restoreManualState,
     restoreSourceBaseline,
     setCheckbox,
     setLanguage,
     setTitle,
+    setPresetBase,
     settleReachesTrackList,
     snapshotManualState,
     sourceTrack,

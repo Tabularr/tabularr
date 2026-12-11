@@ -252,18 +252,80 @@ describe("hand edits beside a preset", () => {
         expect(order(1)).toEqual(["f1-a", "f1-b"]);
     });
 
-    /** Preset 1 removes the track, and the restored track carries nothing of preset 2. */
-    it("restores a removed track without an earlier preset's edits", async () => {
+    /** Preset 1 removes the track, and the track kept by hand carries nothing of preset 2. */
+    it("keeps a track kept by hand against a preset without another preset's edits", async () => {
         effects[2] = (tracks) => tracks.map((track) => ({...track, flags: {...track.flags, forced: "on"}}));
-        await choose("2");
+        await choose("1");
+        expect(isKept("f1-b")).toBe(false);
+        await toggleKeep("f1-b");
+        expect(isKept("f1-b")).toBe(true);
+
+        await choose("2", "1");
+
+        expect(isKept("f1-b")).toBe(true);
+        expect(row("f1-b").querySelector('[data-field="forced"]').checked).toBe(false);
+    });
+
+    it("lets a preset remove a track whose trash was clicked twice, in the rows and in what Apply sends", async () => {
         await toggleKeep("f1-b");
         await toggleKeep("f1-b");
         expect(isKept("f1-b")).toBe(true);
 
         await choose("1");
 
+        expect(isKept("f1-b")).toBe(false);
+        expect(launchPlan().plan.entries.find((entry) => entry.media_file_id === 1).tracks.map((track) => track.uid)).toEqual(["f1-a"]);
+    });
+});
+
+describe("a preset change a hand edit holds back", () => {
+    const notice = (fileId) => document.querySelector(`[data-media-file-id="${fileId}"] [data-held-edits]`);
+
+    it("is named above the file's tracks, with a button that lets the preset make it, which Undo takes back", async () => {
+        await choose("1");
+        await toggleKeep("f1-b");
+
+        expect(notice(1).hidden).toBe(false);
+        expect(Array.from(notice(1).querySelectorAll(".issue-region-item"), (item) => [
+            item.querySelector(".issue-region-title")?.textContent ?? "",
+            item.querySelector(".issue-region-message").textContent,
+            item.querySelector("[data-held-apply]")?.textContent ?? "",
+        ])).toEqual([
+            ["", "Your edits keep the preset from changing this track.", "Let the Preset Change It"],
+            ["A2 Beta", "The preset would remove this track.", ""],
+        ]);
+        expect(notice(2).hidden).toBe(true);
+
+        notice(1).querySelector("[data-held-apply]").click();
+        await settle();
+
+        expect(isKept("f1-b")).toBe(false);
+        expect(notice(1).hidden).toBe(true);
+        expect(launchPlan().plan.entries.find((entry) => entry.media_file_id === 1).tracks.map((track) => track.uid)).toEqual(["f1-a"]);
+
+        await undo();
+
         expect(isKept("f1-b")).toBe(true);
-        expect(row("f1-b").querySelector('[data-field="forced"]').checked).toBe(false);
+        expect(notice(1).hidden).toBe(false);
+    });
+
+    it("names a title the preset would set, and says nothing of a hand edit the preset agrees with", async () => {
+        await choose("2");
+        await typeTitle("f1-a", "By hand");
+
+        expect(notice(1).querySelectorAll(".issue-region-item")[1].textContent).toContain("The preset would set its title to \u201cTwo\u201d.");
+
+        await typeTitle("f1-a", "Two");
+
+        expect(notice(1).hidden).toBe(true);
+    });
+
+    it("does not show for a trash clicked twice", async () => {
+        await toggleKeep("f1-b");
+        await toggleKeep("f1-b");
+        await choose("1");
+
+        expect(notice(1).hidden).toBe(true);
     });
 });
 

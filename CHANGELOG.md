@@ -530,6 +530,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Media Tracks column presets show each track's format.** Media Tracks, Video Tracks,
+  Audio Tracks, and Subtitle Tracks show the audio and subtitle Format, such as AAC or VobSub,
+  where they showed the codec ID, show no Codec column for the video track, and head the video
+  track's ID column ID. A copy of one of them that you saved from its template and never changed
+  takes the same columns when you update, and a copy you changed keeps what you chose.
+- **UI — A track edit you put back in Edit Tracks no longer holds off a preset.** Clicking the
+  trash twice, setting a flag and clearing it, or typing a title or a language back to what the
+  track had leaves the track to the presets, so a preset you choose afterwards changes it as the
+  Tracks Preset Builder's Result shows.
 - **Connections — Tabularr sets a series in Plex to every order Plex lists for it, TheTVDB's
   included.** Plex still offers "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", but
   Set Episode Order, Set in Plex on an Episode Matching card, and Write .plexmatch Files treated
@@ -2267,6 +2276,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Auto and Fit Content columns fit every row you scroll to.** With Auto-expand Columns on,
+  Flat View and Folder View fitted their Auto and Fit Content columns to the first 200 rows alone,
+  so a column such as Subtitle Format stayed as narrow as those rows needed and cut values such as
+  VobSub | ASS | VobSub further down. They now widen to each block of rows that loads, to the
+  values a folder row shows, and to text a font draws wider once it has loaded, and a window
+  narrower than 1,600 pixels no longer shrinks an Auto column below the rows it was fitted to.
+- **UI — The Tracks Preset Builder's Result shows your edits in Edit Tracks.** A track you kept or
+  removed by hand, and a language, title, or flag you set by hand, show in the Result as Apply to
+  These Tracks and Apply Edits leave them, and the track's tooltip says it was your edit, where
+  the Result showed the preset alone.
+- **UI — Edit Tracks says when your edit keeps a preset from changing a track.** A notice above
+  the file's tracks names each track your edit holds back and what the preset would do to it, and
+  Let the Preset Change It drops those edits as one step Undo takes back.
 - **Library — Libraries save again after a path moved back into a library that had removed it.**
   When Move to Library on the Libraries page moved a path into a library that had held the path
   before and removed it, the library kept both records of the path, and every later save of the

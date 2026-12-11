@@ -52,6 +52,7 @@ const FILE_TEMPLATE = `
                 </span>
             </div>
             <div class="et-file-callouts" data-file-issues></div>
+            <div data-held-edits hidden></div>
             <div data-analysis-region></div>
             <div class="et-tracks"></div>
         </div>

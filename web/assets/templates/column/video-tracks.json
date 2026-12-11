@@ -3,10 +3,10 @@
   "preset_type": "column",
   "name": "Video Tracks",
   "category": "Tracks",
-  "description": "Shows each file's video track, its format and codec, the container, the resolution, the bitrate, and the duration, for a screen too narrow for Media Tracks.",
+  "description": "Shows each file's video track, its format, the container, the resolution, the bitrate, and the duration, for a screen too narrow for Media Tracks.",
   "keywords": [
     "video",
-    "codec",
+    "format",
     "resolution",
     "bitrate",
     "narrow"
@@ -24,7 +24,7 @@
     {
       "key": "video.track_id",
       "shows_for": "video",
-      "label": "Video ID",
+      "label": "ID",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -35,16 +35,6 @@
       "key": "video.format",
       "shows_for": "video",
       "label": "Video Format",
-      "width": "auto",
-      "format": "auto",
-      "pinned": false,
-      "wrap": false,
-      "enabled": true
-    },
-    {
-      "key": "video.codec_id",
-      "shows_for": "video",
-      "label": "Codec",
       "width": "auto",
       "format": "auto",
       "pinned": false,

@@ -6,6 +6,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {readFileSync, readdirSync} from 'node:fs';
+import path from 'node:path';
 import {
     applySoftMinimumWidths,
     applyPinnedColumnOffsets,
@@ -567,6 +569,23 @@ describe('the Auto columns and the window\'s width', () => {
         expect(widthOf(table, 'title.title')).toBe(253);
     });
 
+    it('never narrows an Auto column below the width a fit measured for its cells', () => {
+        // Subtitle Format fitted to "VobSub | ASS | VobSub" is 171 wide, and a 1200 px window
+        // would scale it to 163.84 and cut the last track.
+        const table = mountTrackInventory();
+        table.querySelector('col[data-column-key="title.title"]').dataset.fittedWidth = '253';
+        updateTableWidth({containerWidth: 1151, selectWidth: 32, windowWidth: 1200});
+        expect(widthOf(table, 'title.title')).toBe(253);
+        expect(widthOf(table, 'file.filename')).toBeCloseTo(840 - 690 * 0.75 * 400 / 880, 2);
+
+        // Where the columns are a little wider than the container, the leftmost Auto column
+        // gives width back only down to the width its cells need.
+        const mixed = mountMixed();
+        mixed.querySelector('col[data-column-key="file.filename"]').dataset.fittedWidth = '600';
+        updateTableWidth({containerWidth: 1900, selectWidth: 0, windowWidth: 1600});
+        expect(widthOf(mixed, 'file.filename')).toBe(600);
+    });
+
     it('scales on a window resize without measuring a cell', () => {
         vi.useFakeTimers();
         vi.stubGlobal('innerWidth', 720);
@@ -594,7 +613,7 @@ describe('column widths on the canvas grid', () => {
             + '<th data-column-key="file.file_size"><span class="media-table-header-label">Size</span><span class="media-table-resize-handle"></span></th></tr></thead></table></div></div>';
         const table = document.querySelector('table');
         const fits = {'file.filename': 140, 'file.file_size': 61};
-        const grid = {table, fitWidth: vi.fn((key) => fits[key] ?? 0), columnsChanged: vi.fn(), onFolderValues: vi.fn(() => () => {})};
+        const grid = {table, fitWidth: vi.fn((key) => fits[key] ?? 0), columnsChanged: vi.fn(), onFolderValues: vi.fn(() => () => {}), onRows: vi.fn(() => () => {})};
         vi.mocked(getMediaGrid).mockReturnValue(/** @type {any} */ (grid));
         return {table, grid};
     }
@@ -717,6 +736,32 @@ describe('column widths on the canvas grid', () => {
         }
     });
 
+    it('widens its columns to every row it holds once a part of a font that loads later has loaded', () => {
+        const {table, grid, list} = mountTree(true);
+        grid.listMode = false;
+        grid.signal = new AbortController().signal;
+        const fonts = new EventTarget();
+        Object.defineProperty(fonts, 'status', {value: 'loaded'});
+        Object.defineProperty(document, 'fonts', {value: fonts, configurable: true});
+        try {
+            const held = [{kind: 'file', id: 1}];
+            grid.heldRows = () => held.values();
+            fitColumnsAtOpen(grid);
+            list(held);
+            expect(widthOf(table, 'audio.title')).toBe('380px');
+
+            // The Cyrillic letters of a name measured in the fallback font until their part of
+            // IBM Plex Sans loaded, and the grid measured the cell again.
+            grid.columns = [{key: 'file.filename', width: 520}, {key: 'file.file_size', width: 90}, {key: 'audio.title', width: 380}, {key: 'video.format', width: 90}];
+            grid.fitWidth = vi.fn((key, rows) => (rows === undefined || rows.length === 0 ? 0 : key === 'audio.title' ? 410 : 0));
+            fonts.dispatchEvent(new Event('loadingdone'));
+            expect(grid.fitWidth).toHaveBeenCalledWith('audio.title', held);
+            expect(widthOf(table, 'audio.title')).toBe('410px');
+        } finally {
+            delete (/** @type {any} */ (document)).fonts;
+        }
+    });
+
     it('keeps a width the session set by hand', () => {
         const {table, grid} = mountForOpen(true);
         appState.temporaryColumnWidths = {'file.filename': '333px'};
@@ -822,14 +867,156 @@ describe('column widths on the canvas grid', () => {
         expect(/** @type {any} */ (off.grid).onFolderValues).not.toHaveBeenCalled();
     });
 
-    it('leaves a tree folder\'s columns alone while it is off, and a paged grid\'s rows to the open fit', () => {
+    it('leaves a tree folder\'s and a paged grid\'s columns alone while it is off', () => {
         const off = mountTree(false);
         fitColumnsAtOpen(off.grid);
         expect(off.grid.onRows).not.toHaveBeenCalled();
 
-        const paged = mountTree(true);
+        const paged = mountTree(false);
         paged.grid.listMode = false;
         fitColumnsAtOpen(paged.grid);
         expect(paged.grid.onRows).not.toHaveBeenCalled();
+    });
+
+    it('widens a paged grid\'s columns to each page that arrives after the first, as Fit Column to Content measures them', () => {
+        // Folder view opens on music, whose rows show no subtitle track, and the series the
+        // scroll reaches show "VobSub | ASS | VobSub" in Subtitle Format.
+        const {table, grid, list} = mountTree(true);
+        grid.listMode = false;
+        /** @type {any[]} */
+        const held = [{kind: 'file', id: 1, need: {'file.filename': 140, 'file.file_size': 40, 'audio.title': 300, 'video.format': 90}}];
+        grid.fitWidth = vi.fn((key, rows) => Math.max(0, ...(rows ?? held).map((row) => row.need[key] ?? 0)));
+        // The grid reads its columns from the header again, as MediaGrid.columnsChanged() does.
+        grid.columnsChanged = vi.fn(() => {
+            grid.columns = [...table.querySelectorAll('col[data-column-key]')].map((col) => ({key: col.dataset.columnKey, width: parseFloat(col.style.width)}));
+        });
+        fitColumnsAtOpen(grid);
+        expect(widthOf(table, 'file.file_size')).toBe('40px');
+        expect(widthOf(table, 'audio.title')).toBe('300px');
+
+        const page = [{kind: 'file', id: 201, need: {'file.filename': 150, 'file.file_size': 48, 'audio.title': 420, 'video.format': 300}}];
+        held.push(...page);
+        list(page);
+        expect(widthOf(table, 'file.filename')).toBe('150px');
+        expect(widthOf(table, 'file.file_size')).toBe('48px');
+        expect(widthOf(table, 'audio.title')).toBe('420px');
+        expect(widthOf(table, 'video.format')).toBe('90px');
+
+        // The capped File Size column stops at its maximum of 50.
+        held.push({kind: 'file', id: 401, need: {'file.file_size': 61}});
+        list([held[2]]);
+        expect(widthOf(table, 'file.file_size')).toBe('50px');
+        expect(fitColumnToResidentRows('audio.title')).toBe(420);
+    });
+});
+
+describe('Auto and Fit Content show what Fit Column to Content shows, in every column', () => {
+    const presets = path.resolve(import.meta.dirname, '../../web/assets/templates/column');
+
+    /**
+     * Every column a shipped column preset shows, and the other columns whose cell can show a
+     * value for each track, a mark, a flag, a chip, a list, or a long text.
+     */
+    const keys = [...new Set([
+        ...readdirSync(presets).filter((file) => file.endsWith('.json'))
+            .flatMap((file) => JSON.parse(readFileSync(path.join(presets, file), 'utf8')).config.map((column) => column.key)),
+        'video.default', 'video.forced', 'video.language_normalized', 'video.title', 'video.misc', 'video.extra',
+        'audio.unique_id', 'audio.channel_positions', 'audio.encoded_library', 'audio.misc', 'audio.extra',
+        'text.unique_id', 'text.codec_id', 'text.duration', 'text.language', 'text.misc', 'text.extra',
+        'title.title_tags', 'title.actors', 'title.directors', 'title.writers', 'title.producers', 'title.metadata_sources',
+        'mediamanager_title.tags', 'mediamanager_title.alternate_titles', 'plex_title.labels', 'jellyfin_title.labels',
+        'thetvdb_title.other_names', 'thetvdb_details.keywords', 'themoviedb_details.keywords', 'plex_entry.summary',
+        'file.file_path', 'file.folder_path', 'title.title_path', 'general.encoded_application', 'video.encoded_library_settings',
+    ])];
+
+    /**
+     * A table with a pinned Auto Filename and the column under test, and a grid that holds a
+     * first page whose cells need 60 pixels in the column, as a library that opens with music
+     * shows no subtitle track, and that measures every row it holds, as Fit Column to Content does.
+     */
+    function mount(key, mode) {
+        appState.temporaryColumnWidths = {};
+        const width = mode === 'auto' ? 'data-width-mode="auto" data-auto-max-width="600px"' : 'data-width-mode="fit-content"';
+        document.body.innerHTML = '<div id="media-table-wrapper" data-auto-expand-columns="1"><div class="virtual-table-shell" data-grid="canvas">'
+            + '<table class="media-table"><colgroup><col class="col-select">'
+            + '<col data-column-key="file.filename" data-width-mode="auto" style="width:460px">'
+            + `<col data-column-key="${key}" ${width} style="width:90px"></colgroup>`
+            + '<thead><tr><th data-col-type="select"></th><th data-column-key="file.filename" data-pinned="1"></th>'
+            + `<th data-column-key="${key}"></th></tr></thead></table></div></div>`;
+        const table = document.querySelector('table');
+        /** @type {any[]} */
+        const held = [{kind: 'file', id: 1, need: {'file.filename': 300, [key]: 60}}];
+        /** @type {((rows: any[]) => void) | null} */
+        let arrived = null;
+        const grid = /** @type {any} */ ({
+            table,
+            listMode: false,
+            destroyed: false,
+            columns: [],
+            fitWidth: (/** @type {string} */ column, /** @type {any[] | undefined} */ rows) => Math.max(0, ...(rows ?? held).map((row) => row.need[column] ?? 0)),
+            columnsChanged: () => {
+                grid.columns = [...table.querySelectorAll('col[data-column-key]')].map((col) => ({key: col.dataset.columnKey, width: parseFloat(col.style.width)}));
+            },
+            onRows: (/** @type {(rows: any[]) => void} */ handler) => {
+                arrived = handler;
+                return () => {};
+            },
+            onFolderValues: () => () => {},
+            heldRows: () => held.values(),
+        });
+        grid.columnsChanged();
+        vi.mocked(getMediaGrid).mockReturnValue(grid);
+        const page = (/** @type {number} */ need) => {
+            const rows = [{kind: 'file', id: held.length + 1, need: {'file.filename': 320, [key]: need}}];
+            held.push(...rows);
+            arrived?.(rows);
+        };
+        return {table, grid, page};
+    }
+
+    /** The width the grid draws the column at, and the width Fit Column to Content gives it. */
+    function compare(table, grid, key) {
+        const drawn = parseFloat(table.querySelector(`col[data-column-key="${key}"]`).style.width);
+        const fit = Math.max(25, grid.fitWidth(key));
+        return {drawn, fit};
+    }
+
+    afterEach(() => {
+        vi.mocked(getMediaGrid).mockReturnValue(null);
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        appState.temporaryColumnWidths = {};
+        document.body.innerHTML = '';
+    });
+
+    it('checks every column a shipped column preset shows', () => {
+        expect(keys).toContain('text.format');
+        expect(keys).toContain('audio.format');
+        expect(keys.length).toBeGreaterThan(200);
+    });
+
+    // A cell of three subtitle tracks needs 171 pixels, which a window under 1,600 pixels wide
+    // scaled down, and a long list needs 420.
+    describe.each(['auto', 'fit-content'])('as %s', (mode) => {
+        it.each(keys)('%s at open, after a later page, and after the window narrows', (key) => {
+            vi.useFakeTimers();
+            vi.stubGlobal('innerWidth', 1600);
+            const {table, grid, page} = mount(key, mode);
+            fitColumnsAtOpen(grid);
+            let {drawn, fit} = compare(table, grid, key);
+            expect(drawn).toBeGreaterThanOrEqual(fit);
+
+            page(171);
+            page(420);
+            ({drawn, fit} = compare(table, grid, key));
+            expect(drawn).toBeGreaterThanOrEqual(fit);
+
+            vi.stubGlobal('innerWidth', 1200);
+            window.dispatchEvent(new Event('resize'));
+            vi.advanceTimersByTime(150);
+            ({drawn, fit} = compare(table, grid, key));
+            expect(drawn).toBeGreaterThanOrEqual(fit);
+            expect(fitColumnToResidentRows(key)).toBe(fit);
+        });
     });
 });

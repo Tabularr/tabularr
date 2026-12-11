@@ -25,12 +25,17 @@ import {
     flagChecked,
     flagUnknown,
     shownSupportedFiles,
+    trackLabel,
     trackOfElement,
     writeKeep,
     writeLanguage,
     writeTitle,
 } from "app/track-editor-model";
 import {languageDisplayName} from "app/language-field";
+import {heldPresetChanges} from "app/track-editor-state";
+import {iconClasses} from "app/icons";
+import {joinedList} from "app/list-words";
+import {countNoun} from "app/count-formatter";
 
 /** How far beyond each edge of the visible list files are drawn, in pixels. */
 const OVERSCAN = 900;
@@ -361,6 +366,111 @@ function buildFile(file) {
     return el;
 }
 
+/** The names Edit Tracks gives the flags, as its column headings and the builder do. */
+const FLAG_NAMES = {
+    default: "Default",
+    forced: "Forced",
+    enabled: "Enabled",
+    hearing_impaired: "Hearing Impaired",
+    visual_impaired: "Visual Impaired",
+    commentary: "Commentary",
+    original: "Original",
+};
+
+/**
+ * What a preset would do to a track, in words, such as "remove this track".
+ * @param {import("app/track-editor-state").HeldChange} change @returns {string}
+ */
+function heldChangeWords(change) {
+    if (change.field === "keep") {
+        return "remove this track";
+    }
+    if (change.field === "language") {
+        return `set its language to ${languageDisplayName(change.value) || change.value}`;
+    }
+    if (change.field === "title") {
+        return change.value === "" ? "clear its title" : `set its title to \u201c${change.value}\u201d`;
+    }
+    return `turn its ${FLAG_NAMES[/** @type {keyof typeof FLAG_NAMES} */ (change.field)] ?? change.field} flag ${change.value}`;
+}
+
+/**
+ * Says above a file's tracks which changes of the applied presets its hand edits hold back,
+ * with a button that lets the presets make them. A file with none hides the notice.
+ *
+ * @param {import("app/track-editor-model").FileRecord} file @param {HTMLElement} el
+ */
+function paintHeldChanges(file, el) {
+    const target = el.querySelector("[data-held-edits]");
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+    const held = heldPresetChanges(file);
+    const signature = JSON.stringify([held.presets, held.tracks.map(({track, changes}) => [track.identity, track.view.labelText, track.title, changes])]);
+    if (target.dataset.heldSignature === signature) {
+        return;
+    }
+    target.dataset.heldSignature = signature;
+    target.hidden = held.tracks.length === 0;
+    if (held.tracks.length === 0) {
+        target.replaceChildren();
+        return;
+    }
+    const preset = countNoun(held.presets, "preset", "presets");
+    const one = held.tracks.length === 1;
+    const item = (/** @type {string} */ title, /** @type {string} */ message) => {
+        const node = document.createElement("li");
+        node.className = "issue-region-item";
+        const text = document.createElement("span");
+        text.className = "issue-region-text";
+        if (title !== "") {
+            const heading = document.createElement("span");
+            heading.className = "issue-region-title";
+            heading.textContent = title;
+            text.append(heading);
+        }
+        const words = document.createElement("span");
+        words.className = "issue-region-message";
+        words.textContent = message;
+        text.append(words);
+        node.append(text);
+        return node;
+    };
+    const head = item("", `Your edits keep the ${preset} from changing ${one ? "this track" : "these tracks"}.`);
+    const actions = document.createElement("span");
+    actions.className = "issue-region-actions";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn--ghost btn--xs";
+    button.dataset.heldApply = "";
+    // Each label is written out whole, so the manual's name for it can be found in the code.
+    if (held.presets === 1) {
+        button.textContent = one ? "Let the Preset Change It" : "Let the Preset Change Them";
+    } else {
+        button.textContent = one ? "Let the Presets Change It" : "Let the Presets Change Them";
+    }
+    actions.append(button);
+    head.append(actions);
+    const lines = held.tracks.map(({track, changes}) => {
+        const label = track.view.labelText || trackLabel(track.type, track.sourcePlace);
+        const name = track.title.trim() || languageDisplayName(track.language) || track.language;
+        return item(name ? `${label} ${name}` : label, `The ${preset} would ${joinedList(changes.map(heldChangeWords))}.`);
+    });
+    const list = document.createElement("ul");
+    list.className = "issue-region-list";
+    list.append(head, ...lines);
+    const icon = document.createElement("i");
+    icon.className = iconClasses("status-warning");
+    icon.setAttribute("aria-hidden", "true");
+    const panel = document.createElement("div");
+    panel.className = "issue-region-panel issue-region-panel--warning";
+    panel.append(icon, list);
+    const region = document.createElement("div");
+    region.className = "issue-region";
+    region.append(panel);
+    target.replaceChildren(region);
+}
+
 /**
  * Writes what a file's heading shows from its record and its tracks: the unsaved dot, the
  * preset mark, and each row.
@@ -369,6 +479,7 @@ function buildFile(file) {
  */
 export function paintFile(file, el) {
     el.toggleAttribute("data-preset-skipped", file.presetSkipped);
+    paintHeldChanges(file, el);
     el.dataset.issueErrors = String(file.issueErrors);
     el.dataset.issueWarnings = String(file.issueWarnings);
     const dot = el.querySelector(".et-file-head [data-file-changed]");

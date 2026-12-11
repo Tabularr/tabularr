@@ -26,6 +26,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\TaskPresetMenuOption;
 use App\Web\Security\CsrfService;
+use App\Web\Services\TrackEditor\TrackHandEdits;
 use App\Web\Services\TrackEditor\TrackPresetFormMapper;
 use App\Web\Services\TrackEditor\TrackPresetResultService;
 use App\Web\Services\TrackEditor\TrackPresetSampleFiles;
@@ -94,6 +95,7 @@ final class TrackPresetController
             $request->getBoolQuery('standalone'),
             $request->getStringQuery('file_ids'),
             $preset instanceof TaskPreset ? $preset->description ?? '' : '',
+            $request->getStringQuery('hand_edits'),
         ));
     }
 
@@ -152,6 +154,7 @@ final class TrackPresetController
             $request->getBoolInput('standalone'),
             $request->getStringInput('file_ids'),
             $preset === null || $description !== '' ? $description : $preset->description ?? '',
+            $request->getStringInput('hand_edits'),
         ));
     }
 
@@ -176,17 +179,19 @@ final class TrackPresetController
             false,
             $request->getStringInput('_file_ids'),
             VisibleText::clean($request->getStringInput('_description')),
+            $request->getStringInput('_hand_edits'),
         ));
     }
 
     /**
-     * The builder on a form state, as a dialog. Opened from Edit Tracks, it is not standalone
-     * and its result panel lists the files `$fileIds` names.
+     * The builder on a form state, as a dialog. Opened from Edit Tracks, it is not standalone,
+     * its result panel lists the files `$fileIds` names, and it shows the hand edits
+     * `$handEdits` holds, as TrackHandEdits reads them.
      *
      * @param array<string, mixed> $state
      * @phpstan-param FormState $state
      */
-    private function renderBuilder(?TaskPreset $preset, array $state, string $name, bool $standalone, string $fileIds, string $description): string
+    private function renderBuilder(?TaskPreset $preset, array $state, string $name, bool $standalone, string $fileIds, string $description, string $handEdits = ''): string
     {
         $sampleFiles = $standalone ? [] : $this->sampleFiles->files($this->fileIds($fileIds));
         $sampleFile = $standalone ? $this->sampleFiles->remembered() : ($sampleFiles[0] ?? null);
@@ -208,7 +213,8 @@ final class TrackPresetController
             'presetOptions'   => $this->presetOptions(),
             'csrfToken'       => $this->csrfService->ensureSessionToken(),
             'standalone'      => $standalone,
-        ] + $this->resultData(TrackPresetFormMapper::toRecipe($state), $sampleFile['id'] ?? 0));
+            'handEdits'       => $standalone ? '' : $handEdits,
+        ] + $this->resultData(TrackPresetFormMapper::toRecipe($state), $sampleFile['id'] ?? 0, $standalone ? '' : $handEdits));
 
         return '<div id="track-preset-builder-modal" class="modal-backdrop" data-track-preset-backdrop>'
             . '<div class="modal-content modal-size--builder modal-size--tall tpb-dialog" role="dialog" aria-modal="true" aria-labelledby="track-preset-builder-title">'
@@ -285,7 +291,7 @@ final class TrackPresetController
         }
         $html .= $this->viewRenderer->render(
             self::VIEW_DIR . '_result-body.php',
-            ['resultOob' => true] + $this->resultData($recipe, $sampleId),
+            ['resultOob' => true] + $this->resultData($recipe, $sampleId, $request->getStringInput('_hand_edits')),
         );
 
         return Response::html($html);
@@ -582,17 +588,19 @@ final class TrackPresetController
     }
 
     /**
-     * The result panel's body for a recipe on one file, or the reason it cannot show one.
+     * The result panel's body for a recipe on one file, with the hand edits Edit Tracks holds
+     * for it, or the reason it cannot show one.
      *
      * @param array<string, mixed> $recipe
+     * @param string $handEdits the hand edits Edit Tracks posted, as TrackHandEdits reads them
      * @return array{result: ResultView|null, resultError: string}
      */
-    private function resultData(array $recipe, int $mediaFileId): array
+    private function resultData(array $recipe, int $mediaFileId, string $handEdits = ''): array
     {
         if ($mediaFileId < 1) {
             return ['result' => null, 'resultError' => ''];
         }
-        $result = $this->resultService->result($recipe, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        $result = $this->resultService->result($recipe, $mediaFileId, TrackHandEdits::forFile($handEdits, $mediaFileId))->log($this->resultHandler, __METHOD__);
 
         return $result->isSuccess()
             ? ['result' => $result->getValue(), 'resultError' => '']

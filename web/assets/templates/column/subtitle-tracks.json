@@ -49,10 +49,10 @@
       "enabled": true
     },
     {
-      "key": "text.codec_id",
-      "label": "Codec",
+      "key": "text.format",
+      "label": "Format",
       "width": "auto",
-      "format": "last_word",
+      "format": "auto",
       "pinned": false,
       "wrap": false,
       "enabled": true

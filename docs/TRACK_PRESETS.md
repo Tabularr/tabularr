@@ -652,7 +652,13 @@ and in place of the preset dialog wherever an Edit Tracks preset is created or e
 - Every setting starts on Leave as Is, so a new preset is valid and saves blank.
 - The result panel compiles the posted form of the preset being edited, unsaved, on the
   files of Edit Tracks or on a sample file picked from the library. It shows that preset
-  alone on the file's source tracks, and Edit Tracks shows the chain of presets.
+  alone on the file's source tracks, and Edit Tracks shows the chain of presets. Opened from
+  Edit Tracks, the form carries the dialog's hand edits as `_hand_edits`, which
+  `TrackHandEdits` reads, and `TrackPresetResultPresenter` lays them over the compiled tracks
+  as `applyManualOverrides()` lays them over the preview: a track kept or removed by hand,
+  and a language, a title, or a flag set by hand, each named in the track's tip. A track kept
+  by hand that the preset removes follows the kept tracks of its type. A track order dragged by
+  hand is not shown.
 - The picked sample file is remembered in the internal setting
   `track_preset_builder.sample_file`.
 - Apply to These Tracks runs the unsaved preset on the tracks open in Edit Tracks and saves

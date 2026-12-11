@@ -3,7 +3,7 @@
   "preset_type": "column",
   "name": "Audio Tracks",
   "category": "Tracks",
-  "description": "Shows each file's audio tracks with their titles, codecs, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
+  "description": "Shows each file's audio tracks with their titles, formats, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
   "keywords": [
     "audio",
     "sound",
@@ -49,8 +49,8 @@
       "enabled": true
     },
     {
-      "key": "audio.codec_id",
-      "label": "Codec",
+      "key": "audio.format",
+      "label": "Format",
       "width": "auto",
       "format": "auto",
       "pinned": false,
