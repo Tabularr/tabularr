@@ -73,8 +73,25 @@ final class NewSubtitleButtonTooltipsTest extends TestCase
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, 2_522_000, 0, '', ''), 2_580_000, 23.976, comparison: $comparison));
         $synced = new SubtitleManagerRequest(3, 8, 108, SubtitleManagerRequestAction::Resync, SubtitleManagerRequestState::Done, 1_764_000_000, 1_764_000_060, 'Bazarr synced this subtitle with the sound of its video.', 0, null, true);
         $row = static fn(NewSubtitlesView $status, ?SubtitleManagerRequest $request): string => self::render(self::ROW, ['pageRow' => new NewSubtitlePageRow(
-            $listing, $status, '', 'en', 'English', false, false, false, '', '', $alerts, ignoredAt: $status === NewSubtitlesView::Ignored ? '2026-11-29 10:00:00' : null, videoId: 30, download: $download, request: $request,
-            asksManager: SubtitleManagerOffer::offers($listing, $download), offersSpeechCheck: true, speechHint: true, managerConnected: true,
+            $listing,
+            $status,
+            '',
+            'en',
+            'English',
+            false,
+            false,
+            false,
+            '',
+            '',
+            $alerts,
+            ignoredAt: $status === NewSubtitlesView::Ignored ? '2026-11-29 10:00:00' : null,
+            videoId: 30,
+            download: $download,
+            request: $request,
+            asksManager: SubtitleManagerOffer::offers($listing, $download),
+            offersSpeechCheck: true,
+            speechHint: true,
+            managerConnected: true,
         ), 'dateFormatter' => null]);
         $waiting = $row(NewSubtitlesView::Waiting, null);
         $compared = $row(NewSubtitlesView::Waiting, $synced);
