@@ -279,8 +279,8 @@ final class EpisodeOrderReaches
 
     /**
      * The sentence that says Set in Plex empties the hints of the `.plexmatch` Tabularr wrote, where
-     * `$hintsOrder`, the Plex order they hold the episodes of, is another than `$orderId`, the one
-     * the Set sets, because Plex keeps those episodes after the order changes. It names no order,
+     * `$hintsOrder`, the Plex order they hold the episodes of, differs from `$orderId`, the one the
+     * Set sets, because Plex keeps those episodes after the order changes. It names no order,
      * because the panel is about the card's order alone. '' where Tabularr's file holds no other order.
      */
     private static function hintsOfAnother(string $hintsOrder, string $orderId): string
@@ -291,8 +291,8 @@ final class EpisodeOrderReaches
     /**
      * A Jellyfin or Emby server's panel, which says Check in Jellyfin or Check in Emby, as Plex's
      * does, where the server shows the series in the card's order with files wrong in it. Set in
-     * Jellyfin or Set in Emby opens Set Episode Order on
-     * that server with the card's order chosen, for an order the server lists for the series, which
+     * Jellyfin or Set in Emby opens Set Episode Order on that server with the card's order chosen,
+     * for an order the server lists for the series, which
      * {@see EpisodeOrderUser::$wishes} names, and says what the server would show in it, counted as
      * the season table counts the order's files, because such a server numbers each episode by its
      * file. Such a server offers under Display order only the orders of the provider it reads the

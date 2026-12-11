@@ -1574,7 +1574,7 @@
         },
         "1708a5da": {
             "label": "Write .plexmatch Files",
-            "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.",
+            "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files Plex shows as the wrong episode gets one.",
             "icon": "fa-file-circle-plus"
         },
         "17fdcb5c": {
