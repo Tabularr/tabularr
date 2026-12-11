@@ -13,6 +13,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\PathDisplay;
 use App\Web\Setup\LibrarySuggestions;
 use App\Web\Setup\SetupFolderCheck;
 use App\Web\Setup\SetupLibraryCreation;
@@ -35,6 +36,7 @@ class SetupLibrariesController
         private readonly ConnectionRegistry   $connectionRegistry,
         private readonly ViewRenderer         $viewRenderer,
         private readonly ResultHandler        $resultHandler,
+        private readonly PathDisplay          $pathDisplay,
     ) {}
 
     /**
@@ -91,7 +93,7 @@ class SetupLibrariesController
 
         $created = $this->creation->create($plans, $chosen)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($created)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($created, $this->pathDisplay->display(...))], 400);
         }
         $count = count($created->getValue());
 

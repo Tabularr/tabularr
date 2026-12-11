@@ -14,6 +14,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
@@ -345,6 +346,12 @@ final class LibraryRepositoryTest extends TestCase
         self::assertStringContainsString('/media/shared', $message);
         self::assertStringContainsString('Alpha', $message, 'the message names the library, not just the path');
         self::assertStringContainsString('Bravo', $message);
+        self::assertSame('The path "/media/shared" of the library "Alpha" holds "/media/shared/inside", which is already a path of the library "Bravo", and one library path cannot hold another.', $message);
+        self::assertSame(
+            'The path "Z:/shared" of the library "Alpha" holds "Z:/shared/inside", which is already a path of the library "Bravo", and one library path cannot hold another.',
+            ReaderMessage::of($result, static fn(string $path): string => str_replace('/media', 'Z:', $path)),
+            'the answer spells both paths itself',
+        );
 
         // The refusal happens before any write. Nothing was created.
         self::assertSame(0, $db->querySingle('SELECT COUNT(*) FROM libraries'));

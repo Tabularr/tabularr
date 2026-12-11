@@ -21,7 +21,7 @@ final class EditTracksNarrowLineFollowsTheColumnsTest extends TestCase
     /** @return iterable<string, array{int}> */
     public static function widths(): iterable
     {
-        yield 'below 970 pixels' => [970];
+        yield 'below 1082 pixels' => [1082];
         yield 'below 780 pixels' => [780];
     }
 
@@ -48,7 +48,7 @@ final class EditTracksNarrowLineFollowsTheColumnsTest extends TestCase
     #[Test]
     public function thePillsKeepALittleMoreSpaceFromTheFieldsAbove(): void
     {
-        $track = self::rule(self::block(970), '.et-track');
+        $track = self::rule(self::block(1082), '.et-track');
         self::assertSame(1, preg_match('/row-gap:\s*var\(--space-(\d+)\);/', $track, $gap));
         self::assertGreaterThan(1, (int) ($gap[1] ?? 0));
     }

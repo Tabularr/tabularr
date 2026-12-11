@@ -131,6 +131,11 @@ each get their own.
   `$inner` with `->withCause()`. The log line then holds the inner text once.
 - A controller that answers a Result whose refusal is logged above notice for other callers logs
   it with `->asAnswer()->log(...)`.
+- A message that names a path the reader should see as the Libraries page shows it carries the
+  sentence with its paths kept apart, a `PathMessage`, through `->withPathMessage()`, and its own
+  message is that sentence's `text()`. The answer passes a speller, as
+  `ReaderMessage::of($result, $pathDisplay->display(...))`, and the reader reads each path through
+  it. [PATHS.md](./PATHS.md) says which messages do.
 
 ## Enforcement
 

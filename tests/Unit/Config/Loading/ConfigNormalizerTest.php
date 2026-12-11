@@ -11,6 +11,7 @@ use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
@@ -295,7 +296,14 @@ final class ConfigNormalizerTest extends TestCase
         @rmdir($this->tempDir . '/movies/sub');
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('overlaps', $result->getMessage());
+        $this->assertSame(
+            sprintf(
+                'The path "%s" of the library "A" holds "%s", which is already a path of the library "B", and one library path cannot hold another.',
+                PathNormalizer::forDisplay($this->tempDir . '/movies'),
+                PathNormalizer::forDisplay($this->tempDir . '/movies/sub'),
+            ),
+            $result->getMessage(),
+        );
     }
 
     public function testInvalidMediaTypeFails(): void
@@ -328,6 +336,23 @@ final class ConfigNormalizerTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString('for library a: S:\\no-such-folder-502\\Foreign Shows', $result->getMessage());
+    }
+
+    /**
+     * A missing folder's message keeps its path and the folder above it apart from the words, so
+     * the answer spells both, as the Libraries page shows a path through the mount map.
+     */
+    public function testAMissingFolderCarriesItsPathAndTheFolderAboveIt(): void
+    {
+        $missing = $this->tempDir . '/missing-506';
+        $result = $this->normalizer->normalizeLibraries([
+            ['id' => 'a', 'name' => 'A', 'paths' => [['path' => $missing, 'media_type' => 'series']]],
+        ], [], requirePathsExist: true);
+
+        $this->assertTrue($result->isFailure());
+        $spelled = ReaderMessage::of($result, static fn(string $path): string => 'client[' . $path . ']');
+        $this->assertStringStartsWith('Library path does not exist on disk for library a: client[' . PathNormalizer::normalize($missing) . ']. ', $spelled);
+        $this->assertStringContainsString('the folder above it (client[' . PathNormalizer::normalize($this->tempDir) . ']) does.', $spelled);
     }
 
     /**
@@ -970,7 +995,7 @@ final class ConfigNormalizerTest extends TestCase
             ], []);
 
             $this->assertTrue($result->isFailure(), 'the first and third paths overlap');
-            $this->assertStringContainsString('overlaps', (string) $result->getMessage());
+            $this->assertStringEndsWith('which is already a path of the library "c", and one library path cannot hold another.', (string) $result->getMessage());
         } finally {
             @rmdir($this->tempDir . '/movies/sub');
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\Config;
+use App\Config\LibraryPathOverlap;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryDefaultView;
@@ -467,7 +468,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertLibrary saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
 
@@ -533,7 +534,7 @@ class LibraryController
         $removed = $this->libraryRemoval->removeLibraryUnderLock($deleteId);
         if ($removed->isFailure()) {
             $this->logger->notice('deleteLibrary failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed, $this->pathDisplay->display(...))], 400);
         }
 
         return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
@@ -1107,7 +1108,7 @@ class LibraryController
                 $this->logger->notice('upsertPath path overlap path=' . $normalized . ' overlaps=' . $existingNorm, LogCategory::forClass(self::class));
                 return Response::json([
                     'ok'    => false,
-                    'error' => 'Path overlaps with "' . $this->pathDisplay->display($existingNorm) . '". Paths must not be parent/child of each other.',
+                    'error' => LibraryPathOverlap::refusal($normalized, $existingNorm)->spelled($this->pathDisplay->display(...)),
                 ], 400);
             }
         }
@@ -1195,7 +1196,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('upsertPath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         $savedPath = $this->pathMetadata->stored($pathValue);
@@ -1320,7 +1321,7 @@ class LibraryController
         $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('updatePaths saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $plans = [];
         foreach ($before as $path => $stored) {
@@ -1546,7 +1547,7 @@ class LibraryController
         $removed = $this->libraryRemoval->removePathUnderLock($libraryKey, $origPath);
         if ($removed->isFailure()) {
             $this->logger->notice('deletePath failed error=' . $removed->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($removed, $this->pathDisplay->display(...))], 400);
         }
 
         return Response::html($this->libraryListHtml($this->libraryRemoval->librariesToSave()));
@@ -1640,7 +1641,7 @@ class LibraryController
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('movePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result, $this->pathDisplay->display(...))], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
         $libraryIds = array_values(array_filter([

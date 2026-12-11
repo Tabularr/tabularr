@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Config\Loading;
 
+use App\Config\LibraryPathOverlap;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryDefaultView;
@@ -24,6 +25,7 @@ use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\PathMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
@@ -421,14 +423,17 @@ final class ConfigNormalizer
                 // Saying the path does not exist is true and rarely the useful half. On
                 // Windows the commonest cause is a mapped network drive, which exists for
                 // the person typing it and for nobody else. See {@see PathReachability}.
-                $reason = PathReachability::explain($path);
+                $reason = PathReachability::explanation($path);
+                $missing = PathMessage::of(
+                    'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk') . ' for library {library}: {path}',
+                    ['{path}' => $path],
+                    ['{library}' => $libraryId],
+                );
+                $missing = $reason->isEmpty() ? $missing : $missing->followedBy('. ', $reason);
 
-                return Result::invalidArgumentFailure(
-                    'Library path ' . (PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist on disk')
-                    . ' for library ' . $libraryId . ': ' . LogText::path(PathNormalizer::forDisplay($path))
-                    . ($reason === '' ? '' : '. ' . $reason),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+                return Result::invalidArgumentFailure($missing->text(), LogLevel::Warning)
+                    ->withPathMessage($missing)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
 
             $mediaTypeResult = $this->normalizeMediaType(Cast::toString($pathDefinition['media_type'] ?? MediaKind::UNKNOWN_PATH_TYPE), $libraryId, $written);
@@ -724,13 +729,16 @@ final class ConfigNormalizer
                     return Result::invalidArgumentFailure($workFolderOverlap, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
 
-                return Result::invalidArgumentFailure(sprintf(
-                    'Library path "%s" (%s) overlaps with "%s" (%s). Paths must be globally unique and cannot be parent/child of another configured path.',
-                    LogText::path($pathEntries[$i]['path']),
+                $overlap = LibraryPathOverlap::refusal(
+                    $pathEntries[$i]['path'],
+                    $pathEntries[$j]['path'],
                     LogText::name($pathEntries[$i]['library']),
-                    LogText::path($pathEntries[$j]['path']),
                     LogText::name($pathEntries[$j]['library']),
-                ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                );
+
+                return Result::invalidArgumentFailure($overlap->text(), LogLevel::Warning)
+                    ->withPathMessage($overlap)
+                    ->withCategory(LogCategory::forClass(self::class));
             }
         }
 

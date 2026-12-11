@@ -42,6 +42,17 @@ final class LibrarySaveFailureTest extends TestCase
         ];
     }
 
+    /** The answer spells the path itself, so with Client Paths it reads as the person's own computer names it. */
+    public function testTheAnswerSpellsThePathItself(): void
+    {
+        $named = LibrarySaveFailure::named(Result::databaseFailure('refused for the test'), 'Shows', '/srv/library/media/Shows');
+
+        self::assertStringStartsWith(
+            'Tabularr could not save the path "Z:\\Shows" of the library "Shows",',
+            ReaderMessage::of($named, static fn(string $path): string => str_replace(['/srv/library/media', '/'], ['Z:', '\\'], $path)),
+        );
+    }
+
     public function testALinuxPathKeepsItsSlashes(): void
     {
         $named = LibrarySaveFailure::named(Result::databaseFailure('refused for the test'), 'Films', '/media/Films');

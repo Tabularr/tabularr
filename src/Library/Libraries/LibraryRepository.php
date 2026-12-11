@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Libraries;
 
+use App\Config\LibraryPathOverlap;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
@@ -23,6 +24,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\PathMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -716,9 +718,15 @@ class LibraryRepository
     {
         $this->logger->debug('syncFromConfig: processing ' . count($libraries) . ' libraries', LogCategory::forClass(self::class));
 
-        $validationError = self::sharedName($libraries) ?? $this->validateNoPathOverlaps($libraries);
-        if ($validationError !== null) {
-            return Result::invalidArgumentFailure($validationError, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        $duplicateRefusal = self::sharedName($libraries);
+        if ($duplicateRefusal !== null) {
+            return Result::invalidArgumentFailure($duplicateRefusal, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $overlap = $this->validateNoPathOverlaps($libraries);
+        if ($overlap !== null) {
+            return Result::invalidArgumentFailure($overlap->text(), LogLevel::Warning)
+                ->withPathMessage($overlap)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
         $syncFailure = null;
@@ -1816,8 +1824,12 @@ class LibraryRepository
         return null;
     }
 
-    /** @param list<Library> $libraries */
-    private function validateNoPathOverlaps(array $libraries): ?string
+    /**
+     * The refusal of the first two library paths that overlap, or null when none do.
+     *
+     * @param list<Library> $libraries
+     */
+    private function validateNoPathOverlaps(array $libraries): ?PathMessage
     {
         /** @var list<array{library: string, path: string}> $pathEntries */
         $pathEntries = [];
@@ -1849,13 +1861,7 @@ class LibraryRepository
                     continue;
                 }
 
-                return sprintf(
-                    'Library path "%s" (%s) overlaps with "%s" (%s). Paths must be globally unique and cannot be parent/child of another configured path.',
-                    $left['path'],
-                    $left['library'],
-                    $right['path'],
-                    $right['library'],
-                );
+                return LibraryPathOverlap::refusal($left['path'], $right['path'], $left['library'], $right['library']);
             }
         }
 
