@@ -275,6 +275,9 @@ class MediaManagerTitleRepository
      * own identity stays. The value says whether any row went, so a caller redraws only a title
      * the manager held until now.
      *
+     * The deletes run inside the caller's transaction, so a sync that releases several titles
+     * commits all of them or none, and a failed delete leaves no title half released.
+     *
      * @return Result<bool>
      */
     public function release(int $mediaTitleId, int $connectionId): Result
@@ -296,6 +299,22 @@ class MediaManagerTitleRepository
         }
 
         return Result::successWithBool($removed > 0, 'The manager no longer holds the title.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The titles a connection has a row of in `mediamanager_titles`, which a sync compares with
+     * the titles it would {@see release()}, so an answer that lists none of them releases nothing.
+     *
+     * @return Result<list<int>>
+     */
+    public function heldTitleIds(int $connectionId): Result
+    {
+        return $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT media_title_id FROM mediamanager_titles WHERE connection_id = :connection_id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'list the titles a connection holds',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

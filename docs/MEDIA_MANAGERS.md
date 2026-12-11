@@ -59,6 +59,15 @@ A pass that could not read some titles names them in one info line after its clo
 the first `MediaManagerSyncStats::FAILURES_NAMED` with the reason for each, such as that the
 manager lists no title in the folder or did not answer, and then counts the rest.
 
+A manager that answers that it lists no title in a title's folder no longer manages the title, so
+the pass removes that connection's rows of the title through `MediaManagerTitleRepository::release()`,
+the title keeps its identity, and the merge draws the title again from the sources that still hold
+it. The releases of one pass run in one transaction, so a failed delete leaves every title of the
+pass as it was. A connection whose answer would release every title it holds releases
+none of them, because an empty catalog or a wrong path mapping answers that way for all of them at
+once, and the pass logs a warning that names the connection and how many titles it kept, which the
+Events page shows.
+
 A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
 takes no part in a scan of a movie folder. The decision reads the assignments and sends no
 request. See LIBRARY_SCAN_CONTRACT.md
