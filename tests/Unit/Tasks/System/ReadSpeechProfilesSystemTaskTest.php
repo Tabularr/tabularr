@@ -149,6 +149,34 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame([['/subtitles/speech/1', SpeechCheckedEvent::class]], array_map(static fn(array $sent): array => [$sent[0], $sent[1]::class], $this->published));
     }
 
+    /**
+     * A run keeps taking the waiting checks while it finds a full batch to settle, so a backlog of
+     * more checks than one batch holds, as the update to the rule for parts that cross leaves, is
+     * settled in one run rather than one batch for each start of the task.
+     */
+    public function testARunSettlesEveryWaitingCheckWhenMoreWaitThanOneBatchHolds(): void
+    {
+        $task = $this->task(self::createStub(RunOptions::class), null);
+        self::assertNotNull($this->checks);
+        $subjects = [];
+        for ($n = 0; $n <= SpeechChecks::RUN_BATCH; $n++) {
+            $subtitle = $this->folder . '/1.' . $n . '.en.srt';
+            file_put_contents($subtitle, "1\n00:00:01,000 --> 00:00:02,000\nHello.\n");
+            clearstatcache();
+            $subjects[] = $subject = new SpeechCheckSubject(1, '100:1', 'en', $subtitle, filesize($subtitle) . ':' . filemtime($subtitle));
+            self::assertTrue($this->checks->ask($subject)->isSuccess());
+        }
+
+        $result = $task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Read the audio of 1 video. Checked 201 subtitles against the audio.', $outcome->message);
+        self::assertSame('', $this->checks->owedState()->getValue(), 'No check waits for the next run.');
+        self::assertCount(SpeechChecks::RUN_BATCH + 1, $this->checks->known($subjects));
+    }
+
     public function testALibraryScanThatStartsBetweenTwoVideosEndsTheRun(): void
     {
         $this->askAt(1, '2026-12-09 10:00:00');

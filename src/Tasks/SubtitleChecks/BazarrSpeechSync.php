@@ -24,7 +24,10 @@ use App\Tasks\User\Subtitles\SyncSubtitleFiles;
  * Subtitles from Bazarr to the Audio is on, which it is not unless a person turns it on.
  *
  * Only a check no person asked for is followed, because a person who asked looks at the result
- * and syncs from Edit Subtitles. The sync is Retime Subtitle Files with the method Against the
+ * and syncs from Edit Subtitles. Only a row that still waits is followed, because a row a person
+ * marked checked or ignored is theirs, and a sync would put it back on the page. A row listed
+ * again after its check was asked for holds a subtitle that changed since, so that check is about
+ * the file as it was and is not followed either. The sync is Retime Subtitle Files with the method Against the
  * Speech, so it reads the check again from the kept profile, leaves a file it does not line up
  * clearly as it was, and keeps the history and the report every run keeps.
  *
@@ -59,7 +62,8 @@ final readonly class BazarrSpeechSync
         foreach ($settled as $row) {
             $path = $row->subject->filePath;
             $listing = $row->subject->newSubtitleId === null ? null : ($listings[$row->subject->newSubtitleId] ?? null);
-            if ($path === null || $row->askedByPerson || $listing?->source !== NewSubtitleSource::Bazarr || !$row->check->kind()->hasChange()) {
+            if ($path === null || $row->askedByPerson || $listing?->source !== NewSubtitleSource::Bazarr || !$row->check->kind()->hasChange()
+                || !$listing->isWaiting() || $listing->listedAt > $row->askedAt) {
                 continue;
             }
             $paths[] = $path;

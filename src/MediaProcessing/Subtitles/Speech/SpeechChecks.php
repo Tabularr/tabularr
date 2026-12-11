@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -287,10 +288,17 @@ class SpeechChecks
      * nothing to check, so its check is taken away. A video that changed on its drive since the
      * last scan is settled with that reason, because the next scan gives the subtitle a new check,
      * and a check whose profile is neither kept nor asked for asks for it again, so no check waits
-     * for a read that never comes.
+     * for a read that never comes. A check of a subtitle file whose size or modified time changed
+     * since it was asked is about a version of the file that is gone, and the page asks under the
+     * new ones, so it is taken away before any profile is asked for or any line is lined up.
      */
     private function settle(SpeechCheckRow $row): SpeechCheck|false|null
     {
+        if ($this->fileChanged($row->subject)) {
+            $this->store->forget($row)->log($this->resultHandler, __METHOD__);
+
+            return null;
+        }
         $videoId = $row->subject->videoId;
         $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
         $kept = $profile->isSuccess() ? $profile->getValue() : null;
@@ -319,6 +327,17 @@ class SpeechChecks
         }
 
         return $this->align($kept, $cues, $row->speeds);
+    }
+
+    /**
+     * Whether the subtitle file a check is about changed since it was asked, by its size and
+     * modified time, which is one look at the file and no read of it. A track has no file of its
+     * own, and its video's changes reach it through the video's profile.
+     */
+    private function fileChanged(SpeechCheckSubject $subject): bool
+    {
+        return $subject->filePath !== null && $subject->fileStamp !== ''
+            && SubtitleComparisonService::fileStamp($subject->filePath) !== $subject->fileStamp;
     }
 
     /** @param list<SubtitleSpeed>|null $speeds */
