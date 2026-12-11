@@ -443,6 +443,19 @@ final class SubtitleManagerControllerTest extends TestCase
         return $this->controller()->dialog(new Request('GET', '/partials/subtitles', ['folder_path' => $this->season, ...$query]))->getBody();
     }
 
+    /**
+     * Label's language list writes each language as the Edit Tracks picker does: its code, a
+     * space, and its name.
+     */
+    public function testLabelsLanguageListWritesTheCodeThenTheNameAsThePickerDoes(): void
+    {
+        $html = $this->step('name', ['sources' => [['key' => $this->externalKey(), 'name' => ['sdh' => 'keep']]]])->getBody();
+
+        self::assertStringContainsString('<button type="button" class="menu-item lang-field-opt" data-value="en">en English</button>', $html);
+        self::assertStringContainsString('<button type="button" class="menu-item lang-field-opt" data-value="yi">yi Yiddish</button>', $html);
+        self::assertStringNotContainsString('EN (English)', $html);
+    }
+
     /** The part of `$html` from the section labelled `$label` to its end. */
     private static function section(string $html, string $label): string
     {

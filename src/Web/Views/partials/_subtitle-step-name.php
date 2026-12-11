@@ -31,7 +31,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string|null $cspNonce
  */
 
-/** @var array{cues?: array{focus: string, name: string, external: bool, state: string, reason: string, mercureUrl: string, videoId: int, rows: list<array{n: int, start: string, lines: list<string>, class: string}>}, rows: list<array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
+/** @var array{cues?: array{focus: string, name: string, external: bool, state: string, reason: string, mercureUrl: string, videoId: int, rows: list<array{n: int, start: string, lines: list<string>, class: string}>}, rows: list<array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<array{field: string, on: bool, changed: bool}>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}>, languages: list<array{code: string, name: string, label: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>} $panel */
 $controls = $panel['controls'];
 $rowFlags = ['forced' => TrackFlag::Forced, 'default' => TrackFlag::Default, 'sdh' => TrackFlag::HearingImpaired, 'commentary' => TrackFlag::Commentary, 'ad' => TrackFlag::VisualImpaired, 'original' => TrackFlag::Original];
 $flagIcon = static fn(TrackFlag $flag): string => '<i class="fa-solid ' . ViewEscape::escape($flag->glyph()) . '" aria-hidden="true"></i>';
@@ -176,7 +176,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
             <?php endforeach; ?>
             </tbody>
         </table>
-        <template data-lang-options><?php foreach ($panel['languages'] as $language): ?><button type="button" class="menu-item lang-field-opt" data-value="<?= ViewEscape::escape($language['code']) ?>"><?= ViewEscape::escape(strtoupper($language['code']) . ' (' . $language['name'] . ')') ?></button><?php endforeach; ?></template>
+        <template data-lang-options><?php foreach ($panel['languages'] as $language): ?><button type="button" class="menu-item lang-field-opt" data-value="<?= ViewEscape::escape($language['code']) ?>"><?= ViewEscape::escape($language['label']) ?></button><?php endforeach; ?></template>
         <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-lang-names><?= ViewEscape::jsonElement($panel['languageNames']) ?></script>
     <?php endif; ?>
 </div>

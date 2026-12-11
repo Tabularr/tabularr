@@ -554,6 +554,9 @@ All notable changes to this project are documented here. The format follows
   option that retimes, merges, splits, wraps, moves, restyles, or removes anything else off, so its
   After shows the text repairs alone. Fix Options shows which options are on, and you can still
   change them there. Fix opened any other way keeps its preset.
+- **UI — The language list of Label in Edit Subtitles writes each language as Edit Tracks does.**
+  An entry writes the language's code and then its name, such as "en English", where it wrote
+  "EN (English)".
 - **UI — A language alert on New Subtitles opens Label with that language set.** *English, no tag*
   and *Reads as English* set the row's language to English, and *May be forced* sets the row's role
   to Forced. You can still change either, and nothing is written until you apply. Label opened any
