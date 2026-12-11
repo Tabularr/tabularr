@@ -6,9 +6,10 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
 use App\MediaServer\Plexmatch\PlexmatchFacts;
-use App\MediaServer\Plexmatch\PlexmatchRefusal;
 use App\MediaServer\Plexmatch\PlexmatchRule;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReach;
@@ -145,7 +146,8 @@ final class EpisodeOrderReachesTest extends TestCase
 
     /**
      * A server that Tabularr sets the series to one order on is busy on every other order's line too,
-     * so neither the card nor Compare Episodes offers a second Set there while the first runs.
+     * so neither the card nor Compare Episodes offers a second Set there while the first runs. The
+     * panel names no other order (m507a item 5).
      */
     public function testAServerBeingSetIsBusyOnEveryOtherOrder(): void
     {
@@ -155,24 +157,28 @@ final class EpisodeOrderReachesTest extends TestCase
         $panels = self::row($lines, [self::tabularr(1), self::plex(0, [0, 1], EpisodeOrderUser::WAITING), $jellyfin])->reaches(1, new DateFormatter());
 
         $plex = self::named($panels, 'Plex Main');
-        self::assertSame([EpisodeOrderReach::WORKING, 'Plex Main is being set to show this series in TMDB DVD.'], [$plex->state, $plex->why]);
+        self::assertSame([EpisodeOrderReach::WORKING, 'Plex Main is being set to another order.'], [$plex->state, $plex->why]);
         $other = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1]), $jellyfin])->reaches(0, new DateFormatter()), 'Jellyfin');
-        self::assertSame([EpisodeOrderReach::WORKING, 'Jellyfin is being set to show this series in TMDB Aired.'], [$other->state, $other->why]);
+        self::assertSame([EpisodeOrderReach::WORKING, 'Jellyfin is being set to another order.'], [$other->state, $other->why]);
         self::assertSame('Tabularr sets this order in Jellyfin.', self::named($panels, 'Jellyfin')->why, 'The order being set says so as before.');
     }
 
     /**
-     * OWNER-ORDER-CARD-ONE-ORDER 4: nothing about the series stands under the panels, so what each
-     * server shows of the series stands in that server's panel.
+     * m507a item 4: a server's panel said how many files the server shows right or wrong, which the
+     * server's cell in the season table already says, so no panel says it, on any order's card.
      */
-    public function testEachServerPanelSaysWhatTheServerShows(): void
+    public function testNoServerPanelRepeatsWhatTheServerShows(): void
     {
         $servers = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex'), new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 10, 3, 0, false, 'Jellyfin')];
-        $panels = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1]), self::jellyfin(1)], $servers)->reaches(0, new DateFormatter());
+        $row = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(0, [0, 1]), self::jellyfin(1)], $servers);
 
-        self::assertSame(['Plex Main shows all 10 files as the right episode.', false], [self::named($panels, 'Plex Main')->fact, self::named($panels, 'Plex Main')->factWrong]);
-        self::assertSame(['Jellyfin shows 3 files as the wrong episode.', true], [self::named($panels, 'Jellyfin')->fact, self::named($panels, 'Jellyfin')->factWrong]);
-        self::assertSame('', self::named($panels, 'Tabularr')->fact, 'Only a server has a fact.');
+        foreach ([0, 1, 2] as $card) {
+            foreach ($row->reaches($card, new DateFormatter()) as $panel) {
+                $words = implode(' ', array_filter(get_object_vars($panel), is_string(...)));
+                self::assertStringNotContainsString('Plex Main shows', $words, $panel->name . ' on line ' . $card);
+                self::assertStringNotContainsString('Jellyfin shows', $words, $panel->name . ' on line ' . $card);
+            }
+        }
     }
 
     /**
@@ -231,8 +237,8 @@ final class EpisodeOrderReachesTest extends TestCase
     /**
      * m498b item 3: the panel of the TVDB order Plex shows the series in said Done and nothing more,
      * while the panels of the other orders said Plex gets no new data from TVDB, so the one card
-     * where it matters carried no reminder. Done keeps what Plex shows and says the order is no
-     * longer updated, and a TMDB order Plex shows says nothing of TVDB.
+     * where it matters carried no reminder. Done says the order is no longer updated, and a TMDB
+     * order Plex shows says nothing of TVDB.
      */
     public function testThePanelOfTheTvdbOrderPlexShowsSaysItIsNoLongerUpdated(): void
     {
@@ -241,7 +247,7 @@ final class EpisodeOrderReachesTest extends TestCase
         $note = 'Plex shows this series in one of TVDB\'s orders, and Plex has gotten no new data from TVDB since December 3, 2026, so episodes added and changes made at TVDB after that day do not reach Plex in it.';
 
         $tvdb = self::named(self::row($lines, [self::tabularr(1), self::plex(2, [0, 1, 2])], $right)->reaches(2, new DateFormatter()), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::DONE, 'Plex Main shows all 10 files as the right episode.', $note], [$tvdb->state, $tvdb->fact, $tvdb->why]);
+        self::assertSame([EpisodeOrderReach::DONE, $note], [$tvdb->state, $tvdb->why]);
 
         $tmdb = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1, 2])], $right)->reaches(1, new DateFormatter()), 'Plex Main');
         self::assertSame([EpisodeOrderReach::DONE, ''], [$tmdb->state, $tmdb->why], 'A TMDB order Plex shows says nothing of TVDB.');
@@ -250,7 +256,7 @@ final class EpisodeOrderReachesTest extends TestCase
     /**
      * Plex keeps the numbers of a .plexmatch Tabularr wrote after another order is set, so Set in
      * Plex says before its button that it empties those hints, and says nothing of them on the
-     * order the hints hold.
+     * order the hints hold. The sentence names no other order (m507a item 5).
      */
     public function testSetInPlexSaysBeforeTheSetThatItEmptiesTheHintsOfAnotherOrder(): void
     {
@@ -261,12 +267,12 @@ final class EpisodeOrderReachesTest extends TestCase
         $dvd = self::named($hinted->reaches(0, new DateFormatter()), 'Plex Main');
         self::assertSame(EpisodeOrderReach::ACTION, $dvd->state);
         self::assertSame(
-            'Set in Plex empties the .plexmatch file Tabularr wrote with the episodes of TMDB Aired.',
+            'Set in Plex empties the .plexmatch file Tabularr wrote for this series.',
             $dvd->warn,
         );
 
         $tvdb = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], $right, hintsOrder: 'tvdbDvd')->reaches(0, new DateFormatter()), 'Plex Main');
-        self::assertStringContainsString('with the episodes of another order.', $tvdb->warn, 'An order no line of the card holds is named as another order.');
+        self::assertSame('Set in Plex empties the .plexmatch file Tabularr wrote for this series.', $tvdb->warn, 'An order no line of the card holds says the same.');
 
         $same = self::named(self::row($lines, [self::tabularr(1), self::plex(0, [0, 1])], $right, hintsOrder: 'tmdbAiring')->reaches(1, new DateFormatter()), 'Plex Main');
         self::assertStringNotContainsString('.plexmatch', $same->warn, 'The order the hints hold keeps them.');
@@ -368,17 +374,19 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
-     * Write Them Anyway queued a run that wrote nothing where Plex lists an order that fits
-     * (PlexmatchRefusal::AnotherOrderFits). The panel says Not needed there with no button.
+     * m507a items 3 and 6: where Plex shows the series in the card's order and lists another order
+     * that has every file at its number, the panel said Not needed, because the decider refused the
+     * series for that other order. The decider writes the hints of the order Plex shows now, so the
+     * panel offers Write .plexmatch Files for the card's order and names no other order.
      */
-    public function testThePlexmatchPanelSaysNotNeededWherePlexListsAnOrderThatFits(): void
+    public function testThePlexmatchPanelOffersTheHintsOfTheCardsOrderWherePlexListsAnotherThatFits(): void
     {
         $row = self::row([self::dvd(), self::aired(), self::tvdb()], [self::tabularr(1), self::plex(1, [0, 1])]);
         $panel = self::named($row->reaches(1, new DateFormatter()), '.plexmatch Files');
 
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, PlexmatchRule::refusal(self::facts($row))?->refusal);
-        self::assertSame([EpisodeOrderReach::NOT_NEEDED, null], [$panel->state, $panel->action]);
-        self::assertSame('Plex lists an order that has every file at its own episode number.', $panel->why);
+        self::assertNull(PlexmatchRule::refusal(self::facts($row)));
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch], [$panel->state, $panel->action]);
+        self::assertSame('The hints give Plex the episode of each of the 10 files.', $panel->why);
     }
 
     public function testThePlexmatchPanelOffersItsButtonOnlyOnTheOrderPlexShows(): void
@@ -472,45 +480,91 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame(EpisodeOrderReach::NOT_NEEDED, self::row([self::dvd()], [self::tabularr(0)])->reaches(0, new DateFormatter())[2]->state);
     }
 
+    /**
+     * 507-CARD-PANELS-FOLLOW-THE-CARD-ORDER item 1: every panel's words and buttons are about the
+     * card's order only. Over servers that show files right and wrong, a server being set, and a
+     * .plexmatch file of another order, no panel names another order, and no button carries a wish
+     * other than the card's order's.
+     */
     public function testNoPanelNamesAnOrderButTheCards(): void
     {
-        $lines = [self::dvd(), self::aired(), self::tvdb(new EpisodeOrderScore(5, 5, 0, 0, null))];
-        $row = self::row($lines, [self::tabularr(1), self::sonarr(2), self::plex(2, [0, 1, 2]), self::jellyfin(1)]);
-        foreach ([0, 1, 2] as $card) {
-            foreach ($row->reaches($card, new DateFormatter()) as $panel) {
-                foreach ($lines as $index => $line) {
-                    if ($index !== $card) {
-                        self::assertStringNotContainsString($line->name(), $panel->why . ' ' . $panel->warn . ' ' . $panel->fact, $panel->name . ' on ' . $lines[$card]->name());
+        $lines = [self::dvd(), self::aired(), self::tvdb(new EpisodeOrderScore(5, 5, 0, 0, null)), self::line('Absolute', 'absolute:', new EpisodeOrderScore(10, 0, 0, 0, null))];
+        $wishes = [0 => 'order:dvd', 1 => 'order:aired', 3 => 'order:absolute'];
+        $checked = 0;
+        foreach ([0, 1, 2, 3] as $shown) {
+            foreach ([0, 2, 3] as $wrong) {
+                foreach (['', EpisodeOrderUser::WAITING] as $state) {
+                    foreach (['', 'tmdbAiring', 'tvdbDvd'] as $hints) {
+                        $servers = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, $wrong, 0, true, 'Plex'), new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 10, $wrong, 0, false, 'Jellyfin')];
+                        $users = [self::tabularr(1), self::sonarr(2), self::plex($shown, [0, 1, 2, 3], $state, connectionKey: 'plex_main'), self::jellyfin($shown, lists: [0, 1, 3], wishes: $wishes, state: $state)];
+                        $row = self::row($lines, $users, $servers, hintsOrder: $hints);
+                        foreach (array_keys($lines) as $card) {
+                            $own = array_filter([$lines[$card]->plexWish($card === 2 ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $wishes[$card] ?? '']);
+                            foreach ($row->reaches($card, new DateFormatter()) as $panel) {
+                                $words = implode(' ', array_filter(get_object_vars($panel), is_string(...)));
+                                foreach ($lines as $index => $line) {
+                                    if ($index !== $card) {
+                                        self::assertStringNotContainsString($line->name(), $words, $panel->name . ' on ' . $lines[$card]->name());
+                                    }
+                                }
+                                self::assertTrue($panel->wish === '' || in_array($panel->wish, $own, true), $panel->name . ' on ' . $lines[$card]->name() . ' carries ' . $panel->wish);
+                                $checked++;
+                            }
+                        }
                     }
                 }
             }
         }
+        self::assertGreaterThan(0, $checked);
     }
 
     /**
      * OWNER-ORDER-FOUND-PLEX-DONE-WITH-WRONG-FILES 1: a server that shows the series in the card's
-     * order but shows some of its files as the wrong episode is not done. Its panel points to an
-     * order the server lists that has every file at its number, with that order's Set, and where the
-     * server lists none, says what a person does in the server.
+     * order but shows some of its files as the wrong episode is not done, and its panel says what a
+     * person does in the server. m507a items 1 and 2: where the server lists another order that has
+     * every file at its number, the panel offered that order's Set, and now it offers no button and
+     * names no other order, on Plex, Jellyfin, and Emby alike.
      */
     public function testAServerThatShowsFilesWrongInTheCardsOrderIsNeverDone(): void
     {
         $lines = [self::line('Aired', 'aired:', new EpisodeOrderScore(10, 0, 0, 0, null)), self::tvdb()];
         $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+        $inPlex = 'Choose Refresh Metadata from the series\' menu in Plex.';
 
-        $plex = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0])], $wrong)->reaches(1, new DateFormatter()), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::SetInPlex], [$plex->state, $plex->action]);
-        self::assertSame($lines[0]->plexWish(\App\MetadataProvider\Models\ExternalIdScheme::Tmdb), $plex->wish, 'Its Set opens on the order that has every file.');
-        self::assertSame('Set TMDB Aired in Plex instead, which has every file at its own episode number.', $plex->why);
+        $plex = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong)->reaches(1, new DateFormatter()), 'Plex Main');
+        self::assertSame([EpisodeOrderReach::CHECK, null, '', 'Check in Plex', $inPlex], [$plex->state, $plex->action, $plex->wish, $plex->stateWords(), $plex->why], 'Plex lists TMDB Aired, which has every file, and the panel offers no Set of it.');
 
         $none = self::named(self::row([self::tvdb()], [self::tabularr(0), self::plex(0, [])], $wrong)->reaches(0, new DateFormatter()), 'Plex Main');
-        self::assertSame([EpisodeOrderReach::CHECK, null, 'Check in Plex'], [$none->state, $none->action, $none->stateWords()]);
-        self::assertSame('Plex Main lists no other order that has every file at its own episode number. Choose Refresh Metadata from the series\' menu in Plex.', $none->why);
+        self::assertSame([EpisodeOrderReach::CHECK, null, 'Check in Plex', $inPlex], [$none->state, $none->action, $none->stateWords(), $none->why]);
 
         $jellyfinWrong = [new EpisodeServerShows(7, 'Jellyfin', 'jellyfin', 10, 3, 0, false, 'Jellyfin')];
+        $inJellyfin = 'Refresh the series\' metadata in Jellyfin, and choose to replace all of it.';
         $jellyfin = self::named(self::row([self::dvd(), self::aired()], [self::jellyfin(0, lists: [0], wishes: [0 => 'order:dvd'])], $jellyfinWrong)->reaches(0, new DateFormatter()), 'Jellyfin');
-        self::assertSame([EpisodeOrderReach::CHECK, 'Check in Jellyfin'], [$jellyfin->state, $jellyfin->stateWords()]);
-        self::assertSame('Jellyfin lists no other order that has every file at its own episode number. Refresh the series\' metadata in Jellyfin, and choose to replace all of it.', $jellyfin->why);
+        self::assertSame([EpisodeOrderReach::CHECK, 'Check in Jellyfin', $inJellyfin], [$jellyfin->state, $jellyfin->stateWords(), $jellyfin->why]);
+        $fitting = self::named(self::row([self::aired(), self::dvd()], [self::jellyfin(0, lists: [0, 1], wishes: [0 => 'order:aired', 1 => 'order:dvd'])], $jellyfinWrong)->reaches(0, new DateFormatter()), 'Jellyfin');
+        self::assertSame([EpisodeOrderReach::CHECK, null, '', $inJellyfin], [$fitting->state, $fitting->action, $fitting->wish, $fitting->why], 'Jellyfin lists TMDB DVD, which has every file, and the panel offers no Set of it.');
+
+        $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1], true, wishes: [0 => 'order:aired', 1 => 'order:dvd'], connectionKey: 'emby_1');
+        $attic = self::named(self::row([self::aired(), self::dvd()], [$emby], [new EpisodeServerShows(8, 'Attic', 'emby', 10, 3, 0, false, 'Emby')])->reaches(0, new DateFormatter()), 'Attic');
+        self::assertSame([EpisodeOrderReach::CHECK, null, '', 'Check in Emby', 'Refresh the series\' metadata in Emby, and choose to replace all of it.'], [$attic->state, $attic->action, $attic->wish, $attic->stateWords(), $attic->why]);
+    }
+
+    /**
+     * 507-CARD-PANELS-FOLLOW-THE-CARD-ORDER item 1: Compare Episodes' footer draws each server's
+     * button from the card's panel, so where Plex shows the compared order with files wrong and lists
+     * another order that has every file at its number, its Set in Plex was ready with that other
+     * order's wish. It is off, and its tooltip names no other order.
+     */
+    public function testCompareEpisodesOffersNoSetOfAnotherOrder(): void
+    {
+        $lines = [self::line('Aired', 'aired:', new EpisodeOrderScore(10, 0, 0, 0, null)), self::tvdb()];
+        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+        $servers = EpisodeCompareServer::listOf(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong), 1, new DateFormatter());
+
+        self::assertCount(1, $servers);
+        self::assertFalse($servers[0]->canSet());
+        self::assertSame('', $servers[0]->panel->wish);
+        self::assertStringNotContainsString('TMDB Aired', $servers[0]->tooltip('TVDB Aired') . ' ' . $servers[0]->sentenceText());
     }
 
     public function testEverythingIsDoneWhereTheOrderShowsRightEverywhere(): void
@@ -628,58 +682,56 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.5: where Plex shows the series in an order with files
-     * wrong and lists another order that has every file at its number, the .plexmatch panel names
-     * that order and leads to its Set in Plex. Not needed stays only where Plex shows every file right.
+     * m507a item 3: where Plex shows the series in the card's order with files wrong and lists
+     * another order that has every file at its number, the .plexmatch panel offered that order's Set
+     * in Plex. It offers Write .plexmatch Files for the card's order, whose hints give Plex the right
+     * episode, and names no other order. Not needed stays only where Plex shows every file right.
      */
-    public function testThePlexmatchPanelLeadsToTheSetOfTheOrderPlexListsThatFits(): void
+    public function testThePlexmatchPanelOffersTheHintsOfTheCardsOrderWherePlexShowsFilesWrong(): void
     {
         $lines = [self::dvd(), self::aired(), self::tvdb()];
         $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')];
         $row = self::row($lines, [self::tabularr(1), self::plex(1, [0, 1], connectionKey: 'plex_main')], $wrong);
         $panel = self::named($row->reaches(1, new DateFormatter()), '.plexmatch Files');
 
-        self::assertSame(PlexmatchRefusal::AnotherOrderFits, PlexmatchRule::refusal(self::facts($row))?->refusal);
-        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::SetInPlex, 'plex_main'], [$panel->state, $panel->action, $panel->connection]);
-        self::assertSame($lines[0]->plexWish(\App\MetadataProvider\Models\ExternalIdScheme::Tmdb), $panel->wish, 'Its Set opens on the order that has every file.');
-        self::assertSame('Set TMDB DVD in Plex instead, which has every file at its own episode number.', $panel->why);
+        self::assertNull(PlexmatchRule::refusal(self::facts($row)));
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch, ''], [$panel->state, $panel->action, $panel->wish]);
+        self::assertSame('The hints give Plex the episode of each of the 10 files.', $panel->why);
     }
 
     /**
-     * EPISODE-MATCHING-WRONG-FILE-DIALOG: where the order Plex shows has every file at its number,
-     * Plex shows files of it wrong, and Plex lists another order that has every file at its number
-     * too, the .plexmatch panel names that order first, as the Plex panel does, and offers the hints
-     * for where Plex still shows the files wrong there, rather than say no order places them right.
+     * m507a item 3: where the card's order has every file at its number and Plex, which shows the
+     * series in it, still shows files wrong, the .plexmatch panel said "Set <order> in Plex first"
+     * where Plex lists another order that has every file at its number too. It offers the hints for
+     * the files Plex shows wrong, as it does where Plex lists no such order, as on A Million Little
+     * Things with TVDB Aired chosen.
      */
-    public function testThePlexmatchPanelNamesAnotherFittingOrderBeforeItsHints(): void
+    public function testThePlexmatchPanelOffersTheHintsForTheFilesPlexShowsWrongInTheCardsOrder(): void
     {
         $lines = [self::dvd(), self::aired(), self::tvdb()];
         $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
         $panel = self::named(self::row($lines, [self::tabularr(2), self::plex(2, [0, 1, 2])], $wrong)->reaches(2, new DateFormatter()), '.plexmatch Files');
 
         self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch], [$panel->state, $panel->action]);
-        self::assertSame('Set TMDB DVD in Plex first, which has every file at its own episode number too.', $panel->why);
+        self::assertSame('The hints tell Plex the episode of each of the 2 files it shows wrong.', $panel->why);
     }
 
     /**
-     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: a TVDB order Plex lists counts as one that fits whatever
-     * the day, because Tabularr sets in Plex every order Plex lists, so the .plexmatch panel leads to
-     * its Set in Plex rather than to hints, as Write .plexmatch Files leaves the series alone. Only
-     * TVDB's Aired order of a series that ended counts, because Plex gets no new episodes from TVDB.
+     * m507a items 3 and 6: a TVDB order Plex lists that has every file at its number, such as TVDB
+     * Aired of a series that ended, led the .plexmatch panel to that order's Set in Plex. The panel
+     * offers the hints of the card's order whether the series ended or goes on.
      */
-    public function testATvdbOrderPlexListsFitsWhateverTheDayForASeriesThatEnded(): void
+    public function testATvdbOrderPlexListsThatFitsLeavesTheHintsOfTheCardsOrder(): void
     {
         $users = [self::tabularr(0), self::plex(0, [0, 1], connectionKey: 'plex_main')];
         $shows = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')];
-        $row = self::row([self::aired(best: true), self::tvdb()], $users, $shows);
 
-        self::assertSame('TVDB Aired', EpisodeOrderReaches::plexmatchFacts($row)->fittingListed);
-        $panel = self::named($row->reaches(0, new DateFormatter()), '.plexmatch Files');
-        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::SetInPlex, 'Set TVDB Aired in Plex instead, which has every file at its own episode number.'], [$panel->state, $panel->action, $panel->why]);
-
-        $going = self::row([self::aired(best: true), self::tvdb()], $users, $shows, status: 'continuing');
-        self::assertSame('', EpisodeOrderReaches::plexmatchFacts($going)->fittingListed, 'A series that goes on would get episodes Plex does not have in TVDB\'s order.');
-        self::assertSame(EpisodeOrderWayAction::WritePlexmatch, self::named($going->reaches(0, new DateFormatter()), '.plexmatch Files')->action);
+        foreach (['ended', 'continuing'] as $status) {
+            $row = self::row([self::aired(best: true), self::tvdb()], $users, $shows, status: $status);
+            $panel = self::named($row->reaches(0, new DateFormatter()), '.plexmatch Files');
+            self::assertNull(PlexmatchRule::refusal(self::facts($row)), $status);
+            self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch, 'The hints give Plex the episode of each of the 10 files.'], [$panel->state, $panel->action, $panel->why], $status);
+        }
     }
 
     /**
@@ -758,9 +810,9 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<int>|null $lists the orders the server lists, or null while no sync read them
      * @param array<int, string> $wishes
      */
-    private static function jellyfin(int $line, string $readsFrom = '', ?array $lists = null, array $wishes = []): EpisodeOrderUser
+    private static function jellyfin(int $line, string $readsFrom = '', ?array $lists = null, array $wishes = [], string $state = ''): EpisodeOrderUser
     {
-        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line, readsFrom: $readsFrom))
+        return (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series.', $line, $state, readsFrom: $readsFrom))
             ->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', $lists ?? [], $lists !== null, wishes: $wishes, connectionKey: 'jellyfin_1');
     }
 

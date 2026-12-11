@@ -251,7 +251,7 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
-     * A TheTVDB order Plex lists says No longer updated in the In Plex column, with a tooltip that
+     * A TheTVDB order Plex lists says Not updated in the In Plex column, with a tooltip that
      * names the last day Plex got data from TheTVDB in the date format of Settings, as the card's does.
      */
     public function testTheInPlexColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
@@ -265,7 +265,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $body = $this->controller($orders)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('>' . EpisodeOrderLine::NO_LONGER_UPDATED . '</td>', $body);
+        self::assertStringContainsString('>' . EpisodeOrderLine::NOT_UPDATED . '</td>', $body);
         self::assertStringContainsString('2026-12-03', $body);
         self::assertStringNotContainsString('December 3', $body);
     }

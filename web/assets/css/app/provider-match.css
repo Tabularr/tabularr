@@ -438,9 +438,9 @@
     white-space: normal;
 }
 
-/* In Plex says only whether Plex offers the order, so it is narrow, and "No longer updated" wraps
-   to a second line rather than widen it. Which order Plex shows the series in is the Plex icon's
-   in Used By. */
+/* In Plex says only whether Plex offers the order, or what Plex shows on the row of the order it
+   uses, so it is narrow, and a longer value wraps to a second line rather than widen it. Which
+   order Plex shows the series in is the Plex icon's in Used By. */
 .pm-seasons .pm-seasons__plex {
     width: 5.5rem;
     min-width: 5.5rem;
@@ -793,15 +793,6 @@
 /* A panel's sentence is its message, what the place needs and why, so it takes the text's color,
    as a description does, and reads at 4.5 to 1 in both themes. */
 .pm-reach__why {
-    margin: 0;
-    color: var(--text);
-    font-size: var(--text-sm);
-}
-
-/* What a media server shows of the series now, under its panel's state, and the warning that
-   stands before a button that would show fewer files right. Orange marks the one thing to worry
-   about, a server that shows files as the wrong episode, whose fact lists them. */
-.pm-reach__fact {
     margin: 0;
     color: var(--text);
     font-size: var(--text-sm);

@@ -243,8 +243,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $jellyfinCell = '<td class="pm-seasons__plex">' . $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows') . '</td>';
 
         $open = $card('themoviedb|alternate:g1');
-        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('plex_main', 'Plex', 'Plex Main shows 1 file as the wrong episode.') . '</p>', $open);
-        self::assertStringContainsString('<p class="pm-reach__fact">' . $button('jellyfin_den', 'Jellyfin', 'Jellyfin Den shows 2 files as the wrong episode and 1 file as no episode.') . '</p>', $open);
+        self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');
+        self::assertStringNotContainsString('as the wrong episode', $open);
         self::assertMatchesRegularExpression('~data-season-name="TMDB Seasons">.*?' . preg_quote($plexCell . "\n", '~') . '\s*' . preg_quote($jellyfinCell, '~') . '~s', $open, 'Each server says what it shows in its own column, on the row of the order it uses.');
         $closed = $card('');
         self::assertStringNotContainsString('pm-reach__fact', $closed, 'A closed card has no panels.');
@@ -301,7 +301,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('data-card-reason', $html, 'Nothing is left for a callout to say.');
         self::assertStringNotContainsString('files at the same episode number,', str_replace('&nbsp;', ' ', $html), 'No sentence repeats what the table shows.');
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table shows the order that has every file at its number.');
-        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right</td>", $html, 'The server\'s column says it shows every file right.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}correct</td>", $html, 'The server\'s column says it shows every file right.');
     }
 
     /**
@@ -320,8 +320,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
         $tip = ViewEscape::escape(EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter()));
 
-        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right<br><span data-tooltip=\"{$tip}\">No longer updated</span></td>", $html, 'The order Plex shows says both.');
-        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">No longer updated</td>", $html, 'Another TVDB order keeps its words.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}correct<br><span data-tooltip=\"{$tip}\">Not updated</span></td>", $html, 'The order Plex shows says both.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">Not updated</td>", $html, 'Another TVDB order keeps its words.');
     }
 
     /**
@@ -389,7 +389,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'themoviedb|alternate:g1']);
 
         self::assertStringNotContainsString('data-card-wrong', $html);
-        self::assertStringContainsString('<p class="pm-reach__fact">Plex Main shows all 2 files as the right episode.</p>', $html);
+        self::assertStringNotContainsString('Plex Main shows all 2 files as the right episode.', $html, 'The table\'s cell says All correct, and no panel repeats it.');
     }
 
     /**
@@ -495,7 +495,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
 
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
-        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="Plex still offers this order but has gotten no new data from TVDB since [^"]*">No longer updated<\/td>/', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="Plex still offers this order but has gotten no new data from TVDB since [^"]*">Not updated<\/td>/', $html);
     }
 
     /**
