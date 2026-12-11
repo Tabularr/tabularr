@@ -307,6 +307,7 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-content.php' => [
             ['id=review-matches-head', 'outerHTML'],
+            ['id=review-matches-head', 'outerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],

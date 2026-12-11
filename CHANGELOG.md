@@ -2460,11 +2460,23 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
   Emby, the page jumped to the card's first button when the dialog closed, because the button that
   opened it is turned off while the order is set. The page now stays where it was.
-- **Media Servers — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a
+- **Connections — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a
   series to another order in Plex empties the .plexmatch file Tabularr wrote for it, because its
   hints number the files in the old order. Undo now writes the hints back when it returns the
   series to their order, and has Plex scan the folder, so the files they fixed show as the right
   episode again.
+- **UI — A card drawn again above the screen no longer moves the card you are reading.** When a
+  task ends or Set Episode Order finishes, a card above the screen that comes back taller or shorter
+  leaves the cards on the screen where they stood, and a card you click keeps its place while it
+  opens, with no jump a moment later.
+- **UI — A card of Media Server: No Match says when its series moved.** After Set in Plex, Jellyfin,
+  or Emby, a card whose series now belongs in the other half says so, and one the media servers no
+  longer show wrong says that it leaves the page when the page is loaded again. Hide for This Series
+  keeps the card on its page, and a decision under Title Matching in another tab no longer takes
+  the card away.
+- **UI — The counts of Episode Matching and Media Server Matching follow every change.** The counts
+  in the heading and in the switch between the halves of No Match change with the Matches menu after
+  a Set Order, a sync, or a Hide in another tab.
 - **UI — The icon of an app under a season table opens the series in that app.** When the order an
   app uses for a series has no row in the table, the app's icon under the table is a link to the
   series there, as the icons in the Used By column are.

@@ -447,6 +447,58 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * Hide for This Series draws the card again in the half of the page it stands in, so a card of
+     * Media Server: No Match keeps the half's name over its title and the Hide that hides the files the
+     * media servers show wrong, and a card of Episode: No Match still says where its series now belongs.
+     */
+    public function testHideForThisSeriesKeepsTheHalfTheCardStandsIn(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([1 => 'switch']));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(EpisodeOrderGroup::Needs), EpisodeOrderReviewRow::class, ''));
+        $next = self::createStub(NextEpisodeWarning::class);
+        $next->method('hide')->willReturn(Result::successWithInt(1));
+        $controller = $this->controller($orders, next: $next);
+
+        $server = $controller->hideNextEpisode($this->post(['card_order' => '', 'view_group' => 'server-switch']))->getBody();
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $server, 'The card keeps the Hide of Media Server: No Match.');
+        self::assertStringNotContainsString('/episode-orders/hide', $server);
+        self::assertStringContainsString('>Wrong Order</p>', $server, 'The card keeps the name of its half over its title.');
+        self::assertStringContainsString('&quot;view_group&quot;:&quot;server-switch&quot;', $server, 'The card carries its half into every later request.');
+
+        $episode = str_replace('&nbsp;', ' ', $controller->hideNextEpisode($this->post(['card_order' => '', 'view_group' => 'switch']))->getBody());
+        self::assertStringContainsString('&quot;view_group&quot;:&quot;switch&quot;', $episode);
+        self::assertStringContainsString('This series now belongs in Episode: No Match (No Perfect Match), and it moves there when the page is loaded again.', $episode);
+    }
+
+    /**
+     * A card of Media Server: No Match drawn again after the page loaded says where its series stands
+     * now among the halves of the page, from the halves the page lists from, while its name over the
+     * title and its Hide stay those of the half it stands in until the page is loaded again.
+     */
+    public function testACardOfMediaServerNoMatchSaysWhereItsSeriesNowBelongs(): void
+    {
+        /** @param array<int, string> $halves The half of Media Server: No Match each series is in, by the series' ID. */
+        $view = function (array $halves): string {
+            $orders = self::createStub(EpisodeOrderReview::class);
+            $orders->method('serverGroups')->willReturn(Result::successWithArray($halves));
+            $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+
+            return str_replace('&nbsp;', ' ', $this->controller($orders)->cardView(new Request('GET', '/partials/title/1/episode-order-card', ['card_order' => '', 'view_group' => 'server-switch'], [], [], ['id' => '1']))->getBody());
+        };
+
+        $same = $view([1 => 'switch']);
+        self::assertStringNotContainsString('data-card-moved', $same, 'A series still in the half of its card says nothing of a move.');
+        $moved = $view([1 => 'needs', 2 => 'switch']);
+        self::assertStringContainsString('This series now belongs in Media Server: No Match (No Perfect Match), and it moves there when the page is loaded again.', $moved);
+        self::assertStringContainsString('>Wrong Order</p>', $moved, 'The card keeps the name of the half it stands in.');
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $moved);
+        $gone = $view([2 => 'needs']);
+        self::assertStringContainsString('This series is no longer listed in Media Server: No Match, and it leaves the page when the page is loaded again.', $gone);
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $gone);
+    }
+
+    /**
      * Hide on a card of Media Server: No Match hides every file of the series a media server shows
      * wrong and answers with nothing, after which the page draws itself again in place without the card.
      */
