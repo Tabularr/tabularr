@@ -6,6 +6,7 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\SentenceEnd;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 
@@ -25,6 +26,8 @@ final readonly class OrderOutcome
      * @param string $marksKind The kind of what became of the watch marks.
      * @param string $shown What the server showed right after the change, without the watch marks, '' for nothing to say.
      * @param string $listed The sentence that names the files the server's list of the order puts at another episode or leaves out, '' for none.
+     * @param string $briefText The text without the names of the files, which the closing line of a run says, '' where it is the text.
+     * @param string $briefShown What the server showed without the names of the files, '' where it is what the server showed.
      */
     public function __construct(
         public string $text,
@@ -35,6 +38,8 @@ final readonly class OrderOutcome
         public string $marksKind = '',
         public string $shown = '',
         public string $listed = '',
+        public string $briefText = '',
+        public string $briefShown = '',
     ) {}
 
     /**
@@ -44,7 +49,7 @@ final readonly class OrderOutcome
      */
     public function kept(): string
     {
-        return implode('. ', array_filter([$this->marks, $this->listed], static fn(string $part): bool => $part !== ''));
+        return SentenceEnd::joined([$this->marks, $this->listed]);
     }
 
     /**
@@ -106,15 +111,19 @@ final readonly class OrderOutcome
      */
     public function withShown(OrderShown $shown): self
     {
-        $seen = implode('. ', array_filter([$shown->listedWrongText(), $shown->waitingText()], static fn(string $part): bool => $part !== ''));
-        $parts = array_values(array_filter([$this->text, $seen], static fn(string $part): bool => $part !== ''));
+        $seen = SentenceEnd::joined([$shown->listedWrongText(), $shown->waitingText()]);
+        $brief = SentenceEnd::joined([$shown->listedWrongCounted(), $shown->waitingShort()]);
 
-        return new self(implode('. ', $parts), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText());
+        return new self(SentenceEnd::joined([$this->text, $seen]), $this->kind, $this->settled, $shown->waiting, $this->text, $this->kind, $seen, $shown->listedWrongText(), SentenceEnd::joined([$this->text, $brief]), $brief);
     }
 
     /** The same outcome with one more sentence, which makes it a warning. */
     public function withWarning(string $sentence): self
     {
-        return clone($this, ['text' => implode('. ', array_filter([$this->text, $sentence], static fn(string $part): bool => $part !== '')), 'kind' => self::WARNING]);
+        return clone($this, [
+            'text' => SentenceEnd::joined([$this->text, $sentence]),
+            'briefText' => $this->briefText === '' ? '' : SentenceEnd::joined([$this->briefText, $sentence]),
+            'kind' => self::WARNING,
+        ]);
     }
 }

@@ -31,7 +31,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Wrong Order', 'No Matching Order', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Media Servers'],
+            ['Wrong Order', 'No Perfect Match', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Media Servers'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));
@@ -51,7 +51,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
      */
     public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
-        self::assertSame(['No Matching Order', 'Episode: No Matching Order', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
+        self::assertSame(['No Perfect Match', 'Episode: No Perfect Match', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
         self::assertSame(['Wrong Order', 'Episode: Wrong Order', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');

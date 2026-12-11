@@ -12,8 +12,8 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The Matches list as two rows of tabs above a Metadata Matches page, which show below 960 pixels in
  * place of the sidebar: the overview and the areas, each area with what waits in it, then the
- * current area's views with their counts and Hidden as a link. A thin rule parts the views that
- * wait for a person from the lists in the row of views, as the divider does in the sidebar. One row of every view would wrap
+ * current area's views with their counts and Hidden as a link. No Match, the page to start with in
+ * an area, carries the icon of the Needs a Match band before its name, as in the sidebar. One row of every view would wrap
  * into four lines at 720 pixels, and the row of areas keeps each view's place in the list. Each
  * row stays on one line and scrolls sideways when its tabs do not fit, so the area names, which
  * are longer than the tabs' room at 720 pixels, never leave one tab alone on a second line.
@@ -42,12 +42,9 @@ $current = $menu?->currentArea();
             } ?>
             <div class="pm-switcher__views">
                 <div class="tabs tabs--scroll">
-                    <?php foreach ($area['views'] as $index => $view): ?>
-                        <?php if ($index > 0 && !$view['waits'] && $area['views'][$index - 1]['waits']): ?>
-                            <span class="pm-switcher__divider" aria-hidden="true"></span>
-                        <?php endif; ?>
+                    <?php foreach ($area['views'] as $view): ?>
                         <a class="tabs__tab<?= $view['current'] ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($view['url']) ?>"<?= $view['current'] ? ' aria-current="page"' : '' ?>>
-                            <?= ViewEscape::escape($view['label']) ?> <span class="pm-count <?= ViewEscape::escape($view['tone']->stateClass()) ?>"><?= ViewEscape::escape(CountFormatter::format($view['count'])) ?></span>
+                            <?= $view['start'] ? Icon::MatchesToDecide->html('pm-nav__icon') : '' ?><?= ViewEscape::escape($view['label']) ?> <span class="pm-count <?= ViewEscape::escape($view['tone']->stateClass()) ?>"><?= ViewEscape::escape(CountFormatter::format($view['count'])) ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>

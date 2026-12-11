@@ -173,7 +173,7 @@ Where *Tracks to Keep* would leave a file with commentary alone, *Keep All Track
 
 ### A track tagged mul reads Multiple languages
 
-A track whose language is `mul` is named "Multiple languages" in the preview and in a title built from its language, and one tagged `zxx` "No linguistic content". A track tagged `und` has no name in a title built from its language, and *Language Name* of a preset names it "Undefined".
+A track whose language is `mul` is named "Multiple languages" in the preview and in a title built from its language, and one tagged `zxx` "No linguistic content". A track tagged `und` has no name in a title built from its language, and *Language Name* of a preset names it "Undefined". A track whose tag has a region, such as `pt-BR`, is named with its region in a title built from its language, "Portuguese (Brazil)", as the language list of *Edit Tracks* names it, so a `pt-BR` track and a `pt-PT` track get different titles.
 
 ### A file can wait for its Detailed MediaInfo
 

@@ -506,7 +506,7 @@ class ProviderMatchReview
 
     /**
      * The half of Media Server: No Match that lists one series, `switch` for Wrong Order or `needs`
-     * for No Matching Order, or '' while no media server shows a file of it wrong or the halves
+     * for No Perfect Match, or '' while no media server shows a file of it wrong or the halves
      * cannot be read. Media Server: No Match narrowed to one series opens on this half, so the page
      * never lists the series under the name and the count of the other half.
      */

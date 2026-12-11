@@ -304,8 +304,8 @@ final class TrackEditorPresenterTest extends TestCase
         self::assertContains('{properties|language_name}', array_column($config['premades'], 'template'));
         self::assertSame([['id' => '7', 'name' => 'My Format', 'template' => '{language_name} {codec}']], $config['saved']);
         self::assertSame('English', $config['languageNames']['EN']);
-        self::assertSame('Spanish (Latin America)', $config['languageNames']['es-419']);
-        self::assertArrayNotHasKey('en-US', $config['languageNames'], 'The title token keeps its own names.');
+        self::assertSame('Spanish (Latin America)', $config['languageNames']['ES-419']);
+        self::assertSame('English (United States)', $config['languageNames']['EN-US'], 'The title token names a regional tag as the Language field does.');
         // 510 item 3: the Language field names every regional tag the picker offers.
         self::assertSame('English (United States)', $config['regionalNames']['en-US']);
         self::assertSame('Spanish (Latin America)', $config['regionalNames']['es-419']);
@@ -426,10 +426,10 @@ final class TrackEditorPresenterTest extends TestCase
         $languageUtils = new LanguageUtils();
         $expected = [];
         foreach ($languageUtils->getIso2ToNameMap() as $iso2 => $name) {
-            $expected[] = ['value' => strtolower($iso2), 'label' => $iso2 . ' (' . $name . ')'];
+            $expected[] = ['value' => strtolower($iso2), 'label' => strtolower($iso2) . ' ' . $name];
         }
-        // 510 item 3: every regional tag shows its name beside it, as the language field shows it,
-        // such as "pt-BR Portuguese (Brazil)" and "en-US English (United States)".
+        // Every entry writes its code and then its name, as a track's Language field shows it,
+        // such as "yi Yiddish", "pt-BR Portuguese (Brazil)", and "en-US English (United States)".
         $expected = [...$expected, ...[
             ['value' => 'en-US', 'label' => 'en-US English (United States)'],
             ['value' => 'en-GB', 'label' => 'en-GB English (United Kingdom)'],
@@ -468,6 +468,7 @@ final class TrackEditorPresenterTest extends TestCase
             new TaskRegistry(),
         );
 
+        self::assertContains(['value' => 'yi', 'label' => 'yi Yiddish'], $presenter->languageOptions());
         self::assertSame($expected, $presenter->languageOptions());
     }
 

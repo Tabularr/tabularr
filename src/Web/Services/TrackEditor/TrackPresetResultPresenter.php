@@ -159,13 +159,17 @@ final class TrackPresetResultPresenter
 
     /**
      * The language names with one for the track's own tag, so a three-letter tag such as `jpn`
-     * reads as its name, as the compiler's names do.
+     * reads as its name, as the compiler's names do. A tag the names hold already, such as pt-BR,
+     * keeps its own name rather than its language's.
      *
      * @param array<string, string> $languageNames
      * @return array<string, string>
      */
     private function namesWithCode(TrackCompiledStream $track, array $languageNames): array
     {
+        if (isset($languageNames[$track->language]) || isset($languageNames[strtoupper($track->language)])) {
+            return $languageNames;
+        }
         $code = $this->languageNormalizer->normalize($track->language);
         if ($code !== null && isset($languageNames[strtoupper($code)])) {
             $languageNames[$track->language] = $languageNames[strtoupper($code)];

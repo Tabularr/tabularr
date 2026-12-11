@@ -48,6 +48,7 @@ final class RetiredMatchesNamesTest extends TestCase
         'Order Found'                  => 'Episode: Wrong Order',
         'Media Server: Wrong Episodes' => 'Media Server: No Match',
         'Order Pending'                => 'Media Server: No Match',
+        'No Matching Order'            => 'No Perfect Match',
     ];
 
     /** The folders and files whose text is read, below the repository. */

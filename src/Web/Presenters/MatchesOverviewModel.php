@@ -172,8 +172,8 @@ final readonly class MatchesOverviewModel
         $switch = $figures->serverGroup(EpisodeOrderGroup::Switch);
         $needs = $figures->serverGroup(EpisodeOrderGroup::Needs);
         $counts = [
-            new MatchesCount($switch, 'series is shown by a media server in an order that does not match every file, while the server offers one that does.', 'series are shown by a media server in an order that does not match every file, while the server offers one that does.', MatchesTone::Worry),
-            new MatchesCount($needs, 'series has files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', MatchesTone::Worry),
+            new MatchesCount($switch, 'series is shown by a media server in an order that does not match every file, while the server offers one that does.', 'series are shown by a media server in an order that does not match every file, while the server offers one that does.', MatchesTone::Wait),
+            new MatchesCount($needs, 'series has files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', MatchesTone::Wait),
         ];
         $shown = array_sum(array_column($figures->servers, 'shown'));
         $right = max(0, $shown - $figures->wrongFiles);

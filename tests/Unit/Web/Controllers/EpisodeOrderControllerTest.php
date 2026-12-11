@@ -528,7 +528,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame([[EpisodeOrderGroup::Switch, [ShownEpisodeKind::Another], -1], [EpisodeOrderGroup::Needs, [ShownEpisodeKind::Another], -1]], $halves);
         self::assertEquals([ShownEpisodeSeries::only([1])], $series, 'A half with no series reads no files.');
         self::assertStringContainsString('attachment; filename="media-server-wrong-order.csv"', $switch->getHeaders()['Content-Disposition'] ?? '');
-        self::assertStringContainsString('attachment; filename="media-server-no-matching-order.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
+        self::assertStringContainsString('attachment; filename="media-server-no-perfect-match.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
     }
 
     /** The CSV file of a group holds the series the page shows, so it reads the group with the page's search. */
