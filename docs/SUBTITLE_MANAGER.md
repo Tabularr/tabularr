@@ -508,12 +508,21 @@ another part's line comes after, and the offset and factor ranges above.
   Audio of both sync tasks write.
 
 - A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
-  after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). `takenOut()` lists the
+  after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). It starts where the
+  line before it ends in the written file, so at most two lines show at once. That is never after
+  the line after it, because the retimer ends a line at a join, except where the line before
+  itself starts after the next part's first line, and then the placed line still waits for it. `takenOut()` lists the
   numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
   which count among its removed cues.
 - `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
   parts cross, the few lines of one part on the wrong side of the join move to the other part,
   never across a disc break, and no line is taken out.
+- `SpeechAligner` refuses an answer whose mended parts still cross over more than
+  `SpeechAligner::MAX_CROSSING_SHARE` of the lines, 1 percent, with `SpeechRefusal::PartsCross`.
+  `SpeechJoins::crossingLines()` counts the lines that start before a line of another part listed
+  above them, and the check keeps the count as `crossingLines` for the words that say why. Over the
+  subtitle sync corpus, answers that cross more were more often wrong than right, and a wrong one
+  can leave a subtitle that was nearly in sync far worse, so Tabularr moves no line instead.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
@@ -534,7 +543,9 @@ another part's line comes after, and the offset and factor ranges above.
   it too, also where those bytes run on into a later pack.
 - The panel draws its own controls, and their values are the run options `offset_ms`,
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
-  row carries its source times. While a value changes, the browser retimes the rows and the
+  row carries its source times. Sync to Audio shows each line's new times from the written file,
+  and `SubtitleSpeechSyncStep::newTimes()` gives each line the written cue that starts where its
+  part puts it, because the file lists crossed lines in the order they start. While a value changes, the browser retimes the rows and the
   video, and when the change ends it asks for step 2 again. The video shows the text the
   server drew while the values match it. The options are set as a value changes, so an Apply
   before that redraw sends what the list shows.

@@ -237,15 +237,54 @@ final class SubtitleSyncChangeTest extends TestCase
         self::assertSame([24_500, 27_500], $kept->cueTimes(100_000, 103_000, 4), 'Line 4 starts where line 3 ends and keeps its 3 s.');
     }
 
-    /** A placed line never starts after the line after it, so the lines stay in order, and it still shows for its own length. */
-    public function testAPlacedLineStartsNoLaterThanTheLineAfterIt(): void
+    /**
+     * A placed line starts when the line before it ends as the file is written. The retimer ends
+     * a line that runs over a join where the next part starts, so line 1 ends at 11 s, where line
+     * 3 starts, and the placed line starts there too: it never starts after the line after it,
+     * and only two lines show at once.
+     */
+    public function testAPlacedLineStartsWhereTheLineBeforeItEndsAtTheJoin(): void
     {
         $change = self::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -60_000)]);
         $spans = [1 => [10_000, 14_000], 2 => [40_000, 42_000], 3 => [71_000, 73_000]];
 
         $kept = $change->keeping([2], $spans);
 
-        self::assertSame([11_000, 13_000], $kept->cueTimes(40_000, 42_000, 2), 'Line 1 ends at 14 s, after line 3 starts at 11 s.');
+        self::assertSame([11_000, 13_000], $kept->cueTimes(40_000, 42_000, 2), 'Line 1 runs to 14 s, and the retimer ends it at 11 s, where line 3 starts.');
+    }
+
+    /**
+     * A line before the placed line that itself starts after the next part's first line keeps its
+     * whole length in the written file, so it still shows when the line after the placed line
+     * has started. The placed line then waits until that line ends, though the line after it
+     * started earlier, because starting it with the line after it would show three lines at once.
+     */
+    public function testAPlacedLineAfterALineThatCrossesTheNextPartWaitsForItToEnd(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(4, null, 1.0, -55_000)]);
+        $spans = [1 => [10_000, 12_000], 2 => [20_000, 24_000], 3 => [40_000, 42_000], 4 => [71_000, 77_000], 5 => [90_000, 92_000]];
+
+        $kept = $change->keeping([3], $spans);
+
+        self::assertTrue($kept->isPlaced(3));
+        self::assertSame([24_000, 26_000], $kept->cueTimes(40_000, 42_000, 3), 'Line 2 starts at 20 s, after line 4 starts at 16 s, so the retimer keeps it to 24 s.');
+        $shown = array_map(static fn(int $line): array => $kept->cueTimes($spans[$line][0], $spans[$line][1], $line) ?? [0, 0], [1, 2, 3, 4, 5]);
+        self::assertSame(2, self::mostShownAtOnce($shown));
+    }
+
+    /**
+     * The most cues that show at the same moment.
+     *
+     * @param list<array{int, int}> $cues
+     */
+    private static function mostShownAtOnce(array $cues): int
+    {
+        $most = 0;
+        foreach ($cues as [$start]) {
+            $most = max($most, count(array_filter($cues, static fn(array $cue): bool => $cue[0] <= $start && $start < $cue[1])));
+        }
+
+        return $most;
     }
 
     /**

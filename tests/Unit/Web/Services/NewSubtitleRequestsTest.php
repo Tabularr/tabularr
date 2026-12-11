@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -18,11 +19,15 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistories;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadHistory;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadLookup;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollows;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
@@ -123,12 +128,69 @@ final class NewSubtitleRequestsTest extends TestCase
         self::assertSame(SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED, $asked->getMessage());
     }
 
+    /**
+     * The request the page sends returns as soon as the requests are written, and never waits on
+     * the subtitle manager, which the task asks: naming the connection in the line asks Bazarr
+     * nothing, though a connection that leaves a kind blank would have Bazarr asked which Sonarr
+     * and Radarr it follows. A Bazarr that answers late then holds no page request, so the rows
+     * say at once that they wait.
+     */
+    public function testTheLineNamesTheConnectionWithoutAskingTheSubtitleManager(): void
+    {
+        $requests = $this->createStub(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->method('add')->willReturn(Result::successWithArray([3]));
+        $tasks = $this->createStub(TaskHandler::class);
+        $tasks->method('launch')->willReturn(Result::successWithArray(['job_id' => 9]));
+        $asked = 0;
+
+        $result = $this->service($requests, $tasks, FixedWritePolicy::readAndWrite(), NewSubtitleSource::Bazarr, self::record(SubtitleDownloadAction::Downloaded), $this->realReader($asked))
+            ->ask([7], SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Tabularr is asking Lab Bazarr to delete and blacklist 1 subtitle and to search for another.', $result->getValue()['message']);
+        self::assertSame(0, $asked, 'The page request asked Bazarr which media managers it follows.');
+    }
+
+    /**
+     * A reader over one Bazarr row whose connection leaves the media managers it follows blank,
+     * whose follows reader counts each time it is asked.
+     */
+    private function realReader(int &$asked): SubtitleDownloadReader
+    {
+        $repository = $this->createStub(SubtitleDownloadRepository::class);
+        $repository->method('rowsToRead')->willReturn(Result::successWithArray([['id' => 7, 'hash' => 'hash', 'path' => '/media/a.en.srt', 'itemId' => 1, 'titleId' => 1, 'kind' => 'movie']]));
+        $repository->method('connectionId')->willReturn(Result::successWithInt(2));
+        $repository->method('recordedBy')->willReturn(Result::successWithInt(2));
+        $connections = $this->createStub(ConnectionRegistry::class);
+        $connections->method('getEnabledConnections')->willReturn(['bazarr-1' => new Connection('bazarr-1', 'Lab Bazarr', 'bazarr', true, '192.168.1.200', 6767, false, '', 'key', '')]);
+        $history = $this->createStub(SubtitleDownloadHistory::class);
+        $history->method('types')->willReturn(['bazarr']);
+        $follows = new class ($asked) implements SubtitleManagerFollows {
+            public function __construct(private int &$asked) {}
+
+            public function types(): array
+            {
+                return ['bazarr'];
+            }
+
+            public function followed(Connection $connection, array $mediaManagers): Result
+            {
+                $this->asked++;
+
+                return Result::successWithArray([]);
+            }
+        };
+
+        return new SubtitleDownloadReader($repository, new SubtitleDownloadHistories(['bazarr' => $history]), new SubtitleManagerFollowsRegistry(['bazarr' => $follows]), $connections, new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+    }
+
     private static function record(SubtitleDownloadAction $action): SubtitleDownloadRecord
     {
         return new SubtitleDownloadRecord('hash', SubtitleDownloadOutcome::Found, $action === SubtitleDownloadAction::Uploaded ? 'manual' : 'opensubtitlescom', 100.0, [], [], $action, 1, '2026-11-30 10:00:00', null, 2, 'bazarr');
     }
 
-    private function service(SubtitleManagerRequestRepository $requests, TaskHandler $tasks, WritePolicy $writePolicy, NewSubtitleSource $source = NewSubtitleSource::Bazarr, ?SubtitleDownloadRecord $record = null): NewSubtitleRequests
+    private function service(SubtitleManagerRequestRepository $requests, TaskHandler $tasks, WritePolicy $writePolicy, NewSubtitleSource $source = NewSubtitleSource::Bazarr, ?SubtitleDownloadRecord $record = null, ?SubtitleDownloadReader $realReader = null): NewSubtitleRequests
     {
         $listing = new NewSubtitleListing(7, 40, null, 'a.en.srt', '/media/a.en.srt', $source, NewSubtitleReason::New, '2026-11-30 10:00:00', null, 1, 'A', 2024, 'movies', null, null);
         $downloads = $this->createStub(SubtitleDownloadRepository::class);
@@ -137,10 +199,10 @@ final class NewSubtitleRequestsTest extends TestCase
         $checks->method('listingsByIds')->willReturn(Result::successWithArray([$listing]));
         $reader = $this->createStub(SubtitleDownloadReader::class);
         $reader->method('hasReader')->willReturn(true);
-        $reader->method('targetOf')->willReturn(Result::successWithArray([
+        $reader->method('connectionOf')->willReturn(Result::successWithArray([
             'connection' => new Connection('bazarr-1', 'Lab Bazarr', 'bazarr', true, '192.168.1.200', 6767, false, '', 'key', ''),
-            'lookup' => new SubtitleDownloadLookup('/media/a.en.srt', MediaKind::Movie, ['1']),
-            'path' => '/media/a.en.srt',
+            'kind' => MediaKind::Movie,
+            'row' => ['id' => 7, 'hash' => 'hash', 'path' => '/media/a.en.srt', 'itemId' => 1, 'titleId' => 1, 'kind' => 'movie'],
         ]));
         $results = new ResultHandler(self::createStub(LoggerInterface::class));
         $compare = new SubtitleCompareReader(
@@ -150,6 +212,6 @@ final class NewSubtitleRequestsTest extends TestCase
             $results,
         );
 
-        return new NewSubtitleRequests($checks, $requests, $reader, $downloads, $tasks, $this->createStub(TaskRegistry::class), $this->createStub(NewSubtitlesNotifier::class), $results, $compare, new ByteFormatter(), $writePolicy);
+        return new NewSubtitleRequests($checks, $requests, $realReader ?? $reader, $downloads, $tasks, $this->createStub(TaskRegistry::class), $this->createStub(NewSubtitlesNotifier::class), $results, $compare, new ByteFormatter(), $writePolicy);
     }
 }

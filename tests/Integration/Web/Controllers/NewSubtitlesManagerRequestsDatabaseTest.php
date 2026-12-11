@@ -10,6 +10,8 @@ use App\Core\Files\WritePolicy;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollows;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerFollowsRegistry;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
@@ -160,6 +162,39 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
         self::assertNotNull($request);
         self::assertStringContainsString(' data-subtitle-request="' . $request->id . '"', $this->row($answer->getBody()), 'The page draws the row again when the run that sends its request ends.');
+    }
+
+    /**
+     * The page asks Bazarr nothing while it writes a request and while it draws the row that waits
+     * for it, because the task asks Bazarr. A Bazarr that answers late would otherwise hold the
+     * page's request, and the row and the line above the list would say nothing until it answered.
+     */
+    public function testAskingAndDrawingTheWaitingRowAskBazarrNothing(): void
+    {
+        $asked = 0;
+        $this->replaceService(SubtitleManagerFollowsRegistry::class, new SubtitleManagerFollowsRegistry(['bazarr' => new class ($asked) implements SubtitleManagerFollows {
+            public function __construct(private int &$asked) {}
+
+            public function types(): array
+            {
+                return ['bazarr'];
+            }
+
+            public function followed(Connection $connection, array $mediaManagers): Result
+            {
+                $this->asked++;
+
+                return Result::successWithArray([]);
+            }
+        }]));
+        $this->listBazarrFile(self::lines(0));
+
+        $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
+        $page = $this->pageRow();
+
+        self::assertStringContainsString('Tabularr is asking Bazarr to delete and blacklist 1 subtitle', $answer->getBody());
+        self::assertStringContainsString('Waiting for Bazarr to delete and blacklist this subtitle and to search for another.', $page);
+        self::assertSame(0, $asked, 'The page asked Bazarr which media managers it follows.');
     }
 
     public function testAskingWritesAWaitingRequestStartsTheTaskAndDrawsTheRowWaiting(): void

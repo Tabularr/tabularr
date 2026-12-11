@@ -367,6 +367,28 @@ final class SpeechAlignerTest extends TestCase
         self::assertCount(1, $alignment->parts);
     }
 
+    /**
+     * The three films listed second, first, third, with the second 30 seconds late: the answer
+     * moves the second film's lines back, so every line of the first film, listed after them,
+     * starts before them, which is far more than 1% of the lines. Such an answer is refused,
+     * though here it would be right, because over the subtitles a sync meets an answer whose
+     * parts cross that much is more often wrong than right, and a wrong one can leave a subtitle
+     * that was nearly in sync far worse than it was.
+     */
+    public function testRefusesAnAnswerWhosePartsCrossOverMoreThanOnePercentOfTheLines(): void
+    {
+        [$first, $second, $third] = self::films();
+        $lines = [...array_map(static fn(array $line): array => [$line[0] + 30_000, $line[1] + 30_000, $line[2]], $second), ...$first, ...$third];
+
+        $alignment = (new SpeechAligner())->align(self::profile(), self::cues($lines));
+
+        self::assertSame(SpeechRefusal::PartsCross, $alignment->refusal);
+        self::assertSame([], $alignment->parts);
+        self::assertSame(count($first), $alignment->crossingLines, 'Every line of the first film starts before the lines of the second film listed above it.');
+        self::assertGreaterThan(SpeechAligner::MAX_CROSSING_SHARE * count($lines), $alignment->crossingLines);
+        self::assertNull($alignment->change());
+    }
+
     public function testRefusesASubtitleWithTooFewSpokenLines(): void
     {
         $lines = self::read('Sintel (2010).en.srt', 0);
@@ -746,6 +768,16 @@ final class SpeechAlignerTest extends TestCase
     private static function profile(): string
     {
         return self::$profile ??= (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'program.profile.zlib'));
+    }
+
+    /**
+     * Each film's subtitle, placed where the film starts in the program.
+     *
+     * @return list<list<array{int, int, string}>>
+     */
+    private static function films(): array
+    {
+        return array_map(static fn(array $film): array => self::read($film[0], $film[1]), self::FILMS);
     }
 
     /**

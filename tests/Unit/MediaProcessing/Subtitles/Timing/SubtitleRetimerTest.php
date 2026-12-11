@@ -460,6 +460,31 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
 
     /**
+     * A kept line of a missing scene starts when the line before it ends in the written file.
+     * Here the line before it starts after the next part's first line, so the retimer keeps its
+     * whole length, and the kept line waits for it to end rather than start with it, so no more
+     * than two lines show at once. The file lists every cue in the order it starts.
+     */
+    public function testALineKeptWithNoPlaceAfterALineThatCrossesTheNextPartWaitsForThatLineToEnd(): void
+    {
+        $text = "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:00:20,000 --> 00:00:24,000\nB\n\n"
+            . "3\n00:00:40,000 --> 00:00:42,000\nA scene the video lacks\n\n4\n00:01:11,000 --> 00:01:17,000\nC\n\n"
+            . "5\n00:01:30,000 --> 00:01:32,000\nD\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(4, null, 1.0, -55_000)])->getValue();
+        $kept = SpeechKeptLines::applied($change, CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues, true, []);
+
+        $result = (new SubtitleRetimer())->retime($text, 'srt', $kept);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(
+            "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:00:16,000 --> 00:00:22,000\nC\n\n"
+            . "3\n00:00:20,000 --> 00:00:24,000\nB\n\n4\n00:00:24,000 --> 00:00:26,000\nA scene the video lacks\n\n"
+            . "5\n00:00:35,000 --> 00:00:37,000\nD\n",
+            $result->getValue()->text,
+        );
+    }
+
+    /**
      * A run of lines Keep Every Line keeps with no room left in the video plays one line after
      * another and so runs past the next part's first line, and the file still lists its cues in
      * the order they start, as a player that shows a file's cues in the order it lists them needs.

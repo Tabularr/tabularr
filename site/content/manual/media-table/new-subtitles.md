@@ -225,7 +225,7 @@ When the timing check finds no other subtitle to compare with, or says *Timing u
 | Lines drift 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
 | Lines in 3 parts | The video was cut differently, so the lines need moving in 3 parts, each by its own amount, as after an ad break |
 | Scene not in video | The subtitle has lines of a scene the video lacks |
-| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
+| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, or found one only in parts that cross one another, which it does not trust, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
 | Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |

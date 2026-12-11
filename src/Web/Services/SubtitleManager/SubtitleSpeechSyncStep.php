@@ -555,15 +555,11 @@ final readonly class SubtitleSpeechSyncStep
             }
         }
         $rows = [];
-        $next = 0;
+        $newTimes = self::newTimes($cues, $change, $written, $hundredths);
         foreach (array_values($cues) as $at => $cue) {
             $line = $at + 1;
-            $times = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $line, $hundredths);
+            $times = $newTimes[$line] ?? null;
             $removed = $times === null;
-            if (!$removed && $change !== null && isset($written[$next])) {
-                $times = $written[$next];
-                $next++;
-            }
             $classes = array_keys(array_filter(['is-italic' => $cue->italic, 'is-sound' => $cue->soundDescription, 'is-lyrics' => $cue->lyrics]));
             $rows[] = [
                 'n' => $line,
@@ -583,6 +579,56 @@ final readonly class SubtitleSpeechSyncStep
         }
 
         return $rows;
+    }
+
+    /**
+     * The new start and end of each cue, by its line number, with null for a cue the change takes
+     * out. A kept cue shows the times the written file gives it, so a line the retimer ends at a
+     * join shows that shorter end. The retimer writes the cues in the order they start when parts
+     * cross, so each kept line takes the written cue that starts where the change puts it, and the
+     * written cues are taken in turn only when their starts do not match the change's.
+     *
+     * @param list<Cue> $cues
+     * @param list<array{int, int}> $written The written file's cues, in the order it lists them.
+     * @return array<int, array{int, int}|null>
+     */
+    public static function newTimes(array $cues, ?SubtitleSyncChange $change, array $written, bool $hundredths): array
+    {
+        $times = [];
+        foreach (array_values($cues) as $at => $cue) {
+            $times[$at + 1] = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $at + 1, $hundredths);
+        }
+        if ($change === null || $written === []) {
+            return $times;
+        }
+        $startingAt = [];
+        foreach ($written as $at => [$start]) {
+            $startingAt[$start][] = $at;
+        }
+        $matched = [];
+        foreach ($times as $line => $cue) {
+            if ($cue === null) {
+                continue;
+            }
+            $at = isset($startingAt[$cue[0]]) ? array_shift($startingAt[$cue[0]]) : null;
+            if ($at === null) {
+                $matched = null;
+                break;
+            }
+            $matched[$line] = $written[$at];
+        }
+        if ($matched !== null) {
+            return array_replace($times, $matched);
+        }
+        $next = 0;
+        foreach ($times as $line => $cue) {
+            if ($cue !== null && isset($written[$next])) {
+                $times[$line] = $written[$next];
+                $next++;
+            }
+        }
+
+        return $times;
     }
 
     /**

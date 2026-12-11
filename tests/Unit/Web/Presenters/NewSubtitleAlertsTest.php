@@ -261,6 +261,23 @@ final class NewSubtitleAlertsTest extends TestCase
      * A check the aligner refused is a note that opens Sync to Audio, which says why, and the row
      * shows no green check, because a check that could not line the lines up confirmed nothing.
      */
+    /**
+     * A check refused because its parts cross says so in words, as No sync found, and never as
+     * a change it found.
+     */
+    public function testASpeechCheckRefusedForCrossingPartsSaysWhyAndShowsNoChange(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::crossing());
+
+        self::assertSame([[
+            'No sync found',
+            'Tabularr found no sync it can trust, because the audio lines the subtitle up in parts that cross one another, so 26,421 of its 28,193 lines would start before lines that come earlier in the subtitle. It moved no line, and you can still move the lines yourself with Basic Sync.',
+            BadgeTone::Neutral,
+            null,
+        ]], self::shown($alerts));
+        self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
+    }
+
     public function testARefusedSpeechCheckIsANoteThatTakesTheGreenCheckAway(): void
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());

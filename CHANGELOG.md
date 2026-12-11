@@ -540,6 +540,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Sync to Audio leaves a subtitle alone when its parts cross.** When the audio lines
+  a subtitle up in parts that cross one another over more than 1 percent of its lines, Sync to
+  Audio and the method Against the Audio of both sync tasks now move no line and say why, such as
+  "the audio lines the subtitle up in parts that cross one another, so 18 of its 1,499 lines would
+  start before lines that come earlier in the subtitle". Such answers were more often wrong than
+  right, and a wrong one could leave a subtitle that was nearly in sync far worse. The New
+  Subtitles row shows *No sync found*.
 - **UI — Episode Matching judges only the order Tabularr numbers a series by.** A series is
   under *Episode: Matched* when that order has every file at its episode number, whatever a media
   server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
@@ -2437,6 +2444,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
+  scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
+  line kept after a line that runs past the next part's start began with that next part, so three
+  lines showed at once.
+- **UI — Sync to Audio shows each line's own new times when parts cross.** A subtitle whose parts
+  cross is written with its lines in the order they start, and the step showed the times of
+  another line on every row after the crossing. Each row now shows the times its line gets.
+- **UI — Delete and Blacklist on New Subtitles answers at once when Bazarr is slow.** The page
+  waited for Bazarr before it drew the waiting row, so for as long as Bazarr took to answer, the
+  page showed nothing and the button could be pressed again. The row now says at once that it
+  waits for Bazarr, whatever Bazarr does.
 - **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The
   step showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it
   into the subtitle anyway. Both tasks now leave out every line a person took out, as the step

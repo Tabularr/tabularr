@@ -153,7 +153,9 @@ readonly class NewSubtitleRequests
 
     /**
      * The names of the connections the run asks about these rows, as the run picks each one, or
-     * the type of subtitle manager the history names when no connection can be read.
+     * the type of subtitle manager the history names when no connection can be read. The names
+     * come from the database alone, so the page's request never waits on a subtitle manager that
+     * answers late.
      *
      * @param list<int>                             $rowIds
      * @param array<int, SubtitleDownloadRecord> $records
@@ -162,7 +164,7 @@ readonly class NewSubtitleRequests
     {
         $names = [];
         foreach ($rowIds as $rowId) {
-            $target = $this->reader->targetOf($rowId)->log($this->resultHandler, __METHOD__);
+            $target = $this->reader->connectionOf($rowId)->log($this->resultHandler, __METHOD__);
             $found = $target->isSuccess() ? $target->getValue() : [];
             $names[$found === [] ? SubtitleManagerOffer::managerName($records[$rowId] ?? null) : $found['connection']->name] = true;
         }
