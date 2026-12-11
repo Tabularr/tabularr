@@ -10,11 +10,11 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\Web\Services\SubtitleManager\SubtitleAction;
-use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
-use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 
 /**
  * Everything one row of New Subtitles draws: the listing, its status, the episode's title, the

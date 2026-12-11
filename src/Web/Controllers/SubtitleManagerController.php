@@ -12,6 +12,8 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
@@ -47,8 +49,6 @@ use App\Web\Services\SubtitleManager\SubtitleTreeService;
 use App\Web\Services\SubtitleManager\SubtitleUploadStepPresenter;
 use App\Web\Services\SubtitleManager\SubtitleViewState;
 use App\Web\Templating\ViewRenderer;
-use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
-use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 
 /**
  * HTTP adapter for Edit Subtitles: the modal, its tree, one file's rows with their text
