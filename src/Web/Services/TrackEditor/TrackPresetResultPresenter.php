@@ -95,6 +95,9 @@ final class TrackPresetResultPresenter
         foreach ($recipe->customRules as $index => $rule) {
             $ruleNames['custom:' . $rule->id] = 'Rule ' . ($index + 1);
         }
+        // A hand edit brings a file the preset skips back into the plan, so Apply writes it and
+        // the rows are numbered as it writes them.
+        $skipped = $preview->skipped && $handEdits === [];
         $groups = [];
         $changed = 0;
         $example = [];
@@ -111,13 +114,13 @@ final class TrackPresetResultPresenter
             $places = [];
             foreach ($kindTracks as $track) {
                 $streamOrder = $track->source->streamOrder;
-                $row = $this->afterRow($track, $preview->skipped ? $sourceLabels[$streamOrder] ?? '' : self::label($kind, $track->outputKindOrder + 1), $ruleNames, $handEdits[$streamOrder] ?? [], $handPlaces[$streamOrder] ?? self::PLACED_BY_PRESET);
+                $row = $this->afterRow($track, $skipped ? $sourceLabels[$streamOrder] ?? '' : self::label($kind, $track->outputKindOrder + 1), $ruleNames, $handEdits[$streamOrder] ?? [], $handPlaces[$streamOrder] ?? self::PLACED_BY_PRESET);
                 $after[] = $row;
                 $places[] = $row['removed'] ? null : ($track->removed ? PHP_INT_MAX : $track->outputKindOrder);
             }
             if ($handPlaces !== []) {
                 $after = self::inHandOrder($after, $handEdits, $kind);
-            } elseif (!$preview->skipped && $this->keptByHandDiffers($preview, $kind, $handEdits)) {
+            } elseif (!$skipped && $this->keptByHandDiffers($preview, $kind, $handEdits)) {
                 $after = self::renumbered($after, $places, $kind);
             }
             $before = [];
@@ -144,12 +147,12 @@ final class TrackPresetResultPresenter
 
         return [
             'blank' => $blank,
-            'skipped' => $preview->skipped,
+            'skipped' => $skipped,
             'issues' => TrackIssuePresenter::payload([...TrackPresetIssueMapper::preview($preview), ...($preview->skipped ? [] : $this->issueEvaluator->evaluate(TrackOutputProjectionFactory::compiled($snapshot, $preview->tracks)))]),
             'groups' => $groups,
             'changed' => $changed,
             'total' => count($snapshot->tracks),
-            'foot' => $this->foot($preview, $blank, $changed, count($snapshot->tracks)),
+            'foot' => $this->foot($preview, $skipped, $blank, $changed, count($snapshot->tracks)),
             'example' => $example,
         ];
     }
@@ -539,12 +542,12 @@ final class TrackPresetResultPresenter
     }
 
     /** @return list<string> */
-    private function foot(TrackCompilationPreview $preview, bool $blank, int $changed, int $total): array
+    private function foot(TrackCompilationPreview $preview, bool $skipped, bool $blank, int $changed, int $total): array
     {
         if ($blank) {
             return [];
         }
-        if ($preview->skipped) {
+        if ($skipped) {
             return ['Nothing in this file changes, and the run lists it as skipped.'];
         }
         $foot = [$changed === 0
