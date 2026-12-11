@@ -401,7 +401,7 @@ final class TrackPresetResultPresenter
         $provenance = $keptByHand ? [] : $track->provenance;
         $names = [];
         if (isset($hand['language'])) {
-            if ($hand['language'] !== $source->language) {
+            if (!self::sameLanguage($hand['language'], $source->language)) {
                 $names[] = self::HAND_EDIT;
             }
         } elseif (isset($provenance['language']) && $track->language !== $source->language) {
@@ -430,6 +430,18 @@ final class TrackPresetResultPresenter
         }
 
         return array_values(array_unique($names));
+    }
+
+    /**
+     * Whether a hand language is the track's own: the same tag, or no language on both sides,
+     * because Edit Tracks holds a track with no language as an empty language and the file
+     * states it as und, and Apply writes no language then.
+     */
+    private static function sameLanguage(string $hand, string $source): bool
+    {
+        $none = static fn(string $language): bool => in_array(strtolower(trim($language)), ['', 'und'], true);
+
+        return $hand === $source || ($none($hand) && $none($source));
     }
 
     /**

@@ -172,6 +172,21 @@ final class TrackPresetResultPresenterTest extends TestCase
         self::assertSame(['Changes 2 of 9 tracks. Hover or focus a track to see which settings changed it.'], $view['foot']);
     }
 
+    /**
+     * A language cleared by hand keeps the track's own, so a track with no language, which
+     * Edit Tracks holds as an empty language and the file states as und, shows unchanged.
+     */
+    public function testALanguageClearedByHandOnATrackWithNoLanguageShowsTheTrackUnchanged(): void
+    {
+        $tracks = $this->tracks();
+        $tracks[1] = $this->make(1, StreamKind::Audio, 0, 'und', 'English Stereo', 'AAC', 2, ['default' => true], rawLanguage: '');
+        [$snapshot, $preview, $parsed] = $this->compile(['version' => 2, 'audio' => ['missing_language' => ['mode' => 'language', 'language' => 'en']]], $this->snapshot($tracks));
+        $view = $this->presenter()->present($snapshot, $preview, $parsed, (new LanguageUtils())->getIso2ToNameMap(), [1 => ['language' => '']]);
+        $row = $this->bySourceOrder($this->group($view, 'audio')['after'])[1];
+
+        self::assertSame(['und', false, ''], [$row['language'], $row['changed'], $row['tip']]);
+    }
+
     public function testKeepAllTracksNotesItAndNamesSkipTheFile(): void
     {
         $view = $this->present(['version' => 2, 'audio' => ['keep' => ['mode' => 'only', 'languages' => ['ko']], 'names' => ['mode' => 'language_name']]]);
