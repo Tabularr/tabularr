@@ -81,11 +81,8 @@ $statusCombo = ViewEscape::jsonAttribute([
     'registryId' => 'ns-status',
 ]);
 $groups = [];
-// A row without Delete and Blacklist keeps the button's place only while another row of the page has it.
-$blacklistPlace = false;
 foreach ($subtitles['rows'] as $pageRow) {
     $groups[$pageRow->listing->groupKey()][] = $pageRow;
-    $blacklistPlace = $blacklistPlace || ($pageRow->status === NewSubtitlesView::Waiting && $pageRow->offersReject());
 }
 ?>
 <header class="ns-head" data-page-head>
@@ -201,7 +198,7 @@ foreach ($subtitles['rows'] as $pageRow) {
         icon: Icon::NewSubtitles,
     ) ?>
 <?php else: ?>
-    <div class="ns-list<?= $blacklistPlace ? ' ns-list--blacklist' : '' ?>" data-new-subtitles-list data-total="<?= ViewEscape::escape($subtitles['total']) ?>" data-selectable="<?= ViewEscape::escape($subtitles['selectable']) ?>" data-page="<?= ViewEscape::escape($subtitles['page']) ?>" data-pages="<?= ViewEscape::escape($subtitles['pages']) ?>" data-drawn-at="<?= ViewEscape::escape($subtitles['drawnAt']) ?>">
+    <div class="ns-list" data-new-subtitles-list data-total="<?= ViewEscape::escape($subtitles['total']) ?>" data-selectable="<?= ViewEscape::escape($subtitles['selectable']) ?>" data-page="<?= ViewEscape::escape($subtitles['page']) ?>" data-pages="<?= ViewEscape::escape($subtitles['pages']) ?>" data-drawn-at="<?= ViewEscape::escape($subtitles['drawnAt']) ?>">
         <div class="ns-colheads-frame<?= $selectable ? '' : ' ns-colheads-frame--plain' ?>"><div class="list-head ns-colheads">
             <span>
                 <?php if ($selectable && $subtitles['selectable'] > 0): ?>

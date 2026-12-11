@@ -10,6 +10,7 @@ use App\Core\Files\WritePolicy;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
@@ -104,8 +105,8 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
     /**
      * A subtitle someone uploaded in Bazarr came from no provider, so its row says so, offers Move
-     * to Trash and Ask Bazarr to Sync, and offers no Delete and Blacklist, and the page refuses
-     * one with the reason.
+     * to Trash and Ask Bazarr to Sync, and shows Delete and Blacklist off with the reason, and the
+     * page refuses one with the reason.
      */
     public function testAnUploadInBazarrOffersMoveToTrashButNoDeleteAndBlacklist(): void
     {
@@ -117,7 +118,8 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         self::assertStringContainsString('>Uploaded in Bazarr<', $row);
         self::assertStringNotContainsString('Uploaded in Scan', $row);
-        self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $row);
+        self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED, ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place and says why.');
+        self::assertStringNotContainsString('data-confirm-title="Delete and Blacklist This Subtitle?"', $row);
         self::assertStringContainsString('aria-label="Move to Trash"', $row);
         self::assertStringContainsString('Ask Bazarr to Sync', $row);
         $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
@@ -140,7 +142,8 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         self::assertStringContainsString('Ask Bazarr to Sync', $row);
         self::assertStringContainsString('aria-label="Delete and Blacklist"', $row);
-        self::assertSame(2, substr_count($row, ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"'), 'Both buttons are off and say why.');
+        self::assertSame(1, substr_count($row, ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"'), 'Ask Bazarr to Sync is off and says why.');
+        self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place, where the keyboard reaches its reason.');
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
     }
 
@@ -171,7 +174,8 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertSame(200, $answer->getStatusCode());
         $row = $this->row($answer->getBody());
         self::assertStringContainsString('Waiting for Bazarr to delete and blacklist this subtitle and to search for another.', $row);
-        self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $row, 'A row whose request is on its way offers no second one.');
+        self::assertStringNotContainsString('data-confirm-title="Delete and Blacklist This Subtitle?"', $row, 'A row whose request is on its way offers no second one.');
+        self::assertStringContainsString('aria-disabled="true" data-tooltip="Tabularr waits for Bazarr to answer the request it sent for this subtitle" data-row-action="blacklist"', $row);
         self::assertStringContainsString('Tabularr is asking Bazarr to delete and blacklist 1 subtitle and to search for another.', $answer->getBody());
         $request = $this->requests()->latestOf([self::ROW => 4])->getValue()[self::ROW] ?? null;
         self::assertNotNull($request);
@@ -186,25 +190,23 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     }
 
     /**
-     * A waiting row without Delete and Blacklist, such as one whose request is on its way, keeps an
-     * empty place where the button goes, so Review stays in line with the rows that have it. The
-     * place takes room only while a row of the page has the button, which the list marks.
+     * Every waiting row shows Delete and Blacklist in the same place while a subtitle manager is
+     * connected, so no row leaves a gap: a row whose request is on its way shows it off, with its
+     * reason, and the list keeps no empty place for it.
      */
-    public function testARowWithoutDeleteAndBlacklistKeepsItsPlaceWhileAnotherRowHasIt(): void
+    public function testARowWhoseRequestIsOnItsWayShowsDeleteAndBlacklistOffInItsPlace(): void
     {
         $this->listBazarrFile(self::lines(0));
 
         $page = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
-        self::assertStringContainsString('<div class="ns-list ns-list--blacklist"', $page, 'A row of the page offers Delete and Blacklist.');
-        self::assertStringNotContainsString('ns-no-blacklist', $this->row($page));
+        self::assertStringContainsString('<div class="ns-list" data-new-subtitles-list', $page);
+        self::assertStringContainsString('data-confirm-title="Delete and Blacklist This Subtitle?"', $this->row($page));
 
         $answer = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'reject']));
         $waiting = $this->row($answer->getBody());
-        self::assertStringNotContainsString('aria-label="Delete and Blacklist"', $waiting);
-        self::assertStringContainsString('<span class="ns-no-blacklist" aria-hidden="true"></span>', $waiting);
-
-        $page = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
-        self::assertStringContainsString('<div class="ns-list" data-new-subtitles-list', $page, 'No row of the page offers Delete and Blacklist, so no row keeps room for it.');
+        self::assertStringContainsString('aria-label="Delete and Blacklist"', $waiting);
+        self::assertStringContainsString('aria-disabled="true"', $waiting);
+        self::assertStringNotContainsString('ns-no-blacklist', $waiting);
     }
 
     public function testASubtitleWhoseTimingIsOffOffersAskBazarrToSync(): void

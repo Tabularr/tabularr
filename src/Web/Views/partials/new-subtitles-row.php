@@ -32,12 +32,15 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * track, whose number stands before its language, shows its own title, or nothing when it has none.
  * A file and a track therefore read alike, whether or not Embedded Subtitles lists tracks.
  *
- * A waiting row has Review, Move to Trash for a file, and Checked, or Still Fits the Video after
- * its video changed from outside Tabularr. A waiting file a subtitle manager such as Bazarr
- * reported also has Delete and Blacklist, which asks first, and Ask Bazarr to Sync beside a timing
- * alert, while a subtitle manager connection is turned on. A waiting row without Delete and
- * Blacklist, such as a subtitle a scan found, keeps an empty place where it goes, which takes room
- * only while another row of the page has the button, so Review stays in line from row to row.
+ * Every waiting row shows the same buttons in the same places: Delete and Blacklist, Review, Move
+ * to Trash, and Checked, or Still Fits the Video after its video changed from outside Tabularr. A
+ * button that does not apply to the row is shown off in its place, `aria-disabled` so the keyboard
+ * reaches it, with a tooltip that says why, such as that no subtitle manager offers Delete and
+ * Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so
+ * no row leaves a gap. Delete and Blacklist, which asks first, is there only while a subtitle
+ * manager connection is turned on, and is red, as Move to Trash is, because it deletes the file
+ * too. A waiting file a subtitle manager such as Bazarr reported also has Ask Bazarr to Sync
+ * beside a timing alert.
  * While a request to the subtitle manager is on its way the row says that it waits for it, and
  * once a sync ended it says what the sync moved, with Compare. A file whose subtitle manager's
  * history the background has not read yet says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
@@ -228,26 +231,26 @@ $whenHtml = match (true) {
         <?php endif; ?>
     </span>
     <span class="ns-actions">
+        <?php if ($waiting && $pageRow->managerConnected): ?>
+            <?php $rejectOff = $pageRow->rejectOff(); ?>
+            <?php if ($rejectOff !== ''): ?>
+                <button type="button" class="btn btn--sm btn--danger ns-icon-btn" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($rejectOff) ?>" data-row-action="blacklist" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
+            <?php else: ?>
+                <button type="button" class="btn btn--sm btn--danger ns-icon-btn" hx-post="/ui/new-subtitles/ask" hx-vals="<?= $askVals('reject') ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML"
+                        hx-confirm="<?= ViewEscape::escape($manager . ' deletes this subtitle file, keeps it on its blacklist so it is never downloaded again, and searches for another subtitle for the video. The subtitle it finds arrives on this page.') ?>"
+                        data-confirm-title="Delete and Blacklist This Subtitle?" data-confirm-variant="danger" data-confirm-ok="Delete and Blacklist"
+                        data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
+            <?php endif; ?>
+        <?php endif; ?>
         <button type="button" class="btn btn--sm" data-tooltip="Play this subtitle with its video in Edit Subtitles" aria-label="Review"
                 data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($reviewUrl) ?>" data-row-action="review"><?= Icon::SubtitleReview->html() ?><span class="ns-btn-label">Review</span></button>
         <?php if ($ignored): ?>
             <button type="button" class="btn btn--sm" data-tooltip="List this subtitle on Waiting again" aria-label="Stop Ignoring"
                     hx-post="/ui/new-subtitles/stop-ignoring" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-include="#new-subtitles-filters" hx-target="#new-subtitles" hx-swap="innerHTML" data-row-action="stop-ignoring"><?= Icon::SubtitleStopIgnoring->html() ?><span class="ns-btn-label">Stop Ignoring</span></button>
         <?php elseif ($waiting): ?>
-            <?php if ($pageRow->offersReject()): ?>
-                <?php if ($refused !== ''): ?>
-                    <button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-row-action="blacklist"<?= $refused ?> aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
-                <?php else: ?>
-                    <button type="button" class="btn btn--sm btn--danger ns-icon-btn" hx-post="/ui/new-subtitles/ask" hx-vals="<?= $askVals('reject') ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML"
-                            hx-confirm="<?= ViewEscape::escape($manager . ' deletes this subtitle file, keeps it on its blacklist so it is never downloaded again, and searches for another subtitle for the video. The subtitle it finds arrives on this page.') ?>"
-                            data-confirm-title="Delete and Blacklist This Subtitle?" data-confirm-variant="danger" data-confirm-ok="Delete and Blacklist"
-                            data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
-                <?php endif; ?>
-            <?php else: ?>
-                <span class="ns-no-blacklist" aria-hidden="true"></span>
-            <?php endif; ?>
-            <?php if ($row->isTrack()): ?>
-                <span class="ns-no-trash" aria-hidden="true"></span>
+            <?php $trashOff = $pageRow->trashOff(); ?>
+            <?php if ($trashOff !== ''): ?>
+                <button type="button" class="btn btn--sm btn--danger ns-icon-btn" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($trashOff) ?>" data-row-action="trash" aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>
             <?php else: ?>
                 <button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-action="new-subtitles.open" data-url="<?= ViewEscape::escape($trashUrl) ?>"
                         data-row-action="trash" data-tooltip="Move this subtitle file to the trash" aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>

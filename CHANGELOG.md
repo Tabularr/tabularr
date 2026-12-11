@@ -540,6 +540,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Every row of New Subtitles shows the same buttons in the same places.** A subtitle that
+  waits shows Delete and Blacklist, Review, the trash button, and Checked, in that order, so Delete
+  and Blacklist now comes before Review. A button that does not apply to a subtitle stays in its
+  place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
+  Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
+  row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
+  off, so a screen reader reads its reason too. While no subtitle manager is connected, no row shows
+  Delete and Blacklist.
 - **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
   Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
   or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and

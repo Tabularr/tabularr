@@ -126,7 +126,7 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 | Reads as French, French, no tag, *No language tag*, or *May be forced* | *Label* |
 | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
-An alert that no step fixes, such as *Not read yet*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
+An alert you can press is a button, with the corners of the buttons beside it and the color of its alert. An alert that no step fixes, such as *Not read yet*, *Timing check waiting*, *No cues*, *File replaced*, or *Lines missing* with its length, is a plain label with rounded ends, and pressing it does nothing, so *Review* opens *Edit Subtitles* on the subtitle as usual.
 
 | Alert | Means |
 |---|---|
@@ -242,6 +242,8 @@ While the setting is *For Every New Subtitle*, a text track inside the video is 
 
 ## Checking a subtitle
 
+Every subtitle that waits shows the same buttons in the same places at the right end of its row: *Delete and Blacklist*, *Review*, the trash button, and *Checked*. A button that does not apply to a subtitle stays in its place, turned off and gray, and its tooltip says why, such as that no subtitle manager offers *Delete and Blacklist* for the subtitle, or that a subtitle inside the video is removed with [Edit Tracks](../edit-tasks/edit-tracks.md). The keyboard still reaches a button that is turned off, so a screen reader reads its reason too. While no subtitle manager connection is turned on, no row shows *Delete and Blacklist*.
+
 *Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. The subtitle is the only one selected, and the video's other subtitles, such as an embedded track or an older subtitle file, are listed but not selected, so a step such as *Fix* acts on the new subtitle alone. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:
 
 - The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle.", followed by the question *Why does a checked subtitle wait again?*, which opens the help at the answer.
@@ -285,7 +287,7 @@ A check belongs to the subtitle's exact content and the video it was checked on,
 
 ## Deleting a subtitle
 
-The trash button on a row, and *Move to Trash* in the bar of a selection, open the *Delete* dialog for the subtitle files alone, so their videos stay. A subtitle track inside a video has no trash button, because it stays in its video, and when a selection holds only tracks, *Move to Trash* opens nothing and a line above the list says why. For every subtitle whose row offers *Delete and Blacklist*, the *Delete* dialog says that Bazarr may download the same subtitle again at its next search, and that *Delete and Blacklist* on the subtitle's row stops that. That is a subtitle file Bazarr's trigger listed, or one a scan found whose download Bazarr's history holds, unless someone uploaded it in Bazarr.
+The trash button on a row, and *Move to Trash* in the bar of a selection, open the *Delete* dialog for the subtitle files alone, so their videos stay. A subtitle track inside a video shows the trash button turned off, because it stays in its video and *Edit Tracks* removes it, and when a selection holds only tracks, *Move to Trash* opens nothing and a line above the list says why. For every subtitle whose row offers *Delete and Blacklist*, the *Delete* dialog says that Bazarr may download the same subtitle again at its next search, and that *Delete and Blacklist* on the subtitle's row stops that. That is a subtitle file Bazarr's trigger listed, or one a scan found whose download Bazarr's history holds, unless someone uploaded it in Bazarr.
 
 ## When Bazarr downloads a subtitle
 
@@ -316,7 +318,7 @@ A VobSub subtitle is two files, an `.idx` index and a `.sub` file of pictures, a
 
 With a Bazarr connection on {page:Settings.Connections} that is turned on, a subtitle file that waits on the page offers two requests to Bazarr when Bazarr's trigger listed it or Bazarr's history holds it, so a subtitle a scan found offers them too. Both go to Bazarr from the task [Ask the Subtitle Manager](/manual/system-tasks/ask-the-subtitle-manager), so the page answers at once, and the row says that it waits for Bazarr until Bazarr is done, without a reload.
 
-*Delete and Blacklist*, the button beside the trash button and an item of the row's menu, asks first, and then has Bazarr do three things:
+*Delete and Blacklist*, the red button at the start of the row's buttons and an item of the row's menu, asks first, and then has Bazarr do three things:
 
 1. Delete the subtitle file.
 2. Keep the subtitle on its blacklist, so it is never downloaded again.
@@ -324,7 +326,7 @@ With a Bazarr connection on {page:Settings.Connections} that is turned on, a sub
 
 The row leaves the page once Bazarr deleted the file, and the subtitle Bazarr finds next arrives as any download does. *Move to Trash* stays for a subtitle you want gone without telling Bazarr.
 
-A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", came from no provider, so a blacklist would keep nothing from being downloaded again. Its row offers *Move to Trash* and *Ask Bazarr to Sync*, and no *Delete and Blacklist*.
+A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", came from no provider, so a blacklist would keep nothing from being downloaded again. Its row offers *Move to Trash* and *Ask Bazarr to Sync*, and shows *Delete and Blacklist* turned off, with the reason in its tooltip.
 
 *Ask Bazarr to Sync* has Bazarr line the subtitle up with the sound of its video, which takes about a minute. It is offered in two places:
 

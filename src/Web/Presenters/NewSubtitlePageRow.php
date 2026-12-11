@@ -42,7 +42,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * for. `offersSpeechCheck` says that the timing of the subtitle is in question and no check is
  * kept, so the row offers Check Against Audio, and `speechHint` says that the row also says that the
  * check can run by itself, because Check New Subtitles Against the Audio is not For Every New
- * Subtitle.
+ * Subtitle. `managerConnected` says that a subtitle manager connection is turned on, so every
+ * waiting row shows Delete and Blacklist, on or off.
  */
 final readonly class NewSubtitlePageRow
 {
@@ -79,6 +80,7 @@ final readonly class NewSubtitlePageRow
         public bool $offersSpeechCheck = false,
         public bool $speechHint = false,
         public string $managerConnection = '',
+        public bool $managerConnected = false,
     ) {}
 
     public function withJustMarked(): self
@@ -93,6 +95,44 @@ final readonly class NewSubtitlePageRow
     public function withDownloadOwed(?string $againAt): self
     {
         return clone($this, ['downloadOwed' => true, 'downloadAgainAt' => $againAt]);
+    }
+
+    /** The row of a page while a subtitle manager connection is turned on, so it shows Delete and Blacklist, on or off. */
+    public function withManagerConnected(): self
+    {
+        return clone($this, ['managerConnected' => true]);
+    }
+
+    /**
+     * Why the row's Delete and Blacklist is off, which its tooltip says, or empty while the button
+     * is on: the refusal of Library Access, a subtitle inside the video, a request on its way, an
+     * upload, a history not read yet, or a subtitle no subtitle manager downloaded.
+     */
+    public function rejectOff(): string
+    {
+        if ($this->offersReject()) {
+            return $this->refusal;
+        }
+        if ($this->listing->isTrack()) {
+            return 'No subtitle manager offers Delete and Blacklist for a subtitle inside the video';
+        }
+        if ($this->waitsForManager()) {
+            return 'Tabularr waits for ' . $this->managerName() . ' to answer the request it sent for this subtitle';
+        }
+        if ($this->download?->isUpload() ?? false) {
+            return SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED;
+        }
+        if ($this->downloadOwed) {
+            return 'No subtitle manager offers Delete and Blacklist for this subtitle yet, because Tabularr has not read the subtitle manager\'s history of it';
+        }
+
+        return 'No subtitle manager offers Delete and Blacklist for this subtitle, because no subtitle manager downloaded it';
+    }
+
+    /** Why the row's Move to Trash is off, which its tooltip says, or empty while the button is on: a subtitle inside the video has no file of its own. */
+    public function trashOff(): string
+    {
+        return $this->listing->isTrack() ? 'A subtitle inside the video is removed with Edit Tracks, because it has no file of its own to move to the trash' : '';
     }
 
     /** The row whose request on its way names the connection the run that sends it asks. */
