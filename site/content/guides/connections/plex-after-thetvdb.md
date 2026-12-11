@@ -116,7 +116,7 @@ Plex changes the two files while it runs. A copy taken in the middle of that can
 
 Do nothing for a show that has ended, or whose numbers are the same on TMDB. What Plex has stays.
 
-Plex still lists TVDB's orders for a show, under names such as `Deprecated - TheTVDB (Aired)`, `Deprecated - TheTVDB (DVD)`, and `Deprecated - TheTVDB (Absolute)`, or without `Deprecated -` while Plex has not reached plex.tv since it started, and you can still set a show to one of them in Plex or with Tabularr. Whatever Plex calls them, Plex gets no new data for them: episodes added and changes made at TVDB after December 3, 2026 do not reach Plex in those orders. So one of them suits a show that has ended, whose episodes Plex holds already, and not a show that is still running.
+Plex still lists TVDB's orders for a show, under names such as `Deprecated - TheTVDB (Aired)`, `Deprecated - TheTVDB (DVD)`, and `Deprecated - TheTVDB (Absolute)`, which Plex writes without `Deprecated -` for a show it shows in TMDB's order, and you can still set a show to one of them in Plex or with Tabularr. Whatever Plex calls them, Plex gets no new data for them: episodes added and changes made at TVDB after December 3, 2026 do not reach Plex in those orders. So one of them suits a show that has ended, whose episodes Plex holds already, and not a show that is still running.
 
 For a show that is still running and that Plex numbers in TVDB's order, come back when a new season starts. Check that its episodes have the right names. If they do not, choose one of the next three.
 

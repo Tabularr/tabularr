@@ -137,7 +137,8 @@ final readonly class ServerShow
      * Whether the server gets no new data for an order: the order given, or its own or its
      * library's when none is given. That is one of Plex's TheTVDB orders, whose ID starts with
      * `tvdb`, because Plex gets no new data from TheTVDB whether it names the order "Deprecated -
-     * TheTVDB (Aired)" or, as it does after a start until it reaches plex.tv, "TheTVDB (Aired)", and an order any server marks
+     * TheTVDB (Aired)", as it does for a show it shows in one of them, or "TheTVDB (Aired)", as it does
+     * for a show it shows in The Movie Database's order, and an order any server marks
      * Deprecated. Jellyfin and Emby name TheTVDB's orders without the prefix and read TheTVDB
      * themselves, so theirs still get new data.
      */
