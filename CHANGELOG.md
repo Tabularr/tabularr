@@ -558,6 +558,18 @@ All notable changes to this project are documented here. The format follows
   Track languages: en; Track formats: ass, srt*, now reads like *Tabularr picked subtitle 1
   (English, ASS), because the run works on English tracks in ASS or SRT.* A subtitle the run does
   not pick says which language, format, position, or track role left it out.
+- **UI — Fix names a cue it cannot read *Unreadable Cue*.** The label read *Unreadable cue*, in
+  other capitals than the steps beside it.
+- **UI — Extract Audio, Remove Audio Tracks, and Remove Subtitle Tracks say in plain words which
+  track they picked and why.** A note such as *Audio 4 selected: Not in Audio Languages to Keep*
+  now reads *Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not
+  in Audio Languages to Keep.*, and a file that keeps every track says which rule would remove each
+  one the same way.
+- **UI — Convert Embedded ASS to SRT and Convert Embedded VTT to SRT say which subtitles they pick
+  only to clean.** With Clean Subtitles After Conversion on, a note says *Tabularr picked subtitle 2
+  (English, SRT) to clean beside the conversion*, and a video with nothing to convert says Tabularr
+  did not pick its other subtitles, because it cleans them only beside a conversion, where the notes
+  said it picked them and the result then said nothing changed.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No

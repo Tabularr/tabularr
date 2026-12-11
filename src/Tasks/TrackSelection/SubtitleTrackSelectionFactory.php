@@ -20,22 +20,32 @@ final class SubtitleTrackSelectionFactory
 
     /**
      * Decides every subtitle track and keeps a report line for each, which says in plain words
-     * whether Tabularr picked the subtitle and why. The collection narrows
-     * when a Tracks option is set or the caller asks for its filters, and a per-file plan
-     * replaces the run-wide choices.
+     * whether Tabularr picked the subtitle and why. The collection narrows when a Tracks option is
+     * set or the caller asks for its filters, and a per-file plan replaces the run-wide choices.
+     *
+     * A conversion that also cleans the video's other subtitles names their formats in
+     * `$cleanFormats` and the option that turns that on in `$cleanOption`. A track picked for one
+     * of those formats alone says it is cleaned beside the conversion, and
+     * {@see withoutConversion()} says it is not picked when nothing is
+     * converted, because the cleaning runs only beside a conversion.
      *
      * @param list<string> $languages
      * @param list<string> $formats
+     * @param list<string> $cleanFormats
      */
-    public function select(SubtitleTrackCollection $tracks, ?PlannedTracks $planned = null, array $languages = [], array $formats = [], bool $applyFilters = false): SubtitleTrackSelection
+    public function select(SubtitleTrackCollection $tracks, ?PlannedTracks $planned = null, array $languages = [], array $formats = [], bool $applyFilters = false, array $cleanFormats = [], string $cleanOption = ''): SubtitleTrackSelection
     {
         $rule = TrackTaskOption::rule($this->options);
+        $onlyCleaned = array_values(array_diff($cleanFormats, $formats));
+        $allFormats = $onlyCleaned === [] ? $formats : array_values(array_unique([...$formats, ...$onlyCleaned]));
         $selected = [];
         $details = [];
+        $withoutConversion = [];
         foreach ($tracks as $index => $track) {
             $source = self::snapshot($track, $index);
+            $count = $track->getSourceKindCount() ?? $tracks->count();
             $match = $planned === null
-                ? $this->selector->match($source, $track->getSourceKindCount() ?? $tracks->count(), $rule, $languages, $formats)
+                ? $this->selector->match($source, $count, $rule, $languages, $allFormats)
                 : new TrackSelectionMatch(
                     $planned->includes($track),
                     $planned->includes($track) ? 'Per-file plan' : 'Outside per-file plan',
@@ -44,13 +54,41 @@ final class SubtitleTrackSelectionFactory
             if ($match->selected) {
                 $selected[] = $track;
             }
-            $details[] = FileReportDetail::text('Tabularr ' . ($match->selected ? 'picked ' : 'did not pick ')
-                . $this->selector->trackName($source, 'subtitle') . ', because ' . $match->because . '.');
+            $name = $this->selector->trackName($source, 'subtitle', strtoupper($track->getExtension()));
+            if ($planned === null && $match->selected && in_array(strtolower($track->getExtension()), $onlyCleaned, true)) {
+                $because = $this->selector->match($source, $count, $rule, $languages)->because;
+                $details[] = FileReportDetail::text(TrackSelector::note($name, true, $cleanOption . ' is on'
+                    . ($because === TrackSelector::NOTHING_LEAVES_IT_OUT ? '' : ' and ' . $because), ' to clean beside the conversion'));
+                $withoutConversion[count($details) - 1] = $name;
+                continue;
+            }
+            $because = $planned === null && $match->selected && $onlyCleaned !== []
+                ? $this->selector->match($source, $count, $rule, $languages, $formats)->because
+                : $match->because;
+            $details[] = FileReportDetail::text(TrackSelector::note($name, $match->selected, $because));
         }
         return new SubtitleTrackSelection(
             $applyFilters || ($planned === null && $rule->isActive()) ? new SubtitleTrackCollection($selected) : $tracks,
             $details,
+            $withoutConversion,
         );
+    }
+
+    /**
+     * The same selection for a video that has nothing to convert, where each track picked only to
+     * be cleaned beside the conversion says Tabularr did not pick it, because the cleaning runs only
+     * beside a conversion. `$missing` says what the video lacks, as in "the video has no English
+     * VTT subtitle to convert".
+     */
+    public function withoutConversion(SubtitleTrackSelection $selection, string $missing): SubtitleTrackSelection
+    {
+        $details = [];
+        foreach ($selection->details as $index => $detail) {
+            $name = $selection->cleanedBesideConversion[$index] ?? null;
+            $details[] = $name === null ? $detail : FileReportDetail::text(TrackSelector::note($name, false, $missing . ', and Tabularr cleans the other subtitles only beside a conversion'));
+        }
+
+        return new SubtitleTrackSelection($selection->tracks, $details);
     }
 
     /** Preserves source identity, kind position and flags for the shared matcher. */

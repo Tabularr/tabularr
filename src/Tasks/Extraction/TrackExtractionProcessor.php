@@ -82,8 +82,7 @@ class TrackExtractionProcessor
             $audio = array_values(array_filter($snapshot->tracks, static fn(TrackSnapshot $track): bool => $track->streamKind === StreamKind::Audio));
             foreach ($audio as $track) {
                 $decision = $this->selection->decision($track, count($audio), $request->languages, $request->codecs, $request->commentary, $request->tracks);
-                $selectionDetails[] = FileReportDetail::text('Audio ' . ($track->streamKindOrder + 1)
-                    . ($decision->selected ? ' selected: ' : ' left unchanged: ') . $decision->reason);
+                $selectionDetails[] = FileReportDetail::text($this->selection->note($track, $decision));
             }
         }
         if ($selected === []) {
