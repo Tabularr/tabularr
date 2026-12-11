@@ -180,7 +180,7 @@ final class TrackPresetResultPresenterTest extends TestCase
     {
         $tracks = $this->tracks();
         $tracks[1] = $this->make(1, StreamKind::Audio, 0, 'und', 'English Stereo', 'AAC', 2, ['default' => true], rawLanguage: '');
-        [$snapshot, $preview, $parsed] = $this->compile(['version' => 2, 'audio' => ['missing_language' => ['mode' => 'language', 'language' => 'en']]], $this->snapshot($tracks));
+        [$snapshot, $preview, $parsed] = $this->compile(['version' => 2, 'audio' => ['missing_language' => ['mode' => 'language', 'language' => 'en']]], $this->snapshot(array_values($tracks)));
         $view = $this->presenter()->present($snapshot, $preview, $parsed, (new LanguageUtils())->getIso2ToNameMap(), [1 => ['language' => '']]);
         $row = $this->bySourceOrder($this->group($view, 'audio')['after'])[1];
 
