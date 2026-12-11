@@ -57,7 +57,7 @@ use Override;
  * {@see SubtitleComparisonRepository::prune()} deletes the timing comparisons of the New Subtitles
  * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db.
  * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Audio Reading Retention
- * and Most Space for Speech Profiles no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
+ * and Most Space for Audio Readings no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago
  * than `speech_profiles.keep_days`, and every check of a video that is gone.
  * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again

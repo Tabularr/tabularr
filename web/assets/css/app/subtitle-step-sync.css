@@ -278,7 +278,19 @@
     box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.sm-sync-text .sm-speech-keep {
+/* A kept line of a scene the video lacks, which shows over the lines around it, so a person
+   finds it and decides whether to take it out. */
+.sm-sync-row.is-placed > td:first-child {
+    box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.sm-sync-row.is-placed .sm-sync-new {
+    color: var(--warning-text);
+}
+
+/* Take Out sits at the right end of the line's first text line, inside its row as Keep is. */
+.sm-sync-take-out {
+    float: right;
     margin-left: var(--space-3);
 }
 

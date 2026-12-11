@@ -196,9 +196,9 @@ final class SubtitleSyncChangeTest extends TestCase
     public function testAKeptLineMovesWithThePartBeforeIt(): void
     {
         $change = self::inParts([SubtitleSyncPart::range(1, 3, 1.0, -500), SubtitleSyncPart::range(5, null, 1.0, -480)]);
-        $starts = [1 => 1_000, 2 => 5_000, 3 => 9_000, 4 => 13_000, 5 => 17_000, 6 => 21_000];
+        $spans = [1 => [1_000, 3_000], 2 => [5_000, 7_000], 3 => [9_000, 11_000], 4 => [13_000, 15_000], 5 => [17_000, 19_000], 6 => [21_000, 23_000]];
 
-        $kept = $change->keeping([4], $starts);
+        $kept = $change->keeping([4], $spans);
 
         self::assertSame([], $kept->takenOut(6));
         self::assertSame(12_500, $kept->timeOf(13_000, 4));
@@ -210,7 +210,7 @@ final class SubtitleSyncChangeTest extends TestCase
     {
         $change = self::inParts([SubtitleSyncPart::range(2, null, 1.0, 2_000)]);
 
-        $kept = $change->keeping([1], [1 => 500, 2 => 4_000, 3 => 8_000]);
+        $kept = $change->keeping([1], [1 => [500, 1_500], 2 => [4_000, 5_000], 3 => [8_000, 9_000]]);
 
         self::assertSame(2_500, $kept->timeOf(500, 1));
     }
@@ -218,15 +218,51 @@ final class SubtitleSyncChangeTest extends TestCase
     /**
      * The lines of a scene the video lacks land after the next part has started under the part
      * before them, and before the part before them ended under the next part, so they have no
-     * place between their neighbors and stay taken out.
+     * place between their neighbors. They are kept after the line before them, each starting where
+     * the line before it ends and keeping its own length, so the lines stay in order and none
+     * flashes by.
      */
-    public function testALineOfASceneTheVideoLacksStaysTakenOut(): void
+    public function testALineOfASceneTheVideoLacksIsKeptAfterTheLineBeforeIt(): void
     {
         $change = self::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(5, null, 1.0, -90_000)]);
-        $starts = [1 => 10_000, 2 => 20_000, 3 => 60_000, 4 => 100_000, 5 => 120_000, 6 => 130_000];
+        $spans = [1 => [10_000, 12_000], 2 => [20_000, 22_000], 3 => [60_000, 62_500], 4 => [100_000, 103_000], 5 => [120_000, 122_000], 6 => [130_000, 132_000]];
 
-        $kept = $change->keeping([3, 4], $starts);
+        $kept = $change->keeping([3, 4], $spans);
 
-        self::assertSame([3, 4], $kept->takenOut(6), 'Line 3 lands at 60 s under the part before it, after line 5 starts at 30 s, and before the video starts under the part after it.');
+        self::assertSame([], $kept->takenOut(6), 'Line 3 lands at 60 s under the part before it, after line 5 starts at 30 s, and before the video starts under the part after it, so it has no place, and is kept.');
+        self::assertTrue($kept->isPlaced(3));
+        self::assertTrue($kept->isPlaced(4));
+        self::assertFalse($kept->isPlaced(2));
+        self::assertSame([22_000, 24_500], $kept->cueTimes(60_000, 62_500, 3), 'Line 3 starts where line 2 ends and keeps its 2.5 s.');
+        self::assertSame([24_500, 27_500], $kept->cueTimes(100_000, 103_000, 4), 'Line 4 starts where line 3 ends and keeps its 3 s.');
+    }
+
+    /** A placed line never starts after the line after it, so the lines stay in order, and it still shows for its own length. */
+    public function testAPlacedLineStartsNoLaterThanTheLineAfterIt(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -60_000)]);
+        $spans = [1 => [10_000, 14_000], 2 => [40_000, 42_000], 3 => [71_000, 73_000]];
+
+        $kept = $change->keeping([2], $spans);
+
+        self::assertSame([11_000, 13_000], $kept->cueTimes(40_000, 42_000, 2), 'Line 1 ends at 14 s, after line 3 starts at 11 s.');
+    }
+
+    /**
+     * When the part after a missing scene starts right where the line before the scene ends,
+     * the scene's lines have no time of their own. The first starts there, and each next one
+     * starts where the kept line before it ends, so a player shows them one after another, each
+     * for its own length, rather than all of them at once.
+     */
+    public function testARunOfPlacedLinesWithNoRoomPlaysOneAfterAnother(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(5, null, 1.0, -40_000)]);
+        $spans = [1 => [10_000, 12_000], 2 => [20_000, 22_000], 3 => [23_000, 26_000], 4 => [27_000, 28_500], 5 => [52_000, 54_000]];
+
+        $kept = $change->keeping([2, 3, 4], $spans);
+
+        self::assertSame([12_000, 14_000], $kept->cueTimes(20_000, 22_000, 2), 'Line 2 starts where line 1 ends, which is where line 5 starts.');
+        self::assertSame([14_000, 17_000], $kept->cueTimes(23_000, 26_000, 3), 'Line 3 starts where line 2 ends and keeps its 3 s.');
+        self::assertSame([17_000, 18_500], $kept->cueTimes(27_000, 28_500, 4), 'Line 4 starts where line 3 ends and keeps its 1.5 s.');
     }
 }

@@ -8,7 +8,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {clockOf, lineAt, paintSpeech, paintViews, pointUnder, resetSpeech, seekSeconds, subtitleOf} from 'app/subtitle-step-speech';
 import {stepPlayer, useSubtitles} from 'app/subtitle-step-player';
-import {beginStep, endStep, STEP_RENDER_EVENT, stepOptions} from 'app/subtitle-step-table';
+import {beginStep, endStep, setFocus, STEP_RENDER_EVENT, stepOptions, stepRequest} from 'app/subtitle-step-table';
 
 vi.mock('app/subtitle-step-player', () => ({showVideo: vi.fn(), useSubtitles: vi.fn(), stepPlayer: vi.fn(() => null)}));
 
@@ -89,7 +89,7 @@ describe('subtitle-step-speech', () => {
 
     it('plays a cue from its time in the subtitle the video shows', () => {
         const root = drawPanel();
-        const player = {seek: vi.fn(), play: vi.fn()};
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn()};
         vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
         paintSpeech(root);
         const cue = /** @type {HTMLElement} */ (root.querySelector('.cue'));
@@ -105,7 +105,7 @@ describe('subtitle-step-speech', () => {
 
     it('checks a part from 5 seconds before its first line, with the times after the sync, whatever the switch showed', () => {
         const root = drawPanel();
-        const player = {seek: vi.fn(), play: vi.fn()};
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn()};
         vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
         paintSpeech(root);
         /** @type {HTMLElement} */ (root.querySelector('[data-view="now"]')).click();
@@ -158,6 +158,18 @@ describe('subtitle-step-speech', () => {
         box.checked = true;
         box.dispatchEvent(new Event('change', {bubbles: true}));
         expect(stepOptions()).toMatchObject({speech_keep_every_line: true});
+    });
+
+    it('sends a Take Out of a line Keep Every Line keeps as Remove, and its Keep clears the choice', () => {
+        const root = drawPanel();
+        setFocus('external:7:/m/a.es.srt');
+        root.insertAdjacentHTML('beforeend', '<button class="out" data-action="subtitles.speech-keep" data-line="4" data-choice="remove">Take Out</button><button class="back" data-action="subtitles.speech-keep" data-line="4" data-choice="">Keep</button>');
+
+        /** @type {HTMLElement} */ (root.querySelector('.out')).click();
+        expect(stepRequest().sources?.[0]?.line_overrides).toEqual({'line:4': 'remove'});
+
+        /** @type {HTMLElement} */ (root.querySelector('.back')).click();
+        expect(stepRequest().sources?.[0]?.line_overrides).toBeUndefined();
     });
 
     it('offers Ask Bazarr to Sync only while the strip can ask, and presses the strip\'s button', () => {
@@ -229,7 +241,7 @@ describe('subtitle-step-speech', () => {
 
     it('plays Before the Sync from the time a line has now and After the Sync from the time it gets, and shows the line', () => {
         const root = drawStrip();
-        const player = {seek: vi.fn(), play: vi.fn()};
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn()};
         vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
 
         clickAt(lane(root, 'now'), 450);
@@ -245,9 +257,31 @@ describe('subtitle-step-speech', () => {
         expect(player.play).toHaveBeenCalledTimes(3);
     });
 
+    it('keeps the marked line on the line the video plays after a click on the strip, until a person scrolls the lines', () => {
+        const root = drawStrip();
+        /** @type {((seconds: number) => void)[]} */
+        const listeners = [];
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn((listener) => listeners.push(listener))};
+        vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
+        root.querySelectorAll('.sm-sync-row').forEach((row) => {
+            row.getBoundingClientRect = () => /** @type {DOMRect} */ ({top: 0, height: 20});
+        });
+
+        clickAt(lane(root, 'after'), 100);
+        expect(located(root)).toBe(1);
+        listeners.forEach((listener) => listener(39));
+        expect(located(root)).toBe(2);
+
+        clickAt(lane(root, 'after'), 100);
+        expect(listeners).toHaveLength(1);
+        root.querySelector('.sm-sync-scroll')?.dispatchEvent(new WheelEvent('wheel', {bubbles: true, deltaY: 40}));
+        listeners.forEach((listener) => listener(39));
+        expect(located(root)).toBe(1);
+    });
+
     it('moves the lines but not the hidden video, and keeps the switch as it was', () => {
         const root = drawStrip({hidden: true});
-        const player = {seek: vi.fn(), play: vi.fn()};
+        const player = {seek: vi.fn(), play: vi.fn(), onTimeUpdate: vi.fn()};
         vi.mocked(stepPlayer).mockReturnValue(/** @type {any} */ (player));
 
         clickAt(lane(root, 'now'), 450);

@@ -38,23 +38,26 @@ All notable changes to this project are documented here. The format follows
   tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
   order and adds where a click goes. An app with no address keeps a plain icon.
 - **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
-  parts table say Clear, Clear enough, or Unclear, instead of how many times better the best place
-  is than the next, and the tooltip gives that figure with the one Tabularr needs. Clear enough
+  parts table say Sure, Fairly sure, or Not sure, instead of how many times better the best place
+  is than the next, and the tooltip gives that figure with the one Tabularr needs. Fairly sure
   asks a person to check a few lines first.
 - **UI — The strip of Sync to Audio plays the video and finds the line.** A click on a row of the
   strip plays the video from that point and scrolls the lines to the line there: Before the Sync
   finds a line by its current time and After the Sync by its new time. Each row shows the time
   under the pointer, works from the keyboard with the arrow keys, Home, End, and Enter, and stays
   at the top while the lines scroll.
-- **Processing — Sync to Audio keeps every line it can.** Keep Every Line, in the step and as an
-  option of Retime Subtitle Files and Retime Embedded Subtitles, on by default, keeps the lines
-  the check would take out, each moved with the lines around it and shortened only where it would
-  run into the next. A line of a scene the video does not have still goes, because it has no place
-  between the lines around it. With the option off, a row the check takes out has a Keep button,
-  which keeps that one line.
+- **Processing — Sync to Audio keeps every line.** Keep Every Line, in the step and as an option
+  of Retime Subtitle Files and Retime Embedded Subtitles, on by default, keeps the lines the check
+  would take out, each moved with the lines around it and shortened only where it would run into
+  the next. A line of a scene the video does not have, which has no place between the lines around
+  it, is kept after the line before it and shows for its own length, and the lines of such a scene
+  follow one another, so they show one at a time. Its row is marked, and its Take Out button takes
+  it out. With the option off, a row the check takes out has a Keep button, which keeps that one
+  line.
 - **UI — Sync to Audio says how much of the audio it has read.** While the check waits, the step
   says the check reads the whole video file once, which can take a few minutes for a long video, and
-  shows how many minutes it has read as it reads them.
+  says how many minutes it has read as it reads them, in a sentence such as "It has read 4 of the
+  video's 11 minutes."
 - **Settings — Check New Subtitles Against the Audio says what a check costs.** Its note says each
   check reads the whole video file once, which can take a few minutes for a long video and keeps the
   processor and the drive busy while it runs, and its description says it checks a new subtitle
@@ -530,6 +533,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Read New Subtitles says what it read in plain sentences.** Its message on the Task
+  Dashboard reads "Read 1 new subtitle. Its alerts show on the New Subtitles page."
+- **UI — An alert in Edit Subtitles says only what a click opens.** The tooltip of an alert at the
+  foot of Edit Subtitles ends with "Click the alert to open Sync to Audio.", without naming Edit
+  Subtitles, which is already open.
+- **Processing — Sync to Audio refuses one shift where a stretch of lines has a place of its own.**
+  When one shift fits most of a subtitle far better than any other but a long stretch of its lines
+  fits a place of its own much better, as in a subtitle timed for a copy with ads or another cut,
+  the check now says No sync found instead of moving every line by the one shift. On the subtitle
+  sync corpus this refuses 45 of the 76 wrong answers that took that path, and none of the right
+  ones.
 - **UI — The Media Tracks column presets show each track's format.** Media Tracks, Video Tracks,
   Audio Tracks, and Subtitle Tracks show the audio and subtitle Format, such as AAC or VobSub,
   where they showed the codec ID, show no Codec column for the video track, and head the video
@@ -554,14 +568,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
   Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
   the audio, and a check that found no place to move the lines says No sync found, with a tooltip
-  that says what that means and that Basic Sync still moves the lines by hand.
+  that says what that means and that you can still move the lines yourself with Basic Sync.
 - **UI — Sync to Audio says Before the Sync.** The strip's middle row and the step video's switch
   say Before the Sync instead of Now, beside After the Sync.
 - **UI — The Video Shows hides with the video.** In Sync to Audio, while Video is Hidden, the
   switch is hidden too, and it keeps its choice for when the video shows again.
-- **Settings — Keep Speech Profiles is now Audio Reading Retention.** Its description says it is
-  how many days Tabularr keeps what it read from a video's audio for the subtitle checks. The
-  setting keeps its stored value.
+- **Settings — Keep Speech Profiles is now Audio Reading Retention, and Most Space for Speech
+  Profiles is now Most Space for Audio Readings.** The first says how many days Tabularr keeps what
+  it read from a video's audio for the subtitle checks, and the second how much space those audio
+  readings may take. Both settings keep their stored values.
 - **UI — Only a person marks a subtitle as checked.** Sync to Audio, Basic Sync, a retime,
   and a saved timing change leave the subtitle waiting on New Subtitles, shown as it is after the
   change, and only Checked, Mark as Checked, or Mark New Subtitles as Checked mark it as checked.
@@ -607,7 +622,7 @@ All notable changes to this project are documented here. The format follows
   While Check New Subtitles Against the Audio is For Every New Subtitle, New Subtitles compares a
   new subtitle with a track inside the video only after the track was checked against the audio
   once and found in sync, and uses the audio itself when the track is off.
-- **Settings — Audio Reading Retention and Most Space for Speech Profiles are on the Scanning page.**
+- **Settings — Audio Reading Retention and Most Space for Audio Readings are on the Scanning page.**
   They show while Show Advanced is on.
 
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
@@ -2280,6 +2295,27 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A date and its time stay on one line.** The time a connection became unavailable, in a
+  New Subtitles tooltip, on the Status page, and in a task's message, no longer breaks between the
+  date and the time or inside the date.
+- **UI — Take Out sits inside its row.** In Sync to Audio, the Take Out button of a kept line
+  stays at the end of the line's row instead of adding a line under its text.
+- **UI — The marked line follows the video after a click on the strip.** In Sync to Audio, a click
+  on the strip plays the video from that point, and the marked line now keeps moving with the video
+  instead of staying on the line that was clicked.
+- **Tasks — Waiting for an audio reading adds no Task Dashboard row each time.** A check of a track
+  inside a video that waits for the video's tracks to be extracted now waits within its own run, as
+  Read New Subtitles does, instead of starting a new Read Audio for Subtitle Checks run, each a
+  Completed row, every time it looks again.
+- **Processing — A timing change Tabularr makes adds no subtitle to New Subtitles.** A sync, a
+  retime, a saved timing change, or Ask Bazarr to Sync on a subtitle the New Subtitles page never
+  listed, such as one that was there before the page was turned on, no longer adds it to the page.
+- **Processing — Sync to Audio writes the parts that cross.** When the parts of a subtitle in parts
+  put a few lines at a join before the line before them, Sync to Audio, Retime Subtitle Files, and
+  Retime Embedded Subtitles refused with "the parts would put the lines out of order." Now a few
+  lines at the join move to the part they belong with, and lines that still cross keep their times,
+  written in the order they start in an SRT or WebVTT file. On the subtitle sync corpus no answer is
+  refused this way any more, where 166 were, 88 of them right.
 - **UI — Auto and Fit Content columns fit every row you scroll to.** With Auto-expand Columns on,
   Flat View and Folder View fitted their Auto and Fit Content columns to the first 200 rows alone,
   so a column such as Subtitle Format stayed as narrow as those rows needed and cut values such as

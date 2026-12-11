@@ -181,12 +181,12 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
 
         <div class="settings-row"<?= $adv('speech_profiles.max_mb') ?> data-setting-key="speech_profiles.max_mb">
             <div class="settings-row-key">
-                <strong>Most Space for Speech Profiles</strong>
-                <span class="settings-row-desc">Past this size, the speech profiles used longest ago go first. A profile takes about 255 KB for each hour of video.</span>
+                <strong>Most Space for Audio Readings</strong>
+                <span class="settings-row-desc">Past this size, the audio readings used longest ago are deleted first. An audio reading takes about 255 KB for each hour of video.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
-                    <input type="number" class="control" name="speech_profiles.max_mb" aria-label="Most Space for Speech Profiles"
+                    <input type="number" class="control" name="speech_profiles.max_mb" aria-label="Most Space for Audio Readings"
                            min="<?= $bound('speech_profiles.max_mb', 'min') ?>" max="<?= $bound('speech_profiles.max_mb', 'max') ?>"
                            value="<?= ViewEscape::escape($val('speech_profiles.max_mb') ?? $def('speech_profiles.max_mb')) ?>">
                     <?= SettingsUnitChip::html('MB') ?>

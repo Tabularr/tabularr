@@ -225,7 +225,7 @@ When the timing check finds no other subtitle to compare with, or says *Timing u
 | Lines drift 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
 | Lines in 3 parts | The video was cut differently, so the lines need moving in 3 parts, each by its own amount, as after an ad break |
 | Scene not in video | The subtitle has lines of a scene the video lacks |
-| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and *Basic Sync* still moves the lines by hand |
+| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
 | Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
@@ -358,6 +358,6 @@ A check is kept when you rename or move the subtitle or its video, because the f
 | The video is replaced from outside Tabularr, such as an upgrade by Sonarr or a remux in another program | The subtitle waits again: "The video changed since you checked this subtitle." |
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 
-A subtitle that still waits keeps waiting after any of these. Its row then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
+A subtitle that still waits keeps waiting after any of these. Its row then shows the subtitle as it is after the change, with its alerts read again, so after a sync you can still fix whatever else it needs. A change of timing that Tabularr makes adds no subtitle to the page that it did not list before, because the page lists the subtitles that arrive and those changed from outside Tabularr, so syncing a subtitle that is not on the page leaves it off. Only you mark a subtitle as checked, with the *Checked* button, with the *Mark as Checked* button in the bar at the bottom of the page, or with the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked).
 
 A video from another release can have another intro or another frame rate at the same length, so a replaced video puts every checked subtitle of it back on the list. Its rows offer *Still Fits the Video* in place of *Checked*: play the subtitle with the new video, and choose *Still Fits the Video* when it still fits.

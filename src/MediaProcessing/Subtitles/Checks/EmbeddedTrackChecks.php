@@ -247,11 +247,11 @@ class EmbeddedTrackChecks
 
     /**
      * One new track's row. A track the page held moves with the state its carry gives. A track it
-     * did not hold joins the page when a task changed its timing or cut its video, because
-     * Tabularr changed its timing, when it holds a file the page listed, and when it is a new
-     * track of Tabularr's while List Embedded Subtitles is on. A retimed track waits because its
-     * timing changed while tracks count as checked, and as a new subtitle otherwise, as a
-     * subtitle file does, whether a task run or a sync in Edit Subtitles retimed it.
+     * did not hold joins the page when a task cut its video, when it holds a file the page
+     * listed, and when it is a new track of Tabularr's while List Embedded Subtitles is on. A
+     * track whose timing Tabularr changed, by a task run or a sync in Edit Subtitles, stays off
+     * the page when the page did not hold it, as a subtitle file does, because the page lists
+     * the subtitles that arrive and those changed from outside Tabularr.
      *
      * @return Result<SubtitleArrival>
      */
@@ -285,7 +285,7 @@ class EmbeddedTrackChecks
         }
 
         return match ($decision->carry) {
-            TrackCarry::TimingChanged => $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, $tracksCountAsChecked ? NewSubtitleReason::TimingChanged : NewSubtitleReason::New, $language),
+            TrackCarry::TimingChanged => self::ignored('The page did not hold the track whose timing Tabularr changed.'),
             TrackCarry::VideoCut => $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, NewSubtitleReason::VideoCut, $language),
             TrackCarry::FromSidecar => $sidecar === null
                 ? self::ignored('The task recorded no content for the embedded file.')

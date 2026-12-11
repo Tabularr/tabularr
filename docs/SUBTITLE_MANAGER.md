@@ -507,13 +507,19 @@ another part's line comes after, and the offset and factor ranges above.
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
 
-- A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
-  `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
+- A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
+  after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). `takenOut()` lists the
+  numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
+  which count among its removed cues.
+- `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
+  parts cross, the few lines of one part on the wrong side of the join move to the other part,
+  never across a disc break, and no line is taken out.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
-  there, so the written file never overlaps a join, and a change that would start a line before a
-  line of an earlier part is refused, because the lines would run out of order. Lines that overlap
-  inside one part keep their overlap.
+  there, so the written file never overlaps a join. A line that would still start at or before a
+  line of an earlier part keeps the time its part gives, and an SRT or WebVTT file is then written
+  in the order the cues start, numbered again in SRT, while an ASS or SSA file keeps its event
+  order. Lines that overlap inside one part keep their overlap.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of
@@ -554,8 +560,8 @@ Subtitles do the writing, through `SubtitleRetimer`, and nothing is written befo
   `SPEECH_READ_PROGRESS` on the same topic with the whole minutes read and the minutes the track
   plays, from the values FFmpeg has written so far and the stream's duration, when a whole minute
   more is read and at most every `SPEECH_PROFILE_READ_PROGRESS_SECONDS`. `app/subtitle-diff` writes
-  it into the waiting state's `[data-speech-read-progress]`, as "12 of 43 minutes read", and
-  draws nothing else.
+  it into the waiting state's `[data-speech-read-progress]`, as "It has read 12 of the video's 43
+  minutes.", and draws nothing else.
 - The panel holds what the check found, the facts behind it, the speech strip, the parts, and the
   cues. The strip has three lanes over the length of the video, the speech, the cues now, and the
   cues after the sync, with each join of a change in parts drawn across the last. The speech lane
@@ -616,7 +622,7 @@ hash is the key the caller gives the track's content.
 | A scan finds a video whose date changed | `tracksFollowedUnchanged($oldVideoId, $newVideoId)` | Does the same when the new row has the size and the edge hash of the old one, and answers whether it did, because a new date alone gives a file a new row while its tracks are the same. |
 | Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original | `subtitleCut($fromFileId, $partFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from | Gives the part the row of the subtitle it was cut from: a checked or waiting row waits with the reason `VideoCut`, an ignored one stays ignored, and a subtitle the page never held is listed as new when the settings keep its language. |
 | A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
-| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold joins it when its timing changed. |
+| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it, because the page lists the subtitles that arrive and those changed from outside Tabularr, and a change Tabularr made is neither. |
 | Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. |
 | A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
@@ -673,9 +679,8 @@ The New Subtitles section of the Scanning settings page holds the settings, each
 
 While List Embedded Subtitles is off, a subtitle track that arrives inside a video counts as
 checked and stays off the list, because the tracks of a downloaded video nearly always match it,
-while the subtitle files downloaded from subtitle sites are the ones that need a check. A track
-whose timing Tabularr changed still joins the page, as "Checked subtitle tracks" below says, so
-the switch decides which tracks arrive and takes no row off the page.
+while the subtitle files downloaded from subtitle sites are the ones that need a check. The switch
+decides which tracks arrive and takes no row off the page.
 
 A row records its subtitle's language in `language`, as an uppercase two-letter code, or NULL
 when it names none. A subtitle file's language is the one `SubtitleLanguageFromName` reads from
@@ -917,9 +922,11 @@ carry from how the video changed, `VideoChange::KeptTiming`, `Cut`, or `Outside`
 the task recorded in `EmbeddedTrackFacts` on the file's item data:
 
 - A track a task kept keeps its row and its check.
-- A track whose timing a task changed waits again, whether a task run or a sync in Edit Subtitles
-  changed it, because only a person marks a track as checked. Sync Embedded Subtitles and Fix
-  Embedded Subtitles record the tracks they retime.
+- A track whose timing a task changed waits again when the page holds it, whether a task run or a
+  sync in Edit Subtitles changed it, because only a person marks a track as checked, and stays off
+  the page when the page did not hold it, because the page lists the subtitles that arrive and
+  those changed from outside Tabularr. Sync Embedded Subtitles and Fix Embedded Subtitles record
+  the tracks they retime.
 - Every track of a video a task cut, split, or joined waits again when it was checked.
 - A new track that no old track explains holds a file Embed Subtitles recorded when its language
   and its line count agree. The file's row and its check move into the track, which is how a
@@ -938,12 +945,12 @@ the task recorded in `EmbeddedTrackFacts` on the file's item data:
 While List Embedded Subtitles is off, which is its default, a track that arrives inside a video
 gets no row, because subtitles inside a downloaded video were nearly always checked by the
 uploader or come from the streaming service the video came from. Such a track counts as checked,
-so a retime by a task lists it with the reason `TimingChanged`, because Tabularr changed its
-timing. A cut lists every track the page did not hold with `VideoCut`, whichever way the switch
-is set, and a file Tabularr embeds keeps its row either way. While the switch is on, a track in
-a new video is listed, a new track a task adds is listed, and a track the page never held joins
-it as a new subtitle when a task retimes it, as a file does. While List New Subtitles is off,
-nothing joins the page, and the rows it holds still follow their tracks.
+and a retime by a task leaves it off the page, as it leaves off a track the page never held while
+the switch is on, because a timing change Tabularr makes adds no subtitle to the page. A cut
+lists every track the page did not hold with `VideoCut`, whichever way the switch is set, and a
+file Tabularr embeds keeps its row either way. While the switch is on, a track in a new video is
+listed and a new track a task adds is listed. While List New Subtitles is off, nothing joins the
+page, and the rows it holds still follow their tracks.
 
 `SubtitleChecks::listLibrary()` lists every subtitle track MediaInfo read inside the library's
 videos too while List Embedded Subtitles is on, through `SubtitleCheckRepository::listLibraryTracks()`,

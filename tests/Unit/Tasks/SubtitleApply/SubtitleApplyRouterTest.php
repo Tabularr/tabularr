@@ -257,18 +257,26 @@ final class SubtitleApplyRouterTest extends TestCase
         self::assertSame(['line:135' => 'keep'], $files->getValue()->entries()[0]->lineOverrides);
     }
 
-    /** Basic Sync moves every line, and a choice of a cue, or a sync that removes a line, is not one a sync applies. */
+    /**
+     * Basic Sync moves every line, so it applies no choice of a line, and a sync against the audio
+     * applies only choices of lines: Keep, and the Remove that Take Out sends while Keep Every Line
+     * is on.
+     */
     public function testASyncRefusesChoicesItDoesNotApply(): void
     {
         $routing = $this->route(SubtitleApplyAction::Sync, [
             ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['line:135' => 'keep']],
         ], ['offset_ms' => 1500]);
-        $removing = $this->route(SubtitleApplyAction::Sync, [
+        $cueChoice = $this->route(SubtitleApplyAction::Sync, [
+            ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['cue:135' => 'remove']],
+        ], ['sync_method' => 'speech']);
+        $takenOut = $this->route(SubtitleApplyAction::Sync, [
             ['key' => $this->key($this->pilot, '.en.srt'), 'line_overrides' => ['line:135' => 'remove']],
         ], ['sync_method' => 'speech']);
 
         self::assertSame(SubtitleApplyRouter::REASON_LINE_CHOICES, $routing->refused[0]['reason'] ?? '');
-        self::assertSame(SubtitleApplyRouter::REASON_LINE_CHOICES, $removing->refused[0]['reason'] ?? '');
+        self::assertSame(SubtitleApplyRouter::REASON_LINE_CHOICES, $cueChoice->refused[0]['reason'] ?? '');
+        self::assertSame([], $takenOut->refused);
     }
 
     /** Basic Sync sends a file of any text format to its file task and an SRT track to its video task. */

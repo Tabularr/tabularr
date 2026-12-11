@@ -26,6 +26,17 @@ export const KEPT_LINE = "line:";
 /** @type {"now" | "after"} */
 let view = "after";
 
+/**
+ * The row of the strip a click last started the video from, whose line the marked row follows
+ * while the video plays, or null once a person scrolls the lines or plays a line of the table.
+ *
+ * @type {StripLane | null}
+ */
+let followLane = null;
+
+/** The players whose playhead the marked row listens to, each once. */
+const followed = new WeakSet();
+
 /** Starts a new step with the video showing the subtitle after the sync. */
 export function resetSpeech() {
     view = "after";
@@ -267,8 +278,57 @@ function jumpTo(lane, ms) {
     if (player && host instanceof HTMLElement && !host.hidden) {
         player.seek(at / 1000);
         player.play();
+        followPlayback(root, player, name);
     }
 }
+
+/**
+ * Keeps the marked row on the line the video plays after a click on the strip, as the line list
+ * beside the video does with Follow Video on: the last line that starts at or before the
+ * playhead on the row of the strip that was clicked, scrolled into view when it changes.
+ *
+ * @param {Element} root
+ * @param {NonNullable<ReturnType<typeof stepPlayer>>} player
+ * @param {StripLane} lane
+ */
+function followPlayback(root, player, lane) {
+    followLane = lane;
+    if (followed.has(player)) {
+        return;
+    }
+    followed.add(player);
+    player.onTimeUpdate((seconds) => {
+        const panel = root.querySelector("[data-speech-panel]");
+        if (followLane === null || !(panel instanceof HTMLElement)) {
+            return;
+        }
+        const line = lineAt(panel, followLane, panel.dataset.hasAfter === "1" ? view : "now", seconds * 1000);
+        if (line && !line.row.classList.contains("is-located")) {
+            showRow(line.row);
+        }
+    });
+}
+
+/**
+ * Stops the marked row following the video when a person scrolls the lines with the wheel, a
+ * touch, or the scroll bar, so the lines stay where the person put them.
+ *
+ * @param {Event} event
+ */
+function onLinesScrolledByHand(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const scroller = target?.closest(".sm-sync-scroll");
+    if (followLane === null || !scroller || target?.closest("[data-speech-strip]")) {
+        return;
+    }
+    if (event.type !== "pointerdown" || target === scroller) {
+        followLane = null;
+    }
+}
+
+document.addEventListener("wheel", onLinesScrolledByHand, {passive: true});
+document.addEventListener("touchstart", onLinesScrolledByHand, {passive: true});
+document.addEventListener("pointerdown", onLinesScrolledByHand);
 
 /**
  * Keeps a row of the strip's point for a screen reader and for the keys.
@@ -430,6 +490,7 @@ registerActions({
             view = "after";
             paintSpeech(root);
         }
+        followLane = null;
         player.seek(seekSeconds(element, panel.dataset.hasAfter === "1" ? view : "now"));
         player.play();
     },
@@ -449,7 +510,8 @@ registerActions({
         const key = focusKey();
         const line = Math.trunc(Number(element.dataset.line || 0));
         if (key && line > 0) {
-            setChoice(key, `${KEPT_LINE}${line}`, element.dataset.choice === "keep" ? "keep" : "");
+            const choice = element.dataset.choice;
+            setChoice(key, `${KEPT_LINE}${line}`, choice === "keep" || choice === "remove" ? choice : "");
             requestStepRender();
         }
     },

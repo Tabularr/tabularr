@@ -213,10 +213,10 @@ class SpeechChecks
     /**
      * Runs the checks that wait and whose video's profile is kept now, and settles those whose
      * profile could not be read with the reason. A check whose profile is not read yet keeps
-     * waiting, and so does one whose track waits to be extracted.
+     * waiting, and so does one whose track waits to be extracted, which the answer counts.
      *
      * @param Closure(): bool $shouldStop Asked before each check; a yes ends the run.
-     * @return Result<list<SpeechCheckRow>> The checks it settled.
+     * @return Result<SpeechChecksRun> The checks it settled, and how many wait for an extraction.
      */
     public function runOwed(Closure $shouldStop): Result
     {
@@ -225,11 +225,16 @@ class SpeechChecks
             return $owed;
         }
         $settled = [];
+        $extracting = 0;
         foreach ($owed->getValue() as $row) {
             if ($shouldStop()) {
                 break;
             }
             $check = $this->settle($row);
+            if ($check === false) {
+                $extracting++;
+                continue;
+            }
             if ($check === null) {
                 continue;
             }
@@ -240,7 +245,7 @@ class SpeechChecks
             $settled[] = new SpeechCheckRow($row->key, $row->subject, $row->audioStream, $row->askedByPerson, $row->askedAt, $check, $row->videoPath);
         }
 
-        return Result::successWithArray($settled, 'Ran ' . count($settled) . ' check(s) against the audio.', LogLevel::Debug);
+        return Result::successWithObject(new SpeechChecksRun($settled, $extracting), 'Ran ' . count($settled) . ' check(s) against the audio.', LogLevel::Debug);
     }
 
     /**
@@ -277,13 +282,14 @@ class SpeechChecks
     }
 
     /**
-     * What a waiting check found, or null while it still waits. A subtitle whose cues cannot be
-     * read has nothing to check, so its check is taken away. A video that changed on its drive
-     * since the last scan is settled with that reason, because the next scan gives the subtitle a
-     * new check, and a check whose profile is neither kept nor asked for asks for it again, so no
-     * check waits for a read that never comes.
+     * What a waiting check found, null while it still waits for its profile, or false while its
+     * track waits for its video's tracks to be extracted. A subtitle whose cues cannot be read has
+     * nothing to check, so its check is taken away. A video that changed on its drive since the
+     * last scan is settled with that reason, because the next scan gives the subtitle a new check,
+     * and a check whose profile is neither kept nor asked for asks for it again, so no check waits
+     * for a read that never comes.
      */
-    private function settle(SpeechCheckRow $row): ?SpeechCheck
+    private function settle(SpeechCheckRow $row): SpeechCheck|false|null
     {
         $videoId = $row->subject->videoId;
         $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
@@ -304,7 +310,7 @@ class SpeechChecks
         }
         $cues = $this->cuesOf($row);
         if ($cues === false) {
-            return null;
+            return false;
         }
         if ($cues === null) {
             $this->store->forget($row)->log($this->resultHandler, __METHOD__);

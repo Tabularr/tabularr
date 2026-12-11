@@ -1020,7 +1020,9 @@ final readonly class SpeechSearch
      * {@see SpeechAligner::SURE_WINDOW_LINES} lines finds its own best shift within
      * {@see SpeechAligner::STANDOUT_AGREE_MS} of it. Another video's subtitle stands at most about
      * four spreads above chance where a window agrees with it, because its best is the largest of
-     * many chance scores.
+     * many chance scores. No window may need a place of its own, as {@see needsItsOwnPlace()}
+     * says, because the whole file's change is then right for some stretches only, as in a
+     * subtitle with ad breaks or a recut video, whose pieces the search found too unsure to take.
      *
      * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
      * @param list<array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>}> $windows
@@ -1030,13 +1032,80 @@ final readonly class SpeechSearch
         if ($whole['standout'] < SpeechAligner::STANDOUT) {
             return false;
         }
+        $agrees = false;
         foreach ($windows as $window) {
-            if ($window['b'] - $window['a'] >= SpeechAligner::SURE_WINDOW_LINES && abs($window['offsetMs'] - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
-                return true;
+            if ($window['b'] - $window['a'] < SpeechAligner::SURE_WINDOW_LINES) {
+                continue;
+            }
+            if (abs($window['offsetMs'] - $whole['offsetMs']) <= SpeechAligner::STANDOUT_AGREE_MS) {
+                $agrees = true;
+            } elseif ($this->needsItsOwnPlace($window, $whole)) {
+                return false;
             }
         }
 
-        return false;
+        return $agrees;
+    }
+
+    /**
+     * Whether a window that disagrees with the whole file's change needs a place of its own: most
+     * of its lines start inside the video under that change, its own best shift beats the
+     * runner-up by {@see SpeechAligner::OWN_PLACE_RATIO}, the whole file's change scores its lines
+     * less than {@see SpeechAligner::OWN_PLACE_FIT} spreads above the scores of the shifts far
+     * from it, which is where chance puts them, and its own best shift stands at least
+     * {@see SpeechAligner::OWN_PLACE_GAP} spreads higher above chance than that. A window of lines
+     * the speech fits nowhere, as the lyrics of a closing song, beats no runner-up, a window of
+     * loosely timed lines over sparse speech finds its own best barely higher than the whole
+     * file's change, and the lines a change puts before the start of the video are taken out
+     * rather than placed wrong.
+     *
+     * @param array{a: int, b: int, offsetMs: int, ratio: float, sure: bool, peaks: list<int>} $window
+     * @param array{offsetMs: int, factor: float, ratio: float, score: float, standout: float} $whole
+     */
+    private function needsItsOwnPlace(array $window, array $whole): bool
+    {
+        if ($window['ratio'] < SpeechAligner::OWN_PLACE_RATIO) {
+            return false;
+        }
+        $durationMs = $this->signals->durationMs();
+        $inside = 0;
+        for ($i = $window['a']; $i <= $window['b']; $i++) {
+            $at = $this->starts[$i] * $whole['factor'] + $whole['offsetMs'];
+            $inside += $at >= 0 && $at <= $durationMs ? 1 : 0;
+        }
+        if ($inside * 2 < $window['b'] - $window['a'] + 1) {
+            return false;
+        }
+        $unit = SpeechSignals::COARSE_MS;
+        $reach = intdiv(SpeechAligner::MAX_SHIFT_MS, $unit);
+        $center = intdiv($whole['offsetMs'], $unit);
+        $fit = self::spreadsAboveChance($this->scores($window['a'], $window['b'], $whole['factor'], $center - $reach, $center + $reach), $center);
+        if ($fit >= SpeechAligner::OWN_PLACE_FIT) {
+            return false;
+        }
+        $own = intdiv($window['offsetMs'], $unit);
+        $found = self::judge($this->scores($window['a'], $window['b'], $whole['factor'], $own - $reach, $own + $reach), $unit);
+
+        return $found['standout'] - $fit >= SpeechAligner::OWN_PLACE_GAP;
+    }
+
+    /**
+     * How many spreads the score at one lag stands above the mean of the scores more than
+     * {@see SpeechAligner::CHANCE_MS} from it, as {@see judge()} measures the best's standout.
+     *
+     * @param array<int, float> $scores Keyed by the lag in coarse units.
+     */
+    private static function spreadsAboveChance(array $scores, int $lag): float
+    {
+        $chance = intdiv(SpeechAligner::CHANCE_MS, SpeechSignals::COARSE_MS);
+        $far = array_values(array_filter($scores, static fn(int $other): bool => abs($other - $lag) > $chance, ARRAY_FILTER_USE_KEY));
+        if (count($far) < 2) {
+            return 0.0;
+        }
+        $mean = array_sum($far) / count($far);
+        $spread = sqrt(max(0.0, array_sum(array_map(static fn(float $score): float => ($score - $mean) ** 2, $far)) / count($far)));
+
+        return $spread <= 1e-9 ? 0.0 : (($scores[$lag] ?? $mean) - $mean) / $spread;
     }
 
     /**

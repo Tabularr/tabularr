@@ -37,6 +37,7 @@ use App\MediaServer\Sync\MediaServerWalkCover;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\FakeMediaServerSyncAdapter;
 use Tests\Support\LargeLibraryTargetRepository;
@@ -1167,7 +1168,7 @@ final class MediaServerSyncPipelineTest extends TestCase
         $this->pipeline(reach: $reach, runWatch: $watch)->syncAll($adapter, MediaServerService::from('plex'), new stdClass());
 
         self::assertSame(
-            'Plex was left out, so nothing was read from it, because it has been unavailable since 2026-12-09 08:00:00. Nothing is accepting connections at plex.local:32400.',
+            UnbrokenTimes::in('Plex was left out, so nothing was read from it, because it has been unavailable since 2026-12-09 08:00:00. Nothing is accepting connections at plex.local:32400.'),
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
         );
     }

@@ -251,6 +251,22 @@ final class SpeechAlignerTest extends TestCase
         self::assertLessThan(SpeechAligner::MIN_SURE_SHARE, $alignment->sureShare);
     }
 
+    public function testRefusesOneShiftThatStandsOutWhereAStretchOfLinesHasAPlaceOfItsOwn(): void
+    {
+        // An episode's subtitle with an ad break of a minute before each quarter that the video
+        // lacks. In its dense dialogue no piece is sure, and the whole file's best shift, right for
+        // the last quarter only, stands far above chance, which once lined every line up by it,
+        // though the first quarters each have a place of their own a minute or more away.
+        $episode = self::read('Greys Anatomy S10E09.en.srt', 0);
+        $profile = (string) gzuncompress((string) file_get_contents(self::FIXTURES . 'Greys Anatomy S10E09.profile.zlib'));
+        $count = count($episode);
+        [$lines] = self::subtitleAds($episode, [intdiv($count, 4), intdiv($count, 2), intdiv($count * 3, 4)], 60_000);
+
+        $alignment = (new SpeechAligner())->align($profile, self::cues($lines));
+
+        self::assertTrue($alignment->isRefused(), 'Lined up by ' . ($alignment->parts[0]->offsetMs ?? 0) . ' ms with a ratio of ' . $alignment->ratio . '.');
+    }
+
     public function testFindsThePalSpeedAmongTheSpeedsOfTheFrameRate(): void
     {
         [$lines, , $profile] = self::broken('pal');

@@ -16,6 +16,7 @@ use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use DOMDocument;
 use DOMElement;
+use DOMNodeList;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +55,24 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
         $cell = self::cell(self::render(self::STRIP, ['newSubtitleId' => 8, 'alerts' => $alerts, 'waiting' => true]), 'ns-strip-alerts');
 
         self::assertCellIsOneComponent($cell, ['Ends 96 min late'], ['Lines missing'], []);
+    }
+
+    /**
+     * The strip sits in Edit Subtitles, so the tooltip of a chip there names only the step a click
+     * opens, while the row of New Subtitles says the step opens in Edit Subtitles.
+     */
+    public function testTheStripsChipNamesOnlyTheStepItOpens(): void
+    {
+        $alert = new NewSubtitleAlert('Lines 2.8 s late', 'The lines start 2.8 s after the speech.', BadgeTone::Warning, step: SubtitleAction::Sync);
+
+        $cell = self::cell(self::render(self::STRIP, ['newSubtitleId' => 8, 'alerts' => [$alert], 'waiting' => true]), 'ns-strip-alerts');
+        $buttons = (new DOMXPath($cell->ownerDocument ?? new DOMDocument()))->query('./button', $cell);
+        self::assertInstanceOf(DOMNodeList::class, $buttons);
+        $chip = $buttons->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $chip);
+        self::assertSame('The lines start 2.8 s after the speech. Click the alert to open Basic Sync.', $chip->getAttribute('data-tooltip'));
+        self::assertSame('Click the alert to open Basic Sync in Edit Subtitles.', $alert->stepSentence());
     }
 
     /**

@@ -26,6 +26,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Tasks\StageRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
@@ -98,7 +99,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         self::assertSame('completed_with_errors', $result->getValue()->terminalStatus());
         self::assertSame([], $this->server->reads);
         self::assertSame(
-            'Plex was left out, so its watch history was not restored, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.',
+            UnbrokenTimes::in('Plex was left out, so its watch history was not restored, because it has been unavailable since 2026-12-10 09:00:00. Plex did not answer at 127.0.0.1:32400; nothing is accepting connections there.'),
             $result->getMessage(),
         );
     }

@@ -14,6 +14,7 @@ namespace App\Core\Utils;
  * |--------------------------|-----------------|
  * | `event()`, `eventHtml()` | an event timestamp, obeying the setting |
  * | `absolute()`             | always absolute, in the configured timezone |
+ * | `absoluteUnbroken()`     | the same, which a line never breaks inside |
  * | `logLine()`              | absolute, in the configured timezone with an explicit offset |
  * | `styled()`               | a media-table per-column style the user chose |
  * | `periodLabel()`          | a folder-growth chart bucket label |
@@ -268,6 +269,16 @@ class DateFormatter
     {
         $ts = $this->parseTimestamp($value);
         return $ts === null ? $fallback : $this->absoluteTs($ts);
+    }
+
+    /**
+     * The same moment as {@see absolute()}, joined by a no-break hyphen and a no-break space,
+     * so a browser never ends a line inside it, as it would after "2026-" in a toast or a
+     * tooltip that names when a connection became unavailable.
+     */
+    public function absoluteUnbroken(int|string|null $value, string $fallback = '—'): string
+    {
+        return strtr($this->absolute($value, $fallback), ['-' => "\u{2011}", ' ' => "\u{00A0}"]);
     }
 
     /**

@@ -88,7 +88,7 @@ class SpeechProfiles
     }
 
     /**
-     * Drops the profiles that Audio Reading Retention and Most Space for Speech Profiles no longer
+     * Drops the profiles that Audio Reading Retention and Most Space for Audio Readings no longer
      * keep: those not used for its days, those of files gone or changed, and past the size the
      * least recently used, and the asks refused that long ago or whose file is gone.
      *
