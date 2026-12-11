@@ -550,11 +550,11 @@ All notable changes to this project are documented here. The format follows
   reads, for example, The library "Foreign Shows Q" cannot use the path "Q:\No Such Folder". The
   folder does not exist, though the folder above it (Q:) does., where it named the library by its
   key, as in "for library foreign-shows-q".
-- **Tracks — Regional languages show their names in the Edit Tracks language picker and their
+- **UI — Regional languages show their names in the Edit Tracks language picker and their
   whole tag in the Tracks Preset Builder's Result.** The picker lists pt-BR as pt-BR Portuguese
   (Brazil) and es-419 as es-419 Spanish (Latin America), as the Language field shows them, and the
   Result shows a pt-BR track as pt-BR and an es-419 track as es-419, where it showed pt and es.
-- **Tracks — The Preset list of the Tracks Preset Builder is as wide as the Preset list of the
+- **UI — The Preset list of the Tracks Preset Builder is as wide as the Preset list of the
   Column, Filter, and Style Preset Builders.** A long preset name is cut there as it is in the other
   builders, and the Name field beside it shows the whole name.
 
@@ -2352,7 +2352,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Tracks — Edit Tracks shows every Info chip whole in windows from about 1140 to 1400 pixels
+- **UI — Edit Tracks shows every Info chip whole in windows from about 1140 to 1400 pixels
   wide.** A list narrower than 1313 pixels puts each track on two lines, as it already did in a
   1024 pixel window, so the chips of a 4K Dolby Vision video no longer read "4… 2… 1… D…".
 - **Library — The Add Library Path dialog names every path as Show Paths As says.** With Client
