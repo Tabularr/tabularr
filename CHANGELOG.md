@@ -2500,6 +2500,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A check against the audio kept from before an update meets the rule on parts that cross.**
+  A check kept from before Sync to Audio refused answers whose parts cross could still offer such an
+  answer. The update checks every kept answer that moves the lines in several parts again, from the
+  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check.
+- **UI — Sync to Audio writes a refused answer's times as unchanged.** The New Start and New End of
+  an answer that moves no line were in the color of a change.
+- **UI — A Delete and Blacklist that Bazarr refuses says Bazarr's answer in plain words.** The toast
+  wrote Bazarr's address and "HTTP 500", broken in the middle of a word, and now says, for example,
+  that Bazarr cannot find the subtitle file or is not allowed to change it. The log keeps the full
+  answer.
 - **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
   scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
   line kept after a line that runs past the next part's start began with that next part, so three

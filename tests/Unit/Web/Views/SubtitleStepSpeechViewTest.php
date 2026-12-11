@@ -79,6 +79,25 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame('Takes this line out, because the video lacks its scene.', (self::nodes($html, '//tr[td[1]="4"]//button[@data-choice="remove"]')[0] ?? null)?->getAttribute('data-tooltip'));
     }
 
+    /**
+     * A refused answer moves no line, so its table writes the new times as unchanged rather than in
+     * the color of a change, and an answer that moves lines keeps that color.
+     */
+    public function testARefusedAnswerShowsItsTimesAsUnchanged(): void
+    {
+        $panel = self::panel();
+        $rows = [];
+        foreach ([1, 2, 3] as $n) {
+            $rows[] = ['keep' => '', 'n' => $n, 'startMs' => $n * 4_000, 'endMs' => $n * 4_000 + 2_000, 'start' => '00:00:0' . $n . ',000', 'end' => '00:00:0' . $n . ',500',
+                'newStartMs' => $n * 4_000, 'newEndMs' => $n * 4_000 + 2_000, 'newStart' => '00:00:0' . $n . ',000', 'newEnd' => '00:00:0' . $n . ',500',
+                'removed' => false, 'join' => false, 'lines' => ['Line ' . $n . '.'], 'class' => ''];
+        }
+        $refused = self::render([...$panel, 'kind' => 'unclear', 'found' => '', 'refusal' => 'Not synced, because the audio lines the subtitle up in parts that cross one another.', 'parts' => [], 'takenOut' => '', 'rows' => $rows]);
+
+        self::assertCount(1, self::nodes($refused, '//table[contains(@class, "sm-speech-cues")][contains(@class, "is-unchanged")]'));
+        self::assertCount(0, self::nodes(self::render($panel), '//table[contains(@class, "is-unchanged")]'));
+    }
+
     /** While the audio is read, the step says that the read may take a few minutes and holds the place where its progress shows. */
     public function testTheWaitingStepSaysTheReadMayTakeAFewMinutes(): void
     {
