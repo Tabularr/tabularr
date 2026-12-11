@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Speech\SpeechSync;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFileInstall;
@@ -131,7 +132,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         if ($refusal !== null) {
             return $this->planSkip($refusal, $path, LogCategory::forClass(self::class));
         }
-        if ($this->planAdmission->carriesLineChoices($path)) {
+        if ($this->planAdmission->carriesLineChoices($path) && !$this->keepsLines($path)) {
             return $this->lineChoiceSkip($path, LogCategory::forClass(self::class));
         }
         $speech = SubtitleSyncTaskOption::againstTheSpeech($this->taskOptions);
@@ -250,6 +251,26 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return ItemResult::skipped(TaskSkip::of(self::IN_SYNC_WITH_SPEECH));
         }
 
-        return $check->change() ?? ItemResult::skipped(TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechCheckWords::reason($check)));
+        $change = $check->change();
+        if ($change === null) {
+            return ItemResult::skipped(TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechCheckWords::reason($check)));
+        }
+
+        return SpeechKeptLines::applied(
+            $change,
+            $cues->getValue()->cues,
+            SubtitleSyncTaskOption::keepsEveryLine($this->taskOptions),
+            SpeechKeptLines::linesOf($this->planAdmission->lineOverrides($taskRunFile->getRealPath())) ?? [],
+        );
+    }
+
+    /**
+     * Whether the file's choices from Edit Subtitles keep lines a sync against the audio would
+     * take out, which this task applies, where every other choice of a cue is one it refuses.
+     */
+    private function keepsLines(string $path): bool
+    {
+        return SubtitleSyncTaskOption::againstTheSpeech($this->taskOptions)
+            && SpeechKeptLines::linesOf($this->planAdmission->lineOverrides($path)) !== null;
     }
 }

@@ -48,6 +48,14 @@ class LockServers
         return $this->notRead ??= $this->reach?->notRead();
     }
 
+    /** The name a person gave the connection by this config key, or the key when it has none. */
+    public function nameOf(string $key): string
+    {
+        $connection = $this->connections->getConnection($key);
+
+        return $connection === null || $connection->name === '' ? $key : $connection->name;
+    }
+
     /** @return list<string> the connection types that have field locks */
     public function types(): array
     {
@@ -78,7 +86,9 @@ class LockServers
         $notRead = $this->notRead();
         $name = $connection->name !== '' ? $connection->name : $connection->id;
         if ($notRead !== null && ($notRead->has($name) || $this->reach?->heldUnavailable($connection, $notRead) === true)) {
-            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Debug)
+                ->withFailureReason(LockRefusal::NotAsked)
+                ->withCategory(LogCategory::forClass(self::class));
         }
         $id = $service->serverId($connection, $baseUrl);
         if ($id->isFailure()) {

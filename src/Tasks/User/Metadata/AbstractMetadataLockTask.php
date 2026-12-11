@@ -72,6 +72,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
     private const string ANOTHER_SERVER = 'Its locks are on another media server';
 
+    #[SkipReason(when: 'The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run\'s message names the server once, and why follows the reason.', blocked: true)]
+    private const string NOT_ASKED = '{server} was not asked';
+
     #[SkipReason(when: 'The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left.', blocked: true)]
     private const string ENDED = 'The run ended before it reached the series or movie';
 
@@ -290,6 +293,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
             LockRefusal::LockedAlready       => TaskSkip::of(self::LOCKED_ALREADY),
             LockRefusal::NothingToUnlock     => TaskSkip::of(self::NOTHING_TO_UNLOCK),
             LockRefusal::AnotherServer       => TaskSkip::of(self::ANOTHER_SERVER),
+            LockRefusal::NotAsked            => TaskSkip::of(self::NOT_ASKED, server: $result->server),
         };
         foreach (self::details($result) as $detail) {
             $skip = $skip->withDetail($detail);

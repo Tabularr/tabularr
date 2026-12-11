@@ -147,34 +147,55 @@ final class FormatScoreBatchPreparationTest extends TestCase
 
     /**
      * On guest 1134 on 2026-12-10, Show Custom Format Score run while the connection monitor held
-     * Lab Sonarr and Lab Radarr wrote a warning for every title, each saying "The media manager",
-     * beside the run's message that named both. A title's line names the connection, and only the
-     * run's first title of each connection writes a warning.
+     * Lab Sonarr and Lab Radarr wrote an Events warning for each connection that read "The custom
+     * format scores of this title could not be read | cause: Lab Radarr has been unavailable since",
+     * which named no title and showed the joining text. Each title's line goes to the task log, and
+     * the run's end writes one warning for each connection and reason, with how many titles it left
+     * unread, and a new run counts its own titles.
      */
     #[DataProvider('scoreTasks')]
-    public function testOnlyTheFirstTitleAConnectionFailedInARunWritesAWarning(bool $upgrade): void
+    public function testARunWarnsOnceForEachConnectionWithTheTitlesItLeftUnread(bool $upgrade): void
     {
         $paths = self::createStub(TitlePathResolver::class);
         $paths->method('getTitlePath')->willReturnCallback(static fn(string $path): string => dirname($path));
         $servarr = self::createStub(ServarrProcessor::class);
         $servarr->method('getEpisodeFilesCustomFormatScores')->willReturn(null);
-        $servarr->method('getKnownFilePathsByTitlePath')->willReturn(Result::dependencyFailure('Main has been unavailable since 2026-12-10 19:59:42.'));
-        $levels = [];
+        $servarr->method('getKnownFilePathsByTitlePath')->willReturnCallback(static fn(string $title): Result => match ($title) {
+            '/library/Beta' => Result::successWithArray(['b.mkv']),
+            '/library/Delta' => Result::dependencyFailure("The request timed out\nThe task log has the error."),
+            default => Result::dependencyFailure('Main has been unavailable since 2026-12-10 19:59:42.'),
+        });
+        /** @var list<array{LogLevel, string}> $logged */
+        $logged = [];
         $results = self::createStub(ResultHandler::class);
-        $results->method('log')->willReturnCallback(static function (Result $result) use (&$levels): Result {
-            $levels[] = $result->getLogLevel();
+        $results->method('log')->willReturnCallback(static function (Result $result) use (&$logged): Result {
+            $logged[] = [$result->getLogLevel(), $result->getMessage()];
 
             return $result;
         });
         $task = $this->task($upgrade, $paths, $servarr, $results);
+        $run = static function (string ...$titles) use ($task, &$logged): array {
+            $logged = [];
+            self::assertTrue($task->prepareDiscovery()->isSuccess());
+            foreach ($titles as $title) {
+                $task->beforeBatch(new BatchContext([new TaskRunFile('/library/' . $title . '/a.mkv')]));
+            }
+            $titleLevels = array_unique(array_column($logged, 0), SORT_REGULAR);
+            self::assertSame([LogLevel::Debug], array_values($titleLevels), "each title's line goes to the task log");
+            $logged = [];
+            $task->afterRun();
 
-        self::assertTrue($task->prepareDiscovery()->isSuccess());
-        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Alpha/a.mkv')]));
-        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Beta/b.mkv')]));
-        self::assertTrue($task->prepareDiscovery()->isSuccess());
-        $task->beforeBatch(new BatchContext([new TaskRunFile('/library/Gamma/c.mkv')]));
+            return $logged;
+        };
 
-        self::assertSame([LogLevel::Warning, LogLevel::Debug, LogLevel::Warning], $levels, 'a new run writes its first title again');
+        self::assertSame([
+            [LogLevel::Warning, 'The custom format scores of 3 titles could not be read, because Main has been unavailable since 2026-12-10 19:59:42.'],
+            [LogLevel::Warning, 'The custom format scores of 1 title could not be read, because Main answered without any custom format scores.'],
+            [LogLevel::Warning, 'The custom format scores of 1 title could not be read from Main. The request timed out.'],
+        ], $run('Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'));
+        self::assertSame([
+            [LogLevel::Warning, 'The custom format scores of 1 title could not be read, because Main has been unavailable since 2026-12-10 19:59:42.'],
+        ], $run('Gamma'), 'a new run counts its own titles');
     }
 
     /** @return iterable<string, array{Result<list<string>>, ItemResolution, string}> */

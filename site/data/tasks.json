@@ -3129,6 +3129,10 @@
                     "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
                 },
                 {
+                    "reason": "{server} was not asked",
+                    "when": "The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run's message names the server once, and why follows the reason."
+                },
+                {
                     "reason": "The run ended before it reached the series or movie",
                     "when": "The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left."
                 }
@@ -13946,6 +13950,17 @@
                     ]
                 },
                 {
+                    "key": "speech_keep_every_line",
+                    "label": "Keep Every Line",
+                    "type": "checkbox",
+                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "default": true,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Audio"
+                    ]
+                },
+                {
                     "key": "offset_ms",
                     "label": "Subtitle Time Offset",
                     "type": "number",
@@ -19156,6 +19171,17 @@
                     ]
                 },
                 {
+                    "key": "speech_keep_every_line",
+                    "label": "Keep Every Line",
+                    "type": "checkbox",
+                    "description": "With Against the Audio, a line the check would take out is kept and moved with the lines around it. A line of a scene the video does not have is still taken out, because it has no place between the lines around it.",
+                    "default": true,
+                    "heading": "Sync",
+                    "names": [
+                        "Against the Audio"
+                    ]
+                },
+                {
                     "key": "offset_ms",
                     "label": "Subtitle Time Offset",
                     "type": "number",
@@ -20852,6 +20878,10 @@
                     "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
                 },
                 {
+                    "reason": "{server} was not asked",
+                    "when": "The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run's message names the server once, and why follows the reason."
+                },
+                {
                     "reason": "The run ended before it reached the series or movie",
                     "when": "The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left."
                 }
@@ -21363,6 +21393,10 @@
                 {
                     "reason": "The name keeps the quality {connection} holds",
                     "when": "Only the quality in the name would change, and *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names. The quality that stays, and where to turn the permission on, follow the reason."
+                },
+                {
+                    "reason": "The name keeps its own quality, not the one {connection} holds",
+                    "when": "Only the quality in the name would change, *Allow Changing File Qualities* is off in the Sonarr or Radarr connection that holds the file, which the reason names, and that Sonarr or Radarr holds another quality than the name carries. The quality it holds, and where to turn the permission on, follow the reason."
                 },
                 {
                     "reason": "The new name is too long",

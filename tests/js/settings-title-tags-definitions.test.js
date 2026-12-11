@@ -115,7 +115,7 @@ describe("the rule dialog", () => {
         document.querySelector("[data-ttag-new-rule]").click();
 
         expect(document.getElementById("ttag-rule-modal").hidden).toBe(false);
-        expect(document.getElementById("ttag-rule-modal-title").textContent).toBe("New Rule");
+        expect(document.getElementById("ttag-rule-modal-title").textContent).toBe("New Auto Tagging Rule");
         expect(document.getElementById("ttag-rule-enabled").checked).toBe(true);
         expect(document.getElementById("ttag-rule-enabled-hidden").value).toBe("1");
         expect(JSON.parse(conditions.openTitleTagRuleConditions.mock.calls[0][0])[0].field).toBe("kind");
@@ -139,7 +139,7 @@ describe("the rule dialog", () => {
         combobox.getCombobox("menu-rule-3").setValue("edit");
 
         await vi.waitFor(() => expect(picked("ttag-rule-tags")).toEqual(["7", "8"]));
-        expect(document.getElementById("ttag-rule-modal-title").textContent).toBe("Edit Rule");
+        expect(document.getElementById("ttag-rule-modal-title").textContent).toBe("Edit Auto Tagging Rule");
         expect(document.getElementById("ttag-rule-id").value).toBe("3");
         expect(document.getElementById("ttag-rule-name").value).toBe("Anime titles");
         expect(combobox.getCombobox("ttag-rule-assignment").getValue()).toBe("maintain");
@@ -208,16 +208,14 @@ describe("the rule dialog", () => {
 describe("the rule menu", () => {
     const RULE = {"data-ttag-rule-id": "3", "data-ttag-rule-name": "Anime titles"};
 
-    it("previews into the rule's own slot", () => {
-        page(row("rule", 3, RULE, ["preview"]));
+    it("opens the rule's preview in a dialog, and puts nothing in the table", () => {
+        page(row("rule", 3, RULE, ["preview"]) + '<div id="ctx-dialog-anchor"></div>');
+        const rows = document.querySelectorAll("tr").length;
 
         combobox.getCombobox("menu-rule-3").setValue("preview");
 
-        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/ui/tags/rules/preview", expect.objectContaining({
-            target: "#title-tag-rule-preview-3",
-            swap: "innerHTML",
-            values: expect.objectContaining({id: "3"}),
-        }));
+        expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/partials/tags/rules/preview?id=3", {target: "#ctx-dialog-anchor", swap: "innerHTML"});
+        expect(document.querySelectorAll("tr")).toHaveLength(rows);
     });
 
     it("runs a rule into the pane once confirmed, and not when declined", async () => {
@@ -248,28 +246,14 @@ describe("the rule menu", () => {
         expect(confirmModule.confirmDialog).toHaveBeenCalledWith(expect.objectContaining({variant: "danger"}));
     });
 
-    it("shows the preview row once the dry run fills its slot", async () => {
-        page(row("rule", 3, RULE, ["preview"]).replace("</tbody>",
-            '<tr class="data-table__detail" hidden><td class="ttag-row-slot" id="title-tag-rule-preview-3"></td></tr></tbody>'));
-        window.htmx.ajax.mockImplementation((method, url, into) => {
-            const slot = document.querySelector(into.target);
-            slot.innerHTML = '<div class="ttag-preview"></div>';
-            slot.dispatchEvent(new CustomEvent("htmx:afterSwap", {bubbles: true}));
-        });
-
-        combobox.getCombobox("menu-rule-3").setValue("preview");
-
-        await vi.waitFor(() => expect(document.querySelector(".data-table__detail").hidden).toBe(false));
-    });
-
-    it("empties a preview slot on its Close and hides its row", () => {
-        page('<table><tbody><tr class="data-table__detail"><td class="ttag-row-slot"><div class="ttag-preview">'
-            + '<button data-ttag-preview-close>Close</button></div></td></tr></tbody></table>');
+    it("empties the rule dialog's Preview Matches on its Close and hides its band", () => {
+        page('<div class="ttag-rule-preview-row"><div id="ttag-rule-preview" class="ttag-row-slot"><div class="ttag-preview">'
+            + '<button data-ttag-preview-close>Close</button></div></div></div>');
 
         document.querySelector("[data-ttag-preview-close]").click();
 
         expect(document.querySelector(".ttag-row-slot").children).toHaveLength(0);
-        expect(document.querySelector(".data-table__detail").hidden).toBe(true);
+        expect(document.querySelector(".ttag-rule-preview-row").hidden).toBe(true);
     });
 });
 
@@ -280,6 +264,7 @@ describe("the policy dialog and menu", () => {
         document.querySelector("[data-ttag-new-policy]").click();
 
         expect(document.getElementById("ttag-policy-modal").hidden).toBe(false);
+        expect(document.getElementById("ttag-policy-modal-title").textContent).toBe("New Safety Policy");
         expect(document.getElementById("ttag-policy-id").value).toBe("");
         expect(document.getElementById("ttag-policy-enabled").checked).toBe(true);
     });
@@ -296,7 +281,7 @@ describe("the policy dialog and menu", () => {
         combobox.getCombobox("menu-policy-5").setValue("edit");
 
         await vi.waitFor(() => expect(picked("ttag-policy-tags")).toEqual(["8"]));
-        expect(document.getElementById("ttag-policy-modal-title").textContent).toBe("Edit Policy");
+        expect(document.getElementById("ttag-policy-modal-title").textContent).toBe("Edit Safety Policy");
         expect(document.getElementById("ttag-policy-name").value).toBe("Protect favorites");
         expect(combobox.getCombobox("ttag-policy-type").getValue()).toBe("block_mutation");
         expect(document.getElementById("ttag-policy-enabled").checked).toBe(false);
@@ -326,25 +311,34 @@ describe("the policy dialog and menu", () => {
     });
 });
 
-describe("the previews of rules a page added", () => {
-    it("asks each once, one after another, however many parts of the answer settle", async () => {
-        page('<table><tbody><tr><td id="title-tag-rule-preview-4"></td></tr><tr><td id="title-tag-rule-preview-9"></td></tr></tbody></table>');
-        /** @type {Array<() => void>} */
-        const finish = [];
-        window.htmx.ajax = vi.fn(() => new Promise((resolve) => finish.push(resolve)));
+describe("the preview of a starter the page added", () => {
+    /** @param {string|null} header */
+    function settle(header) {
         const xhr = new XMLHttpRequest();
-        vi.spyOn(xhr, "getResponseHeader").mockImplementation((name) => (name === "X-Ttag-Starter-Rule" ? "4,9" : null));
-
+        vi.spyOn(xhr, "getResponseHeader").mockImplementation((name) => (name === "X-Ttag-Starter-Rule" ? header : null));
+        // The pane, the nav, and the cards of one answer each settle.
         for (let part = 0; part < 3; part++) {
             document.body.dispatchEvent(new CustomEvent("htmx:afterSettle", {detail: {xhr}, bubbles: true}));
         }
-        await Promise.resolve();
+    }
+
+    it("opens the added rule's preview dialog once, however many parts of the answer settle", () => {
+        page('<table><tbody><tr data-ttag-rule-id="4"><td></td></tr></tbody></table><div id="ctx-dialog-anchor"></div>');
+
+        settle("4");
 
         expect(window.htmx.ajax).toHaveBeenCalledTimes(1);
-        expect(window.htmx.ajax.mock.calls[0][2].target).toBe("#title-tag-rule-preview-4");
-        finish[0]();
-        await vi.waitFor(() => expect(window.htmx.ajax).toHaveBeenCalledTimes(2));
-        expect(window.htmx.ajax.mock.calls[1][2].target).toBe("#title-tag-rule-preview-9");
+        expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/partials/tags/rules/preview?id=4", {target: "#ctx-dialog-anchor", swap: "innerHTML"});
+        expect(document.querySelectorAll("tr")).toHaveLength(1);
+    });
+
+    it("opens nothing for an answer that added no rule", () => {
+        page('<div id="ctx-dialog-anchor"></div>');
+
+        settle(null);
+        settle("");
+
+        expect(window.htmx.ajax).not.toHaveBeenCalled();
     });
 });
 
@@ -622,5 +616,80 @@ describe("Start From", () => {
         expect(document.getElementById("ttag-rule-name").value).toBe("Kids shows");
         expect(picked("ttag-rule-tags")).toEqual(["8"]);
         expect(document.getElementById("ttag-rule-new-tag").hidden).toBe(true);
+    });
+});
+
+describe("Send to Connections for a tag the save makes", () => {
+    const SENDS = "<div id=\"ttag-rule-tags\"></div><div id=\"ttag-rule-sends\"></div>";
+
+    /** Start From 4K, whose tag 4K the library lacks. */
+    function starter4k() {
+        global.fetch = vi.fn((url) => Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(String(url).includes("/starters/fields")
+                ? {ok: true, data: {name: "4K", assignment_mode: "maintain", file_match_mode: "any_file", conditions: [],
+                    tag_id: 0, tag: {label: "4K", color: "", icon: ""}}}
+                : {tags: TAGS, columns: [], styles: []}),
+        }));
+    }
+
+    /** The query of the last request for the list. */
+    function lastSendsQuery() {
+        const calls = window.htmx.ajax.mock.calls.filter((call) => String(call[1]).startsWith("/partials/tags/rules/sends?"));
+        return new URLSearchParams(String(calls[calls.length - 1][1]).split("?")[1]);
+    }
+
+    /**
+     * Types into Output Tags and picks the tag the menu offers, as a person adds a tag by hand.
+     * @param {string} text
+     */
+    async function typeTag(text) {
+        const input = /** @type {HTMLInputElement} */ (document.querySelector("#ttag-rule-tags .token-field-text"));
+        input.value = text;
+        input.focus();
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 250);
+        });
+        input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+    }
+
+    it("lists the sends of a starter's new tag by its name", async () => {
+        page(RULE_MODAL.replace("<div id=\"ttag-rule-tags\"></div>", SENDS) + '<p id="ttag-rule-new-tag" hidden></p>');
+        starter4k();
+
+        await definitions.applyStarter("4k");
+
+        expect(lastSendsQuery().getAll("tag_ids[]")).toEqual(["-1"]);
+        expect(lastSendsQuery().get("new_tag")).toBe("4K");
+    });
+
+    it("lists a tag typed by hand beside the new tag, and drops the new tag once it is taken off", async () => {
+        page(RULE_MODAL.replace("<div id=\"ttag-rule-tags\"></div>", SENDS) + '<p id="ttag-rule-new-tag" hidden></p>');
+        starter4k();
+        await definitions.applyStarter("4k");
+
+        await typeTag("Ani");
+
+        await vi.waitFor(() => expect(lastSendsQuery().getAll("tag_ids[]")).toEqual(["-1", "7"]));
+        expect(lastSendsQuery().get("new_tag")).toBe("4K");
+
+        dialogs.pickerOn("ttag-rule-tags").setSelected([7]);
+        definitions.loadRuleSends();
+
+        expect(lastSendsQuery().getAll("tag_ids[]")).toEqual(["7"]);
+        expect(lastSendsQuery().has("new_tag")).toBe(false);
+    });
+
+    it("names no new tag once Empty Rule drops the starter's tag", async () => {
+        page(RULE_MODAL.replace("<div id=\"ttag-rule-tags\"></div>", SENDS) + '<p id="ttag-rule-new-tag" hidden></p>');
+        starter4k();
+        await definitions.applyStarter("4k");
+
+        await definitions.applyStarter("");
+
+        expect(lastSendsQuery().getAll("tag_ids[]")).toEqual([]);
+        expect(lastSendsQuery().has("new_tag")).toBe(false);
     });
 });

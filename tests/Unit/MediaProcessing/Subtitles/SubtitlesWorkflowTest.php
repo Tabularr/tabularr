@@ -1394,11 +1394,11 @@ final class SubtitlesWorkflowTest extends TestCase
     }
 
     /**
-     * A pipeline that retimes records the tracks it changed on the file, and a plan from Edit
-     * Subtitles marks them as saved there, so the carry of each track's check knows which old
+     * A pipeline that retimes records the tracks it changed on the file, the same with a plan
+     * from Edit Subtitles as without one, so the carry of each track's check knows which old
      * timing no longer holds.
      */
-    public function testARetimingPipelineRecordsTheTracksItChangedAndWhetherAPlanNamedThem(): void
+    public function testARetimingPipelineRecordsTheTracksItChangedWithOrWithoutAPlan(): void
     {
         $this->runOptions->method('isDryRun')->willReturn(false);
         $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
@@ -1418,8 +1418,8 @@ final class SubtitlesWorkflowTest extends TestCase
 
         self::assertSame([true, true, true], array_map(static fn(Result $result): bool => $result->isSuccess(), $results));
 
-        self::assertSame([['uid:33'], []], [EmbeddedTrackFacts::of($free)->retimed, EmbeddedTrackFacts::of($free)->planned]);
-        self::assertSame([['uid:33'], ['uid:33']], [EmbeddedTrackFacts::of($plan)->retimed, EmbeddedTrackFacts::of($plan)->planned]);
+        self::assertSame(['uid:33'], EmbeddedTrackFacts::of($free)->retimed);
+        self::assertSame(['uid:33'], EmbeddedTrackFacts::of($plan)->retimed);
         self::assertSame([], EmbeddedTrackFacts::of($notRetiming)->retimed);
     }
 

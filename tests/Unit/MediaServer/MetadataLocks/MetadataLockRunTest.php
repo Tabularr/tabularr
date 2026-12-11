@@ -828,7 +828,13 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
         self::assertSame(1, $this->plex->identified);
         self::assertSame('Plex did not answer.', $first->failure?->getMessage());
-        self::assertSame('Plex did not answer.', $second->failure?->getMessage());
+        // The series after the first was not asked about, so it is left as it was rather than
+        // counted as a failure, and the run names the server once.
+        self::assertSame(LockResultKind::Refused, $second->kind);
+        self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $second->refusal);
+        self::assertSame('Plex', $second->server);
+        self::assertSame(['Plex did not answer.'], $second->details);
+        self::assertSame('', $run->ended(), 'Series left as they were do not end the run as failures in a row do.');
         self::assertSame(
             'Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 127.0.0.1:32400.',
             $run->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were'),
@@ -844,9 +850,10 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         $locked = $run->lock('/tv/Some Show', $this->paths(['S01E01']), $this->options(), null);
 
         self::assertSame(0, $this->plex->identified);
-        self::assertSame(LockResultKind::Failed, $locked->kind);
-        self::assertSame('Plex has been unavailable since 2026-12-10 09:00:00.', $locked->failure?->getMessage());
-        self::assertSame(\App\Core\Models\LogLevel::Debug, $locked->failure->getLogLevel(), 'The run\'s message names the held server once, so a series writes no row of its own.');
+        // Nothing was asked, so nothing failed: the series is left as it was, and its row says why.
+        self::assertSame(LockResultKind::Refused, $locked->kind);
+        self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $locked->refusal);
+        self::assertSame(['Plex has been unavailable since 2026-12-10 09:00:00.'], $locked->details);
         self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
     }
 

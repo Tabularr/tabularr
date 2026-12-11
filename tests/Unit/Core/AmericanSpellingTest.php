@@ -156,7 +156,8 @@ final class AmericanSpellingTest extends TestCase
      * `ServarrCommandStatus.php` matches the `cancelled` status Sonarr and Radarr send.
      * `css-named-colors.js` holds the CSS named colors, which spell `grey` and `gray` alike.
      * `checks.yml` calls GitHub Actions' `cancelled()`, and the API's files show `colour` as the
-     * example of a field a request may not send.
+     * example of a field a request may not send. The speech sync fixture of Grey's Anatomy and the
+     * test that reads it name the show by its title.
      */
     private const array EXEMPT_FILE_TOKENS = [
         'web/assets/js/app/utf-symbols.js' => ['favourite'],
@@ -167,6 +168,9 @@ final class AmericanSpellingTest extends TestCase
         // The example of a field the API refuses, where a British spelling is the mistake a client makes.
         'api/openapi.json' => ['colour'],
         'api/openapi.yaml' => ['colour'],
+        // A show's title.
+        'tests/Fixtures/SpeechSync/README.md' => ['Greys'],
+        'tests/Unit/MediaProcessing/Subtitles/Timing/SpeechAlignerTest.php' => ['Greys'],
     ];
 
     /**

@@ -16,7 +16,7 @@
     "popover.css": {"kind": "component", "owns": ["popover"]},
     "empty-state.css": {"kind": "component", "owns": ["empty-state"]},
     "spinner.css": {"kind": "component", "owns": ["spinner"]},
-    "badge.css": {"kind": "component", "owns": ["badge"], "inputs": ["--badge-overlay-bg", "--badge-tone-bg", "--badge-tone-border", "--badge-tone-text"]},
+    "badge.css": {"kind": "component", "owns": ["badge", "alert-chip"], "inputs": ["--badge-overlay-bg", "--badge-tone-bg", "--badge-tone-border", "--badge-tone-text"]},
     "state-dot.css": {"kind": "component", "owns": ["state-dot"], "inputs": ["--state-dot-color"]},
     "experimental-notice.css": {"kind": "component", "owns": ["experimental-notice"]},
     "provider-credit.css": {"kind": "component", "owns": ["provider-credit"]},
@@ -272,11 +272,12 @@
     "standalone-shell": {"component": "base.css", "nouns": ["standalone-shell", "standalone-page"]},
     "callout": {"component": "base.css", "nouns": ["callout", "notice", "banner"]}
   },
-  "controls": ["btn", "combobox", "combobox-input", "combobox-icon", "control", "segmented-control", "search-field", "chip", "toolbar-scope-chip", "task-chip", "table-options-step", "col-select-options-btn", "folder-picker__row-enter", "condition-operand-mode", "shared-builder-drag-handle", "shared-builder-row-action", "shared-builder-hamburger-btn", "token-field", "template-input-pick", "lang-field", "track-flag"],
+  "controls": ["btn", "combobox", "combobox-input", "combobox-icon", "control", "segmented-control", "search-field", "chip", "alert-chip", "toolbar-scope-chip", "task-chip", "table-options-step", "col-select-options-btn", "folder-picker__row-enter", "condition-operand-mode", "shared-builder-drag-handle", "shared-builder-row-action", "shared-builder-hamburger-btn", "token-field", "template-input-pick", "lang-field", "track-flag"],
   "containers": ["card", "card__body", "chip-tooltip-host", "modal-body", "modal-form-control", "modal-form-wide", "popover", "drop-zone", "list-head"],
   "presenters": {
     "Badge": "badge", "badgeHtml": "badge", "badgeClass": "badge",
     "StateDot": "state-dot",
+    "AlertChip": "alert-chip",
     "ExperimentalNotice::badge": "badge",
     "ProviderCredit": "provider-credit",
     "OrDivider": "shared-builder-divider",

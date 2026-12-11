@@ -41,9 +41,11 @@ class SpeechProfileFileRead
      * Reads the profile this ask names.
      *
      * @param Closure(): bool $shouldStop Asked while FFmpeg runs; a yes ends the read and leaves the ask waiting.
+     * @param (Closure(float, float|null): void)|null $onRead Hears how many seconds of the chosen track
+     *        FFmpeg has read so far, and how long the track plays, or null when its container does not say.
      * @return Result<SpeechProfileRead>
      */
-    public function read(SpeechProfileAsk $ask, Closure $shouldStop): Result
+    public function read(SpeechProfileAsk $ask, Closure $shouldStop, ?Closure $onRead = null): Result
     {
         if ($ask->filePath === null) {
             $done = $this->asks->done($ask)->log($this->resultHandler, __METHOD__);
@@ -71,7 +73,13 @@ class SpeechProfileFileRead
         }
 
         $started = $this->clock->now();
-        $profile = $this->reader->read($path, $choice->track, $shouldStop)->log($this->resultHandler, __METHOD__);
+        $track = $choice->track;
+        $profile = $this->reader->read(
+            $path,
+            $track,
+            $shouldStop,
+            $onRead === null ? null : static fn(float $seconds) => $onRead($seconds, $track->durationSeconds),
+        )->log($this->resultHandler, __METHOD__);
         if ($profile->isNoOp()) {
             return Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::STOPPED), '', LogLevel::Debug);
         }

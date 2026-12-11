@@ -1178,6 +1178,7 @@ foreach ($mods as $m) {
             SETUP_WEBHOOKS_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::SETUP_WEBHOOKS_UPDATED) ?>,
             EMBEDDED_TEXT_EXTRACTED: <?= ViewEscape::jsonScript(MercureEvents::EMBEDDED_TEXT_EXTRACTED) ?>,
             SPEECH_CHECKED: <?= ViewEscape::jsonScript(MercureEvents::SPEECH_CHECKED) ?>,
+            SPEECH_READ_PROGRESS: <?= ViewEscape::jsonScript(MercureEvents::SPEECH_READ_PROGRESS) ?>,
             MEDIAINFO_READ: <?= ViewEscape::jsonScript(MercureEvents::MEDIAINFO_READ) ?>,
             NOTIFICATION_DELIVERED: <?= ViewEscape::jsonScript(MercureEvents::NOTIFICATION_DELIVERED) ?>,
         },

@@ -450,7 +450,8 @@ class SubtitlesWorkflow
      * it in full and stops before the rewrite.
      *
      * `$retimes` says the fix changes the timing, so the changed tracks are recorded in the
-     * file's {@see EmbeddedTrackFacts}, as saved in Edit Subtitles when a plan names them.
+     * file's {@see EmbeddedTrackFacts} as retimed, so a checked track waits again on New
+     * Subtitles, whether a plan from Edit Subtitles names it or not.
      *
      * @param PlannedTracks|null $planned The tracks a plan names, or null for every SRT track.
      * @param callable(SubtitleTrack, string): Result<string> $fix
@@ -552,7 +553,7 @@ class SubtitlesWorkflow
         if ($retimes) {
             $facts = EmbeddedTrackFacts::of($taskRunFile);
             foreach ($changedTracks as $track) {
-                $facts = $facts->withRetimed(EmbeddedTrackFacts::trackKey($track->getUid(), $track->getStreamOrder() ?? $track->getId()), $planned !== null);
+                $facts = $facts->withRetimed(EmbeddedTrackFacts::trackKey($track->getUid(), $track->getStreamOrder() ?? $track->getId()));
             }
             $facts->recordOn($taskRunFile);
         }

@@ -20,11 +20,22 @@ final class StepStagesTest extends TestCase
         self::assertSame([['One', 'active', ''], ['Two', 'pending', ''], ['Three', 'pending', '']], $rows->rows());
 
         $steps->done('3 removed');
-        $steps->leftOut('Failed: the disk is full');
-        self::assertSame([['One', 'done', '3 removed'], ['Two', 'skipped', 'Failed: the disk is full'], ['Three', 'active', '']], $rows->rows());
+        $steps->failed('The disk is full.');
+        self::assertSame([['One', 'done', '3 removed'], ['Two', 'failed', 'The disk is full.'], ['Three', 'active', '']], $rows->rows());
 
         $steps->done();
         self::assertSame(['Three', 'done', ''], $rows->rows()[2]);
+    }
+
+    /** A step that had nothing to do and a step whose work failed are two states, so a failure never reads "nothing to do". */
+    public function testAStepWithNothingToDoIsNotAFailedStep(): void
+    {
+        $rows = StageRows::watch();
+        $steps = StepStages::declare(['Empty', 'Broken'], $rows->reporter());
+        $steps->leftOut('Nothing was found.');
+        $steps->failed('Lab Plex did not answer.');
+
+        self::assertSame([['Empty', 'skipped', 'Nothing was found.'], ['Broken', 'failed', 'Lab Plex did not answer.']], $rows->rows());
     }
 
     public function testTheRunningStepCountsAndTheRunHasMetrics(): void

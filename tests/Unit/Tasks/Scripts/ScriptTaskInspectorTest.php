@@ -62,6 +62,20 @@ final class ScriptTaskInspectorTest extends TestCase
         self::assertSame('find', $inspection->getValue()->declaration->definition()->getCategory());
     }
 
+    /**
+     * The runner reads a script's #[ReadsConnections] when the run ends, after its files were
+     * changed, so a mark it cannot build is refused when the script loads rather than failing
+     * the run at its end, and a mark it can build is taken.
+     */
+    public function testAConnectionsMarkTheRunnerCanReadIsTaken(): void
+    {
+        $this->place('ReadsConnectionsMark');
+
+        $inspection = $this->inspector()->inspect($this->folder, 'ReadsConnectionsMark.php');
+
+        self::assertTrue($inspection->isSuccess(), $inspection->getMessage());
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function refusedAttributes(): iterable
     {
@@ -73,6 +87,7 @@ final class ScriptTaskInspectorTest extends TestCase
         yield 'a restore in File History' => ['DeclaresFileHistoryRestores', 'declares fileHistoryRestores, and only a built-in task records the track properties that File History writes back'];
         yield 'no attribute' => ['NoTaskAttribute', 'Tabularr\ScriptTasks\NoTaskAttribute carries no #[Task] attribute.'];
         yield 'an attribute that cannot be built' => ['MissingWritesFiles', 'The #[Task] attribute of Tabularr\ScriptTasks\MissingWritesFiles cannot be read'];
+        yield 'a connections mark that cannot be built' => ['UnreadableConnectionMark', 'The #[ReadsConnections] attribute of Tabularr\\ScriptTasks\\UnreadableConnectionMark cannot be read'];
         yield 'options that break the rules' => ['BreaksTheOptionRules', 'keep_small: the checkbox label "small files only" does not start with a verb'];
     }
 

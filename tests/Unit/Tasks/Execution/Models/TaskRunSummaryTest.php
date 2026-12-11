@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Models;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -669,6 +670,38 @@ final class TaskRunSummaryTest extends TestCase
 
         $failing = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
         self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $failing->terminalMessage());
+    }
+
+    /**
+     * A task whose rows are titles counts its rows in its own words, and says what happened to its
+     * blocked rows in its own words, so Lock Titles and Summaries in Media Servers reads "4 of 961
+     * series and movies failed and 957 were left unchanged." rather than files that were blocked.
+     */
+    public function testATaskCountsItsRowsAndItsBlockedRowsInItsOwnWords(): void
+    {
+        $words = new TaskResultWording(row: 'series or movie', rows: 'series and movies', blocked: 'left unchanged');
+
+        $failing = new TaskRunSummary(total: 961, evaluated: 0, failed: 4, skipped: 957, changed: 0, blockedSkipped: 957)->inWords($words);
+        self::assertSame('4 of 961 series and movies failed and 957 were left unchanged.', $failing->terminalMessage());
+        self::assertTrue(TaskRunSummary::isFailureCountSentence($failing->terminalMessage()));
+
+        $completed = new TaskRunSummary(total: 3, evaluated: 1, failed: 0, skipped: 2, changed: 1, blockedSkipped: 2)->inWords($words);
+        self::assertSame('Completed: of 3 series and movies, 1 was checked, 1 changed, and 2 were left unchanged.', $completed->terminalMessage());
+
+        // A run that left every row as it was says so alone, with no "0 checked" before it.
+        $untouched = new TaskRunSummary(total: 961, evaluated: 0, failed: 0, skipped: 961, changed: 0, blockedSkipped: 961)->inWords($words);
+        self::assertSame('Completed: of 961 series and movies, 961 were left unchanged.', $untouched->terminalMessage());
+
+        // One row left alone reads as one, as a run over two series showed on a lab guest.
+        $one = new TaskRunSummary(total: 2, evaluated: 1, failed: 0, skipped: 1, changed: 0, blockedSkipped: 1)->inWords($words);
+        self::assertSame('Completed: of 2 series and movies, 1 was checked and 1 was left unchanged.', $one->terminalMessage());
+
+        // A task that names only what happened to its blocked rows still counts files.
+        $rescan = new TaskRunSummary(total: 18, evaluated: 14, failed: 0, skipped: 4, changed: 0, blockedSkipped: 4)->inWords(new TaskResultWording(blocked: 'not rescanned'));
+        self::assertSame('Completed: of 18 files, 14 were checked and 4 were not rescanned.', $rescan->terminalMessage());
+
+        $plain = new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2);
+        self::assertSame('1 of 4 files failed, 1 was checked, 1 changed, and 2 were blocked.', $plain->inWords(new TaskResultWording())->terminalMessage());
     }
 
     /** The rest of a run goes on, and its counts say how many files each policy kept. */

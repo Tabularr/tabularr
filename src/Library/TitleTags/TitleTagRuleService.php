@@ -238,6 +238,16 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
     }
 
     /**
+     * The rule with this id, or null when it is gone, which the rule's preview dialog is named after.
+     *
+     * @return Result<TitleTagRule|null>
+     */
+    public function find(int $ruleId): Result
+    {
+        return $this->ruleRepository->findById($ruleId);
+    }
+
+    /**
      * @param list<int> $scopeTitleIds
      * @return Result<TitleTagRulePreview>
      */

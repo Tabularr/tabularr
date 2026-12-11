@@ -160,7 +160,7 @@ final class ServarrProcessorTest extends TestCase
 
         self::assertTrue($resolved->isFailure());
         self::assertSame('Lab Radarr has been unavailable since 2026-12-10 16:46:39.', $resolved->getMessage());
-        self::assertStringStartsWith('Lab Radarr was left out because it has been unavailable since 2026-12-10 16:46:39, so it was not told about the changes.', $watch->sentences());
+        self::assertStringStartsWith('Lab Radarr was left out, so it was not told about the changes, because it has been unavailable since 2026-12-10 16:46:39.', $watch->sentences());
     }
 
     /** The reads the file tasks make of a held Radarr ask nothing, and a write says why in its title's line. */

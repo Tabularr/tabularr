@@ -608,9 +608,10 @@ final class SettingsRegistry
         'speech_sync.new_subtitles' => ['type' => 'string', 'category' => 'library', 'default' => 'every', 'store' => self::STORE_DB],
         'speech_sync.bazarr_check' => ['type' => 'bool', 'category' => 'library', 'default' => '1', 'store' => self::STORE_DB],
         'speech_sync.bazarr_write' => ['type' => 'bool', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB],
-        // Keep Speech Profiles: how many days a video's speech profile is kept after a subtitle
-        // sync last used it, and the most megabytes all of them may take in runtime.db, past
-        // which the least recently used go first. A profile takes about 255 KB for each hour of
+        // Audio Reading Retention is how many days a video's speech profile, which the settings
+        // page calls its audio reading, is kept after a subtitle sync last used it, and Most Space
+        // for Speech Profiles is the most megabytes all of them may take in runtime.db, past which
+        // the least recently used go first. A profile takes about 255 KB for each hour of
         // video and is read again when it is needed after it went. See SpeechProfileStore::prune().
         'speech_profiles.keep_days' => ['type' => 'int', 'category' => 'library', 'default' => '90', 'store' => self::STORE_DB, 'min' => 1, 'max' => 3650, 'advanced' => true],
         'speech_profiles.max_mb' => ['type' => 'int', 'category' => 'library', 'default' => '1024', 'store' => self::STORE_DB, 'min' => 16, 'max' => 102400, 'advanced' => true],
@@ -2469,6 +2470,14 @@ final class SettingsRegistry
      * canceled, which ends the read. A read of a film takes from ten seconds to a few minutes.
      */
     public const int SPEECH_PROFILE_READ_STOP_LOOK_SECONDS = 2;
+
+    /**
+     * The shortest time between two updates of how many minutes of a video's audio a speech
+     * profile read has read, which a Sync to Audio step that waits on the read shows. An update
+     * goes out only when a whole minute more is read, and a slow read of a long film reads a
+     * minute of audio in about two seconds, so this keeps the hub to one update every few seconds.
+     */
+    public const int SPEECH_PROFILE_READ_PROGRESS_SECONDS = 5;
 
     /**
      * Words in an audio track's name, lower case, that mark it as a commentary or a description

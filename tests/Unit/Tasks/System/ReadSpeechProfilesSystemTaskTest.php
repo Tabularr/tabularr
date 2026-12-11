@@ -37,6 +37,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\Realtime\Mercure\Events\SpeechCheckedEvent;
+use App\Realtime\Mercure\Events\SpeechReadProgressEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -80,6 +81,8 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     private ?Closure $duringRead = null;
     /** @var array<int, list<array<string, mixed>>> each file's ffprobe streams, by media file id */
     private array $streams = [];
+    /** @var list<array{float, float}> what the stand-in reports while it reads: the seconds the clock moves on, then the seconds read */
+    private array $readSteps = [];
 
     protected function setUp(): void
     {
@@ -261,6 +264,50 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame(1, (int) $this->db->querySingle('SELECT audio_stream FROM runtime.cache_speech_profiles WHERE media_file_id = 1'), 'The ask that stayed is read in the same run.');
     }
 
+    /**
+     * A run that found nothing to do is not notable, as a quiet run of Get Recent Changes from
+     * Managers and Servers is not, so it adds no row to the Events page, and a run that read a
+     * video is.
+     */
+    public function testARunThatFoundNothingToDoIsNotNotable(): void
+    {
+        $quiet = $this->task(self::createStub(RunOptions::class), null)->execute($this->context(), $this->reporter());
+
+        self::assertTrue($quiet->isSuccess(), $quiet->getMessage());
+        $outcome = $quiet->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('No video was waiting for its audio to be read.', $outcome->message);
+        self::assertFalse($outcome->notable());
+        self::assertSame(LogLevel::Debug, $quiet->getLogLevel());
+
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $read = $this->task(self::createStub(RunOptions::class), null)->execute($this->context(), $this->reporter());
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        $readOutcome = $read->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $readOutcome);
+        self::assertTrue($readOutcome->notable());
+    }
+
+    /**
+     * While FFmpeg reads a long film, the video's topic hears how many whole minutes of how many
+     * are read: the first at once, then only when a whole minute more is read and five seconds
+     * have passed, so a Sync to Audio step that waits says how far the read got.
+     */
+    public function testAReadTellsTheMinutesReadOfTheMinutesTheTrackPlays(): void
+    {
+        $this->video(1, [['codec_name' => 'eac3', 'channels' => 6, 'channel_layout' => '5.1(side)', 'tags' => ['language' => 'eng', 'DURATION' => '00:43:00.000000000']]]);
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->readSteps = [[0, 10.0], [1, 70.0], [5, 130.0], [5, 135.0], [5, 200.0]];
+
+        self::assertSame('Read the audio of 1 video.', $this->runTask());
+
+        $progress = array_values(array_filter($this->published, static fn(array $sent): bool => $sent[1] instanceof SpeechReadProgressEvent));
+        self::assertSame(
+            [['/subtitles/speech/1', 0, 43], ['/subtitles/speech/1', 2, 43], ['/subtitles/speech/1', 3, 43]],
+            array_map(static fn(array $sent): array => [$sent[0], $sent[1]->toArray()['read_minutes'], $sent[1]->toArray()['total_minutes']], $progress),
+        );
+    }
+
     public function testADryRunReadsNothing(): void
     {
         $this->askAt(1, '2026-12-09 10:00:00');
@@ -311,7 +358,13 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
             return Result::successWithArray($tracks);
         });
-        $reader->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop) use ($whileReading): Result {
+        $reader->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead = null) use ($whileReading): Result {
+            foreach ($this->readSteps as [$advance, $seconds]) {
+                $this->clock->advance($advance);
+                if ($onRead !== null) {
+                    $onRead($seconds);
+                }
+            }
             if ($this->duringRead !== null) {
                 ($this->duringRead)($path);
             }
@@ -355,7 +408,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             new BazarrSpeechSync($config, self::createStub(TaskHandler::class), new TaskRegistry(), $handler, $logger),
         );
 
-        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler);
+        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler, $publisher);
     }
 
     /** @param list<array<string, mixed>> $streams */

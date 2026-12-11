@@ -161,7 +161,7 @@ class FileCleanupSystemTask implements ExecutableTask
 
             if ($result->isFailure()) {
                 $failures[] = $step['label'];
-                $stages->leftOut('Failed: ' . rtrim(self::summarize($result), '.'));
+                $stages->failed(rtrim(self::summarize($result), '.') . '.');
                 $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
                 continue;
             }

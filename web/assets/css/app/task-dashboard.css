@@ -199,6 +199,11 @@
     --progress-color: var(--task-result-blocked);
 }
 
+/* A system run that completed with errors has no count of what it did, so its bar takes its status's color. */
+.td-breakdown-errors {
+    --progress-color: var(--task-status-completed-with-errors);
+}
+
 .td-breakdown-skip {
     --progress-color: var(--task-result-skipped);
 }

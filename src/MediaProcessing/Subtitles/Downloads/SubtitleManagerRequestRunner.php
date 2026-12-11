@@ -310,13 +310,19 @@ class SubtitleManagerRequestRunner
     /**
      * Why a request to this subtitle manager is not sent, or null when it is: the subtitle manager
      * did not answer an earlier request of the run, or the connection monitor holds it unavailable.
+     * The person pressed a button for this one request, so a held subtitle manager's sentence says
+     * that the request was not sent, since when the subtitle manager has been unavailable, as the
+     * Connections page of Settings shows it, and what the person can do.
      */
     private function unsent(Connection $connection, ConnectionsNotRead $notRead): ?string
     {
         // A subtitle manager left out for an earlier request is still the one the monitor holds,
         // so its later requests say so too, rather than that it did not answer, which it was never asked.
         if ($notRead->wasLeftOut($connection->name) || !$notRead->has($connection->name) && $this->reach->heldUnavailable($connection, $notRead)) {
-            return $connection->name . ' was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.';
+            $since = rtrim($notRead->briefly($connection->name), '.');
+
+            return 'The request was not sent, because ' . ($since !== '' ? $since : $connection->name . ' is unavailable')
+                . '. Check ' . $connection->name . ' on the Connections page of Settings, and try again once it is available.';
         }
         if ($notRead->has($connection->name)) {
             return $connection->name . ' did not answer an earlier request of this run, so Tabularr did not send this one.';

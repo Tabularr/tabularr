@@ -13,6 +13,12 @@ use App\Core\ScriptTaskApi;
 #[ScriptTaskApi('The base constructor takes it, and Result::log() needs it.')]
 class ResultHandler
 {
+    /**
+     * Joins each cause's message to the line of the result it caused. A log keeps the join, and
+     * {@see \App\Core\Events\EventSentences} makes each cause its own sentence in an Events row.
+     */
+    public const string CAUSE_JOIN = ' | cause: ';
+
     public function __construct(
         private readonly LoggerInterface $logger,
     ) {}
@@ -50,7 +56,7 @@ class ResultHandler
         while ($cause !== null && $depth < 5) {
             $causeMessage = trim($cause->getMessage());
             if ($causeMessage !== '' && !str_contains($message, $causeMessage)) {
-                $message .= ' | cause: ' . $causeMessage;
+                $message .= self::CAUSE_JOIN . $causeMessage;
             }
             $cause->markHandled();
             $cause = $cause->getCause();

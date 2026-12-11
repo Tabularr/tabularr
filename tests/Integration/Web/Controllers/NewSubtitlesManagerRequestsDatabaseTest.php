@@ -284,7 +284,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         $before = $this->controller()->strip(new Request('GET', '/partials/new-subtitles/strip/' . self::ROW, routeParams: ['id' => (string) self::ROW]))->getBody();
         self::assertStringContainsString('data-new-subtitle-id="' . self::ROW . '"', $before);
-        self::assertStringContainsString('>Ads found</span>', $before, 'The cleaner would remove the advertisement.');
+        self::assertStringContainsString('>Ads found</button>', $before, 'The cleaner would remove the advertisement.');
         self::assertStringContainsString('The cleaner would remove 1 cue as an advertisement, such as &quot;Advertise your product or brand here, contact www.OpenSubtitles.org today&quot;. Clean in Edit Subtitles removes it.', $before, 'The tooltip gives the count and an example.');
         self::assertStringNotContainsString('subtitles.open-clean', $before, 'The strip has no Clean button.');
         self::assertStringNotContainsString('This subtitle waits', $before, 'The strip does not say where the subtitle came from.');

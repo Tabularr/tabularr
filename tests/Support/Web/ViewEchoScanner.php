@@ -392,6 +392,11 @@ final class ViewEchoScanner
         'Badge::close' => \App\Web\Presenters\Badge::class,
         // Several badges as a line of parts, each drawn through `Badge::html()`.
         'Badge::parts' => \App\Web\Presenters\Badge::class,
+        // An alert chip is a badge drawn through `Badge::html()`, whose label, tooltip and
+        // attributes it escapes, and its tone and icon are enum cases.
+        'AlertChip::state' => \App\Web\Presenters\AlertChip::class,
+        'AlertChip::note' => \App\Web\Presenters\AlertChip::class,
+        'AlertChip::opener' => \App\Web\Presenters\AlertChip::class,
         // An ID escapes the ID, its shortened text and its band part inside a fixed span.
         'IdNumber::html' => \App\Web\Presenters\IdNumber::class,
         // A callout's start escapes its element, classes and every attribute name and value it

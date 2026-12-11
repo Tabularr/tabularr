@@ -30,6 +30,8 @@ use App\Core\Files\WritePolicy;
 use App\Core\Health\SystemHealthService;
 use App\Core\Http\HttpClient;
 use App\Core\Lifecycle\InstallShape;
+use App\Core\Lifecycle\LaunchId;
+use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\ConsoleSink;
 use App\Core\Logging\LogClock;
 use App\Core\Logging\Logger;
@@ -450,6 +452,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
                 $this->logger,
             ),
             new DesktopOpener(new RecordingDesktopSpawner(), platform: HostPlatform::Linux),
+            launches: new LaunchLatch($this->runtimeDir),
         );
         $this->request = new Request('GET', '/', [], ['host' => 'bootbox:7676']);
     }
@@ -512,6 +515,37 @@ final class WebRuntimeBootstrapperTest extends TestCase
         self::assertSame([[EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())]], $this->events);
         self::assertSame(1, $this->catalogSyncs, 'The task catalog table syncs once at boot, not per request.');
         self::assertSame(1, $this->builtInSyncs, 'The built-in task presets sync once at boot, not per request.');
+    }
+
+    /**
+     * The idle release restarts a web worker to give its memory back, and the restarted worker
+     * boots again inside the same launch, so it must not write a second "Tabularr started" row on
+     * the Events page for a start that did not happen. A new launch writes one, and a run with no
+     * launch id, such as `php -S`, writes one for each boot as before.
+     */
+    public function testAWorkerThatRestartsInTheSameLaunchRecordsNoSecondStart(): void
+    {
+        $this->csrf->expects(self::never())->method('ensureSessionToken');
+        $this->jobs->expects(self::never())->method('reconcileOrphanedActiveJobs');
+        $this->console->setEnabled(false);
+        $started = [EventType::AppStarted, sprintf('Tabularr started (version %s).', AppVersion::full())];
+        try {
+            LaunchId::overrideForTests('launch-one');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertSame([$started], $this->events, 'A worker restarted in the same launch records no second start.');
+
+            LaunchId::overrideForTests('launch-two');
+            $this->bootstrapper->bootstrap();
+            self::assertSame([$started, $started], $this->events, 'A new launch records its start.');
+
+            LaunchId::overrideForTests('');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertCount(4, $this->events, 'A run with no launch id records every boot, as before.');
+        } finally {
+            LaunchId::overrideForTests(null);
+        }
     }
 
     /** @return iterable<string, array{string, bool, bool, bool, bool}> */

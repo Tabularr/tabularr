@@ -242,17 +242,19 @@ final class ConnectionsNotRead
         }
         $names = array_map(strval(...), array_keys($this->leftOut));
         $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absolute($outage->since), $this->leftOut);
-        $so = $one === null || $many === null ? '' : ', so ' . (count($names) === 1 ? $one : $many);
+        // What the task did about them comes before the times, because the Task Dashboard shows the
+        // first two lines of the message and several times can fill both.
+        $so = $one === null || $many === null ? ' ' : ', so ' . (count($names) === 1 ? $one : $many) . ', ';
         if (count($names) === 1) {
-            $lead = sprintf('%s was left out because it has been unavailable since %s%s.', $names[0], $since[$names[0]], $so);
+            $lead = sprintf('%s was left out%sbecause it has been unavailable since %s.', $names[0], $so, $since[$names[0]]);
         } elseif (count(array_unique($since)) === 1) {
-            $lead = sprintf('%s were left out because they have been unavailable since %s%s.', ListWords::joined($names), reset($since), $so);
+            $lead = sprintf('%s were left out%sbecause they have been unavailable since %s.', ListWords::joined($names), $so, reset($since));
         } else {
             $each = [];
             foreach ($since as $name => $at) {
                 $each[] = $name . ' since ' . $at;
             }
-            $lead = sprintf('%s were left out because they are unavailable, %s%s.', ListWords::joined($names), ListWords::joined($each), $so);
+            $lead = sprintf('%s were left out%sbecause they have been unavailable, %s.', ListWords::joined($names), $so, ListWords::joined($each));
         }
 
         $reasons = array_filter(array_map(static fn(ConnectionOutage $outage): string => ConnectionOutage::reason($outage->failure), $this->leftOut));

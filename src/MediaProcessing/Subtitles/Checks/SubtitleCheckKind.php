@@ -6,18 +6,18 @@ namespace App\MediaProcessing\Subtitles\Checks;
 
 /**
  * How a subtitle came to be checked for sync on its video, which `media_subtitle_checks.check_kind`
- * stores.
+ * stores. A check counts by its subtitle and its video whatever its kind. A stored kind that no
+ * case names, such as `timing_saved` on a check that a timing saved in Edit Subtitles recorded,
+ * reads as {@see self::Marked} in {@see SubtitleCheck::fromRow()}, because a person's action made
+ * that check, so it stays a check.
  */
 enum SubtitleCheckKind: string
 {
-    /** A person marked the subtitle as checked on the New Subtitles page. */
+    /** A person marked the subtitle as checked on the New Subtitles page, or with the task Mark New Subtitles as Checked. */
     case Marked = 'marked';
 
     /** A person said the subtitle still fits its video after the video changed. */
     case StillInSync = 'still_in_sync';
-
-    /** A person saved a timing change in Edit Subtitles, which they made while watching. */
-    case TimingSaved = 'timing_saved';
 
     /**
      * A Tabularr task made a new video or subtitle from a checked one and kept its timing, such

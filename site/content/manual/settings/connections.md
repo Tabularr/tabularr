@@ -130,7 +130,7 @@ The permissions of a media server, Sonarr, or Radarr, under a heading such as Pl
 | *Allow Setting Episode Orders* | Plex, Jellyfin, or Emby | {task:79e7bc1a} sets which order a series follows, which Jellyfin and Emby call its "Display order". |
 | *Allow Locking Metadata* | Plex, Jellyfin, or Emby | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
 | *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
-| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. While it is off, the new file name keeps the quality Sonarr or Radarr holds. |
+| *Allow Changing File Qualities* | Sonarr or Radarr | {task:fa5b0d84} gives a file it renames the quality its new name carries, such as SDTV, so a rename in Sonarr or Radarr does not put the old quality back in the name. While it is off, the quality in the new file name stays as it is. |
 
 A task refused for want of one says which permission is off in which connection.
 

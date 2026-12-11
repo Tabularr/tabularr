@@ -37,6 +37,28 @@ All notable changes to this project are documented here. The format follows
   icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
   tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
   order and adds where a click goes. An app with no address keeps a plain icon.
+- **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
+  parts table say Clear, Clear enough, or Unclear, instead of how many times better the best place
+  is than the next, and the tooltip gives that figure with the one Tabularr needs. Clear enough
+  asks a person to check a few lines first.
+- **UI — The strip of Sync to Audio plays the video and finds the line.** A click on a row of the
+  strip plays the video from that point and scrolls the lines to the line there: Before the Sync
+  finds a line by its current time and After the Sync by its new time. Each row shows the time
+  under the pointer, works from the keyboard with the arrow keys, Home, End, and Enter, and stays
+  at the top while the lines scroll.
+- **Processing — Sync to Audio keeps every line it can.** Keep Every Line, in the step and as an
+  option of Retime Subtitle Files and Retime Embedded Subtitles, on by default, keeps the lines
+  the check would take out, each moved with the lines around it and shortened only where it would
+  run into the next. A line of a scene the video does not have still goes, because it has no place
+  between the lines around it. With the option off, a row the check takes out has a Keep button,
+  which keeps that one line.
+- **UI — Sync to Audio says how much of the audio it has read.** While the check waits, the step
+  says the check reads the whole video file once, which can take a few minutes for a long video, and
+  shows how many minutes it has read as it reads them.
+- **Settings — Check New Subtitles Against the Audio says what a check costs.** Its note says each
+  check reads the whole video file once, which can take a few minutes for a long video and keeps the
+  processor and the drive busy while it runs, and its description says it checks a new subtitle
+  against the audio track.
 - **Tasks — A script task can mark itself as reading connections.** `ReadsConnections` joins the
   script tasks' public set, so a script task that reads Sonarr or Radarr through
   `MediaManagerFiles` opens its message, as the built-in tasks do, with one sentence that names
@@ -116,8 +138,8 @@ All notable changes to this project are documented here. The format follows
   are off links to the setting.
 - **UI — Edit Subtitles has a Sync to Audio step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
-  plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
-  the sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
+  plays it, and the lines taken out by number. The video shows the subtitle before or after the
+  sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
   the check has an answer that changes something. When the check refuses, it says why and offers
   Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
 - **Settings — Check New Subtitles Against the Audio.** It chooses when a new subtitle is checked:
@@ -514,6 +536,27 @@ All notable changes to this project are documented here. The format follows
   alike. Where you choose one of TVDB's orders for a series that has not ended, Tabularr warns that
   Plex gets no new data from TVDB, so new episodes and changes at TVDB do not reach Plex in that
   order.
+- **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
+  Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
+  the audio, and a check that found no place to move the lines says No sync found, with a tooltip
+  that says what that means and that Basic Sync still moves the lines by hand.
+- **UI — Sync to Audio says Before the Sync.** The strip's middle row and the step video's switch
+  say Before the Sync instead of Now, beside After the Sync.
+- **UI — The Video Shows hides with the video.** In Sync to Audio, while Video is Hidden, the
+  switch is hidden too, and it keeps its choice for when the video shows again.
+- **Settings — Keep Speech Profiles is now Audio Reading Retention.** Its description says it is
+  how many days Tabularr keeps what it read from a video's audio for the subtitle checks. The
+  setting keeps its stored value.
+- **UI — Only a person marks a subtitle as checked.** Sync to Audio, Basic Sync, a retime,
+  and a saved timing change leave the subtitle waiting on New Subtitles, shown as it is after the
+  change, and only Checked, Mark as Checked, or Mark New Subtitles as Checked mark it as checked.
+- **UI — The rule and policy dialogs on the Title Tags page are named after their sections.** They
+  read New Auto Tagging Rule, Edit Auto Tagging Rule, New Safety Policy, and Edit Safety Policy.
+- **UI — Preview in an Auto Tagging rule's menu opens a dialog.** The dialog is titled with the
+  rule's name and shows the counts, the conditions as one sentence, and the matching titles, as
+  Preview Matches does, and the table no longer opens a row under the rule. Adding a starter rule
+  opens its preview dialog, and adding a tag set says that Preview in each rule's menu shows the
+  titles it would tag.
 - **Connections — A connection that has never answered is held unavailable too.** After the same
   two failed checks in a row that hold a connection that answered before, Settings → Connections
   shows it as Unavailable with the monitor's reason, and tasks stop asking it and waiting for its
@@ -549,7 +592,7 @@ All notable changes to this project are documented here. The format follows
   While Check New Subtitles Against the Audio is For Every New Subtitle, New Subtitles compares a
   new subtitle with a track inside the video only after the track was checked against the audio
   once and found in sync, and uses the audio itself when the track is off.
-- **Settings — Keep Speech Profiles and Most Space for Speech Profiles are on the Scanning page.**
+- **Settings — Audio Reading Retention and Most Space for Speech Profiles are on the Scanning page.**
   They show while Show Advanced is on.
 
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
@@ -2221,6 +2264,90 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio no longer takes out a line that runs over a join.** When two parts
+  of a subtitle moved a second or so apart, a long line at the end of the first part that ran past
+  the start of the second was taken out as a line of a scene the video lacks, though it was in its
+  right place. It now moves with its part.
+- **UI — The alerts of New Subtitles line up.** The chips and buttons in the Alerts column and in
+  the New Subtitles strip of Edit Subtitles are one height and line up when the column wraps, and
+  pointing at an alert no longer draws a second border around it. An alert that opens something
+  takes the hover of a button, and the focus ring shows only from the keyboard.
+- **Tasks — Read Audio for Subtitle Checks no longer floods the Task Dashboard.** A run that left a
+  check waiting, such as one whose subtitle track still had to be extracted, was followed at once by
+  runs that found nothing to do, each a Completed row. The next run now waits a minute from then,
+  longer each time the same checks stay waiting, and a run that found nothing to do adds no row to
+  the Events page.
+- **Connections — A request held for an unavailable Bazarr says so.** Delete and Blacklist on a
+  subtitle while Bazarr is unavailable says the request was not sent, because Bazarr has been
+  unavailable since the time the monitor first held it, and to check it on the Connections page and
+  try again once it is available.
+- **UI — An Auto Tagging rule's preview gives no reason for unknown titles when none is unknown.**
+  A title with a file MediaInfo has not read matches a rule once another of its files does, and the
+  preview said "0 unknown" beside "MediaInfo has not read every file of the title yet".
+- **UI — Send to Connections lists a starter rule's new tag.** After Start From picks a starter
+  whose tag does not exist yet, such as 4K, the New Auto Tagging Rule dialog lists that tag with
+  each Sonarr, Radarr, and Lidarr connection and says what each box does, and Save Rule makes the
+  tag and then sends it where you checked. It said "Choose output tags to send them to a
+  connection."
+- **Tasks — A message about connections left out says what happened before their times.** A run
+  that left out connections the connection monitor holds unavailable says what it did about them
+  first, as "Lab Radarr and Lab Sonarr were left out, so nothing was read from them, because they
+  have been unavailable, Lab Radarr since …", so the two lines the Task Dashboard shows end with the
+  consequence rather than with the times.
+- **Tasks — Lock Titles and Summaries in Media Servers counts series and movies, and says what
+  happened to those it left.** Its closing line reads "4 of 961 series and movies failed and 957
+  were left unchanged" where it counted files that "were blocked", and a series on a server the
+  run asks nothing more, because it did not answer earlier or the connection monitor holds it
+  unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
+  a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to
+  Rescan says "not rescanned" where it said "blocked". A run that completes says it the same way, as
+  "Completed: of 18 files, 14 were checked and 4 were not rescanned.", and so does a run started
+  from the command line, which said "blocked", and the run's row on the Events page, which said "0
+  files were checked; no changes were needed".
+- **Tasks — A step that failed says failed, never nothing to do.** Save Watch History's row for a
+  server that did not answer or was left out said "nothing to do" beside "The watch history was not
+  saved". A step whose work was not done says "failed" with a red mark, in Save Watch History,
+  Prune History and Logs, Clean Up Tabularr Data, Optimize Databases, and Install External Tools.
+- **Tasks — A system task that completed with errors has no bar the color of success.** Save Watch
+  History, Get Latest from Jellyfin, and the other system tasks drew a full success bar on the Task
+  Dashboard when they completed with errors, as when their server did not answer and nothing was
+  done. The bar, and the Progress bar of the task's dialog, take the color of Completed with errors.
+- **Tasks — A library scan whose connection stopped answering partway no longer says nothing was
+  read from it.** Another lane, or an earlier step of the scan, may have read from it, so the line
+  says a later scan of the same folders reads what this scan could not. Get Latest from Jellyfin,
+  Get Latest from Media Managers, Scan & Update, and the other runs that do more than a plain scan
+  say that what they could not read stays as it was, because a later plain scan refreshes nothing.
+- **Tasks — Show Custom Format Score and Find Upgradable Format Score write one warning for each
+  connection.** When Sonarr or Radarr leaves titles unread, the run writes one row on the Events
+  page for each connection, which says how many titles and why, such as "The custom format scores of
+  12 titles could not be read, because Lab Radarr has been unavailable since 2026-12-10 20:03:36.",
+  in place of a row about "this title" with " | cause: " in it.
+- **UI — The Events page shows each warning and error as whole sentences.** A warning the log writes
+  on two lines, or with its cause after it, no longer runs together, as in "the release group of this
+  file Lab Radarr gave no answer.", and never shows "| cause:". The log files keep their lines as
+  they were.
+- **Processing — Rename from MediaInfo says which quality a file name keeps and which one Sonarr or
+  Radarr holds.** While Allow Changing File Qualities is off, the line under a file whose quality
+  stays names the connection by the name you gave it and says to open it on the Connections page of
+  Settings. When Sonarr or Radarr holds another quality than the one in the file name, the reason
+  reads "The name keeps its own quality, not the one Lab Sonarr holds", and the line names the
+  quality the connection holds and says its quality can change to the one in the name.
+- **UI — A dialog about one title keeps one header whether its pictures load or not.** Set Episode
+  Order, Edit Title, Metadata Choices, Compare Episodes, and Delete, Move, Copy, and Rename of one
+  title always draw the poster's frame in their header, so a poster that does not load leaves its
+  glyph in the frame rather than shrinking the header a few seconds after the dialog opens, and a
+  title with no poster gets the same header.
+- **Settings — The On This Page list follows the scroll into the next section.** On the settings
+  pages, the list on the right marks the section the reader has scrolled into as soon as the one
+  above it has scrolled away, the last sections and those Show Advanced shows included, rather than
+  keeping a section that is no longer on the screen.
+- **Diagnostics — A web worker that restarts after the idle memory release writes no "Tabularr started"
+  row.** The Events page said Tabularr started after every idle period, because each restarted
+  worker recorded the start again. One row is written for each start of Tabularr.
+- **Tasks — A script task whose #[ReadsConnections] mark cannot be read is refused when it loads.**
+  The runner read the mark when the run ended, after the script had changed its files, so the run
+  failed at its end.
+
 - **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
   row whose check came back Audio sync unclear, Too few lines, Only a dub, or Audio not read showed
 - **Connections — A library scan and Get Latest name each connection they could not read.** Library
@@ -2255,8 +2382,8 @@ All notable changes to this project are documented here. The format follows
   heading of a file whose quality stays reads "The name keeps the quality Lab Sonarr holds" rather
   than naming Sonarr or Radarr together.
 
-- **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
-  row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
+- **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
+  row whose check came back No sync found, Too few lines, Only a dub, or Audio not read showed
   the green check, which says nothing asks for a look, though the check confirmed nothing.
 - **Processing — A check against the audio you ask for is never dropped.** Opening Sync to Audio
   on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the
@@ -2367,9 +2494,9 @@ All notable changes to this project are documented here. The format follows
   time set in Idle Timeout without a page or an action, each web worker now restarts, where it only
   cleared its caches and kept most of the memory: on Linux, four workers that had grown by 78 MB
   gave back 10 MB, and four that grew by 73 MB now give back 56 MB in the Debian package and 57 MB
-  in the Docker image. A page that loads during the restart is answered, and
-  nothing a page needs is lost. Idle Memory Release, Idle Timeout, Web Workers, the manual, and the
-  More web workers guide say so.
+  in the Docker image, and on Windows four that grew by 75 MB give back 76 MB. A page that loads
+  during the restart is answered, and nothing a page needs is lost. Idle Memory Release, Idle
+  Timeout, Web Workers, the manual, and the More web workers guide say so.
 - **Connections — A connection a firewall drops is said to have run out of time.** Settings →
   Connections, Events, and a task's message said the server "accepted the connection and sent
   nothing back" when the connection was never made, which sent a person looking at a stuck service

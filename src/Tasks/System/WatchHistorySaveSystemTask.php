@@ -104,7 +104,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             // A server the connection monitor holds unavailable is asked nothing, because no
             // request can succeed, and the message says since when and why.
             if ($this->reach->heldUnavailable($connection, $notRead)) {
-                $steps->leftOut(self::notSaved($notRead->briefly($connection->name)));
+                $steps->failed(self::notSaved($notRead->briefly($connection->name)));
                 continue;
             }
             $saved = $this->saver->save(
@@ -124,10 +124,10 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
                 $failure = ConnectionFailure::of($saved);
                 if ($failure !== null) {
                     $notRead->failed($connection, $failure);
-                    $steps->leftOut(self::notSaved($notRead->briefly($connection->name)));
+                    $steps->failed(self::notSaved($notRead->briefly($connection->name)));
                 } else {
                     $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
-                    $steps->leftOut(ReaderMessage::of($saved));
+                    $steps->failed(ReaderMessage::of($saved));
                 }
                 continue;
             }

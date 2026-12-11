@@ -728,7 +728,91 @@ final class TitleTagControllerTest extends TestCase
         self::assertSame('bidirectional', $this->db->querySingle('SELECT direction FROM tag_mappings WHERE id = 50'));
     }
 
-    /** The starters list for the dialog, and as the picker, which adds one off with its preview to follow. */
+    /**
+     * Start From 4K holds a tag the library lacks, which the picker holds as -1. Send to
+     * Connections lists it by its name beside a saved tag, with what each box does, and carries
+     * the name for the save.
+     */
+    public function testATagTheSaveMakesListsItsSendsByItsName(): void
+    {
+        $saved = $this->createTag('Remux');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (31, 'son', 'Sonarr', 'sonarr'), (32, 'rad', 'Radarr', 'radarr')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name, title_count) VALUES (32, 'radarr', '9', '4k', 0)"));
+
+        $body = $this->controller->ruleSends(new Request('GET', '/partials/tags/rules/sends', [
+            'tag_ids' => [(string) $saved['id'], '-1'],
+            'new_tag' => '4K',
+        ]))->getBody();
+
+        self::assertStringNotContainsString('Choose output tags', $body);
+        self::assertSame(
+            [$saved['id'] . ':32', $saved['id'] . ':31', '-1:32', '-1:31'],
+            preg_match_all('/name="sends\[\]" value="([^"]+)"/', $body, $boxes) > 0 ? $boxes[1] : [],
+        );
+        self::assertStringContainsString('Links to 4k in Radarr.', $body);
+        self::assertStringContainsString('Creates 4k in Sonarr.', $body);
+        self::assertStringContainsString('<input type="hidden" name="new_tag" value="4K">', $body);
+
+        $alone = $this->controller->ruleSends(new Request('GET', '/partials/tags/rules/sends', ['tag_ids' => ['-1'], 'new_tag' => '4K']))->getBody();
+        self::assertStringContainsString('value="-1:31"', $alone, 'a starter\'s tag alone lists its sends');
+        $unnamed = $this->controller->ruleSends(new Request('GET', '/partials/tags/rules/sends', ['tag_ids' => ['-1']]))->getBody();
+        self::assertStringContainsString('Choose output tags', $unnamed, 'a new tag with no name has nothing to list');
+    }
+
+    /**
+     * Save Rule makes the starter's tag, then links it to each connection checked for it, by the
+     * tag's own id, and a saved tag beside it gets its own checked send.
+     */
+    public function testSaveMakesTheNewTagAndThenItsCheckedSends(): void
+    {
+        $saved = $this->createTag('Remux');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (31, 'son', 'Sonarr', 'sonarr'), (32, 'rad', 'Radarr', 'radarr')"));
+        $body = [
+            'name' => '4K',
+            'starter' => '4k',
+            'tag_ids' => [(string) $saved['id'], '-1'],
+            'assignment_mode' => 'maintain',
+            'file_match_mode' => 'any_file',
+            'enabled' => '0',
+            'conditions_json' => $this->movieConditions(),
+            'sends_shown' => '1',
+            'new_tag' => '4K',
+            'shown' => [$saved['id'] . ':31', $saved['id'] . ':32', '-1:31', '-1:32'],
+            'sends' => [$saved['id'] . ':32', '-1:31'],
+        ];
+
+        $response = $this->controller->saveRule($this->paneRequest('/ui/tags/rules/save', $body, 'rules'));
+
+        self::assertSame(200, $response->getStatusCode(), $response->getBody());
+        $made = (int) $this->db->querySingle("SELECT id FROM tags WHERE label = '4K'");
+        self::assertGreaterThan(0, $made, 'the save made the tag');
+        self::assertSame(
+            [$saved['id'] . '|32|remux|bidirectional', $made . '|31|4k|bidirectional'],
+            $this->column("SELECT tag_id || '|' || connection_id || '|' || remote_name || '|' || direction FROM tag_mappings ORDER BY tag_id, connection_id"),
+        );
+    }
+
+    /** A new tag taken off Output Tags before Save Rule is not made, so a box left checked for it sends nothing. */
+    public function testANewTagRemovedBeforeSavingIsNeitherMadeNorSent(): void
+    {
+        $saved = $this->createTag('Remux');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (31, 'son', 'Sonarr', 'sonarr')"));
+        $body = $this->ruleBody('Remux titles', $saved['id']) + [
+            'starter' => '4k',
+            'sends_shown' => '1',
+            'new_tag' => '4K',
+            'shown' => [$saved['id'] . ':31', '-1:31'],
+            'sends' => ['-1:31'],
+        ];
+
+        $response = $this->controller->saveRule($this->paneRequest('/ui/tags/rules/save', $body, 'rules'));
+
+        self::assertSame(200, $response->getStatusCode(), $response->getBody());
+        self::assertSame(['Remux'], $this->column('SELECT label FROM tags'));
+        self::assertSame([], $this->column('SELECT id FROM tag_mappings'));
+    }
+
+    /** The starters list for the dialog, and as the picker, which adds one off and names it for the page to open its preview dialog. */
     public function testAStarterIsListedAndAddedOff(): void
     {
         $listed = $this->starterController->list(new Request('GET', '/partials/tags/rules/starters', headers: ['Accept' => 'application/json']));
@@ -742,7 +826,7 @@ final class TitleTagControllerTest extends TestCase
         $ruleId = (int) $this->db->querySingle("SELECT id FROM tag_definitions WHERE kind = 'rule' AND name = 'Remux by File Name'");
         self::assertGreaterThan(0, $ruleId);
         self::assertSame((string) $ruleId, $added->getHeaders()['X-Ttag-Starter-Rule'] ?? null);
-        self::assertSame('Remux by File Name is added and off. Its preview is under it. Turn it on to tag the titles it matches.', $this->paneData()['notice']);
+        self::assertSame('Remux by File Name is added and off, so it tags no title until you turn it on. Preview in its menu shows the titles it would tag.', $this->paneData()['notice']);
         self::assertSame(0, (int) $this->db->querySingle("SELECT enabled FROM tag_definitions WHERE id = {$ruleId}"));
 
         $fields = $this->decode($this->starterController->fields($this->jsonRequest('/ui/tags/rules/starters/fields', ['id' => 'remux-by-file-name'])));
@@ -1187,26 +1271,41 @@ final class TitleTagControllerTest extends TestCase
         self::assertSame([1], $preview->matchingTitleIds);
     }
 
-    public function testPreviewingAStoredRuleUsesTheStoredConditions(): void
+    /**
+     * Preview in a rule's menu opens the dry run of the stored rule in a dialog titled with the
+     * rule's name, with the counts, the conditions sentence, and the matching sample open, and
+     * with no Close of its own inside the dry run, because the dialog closes it.
+     */
+    public function testPreviewingAStoredRuleOpensItsDryRunInADialogNamedAfterIt(): void
     {
         $this->seedTitle(1, 'movie');
         $tag = $this->createTag('Movies');
         $ruleId = $this->createRule('All movies', $tag['id']);
 
-        $response = $this->controller->previewRule($this->request('/ui/tags/rules/preview', ['id' => (string) $ruleId]));
+        $response = $this->controller->previewRuleDialog(new Request('GET', '/partials/tags/rules/preview', ['id' => (string) $ruleId]));
 
         self::assertSame(200, $response->getStatusCode());
+        self::assertSame('partials/settings/tags/rule-preview-dialog.php', $this->lastTemplate());
         $preview = $this->lastData()['preview'] ?? null;
         self::assertInstanceOf(TitleTagRulePreview::class, $preview);
         self::assertSame([1], $preview->matchingTitleIds);
+        $body = $response->getBody();
+        self::assertMatchesRegularExpression('#<h2 class="modal-title" id="ttag-rule-preview-title">.*All movies.*</h2>#s', $body);
+        self::assertStringContainsString('aria-labelledby="ttag-rule-preview-title"', $body);
+        self::assertStringContainsString('1 title match', $body);
+        self::assertStringContainsString('class="ttag-preview-explanation"', $body);
+        self::assertStringContainsString('<details class="ttag-preview-sample" open>', $body);
+        self::assertStringNotContainsString('data-ttag-preview-close', $body);
     }
 
-    public function testPreviewingAnUnknownRuleIs422AndEscapesTheMessage(): void
+    /** A rule deleted in another tab opens the page's error dialog with the reason, escaped. */
+    public function testPreviewingAGoneRuleOpensTheErrorDialog(): void
     {
-        $response = $this->controller->previewRule($this->request('/ui/tags/rules/preview', ['id' => '999']));
+        $response = $this->controller->previewRuleDialog(new Request('GET', '/partials/tags/rules/preview', ['id' => '999']));
 
-        self::assertSame(422, $response->getStatusCode());
-        self::assertStringContainsString('callout--danger', $response->getBody());
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('role="alertdialog"', $response->getBody());
+        self::assertStringContainsString('This rule no longer exists.', $response->getBody());
         self::assertStringNotContainsString('<script', $response->getBody());
     }
 
@@ -1789,6 +1888,20 @@ final class TitleTagControllerTest extends TestCase
         $this->publishedTopics = [];
 
         return ['id' => Cast::toInt($tag['id']), 'tag_key' => Cast::toString($tag['tag_key'])];
+    }
+
+    /** @return list<string> the first column of each row */
+    private function column(string $sql): array
+    {
+        $query = $this->db->query($sql);
+        self::assertNotFalse($query, $this->db->lastErrorMsg());
+        $values = [];
+        while (is_array($row = $query->fetchArray(SQLITE3_NUM))) {
+            $values[] = Cast::toString($row[0]);
+        }
+        $query->finalize();
+
+        return $values;
     }
 
     private function movieConditions(): string

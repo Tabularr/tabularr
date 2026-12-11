@@ -11,8 +11,6 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Batch\Results\MediaMutationKind;
-use App\Tasks\Plans\SubtitleFilePlan;
-use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Triggers\Trigger;
 
 /**
@@ -41,7 +39,6 @@ class TaskSubtitleCheckFollower
 
     public function __construct(
         private readonly SubtitleChecks $checks,
-        private readonly TaskPlanRegistry $plans,
         private readonly NewSubtitlesNotifier $notifier,
         private readonly ResultHandler $resultHandler,
     ) {}
@@ -53,14 +50,13 @@ class TaskSubtitleCheckFollower
      */
     public function follow(string $taskClass, array $facts, array $madeBy = []): void
     {
-        $fromEditSubtitles = $this->plans->getPlan() instanceof SubtitleFilePlan;
         foreach ($facts as $fact) {
             $source = $fact->sourceMediaFileId;
             $class = $source !== null ? ($madeBy[$source] ?? $taskClass) : $taskClass;
             $new = $fact->newMediaFileIds;
             match ($fact->kind) {
                 MediaMutationKind::ContentReplaced, MediaMutationKind::Renamed => $source === null || $new === [] ? null
-                    : $this->checks->fileRewritten($source, $new[0], TaskSubtitleTiming::video($class), TaskSubtitleTiming::subtitle($class, $fromEditSubtitles))
+                    : $this->checks->fileRewritten($source, $new[0], TaskSubtitleTiming::video($class), TaskSubtitleTiming::subtitle($class))
                         ->log($this->resultHandler, __METHOD__),
                 MediaMutationKind::Moved => $this->arrived($new, $class, $source),
                 MediaMutationKind::SidecarAdded => $this->arrived($new, $class),

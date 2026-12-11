@@ -19,7 +19,7 @@ use App\Core\Utils\ResultHandler;
  * about ten seconds to a few minutes for a film. It notes the file, and Read Audio for Subtitle Checks,
  * which the background runner starts while an ask waits and no library scan runs, reads it in
  * the background. {@see profile()} then gives the profile back for as long as the file is
- * unchanged and the profile is kept, which Keep Speech Profiles decides.
+ * unchanged and the profile is kept, which Audio Reading Retention decides.
  */
 class SpeechProfiles
 {
@@ -57,7 +57,7 @@ class SpeechProfiles
 
     /**
      * The kept speech profile of this media file while the file is unchanged, or null when none
-     * is kept. A profile given back counts as used now, for Keep Speech Profiles.
+     * is kept. A profile given back counts as used now, for Audio Reading Retention.
      *
      * @return Result<SpeechProfile|null>
      */
@@ -88,9 +88,9 @@ class SpeechProfiles
     }
 
     /**
-     * Drops what Keep Speech Profiles no longer keeps: the profiles not used for its days, of files
-     * gone or changed, and past its size the least recently used, and the asks refused that long
-     * ago or whose file is gone.
+     * Drops the profiles that Audio Reading Retention and Most Space for Speech Profiles no longer
+     * keep: those not used for its days, those of files gone or changed, and past the size the
+     * least recently used, and the asks refused that long ago or whose file is gone.
      *
      * @return Result<int> How many profiles and asks it dropped.
      */

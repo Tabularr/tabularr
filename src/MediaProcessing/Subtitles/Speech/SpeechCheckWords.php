@@ -17,18 +17,22 @@ use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
  */
 final class SpeechCheckWords
 {
-    /** The alert label, as CODING_STANDARDS "Alert labels" holds it, or empty for a check that shows none. */
+    /**
+     * The alert label, as CODING_STANDARDS "Alert labels" holds it, or empty for a check that
+     * shows none. A label of a change names the lines, because the lines are what the sync moves,
+     * and a label that named the audio read as if the audio were late or split.
+     */
     public static function label(SpeechCheck $check): string
     {
         return match ($check->kind()) {
             SpeechCheckKind::Waiting, SpeechCheckKind::InSync => '',
-            SpeechCheckKind::Late => 'Audio ' . self::short(abs($check->offsetMs())) . ' late',
-            SpeechCheckKind::Early => 'Audio ' . self::short(abs($check->offsetMs())) . ' early',
+            SpeechCheckKind::Late => 'Lines ' . self::short(abs($check->offsetMs())) . ' late',
+            SpeechCheckKind::Early => 'Lines ' . self::short(abs($check->offsetMs())) . ' early',
             SpeechCheckKind::Speed => 'Speed ' . ($check->speed()?->label() ?? ''),
-            SpeechCheckKind::Drift => 'Audio drifts ' . self::short($check->driftMs()),
+            SpeechCheckKind::Drift => 'Lines drift ' . self::short($check->driftMs()),
             SpeechCheckKind::Cut => 'Scene not in video',
-            SpeechCheckKind::Parts => 'Audio in ' . count($check->parts) . ' parts',
-            SpeechCheckKind::Unclear => 'Audio sync unclear',
+            SpeechCheckKind::Parts => 'Lines in ' . count($check->parts) . ' parts',
+            SpeechCheckKind::Unclear => 'No sync found',
             SpeechCheckKind::TooFewLines => 'Too few lines',
             SpeechCheckKind::OnlyDub => 'Only a dub',
             SpeechCheckKind::NotRead => 'Audio not read',
@@ -48,8 +52,9 @@ final class SpeechCheckWords
             SpeechCheckKind::Speed => 'The subtitle was timed for a copy of this video at ' . (($check->speed()?->rates() ?? ['another'])[0]) . ' frames a second.',
             SpeechCheckKind::Drift => 'The lines drift up to ' . self::long($check->driftMs()) . ' off the speech by the end of the video.',
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
-            SpeechCheckKind::Parts => 'The video was cut differently, so the lines need ' . count($check->parts) . ' different shifts.',
-            SpeechCheckKind::Unclear, SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
+            SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
+            SpeechCheckKind::Unclear => 'Tabularr found no place in the audio to move the lines to, because ' . self::reason($check) . '. It moved no line, and Basic Sync still moves them by hand.',
+            SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
         };
     }
 
@@ -110,6 +115,46 @@ final class SpeechCheckWords
 
         return 'Moves ' . CountFormatter::withNoun($moved, 'line', 'lines') . ' in ' . count($check->parts) . ' parts, from '
             . $words($latest) . ' to ' . $words($earliest) . '.';
+    }
+
+    /**
+     * Why the step is as sure as {@see SpeechCertainty::of()} says, for the tooltip of How Sure:
+     * how much better the lines fit where Tabularr puts them than anywhere else, and what
+     * Tabularr needs. An answer taken for its standout names no ratio Tabularr needs, because it
+     * was taken for how far the place stands above every place further off.
+     */
+    public static function certaintyReason(SpeechCheck $check): string
+    {
+        $certainty = SpeechCertainty::of($check);
+        $checkLines = $certainty === SpeechCertainty::ClearEnough ? ' Check a few lines before you sync.' : '';
+        if ($check->acceptedByStandout()) {
+            return 'The lines fit here only ' . self::times($check->ratio) . ' better than a place a few seconds away, as in dense dialogue, '
+                . 'but far better than anywhere further off, so Tabularr takes it.' . $checkLines;
+        }
+        if ($certainty === SpeechCertainty::Unclear) {
+            return $check->ratio < $check->requiredRatio
+                ? 'The lines fit the best place only ' . self::times($check->ratio) . ' better than anywhere else, and Tabularr needs ' . self::times($check->requiredRatio) . '.'
+                : 'The lines fit the best place ' . self::times($check->ratio) . ' better than anywhere else, but ' . self::reason($check) . '.';
+        }
+        if (count($check->parts) > 1) {
+            return 'Each part fits its place at least ' . self::times($check->ratio) . ' better than anywhere else, and Tabularr needs ' . self::times($check->requiredRatio) . '.' . $checkLines;
+        }
+        $leaves = $check->requiredRatio === SpeechAligner::UNCHANGED_RATIO ? ' to leave a subtitle as it is' : '';
+
+        return 'The lines fit here ' . self::times($check->ratio) . ' better than anywhere else, and Tabularr needs ' . self::times($check->requiredRatio) . $leaves . '.' . $checkLines;
+    }
+
+    /** Why the step is as sure as it is of one part of a change in parts, for the tooltip of its How Sure cell. */
+    public static function partCertaintyReason(float $ratio): string
+    {
+        return 'This part fits here ' . self::times($ratio) . ' better than anywhere else, and Tabularr needs at least ' . self::times(SpeechAligner::PIECE_RATIO) . '.'
+            . (SpeechCertainty::ofRatio($ratio) === SpeechCertainty::ClearEnough ? ' Check a few of its lines before you sync.' : '');
+    }
+
+    /** A ratio as "4.6 times". */
+    private static function times(float $ratio): string
+    {
+        return rtrim(rtrim(number_format($ratio, 1, '.', ''), '0'), '.') . ' times';
     }
 
     /** The audio a check listened to, as "the English audio", or "the audio" when its track names no language. */

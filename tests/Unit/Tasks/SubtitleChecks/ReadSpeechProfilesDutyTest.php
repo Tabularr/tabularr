@@ -31,6 +31,8 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     private string $checksOwed = '';
     private bool $scanning = false;
     private int $active = 0;
+    /** How many runs of the task were queued at or after the latest waiting ask or check. */
+    private int $queuedSince = 0;
     /** @var list<array<array-key, mixed>> */
     private array $launched = [];
 
@@ -115,6 +117,44 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         self::assertCount(3, $this->launched, 'A new ask starts a run at once.');
     }
 
+    /**
+     * A run that checked one subtitle and left another waiting, such as one whose track waits to
+     * be extracted, is followed a minute after it ended rather than at once by a run that finds
+     * nothing to do, while a check asked during the run starts the next at once.
+     */
+    public function testWhatARunLeftWaitsAMinuteFromTheRunsEnd(): void
+    {
+        $this->owed = '';
+        $this->checksOwed = '2026-12-09 10:00:00|2';
+        $duty = $this->duty();
+        $this->tick($duty);
+        self::assertCount(1, $this->launched);
+
+        $this->active = 1;
+        $this->clock->advance(120);
+        $this->tick($duty);
+        $this->active = 0;
+        $this->checksOwed = '2026-12-09 09:59:00|1';
+        $this->queuedSince = 1;
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertCount(1, $this->launched, 'The check the run left starts no run at once.');
+
+        $this->clock->advance(55);
+        $this->tick($duty);
+        self::assertCount(1, $this->launched, 'The minute counts from the end of the run.');
+
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertCount(2, $this->launched, 'It is looked at again a minute after the run ended.');
+
+        $this->checksOwed = '2026-12-09 10:03:00|2';
+        $this->queuedSince = 0;
+        $this->clock->advance(5);
+        $this->tick($duty);
+        self::assertCount(3, $this->launched, 'A check asked after the last run was queued starts a run at once.');
+    }
+
     private function tick(ReadSpeechProfilesDuty $duty): void
     {
         self::assertFalse($duty->tick()->isFailure());
@@ -130,6 +170,7 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $jobs = $this->createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
+        $jobs->method('countCreatedSince')->willReturnCallback(fn(): Result => Result::successWithInt($this->queuedSince));
         $handler = $this->createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $options): Result {
             $this->launched[] = $options;

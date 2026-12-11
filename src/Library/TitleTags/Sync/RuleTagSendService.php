@@ -44,30 +44,26 @@ final class RuleTagSendService
      * Every send the tags could have, one per tag and enabled Sonarr, Radarr, or Lidarr
      * connection, in the order of the tags given and then by connection name.
      *
+     * `RuleTagSend::NEW_TAG_ID` among the ids stands for the tag the rule's save makes, which
+     * `$newTagLabel` names, so its sends are listed by that name before the tag exists. Without
+     * a name it has no send.
+     *
      * @param list<int> $tagIds
      * @return Result<list<RuleTagSend>>
      */
-    public function sends(array $tagIds): Result
+    public function sends(array $tagIds, string $newTagLabel = ''): Result
     {
-        $tagIds = array_values(array_unique(array_filter($tagIds, static fn(int $id): bool => $id > 0)));
+        $newTagLabel = trim($newTagLabel);
+        $tagIds = array_values(array_unique(array_filter(
+            $tagIds,
+            static fn(int $id): bool => $id > 0 || ($id === RuleTagSend::NEW_TAG_ID && $newTagLabel !== ''),
+        )));
         if ($tagIds === []) {
             return Result::successWithArray([], 'No tags to send.', LogLevel::Debug);
         }
-        $allocator = new SqlPlaceholderAllocator();
-        $tags = SqlFragment::inList('t.id', $tagIds, $allocator);
-        $types = SqlFragment::inList('c.type', ConnectionRole::MediaManager->types(), $allocator);
-        /* sql-identifier: two placeholder lists from SqlFragment::inList, every value bound */
-        $rows = $this->runner->fetchAll(
-            'SELECT t.id AS tag_id, t.label, c.id AS connection_id, c.name AS connection_name, c.type,
-                    m.id AS mapping_id, m.direction, m.enabled AS mapping_enabled, m.remote_key, m.remote_name
-               FROM tags t
-               JOIN connections c ON c.enabled = 1 AND c.deleted_at IS NULL AND ' . $types->sql . '
-               LEFT JOIN tag_mappings m ON m.tag_id = t.id AND m.connection_id = c.id
-              WHERE ' . $tags->sql . '
-              ORDER BY c.name COLLATE NOCASE, c.id, m.id',
-            [...$tags->bindings, ...$types->bindings],
-            'rule tag sends',
-            LogCategory::forClass(self::class),
+        $rows = $this->sendRows(
+            array_values(array_filter($tagIds, static fn(int $id): bool => $id > 0)),
+            in_array(RuleTagSend::NEW_TAG_ID, $tagIds, true) ? $newTagLabel : '',
         );
         if ($rows->isFailure()) {
             return $rows;
@@ -92,6 +88,60 @@ final class RuleTagSendService
             <=> [$order[$b->tagId] ?? PHP_INT_MAX, $b->connectionName, $b->connectionId]);
 
         return Result::successWithArray($sends, 'Read the sends of the rule tags.', LogLevel::Debug);
+    }
+
+    /**
+     * One row per saved tag, connection, and link, then one per connection for the tag the save
+     * makes, which has no link yet, when `$newTagLabel` names one.
+     *
+     * @param list<int> $savedTagIds
+     * @return Result<list<array<string, mixed>>>
+     */
+    private function sendRows(array $savedTagIds, string $newTagLabel): Result
+    {
+        $rows = [];
+        if ($savedTagIds !== []) {
+            $allocator = new SqlPlaceholderAllocator();
+            $tags = SqlFragment::inList('t.id', $savedTagIds, $allocator);
+            $types = SqlFragment::inList('c.type', ConnectionRole::MediaManager->types(), $allocator);
+            /* sql-identifier: two placeholder lists from SqlFragment::inList, every value bound */
+            $saved = $this->runner->fetchAll(
+                'SELECT t.id AS tag_id, t.label, c.id AS connection_id, c.name AS connection_name, c.type,
+                        m.id AS mapping_id, m.direction, m.enabled AS mapping_enabled, m.remote_key, m.remote_name
+                   FROM tags t
+                   JOIN connections c ON c.enabled = 1 AND c.deleted_at IS NULL AND ' . $types->sql . '
+                   LEFT JOIN tag_mappings m ON m.tag_id = t.id AND m.connection_id = c.id
+                  WHERE ' . $tags->sql . '
+                  ORDER BY c.name COLLATE NOCASE, c.id, m.id',
+                [...$tags->bindings, ...$types->bindings],
+                'rule tag sends',
+                LogCategory::forClass(self::class),
+            );
+            if ($saved->isFailure()) {
+                return $saved;
+            }
+            $rows = $saved->getValue();
+        }
+        if ($newTagLabel !== '') {
+            $types = SqlFragment::inList('c.type', ConnectionRole::MediaManager->types(), new SqlPlaceholderAllocator());
+            /* sql-identifier: a placeholder list from SqlFragment::inList, every value bound */
+            $new = $this->runner->fetchAll(
+                'SELECT :tag_id AS tag_id, :label AS label, c.id AS connection_id, c.name AS connection_name, c.type,
+                        NULL AS mapping_id, NULL AS direction, NULL AS mapping_enabled, NULL AS remote_key, NULL AS remote_name
+                   FROM connections c
+                  WHERE c.enabled = 1 AND c.deleted_at IS NULL AND ' . $types->sql . '
+                  ORDER BY c.name COLLATE NOCASE, c.id',
+                [':tag_id' => [RuleTagSend::NEW_TAG_ID, SQLITE3_INTEGER], ':label' => [$newTagLabel, SQLITE3_TEXT], ...$types->bindings],
+                'rule tag sends of a new tag',
+                LogCategory::forClass(self::class),
+            );
+            if ($new->isFailure()) {
+                return $new;
+            }
+            $rows = [...$rows, ...$new->getValue()];
+        }
+
+        return Result::successWithArray($rows, 'Read the rule tag send rows.', LogLevel::Debug);
     }
 
     /**
@@ -120,11 +170,12 @@ final class RuleTagSendService
      *
      * @param list<int> $tagIds
      * @param list<string> $wanted `tagId:connectionId` keys
+     * @param string $newTagLabel the name of the tag the save makes, as {@see sends()} takes it
      * @return Result<list<RuleTagSend>> every send of the tags
      */
-    public function check(array $tagIds, array $wanted): Result
+    public function check(array $tagIds, array $wanted, string $newTagLabel = ''): Result
     {
-        $sends = $this->sends($tagIds);
+        $sends = $this->sends($tagIds, $newTagLabel);
         if ($sends->isFailure()) {
             return $sends;
         }
@@ -150,8 +201,9 @@ final class RuleTagSendService
         $started = 0;
         $stopped = 0;
         foreach ($sends as $send) {
-            // The dialog shows a stopped send and does not post it, so it is left as it is.
-            if ($send->blocked()) {
+            // The dialog shows a stopped send and does not post it, so it is left as it is, and a
+            // send of a tag the save has not made yet has no tag to link.
+            if ($send->blocked() || $send->tagId === RuleTagSend::NEW_TAG_ID) {
                 continue;
             }
             $wants = in_array($send->key(), $wanted, true);
