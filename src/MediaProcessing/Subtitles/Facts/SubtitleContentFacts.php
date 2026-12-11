@@ -69,17 +69,19 @@ final readonly class SubtitleContentFacts
      * The row's sentence about the cleaner, which never reads the file again: how many cues it
      * would remove as advertisements, then how many credit the subtitle's makers, which Ads found
      * leaves out.
+     *
+     * @param bool $inEditSubtitles whether the sentence stands in the strip of Edit Subtitles, where Clean is named without the dialog the person is already in
      */
-    public function cleanSentence(): string
+    public function cleanSentence(bool $inEditSubtitles = false): string
     {
         if ($this->cleanRemovals === null) {
             return $this->cleanNote !== '' ? $this->cleanNote : 'Tabularr could not tell how many cues the cleaner would remove.';
         }
-        $credits = $this->finding(SubtitleContentCheck::Credits)?->sentence();
+        $credits = $this->finding(SubtitleContentCheck::Credits)?->sentence($inEditSubtitles);
         if ($this->cleanRemovals === 0) {
             return $credits === null ? 'The cleaner would remove no cues.' : 'The cleaner found no advertisements. ' . $credits;
         }
-        $ads = SubtitleContentCheck::Ads->sentence($this->cleanRemovals, $this->finding(SubtitleContentCheck::Ads)->example ?? '');
+        $ads = SubtitleContentCheck::Ads->sentence($this->cleanRemovals, $this->finding(SubtitleContentCheck::Ads)->example ?? '', $inEditSubtitles);
 
         return $credits === null ? $ads : $ads . ' ' . $credits;
     }

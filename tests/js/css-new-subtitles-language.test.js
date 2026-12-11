@@ -40,4 +40,11 @@ describe("the language and the file name of a row of New Subtitles below 960 pix
     it("cuts the file name, which takes the rest of the line", () => {
         expect(declared(".ns-subtitle-detail", narrow)["min-width"]).toBe("0");
     });
+
+    // The language starts with its flag, and a box of flex items takes its baseline from its first
+    // item, so lined up by baseline the file name stood level with the flag's bottom edge, a few
+    // pixels below the language. Centered, the two lines of text, of one size, share one line.
+    it("puts the language and the file name on one line", () => {
+        expect(declared(".ns-subtitle", narrow)["align-items"]).toBe("center");
+    });
 });

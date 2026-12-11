@@ -413,9 +413,46 @@ final class BazarrAdapterTest extends TestCase
         );
 
         self::assertFalse($result->isSuccess());
-        self::assertStringContainsString('Subtitles file not found or permission issue.', $result->getMessage());
-        self::assertStringNotContainsString(self::KEY, $result->getMessage() . implode("\n", $fixture->diagnostics()));
+        self::assertStringContainsString('Subtitles file not found or permission issue.', $result->getCause()?->getMessage() ?? '', 'The log keeps Bazarr\'s own words.');
+        self::assertStringNotContainsString(self::KEY, $result->getMessage() . ($result->getCause()?->getMessage() ?? '') . implode("\n", $fixture->diagnostics()));
         self::assertSame(SubtitleManagerRefusal::Declined, $result->getFailureReason(), 'Bazarr declined with its own sentence.');
+    }
+
+    /**
+     * The words a person reads say in plain words what Bazarr answered, without its address or the
+     * HTTP status, and the cause the log appends keeps the full answer.
+     */
+    public function testARefusalSaysBazarrsAnswerInPlainWordsAndTheLogKeepsTheFullAnswer(): void
+    {
+        $download = self::historyRow(1, '/tv/a.en.srt', 101, '91%', 'opensubtitlescom');
+        $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response((string) json_encode(['data' => [$download]])), Fixture::response('"Subtitles file not found or permission issue."', 500)]);
+        $result = (self::rejection($fixture))->reject(
+            self::bazarr([]),
+            new SubtitleDownloadLookup('/tv/a.en.srt', MediaKind::Series, ['101']),
+        );
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Bazarr answered that it cannot find the subtitle file or is not allowed to change it.', $result->getMessage());
+        $cause = $result->getCause();
+        self::assertNotNull($cause);
+        self::assertMatchesRegularExpression('~^Bazarr answered http\S+/api/episodes/blacklist\S* with HTTP 500: Subtitles file not found or permission issue\.$~', $cause->getMessage());
+    }
+
+    /** Words Tabularr has no plain sentence for are quoted as Bazarr wrote them, and an error with no words says so. */
+    public function testOtherRefusalsQuoteBazarrOrSayItGaveNoReason(): void
+    {
+        foreach (['"The provider is throttled."' => 'Bazarr answered "The provider is throttled."', '' => 'Bazarr answered with an error and gave no reason.'] as $body => $expected) {
+            $download = self::historyRow(1, '/tv/a.en.srt', 101, '91%', 'opensubtitlescom');
+            $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response((string) json_encode(['data' => [$download]])), Fixture::response((string) $body, 500)]);
+            $result = (self::rejection($fixture))->reject(
+                self::bazarr([]),
+                new SubtitleDownloadLookup('/tv/a.en.srt', MediaKind::Series, ['101']),
+            );
+
+            self::assertTrue($result->isFailure());
+            self::assertSame($expected, $result->getMessage());
+            self::assertStringContainsString('with HTTP 500', $result->getCause()?->getMessage() ?? '');
+        }
     }
 
     /**
@@ -437,7 +474,7 @@ final class BazarrAdapterTest extends TestCase
 
         self::assertFalse($result->isSuccess());
         self::assertStringContainsString('Bad request header', $result->getMessage());
-        self::assertStringNotContainsString(self::KEY, $result->getMessage() . implode("\n", $fixture->diagnostics()));
+        self::assertStringNotContainsString(self::KEY, $result->getMessage() . ($result->getCause()?->getMessage() ?? '') . implode("\n", $fixture->diagnostics()));
     }
 
     /**

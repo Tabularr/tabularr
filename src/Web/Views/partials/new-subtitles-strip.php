@@ -115,7 +115,9 @@ $movesOn = $left > 1;
 $askVals = static fn(string $action): string => ViewEscape::jsonAttribute(['ids[]' => (string) $newSubtitleId, 'action' => $action, 'strip' => '1']);
 $vals = static fn(string $kind): string => ViewEscape::jsonAttribute(['ids[]' => (string) $newSubtitleId, 'kind' => $kind, 'strip' => '1', ...$walkVals]);
 // A request Library Access refuses draws as a button that is off, which says why and sends nothing.
-$refused = ' disabled data-tooltip="' . ViewEscape::escape($refusal) . '"';
+// It is `aria-disabled` rather than `disabled`, as the off buttons of a row of New Subtitles are,
+// so the keyboard still reaches it and a screen reader reads its reason.
+$refused = ' aria-disabled="true" data-tooltip="' . ViewEscape::escape($refusal) . '"';
 
 // What the callout says: what was done, or what the row is, or why it waits again with its alerts.
 // The sentence of why a checked subtitle waits again asks the question its help answers.
@@ -125,10 +127,10 @@ $shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . ViewEscape::es
 foreach ($alerts as $alert) {
     $icon = $alert->speech ? Icon::SubtitleSpeech : null;
     if ($alert->step === null) {
-        $shown .= AlertChip::note($alert->label, $alert->sentence, $alert->tone, $icon);
+        $shown .= AlertChip::note($alert->label, $alert->sentenceInEditSubtitles(), $alert->tone, $icon);
         continue;
     }
-    $shown .= AlertChip::action($alert->label, $alert->sentence . ' ' . $alert->stepSentenceInEditSubtitles(), $alert->tone, [
+    $shown .= AlertChip::action($alert->label, $alert->sentenceInEditSubtitles() . ' ' . $alert->stepSentenceInEditSubtitles(), $alert->tone, [
         'data-action' => 'subtitles.open-step',
         'data-step' => $alert->step->value,
         ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),

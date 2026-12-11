@@ -148,6 +148,15 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertDoesNotMatchRegularExpression('/<button [^>]*\\bdisabled\\b[^>]*data-row-action="ask-sync"/', $row, 'Ask Bazarr to Sync is never disabled, which the keyboard skips.');
         self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place, where the keyboard reaches its reason.');
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
+
+        // The strip of Edit Subtitles draws its own two buttons off in the same way.
+        $strip = $this->controller()->strip(new Request('GET', '/partials/new-subtitles/strip/' . self::ROW, routeParams: ['id' => (string) self::ROW]))->getBody();
+        $reason = preg_quote(htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES), '/');
+        foreach (['Ask Bazarr to Sync', 'Delete and Blacklist'] as $name) {
+            self::assertSame(1, preg_match('/<button [^>]*aria-disabled="true" data-tooltip="' . $reason . '">(?:(?!<\/button>).)*' . $name . '<\/button>/s', $strip), 'The strip\'s ' . $name . ' is off, where the keyboard reaches its reason.');
+        }
+        self::assertDoesNotMatchRegularExpression('/<button [^>]*\\sdisabled[\\s=>]/', $strip, 'No button of the strip is disabled, which the keyboard skips.');
+        self::assertStringNotContainsString('/ui/new-subtitles/ask', $strip, 'A button of the strip that is off sends nothing.');
     }
 
     /**
@@ -369,7 +378,9 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         $before = $this->controller()->strip(new Request('GET', '/partials/new-subtitles/strip/' . self::ROW, routeParams: ['id' => (string) self::ROW]))->getBody();
         self::assertStringContainsString('data-new-subtitle-id="' . self::ROW . '"', $before);
         self::assertStringContainsString('>Ads found</button>', $before, 'The cleaner would remove the advertisement.');
-        self::assertStringContainsString('The cleaner would remove 1 cue as an advertisement, such as &quot;Advertise your product or brand here, contact www.OpenSubtitles.org today&quot;. Clean in Edit Subtitles removes it.', $before, 'The tooltip gives the count and an example.');
+        self::assertStringContainsString('The cleaner would remove 1 cue as an advertisement, such as &quot;Advertise your product or brand here, contact www.OpenSubtitles.org today&quot;. Clean removes it. Click the alert to open Clean.', $before, 'The tooltip gives the count and an example, and names no dialog, because the person is in Edit Subtitles.');
+        self::assertStringNotContainsString('in Edit Subtitles', $before, 'The strip never names the dialog it stands in.');
+        self::assertStringContainsString('Clean in Edit Subtitles removes it. Click the alert to open Clean in Edit Subtitles.', $this->readRow(), 'The row of New Subtitles names the dialog, which is not open there.');
         self::assertStringNotContainsString('subtitles.open-clean', $before, 'The strip has no Clean button.');
         self::assertStringNotContainsString('This subtitle waits', $before, 'The strip does not say where the subtitle came from.');
 

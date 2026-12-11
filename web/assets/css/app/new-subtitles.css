@@ -643,6 +643,13 @@
         gap: var(--space-3);
     }
 
+    /* The language starts with its flag, and a box of flex items takes its baseline from its
+       first item, so lined up by baseline the file name stood level with the flag's bottom edge, a
+       few pixels below the language. Centered, the two texts, of one size, share one line. */
+    .ns-subtitle {
+        align-items: center;
+    }
+
     .ns-subtitle-detail,
     .ns-when,
     .ns-download {

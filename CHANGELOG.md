@@ -592,10 +592,11 @@ All notable changes to this project are documented here. The format follows
   place, turned off, and its tooltip says why, such as that no subtitle manager offers Delete and
   Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
   row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
-  off, Ask Bazarr to Sync in the Alerts column included, so a screen reader reads its reason too.
-  While no subtitle manager is connected, no row shows Delete and Blacklist. A row drawn again on
-  its own, such as one that gains Delete and Blacklist once Tabularr reads Bazarr's history of its
-  subtitle, keeps the same places.
+  off, Ask Bazarr to Sync in the Alerts column and the strip's own Ask Bazarr to Sync and Delete and
+  Blacklist in Edit Subtitles included, so a screen reader reads its reason too. While no subtitle
+  manager is connected, no row shows Delete and Blacklist. A row drawn again on its own, such as one
+  that gains Delete and Blacklist once Tabularr reads Bazarr's history of its subtitle, keeps the
+  same places.
 - **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
   Subtitles and in the strip of Edit Subtitles that repeats a subtitle's alerts, an alert that opens
   a step of Edit Subtitles, such as an alert that the lines run late or that ads were found, has the
@@ -2533,6 +2534,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A check against the audio kept from before an update meets the rule on parts that cross.**
+  A check kept from before Sync to Audio refused answers whose parts cross could still offer such an
+  answer. The update checks every kept answer that moves the lines in several parts again, from the
+  audio Tabularr already read where it kept it, and the New Subtitles row waits for that check.
+- **UI — Sync to Audio writes a refused answer's times as unchanged.** The New Start and New End of
+  an answer that moves no line were in the color of a change.
+- **UI — A Delete and Blacklist that Bazarr refuses says Bazarr's answer in plain words.** The toast
+  wrote Bazarr's address and "HTTP 500", broken in the middle of a word, and now says, for example,
+  that Bazarr cannot find the subtitle file or is not allowed to change it. The log keeps the full
+  answer.
 - **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
   Emby, the page jumped to the card's first button when the dialog closed, because the button that
   opened it is turned off while the order is set. The page now stays where it was.
@@ -2556,10 +2567,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — The icon of an app under a season table opens the series in that app.** When the order an
   app uses for a series has no row in the table, the app's icon under the table is a link to the
   series there, as the icons in the Used By column are.
+- **Processing — Restyle Punctuation and Capitals adds no bracket where a brace stands in for
+  one.** A cue such as "- {Heyman] Speed." no longer gains a "[" at its start, and "{sighs) I
+  can't" no longer gains a "(", when Repair Text Errors is off, because the brace typed in the
+  bracket's place already pairs it, and Repair Text Errors is what turns that brace into the bracket.
 - **UI — New Subtitles keeps a subtitle's language whole in a narrow window.** When the window is
   narrower than 960 pixels and a subtitle file is named differently from its video, the row now cuts
   the file name and writes its language in full, where it wrote the whole file name and cut English
-  to "En...". The file name's tooltip still gives it whole.
+  to "En...". The file name's tooltip still gives it whole. The file name also stands on the
+  language's line, where it sat a few pixels lower.
 - **Processing — A line Keep Every Line places shows with at most one other line.** A line of a
   scene the video lacks now starts when the line before it ends in the synced subtitle. Before, a
   line kept after a line that runs past the next part's start began with that next part, so three

@@ -243,6 +243,8 @@ refuses is listed under "Can't be processed" with the gate's reason.
   `CueTextTransformer::withRepairedBraces()` turns a brace that opens no ASS tag into the bracket
   that closes it, or removes it with its words kept, and closes an ASS tag left open right after
   its codes, and `withoutNewDashRows()` drops a line a repair left holding only a dialogue dash.
+  The restyle adds no bracket or parenthesis that such a stray brace pairs, as in `{Heyman]`,
+  because `CueTextTransformer::strayBracePairs()` finds the brace and leaves it to that repair.
   `FixKeepsEveryWordTest` runs Fix over the subtitle fixtures and counts the words a player shows
   before and after each repair. Only Subtitle Cleaning, Remove Translator Notes, Remove Chinese
   Characters, and the options whose names say they remove text may remove words.
@@ -552,6 +554,10 @@ another part's line comes after, and the offset and factor ranges above.
   above them, and the check keeps the count as `crossingLines` for the words that say why. Over the
   subtitle sync corpus, answers that cross more were more often wrong than right, and a wrong one
   can leave a subtitle that was nearly in sync far worse, so Tabularr moves no line instead.
+  `R111KeptSpeechChecksMeetTheCrossingRule` applies the rule once to the checks kept from before
+  it: a check that moves the lines in several parts holds no times of the lines, so it waits to be
+  checked again, from the kept speech profile where there is one, and its New Subtitles row is read
+  again.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
   there, so the written file never overlaps a join. A line that would still start at or before a
@@ -574,7 +580,8 @@ another part's line comes after, and the offset and factor ranges above.
   `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
   row carries its source times. Sync to Audio shows each line's new times from the written file,
   and `SubtitleSpeechSyncStep::newTimes()` gives each line the written cue that starts where its
-  part puts it, because the file lists crossed lines in the order they start. While a value changes, the browser retimes the rows and the
+  part puts it, because the file lists crossed lines in the order they start. An answer that moves
+  no line, as a refused one, writes its new times as unchanged rather than in the color of a change. While a value changes, the browser retimes the rows and the
   video, and when the change ends it asks for step 2 again. The video shows the text the
   server drew while the values match it. The options are set as a value changes, so an Apply
   before that redraw sends what the list shows.

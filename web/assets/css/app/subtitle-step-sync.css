@@ -76,6 +76,11 @@
     color: var(--accent-text);
 }
 
+/* An answer that moves no line, as a refused one, writes its new times as unchanged. */
+.sm-speech-cues.is-unchanged .sm-sync-new {
+    color: inherit;
+}
+
 .sm-sync-row.is-removed .sm-sync-new {
     color: var(--danger-text);
 }

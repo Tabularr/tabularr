@@ -99,6 +99,12 @@ Subtitling: Example Media Group
             . 'The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean in Edit Subtitles removes and Fix keeps unless Remove Subtitle Credits is on.',
             $facts->cleanSentence(),
         );
+        // The strip of Edit Subtitles says the same without naming the dialog the person is in.
+        self::assertSame(
+            'The cleaner would remove 2 cues as advertisements, such as "www.opensubtitles.org". Clean removes them. '
+            . 'The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean removes and Fix keeps unless Remove Subtitle Credits is on.',
+            $facts->cleanSentence(inEditSubtitles: true),
+        );
     }
 
     /**
