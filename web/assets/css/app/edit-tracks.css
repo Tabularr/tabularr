@@ -14,9 +14,11 @@
    columns line up across both. It is defined on .et-modal so that descendants inherit
    it, because the header lives in a different parent than the track rows.
    --et-cols declares the tracks, fixed in pixels except for spec and title, which are
-   elastic. Spec takes 1.2 shares of the spare width for each share title takes, so at 1440 pixels
-   the facts of a 4K Dolby Vision video, whose chip reads DV HDR10, and of a 7.1 TrueHD Atmos
-   track show whole, and the title still has room for a long title. They run select, track, codec, spec, language, title, flags and status. The
+   elastic. The language column fits a regional code beside its whole name, "es-419" beside
+   "Spanish (Latin America)", the longest name the language list holds. Spec takes 1.4 shares of
+   the spare width for each share title takes, so at 1440 pixels the facts of a 4K Dolby Vision
+   video, whose chip reads DV HDR10, and of a 7.1 TrueHD Atmos track show whole, and the title,
+   whose text scrolls in its field, still has room for a long title. They run select, track, codec, spec, language, title, flags and status. The
    title column holds the title format button beside the title. The track column is wide enough for a moved label such as S20 → S19, so
    the annotation appearing never shifts the columns beside it. Codec and spec are
    separate columns, so that every spec chip starts at the same x across rows. Flags
@@ -33,11 +35,11 @@
        horizontal padding and its 1px borders. */
     --et-select-w: 16px;
     --et-track-w: 112px;
-    --et-lang-w: 128px;
+    --et-lang-w: 240px;
     /* The status column fits the 66px Modified badge, the space after it and two control
        squares. */
     --et-status-w: calc(66px + var(--space-4) + 2 * var(--et-ctl-h) + 2 * var(--space-2));
-    --et-cols: var(--et-select-w) var(--et-track-w) 72px minmax(7rem, 1.2fr) var(--et-lang-w) minmax(8rem, 1fr) 212px var(--et-status-w);
+    --et-cols: var(--et-select-w) var(--et-track-w) 72px minmax(7rem, 1.4fr) var(--et-lang-w) minmax(8rem, 1fr) 212px var(--et-status-w);
     --et-col-gap: var(--space-3);
     --et-grid-min: calc(var(--et-select-w) + var(--et-track-w) + 72px + 7rem + var(--et-lang-w) + 8rem + 212px + var(--et-status-w) + 7 * var(--et-col-gap) + 2 * var(--space-3) + 2px);
     /* Flat grid children: sizing */
@@ -644,7 +646,7 @@ input.et-select-check {
    line under them that follows their columns, so the two lines read as columns: the codec
    starts under the language field, the pills under the title field, and the Modified or
    Removed badge under the track's label, so the badge appearing moves no field. */
-@container et-list (width < 970px) {
+@container et-list (width < 1082px) {
     .et-body > .et-file,
     .et-body > .et-divider,
     .et-colheader {

@@ -7,6 +7,7 @@ namespace App\Core\Utils;
 use App\Core\AppVersion;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Lifecycle\ServiceFolderAdvice;
+use App\Core\Models\PathMessage;
 use App\Core\Platform\HostPlatform;
 
 /**
@@ -159,6 +160,9 @@ final class PathReachability
     /** The sentence that follows a privacy prompt's, for the other cause of the same silence. */
     private const string SHARE_DOWN_TOO = 'A share that is not answering looks the same.';
 
+    /** The placeholder for the folder above a missing path in a {@see PathMessage}. */
+    private const string ANCESTOR = '{ancestor}';
+
     private function __construct() {}
 
     /**
@@ -189,13 +193,7 @@ final class PathReachability
      */
     public static function verdict(string $path, bool $mountsUnknown = false): ReachabilityVerdict
     {
-        $verdict = self::classify(
-            $path,
-            static fn(string $candidate): bool => is_dir($candidate),
-            static fn(string $candidate): ?MappedDrive => DriveLetterResolver::forPath($candidate),
-            HostPlatform::current()->isWindows(),
-            InstallShape::current(),
-        );
+        $verdict = self::platformVerdict($path);
         if ($verdict->message !== '') {
             return $verdict;
         }
@@ -206,6 +204,33 @@ final class PathReachability
         // answers with an error, and those five need five different things done about them.
         // So the filesystem is asked.
         return new ReachabilityVerdict(self::diagnose($path, self::stateProbe(), shape: InstallShape::current(), mountsUnknown: $mountsUnknown));
+    }
+
+    /**
+     * The sentence {@see explain()} gives, with the folder above the path that it names kept
+     * apart from the words, so a message about a library path can have that folder spelled as
+     * the Libraries page shows it, as {@see PathMessage} describes.
+     */
+    public static function explanation(string $path, bool $mountsUnknown = false): PathMessage
+    {
+        $verdict = self::platformVerdict($path);
+        if ($verdict->message !== '') {
+            return PathMessage::of($verdict->message, []);
+        }
+
+        return self::diagnosis($path, self::stateProbe(), shape: InstallShape::current(), mountsUnknown: $mountsUnknown);
+    }
+
+    /** What the platform alone says about the path, from the real filesystem, registry, and platform. */
+    private static function platformVerdict(string $path): ReachabilityVerdict
+    {
+        return self::classify(
+            $path,
+            static fn(string $candidate): bool => is_dir($candidate),
+            static fn(string $candidate): ?MappedDrive => DriveLetterResolver::forPath($candidate),
+            HostPlatform::current()->isWindows(),
+            InstallShape::current(),
+        );
     }
 
     /**
@@ -795,6 +820,31 @@ final class PathReachability
      */
     public static function diagnose(string $path, \Closure $state, ?HostPlatform $platform = null, ?InstallShape $shape = null, bool $mountsUnknown = false): string
     {
+        return self::diagnosis($path, $state, $platform, $shape, $mountsUnknown)->text();
+    }
+
+    /**
+     * The sentence {@see diagnose()} gives, with the folder above the path that it names kept
+     * apart from the words as `{ancestor}`.
+     *
+     * @param \Closure(string): PathState $state
+     */
+    private static function diagnosis(string $path, \Closure $state, ?HostPlatform $platform = null, ?InstallShape $shape = null, bool $mountsUnknown = false): PathMessage
+    {
+        $ancestor = '';
+        $template = self::diagnosisTemplate($path, $state, $platform, $shape, $mountsUnknown, $ancestor);
+
+        return PathMessage::of($template, $ancestor === '' ? [] : [self::ANCESTOR => $ancestor]);
+    }
+
+    /**
+     * The sentence of {@see diagnosis()} with `{ancestor}` in place of the folder above, which
+     * it writes to `$ancestor` when the sentence names that folder.
+     *
+     * @param \Closure(string): PathState $state
+     */
+    private static function diagnosisTemplate(string $path, \Closure $state, ?HostPlatform $platform, ?InstallShape $shape, bool $mountsUnknown, string &$ancestor): string
+    {
         $normalized = PathNormalizer::normalize($path);
 
         switch ($state($normalized)) {
@@ -825,10 +875,12 @@ final class PathReachability
 
         $existingAncestor = self::deepestExistingAncestor($normalized, $state);
         $parent = self::parentOf($normalized);
-        // Shown with the slash the path's own root calls for. PathNormalizer::forDisplay
-        // is the app-wide authority for that, and a message quoting `C:/Windows/Temp` to a
-        // user who typed `C:\Windows\Temp` reads as a different path.
-        $shownAncestor = PathNormalizer::forDisplay($existingAncestor);
+        // The folder is kept apart from the words, and PathMessage shows it with the slash the
+        // path's own root calls for, through PathNormalizer::forDisplay, because a message
+        // quoting `C:/Windows/Temp` to a user who typed `C:\Windows\Temp` reads as a different
+        // path.
+        $ancestor = $existingAncestor;
+        $shownAncestor = self::ANCESTOR;
         if ($existingAncestor === '') {
             return 'No part of that path exists on this machine, not even the top of it. The drive or '
                 . 'share it lives on is not mounted here.';

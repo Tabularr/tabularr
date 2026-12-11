@@ -333,7 +333,7 @@ A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", cam
 
 A forced subtitle never offers it, because a sync with the whole sound of the video can pull its few lines out of place. Bazarr sends Tabularr no call when a sync ends, so Tabularr compares the subtitle before and after the sync itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later.", and its *Compare* button opens the subtitle before the sync beside the subtitle after it, line by line. The subtitle waits on the page again, because its timing changed.
 
-A request Bazarr could not do raises a red toast on every open Tabularr page that says why, such as "Bazarr's history lists no download of this subtitle, so Bazarr has nothing to blacklist." The row then shows the alert *Not blacklisted* or *Not synced*, whose tooltip keeps the same sentence, and offers both buttons again.
+A request Bazarr could not do raises a red toast on every open Tabularr page that says why, such as "Bazarr's history lists no download of this subtitle, so Bazarr has nothing to blacklist.", and when it was the only subtitle you asked about, the line above the list goes away rather than say it again. The row then shows the alert *Not blacklisted* or *Not synced*, whose tooltip keeps the same sentence, and offers both buttons again.
 
 Both requests have Bazarr change a file in your library, so while {setting:library_read_only} on {page:Settings.General} is *Read Only*, or the subtitle's library is read only, both buttons are turned off and say why when you point at them, and Tabularr sends Bazarr nothing.
 

@@ -819,6 +819,20 @@ class MediaColumnReferenceCatalog
     ];
 
     /**
+     * The shorter labels a shipped column preset gives a column, by column key. The Media Tracks
+     * preset names both normalized language columns "Language", so a header saved under one of
+     * these is the column's own name and takes a track tag beside a column of the same name, as
+     * "A:Language" beside "S:Language". Unlike a former label it keeps its text, because the
+     * preset chose it.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array SHIPPED_PRESET_LABELS = [
+        'audio.language_normalized' => ['Language'],
+        'text.language_normalized'  => ['Language'],
+    ];
+
+    /**
      * The full column catalog, keyed `group.column`.
      *
      * A column with a filter declaration in {@see MediaTableMetadata::filterFields()} takes
@@ -901,6 +915,9 @@ class MediaColumnReferenceCatalog
                 ];
                 if (isset(self::FORMER_LABELS[$key])) {
                     $columns[$key]['default_labels'] = self::FORMER_LABELS[$key];
+                }
+                if (isset(self::SHIPPED_PRESET_LABELS[$key])) {
+                    $columns[$key]['preset_labels'] = self::SHIPPED_PRESET_LABELS[$key];
                 }
             }
         }

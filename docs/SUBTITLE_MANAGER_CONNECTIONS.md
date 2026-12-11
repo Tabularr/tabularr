@@ -194,8 +194,9 @@ Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. T
 rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The
 page's line above the list says that Tabularr is asking, by the name of the connection the run
 asks, and carries the request IDs in `data-subtitle-requests`. When the run ends, it publishes
-`subtitle.requests.ended` with those IDs and what happened, the request's own sentence for one
-request and how many did what was asked for several, and the line says that instead.
+`subtitle.requests.ended` with those IDs and what happened, and the line says that instead: the
+request's own sentence for one request that did what it asked, nothing for one that did not,
+whose toast already said why, and how many did what was asked for several.
 
 | Column | What it holds |
 |---|---|

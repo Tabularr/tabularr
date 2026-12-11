@@ -35,7 +35,10 @@ use App\Web\Services\MediaResultLayoutComposer;
  * input is stored as the default text, so whether the user customized a label is answered
  * by comparing against the catalog default rather than by asking whether a label is
  * present. A user who types the exact default text is indistinguishable from one who did
- * not and is treated as default, and the result is the clearer label either way.
+ * not and is treated as default, and the result is the clearer label either way. A shorter
+ * label a shipped preset gives a column, which the catalog row lists as `preset_labels`, counts
+ * as the default too and keeps its text, so the Media Tracks preset's two "Language" headers
+ * read "A:Language" and "S:Language".
  *
  * Resolution happens at render time and never in storage. Qualifying labels when a preset
  * is saved would snapshot the collision, so dropping the Emby column later would leave a
@@ -89,9 +92,11 @@ final class HeaderLabelResolver
                 $label = $columnKey;
             }
 
+            $presetLabels = $metadataByKey[$columnKey]['preset_labels'] ?? [];
             $resolved[$columnKey] = [
                 'label'      => $label,
-                'is_default' => $catalogLabel !== '' && $label === $catalogLabel,
+                'is_default' => $catalogLabel !== ''
+                    && ($label === $catalogLabel || (is_array($presetLabels) && in_array($label, $presetLabels, true))),
                 'group'      => Cast::toString($metadataByKey[$columnKey]['group'] ?? ''),
             ];
         }

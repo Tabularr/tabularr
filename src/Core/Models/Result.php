@@ -37,6 +37,9 @@ final class Result
     /** A domain's typed refusal reason, independent of the displayed message. */
     private ?\UnitEnum $failureReason = null;
 
+    /** The message with the paths it names kept apart, for an answer that spells them itself. */
+    private ?PathMessage $pathMessage = null;
+
     private function __construct(
         private readonly ResultStatus   $resultStatus,
         private readonly ?ResultSubtype $resultSubtype,
@@ -99,6 +102,25 @@ final class Result
     {
         $this->failureReason = $reason;
         return $this;
+    }
+
+    /**
+     * Attaches the message with the paths it names kept apart from its words, so an answer can
+     * spell each path as the person's own computer names it, through
+     * {@see ReaderMessage::of()}. The Result's own message is `$message->text()`, which the
+     * log reads.
+     *
+     * @return $this
+     */
+    public function withPathMessage(PathMessage $message): self
+    {
+        $this->pathMessage = $message;
+        return $this;
+    }
+
+    public function getPathMessage(): ?PathMessage
+    {
+        return $this->pathMessage;
     }
 
     /**

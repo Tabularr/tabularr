@@ -54,9 +54,14 @@ not exist.
 Native separators appear only in display, through `PathNormalizer::forDisplay()`. The path's
 own root decides: a drive-rooted or backslash UNC path shows `\`, and every other path is left
 alone, because `\` is a legal character in a POSIX name. A message that names a library path,
-such as a failed library save or a missing folder, spells it the same way, so it reads as the
-Libraries page shows it: `PathDisplay` in `App\Web`, which also follows Show Paths As, and
-`forDisplay()` below the web layer.
+such as a failed library save, a missing folder, or two library paths that overlap, spells it as
+the Libraries page shows it, through `PathDisplay` in `App\Web`, which also follows Show Paths As.
+A message written below the web layer cannot reach `PathDisplay`, so it keeps each path apart from
+its words in a `PathMessage` that it carries on its `Result` with `withPathMessage()`, and the
+answer spells each path through `ReaderMessage::of($result, $pathDisplay->display(...))`. The
+message's own text, which the log reads, spells each path with `forDisplay()`.
+`LibraryPathOverlap` owns the sentence that refuses two overlapping library paths, which says
+which path holds which.
 
 ### Casing
 

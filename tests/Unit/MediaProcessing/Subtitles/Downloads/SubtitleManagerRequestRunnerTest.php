@@ -330,8 +330,8 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
     /**
      * When the run ends, every open page hears how the requests it sent ended, with their ids, so
      * the line New Subtitles showed when they were asked says what happened: the request's own
-     * sentence for one request, and how many of several did what was asked, by the connection's
-     * name, otherwise.
+     * sentence for one request that did what it asked, nothing for one that did not, whose toast
+     * says why, and how many of several did what was asked, by the connection's name, otherwise.
      */
     public function testTheRunTellsThePagesHowItsRequestsEnded(): void
     {
@@ -348,9 +348,25 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
 
         self::assertSame([
             [$one, 'Bazarr deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when Bazarr downloads it.', true],
-            [$held, UnbrokenTimes::in('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the Connections page of Settings, and try again once it is available.'), false],
+            [$held, '', false],
             [$two, 'Bazarr did not sync 2 subtitles. The row of each subtitle says why.', false],
         ], $this->ended);
+    }
+
+    /**
+     * A Delete and Blacklist the subtitle manager did not answer says why once, in its toast, so
+     * the line above the list says nothing when the run ends rather than the toast's sentence again.
+     */
+    public function testTheLineAboveTheListLeavesTheFailureOfOneRequestToItsToast(): void
+    {
+        $this->deletes = false;
+        $this->rejectAnswers = [Result::dependencyFailure('Bazarr did not answer at localhost:6767; nothing is accepting connections there.')->withFailureReason(ConnectionFailure::Refused)];
+        $one = $this->ask(SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($this->runner()->run($one, self::noWait(...))->isSuccess());
+
+        self::assertSame(['Bazarr did not delete and blacklist the subtitle. Bazarr did not answer at localhost:6767; nothing is accepting connections there.'], $this->toasts);
+        self::assertSame([[$one, '', false]], $this->ended);
     }
 
     public function testARequestThatEndedAsAskedRaisesNoToast(): void

@@ -23,11 +23,21 @@ final class ReaderMessage
 
     private const int MAX_CAUSE_DEPTH = 5;
 
-    /** @param Result<mixed> $result */
-    public static function of(Result $result): string
+    /**
+     * The text a reader sees. A Result that carries its paths apart, through
+     * {@see Result::withPathMessage()}, has them spelled by `$spellPath` when the answer passes
+     * one, as the web layer passes its path display so a path reads as the Libraries page
+     * shows it.
+     *
+     * @param Result<mixed> $result
+     * @param (\Closure(string): string)|null $spellPath
+     */
+    public static function of(Result $result, ?\Closure $spellPath = null): string
     {
         if (!$result->isDatabaseFailure() || $result->getFailureReason() === MessageAudience::Reader) {
-            return $result->getMessage();
+            $paths = $result->getPathMessage();
+
+            return $paths !== null && $spellPath !== null ? $paths->spelled($spellPath) : $result->getMessage();
         }
 
         $text = self::withCauses($result);

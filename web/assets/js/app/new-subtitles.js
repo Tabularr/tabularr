@@ -1320,7 +1320,9 @@ function requestsKey(ids) {
 /**
  * Writes what happened into the line above the list when it waits for the requests of a run that
  * ended, in the success tone when every request did what it asked and the error tone otherwise,
- * and the line then waits for nothing. A line that waits for other requests is left as it is.
+ * and the line then waits for nothing. A run that ended without a sentence, because the toast of
+ * its one failed request said why, empties the line. A line that waits for other requests is
+ * left as it is.
  *
  * @param {Element | null} line
  */
@@ -1334,7 +1336,7 @@ function writeEnded(line) {
         return;
     }
     line.removeAttribute("data-subtitle-requests");
-    line.innerHTML = inlineStatusHtml(ended.message, {tone: ended.done ? "success" : "error"});
+    line.innerHTML = ended.message === "" ? "" : inlineStatusHtml(ended.message, {tone: ended.done ? "success" : "error"});
 }
 
 /**
@@ -1353,7 +1355,7 @@ export function drawRequestsEnded(detail) {
     const d = detail && typeof detail === "object" ? /** @type {Record<string, unknown>} */ (detail) : {};
     const key = requestsKey(Array.isArray(d.requests) ? d.requests : []);
     const message = typeof d.message === "string" ? d.message.trim() : "";
-    if (key === "" || message === "") {
+    if (key === "") {
         return;
     }
     endedRuns.delete(key);
