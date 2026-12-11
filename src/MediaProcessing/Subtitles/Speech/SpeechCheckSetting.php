@@ -46,7 +46,7 @@ enum SpeechCheckSetting: string
     public const string BAZARR_WRITE = 'speech_sync.bazarr_write';
 
     /** The one problem the setting brings, which its row shows. */
-    public const string WARNING = 'A check reads the whole video file once, which takes the computer\'s time and the drive\'s.';
+    public const string WARNING = 'Each check reads the whole video file once, which can take a few minutes for a long video and keeps the processor and the drive busy while it runs.';
 
     /** What the option does, the line under its name in the menu. */
     public function description(): string

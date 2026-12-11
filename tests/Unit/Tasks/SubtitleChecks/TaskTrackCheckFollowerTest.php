@@ -60,7 +60,7 @@ final class TaskTrackCheckFollowerTest extends TestCase
     {
         $this->snapshots[10] = [self::text(2, '1001')];
         $this->records[11] = [self::text(2, '1001')];
-        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001', planned: true);
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001');
 
         $this->follower()->follow(SyncEmbeddedSubtitles::class, [MediaMutationFact::contentReplaced(10, 11)], [10 => $facts]);
 

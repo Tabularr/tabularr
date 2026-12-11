@@ -17,6 +17,9 @@ use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileFileRead;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRead;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
+use App\Realtime\Mercure\Events\SpeechReadProgressEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -41,9 +44,14 @@ use Override;
  * the whole video through FFmpeg, which reads the whole file from its drive, so it reads nothing
  * while a library scan runs or waits: a scan that starts ends the read under way, whose ask
  * waits for the next run, and the next run goes on after the scan. A cancel ends the read under
- * way the same way. After a run that read a profile, the profiles past Keep Speech Profiles'
- * size go, the least recently used first. While New Subtitles is off a run first takes away the
+ * way the same way. After a run that read a profile, the profiles past Most Space for Speech
+ * Profiles go, the least recently used first. While New Subtitles is off a run first takes away the
  * asks that only a setting made, so it reads only what a person asked for.
+ *
+ * While FFmpeg reads a video, the video's {@see MercureTopics::speechChecks()} topic hears how many
+ * whole minutes of the track are read, at most every
+ * {@see SettingsRegistry::SPEECH_PROFILE_READ_PROGRESS_SECONDS}, so a Sync to Audio step that
+ * waits on a long film says how far the read got.
  */
 final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
 {
@@ -57,6 +65,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         private MonotonicClock $clock,
         private RunOptions $runOptions,
         private ResultHandler $resultHandler,
+        private MercurePublisher $publisher,
     ) {}
 
     /** @return Result<null> */
@@ -106,7 +115,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             }
             $seen[$taken] = true;
 
-            $outcome = $this->fileRead->read($ask, $this->stopWatch($reporter))->log($this->resultHandler, __METHOD__);
+            $outcome = $this->fileRead->read($ask, $this->stopWatch($reporter), $this->progressOf($ask->mediaFileId))->log($this->resultHandler, __METHOD__);
             if ($outcome->isFailure()) {
                 return Result::databaseFailure('A speech profile could not be kept.')->withCategory(LogCategory::forClass(self::class))->withCause($outcome);
             }
@@ -141,8 +150,12 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             default => 'No video was waiting for its audio to be read.',
         } . ' ' . $checks . ' ' . $notRead);
         $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
+        // A run that found nothing to do is not notable, as a quiet run of Get Recent Changes from
+        // Managers and Servers is, so it adds no row to the Events page and raises no notification.
+        $notable = $stopped !== '' || $read > 0 || $refused > 0 || $checked > 0;
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $notable), $message, $notable ? LogLevel::Info : LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -177,6 +190,36 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             $lastLook = $this->clock->now();
 
             return $this->stopReason($reporter) !== '';
+        };
+    }
+
+    /**
+     * What a read tells while FFmpeg reads this video: how many seconds of the track are read and
+     * how long it plays. It publishes the whole minutes read when they changed and
+     * {@see SettingsRegistry::SPEECH_PROFILE_READ_PROGRESS_SECONDS} passed since the last update,
+     * and the first update at once, so the step shows that the read began.
+     *
+     * @return \Closure(float, float|null): void
+     */
+    private function progressOf(int $mediaFileId): \Closure
+    {
+        $sentAt = null;
+        $sentMinutes = -1;
+
+        return function (float $readSeconds, ?float $totalSeconds) use ($mediaFileId, &$sentAt, &$sentMinutes): void {
+            $minutes = (int) floor($readSeconds / 60);
+            $total = $totalSeconds === null ? null : (int) ceil($totalSeconds / 60);
+            if ($total !== null) {
+                $minutes = min($minutes, $total);
+            }
+            $now = $this->clock->now();
+            if ($minutes === $sentMinutes || ($sentAt !== null && $now - $sentAt < SettingsRegistry::SPEECH_PROFILE_READ_PROGRESS_SECONDS)) {
+                return;
+            }
+            $sentAt = $now;
+            $sentMinutes = $minutes;
+            $this->publisher->publishEvent(MercureTopics::speechChecks($mediaFileId), new SpeechReadProgressEvent($mediaFileId, $minutes, $total))
+                ->log($this->resultHandler, __METHOD__);
         };
     }
 

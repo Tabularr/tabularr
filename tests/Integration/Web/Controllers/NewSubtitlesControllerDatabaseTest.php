@@ -300,21 +300,22 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<button type="button" class="ns-alert ns-opens-step"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
+        self::assertSame(1, preg_match('/<button class="[^"]*\balert-chip--opens\b[^"]*"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
         self::assertStringContainsString('data-step="sync"', $alert[0] ?? '');
         self::assertStringContainsString('aria-label="Stops at 33%. ', $alert[0] ?? '');
         self::assertStringContainsString('Click the alert to open Basic Sync in Edit Subtitles.', $alert[0] ?? '');
     }
 
-    public function testAnAlertsLabelMayWrapInsideItsBadgeSoThatItNeverRunsUnderTheButtons(): void
+    /** The alert chip lets its label wrap inside the chip, which badge.css pins. */
+    public function testAnAlertsLabelMayWrapInsideItsChipSoThatItNeverRunsUnderTheButtons(): void
     {
         $this->shortTrack();
         $this->answerTrackCues(EmbeddedTrackCueRead::failed());
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<(?:span|button)[^>]* class="ns-alert[^"]*"[^>]*>\s*<span class="([^"]*)"/', $row, $badge), 'The alert holds a badge.');
-        self::assertContains('badge--wrap', explode(' ', $badge[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
+        self::assertSame(1, preg_match('/<(?:span|button) class="([^"]*)"[^>]*>(?:<i [^>]*><\/i>)?Stops at 33%</', $row, $chip), 'The row draws the alert as a chip.');
+        self::assertContains('alert-chip', explode(' ', $chip[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
     }
 
     public function testReviewOpensTheVideoWhoseNameTheSubtitleStartsWithAmongTheVideosOfItsItem(): void

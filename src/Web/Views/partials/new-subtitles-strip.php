@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpSubject;
+use App\Web\Presenters\AlertChip;
 use App\Web\Presenters\AppLink;
-use App\Web\Presenters\Badge;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
@@ -119,16 +119,19 @@ $refused = ' disabled data-tooltip="' . ViewEscape::escape($refusal) . '"';
 // The sentence of why a checked subtitle waits again asks the question its help answers.
 $ask = LearnMore::html(HelpSubject::NewSubtitleWaitsAgain->topic(), $helpTopics ?? null, 'Why does a checked subtitle wait again?');
 $shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . ViewEscape::escape($reason) . ($ask === '' ? '' : ' ' . $ask) . '</span>';
+// Each alert is the alert chip the row draws, so the strip's chips are as tall and as wide as the row's.
 foreach ($alerts as $alert) {
-    $badge = Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']);
+    $icon = $alert->speech ? Icon::SubtitleSpeech : null;
     if ($alert->step === null) {
-        $shown .= '<span class="ns-alert" data-tooltip="' . ViewEscape::escape($alert->sentence) . '" tabindex="0" role="img" aria-label="' . ViewEscape::escape($alert->label . '. ' . $alert->sentence) . '">' . $badge . '</span>';
+        $shown .= AlertChip::note($alert->label, $alert->sentence, $alert->tone, $icon);
         continue;
     }
-    $tooltip = $alert->sentence . ' ' . $alert->stepSentence();
-    $values = ($alert->speed === null ? '' : ' data-speed="' . ViewEscape::escape($alert->speed->value) . '"') . ($alert->offsetMs === null ? '' : ' data-offset="' . ViewEscape::escape((string) $alert->offsetMs) . '"');
-    $shown .= '<button type="button" class="ns-alert ns-opens-step" data-action="subtitles.open-step" data-step="' . ViewEscape::escape($alert->step->value) . '"' . $values
-        . ' data-tooltip="' . ViewEscape::escape($tooltip) . '" aria-label="' . ViewEscape::escape($alert->label . '. ' . $tooltip) . '">' . $badge . '</button>';
+    $shown .= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentence(), $alert->tone, [
+        'data-action' => 'subtitles.open-step',
+        'data-step' => $alert->step->value,
+        ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),
+        ...($alert->offsetMs === null ? [] : ['data-offset' => (string) $alert->offsetMs]),
+    ], $icon);
 }
 if ($request !== '') {
     $shown .= '<span class="ns-strip-request">' . ViewEscape::escape($request) . '</span>';

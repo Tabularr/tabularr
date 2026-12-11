@@ -474,9 +474,26 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame('No timing change', $result->getValue()->report?->summary);
     }
 
+    /** Keep Every Line is on unless a person clears it, so the line the change leaves out moves with the lines around it. */
+    public function testAgainstTheSpeechKeepEveryLineKeepsTheLineByDefault(): void
+    {
+        $srt = "101\n00:00:03,000 --> 00:00:04,000\nAlpha\n\n102\n00:00:05,000 --> 00:00:06,000\nBeta\n\n103\n00:00:07,000 --> 00:00:08,000\nGamma\n";
+        [$root, $path] = $this->sidecar($srt);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(3, [new SubtitleSyncPart([1, 3], 1.0, -2_000)], [8.0], 3, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech)->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringContainsString("00:00:03,000 --> 00:00:04,000\nBeta", str_replace("\r", '', (string) file_get_contents($path)));
+    }
+
     /**
      * The speech decides the change, and the lines the retimer takes out are the aligner's line
-     * numbers, counted from 1 in the file's order, never the cue numbers the file prints.
+     * numbers, counted from 1 in the file's order, never the cue numbers the file prints. Keep
+     * Every Line is off, so the line the change leaves out goes.
      */
     public function testAgainstTheSpeechTheCheckDecidesTheChangeByLinePlaceNotCueNumber(): void
     {
@@ -487,7 +504,8 @@ final class SyncSubtitlesTest extends TestCase
         $speech = self::createStub(SpeechSync::class);
         $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(3, [new SubtitleSyncPart([1, 3], 1.0, -2_000)], [8.0], 3, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -2_000, 1.0))));
 
-        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech)->processItem($this->tracked($path));
+        $options = [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH, SubtitleSyncTaskOption::KEEP_EVERY_LINE => false];
+        $result = $this->fileTask($root, $options, $installer, speech: $speech)->processItem($this->tracked($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nAlpha\n\n2\n00:00:05,000 --> 00:00:06,000\nGamma\n", str_replace("\r", '', (string) file_get_contents($path)));

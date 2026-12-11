@@ -53,10 +53,10 @@ final class TaskSubtitleTimingTest extends TestCase
         self::assertSame(VideoRewrite::Cut, TaskSubtitleTiming::video('App\\Tasks\\Script\\SomeoneElsesScript'), 'A task nobody listed changes the timing.');
     }
 
-    public function testASyncChecksTheSubtitleOnlyFromEditSubtitles(): void
+    /** A sync started from Edit Subtitles changes the timing as one from the Task Picker does, so only a person marks the subtitle as checked. */
+    public function testASyncChangesTheTimingWhereverItWasStarted(): void
     {
-        self::assertSame(SubtitleRewrite::TimingKept, TaskSubtitleTiming::subtitle(CleanSubtitleFiles::class, false));
-        self::assertSame(SubtitleRewrite::TimingChanged, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class, false));
-        self::assertSame(SubtitleRewrite::TimingSaved, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class, true));
+        self::assertSame(SubtitleRewrite::TimingKept, TaskSubtitleTiming::subtitle(CleanSubtitleFiles::class));
+        self::assertSame(SubtitleRewrite::TimingChanged, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class));
     }
 }

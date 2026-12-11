@@ -90,12 +90,12 @@ describe("new-subtitles", () => {
         });
 
         it("writes a run that ended before its line was drawn into the line once it is drawn", () => {
-            drawRequestsEnded({id: "e4", requests: [7], message: "Lab Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.", done: false});
+            drawRequestsEnded({id: "e4", requests: [7], message: "The request was not sent, because Lab Bazarr has been unavailable since 2026-12-10 07:02:02. Check Lab Bazarr on the Connections page of Settings, and try again once it is available.", done: false});
             const line = notice("7");
 
             document.dispatchEvent(new CustomEvent("htmx:afterSettle", {detail: {target: line}}));
 
-            expect(line.textContent?.trim()).toBe("Lab Bazarr was left out because the connection monitor holds it unavailable, so Tabularr did not send the request.");
+            expect(line.textContent?.trim()).toBe("The request was not sent, because Lab Bazarr has been unavailable since 2026-12-10 07:02:02. Check Lab Bazarr on the Connections page of Settings, and try again once it is available.");
         });
     });
 

@@ -1,10 +1,12 @@
 /**
- * Step 2's Sync to Audio panel: the switch that shows the video with the subtitle as it is now
- * or as Sync writes it, the Check buttons of the parts and the cue rows that play the video from
- * a line, and the audio track the check listens to.
+ * Step 2's Sync to Audio panel: the switch that shows the video with the subtitle as it is before
+ * the sync or as Sync writes it, the Check buttons of the parts and the cue rows that play the
+ * video from a line, the strip whose rows play the video from a point and show its line, and the
+ * audio track the check listens to.
  *
  * The server draws everything the check found. This module only feeds the step video the text
- * the switch names, which is the subtitle after the sync until a person picks Now, and asks for
+ * the switch names, which is the subtitle after the sync until a person picks Before the Sync,
+ * moves the video and the lines to the point of the strip a person clicks, and asks for
  * step 2 again with another audio track or other speeds to try. A refusal's Ask Bazarr to Sync shows while the strip of
  * New Subtitles under the dialog offers it, and presses the strip's own button, so the ask has one
  * route and the strip shows how it ended.
@@ -12,10 +14,14 @@
 
 import {registerActions} from "app/actions";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
-import {requestStepRender, setOption} from "app/subtitle-step-table";
+import {focusKey, requestStepRender, setChoice, setOption} from "app/subtitle-step-table";
 
 export const AUDIO_TRACK = "speech_audio_track";
 export const SPEEDS = "speech_speeds";
+export const KEEP_EVERY_LINE = "speech_keep_every_line";
+
+/** The prefix of a kept line's choice, before its number, as `SpeechKeptLines` reads it. */
+export const KEPT_LINE = "line:";
 
 /** @type {"now" | "after"} */
 let view = "after";
@@ -36,6 +42,10 @@ export function paintSpeech(root) {
         return;
     }
     const shown = paintViews(root);
+    const strip = panel.querySelector("[data-speech-strip]");
+    if (strip instanceof HTMLElement && strip.offsetHeight > 0) {
+        panel.style.setProperty("--speech-strip-height", `${strip.offsetHeight}px`);
+    }
     const ask = panel.querySelector("[data-action=\"subtitles.speech-ask-bazarr\"]");
     if (ask instanceof HTMLElement) {
         ask.hidden = stripAsk(root) === null;
@@ -48,7 +58,8 @@ export function paintSpeech(root) {
 }
 
 /**
- * Marks the switch's choice, the subtitle after the sync until a person picks Now, and returns
+ * Marks the switch's choice, the subtitle after the sync until a person picks Before the Sync,
+ * and returns
  * it. Step 2 calls it on a drawn step before the step enters the page as well, so the switch
  * arrives chosen and no frame shows the switch without one.
  *
@@ -104,6 +115,284 @@ export function seekSeconds(element, shown) {
     return Math.max(0, Number(at || 0)) / 1000;
 }
 
+/** @typedef {"speech" | "now" | "after"} StripLane */
+
+/**
+ * A time as hours, minutes, and seconds, such as 00:12:34, as the lines show their times.
+ *
+ * @param {number} ms
+ * @returns {string}
+ */
+export function clockOf(ms) {
+    const seconds = Math.max(0, Math.floor(ms / 1000));
+    const pad = (/** @type {number} */ value) => String(value).padStart(2, "0");
+
+    return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+}
+
+/**
+ * The point of the video under a horizontal position over a row of the strip, in ms.
+ *
+ * @param {Element} lane the row's drawing
+ * @param {number} clientX
+ * @param {number} lengthMs
+ * @returns {number}
+ */
+export function pointUnder(lane, clientX, lengthMs) {
+    const box = lane.getBoundingClientRect();
+    if (box.width <= 0) {
+        return 0;
+    }
+    const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+
+    return Math.round(share * lengthMs);
+}
+
+/**
+ * The time of a cue row on a row of the strip: its time before the sync on Before the Sync, its
+ * time after the sync on After the Sync, which a cue the sync takes out has none of, and on
+ * Speech its time in the subtitle the video shows.
+ *
+ * @param {HTMLElement} row
+ * @param {StripLane} lane
+ * @param {"now" | "after"} shown
+ * @returns {number | null}
+ */
+function rowTime(row, lane, shown) {
+    const side = lane === "speech" ? shown : lane;
+    if (side === "after" && row.classList.contains("is-removed")) {
+        return null;
+    }
+    const at = Number(side === "after" ? row.dataset.afterMs : row.dataset.nowMs);
+
+    return Number.isFinite(at) ? at : null;
+}
+
+/**
+ * The line at a point of a row of the strip: the last line that starts at or before the point,
+ * or the first line when the point comes before every line, with its time on that row.
+ *
+ * @param {ParentNode} panel
+ * @param {StripLane} lane
+ * @param {"now" | "after"} shown
+ * @param {number} ms
+ * @returns {{row: HTMLElement, at: number} | null}
+ */
+export function lineAt(panel, lane, shown, ms) {
+    /** @type {{row: HTMLElement, at: number} | null} */
+    let before = null;
+    /** @type {{row: HTMLElement, at: number} | null} */
+    let first = null;
+    panel.querySelectorAll(".sm-sync-row").forEach((element) => {
+        const row = /** @type {HTMLElement} */ (element);
+        const at = rowTime(row, lane, shown);
+        if (at === null) {
+            return;
+        }
+        if (at <= ms && (before === null || at >= before.at)) {
+            before = {row, at};
+        }
+        if (first === null || at < first.at) {
+            first = {row, at};
+        }
+    });
+
+    return before ?? first;
+}
+
+/**
+ * The points a key steps through on a row of the strip: the start of each stretch of speech on
+ * Speech, and each line's time on the other two rows, in order.
+ *
+ * @param {HTMLElement} panel
+ * @param {Element} lane
+ * @param {StripLane} name
+ * @param {"now" | "after"} shown
+ * @param {number} lengthMs
+ * @returns {number[]}
+ */
+function stepsOf(panel, lane, name, shown, lengthMs) {
+    const points = name === "speech"
+        ? [...lane.querySelectorAll("rect")].map((rect) => Math.round(Number(rect.getAttribute("x") || 0) / 1000 * lengthMs))
+        : [...panel.querySelectorAll(".sm-sync-row")].map((row) => rowTime(/** @type {HTMLElement} */ (row), name, shown)).filter((at) => at !== null);
+
+    return [...new Set(/** @type {number[]} */ (points))].sort((a, b) => a - b);
+}
+
+/**
+ * Scrolls the lines so a row shows just under the strip and the head of the lines, and marks
+ * it, without moving anything else of the step.
+ *
+ * @param {HTMLElement} row
+ */
+function showRow(row) {
+    const scroller = row.closest(".sm-sync-scroll");
+    if (!(scroller instanceof HTMLElement)) {
+        return;
+    }
+    row.closest("tbody")?.querySelectorAll(".sm-sync-row.is-located").forEach((other) => other.classList.remove("is-located"));
+    row.classList.add("is-located");
+    const strip = scroller.querySelector("[data-speech-strip]");
+    const head = row.closest("table")?.querySelector("thead");
+    const covered = (strip instanceof HTMLElement ? strip.offsetHeight : 0) + (head instanceof HTMLElement ? head.offsetHeight : 0);
+    const offset = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTop = Math.max(0, offset - covered);
+}
+
+/**
+ * Moves the video to a point of a row of the strip and the lines to the line there. Before the
+ * Sync moves the video to the time the line has now and After the Sync to the time the sync
+ * gives it, so a person hears both, and Speech to the point itself. While the video is hidden,
+ * only the lines move.
+ *
+ * @param {HTMLElement} lane the row's drawing
+ * @param {number} ms
+ */
+function jumpTo(lane, ms) {
+    const panel = lane.closest("[data-speech-panel]");
+    const root = lane.closest("#subtitle-manager");
+    if (!(panel instanceof HTMLElement) || !root) {
+        return;
+    }
+    const name = /** @type {StripLane} */ (lane.dataset.lane || "speech");
+    const shown = panel.dataset.hasAfter === "1" ? view : "now";
+    const line = lineAt(panel, name, shown, ms);
+    const at = name === "speech" || line === null ? ms : line.at;
+    markPoint(lane, at);
+    if (line) {
+        showRow(line.row);
+    }
+    const host = root.querySelector("[data-step-player]");
+    const player = stepPlayer(root);
+    if (player && host instanceof HTMLElement && !host.hidden) {
+        player.seek(at / 1000);
+        player.play();
+    }
+}
+
+/**
+ * Keeps a row of the strip's point for a screen reader and for the keys.
+ *
+ * @param {Element} lane
+ * @param {number} ms
+ */
+function markPoint(lane, ms) {
+    lane.setAttribute("aria-valuenow", String(Math.floor(ms / 1000)));
+    lane.setAttribute("aria-valuetext", clockOf(ms));
+    lane.setAttribute("data-point-ms", String(ms));
+}
+
+/**
+ * Shows the time of a point over the strip, beside the point, or hides it.
+ *
+ * @param {Element} lane
+ * @param {number | null} ms
+ */
+function showCursor(lane, ms) {
+    const strip = lane.closest("[data-speech-strip]");
+    const cursor = strip?.querySelector("[data-speech-cursor]");
+    if (!(strip instanceof HTMLElement) || !(cursor instanceof HTMLElement)) {
+        return;
+    }
+    const lengthMs = Number(strip.dataset.lengthMs || 0);
+    if (ms === null || lengthMs <= 0) {
+        cursor.hidden = true;
+        return;
+    }
+    const box = lane.getBoundingClientRect();
+    const frame = strip.getBoundingClientRect();
+    const left = box.left - frame.left + ms / lengthMs * box.width;
+    cursor.style.left = `${left}px`;
+    cursor.classList.toggle("is-flipped", left > frame.width * 0.85);
+    const time = cursor.querySelector(".sm-speech-cursor-time");
+    if (time) {
+        time.textContent = clockOf(ms);
+    }
+    cursor.hidden = false;
+}
+
+/**
+ * The row of the strip under an event, with the strip's length, or null.
+ *
+ * @param {Event} event
+ * @returns {{lane: HTMLElement, lengthMs: number} | null}
+ */
+function laneOf(event) {
+    const lane = event.target instanceof Element ? event.target.closest("[data-speech-strip] [data-lane]") : null;
+    const strip = lane?.closest("[data-speech-strip]");
+    if (!(lane instanceof HTMLElement || lane instanceof SVGElement) || !(strip instanceof HTMLElement)) {
+        return null;
+    }
+
+    return {lane: /** @type {HTMLElement} */ (/** @type {unknown} */ (lane)), lengthMs: Number(strip.dataset.lengthMs || 0)};
+}
+
+// The rows of the strip are drawings, which the app's action attributes do not reach, so the
+// strip listens for itself.
+document.addEventListener("click", (event) => {
+    const hit = laneOf(event);
+    if (hit) {
+        jumpTo(hit.lane, pointUnder(hit.lane, event.clientX, hit.lengthMs));
+    }
+});
+
+document.addEventListener("pointermove", (event) => {
+    const hit = laneOf(event);
+    if (hit) {
+        showCursor(hit.lane, pointUnder(hit.lane, event.clientX, hit.lengthMs));
+    }
+});
+
+document.addEventListener("pointerout", (event) => {
+    const hit = laneOf(event);
+    if (hit && !(event.relatedTarget instanceof Element && hit.lane.contains(event.relatedTarget))) {
+        showCursor(hit.lane, document.activeElement === hit.lane ? Number(hit.lane.dataset.pointMs || 0) : null);
+    }
+});
+
+document.addEventListener("focusin", (event) => {
+    const hit = laneOf(event);
+    if (hit) {
+        showCursor(hit.lane, Number(hit.lane.dataset.pointMs || 0));
+    }
+});
+
+document.addEventListener("focusout", (event) => {
+    const hit = laneOf(event);
+    if (hit) {
+        showCursor(hit.lane, null);
+    }
+});
+
+document.addEventListener("keydown", (event) => {
+    const hit = laneOf(event);
+    const panel = hit?.lane.closest("[data-speech-panel]");
+    if (!hit || !(panel instanceof HTMLElement) || !["ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].includes(event.key)) {
+        return;
+    }
+    event.preventDefault();
+    const name = /** @type {StripLane} */ (hit.lane.dataset.lane || "speech");
+    const shown = panel.dataset.hasAfter === "1" ? view : "now";
+    const steps = stepsOf(panel, hit.lane, name, shown, hit.lengthMs);
+    const point = Number(hit.lane.dataset.pointMs || 0);
+    /** @type {number | undefined} */
+    let next = point;
+    if (event.key === "ArrowRight") {
+        next = steps.find((at) => at > point);
+    } else if (event.key === "ArrowLeft") {
+        next = [...steps].reverse().find((at) => at < point);
+    } else if (event.key === "Home") {
+        next = steps[0];
+    } else if (event.key === "End") {
+        next = steps[steps.length - 1];
+    }
+    if (next === undefined) {
+        return;
+    }
+    jumpTo(hit.lane, next);
+    showCursor(hit.lane, Number(hit.lane.dataset.pointMs || next));
+});
+
 /**
  * The Ask Bazarr to Sync button of the strip that Edit Subtitles shows when it was opened from a
  * row of New Subtitles, while it can ask, or null.
@@ -150,6 +439,19 @@ registerActions({
         const track = Math.max(0, Math.trunc(Number(value || 0)));
         setOption(AUDIO_TRACK, track === 0 ? undefined : track);
         requestStepRender();
+    },
+    "subtitles.speech-keep-every": (element) => {
+        const box = element instanceof HTMLInputElement ? element : element.querySelector("input[type=\"checkbox\"]");
+        setOption(KEEP_EVERY_LINE, box instanceof HTMLInputElement && box.checked);
+        requestStepRender();
+    },
+    "subtitles.speech-keep": (element) => {
+        const key = focusKey();
+        const line = Math.trunc(Number(element.dataset.line || 0));
+        if (key && line > 0) {
+            setChoice(key, `${KEPT_LINE}${line}`, element.dataset.choice === "keep" ? "keep" : "");
+            requestStepRender();
+        }
     },
     "subtitles.speech-speeds": (element) => {
         const input = element.querySelector("input[name=\"speech_speeds\"]");

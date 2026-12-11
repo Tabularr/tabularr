@@ -98,6 +98,9 @@ final class MercureEvents
     /** A check of one of a video's subtitles against its speech ended, emitted on /subtitles/speech/{id}. */
     public const string SPEECH_CHECKED = 'subtitles.speech.checked';
 
+    /** How many minutes of a video's audio a speech profile read has read, emitted on /subtitles/speech/{id}. */
+    public const string SPEECH_READ_PROGRESS = 'subtitles.speech.read.progress';
+
     /** The MediaInfo of some files was stored, emitted on /mediainfo/read with their IDs. */
     public const string MEDIAINFO_READ = 'mediainfo.read';
 }

@@ -31,12 +31,11 @@ final class EmbeddedTrackFactsTest extends TestCase
         self::assertEquals(new EmbeddedTrackFacts(), EmbeddedTrackFacts::of($file));
 
         EmbeddedTrackFacts::of($file)->withSidecar(new EmbeddedSidecar('/tv/Show/E02.de.srt', 'de', 7))->recordOn($file);
-        EmbeddedTrackFacts::of($file)->withRetimed('uid:11', planned: false)->withRetimed('order:4', planned: true)->withRetimed('uid:11', planned: false)->recordOn($file);
+        EmbeddedTrackFacts::of($file)->withRetimed('uid:11')->withRetimed('order:4')->withRetimed('uid:11')->recordOn($file);
 
         $facts = EmbeddedTrackFacts::of($file);
         self::assertEquals([new EmbeddedSidecar('/tv/Show/E02.de.srt', 'de', 7)], $facts->sidecars);
         self::assertSame(['uid:11', 'order:4'], $facts->retimed);
-        self::assertSame(['order:4'], $facts->planned);
     }
 
     public function testKeysBecomeTheIndexesOfTheOldTracksTheyName(): void

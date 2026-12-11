@@ -39,6 +39,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
+  parts table say Clear, Clear enough, or Unclear, instead of how many times better the best place
+  is than the next, and the tooltip gives that figure with the one Tabularr needs. Clear enough
+  asks a person to check a few lines first.
+- **UI — The strip of Sync to Audio plays the video and finds the line.** A click on a row of the
+  strip plays the video from that point and scrolls the lines to the line there: Before the Sync
+  finds a line by its current time and After the Sync by its new time. Each row shows the time
+  under the pointer, works from the keyboard with the arrow keys, Home, End, and Enter, and stays
+  at the top while the lines scroll.
+- **Processing — Sync to Audio keeps every line it can.** Keep Every Line, in the step and as an
+  option of Retime Subtitle Files and Retime Embedded Subtitles, on by default, keeps the lines
+  the check would take out, each moved with the lines around it and shortened only where it would
+  run into the next. A line of a scene the video does not have still goes, because it has no place
+  between the lines around it. With the option off, a row the check takes out has a Keep button,
+  which keeps that one line.
+- **UI — Sync to Audio says how much of the audio it has read.** While the check waits, the step
+  says the check reads the whole video file once, which can take a few minutes for a long video, and
+  shows how many minutes it has read as it reads them.
+- **Settings — Check New Subtitles Against the Audio says what a check costs.** Its note says each
+  check reads the whole video file once, which can take a few minutes for a long video and keeps the
+  processor and the drive busy while it runs, and its description says it checks a new subtitle
+  against the audio track.
 - **Tasks — A script task can mark itself as reading connections.** `ReadsConnections` joins the
   script tasks' public set, so a script task that reads Sonarr or Radarr through
   `MediaManagerFiles` opens its message, as the built-in tasks do, with one sentence that names
@@ -118,8 +140,8 @@ All notable changes to this project are documented here. The format follows
   are off links to the setting.
 - **UI — Edit Subtitles has a Sync to Audio step.** It shows what the check found, a strip
   of the speech and of the lines before and after the sync, each part with a Check button that
-  plays it, and the lines taken out by number. The video shows the subtitle as it is now or after
-  the sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
+  plays it, and the lines taken out by number. The video shows the subtitle before or after the
+  sync. Speeds to Try chooses which frame rate changes the check tries, and Sync stays off until
   the check has an answer that changes something. When the check refuses, it says why and offers
   Basic Sync, Ask Bazarr to Sync, or another audio track, such as Use the Spanish Audio Track.
 - **Settings — Check New Subtitles Against the Audio.** It chooses when a new subtitle is checked:
@@ -504,6 +526,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
+  Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
+  the audio, and a check that found no place to move the lines says No sync found, with a tooltip
+  that says what that means and that Basic Sync still moves the lines by hand.
+- **UI — Sync to Audio says Before the Sync.** The strip's middle row and the step video's switch
+  say Before the Sync instead of Now, beside After the Sync.
+- **UI — The Video Shows hides with the video.** In Sync to Audio, while Video is Hidden, the
+  switch is hidden too, and it keeps its choice for when the video shows again.
+- **Settings — Keep Speech Profiles is now Audio Reading Retention.** Its description says it is
+  how many days Tabularr keeps what it read from a video's audio for the subtitle checks. The
+  setting keeps its stored value.
+- **UI — Only a person marks a subtitle as checked.** Sync to Audio, Basic Sync, a retime,
+  and a saved timing change leave the subtitle waiting on New Subtitles, shown as it is after the
+  change, and only Checked, Mark as Checked, or Mark New Subtitles as Checked mark it as checked.
 - **UI — The rule and policy dialogs on the Title Tags page are named after their sections.** They
   read New Auto Tagging Rule, Edit Auto Tagging Rule, New Safety Policy, and Edit Safety Policy.
 - **UI — Preview in an Auto Tagging rule's menu opens a dialog.** The dialog is titled with the
@@ -546,7 +582,7 @@ All notable changes to this project are documented here. The format follows
   While Check New Subtitles Against the Audio is For Every New Subtitle, New Subtitles compares a
   new subtitle with a track inside the video only after the track was checked against the audio
   once and found in sync, and uses the audio itself when the track is off.
-- **Settings — Keep Speech Profiles and Most Space for Speech Profiles are on the Scanning page.**
+- **Settings — Audio Reading Retention and Most Space for Speech Profiles are on the Scanning page.**
   They show while Show Advanced is on.
 
 - **UI — Set Episode Order shows one fact at a time on the order a server shows now.** For one
@@ -2218,6 +2254,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Sync to Audio no longer takes out a line that runs over a join.** When two parts
+  of a subtitle moved a second or so apart, a long line at the end of the first part that ran past
+  the start of the second was taken out as a line of a scene the video lacks, though it was in its
+  right place. It now moves with its part.
+- **UI — The alerts of New Subtitles line up.** The chips and buttons in the Alerts column and in
+  the New Subtitles strip of Edit Subtitles are one height and line up when the column wraps, and
+  pointing at an alert no longer draws a second border around it. An alert that opens something
+  takes the hover of a button, and the focus ring shows only from the keyboard.
+- **Tasks — Read Audio for Subtitle Checks no longer floods the Task Dashboard.** A run that left a
+  check waiting, such as one whose subtitle track still had to be extracted, was followed at once by
+  runs that found nothing to do, each a Completed row. The next run now waits a minute from then,
+  longer each time the same checks stay waiting, and a run that found nothing to do adds no row to
+  the Events page.
+- **Connections — A request held for an unavailable Bazarr says so.** Delete and Blacklist on a
+  subtitle while Bazarr is unavailable says the request was not sent, because Bazarr has been
+  unavailable since the time the monitor first held it, and to check it on the Connections page and
+  try again once it is available.
 - **UI — An Auto Tagging rule's preview gives no reason for unknown titles when none is unknown.**
   A title with a file MediaInfo has not read matches a rule once another of its files does, and the
   preview said "0 unknown" beside "MediaInfo has not read every file of the title yet".
@@ -2319,8 +2372,8 @@ All notable changes to this project are documented here. The format follows
   heading of a file whose quality stays reads "The name keeps the quality Lab Sonarr holds" rather
   than naming Sonarr or Radarr together.
 
-- **UI — A subtitle whose check against the speech found nothing sure loses the green check.** A
-  row whose check came back Speech unclear, Too few lines, Only a dub, or Speech not read showed
+- **UI — A subtitle whose check against the audio found nothing sure loses the green check.** A
+  row whose check came back No sync found, Too few lines, Only a dub, or Audio not read showed
   the green check, which says nothing asks for a look, though the check confirmed nothing.
 - **Processing — A check against the audio you ask for is never dropped.** Opening Sync to Audio
   on a video whose read was still waiting from an ask Tabularr made by itself dropped that read the

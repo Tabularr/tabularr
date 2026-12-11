@@ -30,6 +30,7 @@ const PAGE_WIDE_LISTENERS = {
     "settings-title-tags-sync.js": "Enter in the title tag sync forms' own fields.",
     "preset-merge.js": "Alt with an arrow on a Merge Presets order handle.",
     "subtitle-step-options.js": "Enter in a step's own preset name field.",
+    "subtitle-step-speech.js": "Arrow keys, Home, End, Enter, and Space on a Sync to Audio strip row that has the focus.",
     "subtitle-tree.js": "Keys in the subtitle tree's row menu while it is open.",
     "title-tag-panel.js": "Enter and Space on a title tag chip.",
     "tooltip.js": "Which key moved the focus, and typing, which closes a text field's hover.",

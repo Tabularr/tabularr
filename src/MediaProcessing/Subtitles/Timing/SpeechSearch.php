@@ -17,7 +17,8 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * too. The pieces are then chosen line by line among those shifts, where moving from one shift to another costs {@see SpeechAligner::SWITCH_COST} less a
  * bonus for the pause before the line, so a join falls at the pause that scores best. Where the
  * second of two pieces moves earlier than the first, the subtitle holds time the video lacks, and
- * the lines that would land on the second piece are taken out. Every piece is searched again on
+ * the lines that fit in that time or would start on the second piece are taken out, while a line
+ * longer than that time keeps its place. Every piece is searched again on
  * its own lines and goes back into a neighbor when it is not clear enough, unless it stands far
  * above chance, and the pieces left are set to the hundredth of a second and given a drift of
  * their own when one fits. A second disc that lands inside the first while its lines score in
@@ -99,13 +100,13 @@ final readonly class SpeechSearch
             $pieces = [new SpeechPiece(0, max(0, $spoken - 1), $whole['offsetMs'], $whole['factor'], $whole['ratio'])];
             $refusal = null;
             $ratio = $whole['ratio'];
-            $required = 1.0;
+            $required = SpeechAligner::STANDOUT_NEEDS_NO_RATIO;
         }
         if ($refusal !== null) {
             return SpeechAlignment::refused($lineCount, $refusal, $spoken, $coverage, $ratio, $required, $speeds, $sureShare, $agreeShare, $whole['offsetMs'], $whole['factor']);
         }
 
-        $pieces = $this->joined($pieces, $breaks);
+        [$pieces, $keptThrough] = $this->joined($pieces, $breaks);
         $tuned = [];
         foreach ($pieces as $piece) {
             $fine = $this->fineShift($piece->first, $piece->last, $piece->factor, $piece->offsetMs, SpeechAligner::FINE_WINDOW_MS);
@@ -113,6 +114,8 @@ final readonly class SpeechSearch
         }
         if ($this->isNearlyNoChange($tuned) || (count($tuned) === 1 && $tuned[0]->factor === 1.0 && $this->bestIsNoChange($whole) && abs($tuned[0]->offsetMs - $whole['offsetMs']) > SpeechAligner::FINE_LEAP_MS)) {
             $tuned = [new SpeechPiece(0, max(0, $spoken - 1), 0, 1.0, $whole['ratio'])];
+        } else {
+            $tuned = $this->withLinesOverJoins($tuned, $keptThrough);
         }
         $kept = $this->trimOutside($tuned, $durationMs);
 
@@ -832,15 +835,18 @@ final readonly class SpeechSearch
     /**
      * The pieces with each join set again by {@see join()} among the lines around it, which
      * scores the fine signal too and takes out the lines of a scene the video lacks. A join at a
-     * disc break stays there.
+     * disc break stays there. Each piece ends at the last line it scores, which the fine step and
+     * the drift are measured on, and the second value gives, by the piece's place, the last line
+     * it keeps, which {@see withLinesOverJoins()} hands it after those steps.
      *
      * @param non-empty-list<SpeechPiece> $pieces
      * @param list<int> $breaks
-     * @return non-empty-list<SpeechPiece>
+     * @return array{non-empty-list<SpeechPiece>, array<int, int>}
      */
     private function joined(array $pieces, array $breaks): array
     {
         $discStart = array_flip($breaks);
+        $keptThrough = [];
         for ($p = 1, $n = count($pieces); $p < $n; $p++) {
             $before = $pieces[$p - 1];
             $after = $pieces[$p];
@@ -849,12 +855,43 @@ final readonly class SpeechSearch
             }
             $low = max($before->first, $after->first - SpeechAligner::JOIN_REACH_LINES);
             $high = min($after->last, $after->first + SpeechAligner::JOIN_REACH_LINES);
-            [$lastOfBefore, $firstOfAfter] = $this->join($low, $high, $before, $after);
+            [$lastOfBefore, $firstOfAfter, $lastKept] = $this->join($low, $high, $before, $after);
             $pieces[$p - 1] = $before->withLines($before->first, max($before->first, $lastOfBefore));
             $pieces[$p] = $after->withLines(min($after->last, max(0, $firstOfAfter)), $after->last);
+            if ($lastKept > $pieces[$p - 1]->last) {
+                $keptThrough[$p - 1] = $lastKept;
+            }
         }
 
-        return array_values($pieces);
+        return [array_values($pieces), $keptThrough];
+    }
+
+    /**
+     * The pieces with the lines {@see join()} keeps over each join handed to the piece before it,
+     * after the fine step and the drift, which are measured without them, because a line that
+     * runs into the time the video lacks would move a short piece's best fine shift. A line is
+     * handed over only while it starts, under the piece's change, before the first line of every
+     * later piece, so the lines stay in order, and is otherwise left out with the lines after it.
+     *
+     * @param non-empty-list<SpeechPiece> $pieces
+     * @param array<int, int> $keptThrough The last line each piece keeps, by its place.
+     * @return non-empty-list<SpeechPiece>
+     */
+    private function withLinesOverJoins(array $pieces, array $keptThrough): array
+    {
+        return array_map(function (int $p, SpeechPiece $piece) use ($pieces, $keptThrough): SpeechPiece {
+            $lastKept = $keptThrough[$p] ?? $piece->last;
+            $earliest = INF;
+            foreach (array_slice($pieces, $p + 1) as $later) {
+                $earliest = min($earliest, $later->timeOf($this->starts[$later->first]));
+            }
+            $last = $piece->last;
+            while ($last < $lastKept && $piece->timeOf($this->starts[$last + 1]) < $earliest) {
+                $last++;
+            }
+
+            return $last === $piece->last ? $piece : $piece->withLines($piece->first, $last);
+        }, array_keys($pieces), $pieces);
     }
 
     /**
@@ -864,11 +901,13 @@ final readonly class SpeechSearch
      * Each candidate first line of the second piece scores the lines before the join at the first
      * change, the lines from it at the second, and a bonus for the subtitle's pause before it,
      * because cuts and ad breaks fall between scenes. When the second piece moves earlier than the
-     * first, the subtitle holds time the video lacks, so the lines that would land after the
-     * second piece's first line under the first change are taken out of both pieces: they belong
-     * to a scene the video does not have, and kept they would come out of order.
+     * first, the subtitle holds time the video lacks. The lines of the first piece that would run
+     * past the second piece's first line then score for neither piece, and those of them that
+     * {@see landsInTheLackingTime()} are taken out of both pieces: they belong to a scene the video
+     * does not have, and kept they would come out of order. The others stay with the first piece.
      *
-     * @return array{int, int}
+     * @return array{int, int, int} The last line of the first piece that scores, the first line of
+     *     the second, and the last line the first piece keeps.
      */
     private function join(int $low, int $high, SpeechPiece $before, SpeechPiece $after): array
     {
@@ -881,23 +920,47 @@ final readonly class SpeechSearch
             $sumAfter[$i] = $sumAfter[$i + 1] + $this->lineScore($i, $after);
         }
 
-        $best = [$low, $low + 1];
+        $best = [$low, $low + 1, $low];
         $bestScore = -INF;
         for ($j = $low + 1; $j <= $high; $j++) {
-            $lastOfBefore = $j - 1;
+            // A line that runs past the second piece's first line runs into the time the video
+            // lacks, so it scores for neither piece, and it is kept unless it lies in that time.
+            $scored = $j - 1;
             $limit = $after->timeOf($this->starts[$j]);
-            while ($lastOfBefore >= $low && $before->timeOf($this->ends[$lastOfBefore]) > $limit) {
-                $lastOfBefore--;
+            while ($scored >= $low && $before->timeOf($this->ends[$scored]) > $limit) {
+                $scored--;
+            }
+            $lacking = $before->timeOf($this->starts[$j]) - $limit;
+            $lastKept = $scored;
+            while ($lastKept + 1 < $j && !$this->landsInTheLackingTime($lastKept + 1, $before, $limit, $lacking)) {
+                $lastKept++;
             }
             $pause = max(0, $this->starts[$j] - $this->ends[$j - 1]);
-            $score = ($lastOfBefore >= $low ? $sumBefore[$lastOfBefore] : 0.0) + $sumAfter[$j] + SpeechAligner::PAUSE_WEIGHT * log(1 + $pause / 2000);
+            $score = ($scored >= $low ? $sumBefore[$scored] : 0.0) + $sumAfter[$j] + SpeechAligner::PAUSE_WEIGHT * log(1 + $pause / 2000);
             if ($score > $bestScore) {
                 $bestScore = $score;
-                $best = [max($lastOfBefore, $low - 1), $j];
+                $best = [max($scored, $low - 1), $j, max($lastKept, $low - 1)];
             }
         }
 
         return $best;
+    }
+
+    /**
+     * Whether a line of the first piece of a join belongs to the time the video lacks, where the
+     * second piece starts at `$limit` and moves `$lacking` milliseconds earlier than the first.
+     * Such a line runs past `$limit` under the first piece's change, and either starts there or
+     * later, so it would come out of order, or is no longer than the time the video lacks, so it
+     * can lie wholly in a scene the video does not have. A longer line that starts before `$limit`
+     * holds speech the video has, and keeps its place, because two pieces a second apart are no
+     * missing scene, and the line that runs on over the join ends where the next piece starts.
+     */
+    private function landsInTheLackingTime(int $line, SpeechPiece $before, float $limit, float $lacking): bool
+    {
+        $start = $before->timeOf($this->starts[$line]);
+        $end = $before->timeOf($this->ends[$line]);
+
+        return $end > $limit && ($start >= $limit || $end - $start <= $lacking);
     }
 
     /**

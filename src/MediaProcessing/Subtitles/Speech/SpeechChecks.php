@@ -265,7 +265,7 @@ class SpeechChecks
     }
 
     /**
-     * Drops each check asked for longer ago than Keep Speech Profiles keeps a profile, and every
+     * Drops each check asked for longer ago than Audio Reading Retention keeps a profile, and every
      * check of a video that is gone, for Prune History and Logs. A dropped check is asked for again
      * when a subtitle needs it.
      *

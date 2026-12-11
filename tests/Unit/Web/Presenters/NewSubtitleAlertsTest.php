@@ -251,7 +251,7 @@ final class NewSubtitleAlertsTest extends TestCase
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::late(2_300));
 
-        self::assertSame([['Audio 2.3 s late', 'The lines start 2.3 seconds after the speech in the English audio.', BadgeTone::Warning, null]], self::shown($alerts));
+        self::assertSame([['Lines 2.3 s late', 'The lines start 2.3 seconds after the speech in the English audio.', BadgeTone::Warning, null]], self::shown($alerts));
         self::assertTrue($alerts->alerts[0]->speech);
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
@@ -265,7 +265,7 @@ final class NewSubtitleAlertsTest extends TestCase
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
 
-        self::assertSame([['Audio sync unclear', 'The audio does not line the subtitle up clearly.', BadgeTone::Neutral, null]], self::shown($alerts));
+        self::assertSame([['No sync found', 'Tabularr found no place in the audio to move the lines to, because the audio does not line the subtitle up clearly. It moved no line, and Basic Sync still moves them by hand.', BadgeTone::Neutral, null]], self::shown($alerts));
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
         self::assertFalse($alerts->isQuiet());
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
@@ -282,7 +282,7 @@ final class NewSubtitleAlertsTest extends TestCase
         $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, self::EPISODE_MS + 44_000, 0, '', ''), self::EPISODE_MS, 23.976, comparison: $gap);
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, $facts, SpeechCheckExamples::late(2_300));
 
-        self::assertSame(['Ends 44 s late', 'Audio 2.3 s late', 'Lines missing 2 min'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
+        self::assertSame(['Ends 44 s late', 'Lines 2.3 s late', 'Lines missing 2 min'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
         self::assertSame([NewSubtitleAlertKind::Timing, NewSubtitleAlertKind::Speech, NewSubtitleAlertKind::LinesMissing], NewSubtitleAlertKind::fromMask($alerts->kinds));
     }
 
@@ -302,7 +302,7 @@ final class NewSubtitleAlertsTest extends TestCase
             self::assertFalse($alerts->isQuiet());
         }
         $late = NewSubtitleAlerts::of(NewSubtitleReason::New, $forced, SpeechCheckExamples::late(2_300));
-        self::assertSame(['Audio 2.3 s late', 'May be forced'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $late->alerts));
+        self::assertSame(['Lines 2.3 s late', 'May be forced'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $late->alerts));
     }
 
     public function testASubtitleInSyncWithTheSpeechSaysSoInTheCheck(): void

@@ -11,8 +11,8 @@ use App\MediaInfo\Models\MediaInfoText;
  * tracks of both versions, how the video changed, and what the task reports it did.
  *
  * Every new track that holds an old one, as {@see EmbeddedTrackLineage} pairs them, keeps its
- * check when the task kept the timing, unless the task retimed it. A retime saved in Edit
- * Subtitles counts as checking the track, and any other retime puts it back on the list. A cut
+ * check when the task kept the timing, unless the task retimed it. A retime puts it back on the
+ * list, a sync in Edit Subtitles included, because only a person marks a track as checked. A cut
  * or a video from outside puts every paired track back on the list. A new track that no old
  * track explains takes the check of the file the task embedded into it, matched by language and
  * cue count, and is otherwise a new subtitle. See docs/SUBTITLE_MANAGER.md "Checked subtitle
@@ -29,7 +29,6 @@ final class EmbeddedTrackCarry
      * @param array<int, MediaInfoText> $before the old video's subtitle tracks
      * @param array<int, MediaInfoText> $after the new video's subtitle tracks
      * @param list<int> $retimed the indexes of the old tracks the task changed the timing of
-     * @param list<int> $planned the indexes of the old tracks whose retime a person saved in Edit Subtitles
      * @param list<EmbeddedSidecar> $sidecars the files the task embedded, in the order it embedded them
      * @return list<TrackCarryDecision>
      */
@@ -38,12 +37,10 @@ final class EmbeddedTrackCarry
         array $after,
         VideoChange $change,
         array $retimed = [],
-        array $planned = [],
         array $sidecars = [],
     ): array {
         $pairs = array_flip(EmbeddedTrackLineage::pair($before, $after));
         $retimedSet = array_fill_keys($retimed, true);
-        $plannedSet = array_fill_keys($planned, true);
         $fromSidecar = $change === VideoChange::KeptTiming ? self::sidecarsOf($after, $pairs, $sidecars) : [];
 
         $decisions = [];
@@ -58,7 +55,6 @@ final class EmbeddedTrackCarry
             $carry = match (true) {
                 $change === VideoChange::Cut => TrackCarry::VideoCut,
                 $change === VideoChange::Outside => TrackCarry::VideoChanged,
-                isset($retimedSet[$from], $plannedSet[$from]) => TrackCarry::Checked,
                 isset($retimedSet[$from]) => TrackCarry::TimingChanged,
                 default => TrackCarry::Keep,
             };

@@ -60,18 +60,26 @@ class SpeechProfileReader
      * yes while FFmpeg ran, which ends FFmpeg. FFmpeg runs at low priority, so the read gives way
      * to playback and to everything else on the machine.
      *
+     * FFmpeg writes a value for each hundredth of a second of the track, from time 0, as it reads,
+     * so the values that arrived say how far the read has got, which `$onRead` hears each time
+     * more arrive.
+     *
      * @param Closure(): bool $shouldStop Asked while FFmpeg runs, as often as it polls.
+     * @param (Closure(float): void)|null $onRead Hears how many seconds of the track are read so far.
      * @return Result<SpeechProfile>
      */
-    public function read(string $path, SpeechAudioTrack $track, Closure $shouldStop): Result
+    public function read(string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead = null): Result
     {
         $command = SpeechProfileCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track);
         $power = '';
         $ran = $this->runner->runWatched(
             $command,
             null,
-            static function (string $stdout) use (&$power): void {
+            static function (string $stdout) use (&$power, $onRead): void {
                 $power .= $stdout;
+                if ($onRead !== null) {
+                    $onRead(intdiv(strlen($power), SpeechProfileCommand::BYTES_PER_VALUE) / SpeechProfileCommand::VALUES_PER_SECOND);
+                }
             },
             $shouldStop,
             priority: ProcessPriority::Low,

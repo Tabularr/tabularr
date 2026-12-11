@@ -16,8 +16,6 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
 use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
 use App\Tasks\Batch\Results\MediaMutationFact;
-use App\Tasks\Plans\SubtitleFilePlan;
-use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower;
 use App\Tasks\User\Convert\Remux;
 use App\Tasks\User\Manage\AcceptStagedOutput;
@@ -35,8 +33,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class TaskSubtitleCheckFollowerTest extends TestCase
 {
-    use \Tests\Support\AssertsResults;
-
     /** @var list<array{0: string, 1: list<mixed>}> */
     private array $calls = [];
 
@@ -82,16 +78,12 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
         ], $this->calls);
     }
 
-    public function testASyncFromEditSubtitlesChecksTheSubtitle(): void
+    /** A sync is a timing change whoever started it, so the subtitle waits for a person to mark it as checked. */
+    public function testASyncFromEditSubtitlesLeavesTheSubtitleWaiting(): void
     {
-        $plans = new TaskPlanRegistry();
-        $plan = self::assertSucceeded(SubtitleFilePlan::fromArray(['version' => 1, 'entries' => [['video_id' => 1, 'path' => '/m/a.en.srt', 'fingerprint' => ['size' => 9, 'mtime' => 1_790_000_000]]]]));
-        self::assertIsObject($plan);
-        $plans->initialize($plan, []);
+        $this->follower()->follow(SyncSubtitleFiles::class, [MediaMutationFact::contentReplaced(10, 11)]);
 
-        $this->follower($plans)->follow(SyncSubtitleFiles::class, [MediaMutationFact::contentReplaced(10, 11)]);
-
-        self::assertSame([['fileRewritten', [10, 11, VideoRewrite::Cut, SubtitleRewrite::TimingSaved]]], $this->calls);
+        self::assertSame([['fileRewritten', [10, 11, VideoRewrite::Cut, SubtitleRewrite::TimingChanged]]], $this->calls);
     }
 
     /** A moved subtitle arrives with the file it was moved from, so its row follows it to another title. */
@@ -142,7 +134,7 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
         self::assertSame([1], $this->toasts, 'Only the subtitle Bazarr downloaded raises the toast of a download.');
     }
 
-    private function follower(?TaskPlanRegistry $plans = null): TaskSubtitleCheckFollower
+    private function follower(): TaskSubtitleCheckFollower
     {
         $checks = $this->createStub(SubtitleChecks::class);
         $arrival = Result::successWithObject(new SubtitleArrival(SubtitleArrivalKind::Waiting, 1), 'arrived', LogLevel::Debug);
@@ -175,6 +167,6 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
             $this->toasts[] = $id;
         });
 
-        return new TaskSubtitleCheckFollower($checks, $plans ?? new TaskPlanRegistry(), $notifier, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new TaskSubtitleCheckFollower($checks, $notifier, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }
