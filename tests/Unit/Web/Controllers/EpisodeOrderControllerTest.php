@@ -98,7 +98,7 @@ final class EpisodeOrderControllerTest extends TestCase
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, '', false),
         ];
         $plex = 'Plex: the library\'s default order';
-        $row = static fn(string $serverOrder, ?EpisodeServerShows $shows = null): EpisodeOrderReviewRow => new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, $serverOrder, '', '', false, true, servers: $shows === null ? [] : [$shows], usedBy: [$jellyfin, $emby]);
+        $row = static fn(string $serverOrder, ?EpisodeServerShows $shows = null): EpisodeOrderReviewRow => new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $lines, $serverOrder, '', '', true, servers: $shows === null ? [] : [$shows], usedBy: [$jellyfin, $emby]);
 
         $tab = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1, 'seasonInfo' => true]);
         self::assertMatchesRegularExpression('~<th scope="col" class="pm-seasons__plex">In Plex</th>\s*<th scope="col" class="pm-seasons__plex" data-tooltip="Whether Den &lt;b&gt; offers each order under Display order">In Jellyfin</th>\s*<th scope="col">~', $tab, 'Emby has stored no orders, so it has no column yet.');
@@ -110,7 +110,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $read = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex, $shows)->seasonTable(), 'seasonTitleId' => 1, 'seasonInfo' => true]);
         self::assertMatchesRegularExpression("~data-season-name=\"TMDB Aired\">.*?<td class=\"pm-seasons__plex\"><span class=\"pm-reach__wrong\">1\u{a0}wrong</span></td>~s", $read, 'The Order tab counts the wrong files and opens nothing.');
         $picked = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex, $shows)->seasonTable(), 'seasonTitleId' => 1, 'seasonPicks' => true]);
-        self::assertStringContainsString('data-set-order-wish="now" data-set-order-connection="jellyfin_den" data-tooltip="Shows these files in Set Episode Order in Jellyfin, and what fixes them" data-server-shows><span class="pm-reach__wrong">' . "1\u{a0}wrong</span></button>", $picked, 'A card\'s count opens the server\'s Set Episode Order on the order it shows now.');
+        self::assertStringContainsString('data-set-order-wish="now" data-set-order-connection="jellyfin_den" data-tooltip="Shows these files in Set Episode Order in Jellyfin, and what fixes them." data-server-shows><span class="pm-reach__wrong">' . "1\u{a0}wrong</span></button>", $picked, 'A card\'s count opens the server\'s Set Episode Order on the order it shows now.');
 
         $compare = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row('')->seasonTable(), 'seasonTitleId' => 1]);
         $withPlex = $this->render('partials/review-matches-seasons.php', ['seasonTable' => $row($plex)->seasonTable(), 'seasonTitleId' => 1]);
@@ -156,7 +156,7 @@ final class EpisodeOrderControllerTest extends TestCase
     public function testTheOrderTabDrawsItselfAgainWhenATaskEndsWhileItWaits(): void
     {
         $waiting = self::card();
-        $waiting = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $waiting->lines, $waiting->serverOrder, '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
+        $waiting = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], $waiting->lines, $waiting->serverOrder, '', '', true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
             new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in TMDB Seasons (your choice), and numbers the series by that order once the fetch has finished.', 0, EpisodeOrderUser::WAITING),
         ]);
         $orders = self::createStub(EpisodeOrderReview::class);
@@ -556,7 +556,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $orders = $this->createMock(EpisodeOrderReview::class);
         $orders->expects(self::exactly(2))->method('page')
             ->with(EpisodeOrderGroup::Needs, -1, 0, self::callback(static fn(?TitleSearch $search): bool => in_array($search?->text, ['star', null], true)))
-            ->willReturnCallback(static fn(EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search): Result => Result::successWithArray($search === null ? [] : [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [self::line()], '', '', '', false, true, null)]));
+            ->willReturnCallback(static fn(EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search): Result => Result::successWithArray($search === null ? [] : [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [self::line()], '', '', '', true, null)]));
 
         $found = $this->controller($orders)->exportGroup($this->get(['group' => 'needs', 'q' => ' star ']))->getBody();
         $whole = $this->controller($orders)->exportGroup($this->get(['group' => 'needs', 'q' => '  ']))->getBody();
@@ -586,7 +586,7 @@ final class EpisodeOrderControllerTest extends TestCase
     public function testTheGroupsCsvSaysWhetherTheNewestEpisodeFits(): void
     {
         $orders = self::createStub(EpisodeOrderReview::class);
-        $row = static fn(int $id, ?bool $fits): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Series ' . $id, 2024, '/tv/' . $id, 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [self::line()], '', '', '', $fits === false, true, $fits);
+        $row = static fn(int $id, ?bool $fits): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Series ' . $id, 2024, '/tv/' . $id, 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [self::line()], '', '', '', true, $fits);
         $orders->method('page')->willReturn(Result::successWithArray([$row(1, true), $row(2, false), $row(3, null)]));
 
         $lines = explode("
@@ -644,7 +644,7 @@ final class EpisodeOrderControllerTest extends TestCase
     {
         $right = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true),
-        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
+        ], 'Plex: the library\'s default order', '', '', true, tmdbService: 'themoviedb', tmdbId: '7', usedBy: [
             new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr fetches the episodes of this series in TMDB Seasons (your choice).', 0, EpisodeOrderUser::WAITING),
         ]);
         $orders = self::createStub(EpisodeOrderReview::class);
@@ -777,7 +777,7 @@ final class EpisodeOrderControllerTest extends TestCase
             (new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons <i>', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true))->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1, 2 => 1], new EpisodeOrderScore(1, 1, 0, 0, null), true, EpisodeOrderLine::OFFERED, false),
             new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
-        ], $serverOrder, '', '', false, true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'matches Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber, usedBy: [
+        ], $serverOrder, '', '', true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'matches Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber, usedBy: [
             new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired (matches Sonarr).', 1),
             new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2),
             new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null),

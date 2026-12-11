@@ -134,7 +134,6 @@ final class EpisodeOrderFixTest extends TestCase
             'tmdbAiring',
             '',
             '',
-            false,
             true,
             tmdbService: 'themoviedb',
             tmdbId: '1396',

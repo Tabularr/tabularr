@@ -69,7 +69,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$aired, $tvdb])->detail());
         self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$tvdb])->detail());
-        $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, false, tmdbService: 'themoviedb');
+        $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, tmdbService: 'themoviedb');
         self::assertSame('The next scan fetches the other episode orders', $unfetched->detail());
     }
 
@@ -262,7 +262,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame([[], [], [], []], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'usedBy'), 'A series no app uses an order of has no icons.');
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
-        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
         self::assertSame(['TMDB Seasons matches every file', 'Ended', '1 season, 3 episodes'], $row->facts());
         self::assertSame(['Ended', '1 season, 3 episodes'], array_map(strval(...), $row->factTexts(withFit: false)), 'An Episode Matching card says the order that matches every file in its callout, not among its facts.');
         self::assertSame('matches Sonarr', $row->orderSource, 'The tooltip of Tabularr\'s icon says where its order came from.');
@@ -517,20 +517,16 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
-     * A continuing series whose newest episode does not fit the order in use says so in one plain
-     * sentence in the card's note, after any order that could not be fetched, and a series whose
-     * newest episode fits says nothing of it.
+     * The card's note says nothing of a continuing series' newest episode, because the card leaves
+     * the newest episode out, and only an order that could not be fetched stays in the note.
      */
-    public function testTheNoteSaysWhenTheNewestEpisodeDoesNotFitTheOrderInUse(): void
+    public function testTheNoteSaysNothingOfTheNewestEpisode(): void
     {
-        $sentence = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
-        $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false);
-        $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
-        $fits = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', false, true, newestFits: true);
+        $doesNotFit = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, newestFits: false);
+        $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'continuing', EpisodeOrderGroup::Needs, [1 => 3], [], '', '', '', true, newestFits: false, orderFailures: ['TMDB Seasons could not be fetched.']);
 
-        self::assertSame($sentence, $doesNotFit->note());
-        self::assertSame('TMDB Seasons could not be fetched. ' . $sentence, $failed->note());
-        self::assertSame('', $fits->note());
+        self::assertSame('', $doesNotFit->note());
+        self::assertSame('TMDB Seasons could not be fetched.', $failed->note());
     }
 
     /**
@@ -540,7 +536,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheNoteSaysWhyAnOrderCouldNotBeFetchedInEveryView(): void
     {
         foreach ([EpisodeOrderGroup::Needs, EpisodeOrderGroup::Switch, EpisodeOrderGroup::Fits] as $group) {
-            $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', $group, [1 => 3], [], '', '', '', false, true, newestFits: true, orderFailures: ['TVDB DVD could not be fetched.']);
+            $failed = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', $group, [1 => 3], [], '', '', '', true, newestFits: true, orderFailures: ['TVDB DVD could not be fetched.']);
 
             self::assertSame('TVDB DVD could not be fetched.', $failed->note(), $group->name);
         }
@@ -566,7 +562,6 @@ final class EpisodeOrderReviewRowTest extends TestCase
             $serverOrder,
             '',
             '',
-            false,
             true,
             tmdbService: 'themoviedb',
             tmdbId: '1396',

@@ -469,6 +469,7 @@ a.docs-list-title:hover { text-decoration: none; }
 .eyebrow { display: inline-flex; gap: 8px; align-items: center; padding: 4px 12px; margin-bottom: 22px; font-size: 13px; color: var(--gold); border: 1px solid color-mix(in oklch, var(--gold) 45%, transparent); border-radius: 999px; }
 /* White on gold fails contrast, so the light theme's badge sets slate text on solid gold. */
 :root[data-theme="light"] .eyebrow { font-weight: 500; color: var(--emphasis); background: var(--gold-bright); border-color: var(--gold-bright); }
+.eyebrow-parts { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; }
 .hero h1 { max-width: 860px; margin: 0 auto; font-size: 56px; line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; color: var(--emphasis); }
 .hero h1 em { font-style: normal; color: var(--accent-text); }
 .hero h1 span, .hero h1 em { white-space: nowrap; }
@@ -785,7 +786,8 @@ footer h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--em
 footer a { display: block; color: var(--muted); line-height: 2; }
 footer .tag { margin: 12px 0 0; }
 footer .made-by { max-width: 340px; margin: 16px 0 0; padding-top: 14px; font-size: 13px; line-height: 1.7; border-top: 1px solid var(--border); }
-footer .made-by span { display: block; }
+footer .made-by > span { display: block; }
+footer .made-by > .made-by-parts { display: flex; flex-wrap: wrap; gap: 0 18px; }
 footer .made-by a { display: inline; line-height: inherit; }
 footer .trademarks { grid-column: 1 / -1; margin: 0; padding-top: 20px; font-size: 13px; border-top: 1px solid var(--border); }
 

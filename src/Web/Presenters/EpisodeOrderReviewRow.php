@@ -33,7 +33,6 @@ final readonly class EpisodeOrderReviewRow
      * @param array<int, int> $onDisk The episodes with a file, by season.
      * @param list<EpisodeOrderLine> $lines Every order of TMDB, then every order of TVDB, each
      *                                     provider's best first, with Closest marked as `best`.
-     * @param bool $newestDoesNotFit Whether a continuing series' newest episode does not fit the order in use, which the note says.
      * @param bool|null $newestFits Whether the newest episode fits the order in use, null when not counted.
      * @param string $fetchFailure Why the last fetch failed, '' when it did not.
      * @param bool $declined Whether a person marked the series as not on TMDB.
@@ -72,7 +71,6 @@ final readonly class EpisodeOrderReviewRow
         public string $serverOrder,
         public string $poster,
         public string $tmdbUrl,
-        public bool $newestDoesNotFit,
         public bool $ordersFetched,
         public ?bool $newestFits = null,
         public string $fetchFailure = '',
@@ -375,8 +373,7 @@ final readonly class EpisodeOrderReviewRow
     /**
      * The line that says why the fetch failed, or why some of the series' orders could not be
      * fetched, on a card in every view, because every series holds every order its providers offer,
-     * and that a continuing series' newest episode does not fit the order in use, or ''. What Plex
-     * cannot do with an order is said by the panels of a card open on it.
+     * or ''. What Plex cannot do with an order is said by the panels of a card open on it.
      */
     public function note(): string
     {
@@ -389,12 +386,7 @@ final readonly class EpisodeOrderReviewRow
         if ($this->group === EpisodeOrderGroup::NotFetched) {
             return OrderNamedText::of($this->fetchFailure);
         }
-        $sentences = $this->orderFailures;
-        if ($this->newestDoesNotFit) {
-            $sentences[] = 'The newest episode of this series has another episode number in the episode order Tabularr uses.';
-        }
-
-        return OrderNamedText::joined(...$sentences);
+        return OrderNamedText::joined(...$this->orderFailures);
     }
 
     /** The name of a season over its column: Specials for season 0, else its number. */

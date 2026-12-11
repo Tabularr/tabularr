@@ -26,7 +26,7 @@ $releases = $view->releases;
 ?>
 <section class="hero">
     <div class="wrap">
-        <span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr <?= Html::e($releases->label) ?> &middot; <?= Html::e(LayoutView::DESCRIPTOR) ?></span>
+        <span class="eyebrow"><span aria-hidden="true">&#9679;</span> <span class="eyebrow-parts"><span>Tabularr <?= Html::e($releases->label) ?></span> <span><?= Html::e(LayoutView::DESCRIPTOR) ?></span></span></span>
         <h1><span>Every file.</span> <span>Every track.</span><br><span>Every source.</span> <em>One table.</em></h1>
         <p class="lead">Tabularr reads the MediaInfo of every track in your files and shows it beside data from your media apps.</p>
         <div class="ctas">

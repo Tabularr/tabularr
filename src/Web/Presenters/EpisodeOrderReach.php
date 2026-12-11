@@ -7,8 +7,8 @@ namespace App\Web\Presenters;
 /**
  * One panel under an Episode Matching card's season table: one place the card's order has to
  * reach, such as Tabularr, a Plex server, or the files on disk, and what that place needs. A panel
- * says Done, a button, Not needed, Not possible, Not counted, Not yet, or Check in the server with
- * its reason, names no order but the card's, which its sentences call "this order", and its button
+ * says Done, a button, Not needed, Not possible, Not counted, Not yet, Check in the server, or
+ * Change in the server with its reason, names no order but the card's, which its sentences call "this order", and its button
  * acts on the card's order alone.
  */
 final readonly class EpisodeOrderReach
@@ -43,6 +43,12 @@ final readonly class EpisodeOrderReach
      */
     public const string CHECK = 'check';
 
+    /**
+     * Tabularr cannot move a Jellyfin or Emby server to the card's order, but a person can by
+     * changing the series' library in the server, which the reason says how.
+     */
+    public const string CHANGE = 'change';
+
     /** The place of Tabularr itself, which draws the brand's mark. */
     public const string TABULARR = 'tabularr';
 
@@ -61,7 +67,7 @@ final readonly class EpisodeOrderReach
     /**
      * @param string $place {@see TABULARR}, {@see SERVER}, {@see PLEXMATCH}, {@see FILES}, or {@see PROVIDER}.
      * @param string $name The panel's heading, such as Tabularr, the server's name, or Files on Disk.
-     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, or {@see CHECK}.
+     * @param string $state {@see DONE}, {@see ACTION}, {@see WORKING}, {@see NOT_NEEDED}, {@see NOT_POSSIBLE}, {@see CHECK}, or {@see CHANGE}.
      * @param string $why The sentence under the state, '' for none.
      * @param EpisodeOrderWayAction|null $action The button of an {@see ACTION} panel.
      * @param string $logo The logo key of a media server's panel.
@@ -78,7 +84,6 @@ final readonly class EpisodeOrderReach
      * @param bool $predicts Whether `$why` counts what the server would show from TMDB's or TVDB's
      *                       episodes, which the card replaces with the count from the server's own
      *                       list of the order as soon as it has read it.
-     * @param string $after A sentence after `$why` that the count from the server's list leaves standing.
      */
     public function __construct(
         public string $place,
@@ -94,7 +99,6 @@ final readonly class EpisodeOrderReach
         public string $connection = '',
         public string $typeLabel = '',
         public bool $predicts = false,
-        public string $after = '',
     ) {}
 
     /**
@@ -136,6 +140,7 @@ final readonly class EpisodeOrderReach
                 'Emby'     => 'Check in Emby',
                 default    => 'Check in Plex',
             },
+            self::CHANGE       => $this->typeLabel === 'Emby' ? 'Change in Emby' : 'Change in Jellyfin',
             default            => '',
         };
     }

@@ -241,6 +241,15 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
     }
 
+    /** UI text says match, matches, or matched about an episode order, never fit or fits. */
+    public function testDifferentSeasonsOnTvdbsSideSaysMatchesAndNeverFits(): void
+    {
+        $body = $this->area(['seasons' => [], 'total' => 0], ['view' => 'compare-seasons', 'has' => 'tvdb']);
+
+        self::assertStringContainsString('An episode group on TMDB with the seasons of TVDB gives every Tabularr user an order that matches their files.', $body);
+        self::assertStringNotContainsString('an order that fits', $body);
+    }
+
     /**
      * Each view that is not in order by name says in one sentence what comes first, and a part of
      * Unlinked Records says only the order that still sorts it.
