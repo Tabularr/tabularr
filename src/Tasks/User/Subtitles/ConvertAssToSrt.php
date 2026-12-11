@@ -237,8 +237,9 @@ class ConvertAssToSrt extends AbstractBatchProcessor
         }
         $planned = $this->planAdmission->plannedTracks($taskRunFile->getRealPath());
         $clean = Cast::toBool($this->taskRunOptions->get('clean_subtitle_text', self::DEFAULT_CLEAN_SUBTITLE_TEXT), self::DEFAULT_CLEAN_SUBTITLE_TEXT);
-        $formats = $clean ? array_values(array_unique(['ass', ...SubtitleFormat::cleanableExtensions()])) : ['ass'];
-        $selection = $this->trackSelection->select($tracks, $planned, $this->languages(), $formats);
+        // Clean Subtitles After Conversion also picks the video's other cleanable subtitles, to
+        // clean them beside the conversion, and their notes say so.
+        $selection = $this->trackSelection->select($tracks, $planned, $this->languages(), ['ass'], cleanFormats: $clean ? SubtitleFormat::cleanableExtensions() : [], cleanOption: self::CLEAN_OPTION_LABEL);
         $tracks = $selection->tracks;
         if ($tracks->isEmpty()) {
             return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_MATCHES)));
@@ -251,7 +252,7 @@ class ConvertAssToSrt extends AbstractBatchProcessor
         if ($planned === null) {
             $filters = ['language' => $this->languages(), 'ext' => ['ass']];
             if (!$this->subtitleTrackProvider->hasTracks($tracks, $filters)) {
-                return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: trim($wanted . ' ASS'))), 'Skipping. No ' . $wanted . ' ASS subtitles found.');
+                return ItemResult::unchanged($this->trackSelection->withoutConversion($selection, self::nothingToConvert($wanted, 'ASS'))->skip(TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: trim($wanted . ' ASS'))), 'Skipping. No ' . $wanted . ' ASS subtitles found.');
             }
         }
 
@@ -288,8 +289,10 @@ class ConvertAssToSrt extends AbstractBatchProcessor
 
         $conversion = $processResult->getValue();
         if (!$conversion->hasChanges()) {
+            $left = SubtitleConversionReport::firstLeft($conversion) === null ? $this->trackSelection->withoutConversion($selection, self::nothingToConvert($wanted, 'ASS')) : $selection;
+
             return ItemResult::unchanged(
-                $selection->skip($this->nothingConverted($conversion, 'ASS', trim($wanted . ' ASS'))),
+                $left->skip($this->nothingConverted($conversion, 'ASS', trim($wanted . ' ASS'))),
                 $processResult->getMessage(),
             );
         }

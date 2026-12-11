@@ -31,7 +31,7 @@ It runs the steps of [Convert Embedded ASS to SRT](/manual/subtitle-tasks/conver
 
 A VTT track has no styled form, so every VTT track converts. The cue text and its italic, bold, and underline tags stay. The cue settings, such as `line:10%` or `align:start`, the voice, class, and timestamp tags, and the notes are dropped, and an entity such as `&amp;` becomes its character.
 
-With *Clean Subtitles After Conversion* on, the task also cleans the video's SRT and ASS tracks in those languages. A video with no VTT track to convert is left as it is, and {task:d306d14d} is the task that cleans such a video. A styled ASS track that cleaning does not change is named as styled, so a video with nothing else to change is left with "1 ASS subtitle is styled".
+With *Clean Subtitles After Conversion* on, the task also cleans the video's SRT and ASS tracks in those languages. A video with no VTT track to convert is left as it is, and {task:d306d14d} is the task that cleans such a video. The note of each such SRT or ASS track says that Tabularr picked it to clean beside the conversion, or, in a video with no VTT track to convert, that Tabularr did not pick it. A styled ASS track that cleaning does not change is named as styled, so a video with nothing else to change is left with "1 ASS subtitle is styled".
 
 The task monitor's line says "Converted 1 VTT subtitle to SRT", with a *Converted* tag for each converted track.
 
