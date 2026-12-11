@@ -190,7 +190,7 @@ final class NewSubtitleAlertsTest extends TestCase
 
         $long = $byLabel['Long lines'];
         self::assertStringContainsString('. Fix in Edit Subtitles wraps them when Wrap Long Lines is on.', $long->sentence);
-        self::assertStringEndsWith(self::comparison(0)->sentence(), $long->sentence);
+        self::assertTrue(str_ends_with($long->sentence, ' ' . self::comparison(0)->sentence()), 'The comparison\'s sentence closes the row\'s sentence.');
         self::assertSame(str_replace('Fix in Edit Subtitles wraps', 'Fix wraps', $long->sentence), $long->sentenceInEditSubtitles());
         self::assertSame(
             '1 cue holds a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix in Edit Subtitles repairs it when Repair Text Errors and Subtitle Cleaning are on.',
