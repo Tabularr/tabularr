@@ -20,11 +20,31 @@
     min-height: 0;
 }
 
-/* The picker and the name narrow before the header runs out of room. */
+/* The picker is as wide as the preset name it shows, beside the Modified mark, so the name is
+   never cut. The name and the description narrow first, and when the header still has no room,
+   its fields move to a second row. */
 .tpb-preset-select {
-    flex: 0 1 16rem;
+    flex: none;
     min-width: 0;
-    max-width: 22rem;
+    max-width: 100%;
+}
+
+/* A label and its field, which move to the header's second row together. */
+.tpb-header-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* The name sits at the end of the header's fields, as far from the picker as they reach. */
+.tpb-header-field--name {
+    margin-inline-start: auto;
+}
+
+/* The description's label and field take the room the row has left. */
+.tpb-header-field--description {
+    flex: 1 1 auto;
 }
 
 /* The name is as wide as the Name field of the Column, Filter, and Style Preset Builders, because
@@ -34,18 +54,15 @@
     min-width: 0;
 }
 
-/* The description takes the room the header has left after the name. Its basis and its cap are
-   each 12rem larger than the name's, the room the Name field gave up when it went from 28rem to
-   the builders' width, so a full header takes that room from the description last. */
+/* The description takes the room the header has left after the name, up to a cap 12rem larger
+   than the name's, the room the Name field gave up when it went from 28rem to the builders'
+   width. Its basis is small, because the header's fields move to a second row only when their
+   bases do not fit, and a basis as large as the cap sent the description there while it had a
+   good width beside the name. */
 .tpb-description {
-    flex: 1 1 30rem;
+    flex: 1 1 12rem;
     min-width: 0;
     max-width: 42rem;
-}
-
-/* The name sits at the end of the header's fields, as far from the picker as they reach. */
-.tpb-name-label {
-    margin-inline-start: auto;
 }
 
 .tpb-body {

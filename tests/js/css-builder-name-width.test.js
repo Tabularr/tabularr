@@ -58,7 +58,7 @@ describe("a builder's Name field", () => {
     it("gives the room it left in the Tracks Preset Builder to the Description field", () => {
         const description = declared("track-preset-builder.css", ".tpb-description");
 
-        expect(description.flex, "the 18rem basis and the 12rem the name gave up").toBe("1 1 30rem");
+        expect(description.flex, "a basis small enough that the header's fields move to a second row only when they do not fit").toBe("1 1 12rem");
         expect(description["max-width"], "the 30rem cap and the 12rem the name gave up").toBe("42rem");
         expect(declared("tokens.css", ":root")["--name-field-width"], "the token only the old width used").toBeUndefined();
     });

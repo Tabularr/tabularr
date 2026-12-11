@@ -2277,6 +2277,8 @@ export function createComboBox(config) {
             mark.hidden = next === null;
             wrapper.classList.toggle("has-mark", next !== null);
             wrapper.classList.toggle("is-active", next !== null);
+            // The mark widens the gutter, so a content-sized field is measured again.
+            syncContentWidth();
         },
 
         /**

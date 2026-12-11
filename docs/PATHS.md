@@ -53,7 +53,10 @@ not exist.
 
 Native separators appear only in display, through `PathNormalizer::forDisplay()`. The path's
 own root decides: a drive-rooted or backslash UNC path shows `\`, and every other path is left
-alone, because `\` is a legal character in a POSIX name.
+alone, because `\` is a legal character in a POSIX name. A message that names a library path,
+such as a failed library save or a missing folder, spells it the same way, so it reads as the
+Libraries page shows it: `PathDisplay` in `App\Web`, which also follows Show Paths As, and
+`forDisplay()` below the web layer.
 
 ### Casing
 

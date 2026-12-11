@@ -140,10 +140,10 @@ Recommends:     polkit
 # it is one of the few of its complaints about this package worth obeying rather than
 # answering, because `dnf info` renders the text in a terminal.
 %description
-Tabularr indexes your movies, series, and music, reads what is inside each
-file, adds what Sonarr, Radarr, Lidarr, and Plex know about it, and runs
-tasks on the files, such as fixing subtitles, editing tracks, and
-converting.
+Tabularr reads the MediaInfo of every audio, video, and subtitle track in
+your movies, series, and music, places it beside what Sonarr, Radarr, Plex,
+Jellyfin, and Emby know about each file, and runs tasks on the files, such
+as cleaning subtitles, editing tracks, and converting.
 
 It runs in the background. Open it from the Tabularr menu entry, or in a
 web browser at http://localhost:7676. Open it right after the install,

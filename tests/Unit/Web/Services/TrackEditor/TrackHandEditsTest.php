@@ -14,21 +14,22 @@ final class TrackHandEditsTest extends TestCase
     {
         $posted = (string) json_encode([
             '7' => ['3' => ['keep' => true], '5' => ['language' => 'de', 'title' => 'By Hand', 'flags' => ['default' => 'on', 'forced' => 'leave']]],
-            '8' => ['1' => ['keep' => false]],
+            '8' => ['1' => ['keep' => false, 'order' => 2]],
         ]);
 
         self::assertSame([
             3 => ['keep' => true],
             5 => ['language' => 'de', 'title' => 'By Hand', 'flags' => ['default' => 'on', 'forced' => 'leave']],
         ], TrackHandEdits::forFile($posted, 7));
-        self::assertSame([1 => ['keep' => false]], TrackHandEdits::forFile($posted, 8));
+        self::assertSame([1 => ['keep' => false, 'order' => 2]], TrackHandEdits::forFile($posted, 8));
         self::assertSame([], TrackHandEdits::forFile($posted, 9));
     }
 
     public function testItLeavesOutWhatIsNoHandEdit(): void
     {
         $posted = (string) json_encode(['7' => [
-            '1' => ['keep' => 'yes', 'language' => 3, 'flags' => ['default' => 'maybe', 'sparkle' => 'on']],
+            '1' => ['keep' => 'yes', 'language' => 3, 'order' => -1, 'flags' => ['default' => 'maybe', 'sparkle' => 'on']],
+            '2' => ['order' => '1'],
             'two' => ['keep' => true],
             '3' => 'kept',
         ]]);

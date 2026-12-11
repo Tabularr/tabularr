@@ -23,8 +23,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
-use App\Core\Models\MessageAudience;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -752,7 +750,7 @@ class LibraryRepository
 
                     $upsertResult = $this->upsertLibraryFromConfig($configKey, $name, $description, $library->kind, $previousKeys[$configKey] ?? null);
                     if ($upsertResult->isFailure()) {
-                        $syncFailure = self::namedSaveFailure($upsertResult, $name);
+                        $syncFailure = LibrarySaveFailure::named($upsertResult, $name);
                         return false;
                     }
                     $libraryId = $upsertResult->getValue();
@@ -1438,17 +1436,17 @@ class LibraryRepository
                     LogCategory::forClass(self::class),
                 );
                 if ($moveResult->isFailure()) {
-                    return self::namedSaveFailure($moveResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($moveResult, $libraryName, $path);
                 }
 
                 $foldResult = $this->foldRetiredRows($movedRowId, [...($existingRow === null ? [] : [$existingRow['id']]), ...($retiredByKey[$key] ?? [])], $path);
                 if ($foldResult->isFailure()) {
-                    return self::namedSaveFailure($foldResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
 
                 $bindResult = $this->replaceMediaServerBindings($movedRowId, $libraryPath->mediaServers);
                 if ($bindResult->isFailure()) {
-                    return self::namedSaveFailure($bindResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
                 $activePathIds[] = $movedRowId;
@@ -1472,17 +1470,17 @@ class LibraryRepository
                     LogCategory::forClass(self::class),
                 );
                 if ($updateResult->isFailure()) {
-                    return self::namedSaveFailure($updateResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($updateResult, $libraryName, $path);
                 }
 
                 $foldResult = $this->foldRetiredRows(RowCast::int($existingRow['id']), $retiredByKey[$key] ?? [], $path);
                 if ($foldResult->isFailure()) {
-                    return self::namedSaveFailure($foldResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
 
                 $bindResult = $this->replaceMediaServerBindings(RowCast::int($existingRow['id']), $libraryPath->mediaServers);
                 if ($bindResult->isFailure()) {
-                    return self::namedSaveFailure($bindResult, $libraryName, $path);
+                    return LibrarySaveFailure::named($bindResult, $libraryName, $path);
                 }
 
                 $activePathIds[] = RowCast::int($existingRow['id']);
@@ -1520,13 +1518,13 @@ class LibraryRepository
                 LogCategory::forClass(self::class),
             );
             if ($insertResult->isFailure()) {
-                return self::namedSaveFailure($insertResult, $libraryName, $path);
+                return LibrarySaveFailure::named($insertResult, $libraryName, $path);
             }
 
             $newPathId = (int) $this->db->lastInsertRowID();
             $bindResult = $this->replaceMediaServerBindings($newPathId, $libraryPath->mediaServers);
             if ($bindResult->isFailure()) {
-                return self::namedSaveFailure($bindResult, $libraryName, $path);
+                return LibrarySaveFailure::named($bindResult, $libraryName, $path);
             }
 
             $activePathIds[] = $newPathId;
@@ -1667,37 +1665,6 @@ class LibraryRepository
         ), LogCategory::forClass(self::class));
 
         return Result::success('Retired rows of the path folded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * A failed write of the library `$libraryName`, and of its path `$path` when one is given, in
-     * words a person reads in the dialog, with the database's own words kept as the cause.
-     *
-     * A busy, full, or read-only database keeps the sentence {@see ReaderMessage} gives it, because
-     * that sentence names what to do, and a failure that is not the database's keeps its own text.
-     *
-     * @template T
-     * @param Result<T> $failure
-     * @return Result<T>
-     */
-    private static function namedSaveFailure(Result $failure, string $libraryName, ?string $path = null): Result
-    {
-        if (!$failure->isDatabaseFailure() || ReaderMessage::of($failure) !== ReaderMessage::DATABASE_ERROR) {
-            return $failure;
-        }
-
-        $duplicate = str_contains($failure->getMessage(), 'UNIQUE constraint failed');
-        $message = match (true) {
-            $path === null => sprintf('Tabularr could not save the library "%s", because the database refused the change. Nothing was saved, and the log has the reason the database gave.', $libraryName),
-            $duplicate     => sprintf('Tabularr could not save the library "%s", because the database already holds its path "%s" and cannot hold that path twice. Nothing was saved, and the log has the reason the database gave.', $libraryName, $path),
-            default        => sprintf('Tabularr could not save the path "%s" of the library "%s", because the database refused the change. Nothing was saved, and the log has the reason the database gave.', $path, $libraryName),
-        };
-
-        /** @var Result<T> */
-        return Result::databaseFailure($message)
-            ->withFailureReason(MessageAudience::Reader)
-            ->withCause($failure)
-            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -31,7 +31,7 @@ A track you remove, or a preset removes, reads *Removed* on its row, and the foo
 
 An edit you make to a track by hand stays when you choose a preset afterwards, so the preset changes the rest of the track and the other tracks. An edit you put back is no edit: clicking the trash twice, setting a flag and clearing it, or typing a title or a language and then the one the track had leaves the track to the presets again.
 
-When your edit keeps a preset from changing a track, such as a track you kept that the preset removes, a notice above the file's tracks names each such track and what the preset would do to it. *Let the Preset Change It* drops those edits, and *Undo* brings them back. The *Result* in the *Tracks Preset Builder* shows your edits too, so it lists the tracks as *Apply to These Tracks* and *Apply Edits* leave them, and the tip of a track you kept or removed says it was your edit.
+When your edit keeps a preset from changing a track, such as a track you kept that the preset removes, a notice above the file's tracks names each such track and what the preset would do to it. *Let the Preset Change It* drops those edits, and *Undo* brings them back. The *Result* in the *Tracks Preset Builder* shows your edits too, so it lists the tracks as *Apply to These Tracks* and *Apply Edits* leave them, in the order you dragged them to, and the tip of a track you kept, removed, or moved says it was your edit.
 
 ## A preset that is not saved stays applied
 

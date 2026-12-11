@@ -30,6 +30,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
@@ -213,6 +214,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             new \App\Tasks\System\PurgeScannedDataLauncher($this->taskHandler, new TaskRegistry(), self::createStub(ResultHandler::class)),
+            new \App\Web\Presenters\PathDisplay($this->config, new \App\Core\Utils\MountMapResolver($this->config, $this->logger)),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),
@@ -863,6 +865,42 @@ final class LibraryControllerEndpointsTest extends TestCase
                 ['path' => '/media/4K', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr', 'media_servers' => ['plex'], 'inotify_enabled' => true, 'read_only' => true],
             ],
         ], $pathsByLibrary);
+    }
+
+    /**
+     * The notice of a move names a Windows path with backslashes, as the Libraries page shows
+     * it, although config.json holds it with forward slashes, and it ends with one period.
+     */
+    public function testMovePathSaysWhichPathMovedAsTheLibrariesPageShowsIt(): void
+    {
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['id' => 7, 'config_key' => 'movies', 'name' => 'Movies', 'paths' => [['path' => 'S:/Media/4K', 'media_type' => 'movie']]],
+            ['id' => 8, 'config_key' => 'films', 'name' => 'Films', 'paths' => [['path' => 'S:/Media/Films', 'media_type' => 'movie']]],
+        ]));
+        $this->syncService->method('saveLibraries')->willReturn(Result::successWithArray(['affinity_paths' => [], 'config_hash' => 'h1']));
+        $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
+
+        $response = $this->controller->movePath($this->mockRequest([
+            'library_config_key' => 'movies', 'orig_path' => 'S:/Media/4K', 'target_library_config_key' => 'films',
+        ]));
+
+        self::assertSame(
+            ['connection-saved' => ['message' => 'Moved the path "S:\\Media\\4K" to the library "Films".']],
+            json_decode($response->getHeaders()['HX-Trigger'] ?? '', true),
+        );
+    }
+
+    /** A path that overlaps a Windows path of the library names that path as the Libraries page shows it. */
+    public function testAnOverlappingPathIsNamedAsTheLibrariesPageShowsIt(): void
+    {
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['config_key' => 'movies', 'paths' => [['path' => 'S:/Media/Old']]],
+        ]));
+
+        self::assertSame(
+            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'Path overlaps with "S:\\Media\\Old". Paths must not be parent/child of each other.']],
+            self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'movies', 'path' => 'S:/Media/Old/Child', 'media_type' => 'movie']))),
+        );
     }
 
     /**
@@ -1871,6 +1909,23 @@ final class LibraryControllerEndpointsTest extends TestCase
         $response = $this->controller->validatePath($this->mockRequest(['path' => $dir]));
 
         $this->assertStringContainsString('already covered by', $response->getBody());
+    }
+
+    /**
+     * The configured path is stored with forward slashes, so on Windows the line shows it
+     * with backslashes as the Libraries page does, and elsewhere the two spellings agree.
+     */
+    public function testValidatePathNamesTheCoveringPathAsTheLibrariesPageShowsIt(): void
+    {
+        $stored = str_replace('\\', '/', sys_get_temp_dir());
+        $this->libraryRepo->method('listPathStrings')->willReturn(Result::successWithArray([$stored]));
+
+        $response = $this->controller->validatePath($this->mockRequest(['path' => sys_get_temp_dir()]));
+
+        $this->assertStringContainsString(
+            'already covered by <code>' . htmlspecialchars(PathNormalizer::forDisplay($stored)) . '</code>',
+            $response->getBody(),
+        );
     }
 
     public function testValidatePathDoesNotAccuseAnEditedPathOfDuplicatingItself(): void

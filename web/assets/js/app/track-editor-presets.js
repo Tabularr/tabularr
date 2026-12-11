@@ -247,7 +247,7 @@ function syncActivePresetList() {
         handle.textContent = "⠇";
         const name = presetLabel(id);
         const label = document.createElement("span");
-        label.className = "token-field-label";
+        label.className = "et-active-presets__name";
         label.textContent = name;
         const remove = document.createElement("button");
         remove.type = "button";

@@ -33,6 +33,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — The website's home page has a section on the tracks inside each file.** It comes before
+  the section on what every service knows, and shows the Media Tracks column preset on a library of
+  movies, each with its own audio formats and languages and its own subtitle languages, with the
+  format, channels, language, and default and forced flags of every audio track and the title,
+  format, and language of every subtitle track. It says that Tabularr reads each file once, so a
+  sort or a filter over the whole library reads no file again, and that Edit Tracks manages what a
+  filter finds across a whole season.
 - **UI — Each icon in the Used By column of a season table opens the series in that app.** Sonarr's
   icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
   tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
@@ -533,6 +540,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
+  headline reads "Tabularr reads the MediaInfo of every track in your files and shows it beside data
+  from your media apps." It names no app, because the Works with logos below the picture name them.
+- **Docs — The home page's description for search engines leads with the MediaInfo of every
+  track.** It names Sonarr, Radarr, Plex, Jellyfin, and Emby, where it named Sonarr, Radarr, and
+  Plex, and ends with "Find and manage your media from one table."
+- **Docs — The README leads with the MediaInfo of every track.** Its first paragraph says that
+  Tabularr places the MediaInfo of every audio, video, and subtitle track beside what Sonarr, Radarr,
+  Plex, Jellyfin, and Emby know about each file, and the first item of What it does describes the
+  track columns, with a link to the manual's page on columns.
+- **Deploy — The descriptions of the Debian and RPM packages and of the Linux app lead with the
+  MediaInfo of every track.** They name Sonarr, Radarr, Plex, Jellyfin, and Emby, where they named
+  Sonarr, Radarr, Lidarr, and Plex, and say cleaning subtitles where they said fixing subtitles.
 - **UI — Read New Subtitles says what it read in plain sentences.** Its message on the Task
   Dashboard reads "Read 1 new subtitle. Its alerts show on the New Subtitles page."
 - **UI — An alert in Edit Subtitles says only what a click opens.** The tooltip of an alert at the
@@ -549,6 +569,10 @@ All notable changes to this project are documented here. The format follows
   where they showed the codec ID, show no Codec column for the video track, and head the video
   track's ID column ID. A copy of one of them that you saved from its template and never changed
   takes the same columns when you update, and a copy you changed keeps what you chose.
+- **UI — Codec ID columns start wider and grow to three codec IDs.** Every Codec ID column, of the
+  video, audio, and subtitle tracks and of the container, starts at 120 pixels, and with
+  Auto-expand Columns on an Auto Codec ID column grows to 300 pixels, so a file with three
+  subtitle codec IDs, such as S_TEXT/UTF8, S_TEXT/ASS, and S_HDMV/PGS, shows them whole.
 - **UI — A track edit you put back in Edit Tracks no longer holds off a preset.** Clicking the
   trash twice, setting a flag and clearing it, or typing a title or a language back to what the
   track had leaves the track to the presets, so a preset you choose afterwards changes it as the
@@ -2363,6 +2387,21 @@ All notable changes to this project are documented here. The format follows
   database already holds that path, and says that nothing was saved, where it said only that the
   database reported an error. The log line names them too, and the database's own reason stays in
   the log.
+- **Library — Messages about a library path spell it as the Libraries page does.** On Windows, a
+  failed library save, Move to Library's notice, the Add Library Path dialog's note that another
+  path already covers the folder, the message that a path overlaps another, and the message that a
+  library's folder is missing show the path with backslashes, such as S:\Media\Shows, where they
+  showed it with forward slashes. Move to Library's notice now reads Moved the path "S:\Media\4K"
+  to the library "Films".
+- **UI — The Tracks Preset Builder's Result shows a track order you dragged in Edit Tracks.** The
+  Result lists the tracks in the order Apply to These Tracks and Apply Edits write them, and the
+  track's tooltip says your edit moved it, or kept it in its place where the preset's Order would
+  move it, where the Result showed the preset's order alone.
+- **UI — The Tracks Preset Builder and Edit Tracks show a preset's whole name.** The Preset field
+  of both grows to the name beside the Modified mark, the Tracks Preset Builder's header moves the
+  Name and Description fields to a second line when the name needs the room, the chip of an
+  applied preset in Edit Tracks wraps its name, and a long name in the list of presets wraps
+  beside its badge, where each of them cut the name short.
 - **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
   only its connection cannot be used.** With the connection turned off or missing its address or
   token, the panel says what the last read found, such as "Plex shows all 60 files as the right

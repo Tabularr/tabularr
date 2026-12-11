@@ -4,7 +4,7 @@
  * Mirrors: web/assets/js/app/track-editor-state.js
  */
 import {afterEach, describe, expect, it} from "vitest";
-import {fileById, writeFlag, writeKeep, writeLanguage, writeTitle} from "app/track-editor-model";
+import {fileById, orderTracks, writeFlag, writeKeep, writeLanguage, writeTitle} from "app/track-editor-model";
 import {
     FLAG_FIELDS,
     applyManualOverrides,
@@ -15,6 +15,7 @@ import {
     handEditsByStreamOrder,
     isHandEdited,
     isKept,
+    recordManualOrder,
     recordManualOverride,
     restoreSourceBaseline,
     setPresetBase,
@@ -265,6 +266,17 @@ describe("a hand edit put back", () => {
         recordManualOverride(track, "forced");
 
         expect(handEditsByStreamOrder()).toEqual({7: {1: {keep: false, title: "By hand", flags: {forced: "on"}}}});
+    });
+
+    it("gives the Tracks Preset Builder's result a track order dragged by hand, each track's place by its stream order", () => {
+        const track = mountSubtitle();
+        const file = fileById("7");
+        writeKeep(track, false);
+        recordManualOverride(track, "keep");
+        orderTracks(file, ["es", "v"]);
+        recordManualOrder([file]);
+
+        expect(handEditsByStreamOrder()).toEqual({7: {0: {order: 1}, 1: {keep: false, order: 0}}});
     });
 
     it("drops a flag decision that shows the state the flag has without it", () => {

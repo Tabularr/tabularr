@@ -438,15 +438,22 @@ function releaseHeldChanges(file) {
 }
 
 /**
- * The hand edits as the Tracks Preset Builder's result reads them, by file id and then by each
- * track's stream order: the keep, the language, the title, and the flag decisions, as
- * applyManualOverrides lays them over a plan. A language cleared by hand leaves the track's
- * own, as it does there.
+ * One track's hand edits as the Tracks Preset Builder's result reads them. `order` is the
+ * track's place in a file whose tracks were dragged by hand, counted across the file from 0.
  *
- * @returns {Record<string, Record<string, {keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}>>}
+ * @typedef {{keep?: boolean, language?: string, title?: string, flags?: Record<string, string>, order?: number}} HandEdit
+ */
+
+/**
+ * The hand edits as the Tracks Preset Builder's result reads them, by file id and then by each
+ * track's stream order: the keep, the language, the title, the flag decisions, and the place
+ * of each track in a file reordered by hand, as applyManualOverrides lays them over a plan. A
+ * language cleared by hand leaves the track's own, as it does there.
+ *
+ * @returns {Record<string, Record<string, HandEdit>>}
  */
 function handEditsByStreamOrder() {
-    /** @type {Record<string, Record<string, {keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}>>} */
+    /** @type {Record<string, Record<string, HandEdit>>} */
     const edits = {};
     manualOverrides.forEach((override, key) => {
         const split = key.indexOf(":");
@@ -455,7 +462,7 @@ function handEditsByStreamOrder() {
         if (!track) {
             return;
         }
-        /** @type {{keep?: boolean, language?: string, title?: string, flags?: Record<string, string>}} */
+        /** @type {HandEdit} */
         const edit = {};
         if (typeof override.keep === "boolean") {
             edit.keep = override.keep;
@@ -470,6 +477,15 @@ function handEditsByStreamOrder() {
             edit.flags = {...override.flags};
         }
         (edits[fileId] ??= {})[track.id] = edit;
+    });
+    manualOrders.forEach((order, fileId) => {
+        const byIdentity = new Map((fileById(fileId)?.tracks ?? []).map((track) => [track.identity, track]));
+        order.forEach((identity, place) => {
+            const track = byIdentity.get(identity);
+            if (track) {
+                ((edits[fileId] ??= {})[track.id] ??= {}).order = place;
+            }
+        });
     });
     return edits;
 }
