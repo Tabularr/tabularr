@@ -221,7 +221,8 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSame([], $this->rows());
     }
 
-    public function testWhileEmbeddedSubtitlesAreNotListedARetimedTrackWaitsBecauseItsTimingChanged(): void
+    /** A timing change Tabularr makes adds no track the page never listed, as it adds no subtitle file. */
+    public function testWhileEmbeddedSubtitlesAreNotListedARetimedTrackThePageNeverHeldStaysOff(): void
     {
         $this->listEmbedded = false;
         $video = $this->video('Show - S01E01.mkv', 'video one');
@@ -230,10 +231,11 @@ final class EmbeddedTrackChecksTest extends TestCase
         $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
 
-        self::assertSame([[$synced, 2, 'task', 'timing_changed', null]], $this->liveRows());
+        self::assertSame([], $this->liveRows());
     }
 
-    public function testWhileEmbeddedSubtitlesAreListedARetimedTrackThePageNeverHeldJoinsAsANewSubtitle(): void
+    /** While embedded subtitles are listed, a retimed track the page never held stays off too, and a held one waits again (testARetimePutsACheckedTrackBackWhereverItWasAskedFor). */
+    public function testWhileEmbeddedSubtitlesAreListedARetimedTrackThePageNeverHeldStaysOff(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
 
@@ -241,8 +243,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001')->withRetimed('uid:1002');
         self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
 
-        self::assertSame([[$synced, 2, 'task', 'new', null], [$synced, 3, 'task', 'new', null]], $this->liveRows());
-        self::assertSame(2, $this->waiting());
+        self::assertSame([], $this->liveRows());
     }
 
     public function testWhileEmbeddedSubtitlesAreNotListedACutPutsEveryTrackOnTheList(): void

@@ -216,7 +216,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->runOwed(static fn(): bool => false)->isSuccess());
 
         self::assertSame(SpeechCheckKind::Waiting, $this->checks->forPerson($subject, null, [SubtitleSpeed::None])->kind());
-        self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue());
+        self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
         $check = $this->checks->forPerson($subject, null, [SubtitleSpeed::None]);
         self::assertSame(['none'], $check->speedsTried);
@@ -268,9 +268,9 @@ final class SpeechChecksTest extends TestCase
         $subject = $this->subtitle(SpeechProgram::srt(7_300));
         self::assertTrue($this->checks->ask($subject)->isSuccess());
 
-        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue(), 'No profile is kept yet, so the check waits.');
+        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled, 'No profile is kept yet, so the check waits.');
         $this->keepProgram();
-        $settled = $this->checks->runOwed(static fn(): bool => false)->getValue();
+        $settled = $this->checks->runOwed(static fn(): bool => false)->getValue()->settled;
 
         self::assertCount(1, $settled);
         $check = $this->checks->known([$subject])[$subject->key()]->check;
@@ -312,7 +312,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->db->exec("UPDATE runtime.media_file_owed_speech_profiles SET refused_kind = '" . SpeechProfileRefusal::FileChanged->value . "', refused_at = '2026-12-09 10:00:00'");
 
-        self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue());
+        self::assertCount(1, $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
         self::assertSame(SpeechCheckKind::NotRead, $this->checks->known([$subject])[$subject->key()]->check->kind());
         self::assertSame('', $this->checks->owedState()->getValue(), 'Nothing waits, so Read Audio for Subtitle Checks is not started again and again.');
@@ -325,7 +325,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->db->exec('DELETE FROM runtime.media_file_owed_speech_profiles');
 
-        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue());
+        self::assertSame([], $this->checks->runOwed(static fn(): bool => false)->getValue()->settled);
 
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE media_file_id = 7 AND refused_kind IS NULL'));
     }
@@ -347,7 +347,7 @@ final class SpeechChecksTest extends TestCase
         self::assertTrue($this->checks->ask($subject)->isSuccess());
         $this->keepProgram();
 
-        self::assertSame([], $this->checks->runOwed(static fn(): bool => true)->getValue());
+        self::assertSame([], $this->checks->runOwed(static fn(): bool => true)->getValue()->settled);
     }
 
     private function subtitle(string $srt): SpeechCheckSubject
