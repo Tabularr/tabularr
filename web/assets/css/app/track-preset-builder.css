@@ -47,11 +47,13 @@
     flex: 1 1 auto;
 }
 
-/* The name is as wide as the Name field of the Column, Filter, and Style Preset Builders, because
-   a wider field invites a long name. */
+/* The name is a `control--fit` field, as wide as the name it holds, and never narrower than the
+   Name field of the Column, Filter, and Style Preset Builders, so a long name shows whole where the
+   row has room, as the Preset field beside it does, and the description takes what is left. It
+   stops at the width of its row. A browser without `field-sizing` keeps the builders' width. */
 .tpb-name {
-    width: var(--builder-name-width);
-    min-width: 0;
+    min-width: var(--builder-name-width);
+    max-width: 100%;
 }
 
 /* The description takes the room the header has left after the name, up to a cap 12rem larger
@@ -585,6 +587,7 @@
     .tpb-name,
     .tpb-description {
         flex: 1 1 8rem;
+        min-width: 0;
     }
 }
 

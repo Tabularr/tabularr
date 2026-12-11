@@ -538,6 +538,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The message about two overlapping library paths says which path holds which.** It
+  reads, for example, This path is inside "S:\Media\Foreign Shows", which is already a library
+  path, and one library path cannot hold another., with "holds" for a path that holds a library
+  path, where it said the paths "must not be parent/child of each other". The Add Library Path
+  dialog, the save of every library, and the check of config.json use the same sentence, and the
+  last two name both libraries.
 - **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
   headline reads "Tabularr reads the MediaInfo of every audio, video, and subtitle track in your
   files, and places it beside what your other apps know about them. Find and manage your media from
@@ -2383,6 +2389,18 @@ All notable changes to this project are documented here. The format follows
   Name and Description fields to a second line when the name needs the room, the chip of an
   applied preset in Edit Tracks wraps its name, and a long name in the list of presets wraps
   beside its badge, where each of them cut the name short.
+- **UI — The Tracks Preset Builder's Name field shows a preset's whole name.** The field grows to
+  the name it holds wherever the header has room, and the Description field beside it takes what
+  is left, where the Name field kept a fixed width and cut a long name short.
+- **UI — Edit Tracks shows the whole name of a track's language.** The Language column fits a
+  regional code beside its name, such as pt-BR Portuguese (Brazil) and es-419 Spanish (Latin
+  America), where it cut the name short. The column takes its room from the Title column, so a long
+  title scrolls inside its field sooner, and the Info column keeps the room that a 4K Dolby Vision
+  video's facts need in a full window 1440 pixels wide.
+- **Library — With Show Paths As set to Client Paths, messages about a library path name it as
+  your computer does.** A failed library save, the message that a library's folder is missing,
+  with the folder above it, and the message that two library paths overlap name each path as the
+  Libraries page shows it, such as Z:\Shows, where they showed the path as the server holds it.
 - **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
   only its connection cannot be used.** With the connection turned off or missing its address or
   token, the panel says what the last read found, such as "Plex shows all 60 files as the right

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Controllers;
 
 use App\Config\Config;
+use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryPath;
@@ -577,9 +578,9 @@ final class LibraryControllerEndpointsTest extends TestCase
         yield 'path delete unknown library' => ['deletePath', ['library_config_key' => 'missing', 'orig_path' => '/media/old'], 'Unknown library.'];
         yield 'library without a name' => ['upsertLibrary', ['name' => ' '], 'Enter a name for the library.'];
         yield 'edit of a library that is gone' => ['upsertLibrary', ['_prev_id' => 'gone', 'name' => 'Gone'], 'The library was not found, because it was deleted. Reload the page.'];
-        yield 'equal path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/old'], 'Path overlaps with "/media/old". Paths must not be parent/child of each other.'];
-        yield 'child path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/old/child'], 'Path overlaps with "/media/old". Paths must not be parent/child of each other.'];
-        yield 'parent path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media'], 'Path overlaps with "/media/old". Paths must not be parent/child of each other.'];
+        yield 'equal path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/old'], 'This path is already a library path, and one folder can be a library path only once.'];
+        yield 'child path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media/old/child'], 'This path is inside "/media/old", which is already a library path, and one library path cannot hold another.'];
+        yield 'parent path' => ['upsertPath', ['library_config_key' => 'movies', 'path' => '/media'], 'This path holds "/media/old", which is already a library path, and one library path cannot hold another.'];
     }
 
     /**
@@ -898,9 +899,70 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         self::assertSame(
-            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'Path overlaps with "S:\\Media\\Old". Paths must not be parent/child of each other.']],
+            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'This path is inside "S:\\Media\\Old", which is already a library path, and one library path cannot hold another.']],
             self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'movies', 'path' => 'S:/Media/Old/Child', 'media_type' => 'movie']))),
         );
+    }
+
+    /**
+     * With Show Paths As set to Client Paths, a refusal written below the web layer names its
+     * path as the person's own computer names it, as the Libraries page lists it, although the
+     * refusal itself holds the server path.
+     *
+     * @param \Closure(): Result<mixed> $refusal
+     */
+    #[DataProvider('refusalsNamingAServerPath')]
+    public function testARefusedSaveNamesItsPathAsTheClientSeesIt(\Closure $refusal, string $expected): void
+    {
+        $this->showClientPaths();
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'paths' => []]]));
+        $this->syncService->method('saveLibraries')->willReturn($refusal());
+
+        $answer = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => 'Z:/Shows', 'media_type' => 'series'])));
+
+        self::assertSame(400, $answer[0]);
+        self::assertStringStartsWith($expected, (string) ($answer[2]['error'] ?? ''));
+    }
+
+    /** @return iterable<string, array{\Closure(): Result<mixed>, string}> */
+    public static function refusalsNamingAServerPath(): iterable
+    {
+        yield 'a save the database refused' => [
+            static fn(): Result => \App\Library\Libraries\LibrarySaveFailure::named(Result::databaseFailure('refused for the test'), 'Shows', '/srv/library/media/Shows'),
+            'Tabularr could not save the path "Z:\\Shows" of the library "Shows", because the database refused the change.',
+        ];
+        yield 'a folder that does not exist' => [
+            static fn(): Result => (new ConfigNormalizer())->normalizeLibraries(
+                [['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => 'Z:/Shows', 'media_type' => 'series']]]],
+                [],
+                requirePathsExist: true,
+                mountMap: new \App\Config\Model\MountMap(['z:' => '/srv/library/media']),
+            ),
+            'Library path does not exist on disk for library shows: Z:\\Shows',
+        ];
+    }
+
+    /** Two library paths that overlap, as a save of every library refuses them, are named as the person's own computer names them. */
+    public function testAnOverlapTheSaveRefusesNamesBothPathsAsTheClientSeesThem(): void
+    {
+        $this->showClientPaths();
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([['config_key' => 'shows', 'paths' => []]]));
+        $this->syncService->method('saveLibraries')->willReturn((new ConfigNormalizer())->normalizeLibraries([
+            ['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => '/srv/library/media/Shows/Anime', 'media_type' => 'series']]],
+            ['id' => 'foreign', 'name' => 'Foreign Shows', 'paths' => [['path' => '/srv/library/media/Shows', 'media_type' => 'series']]],
+        ], []));
+
+        self::assertSame(
+            ['ok' => false, 'error' => 'The path "Z:\\Shows\\Anime" of the library "Shows" is inside "Z:\\Shows", which is already a path of the library "Foreign Shows", and one library path cannot hold another.'],
+            self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => 'Z:/Shows/Anime', 'media_type' => 'series'])))[2],
+        );
+    }
+
+    /** Show Paths As set to Client Paths, with the server's `/srv/library/media` mounted as `Z:` on the person's computer. */
+    private function showClientPaths(): void
+    {
+        $this->config->method('settingString')->willReturnCallback(static fn(string $key): string => $key === 'ui.path_display' ? 'client' : '');
+        $this->config->method('getMountMap')->willReturn(new \App\Config\Model\MountMap(['z:' => '/srv/library/media']));
     }
 
     /**
@@ -982,7 +1044,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     public function testMovePathAnswersWithTheRefusalOfTheSave(): void
     {
         $this->librariesToMoveBetween();
-        $overlap = 'Library path "/media/films" (Films) overlaps with "/media/films/4K" (Films). Paths must be globally unique and cannot be parent/child of another configured path.';
+        $overlap = 'The path "/media/films" of the library "Films" holds "/media/films/4K", which is already a path of the library "Films", and one library path cannot hold another.';
         $this->syncService->expects(self::once())->method('saveLibraries')->willReturn(Result::invalidArgumentFailure($overlap, \App\Core\Models\LogLevel::Warning));
         $this->moveFollowUp->expects(self::never())->method('afterMove');
 
