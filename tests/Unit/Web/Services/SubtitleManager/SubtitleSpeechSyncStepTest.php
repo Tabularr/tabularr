@@ -58,7 +58,7 @@ final class SubtitleSpeechSyncStepTest extends TestCase
         self::assertStringNotContainsString('needs 1 times', $fact['tooltip'] ?? '');
     }
 
-    /** A check that found no clear place says Unclear, as the row's alert Audio sync unclear does, and what Tabularr needs. */
+    /** A check that found no clear place says Unclear, as the row's alert No sync found does, and what Tabularr needs. */
     public function testACheckWithNoClearPlaceIsUnclear(): void
     {
         $alignment = SpeechAlignment::refused(400, SpeechRefusal::NotClearlyBest, 400, 0.9, 1.1, 1.4, [SubtitleSpeed::None], 0.2, 0.3, 0, 1.0);

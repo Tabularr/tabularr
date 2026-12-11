@@ -230,8 +230,13 @@
     outline-offset: 2px;
 }
 
+/* A click focuses the row so its keys work next, and only the keyboard shows the ring. */
+.sm-speech-lane-svg:focus:not(:focus-visible) {
+    outline: none;
+}
+
 /* The point under the pointer, or the point a key moved to: a line across the three lanes with
-   its time above it, in the colors of the app's tooltip. It never takes the pointer. */
+   its time beside it, in the colors of the app's tooltip. It never takes the pointer. */
 .sm-speech-cursor {
     position: absolute;
     top: var(--space-3);
@@ -247,9 +252,9 @@
 
 .sm-speech-cursor-time {
     position: absolute;
-    bottom: 100%;
+    top: 50%;
     left: 0;
-    transform: translate(-50%, -2px);
+    transform: translate(var(--space-2), -50%);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     padding: 0 var(--space-2);
@@ -260,6 +265,25 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
     white-space: nowrap;
+}
+
+/* The time sits beside the line inside the strip, which stays at the top of the scroll area, so
+   nothing clips it, and it moves to the line's left near the strip's right end. */
+.sm-speech-cursor.is-flipped .sm-speech-cursor-time {
+    transform: translate(calc(-100% - var(--space-2)), -50%);
+}
+
+/* A line the check would take out that a person or Keep Every Line keeps. */
+.sm-sync-row.is-kept > td:first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sm-sync-text .sm-speech-keep {
+    margin-left: var(--space-3);
+}
+
+.sm-speech-keep-every {
+    cursor: pointer;
 }
 
 /* The line a click on the strip moved the lines to. */

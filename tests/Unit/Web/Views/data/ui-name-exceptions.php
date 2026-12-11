@@ -20,8 +20,8 @@ declare(strict_types=1);
  */
 return [
     [
-        'name' => 'Audio',
-        'sentence' => 'Lines 2.7 s late, Lines in 3 parts, Audio sync unclear, or another alert of the',
+        'name' => 'Lines',
+        'sentence' => 'Lines 2.7 s late, Lines in 3 parts, No sync found, or another alert of the',
         'why' => 'The words are alert labels of the check against the audio, with their figures, which the manual writes plain because no label reads those exact words.',
     ],
     [

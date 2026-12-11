@@ -32,7 +32,7 @@ final class SpeechCheckWords
             SpeechCheckKind::Drift => 'Lines drift ' . self::short($check->driftMs()),
             SpeechCheckKind::Cut => 'Scene not in video',
             SpeechCheckKind::Parts => 'Lines in ' . count($check->parts) . ' parts',
-            SpeechCheckKind::Unclear => 'Audio sync unclear',
+            SpeechCheckKind::Unclear => 'No sync found',
             SpeechCheckKind::TooFewLines => 'Too few lines',
             SpeechCheckKind::OnlyDub => 'Only a dub',
             SpeechCheckKind::NotRead => 'Audio not read',
@@ -53,7 +53,8 @@ final class SpeechCheckWords
             SpeechCheckKind::Drift => 'The lines drift up to ' . self::long($check->driftMs()) . ' off the speech by the end of the video.',
             SpeechCheckKind::Cut => 'The subtitle has ' . CountFormatter::withNoun(count($check->removedLines), 'line', 'lines') . ' of a scene the video lacks.',
             SpeechCheckKind::Parts => 'The video was cut differently, so the lines need moving in ' . count($check->parts) . ' parts, each by its own amount.',
-            SpeechCheckKind::Unclear, SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
+            SpeechCheckKind::Unclear => 'Tabularr found no place in the audio to move the lines to, because ' . self::reason($check) . '. It moved no line, and Basic Sync still moves them by hand.',
+            SpeechCheckKind::TooFewLines, SpeechCheckKind::OnlyDub, SpeechCheckKind::NotRead => ucfirst(self::reason($check)) . '.',
         };
     }
 

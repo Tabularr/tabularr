@@ -42,3 +42,26 @@ and the times from `NOTLD 4K.srt`, keeping the 991 cues with words a person read
 each cue's text with "Line" and its number, so no one's wording of the dialogue is copied. The
 profile was read on a lab guest with the same FFmpeg filter chain as the program's, from the film's
 stereo audio downmixed to one channel at 16 kHz, and the subtitle lines up with it unchanged.
+
+`SpeechAlignerTest` also lines up two television episodes whose faults no subtitle built from the
+films above reproduced: Grey's Anatomy, whose opening the aligner once placed in the wrong stretch of
+the video, and Coming From America, whose line that runs over a join of two pieces a second apart
+the aligner once took out.
+
+| File | Episode | What it holds |
+|---|---|---|
+| `Greys Anatomy S10E09.en.srt` | Grey's Anatomy, season 10, episode 9 | The start and end times of the 999 cues of an English subtitle in sync with the episode, each cue's text replaced by "Line" and its number |
+| `Greys Anatomy S10E09.profile.zlib` | The same episode | The speech profile of its 43 minutes and 4 seconds |
+| `Coming From America (2024) S01E05.en.srt` | Coming From America, season 1, episode 5 | The start and end times of the 651 cues of an English subtitle in sync with the episode, each cue's text replaced by "Line" and its number |
+| `Coming From America (2024) S01E05.profile.zlib` | The same episode | The speech profile of its 41 minutes and 21 seconds |
+
+The episodes are under copyright, so none of their files holds any of them that a person could
+watch, hear, or read. A profile holds only how loud the speech band is a hundred times a second, in
+the same form as the films' profiles, from which no sound can be played back, and a subtitle holds
+only when each line starts and ends, with no line of its text. Grey's Anatomy's two files come from
+the subtitle sync corpus's case `89f01e8d7ba0-ss2806710-e9`, where the profile was read with the
+same FFmpeg filter chain from the center channel of the episode's 5.1 audio. Coming From America's
+profile was read on a lab guest with the command of `SpeechProfileCommand`, from the episode's
+stereo audio downmixed to one channel, and encoded by `SpeechProfileEncoder` as Tabularr encodes a
+profile it keeps. Every line of each counts as spoken, as every line of its original subtitle does,
+so the aligner reads each fixture as it read the original.

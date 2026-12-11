@@ -146,6 +146,20 @@ describe('subtitle-step-speech', () => {
         document.removeEventListener(STEP_RENDER_EVENT, rendered);
     });
 
+    it('sends Keep Every Line cleared as false, because the option is on unless a person clears it', () => {
+        const root = drawPanel();
+        root.insertAdjacentHTML('beforeend', '<label data-action-change="subtitles.speech-keep-every"><input type="checkbox" checked></label>');
+        const box = /** @type {HTMLInputElement} */ (root.querySelector('[data-action-change="subtitles.speech-keep-every"] input'));
+
+        box.checked = false;
+        box.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(stepOptions()).toMatchObject({speech_keep_every_line: false});
+
+        box.checked = true;
+        box.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(stepOptions()).toMatchObject({speech_keep_every_line: true});
+    });
+
     it('offers Ask Bazarr to Sync only while the strip can ask, and presses the strip\'s button', () => {
         const without = drawPanel();
         paintSpeech(without);

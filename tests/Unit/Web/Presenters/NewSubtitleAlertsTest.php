@@ -265,7 +265,7 @@ final class NewSubtitleAlertsTest extends TestCase
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
 
-        self::assertSame([['Audio sync unclear', 'The audio does not line the subtitle up clearly.', BadgeTone::Neutral, null]], self::shown($alerts));
+        self::assertSame([['No sync found', 'Tabularr found no place in the audio to move the lines to, because the audio does not line the subtitle up clearly. It moved no line, and Basic Sync still moves them by hand.', BadgeTone::Neutral, null]], self::shown($alerts));
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
         self::assertFalse($alerts->isQuiet());
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));

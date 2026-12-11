@@ -1279,7 +1279,9 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
 | Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
-An alert with a step draws as a button, `.ns-opens-step`, whose tooltip ends with
+Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and
+`badge.css` sizes as tall as the buttons beside it, so a wrapped Alerts cell lines up its
+lines. An alert with a step draws as a button, `AlertChip::opener()`, whose tooltip ends with
 `NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with
 `step` added, and the speed and the offset of a timing alert, and `SubtitleManagerController::dialog()`
 passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the

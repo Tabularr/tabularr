@@ -11,11 +11,9 @@ namespace App\MediaProcessing\Subtitles\Speech;
  * The word follows the ratio of the search, how much better the lines fit the place Tabularr
  * found than the best place at least two seconds away. Clear starts at {@see CLEAR_RATIO}, where
  * on the subtitle sync corpus an answer was right in 98 of 100 cases broken on purpose. Clear
- * Enough is an answer Tabularr took under that, which the corpus found right less often, so its
+ * enough is an answer Tabularr took under that, which the corpus found right less often, so its
  * sentence asks a person to check a few lines. Unclear is a check that found no place clear
- * enough to move the lines to, the one the row's alert calls Audio sync unclear. The levels and
- * their figures are in the private notes' plans/SUBTITLE_SYNC_DESIGN.md "How sure the step says
- * it is".
+ * enough to move the lines to, the one the row's alert calls No sync found.
  */
 enum SpeechCertainty: string
 {

@@ -171,7 +171,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Text Errors* | *Text errors* |
 | *Long Lines* | *Long lines* |
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
-| *Audio Sync* | Lines 2.7 s late, Lines in 3 parts, *Audio sync unclear*, or another alert of the [check against the audio](#checking-against-the-audio) |
+| *Audio Sync* | Lines 2.7 s late, Lines in 3 parts, *No sync found*, or another alert of the [check against the audio](#checking-against-the-audio) |
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |
@@ -225,7 +225,7 @@ When the timing check finds no other subtitle to compare with, or says *Timing u
 | Lines drift 4.2 s | The lines drift up to 4.2 seconds off the speech by the end of the video |
 | Lines in 3 parts | The video was cut differently, so the lines need moving in 3 parts, each by its own amount, as after an ad break |
 | Scene not in video | The subtitle has lines of a scene the video lacks |
-| Audio sync unclear | The audio does not line the subtitle up clearly enough to change it, and the tooltip says why, such as that the subtitle covers too little of the video |
+| No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and *Basic Sync* still moves the lines by hand |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
 | Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |

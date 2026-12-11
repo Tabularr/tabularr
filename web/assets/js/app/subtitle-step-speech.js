@@ -14,10 +14,14 @@
 
 import {registerActions} from "app/actions";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
-import {requestStepRender, setOption} from "app/subtitle-step-table";
+import {focusKey, requestStepRender, setChoice, setOption} from "app/subtitle-step-table";
 
 export const AUDIO_TRACK = "speech_audio_track";
 export const SPEEDS = "speech_speeds";
+export const KEEP_EVERY_LINE = "speech_keep_every_line";
+
+/** The prefix of a kept line's choice, before its number, as `SpeechKeptLines` reads it. */
+export const KEPT_LINE = "line:";
 
 /** @type {"now" | "after"} */
 let view = "after";
@@ -279,7 +283,7 @@ function markPoint(lane, ms) {
 }
 
 /**
- * Shows the time of a point over the strip, above the point, or hides it.
+ * Shows the time of a point over the strip, beside the point, or hides it.
  *
  * @param {Element} lane
  * @param {number | null} ms
@@ -297,7 +301,9 @@ function showCursor(lane, ms) {
     }
     const box = lane.getBoundingClientRect();
     const frame = strip.getBoundingClientRect();
-    cursor.style.left = `${box.left - frame.left + ms / lengthMs * box.width}px`;
+    const left = box.left - frame.left + ms / lengthMs * box.width;
+    cursor.style.left = `${left}px`;
+    cursor.classList.toggle("is-flipped", left > frame.width * 0.85);
     const time = cursor.querySelector(".sm-speech-cursor-time");
     if (time) {
         time.textContent = clockOf(ms);
@@ -433,6 +439,19 @@ registerActions({
         const track = Math.max(0, Math.trunc(Number(value || 0)));
         setOption(AUDIO_TRACK, track === 0 ? undefined : track);
         requestStepRender();
+    },
+    "subtitles.speech-keep-every": (element) => {
+        const box = element instanceof HTMLInputElement ? element : element.querySelector("input[type=\"checkbox\"]");
+        setOption(KEEP_EVERY_LINE, box instanceof HTMLInputElement && box.checked);
+        requestStepRender();
+    },
+    "subtitles.speech-keep": (element) => {
+        const key = focusKey();
+        const line = Math.trunc(Number(element.dataset.line || 0));
+        if (key && line > 0) {
+            setChoice(key, `${KEPT_LINE}${line}`, element.dataset.choice === "keep" ? "keep" : "");
+            requestStepRender();
+        }
     },
     "subtitles.speech-speeds": (element) => {
         const input = element.querySelector("input[name=\"speech_speeds\"]");

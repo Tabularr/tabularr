@@ -23,6 +23,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
+use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -53,7 +54,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * Bazarr to Sync, or another audio track of the video.
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
- * @phpstan-type SpeechRow array{n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
+ * @phpstan-type SpeechRow array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
@@ -193,7 +194,15 @@ final readonly class SubtitleSpeechSyncStep
             $panel['parts'] = count($check->parts) > 1 ? self::parts($check) : [];
         }
 
+        $keepEvery = SubtitleSyncTaskOption::keepsEveryLine($request->options);
+        $kept = SpeechKeptLines::linesOf(self::choicesOf($request, $focus)) ?? [];
+        $panel['keepEvery'] = $keepEvery;
         $preview = $this->previewer->preview($video, $source, $change);
+        $checked = $change;
+        if ($change !== null && ($keepEvery || $kept !== []) && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
+            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept);
+            $preview = $this->previewer->preview($video, $source, $change);
+        }
         if ($preview->state !== SubtitlePreviewState::Ready || $preview->cues === null) {
             $panel['state'] = $preview->state === SubtitlePreviewState::Pending ? 'pending' : 'failed';
             $panel['reason'] = $preview->reason;
@@ -204,7 +213,14 @@ final readonly class SubtitleSpeechSyncStep
             return ['panel' => [...$panel, ...self::footer($panel['state'], $change !== null, $panel['total'])], 'results' => [], 'focus' => $focus];
         }
         $panel['state'] = 'ready';
-        $panel['rows'] = $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss());
+        $panel['rows'] = self::withKeeps(
+            $this->rows($preview->cues->cues, $change, $preview->retiming->text ?? null, $preview->extension, $preview->isAss()),
+            $checked,
+            $preview->cues->cues,
+            $keepEvery,
+        );
+        $out = array_values(array_map(static fn(array $row): int => $row['n'], array_filter($panel['rows'], static fn(array $row): bool => $row['removed'])));
+        $panel['takenOut'] = $out === [] ? '' : self::linesInWords($out) . (count($out) === 1 ? ' is taken out.' : ' are taken out.');
         if ($panel['parts'] !== []) {
             $panel['parts'] = self::placed($panel['parts'], $check->parts, $panel['rows']);
         }
@@ -227,6 +243,51 @@ final readonly class SubtitleSpeechSyncStep
             'results' => $panel['result'] === null ? [] : [$focus => $panel['result']],
             'focus' => $focus,
         ];
+    }
+
+    /**
+     * The Keep and Remove choices the request holds for a subtitle.
+     *
+     * @return array<string, 'keep'|'remove'>
+     */
+    private static function choicesOf(SubtitleApplyRequest $request, string $key): array
+    {
+        foreach ($request->selections as $selection) {
+            if ($selection->key === $key) {
+                return $selection->lineOverrides;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * The rows with what a person can do about a line the check takes out: a row the check takes
+     * out and a person kept says so and can be taken out again, a row still taken out can be
+     * kept when it has a place between the lines around it, and one that has none says why. With
+     * Keep Every Line on, a row is kept by the option, so it offers no choice of its own.
+     *
+     * @param list<SpeechRow> $rows
+     * @param list<Cue> $cues
+     * @return list<SpeechRow>
+     */
+    private static function withKeeps(array $rows, ?SubtitleSyncChange $checked, array $cues, bool $keepEvery): array
+    {
+        if ($checked === null) {
+            return $rows;
+        }
+        $starts = SpeechKeptLines::starts($cues);
+        foreach ($rows as $i => $row) {
+            $takenOut = $checked->takesOut($row['n']);
+            $rows[$i]['keep'] = match (true) {
+                !$takenOut => '',
+                !$row['removed'] => $keepEvery ? 'every' : 'kept',
+                $checked->keeping([$row['n']], $starts)->takesOut($row['n']) => 'no_place',
+                default => 'can_keep',
+            };
+        }
+
+        return $rows;
     }
 
     /**
