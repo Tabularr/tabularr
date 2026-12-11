@@ -2437,6 +2437,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A line taken out in Sync to Audio stays out while Keep Every Line is on.** The
+  step showed the line taken out, but Retime Subtitle Files and Retime Embedded Subtitles wrote it
+  into the subtitle anyway. Both tasks now leave out every line a person took out, as the step
+  shows.
+- **Processing — Sync to Audio writes the kept lines in the order they start.** With Keep Every
+  Line on, a run of kept lines between two parts could be written after lines that start later,
+  so a player showed them out of order. A synced subtitle now lists every line by the time it
+  starts.
+- **UI — The video in Sync to Audio plays the audio track the check listened to.** It started on
+  the track in the subtitle's language, such as a dub, while the check had listened to another
+  track. The player now starts on the track the check listened to, a part's Check button and a
+  click on the strip move it there, and a track a person picks in the player stays.
+- **UI — The strip of Sync to Audio draws speech only for the audio track the check listened
+  to.** Its Speech row showed the speech of whichever track Tabularr read last for the video,
+  which could be another track than the one the check compared. The row is now left out when
+  Tabularr holds the speech of no track or of another track.
+- **UI — Delete and Blacklist keeps the buttons of the New Subtitles page in line.** When a row
+  that gained Delete and Blacklist was drawn again on its own, its Review button moved out of line
+  with the Review buttons of the other rows. The page now keeps room for the button on every row.
 - **UI — Metadata Matches keeps its place after an action draws cards again.** After Set Episode
   Order, Set in a media server, Hide, Confirm, or a live update, the card acted on stands where it
   stood on the screen, and when it left the list, the card that took its place stands there. The

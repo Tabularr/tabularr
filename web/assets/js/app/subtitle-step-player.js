@@ -15,12 +15,12 @@ import {emptyLineHtml} from "app/empty-state";
 import {requestJson} from "app/json-request";
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
-import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
+import {audioBar, audioPicked, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
 import {registerActions} from "app/actions";
 
 /**
  * @typedef {{kind: "ass" | "text", text: string}} StepSubtitle
- * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: string}} Mount
+ * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: string, tracks: Array<*>, audio: number | null}} Mount
  */
 
 /** @type {Map<HTMLElement, Mount>} */
@@ -210,7 +210,7 @@ async function mount(host, consent = {}) {
     // 1.43 to 1 on that black.
     host.dataset.theme = "dark";
     /** @type {Mount} */
-    const state = {abort: new AbortController(), player: null, source: [], shown: ""};
+    const state = {abort: new AbortController(), player: null, source: [], shown: "", tracks: [], audio: null};
     mounts.set(host, state);
     const [info, text] = await Promise.all([
         requestJson(`/ui/files/${videoId}/mediainfo`, {signal: state.abort.signal}).then((result) => {
@@ -241,7 +241,9 @@ async function mount(host, consent = {}) {
     const subtitles = chosen.get(host) ?? state.source;
     state.shown = JSON.stringify(subtitles);
     const tracks = info?.data?.audio_tracks ?? [];
-    const audioIndex = startingAudio(videoId, tracks, subtitleLanguage(String(host.dataset.source || "")), playback.audioIndex);
+    const audioIndex = startingAudio(videoId, tracks, subtitleLanguage(String(host.dataset.source || "")), playback.audioIndex, listenedAudio(host));
+    state.tracks = tracks;
+    state.audio = audioIndex;
     state.player = mountVideoPlayer(host, {
         mediaFileId: videoId,
         serveUrl: `/ui/files/${videoId}/serve`,
@@ -251,7 +253,48 @@ async function mount(host, consent = {}) {
         subtitles,
         autoplay: consent.autoplay === true || consent.forceTranscodeConsent === true,
     });
-    drawAudioMenu(audioBar(host), videoId, tracks, audioIndex, state.player);
+    drawAudioMenu(audioBar(host), videoId, tracks, audioIndex, state.player, (picked) => {
+        state.audio = picked;
+    });
+}
+
+/**
+ * The audio track the check of the panel around a host listened to, by its place among the
+ * video's audio tracks, or null when the panel names none, as every step but Sync to Audio.
+ *
+ * @param {Element} host
+ * @returns {number | null}
+ */
+function listenedAudio(host) {
+    const panel = host.closest("[data-speech-panel]");
+    const value = panel instanceof HTMLElement ? panel.dataset.audioIndex ?? "" : "";
+    const index = value === "" ? NaN : Number(value);
+
+    return Number.isInteger(index) && index >= 0 ? index : null;
+}
+
+/**
+ * Switches the step's video to the audio track a check against the audio listened to, so a
+ * click on the strip of Sync to Audio plays the speech the lines were lined up with, as the
+ * Speech row draws it. A track the person picked in the menu for this video stays, and so does
+ * a track the video does not have.
+ *
+ * @param {Element} root the dialog
+ * @param {number | null} index the track by its place among the video's audio tracks
+ */
+export function listenTo(root, index) {
+    const host = root.querySelector("[data-step-player]");
+    const state = host instanceof HTMLElement ? mounts.get(host) : undefined;
+    const videoId = host instanceof HTMLElement ? Number(host.dataset.videoId || 0) : 0;
+    if (!(host instanceof HTMLElement) || !state?.player || index === null || state.audio === index || audioPicked(videoId)
+        || !state.tracks.some((track) => Number(track.index) === index)) {
+        return;
+    }
+    state.audio = index;
+    drawAudioMenu(audioBar(host), videoId, state.tracks, index, state.player, (picked) => {
+        state.audio = picked;
+    });
+    void state.player.setAudio(index);
 }
 
 /**

@@ -37,10 +37,11 @@ final readonly class SpeechSyncedTrack
      * @param int|null $audioStream The audio track a person chose, by its place among the video's audio tracks.
      * @param list<SubtitleSpeed>|null $speeds The speeds to try, or null for the aligner's own.
      * @param bool $keepEveryLine Whether every line the check would take out is kept where it has a place.
-     * @param list<int> $keptLines The lines a person kept in Edit Subtitles, numbered from 1.
+     * @param array<string, 'keep'|'remove'> $choices The track's choices from Sync to Audio in Edit Subtitles: the lines a
+     *        person kept with Keep, and the lines a person took out with Take Out while Keep Every Line is on.
      * @return SubtitleSyncChange|Result<mixed>
      */
-    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $keptLines = []): SubtitleSyncChange|Result
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $choices = []): SubtitleSyncChange|Result
     {
         if ($videoId === null) {
             return Result::noOp('Not synced to the audio, because Tabularr holds no row for the video', LogLevel::Verbose);
@@ -66,6 +67,6 @@ final readonly class SpeechSyncedTrack
 
         return $change === null
             ? Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose)
-            : SpeechKeptLines::applied($change, $cues->getValue()->cues, $keepEveryLine, $keptLines);
+            : SpeechKeptLines::chosen($change, $cues->getValue()->cues, $keepEveryLine, $choices);
     }
 }

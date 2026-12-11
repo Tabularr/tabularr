@@ -468,7 +468,9 @@
 
 /* A waiting row without Delete and Blacklist, such as a subtitle a scan found, keeps an empty space
    as wide as the button while another row of the page has it, which the list marks with
-   `ns-list--blacklist`, so Review and Move to Trash stay in line from row to row. */
+   `ns-list--blacklist`, so Review and Move to Trash stay in line from row to row. The server sets
+   the class when it draws the list, and `app/new-subtitles` sets it again after a row is drawn
+   again on its own. */
 .ns-no-blacklist {
     display: none;
     flex: none;

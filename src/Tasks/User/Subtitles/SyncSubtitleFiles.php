@@ -256,11 +256,11 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return ItemResult::skipped(TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechCheckWords::reason($check)));
         }
 
-        return SpeechKeptLines::applied(
+        return SpeechKeptLines::chosen(
             $change,
             $cues->getValue()->cues,
             SubtitleSyncTaskOption::keepsEveryLine($this->taskOptions),
-            SpeechKeptLines::linesOf($this->planAdmission->lineOverrides($taskRunFile->getRealPath())) ?? [],
+            $this->planAdmission->lineOverrides($taskRunFile->getRealPath()),
         );
     }
 

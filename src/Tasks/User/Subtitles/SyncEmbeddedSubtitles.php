@@ -20,7 +20,6 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
-use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
@@ -222,7 +221,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
                         SubtitleSyncTaskOption::audioStream($this->taskOptions),
                         SubtitleSyncTaskOption::speeds($this->taskOptions),
                         SubtitleSyncTaskOption::keepsEveryLine($this->taskOptions),
-                        SpeechKeptLines::linesOf($planned?->lineOverrides($track) ?? []) ?? [],
+                        $planned?->lineOverrides($track) ?? [],
                     );
                     if (!$found instanceof SubtitleSyncChange) {
                         return $found;
