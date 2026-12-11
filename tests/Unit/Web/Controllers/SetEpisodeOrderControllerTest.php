@@ -316,7 +316,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $dvd = new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, best: true);
         $plex = (new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series.', null))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0], true, connectionKey: 'plex-1');
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', false, true, tmdbService: 'themoviedb', usedBy: [$plex]);
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [$dvd], 'tmdbAiring', '', '', true, tmdbService: 'themoviedb', usedBy: [$plex]);
 
         $html = $this->series(['wish' => 'now']);
         self::assertStringContainsString('data-set-order-now>', $html);
@@ -505,7 +505,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
         $open = fn(): string => $this->controller()->series(self::routed('GET', ['connection' => 'jellyfin-1', 'mode' => 'set', 'wish' => 'now']))->getBody();
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb', canFetchOrders: true);
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', true, tmdbService: 'themoviedb', canFetchOrders: true);
 
         $html = $open();
 
@@ -514,7 +514,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringNotContainsString('Tabularr has no list of the episodes', $html, 'The sentence stands in place of the problem, which says the same.');
         self::assertMatchesRegularExpression('~<button type="button" class="btn btn--sm btn--holds-press" data-action="set-episode-order\.fetch-orders"[^>]*>.*Fetch Other Orders</button>~s', $html);
 
-        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, tmdbService: 'themoviedb');
+        $this->row = new EpisodeOrderReviewRow(1, 'Some Show', 2019, '/tv/Some Show', 'ended', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', true, tmdbService: 'themoviedb');
         self::assertStringNotContainsString('set-episode-order.fetch-orders', $open(), 'Where every order was fetched, no fetch is offered.');
 
         $answer = $this->controller()->fetchOrders(self::routed('POST', [], ['connection' => 'jellyfin-1']));

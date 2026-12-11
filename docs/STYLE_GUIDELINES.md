@@ -1120,9 +1120,13 @@ caption of counts, a dialog's subtitle, or the facts under a title.
   Language", which `FieldName::of()` and `groupedFieldName()` write, and a word that ends one part
   and starts the next is said once, so File and File Size read "File Size".
 
-`NoMiddleDotSeparatorsTest` reads the PHP under src, the scripts, and the stylesheets for a
-middle dot in any spelling, and names the few that separate nothing, such as a character the
-symbol picker offers.
+`NoMiddleDotSeparatorsTest` reads the PHP under src, the scripts, and the stylesheets, the
+website's PHP, templates, pages, script, and stylesheet, and the preset website's PHP and
+templates, for a middle dot in any spelling, and
+names the few that separate nothing, such as a character the symbol picker offers. The website and
+the preset website set parts apart with a dash, a hyphen with a space on each side, such as the
+browser tab title "Arch Linux - Tabularr" and the footer's line, where the author's name and the
+years of the copyright stand on either side of a dash.
 
 ---
 

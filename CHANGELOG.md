@@ -563,6 +563,29 @@ All notable changes to this project are documented here. The format follows
   Column, Filter, and Style Preset Builders.** A long preset name is cut there as it is in the other
   builders, and the Name field beside it shows the whole name. The Description field takes a row
   of its own below them, as wide as the header, so a preset's description shows whole.
+- **UI — An Episode Matching card no longer says that the newest episode has another number.** The
+  blue note under a series' title on Metadata Matches says only why an order could not be fetched
+  and what a media server shows that the table has no cell for.
+- **UI — The panels of an Episode Matching card no longer repeat the table's counts.** Set in
+  Plex, Set in Jellyfin, and Set in Emby say which files the server would show as the right
+  episode, such as each file that matches the order, without the count the Matches on Disk column
+  shows, until the count from the server's own list of the order arrives. The .plexmatch Files
+  panel says its hints give Plex the episode of every file, or of each file Plex shows wrong,
+  without the count the In Plex cell shows.
+- **UI — A Jellyfin or Emby panel that says what to change in the server says Change in Jellyfin
+  or Change in Emby.** Where the server reads the series' episodes from the other provider, or
+  already shows the display order the clicked order needs, the panel says Change in Jellyfin or
+  Change in Emby beside the step to take there, where it said Not possible. A Plex panel that says
+  to choose Refresh Metadata in Plex, because Tabularr has no connection to ask that server with,
+  says Refresh in Plex.
+- **UI — Different Seasons says matches, not fits.** On TVDB's side of Compare Providers, the view
+  says that an episode group on TMDB with the seasons of TVDB gives every Tabularr user an order
+  that matches their files.
+- **Docs — The website separates parts with a dash, not a middle dot.** The browser tab reads
+  Tabularr, a dash, and what Tabularr is on the home page, and a page's title, a dash, and Tabularr
+  on every other page, such as "Arch Linux - Tabularr". The home page's badge and the footer use the
+  same dash, and so do the page titles of the preset website and the field names in its rule
+  descriptions, such as "Video - Format".
 
 - **Library — The message about two overlapping library paths says which path holds which.** It
   reads, for example, This path is inside "S:\Media\Foreign Shows", which is already a library
@@ -2368,6 +2391,13 @@ All notable changes to this project are documented here. The format follows
 - **Library — The messages about a library path listed twice, a media server bound to a path, and
   a path that overlaps a work folder name their paths as Show Paths As says.** With Client Paths
   they named them as the server holds them.
+- **UI — Only the card of the TVDB order Plex shows says what Plex gets from TVDB.** On an
+  Episode Matching card opened on another order, such as TMDB Aired, the Plex panel no longer says
+  that Plex has gotten no new data from TVDB, because that is about the order Plex shows the series
+  in, whose own card still says it.
+- **UI — The tooltip of a media server's count of wrong files ends with a full stop.** Pointing
+  at the count in the In Plex, In Jellyfin, or In Emby column, or at a server's line in a card's
+  note, shows a sentence that ends like every other tooltip.
 
 - **Processing — Sync to Audio refuses one shift where most lines belong elsewhere.** When no
   part of a subtitle was sure enough to take and Sync to Audio fell back on one shift for the whole

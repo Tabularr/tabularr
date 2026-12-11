@@ -1067,7 +1067,6 @@ class EpisodeOrderReview
                 : (ConnectionTypes::find(RowCast::string($row['server_service'] ?? null))->label ?? '') . ': ' . ($order !== '' ? $order : self::libraryDefault($row)),
             $this->artworkUrls->build(RowCast::int($row['id'] ?? null), ArtworkKind::Poster->value),
             MetadataProviderTitlePage::url($tmdb, MediaKind::Series->titleKind(), RowCast::string($row['tmdb_provider_id'] ?? null)),
-            RowCast::string($row['status'] ?? null) === 'continuing' && $newestFits === 0 && $group === EpisodeOrderGroup::Needs,
             RowCast::nullableString($row['episode_lists_fetched_at'] ?? null) !== null,
             $newestFits === null ? null : $newestFits === 1,
             RowCast::string($row['fetch_failure'] ?? null),
