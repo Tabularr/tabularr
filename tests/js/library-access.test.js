@@ -175,7 +175,7 @@ describe('the link to the Library Access switch', () => {
     });
 
     it('recognizes the refusal however the server led into it', () => {
-        expect(isGlobalReadOnlyRefusal('Rename Files cannot run: Library Access is read only. Change it on Settings\u00A0→\u00A0General.')).toBe(true);
+        expect(isGlobalReadOnlyRefusal('Rename Files cannot run: Library Access is read only. Change it in Settings\u00A0→\u00A0General.')).toBe(true);
         expect(isGlobalReadOnlyRefusal('library access is read only')).toBe(true);
         expect(isGlobalReadOnlyRefusal(LIBRARY_READ_ONLY_REASON)).toBe(false);
     });

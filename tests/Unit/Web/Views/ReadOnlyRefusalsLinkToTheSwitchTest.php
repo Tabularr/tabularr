@@ -54,7 +54,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
     {
         $html = $this->render('partials/ctx-dialog-upload.php', [
             'folderPath' => '/media/Shows',
-            'refusal' => 'Library Access is read only. Change it on Settings → General to allow file changes.',
+            'refusal' => 'Library Access is read only. Change it in Settings → General to allow file changes.',
             'refusedByLibraryAccess' => true,
             'maxFiles' => 10,
         ], true);

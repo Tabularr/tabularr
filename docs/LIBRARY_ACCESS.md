@@ -43,7 +43,7 @@ layer asks it through the `App\Core\Files\WritePolicy` contract:
    list of those, and it is the data root's named subdirectories plus the configured log,
    database, backup, temp, and transcode directories.
 2. The general setting is "Read Only": refused, `GlobalReadOnly`, "Library access is read
-   only. Change it on Settings, General to allow file changes."
+   only. Change it in Settings, General to allow file changes."
 3. The path is under a library path whose own access is "Read Only": refused,
    `LibraryReadOnly`, naming that path.
 4. The last write probe of that library path found it unwritable: refused,
