@@ -304,7 +304,7 @@ final class ConvertVttToSrtTest extends TestCase
             $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
             new LanguageMatcher(new LanguageUtils()),
             new LanguageUtils(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
         );
     }
 
@@ -533,7 +533,7 @@ final class ConvertVttToSrtTest extends TestCase
         self::assertSame('Converted 2 VTT subtitles to SRT', $outcome->report->summary);
         self::assertCount(2, $outcome->report->details);
         self::assertSame(FileReportDetail::TEXT, $outcome->report->details[1]->kind);
-        self::assertStringContainsString('Subtitle 1', $outcome->report->details[1]->text);
+        self::assertStringContainsString('Tabularr picked subtitle 1 (English, VTT)', $outcome->report->details[1]->text);
         $tags = $outcome->report->details[0];
         self::assertSame(FileReportDetail::TAGS, $tags->kind);
         self::assertSame('Converted', $tags->label);

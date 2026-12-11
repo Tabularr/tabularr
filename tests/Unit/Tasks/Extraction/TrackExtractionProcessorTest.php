@@ -117,7 +117,7 @@ final class TrackExtractionProcessorTest extends TestCase
             $publisher = self::createStub(ExtractionPublisher::class);
             $publisher->method('publish')->willReturn(Result::fileSystemFailure('/output/publish failed'));
         }
-        return new TrackExtractionProcessor($records, new TrackSnapshotService(new TrackLanguageNormalizer($languages)), new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))), $placement, new ExtractedTrackPathPlanner(policy: \Tests\Support\Config\FixedLongNameConfig::policy($this->mode === 'plan' ? 'refuse' : 'fit_file_names'), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), $metadata, $extractor, $publisher, $handler, $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected());
+        return new TrackExtractionProcessor($records, new TrackSnapshotService(new TrackLanguageNormalizer($languages)), new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())), $placement, new ExtractedTrackPathPlanner(policy: \Tests\Support\Config\FixedLongNameConfig::policy($this->mode === 'plan' ? 'refuse' : 'fit_file_names'), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), $metadata, $extractor, $publisher, $handler, $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected());
     }
 
     /**

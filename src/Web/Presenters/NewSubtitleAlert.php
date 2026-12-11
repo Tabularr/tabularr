@@ -108,12 +108,12 @@ final readonly class NewSubtitleAlert
     public function basicSyncTooltip(): string
     {
         if ($this->offsetMs === null && $this->speed !== null) {
-            return 'Open Edit Subtitles on Basic Sync with the speed ' . $this->speed->label() . ' chosen';
+            return 'Open Edit Subtitles on Basic Sync with the speed ' . $this->speed->label() . ' chosen.';
         }
         $offset = $this->offsetMs === null || $this->offsetMs === 0 ? '' : 'the lines moved ' . SubtitleComparison::seconds($this->offsetMs) . ($this->offsetMs < 0 ? ' earlier' : ' later');
         $speed = $this->speed === null || $this->speed === SubtitleSpeed::None ? '' : 'the speed ' . $this->speed->label();
         $filled = implode(' and ', array_filter([$speed, $offset], static fn(string $part): bool => $part !== ''));
 
-        return 'Open Edit Subtitles on Basic Sync with ' . ($filled === '' ? 'no change' : $filled) . ' filled in';
+        return 'Open Edit Subtitles on Basic Sync with ' . ($filled === '' ? 'no change' : $filled) . ' filled in.';
     }
 }

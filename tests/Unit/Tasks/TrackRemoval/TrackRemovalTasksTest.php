@@ -104,8 +104,8 @@ final class TrackRemovalTasksTest extends TestCase
             $installer,
             $utils,
             $taskOptions,
-            new AudioTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
-            new SubtitleTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new AudioTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
+            new SubtitleTrackRemovalSelector($languages, $roles, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
         );
         $file = new TaskRunFile('/library/Movie.' . $container);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 42]);

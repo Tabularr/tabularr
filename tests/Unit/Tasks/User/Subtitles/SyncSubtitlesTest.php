@@ -795,7 +795,7 @@ final class SyncSubtitlesTest extends TestCase
             new SubtitleRetimer(),
             $taskOptions,
             $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             new SpeechSyncedTrack($speech ?? self::createStub(SpeechSync::class), CueListLoaderFactory::real(), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(FileTransferFactory::silentLogger())),
         );
     }

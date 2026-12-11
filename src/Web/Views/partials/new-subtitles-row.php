@@ -90,7 +90,7 @@ $refused = $pageRow->refusal !== '' ? ' aria-disabled="true" data-tooltip="' . V
 $askSync = $refused !== ''
     ? '<button type="button" class="btn alert-chip-action" data-row-action="ask-sync"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>'
     : '<button type="button" class="btn alert-chip-action" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="ask-sync"'
-        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute') . '">'
+        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute.') . '">'
         . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 $requestLine = $pageRow->requestLine();
 // A flag's box opens and closes around its icon, which the template writes between them, and
@@ -203,16 +203,16 @@ $whenHtml = match (true) {
             <?php endforeach; ?>
             <?php if ($pageRow->offersSpeechSync()): ?>
                 <button type="button" class="btn alert-chip-action" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl('', null, SubtitleAction::SpeechSync)) ?>" data-row-action="speech-sync"
-                        data-tooltip="Open Edit Subtitles on Sync to Audio"><?= Icon::SubtitleSpeech->html() ?> Sync to Audio</button>
+                        data-tooltip="Open Edit Subtitles on Sync to Audio."><?= Icon::SubtitleSpeech->html() ?> Sync to Audio</button>
             <?php endif; ?>
             <?php if ($pageRow->speechWaits()): ?>
                 <span class="ns-request ns-request--waiting" role="status" data-speech-waits><?= Icon::BusySpinner->html('fa-spin') ?> Checking against the audio</span>
             <?php elseif ($waiting && $pageRow->offersSpeechCheck): ?>
                 <button type="button" class="btn alert-chip-action" hx-post="/ui/new-subtitles/check-speech" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="check-speech"
-                        data-tooltip="Check the lines against the audio of the video in the background"><?= Icon::SubtitleSpeech->html() ?> Check Against Audio</button>
+                        data-tooltip="Check the lines against the audio of the video in the background."><?= Icon::SubtitleSpeech->html() ?> Check Against Audio</button>
                 <?php if ($pageRow->speechHint): ?>
                     <a class="ns-speech-hint" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Scanning, setting: SpeechCheckSetting::KEY)) ?>"
-                       data-tooltip="Open the setting that checks every new subtitle against the audio by itself">Always Check Against Audio</a>
+                       data-tooltip="Open the setting that checks every new subtitle against the audio by itself.">Always Check Against Audio</a>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($pageRow->waitsForManager()): ?>
@@ -223,7 +223,7 @@ $whenHtml = match (true) {
                 <span class="ns-request"><?= ViewEscape::escape($requestLine) ?></span>
                 <?php if ($pageRow->syncCompareUrl() !== ''): ?>
                     <button type="button" class="btn alert-chip-action" hx-get="<?= ViewEscape::escape($pageRow->syncCompareUrl()) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-row-action="compare-sync"
-                            data-tooltip="<?= ViewEscape::escape('Compare the subtitle before and after ' . $manager . "'s sync") ?>"><?= Icon::CompareVersions->html() ?> Compare</button>
+                            data-tooltip="<?= ViewEscape::escape('Compare the subtitle before and after ' . $manager . "'s sync.") ?>"><?= Icon::CompareVersions->html() ?> Compare</button>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($waiting && $pageRow->offersResync() && $pageRow->alerts->opensBasicSync()): ?>
@@ -240,13 +240,13 @@ $whenHtml = match (true) {
                 <button type="button" class="btn btn--sm btn--danger ns-icon-btn" hx-post="/ui/new-subtitles/ask" hx-vals="<?= $askVals('reject') ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML"
                         hx-confirm="<?= ViewEscape::escape($manager . ' deletes this subtitle file, keeps it on its blacklist so it is never downloaded again, and searches for another subtitle for the video. The subtitle it finds arrives on this page.') ?>"
                         data-confirm-title="Delete and Blacklist This Subtitle?" data-confirm-variant="danger" data-confirm-ok="Delete and Blacklist"
-                        data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
+                        data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another.') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
             <?php endif; ?>
         <?php endif; ?>
-        <button type="button" class="btn btn--sm" data-tooltip="Play this subtitle with its video in Edit Subtitles" aria-label="Review"
+        <button type="button" class="btn btn--sm" data-tooltip="Play this subtitle with its video in Edit Subtitles." aria-label="Review"
                 data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($reviewUrl) ?>" data-row-action="review"><?= Icon::SubtitleReview->html() ?><span class="ns-btn-label">Review</span></button>
         <?php if ($ignored): ?>
-            <button type="button" class="btn btn--sm" data-tooltip="List this subtitle on Waiting again" aria-label="Stop Ignoring"
+            <button type="button" class="btn btn--sm" data-tooltip="List this subtitle on Waiting again." aria-label="Stop Ignoring"
                     hx-post="/ui/new-subtitles/stop-ignoring" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-include="#new-subtitles-filters" hx-target="#new-subtitles" hx-swap="innerHTML" data-row-action="stop-ignoring"><?= Icon::SubtitleStopIgnoring->html() ?><span class="ns-btn-label">Stop Ignoring</span></button>
         <?php elseif ($waiting): ?>
             <?php $trashOff = $pageRow->trashOff(); ?>
@@ -254,13 +254,13 @@ $whenHtml = match (true) {
                 <button type="button" class="btn btn--sm btn--danger ns-icon-btn" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($trashOff) ?>" data-row-action="trash" aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>
             <?php else: ?>
                 <button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-action="new-subtitles.open" data-url="<?= ViewEscape::escape($trashUrl) ?>"
-                        data-row-action="trash" data-tooltip="Move this subtitle file to the trash" aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>
+                        data-row-action="trash" data-tooltip="Move this subtitle file to the trash." aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>
             <?php endif; ?>
             <?php if ($stillInSync): ?>
-                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as still fitting the changed video" aria-label="Still Fits the Video"
+                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as still fitting the changed video." aria-label="Still Fits the Video"
                         hx-post="/ui/new-subtitles/check" hx-vals="<?= $markVals ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="still-in-sync"><?= Icon::SubtitleStillInSync->html() ?><span class="ns-btn-label">Still Fits the Video</span></button>
             <?php else: ?>
-                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as checked, which takes it off Waiting" aria-label="Checked"
+                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as checked, which takes it off Waiting." aria-label="Checked"
                         hx-post="/ui/new-subtitles/check" hx-vals="<?= $markVals ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="mark-checked"><?= Icon::SubtitleMarkChecked->html() ?><span class="ns-btn-label">Checked</span></button>
             <?php endif; ?>
         <?php endif; ?>

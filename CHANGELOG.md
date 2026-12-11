@@ -565,6 +565,15 @@ All notable changes to this project are documented here. The format follows
   which makes 89 files right and none wrong. Fix shows the music notes that a wrong encoding broke
   repaired, and its text no longer says that the advertisements are removed, which the Text errors
   alert leaves for their own alert.
+- **UI — Fix names its last two steps *Overlap Removal* and *Empty Cue Removal*.** The step that
+  removes the cues a fix left empty was called *Empty Line Removal*, and the step that removes
+  overlaps in an MP4 was written *Overlap removal*, so both now read in the capitals of the steps
+  beside them, and the Fix Subtitle Files page names the empty cue step the same way.
+- **UI — A subtitle task says in plain words which subtitle it picked and why.** The note under a
+  file in Staged Files, the task monitor, and the run's log, which read like *Subtitle 1 selected:
+  Track languages: en; Track formats: ass, srt*, now reads like *Tabularr picked subtitle 1
+  (English, ASS), because the run works on English tracks in ASS or SRT.* A subtitle the run does
+  not pick says which language, format, position, or track role left it out.
 - **UI — A series' Order tab and a card that moved name the half of Episode: No Match.** The Order
   tab says *Episode: No Match (Wrong Order)* or *Episode: No Match (No Perfect Match)*, and a card
   whose series moved to the other half says which of the two it now belongs in. *Media Server: No
@@ -629,6 +638,11 @@ All notable changes to this project are documented here. The format follows
   "Fix wraps it", "Fix repairs it", and "Label marks it as forced", where they named Edit Subtitles
   though you are already in it, and the tooltips of Ignore and Checked end with a period. The New
   Subtitles page keeps its own words.
+- **UI — The tooltips of the buttons on New Subtitles end with a period.** On a row, the tooltips
+  of Review, Checked, Move to Trash, Delete and Blacklist, Sync to Audio, Check Against Audio,
+  Ask Bazarr to Sync, Still Fits the Video, Basic Sync, Compare, and Stop Ignoring, and of the
+  Always Check Against Audio link, and in the strip of Edit Subtitles, those of Ask Bazarr to Sync
+  and Still Fits the Video, now end with a period, as the tooltips of the alerts beside them do.
 - **UI — A button that Library Access turns off says where to change it in the banner's words.**
   Its tooltip now reads "Library Access is read only. Change it in Settings → General to allow file
   changes.", where it said "Change it on Settings → General", while the banner above it said
