@@ -456,7 +456,7 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringNotContainsString('EN (English)', $html);
     }
 
-    /** The part of `$html` from the section labelled `$label` to its end. */
+    /** The part of `$html` from the section labeled `$label` to its end. */
     private static function section(string $html, string $label): string
     {
         $start = strpos($html, '<section class="sm-label-cues" aria-label="' . $label . '">');
