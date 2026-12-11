@@ -83,7 +83,7 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
         $db->close();
     }
 
-    /** One folded row is counted with the noun of one, as the log line of the owner's copy needs. */
+    /** One folded row is counted with the noun of one. */
     public function testOneFoldedRowIsCountedAsOne(): void
     {
         $db = new SqliteConnection(':memory:');
@@ -95,8 +95,8 @@ final class V317LibraryPathRetiredTwinsTest extends TestCase
              CREATE TABLE library_path_media_servers (library_path_id INTEGER NOT NULL, connection_id INTEGER NOT NULL);
              CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT NOT NULL);
              INSERT INTO library_paths (id, library_id, path, deleted_at, first_scan_started_at) VALUES
-                 (3, 3, '/media/Series/ANIME-DUAL', '2026-12-06 13:54:41', NULL),
-                 (61, 3, '/media/Series/ANIME-DUAL', NULL, '2026-12-06 16:27:15');",
+                 (3, 3, '/media/Series/Cartoons', '2026-01-05 10:00:00', NULL),
+                 (61, 3, '/media/Series/Cartoons', NULL, '2026-01-05 12:00:00');",
         ));
 
         $result = (new V317LibraryPathRetiredTwins())->apply($db, new SchemaDdlOperations($main, $logger), $logger);
