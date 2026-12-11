@@ -28,7 +28,7 @@ $releases = $view->releases;
     <div class="wrap">
         <span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr <?= Html::e($releases->label) ?> &middot; <?= Html::e(LayoutView::DESCRIPTOR) ?></span>
         <h1><span>Every file.</span> <span>Every track.</span><br><span>Every source.</span> <em>One table.</em></h1>
-        <p class="lead">Tabularr joins what Sonarr, Radarr, and Plex know about each file and the tracks inside it. Manage your media from the same table.</p>
+        <p class="lead">Tabularr reads the MediaInfo of every audio, video, and subtitle track in your files, and places it beside what your other apps know about them. Find and manage your media from one table.</p>
         <div class="ctas">
             <a class="btn primary" href="/download">Download Tabularr</a>
             <a class="btn" href="/guides">Read the guides</a>
@@ -71,6 +71,27 @@ $releases = $view->releases;
             <figure><?= $shots->frameHtml('table-folder', 'The Media Table in Folder view') ?><figcaption><b>Folder</b> groups the files under their folders</figcaption></figure>
             <figure><?= $shots->frameHtml('table-tree', 'The Media Table in Tree view') ?><figcaption><b>Tree</b> opens a library one folder at a time</figcaption></figure>
             <figure><?= $shots->frameHtml('table-posters', 'The Media Table in Posters view') ?><figcaption><b>Posters</b> shows a card for each movie, series, and album</figcaption></figure>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">Every track</div>
+            <h2>What is inside every file, in the table</h2>
+            <p>Tabularr reads the MediaInfo of each file once, when a scan finds it, and keeps what it says about every audio, video, and subtitle track. Sorting and filtering the whole library then reads no file again.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>A column for each fact of a track</h3>
+                <p>The codec, the language, the channels, and the default and forced flags of a track can each be a column beside the file, with a value for every track the file holds. The Media Tracks column preset, which every new install starts with, holds these columns.</p>
+                <ul>
+                    <li>Filter the whole library for the files that have no English subtitles</li>
+                    <li>Filter for the files that play the wrong audio first, such as English before Japanese in an anime</li>
+                    <li>Select what a filter finds across a whole season, and manage its tracks in Edit Tracks</li>
+                </ul>
+                <p><a href="/manual/media-table/columns#sources-and-fields">The columns of a file's tracks</a></p>
+            </div>
+            <?= $shots->frameHtml('track-columns', 'The Media Table on a library of series with the Media Tracks column preset, showing the audio format, channels, language, and default and forced flags of each track in each file') ?>
         </div>
     </section>
 

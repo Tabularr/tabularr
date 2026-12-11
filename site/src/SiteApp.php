@@ -39,7 +39,7 @@ use Site\View\Templates;
  */
 final readonly class SiteApp
 {
-    private const string HOME_DESCRIPTION = 'Tabularr indexes every file in your library, reads every track, and joins what Sonarr, Radarr, and Plex know about it. Manage your media from the same table.';
+    private const string HOME_DESCRIPTION = 'Tabularr reads the MediaInfo of every track in your files and places it beside what Sonarr, Radarr, Plex, Jellyfin, and Emby know about them. Find and manage your media from one table.';
 
     private const string DOWNLOAD_DESCRIPTION = 'Pick your platform. Every package runs the same Tabularr, which opens in your browser on port 7676.';
 

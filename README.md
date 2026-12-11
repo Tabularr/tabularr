@@ -1,9 +1,9 @@
 # Tabularr
 
-Tabularr shows every file of your movie, series, and music libraries in one table, with the
-tracks inside each file and what your other apps know about its title. It runs beside Sonarr,
-Radarr, Lidarr, Plex, Jellyfin, and Emby, and it runs tasks on the files you pick, such as
-cleaning a subtitle or removing a track you never play.
+Tabularr reads the MediaInfo of every audio, video, and subtitle track in your movie, series,
+and music libraries, and places it beside what Sonarr, Radarr, Plex, Jellyfin, and Emby know
+about each file. Find and manage your media from one table, and run tasks on the files you pick,
+such as cleaning a subtitle or removing a track you never play.
 
 [Website](https://tabularr.com) · [Download](https://tabularr.com/download) ·
 [Your first hour](https://tabularr.com/guides/getting-started/your-first-hour) ·
@@ -21,6 +21,11 @@ License, version 3 or later, as [License and no warranty](#license-and-no-warran
 
 ## What it does
 
+- Track columns show the MediaInfo of every audio, video, and subtitle track, such as its codec,
+  language, channels, and default and forced flags. Tabularr reads each file once, so a filter
+  across the whole library, such as every file with no English subtitles, reads no file again,
+  and Edit Tracks manages what it finds. See
+  [Columns](https://tabularr.com/manual/media-table/columns#sources-and-fields).
 - The Media Table shows every file of your libraries with the columns you choose. Flat View
   lists every file, Folder View and Tree View follow your folders, and Posters View shows a card
   with its poster for each movie, series, and album. See

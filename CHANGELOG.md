@@ -33,6 +33,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — The website's home page has a section on the tracks inside each file.** It comes before
+  the section on what every service knows, and shows the Media Tracks column preset on a library of
+  series, with each file's audio formats, channels, languages, and default and forced flags. It says
+  that Tabularr reads each file once, so a sort or a filter over the whole library reads no file
+  again, and that Edit Tracks manages what a filter finds across a whole season.
 - **UI — Each icon in the Used By column of a season table opens the series in that app.** Sonarr's
   icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
   tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
@@ -533,6 +538,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The website's home page leads with the MediaInfo of every track.** The line under the
+  headline reads "Tabularr reads the MediaInfo of every audio, video, and subtitle track in your
+  files, and places it beside what your other apps know about them. Find and manage your media from
+  one table." It names no app, because the Works with logos below the picture name them.
+- **Docs — The home page's description for search engines leads with the MediaInfo of every
+  track.** It names Sonarr, Radarr, Plex, Jellyfin, and Emby, where it named Sonarr, Radarr, and
+  Plex, and ends with "Find and manage your media from one table."
+- **Docs — The README leads with the MediaInfo of every track.** Its first paragraph says that
+  Tabularr places the MediaInfo of every audio, video, and subtitle track beside what Sonarr, Radarr,
+  Plex, Jellyfin, and Emby know about each file, and the first item of What it does describes the
+  track columns, with a link to the manual's page on columns.
+- **Deploy — The descriptions of the Debian and RPM packages and of the Linux app lead with the
+  MediaInfo of every track.** They name Sonarr, Radarr, Plex, Jellyfin, and Emby, where they named
+  Sonarr, Radarr, Lidarr, and Plex, and say cleaning subtitles where they said fixing subtitles.
 - **UI — Read New Subtitles says what it read in plain sentences.** Its message on the Task
   Dashboard reads "Read 1 new subtitle. Its alerts show on the New Subtitles page."
 - **UI — An alert in Edit Subtitles says only what a click opens.** The tooltip of an alert at the
