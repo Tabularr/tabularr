@@ -740,7 +740,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
      */
     public function testWhileNeitherProviderIsUsableEveryEpisodeMatchingGroupListsNoSeries(): void
     {
-        $row = new EpisodeOrderReviewRow(5, 'Title 5', 2024, '/media/Title 5', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', false, true, null);
+        $row = new EpisodeOrderReviewRow(5, 'Title 5', 2024, '/media/Title 5', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [], '', '', '', true, null);
         $on = self::createConfiguredStub(EpisodeOrderReview::class, [
             'available' => true,
             'counts' => Result::successWithArray(['switch' => 1]),

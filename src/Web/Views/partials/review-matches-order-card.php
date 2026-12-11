@@ -76,7 +76,7 @@ $viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
 $movedTo = !($inList ?? false) && $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
 $group = $row->group;
 // A media server's line in the callout that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
-$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them', $type !== '' ? $type : 'Media Servers');
+$wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them.', $type !== '' ? $type : 'Media Servers');
 $wrongButton = static fn(string $text, string $connection, string $type): string => $connection === ''
     ? ViewEscape::escape($text)
     : '<button type="button" class="btn btn--link btn--inline" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="' . (int) $row->titleId . '" data-set-order-wish="now" data-set-order-connection="' . ViewEscape::escape($connection) . '"'
@@ -251,7 +251,6 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <?php elseif ($panel->why !== ''): ?>
                         <p class="pm-reach__why"><?= ViewEscape::escape($panel->why) ?></p>
                     <?php endif; ?>
-                    <?php if ($panel->after !== ''): ?><p class="pm-reach__why"><?= ViewEscape::escape($panel->after) ?></p><?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>
