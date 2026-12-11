@@ -57,6 +57,10 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     public const string NOT_READ_ONE = 'the orders it offers are fetched on the next run';
     public const string NOT_READ_MANY = 'the orders they offer are fetched on the next run';
 
+    /** What the run an update owed does about one provider it could not read, and about several. */
+    public const string ASKED_AGAIN_ONE = 'Tabularr asks for the orders it offers again by itself after a wait';
+    public const string ASKED_AGAIN_MANY = 'Tabularr asks for the orders they offer again by itself after a wait';
+
     public function __construct(
         private EpisodeOrderFetch $fetch,
         private TaskDeadline $deadline,
@@ -88,11 +92,14 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         $providers = [];
         $problems = [];
         $notRead = $this->reach->notRead();
+        /** @var array<string, true> $unread the providers the run could not read, by label */
+        $unread = [];
         foreach ($schemes as $index => $scheme) {
             // A provider the connection monitor holds unavailable is not asked, because no
             // request can succeed, and the message says since when and why.
             $connection = $this->fetch->connectionFor($scheme);
             if ($connection !== null && $this->reach->heldUnavailable($connection, $notRead)) {
+                $unread[self::providerLabel($scheme)] = true;
                 continue;
             }
             $after = 0;
@@ -122,6 +129,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                 // A provider that ended the run, or answered nothing on a page, is named once.
                 if ($done['failure'] !== null && ($done['stopped'] || $done['fetched'] === []) && $connection !== null) {
                     $notRead->failed($connection, $done['failure']);
+                    $unread[self::providerLabel($scheme)] = true;
                     break;
                 }
                 if ($done['stopped']) {
@@ -151,8 +159,11 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
             $this->owed->settle()->log($this->resultHandler, __METHOD__);
         }
         // The providers that did not answer lead, so the part of the line the Tasks row shows
-        // before it is cut names them.
-        $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []) . ' ' . self::waitingSentence($waiting, $again));
+        // before it is cut names them, with what Tabularr does about them. The sentence that counts
+        // the series still waiting says it again only for a provider the lead does not name.
+        $lead = $again ? $notRead->sentences(self::ASKED_AGAIN_ONE, self::ASKED_AGAIN_MANY) : $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY);
+        $named = array_diff_key($waiting, $unread) === [];
+        $message = trim($lead . ' ' . self::sentence(count($fetched), $requests, array_keys($providers), $problems, $notRead->isEmpty() && $waiting === []) . ' ' . self::waitingSentence($waiting, $again, $named));
         $errors = $problems !== [] || !$notRead->isEmpty() || $waiting !== [];
 
         return Result::successWithObject(new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors), $message)
@@ -162,11 +173,13 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     /**
      * How many series still wait for an answer from each provider, such as "2 series still wait for
      * an answer from TMDB and 1 from TVDB", and who asks them again: the task by itself, where an
-     * update owes the run, and otherwise a later run. '' when none waits.
+     * update owes the run, and otherwise a later run. The count alone when the sentence before it
+     * names every such provider with what Tabularr does about it, and '' when none waits.
      *
      * @param array<string, int> $waiting The series that wait, by provider.
+     * @param bool $named Whether the sentence before names every provider in `$waiting` and says who asks again.
      */
-    public static function waitingSentence(array $waiting, bool $byItself): string
+    public static function waitingSentence(array $waiting, bool $byItself, bool $named = false): string
     {
         if ($waiting === []) {
             return '';
@@ -176,6 +189,9 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
             $parts[] = $parts === []
                 ? CountFormatter::withNoun($count, 'series', 'series') . ' still ' . ($count === 1 ? 'waits' : 'wait') . ' for an answer from ' . $provider
                 : CountFormatter::format($count) . ' from ' . $provider;
+        }
+        if ($named) {
+            return implode(' and ', $parts) . '.';
         }
         $their = array_sum($waiting) === 1 ? 'its' : 'their';
 

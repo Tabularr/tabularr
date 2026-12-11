@@ -166,6 +166,43 @@ final class FetchOtherOrdersSystemTaskTest extends TestCase
         );
     }
 
+    /**
+     * A provider that did not answer the run an update owed is named once, with what Tabularr does
+     * about it, which is to ask its series again by itself after a wait, and the sentence that
+     * counts the series still waiting then gives only the count. A run nobody owes says that the
+     * next run fetches them, once too.
+     */
+    public function testAProviderThatDidNotAnswerTheOwedRunIsNamedOnceWithWhatTabularrDoesAboutIt(): void
+    {
+        $pages = [
+            'tmdb 0'  => ['last' => 40, 'series' => 2, 'fetched' => [], 'requests' => 2, 'stopped' => true, 'failure' => ConnectionFailure::Refused],
+            'tvdb 0'  => ['last' => 70, 'series' => 3, 'fetched' => [40, 50, 70], 'requests' => 9, 'stopped' => false, 'failure' => null],
+            'tvdb 70' => ['last' => 0, 'series' => 0, 'fetched' => [], 'requests' => 0, 'stopped' => false, 'failure' => null],
+        ];
+        $this->awaiting = ['tmdb' => 2];
+
+        $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
+        );
+
+        $this->owed = false;
+        $outcome = $this->runTask($pages, ['tmdb' => 2, 'tvdb' => 3])->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'TMDB did not answer, so the orders it offers are fetched on the next run. '
+            . 'Nothing is accepting connections at api.themoviedb.org. '
+            . 'Tabularr fetched the episode orders of 3 series from TVDB, in 11 requests. '
+            . '2 series still wait for an answer from TMDB.',
+            $outcome->terminalMessage(),
+        );
+    }
+
     /** A provider the connection monitor holds unavailable is not asked, and the message says since when and why. */
     public function testAProviderTheMonitorHoldsUnavailableIsLeftOut(): void
     {
