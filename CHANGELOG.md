@@ -550,7 +550,8 @@ All notable changes to this project are documented here. The format follows
   Blacklist for the subtitle, or that a subtitle inside the video is removed with Edit Tracks, so no
   row leaves an empty space where a button goes. The keyboard still reaches a button that is turned
   off, so a screen reader reads its reason too. While no subtitle manager is connected, no row shows
-  Delete and Blacklist.
+  Delete and Blacklist. A row drawn again on its own, such as one that gains Delete and Blacklist
+  once Tabularr reads Bazarr's history of its subtitle, keeps the same places.
 - **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
   Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
   or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and

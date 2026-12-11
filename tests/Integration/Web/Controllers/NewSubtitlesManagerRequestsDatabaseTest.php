@@ -209,6 +209,30 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertStringNotContainsString('ns-no-blacklist', $waiting);
     }
 
+    /**
+     * A row drawn again on its own, as a live update draws it once Bazarr's history of its
+     * subtitle is read, shows the same buttons in the same places as the rows of the list:
+     * Delete and Blacklist first, off while no subtitle manager offers it and on once Bazarr's
+     * history holds the download, then Review, Move to Trash, and Checked.
+     */
+    public function testARowDrawnAgainOnItsOwnShowsTheButtonsInTheirPlaces(): void
+    {
+        $this->listBazarrFile(self::lines(0), 'scan');
+        $order = ['blacklist', 'review', 'trash', 'check'];
+
+        $listed = $this->pageRow();
+        $before = $this->drawnAgain();
+        self::assertSame($order, self::buttons($listed));
+        self::assertSame($order, self::buttons($before), 'A row drawn again on its own keeps the places of the list.');
+        self::assertMatchesRegularExpression('/<button[^>]*aria-disabled="true"[^>]*data-row-action="blacklist"/', $before, 'Delete and Blacklist is off while no history holds the download.');
+
+        $this->insert('media_subtitle_downloads', ['subtitle_hash' => $this->hash(), 'connection_id' => 7, 'outcome' => 'found', 'provider' => 'opensubtitlescom', 'score' => 91.67, 'action' => 'downloaded', 'read_at' => '2026-11-30 10:00:00']);
+
+        $after = $this->drawnAgain();
+        self::assertSame($order, self::buttons($after), 'The row that gained Delete and Blacklist keeps the places of the list.');
+        self::assertDoesNotMatchRegularExpression('/<button[^>]*aria-disabled="true"[^>]*data-row-action="blacklist"/', $after, 'Delete and Blacklist is on once the history holds the download.');
+    }
+
     public function testASubtitleWhoseTimingIsOffOffersAskBazarrToSync(): void
     {
         file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines(0)));
@@ -380,6 +404,35 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
     private function pageRow(): string
     {
         return $this->row($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+    }
+
+    /** The row as the page draws it again on its own, through the rows a live update asks for. */
+    private function drawnAgain(): string
+    {
+        return $this->row($this->controller()->rows(new Request('GET', '/partials/new-subtitles/rows', ['ids' => [(string) self::ROW]]))->getBody());
+    }
+
+    /**
+     * The buttons of a row's actions in their order, named by what each does.
+     *
+     * @return list<string>
+     */
+    private static function buttons(string $row): array
+    {
+        self::assertSame(1, preg_match('/<span class="ns-actions">(.*?)<\/div>/s', $row, $actions), 'The row draws its buttons, which hold no div.');
+        preg_match_all('/<button\b([^>]*)>/', $actions[1] ?? '', $buttons);
+        $names = [];
+        foreach ($buttons[1] as $attributes) {
+            $names[] = match (true) {
+                str_contains($attributes, 'data-row-action="blacklist"') => 'blacklist',
+                str_contains($attributes, 'data-action="new-subtitles.review"') => 'review',
+                str_contains($attributes, 'data-row-action="trash"') => 'trash',
+                str_contains($attributes, '/ui/new-subtitles/check') => 'check',
+                default => 'other',
+            };
+        }
+
+        return $names;
     }
 
     private function row(string $html): string

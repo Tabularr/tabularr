@@ -36,6 +36,44 @@ describe("new-subtitles", () => {
         window.history.replaceState(null, "", "/");
     });
 
+    describe("the place of Delete and Blacklist", () => {
+        /**
+         * A page whose list was drawn with a subtitle manager connected, so every waiting row
+         * shows Delete and Blacklist first, turned off where it does not apply.
+         *
+         * @param {string} rows
+         */
+        function drawList(rows) {
+            document.body.innerHTML = `<div id="new-subtitles"><div class="ns-list" data-new-subtitles-list>${rows}</div><div id="new-subtitles-sink"></div></div>`;
+            return /** @type {HTMLElement} */ (document.querySelector("[data-new-subtitles-list]"));
+        }
+
+        /**
+         * A row's buttons in m517d's order, with Delete and Blacklist on or off.
+         *
+         * @param {number} id
+         * @param {boolean} offers whether a subtitle manager offers Delete and Blacklist for the row
+         */
+        const row = (id, offers) => `<div id="new-subtitle-${id}" data-new-subtitle-row data-id="${id}"><span class="ns-actions">`
+            + `<button data-row-action="blacklist"${offers ? "" : ' aria-disabled="true"'}></button><button data-action="new-subtitles.review"></button>`
+            + '<button data-row-action="trash"></button><button data-row-action="check"></button></span></div>';
+        /** @param {Element | null} element */
+        const buttons = (element) => Array.from(element?.querySelectorAll(".ns-actions > button") ?? [])
+            .map((button) => /** @type {HTMLElement} */ (button).dataset.rowAction || /** @type {HTMLElement} */ (button).dataset.action);
+
+        it("leaves a row drawn again with Delete and Blacklist in the places of every other row, and keeps no empty place for it", () => {
+            const listed = drawList(row(1, false) + row(2, false));
+            const sink = document.getElementById("new-subtitles-sink");
+
+            /** @type {HTMLElement} */ (document.getElementById("new-subtitle-2")).outerHTML = row(2, true);
+            sink?.dispatchEvent(new CustomEvent("htmx:afterSettle", {bubbles: true, detail: {target: sink}}));
+
+            expect(buttons(document.getElementById("new-subtitle-2"))).toEqual(buttons(document.getElementById("new-subtitle-1")));
+            expect(buttons(document.getElementById("new-subtitle-2"))).toEqual(["blacklist", "new-subtitles.review", "trash", "check"]);
+            expect(listed.className).toBe("ns-list");
+        });
+    });
+
     describe("drawRequestsEnded", () => {
         /** @param {string} requests */
         const notice = (requests) => {
