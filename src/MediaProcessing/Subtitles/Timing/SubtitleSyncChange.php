@@ -159,9 +159,12 @@ final readonly class SubtitleSyncChange
      *
      * A line that lands out of order under both neighbors, as a line of a scene the video lacks
      * does, has no place between them, so it is placed after the line before it: it starts where
-     * that line ends, or where the line after it starts when that comes first, so the lines stay
-     * in order, and it keeps its own length, so it shows long enough to read, over the lines
-     * around it. A line with no line before it ends where the line after it starts.
+     * that line ends, or where the line after it starts when that comes first, and it keeps its
+     * own length, so it shows long enough to read, over the lines around it. Each next line of
+     * such a run starts where the placed line before it ends, so a player shows the run one line
+     * after another even when the scene has no time left in the video, and the retimer writes
+     * the cues in the order they start. A line with no line before it ends where the line after
+     * it starts.
      * {@see isPlaced()} names such a line.
      *
      * @param list<int> $lines The lines to keep, numbered from 1.
@@ -211,16 +214,19 @@ final readonly class SubtitleSyncChange
         foreach ($lines as $line) {
             [$start, $end] = $spansMs[$line];
             $before = null;
+            $followsPlaced = false;
             for ($other = $line - 1; $other >= 1 && $before === null; $other--) {
                 $index = self::indexIn($parts, $other);
                 $part = $placed[$other] ?? ($index === null ? null : $parts[$index]);
                 $before = $part === null || !isset($spansMs[$other]) ? null : [$part->timeOf($spansMs[$other][0]), $part->timeOf($spansMs[$other][1]), $part];
+                $followsPlaced = $before !== null && isset($placed[$other]);
             }
             [, $after] = self::neighbors($parts, $line, $startsMs);
             $nextStart = $after === null ? null : $parts[$after[1]]->timeOf($startsMs[$after[0]]);
             $factor = $before !== null ? $before[2]->factor : ($after !== null ? $parts[$after[1]]->factor : 1.0);
             $length = max(0, (int) round(($end - $start) * $factor));
             $at = match (true) {
+                $before !== null && $followsPlaced => $before[1],
                 $before !== null => max($before[0], $nextStart === null ? $before[1] : min($before[1], $nextStart)),
                 $nextStart !== null => $nextStart - $length,
                 default => $start,

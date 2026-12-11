@@ -247,4 +247,22 @@ final class SubtitleSyncChangeTest extends TestCase
 
         self::assertSame([11_000, 13_000], $kept->cueTimes(40_000, 42_000, 2), 'Line 1 ends at 14 s, after line 3 starts at 11 s.');
     }
+
+    /**
+     * When the part after a missing scene starts right where the line before the scene ends,
+     * the scene's lines have no time of their own. The first starts there, and each next one
+     * starts where the kept line before it ends, so a player shows them one after another, each
+     * for its own length, rather than all of them at once.
+     */
+    public function testARunOfPlacedLinesWithNoRoomPlaysOneAfterAnother(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(5, null, 1.0, -40_000)]);
+        $spans = [1 => [10_000, 12_000], 2 => [20_000, 22_000], 3 => [23_000, 26_000], 4 => [27_000, 28_500], 5 => [52_000, 54_000]];
+
+        $kept = $change->keeping([2, 3, 4], $spans);
+
+        self::assertSame([12_000, 14_000], $kept->cueTimes(20_000, 22_000, 2), 'Line 2 starts where line 1 ends, which is where line 5 starts.');
+        self::assertSame([14_000, 17_000], $kept->cueTimes(23_000, 26_000, 3), 'Line 3 starts where line 2 ends and keeps its 3 s.');
+        self::assertSame([17_000, 18_500], $kept->cueTimes(27_000, 28_500, 4), 'Line 4 starts where line 3 ends and keeps its 1.5 s.');
+    }
 }

@@ -507,13 +507,19 @@ another part's line comes after, and the offset and factor ranges above.
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
 
-- A line that no part covers is taken out. `takenOut()` lists the numbers a change takes out, and
-  `SubtitleRetiming::$takenOut` the numbers a retime took out, which count among its removed cues.
+- A line that no part covers is taken out, unless Keep Every Line placed it as a line of its own
+  after the line before it (`SubtitleSyncChange::keeping()`, `isPlaced()`). `takenOut()` lists the
+  numbers a change takes out, and `SubtitleRetiming::$takenOut` the numbers a retime took out,
+  which count among its removed cues.
+- `SpeechJoins::inOrder()` mends the parts `SpeechAligner` answers with: where two neighboring
+  parts cross, the few lines of one part on the wrong side of the join move to the other part,
+  never across a disc break, and no line is taken out.
 - `SubtitleRetimer` moves each line by its own part, and an ASS event's override lengths by its
   part's factor. A line of one part that would run past the earliest start of a later part ends
-  there, so the written file never overlaps a join, and a change that would start a line before a
-  line of an earlier part is refused, because the lines would run out of order. Lines that overlap
-  inside one part keep their overlap.
+  there, so the written file never overlaps a join. A line that would still start at or before a
+  line of an earlier part keeps the time its part gives, and an SRT or WebVTT file is then written
+  in the order the cues start, numbered again in SRT, while an ASS or SSA file keeps its event
+  order. Lines that overlap inside one part keep their overlap.
 - `PgsCutter::retime()` takes parts where each display set that shows a picture starts a line. It
   refuses a change that takes out a picture a kept set of the same epoch leans on.
 - `VobSubCutter::retime()` takes parts where each picture of a language is a line, so an index of

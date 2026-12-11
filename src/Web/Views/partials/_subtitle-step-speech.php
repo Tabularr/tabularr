@@ -252,7 +252,7 @@ $rowTooltip = match (true) {
                     <div class="sm-speech-track" aria-label="Speeds to Try" data-combo="<?= $speedCombo ?>" data-action-change="subtitles.speech-speeds"></div>
                 </div>
                 <?php if ($ready && $panel['after'] !== null): ?>
-                    <label class="sm-sync-setting sm-speech-keep-every" data-tooltip="Keeps every line the check would take out, each moved with the lines around it. A line of a scene the video lacks is kept after the line before it and marked, so you can take it out with its Take Out button">
+                    <label class="sm-sync-setting sm-speech-keep-every" data-tooltip="Keeps every line the check would take out, each moved with the lines around it. A line of a scene the video lacks is kept after the line before it and marked, so you can take it out with its Take Out button.">
                         <span class="sm-sync-label">Keep Every Line</span>
                         <input type="checkbox" data-action-change="subtitles.speech-keep-every"<?= !empty($panel['keepEvery']) ? ' checked' : '' ?>>
                     </label>
