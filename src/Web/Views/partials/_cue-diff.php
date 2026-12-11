@@ -19,7 +19,9 @@ use App\Web\Presenters\ViewEscape;
  * its option, and `pickAction` makes a row clickable. Without them the diff is read only. A
  * view that draws a cue diff includes this partial, and `CueDiffMarkupOwnershipTest` holds
  * that. A cue whose row marks words draws the words only its side has as `del` in Before and
- * `ins` in After.
+ * `ins` in After. A cue the diff marks empty, because it shows nothing, writes Empty in its place.
+ * A row whose change labels carry a tooltip, as each rule of Fix says what it did, makes them a
+ * note a keyboard reaches and a screen reader reads with the tooltip.
  *
  * @var CueDiff $diff
  * @var array{scope: string, key: string, choiceAction?: string, optionAction?: string, pickAction?: string, class?: string} $diffView
@@ -76,7 +78,7 @@ $rows = $diff->rows;
                         <div class="cue-diff__cue">
                             <span class="cue-diff__n"><?= (int) $cue->n ?></span>
                             <span class="cue-diff__t"><?= ViewEscape::escape($cue->time) ?><?php if ($cue->hasTiming()): ?><span class="cue-diff__timing"><?php if ($cue->startDeltaMs !== 0): ?><span>Start <?= ViewEscape::escape(sprintf('%+d ms', $cue->startDeltaMs)) ?></span><?php endif; ?><?php if ($cue->endDeltaMs !== 0): ?><span>End <?= ViewEscape::escape(sprintf('%+d ms', $cue->endDeltaMs)) ?></span><?php endif; ?><?php if ($cue->mark !== ''): ?><span class="cue-diff__mark"><?= ViewEscape::escape($cue->mark) ?></span><?php endif; ?></span><?php endif; ?></span>
-                            <span class="cue-diff__x<?= $cue->class !== '' ? ' ' . ViewEscape::escape($cue->class) : '' ?>"><?php if ($cue->top): ?><span class="cue-diff__top" role="img" aria-label="Top aligned" data-tooltip="Displayed at the top of the video"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span> <?php endif; ?><?php if ($cue->words !== []): ?><?php foreach ($cue->words as $word): ?><?php foreach (explode("
+                            <span class="cue-diff__x<?= $cue->class !== '' ? ' ' . ViewEscape::escape($cue->class) : '' ?>"><?php if ($cue->top): ?><span class="cue-diff__top" role="img" aria-label="Top aligned" data-tooltip="Displayed at the top of the video"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span> <?php endif; ?><?php if ($cue->empty): ?><span class="cue-diff__empty">Empty</span><?php elseif ($cue->words !== []): ?><?php foreach ($cue->words as $word): ?><?php foreach (explode("
 ", $word['text']) as $wordLine => $wordText): ?><?= $wordLine > 0 ? '<br>' : '' ?><?php if ($word['changed'] && trim($wordText) !== ''): ?><?= $side === 'before' ? '<del>' : '<ins>' ?><?= ViewEscape::escape($wordText) ?><?= $side === 'before' ? '</del>' : '</ins>' ?><?php else: ?><?= ViewEscape::escape($wordText) ?><?php endif; ?><?php endforeach; ?><?php endforeach; ?><?php else: ?><?php foreach ($cue->lines as $lineNumber => $line): ?><?= $lineNumber > 0 ? '<br>' : '' ?><?= $cue->markup ? $markupHtml($line) : ViewEscape::escape($line) ?><?php endforeach; ?><?php endif; ?></span>
                         </div>
                     <?php endforeach; ?>
@@ -84,7 +86,7 @@ $rows = $diff->rows;
             <?php endforeach; ?>
             <?php if ($row->isChanged()): ?>
                 <div class="diff-view__note">
-                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
+                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><?php if ($row->labelTooltip !== ''): ?><span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row->labelTooltip) ?>" aria-label="<?= ViewEscape::escape($row->label . '. ' . $row->labelTooltip) ?>"><?= ViewEscape::escape($row->label) ?></span><?php else: ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php endif; ?><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
                     <?php if ($offer !== '' || $row->notes !== []): ?>
                         <span class="diff-view__note-actions">
                             <?php foreach ($row->notes as $note): ?><?php if ($optionAction !== '' && $note->option !== null): ?><button type="button" class="btn btn--link" data-action="<?= ViewEscape::escape($optionAction) ?>" data-option="<?= ViewEscape::escape($note->option) ?>"><?= ViewEscape::escape($note->label) ?></button><?php else: ?><span><?= ViewEscape::escape($note->label) ?></span><?php endif; ?><?php endforeach; ?>

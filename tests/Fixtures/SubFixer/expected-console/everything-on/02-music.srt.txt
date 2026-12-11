@@ -8,7 +8,7 @@ Processing file
 <FILE>
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (SrtFile.php (lyric_rows))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m♪ Carry me home tonight[0;30;42m ♪[1;37;40m[0m
                                       [1;37;40m♪ Carry me home tonight[0m
@@ -17,21 +17,21 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:21,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:21,500   [1;30;40mIn Code: (SrtFile.php (symbol_lyric_markers))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m# Whistling in the dark #[0m
                                       [1;37;40m♪ Whistling in the dark ♪[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:50,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:50,500   [1;30;40mIn Code: (SrtFile.php (equals_lyric_markers))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m= Humming a tune nobody remembers =[0m
                                       [1;37;40m♪ Humming a tune nobody remembers ♪[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:54,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:54,500   [1;30;40mIn Code: (SrtFile.php (symbol_lyric_markers))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m~ One more chorus before the lights ~[0m
                                       [1;37;40m♪ One more chorus before the lights ♪[0m

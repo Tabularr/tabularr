@@ -183,7 +183,7 @@ $whenHtml = match (true) {
                 <?php if ($alert->step !== null): ?>
                     <?= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentence(), $alert->tone, [
                         'data-action' => 'new-subtitles.review',
-                        'data-url' => $pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step),
+                        'data-url' => $pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step, $alert->check, $alert->labelValues),
                         'data-row-action' => 'alert-step',
                         'data-step' => $alert->step->value,
                     ], $alertIcon) ?>
