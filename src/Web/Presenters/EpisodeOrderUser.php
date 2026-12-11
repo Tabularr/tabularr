@@ -64,6 +64,11 @@ final readonly class EpisodeOrderUser
      * @param array<int, string> $wishes The order Set Episode Order opens with to set the server to
      *                                   the order on each row it lists, by the row.
      * @param string $connectionKey The key of the media server's connection, which the dialog opens on.
+     * @param string $url Where a click on the app's icon opens the series in that app: Tabularr's
+     *                    page of the series, the media manager's series page, or the media
+     *                    server's page of the series, or '' for an app with no address to link to.
+     * @param string $opens The app's name as the tooltip says where the click goes, such as Sonarr
+     *                      or the server's name.
      */
     public function __construct(
         public string $logo,
@@ -81,7 +86,34 @@ final readonly class EpisodeOrderUser
         public string $readsFrom = '',
         public array $wishes = [],
         public string $connectionKey = '',
+        public string $url = '',
+        public string $opens = '',
     ) {}
+
+    /** The same app with the address its icon opens the series at, in the app named `$opens`. */
+    public function withLink(string $url, string $opens): self
+    {
+        return clone($this, ['url' => $url, 'opens' => $opens]);
+    }
+
+    /**
+     * The app's icon in the Used By column with its tooltip. An app with an address is a link to the
+     * series in that app, whose tooltip keeps why the app uses the order and adds where the click
+     * goes: a media manager or media server opens in a new tab, and Tabularr's page opens in place,
+     * as the title of a card does. `$linkTabularr` is false on the series' own page, where Tabularr's
+     * icon would open the page it is on. The waiting and failed states keep their look in a link.
+     */
+    public function usedByHtml(bool $linkTabularr = true): string
+    {
+        $linked = $this->url !== '' && ($linkTabularr || $this->logo !== self::TABULARR);
+        if (!$linked) {
+            return '<span class="pm-users__app" data-tooltip="' . ViewEscape::escape($this->why) . '">' . $this->appIconHtml() . '</span>';
+        }
+        $tip = $this->why . ' Click to open this series in ' . $this->opens . '.';
+        $newTab = $this->logo === self::TABULARR ? '' : ' target="_blank" rel="noreferrer noopener"';
+
+        return '<a class="pm-users__app pm-users__app--link" href="' . ViewEscape::escape($this->url) . '"' . $newTab . ' data-tooltip="' . ViewEscape::escape($tip) . '">' . $this->appIconHtml($tip) . '</a>';
+    }
 
     /**
      * The same app as a media server, with what the panels of an Episode Matching card read of it.
@@ -102,9 +134,9 @@ final readonly class EpisodeOrderUser
      * `data-order-waiting`, which draws the table again when a task ends, and a move that failed
      * is the failure's mark.
      */
-    public function appIconHtml(): string
+    public function appIconHtml(?string $label = null): string
     {
-        $label = ViewEscape::escape($this->why);
+        $label = ViewEscape::escape($label ?? $this->why);
 
         return match (true) {
             $this->state === self::WAITING => '<span class="pm-users__logo pm-users__logo--waiting" role="img" aria-label="' . $label . '" data-order-waiting>' . Spinner::html() . '</span>',

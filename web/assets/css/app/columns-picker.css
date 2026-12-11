@@ -66,6 +66,30 @@
     text-align: left;
 }
 
+/* A trigger in a narrow cell, such as a condition row's Column, wraps the whole name onto more
+   lines rather than cut it, so a person reads which column a condition checks without its
+   tooltip. The trigger grows with the lines, and a name that fits stays on one line. */
+.columns-picker-trigger--wrap {
+    height: auto;
+    min-height: var(--ctl-height-sm);
+    padding-block: var(--space-1);
+    line-height: 1.3;
+}
+
+.columns-picker-trigger--wrap .columns-picker-trigger-label {
+    display: block;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.columns-picker-trigger--wrap .columns-picker-trigger-source,
+.columns-picker-trigger--wrap .columns-picker-trigger-field {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    direction: ltr;
+}
+
 /* A category's heading starts where the sources and the columns start their text. */
 .columns-picker {
     --menu-category-inset: var(--space-4);

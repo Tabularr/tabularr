@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\DateFormatter;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
@@ -26,6 +27,7 @@ use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -303,6 +305,26 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * m498b item 3: the In Plex cell of the TVDB order Plex shows the series in said All right and
+     * nothing more, while the other TVDB rows said No longer updated, so the one row where it
+     * matters carried no reminder. The cell says both, each on a line of its own, with the tooltip
+     * that says since when and why.
+     */
+    public function testTheInPlexCellOfTheTvdbOrderPlexShowsSaysAllRightAndNoLongerUpdated(): void
+    {
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $other = new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED);
+        $users = [(new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TVDB Aired.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1], true, connectionKey: 'plex_main')];
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [$tvdb, $other], 'Plex: TVDB Aired', '', '', false, true, null, servers: [new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex')], tmdbService: 'themoviedb', usedBy: $users);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => '']);
+        $tip = ViewEscape::escape(EpisodeOrderLine::tvdbInPlexTooltip(new DateFormatter()));
+
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\">All\u{a0}right<br><span data-tooltip=\"{$tip}\">No longer updated</span></td>", $html, 'The order Plex shows says both.');
+        self::assertStringContainsString("<td class=\"pm-seasons__plex\" data-tooltip=\"{$tip}\">No longer updated</td>", $html, 'Another TVDB order keeps its words.');
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG m446g: under its title every card says why the series is in
      * its group in the info callout the app uses for notes, through its component, before the season
      * table: what keeps the closest order from fitting, by kind, on a No Match card, and that TVDB
@@ -466,14 +488,14 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testASeriesPlexHoldsWithOnlyTvdbOrdersHasTheInPlexColumn(): void
     {
-        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, best: true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 6], new EpisodeOrderScore(6, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, best: true);
         $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 6, 0, 0, true, 'Plex');
         $row = new EpisodeOrderReviewRow(5, 'Towa no Quon', 2011, '/tv/Towa no Quon', 'ended', EpisodeOrderGroup::NotMatched, [1 => 6], [$tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb');
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::NotMatched->value, providers: self::PROVIDERS), [$row], ['unmatched' => 1]);
 
         self::assertStringContainsString('<th scope="col" class="pm-seasons__plex">In Plex</th>', $html);
-        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="[^"]*">(Offered|No longer offered)<\/td>/', $html);
+        self::assertMatchesRegularExpression('/<td class="pm-seasons__plex" data-tooltip="Plex still offers this order but has gotten no new data from TVDB since [^"]*">No longer updated<\/td>/', $html);
     }
 
     /**

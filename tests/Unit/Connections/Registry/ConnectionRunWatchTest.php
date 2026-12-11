@@ -11,7 +11,9 @@ use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Core\Models\Result;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 
@@ -34,6 +36,59 @@ final class ConnectionRunWatchTest extends TestCase
         self::assertTrue($watch->mayAsk('radarr_lab'));
         self::assertSame(
             'Lab Sonarr did not answer, so it was not told about the changes. Nothing is accepting connections at 192.168.1.201:8989.',
+            $watch->sentences(),
+        );
+    }
+
+    /**
+     * On develop 528e928e9 a run that met one unreachable request asked the manager nothing for the
+     * rest of the run, so a run of many hours that met a short outage left every later title untold
+     * after the manager answered again. The run asks again once the connection monitor has seen the
+     * manager answer, reads the monitor's state at most every 30 seconds while it waits, and its
+     * closing line names only the titles it did not ask about.
+     */
+    public function testARunAsksAManagerAgainOnceTheMonitorSeesItAnswer(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $watch = $this->watch(clock: $clock);
+        $watch->begin();
+
+        self::assertTrue($watch->mayAsk('sonarr_lab', 'Alpha (2020)'));
+        $watch->failed('sonarr_lab', ConnectionFailure::Refused);
+        self::assertFalse($watch->mayAsk('sonarr_lab', 'Beta (2021)'));
+        self::assertFalse($watch->mayAsk('sonarr_lab', 'Gamma (2022)'));
+        self::assertSame(0, $this->monitorReads, 'The run waits before it reads the monitor.');
+
+        $clock->advance(ConnectionRunWatch::RECHECK_SECONDS);
+        self::assertFalse($watch->mayAsk('sonarr_lab', 'Delta (2023)'), 'The monitor has not seen it answer yet.');
+        self::assertFalse($watch->mayAsk('sonarr_lab', 'Epsilon (2024)'));
+        self::assertSame(1, $this->monitorReads, 'One read for each wait, not one for each title.');
+
+        $this->answers = true;
+        $clock->advance(ConnectionRunWatch::RECHECK_SECONDS);
+        self::assertTrue($watch->mayAsk('sonarr_lab', 'Zeta (2025)'));
+        self::assertTrue($watch->mayAsk('sonarr_lab', 'Gamma (2022)'), 'A title the run asks about later is told.');
+
+        self::assertSame(
+            'Lab Sonarr did not answer for part of the run, so the run did not ask it about Beta (2021), Delta (2023), and Epsilon (2024), and asked it about the rest once it answered again.',
+            $watch->sentences(),
+        );
+    }
+
+    /** A connection the monitor held unavailable when the run began is asked once the monitor sees it answer. */
+    public function testAConnectionLeftOutIsAskedOnceItAnswers(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $watch = $this->watch(['radarr_lab' => new ConnectionOutage('2026-12-10 16:46:39', '')], $clock);
+        $watch->begin();
+
+        self::assertFalse($watch->mayAsk('radarr_lab', 'Movie (2001)'));
+        $this->answers = true;
+        $clock->advance(ConnectionRunWatch::RECHECK_SECONDS);
+
+        self::assertTrue($watch->mayAsk('radarr_lab'));
+        self::assertSame(
+            'Lab Radarr did not answer for part of the run, so the run did not ask it about Movie (2001), and asked it about the rest once it answered again.',
             $watch->sentences(),
         );
     }
@@ -82,8 +137,14 @@ final class ConnectionRunWatchTest extends TestCase
         self::assertTrue($watch->mayAsk('sonarr_lab'), 'The next run asks again.');
     }
 
+    /** Whether the monitor has seen each connection answer since the run found it down. */
+    private bool $answers = false;
+
+    /** How many times the run read the monitor's state of a connection it holds down. */
+    private int $monitorReads = 0;
+
     /** @param array<string, ConnectionOutage> $outages */
-    private function watch(array $outages = []): ConnectionRunWatch
+    private function watch(array $outages = [], ?SettableMonotonicClock $clock = null): ConnectionRunWatch
     {
         $connections = [
             'sonarr_lab' => new Connection('sonarr_lab', 'Lab Sonarr', 'sonarr', true, '192.168.1.201', 8989, false, '', 'k', ''),
@@ -92,9 +153,17 @@ final class ConnectionRunWatchTest extends TestCase
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnection')->willReturnCallback(static fn(string $key): ?Connection => $connections[$key] ?? null);
 
+        $ledger = self::createStub(ConnectionHealthLedger::class);
+        $ledger->method('answeredSince')->willReturnCallback(function (): Result {
+            $this->monitorReads++;
+
+            return Result::successWithBool($this->answers);
+        });
+
         return new ConnectionRunWatch(
-            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $outages),
+            ConnectionReaches::with($ledger, self::createStub(Config::class), $outages),
             $registry,
+            $clock ?? new SettableMonotonicClock(),
         );
     }
 }

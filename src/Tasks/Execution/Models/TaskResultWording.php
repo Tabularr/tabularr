@@ -74,7 +74,7 @@ final readonly class TaskResultWording
 
     /**
      * What happened to a row the run counts as blocked, in words a person understands, such as
-     * "left unchanged" or "not rescanned", which the closing line and the Task Dashboard use in
+     * "not locked" or "not rescanned", which the closing line and the Task Dashboard use in
      * place of "blocked". Any profile may declare it.
      */
     public const string WORD_BLOCKED = 'blocked';
@@ -102,7 +102,7 @@ final readonly class TaskResultWording
         return CountFormatter::withNoun($count, $this->row !== '' ? $this->row : 'file', $this->rows !== '' ? $this->rows : ($this->row !== '' ? $this->row . 's' : 'files'));
     }
 
-    /** What happened to the run's blocked rows, as "left unchanged", or "blocked" for a task that declares nothing. */
+    /** What happened to the run's blocked rows, as "not locked", or "blocked" for a task that declares nothing. */
     public function blockedWords(): string
     {
         return $this->blocked !== '' ? $this->blocked : 'blocked';

@@ -50,6 +50,7 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
     private const string TEMPLATES = __DIR__ . '/../../../../../../web/assets/templates/';
     private const string AT_V313 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v313.json';
     private const string AT_V314 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v314.json';
+    private const string AT_V316 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v316.json';
 
     private SqliteConnection $db;
     private UiPresetRepository $repo;
@@ -311,9 +312,20 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
         return json_decode((string) file_get_contents(self::AT_V314), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{name: string, description: string, config: array<array-key, mixed>} The template this version ships. */
+    /**
+     * The template this version ships: the file, or its form at v316 that
+     * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps, where step 318 changed it.
+     *
+     * @return array{name: string, description: string, config: array<array-key, mixed>}
+     */
     private static function present(string $id): array
     {
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV316 */
+        $atV316 = json_decode((string) file_get_contents(self::AT_V316), true, 512, JSON_THROW_ON_ERROR);
+        if (isset($atV316[$id])) {
+            return $atV316[$id];
+        }
+
         /** @var array{name: string, description: string, config: array<array-key, mixed>} */
         return json_decode((string) file_get_contents(self::TEMPLATES . $id . '.json'), true, 512, JSON_THROW_ON_ERROR);
     }

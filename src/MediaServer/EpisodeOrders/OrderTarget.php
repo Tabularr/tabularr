@@ -20,6 +20,8 @@ final readonly class OrderTarget
      * @param ExternalIdScheme|null $readsFrom The provider the server reads the series' episodes from,
      *                                         as the IDs on the episodes it shows say, or null where
      *                                         they say neither TMDB nor TVDB.
+     * @param string $status The series' status, such as `ended` or `continuing`, or '' where no
+     *                       provider gave one, which says whether new episodes still come.
      */
     public function __construct(
         public int $titleId,
@@ -27,7 +29,14 @@ final readonly class OrderTarget
         public array $remoteIds,
         public string $bestOrder = '',
         public ?ExternalIdScheme $readsFrom = null,
+        public string $status = '',
     ) {}
+
+    /** Whether a provider says the series goes on, so new episodes still come. */
+    public function goesOn(): bool
+    {
+        return !in_array($this->status, ['', 'ended'], true);
+    }
 
     /**
      * The provider whose orders the best fit is counted from: the one the server reads the series

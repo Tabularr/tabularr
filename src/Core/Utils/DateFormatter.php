@@ -231,6 +231,16 @@ class DateFormatter
     }
 
     /**
+     * A day that has passed, after "since", as a sentence says how long something has held: "since
+     * 2026-12-03", "since Dec 3, 2026", and in Relative the whole date, "since December 3, 2026",
+     * for the reason {@see onPassedDay()} gives.
+     */
+    public function sinceDay(string $ymd): string
+    {
+        return 'since ' . substr($this->onPassedDay($ymd), strlen('on '));
+    }
+
+    /**
      * The last day of something as a text takes it after "until": "until 2026-12-03", "until Dec
      * 3, 2026", "until tomorrow", or "until 4 days from now". See {@see day()}. Relative gives a day
      * that has passed as its date, "until December 3", with the year when it is not this year's,

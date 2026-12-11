@@ -1028,6 +1028,33 @@ final class TrackPresetControllerTest extends TestCase
         self::assertStringNotContainsString('id="tpb-result-file"', $html);
     }
 
+    public function testFormShowsTheHandEditsOfEditTracksInTheResult(): void
+    {
+        $this->sampleFile();
+
+        $html = $this->renderingController()->form($this->post([
+            'audio' => ['order' => ['mode' => 'sort', 'rules' => [['by' => 'channels', 'direction' => 'descending']]]],
+            '_sample_file_id' => '11',
+            '_hand_edits' => (string) json_encode(['11' => ['1' => ['keep' => false]], '12' => ['0' => ['keep' => false]]]),
+        ]))->getBody();
+
+        self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
+        self::assertStringContainsString('1 kept, 1 removed', $html);
+    }
+
+    public function testBuilderInsideEditTracksShowsAndPostsTheHandEdits(): void
+    {
+        $this->repo->method('listAll')->willReturn(Result::successWithArray([]));
+        $this->samplePaths = [11 => '/m/Show/a.mkv'];
+        $this->sampleFile();
+        $handEdits = (string) json_encode(['11' => ['1' => ['keep' => false]]]);
+
+        $html = $this->renderingController()->builder(new Request('GET', '/b', ['file_ids' => '11', 'hand_edits' => $handEdits]))->getBody();
+
+        self::assertStringContainsString('name="_hand_edits" value="' . htmlspecialchars($handEdits, ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
+    }
+
     public function testFormWithNoFileSaysSo(): void
     {
         self::assertStringContainsString('No file is chosen yet.', $this->renderingController()->form($this->post([]))->getBody());

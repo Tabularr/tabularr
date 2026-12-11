@@ -239,7 +239,7 @@ $rowStyleTips = [
 
                 <div class="menu-group" data-table-options-group="column-display" data-table-options-rows>
                     <div class="menu-heading">Columns</div>
-                    <label class="menu-item table-options-row" data-tooltip="Fits columns to the rows the table or a tree folder opens with, which makes opening slower.">
+                    <label class="menu-item table-options-row" data-tooltip="Fits columns to the rows as the table loads them, which makes opening slower.">
                         <input type="checkbox" data-action-change="table-options.save-flag"
                                data-setting-key="ui.table_auto_expand_columns"
                                data-default="<?= $default('ui.table_auto_expand_columns') ?>"

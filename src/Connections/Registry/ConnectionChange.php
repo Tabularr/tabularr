@@ -52,10 +52,15 @@ enum ConnectionChange: string
         return sprintf("%s is off in %s's %s connection", $this->label(), AppVersion::NAME, $connection->name);
     }
 
-    /** The sentence that says where this permission is turned on. */
+    /**
+     * The sentence that says where this permission is turned on: in the dialog of the connection,
+     * which a person finds by the name they gave it on the Connections page, such as "Open Lab
+     * Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under
+     * Sonarr Permissions."
+     */
     public function turnOnIn(Connection $connection): string
     {
-        return sprintf('Turn it on under %s in ' . SettingsPath::Connections->value . '.', self::heading($connection->type));
+        return sprintf('Open %s on the %s page of Settings, and turn on %s under %s.', $connection->name, SettingsPath::Connections->page(), $this->label(), self::heading($connection->type));
     }
 
     /** The name of the dialog's switch. */

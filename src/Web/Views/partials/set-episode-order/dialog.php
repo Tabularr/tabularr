@@ -51,7 +51,7 @@ use App\Web\Presenters\ViewEscape;
  * @var ModalArt|null $art The series' artwork when the dialog covers one series, else null.
  * @var string $refusal Why nothing can be set, or ''.
  * @var string $putBackNote Why watch history cannot be put back, or ''.
- * @var string $putBackPlace Where the permission that puts it back is turned on, such as "Plex Permissions in Settings → Connections".
+ * @var string $putBackPlace The sentence that says where the permission that puts it back is turned on, such as "Open Lab Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.".
  * @var DateFormatter $dates The request's, so a day follows the date format of Settings.
  * @var array<int, KeptOrderSummary> $kept What was kept of each series in the order asked for, by title id.
  * @var list<int> $checked The series a person checked before the dialog was drawn again.
@@ -83,7 +83,7 @@ $subject = match (true) {
 $about = match (true) {
     $mode === SetEpisodeOrderController::PIN => ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.',
     // The help for several series stands at the top, over the list it is about.
-    $several                                 => ' A series whose order ' . $serverType . ' no longer offers when the task runs is left out.',
+    $several                                 => ' A series whose order ' . $serverType . ' no longer lists when the task runs is left out.',
     default                                  => '',
 };
 // For one series the Media Server menu and the refusal stand in the strip over the list, which series.php draws.
@@ -166,7 +166,7 @@ $commit = match ($mode) {
                                 ? 'Saves what every account watched of each series whose order change can move it, and puts back what the change moved.'
                                 : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> <?= LearnMore::html(HelpSubject::EpisodeOrderUnreadAccounts->topic(), $helpTopics ?? null, 'Why can some accounts not be put back?') ?></span>
                             <?php if ($putBackNote !== ''): ?>
-                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order.</span>
+                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr puts nothing back. <?= ViewEscape::escape(rtrim($putBackPlace, '.')) ?> before you set the order.</span>
                             <?php endif; ?>
                         </div>
                     </div>

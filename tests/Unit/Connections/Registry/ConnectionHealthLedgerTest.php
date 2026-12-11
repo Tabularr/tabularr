@@ -151,6 +151,25 @@ final class ConnectionHealthLedgerTest extends TestCase
     }
 
     /**
+     * A run that found a connection down asks it again only on an answer the monitor saw after
+     * that, so neither an answer from before nor a probe after it that failed reads as one.
+     */
+    public function testAnsweredSinceNeedsAnAnswerAfterTheTime(): void
+    {
+        $sonarr = self::connection('sonarr_main', 'sonarr', 'key-b');
+        $fingerprint = ConnectionHealthLedger::fingerprint($sonarr);
+        $this->observe(true, $fingerprint, '10', $sonarr->id);
+        self::assertFalse($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue(), 'An answer from before is no answer.');
+
+        $this->observe(false, $fingerprint, '30', $sonarr->id);
+        self::assertFalse($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue(), 'A failed probe after is no answer, though the status is still available.');
+
+        $this->observe(true, $fingerprint, '40', $sonarr->id);
+        self::assertTrue($this->ledger->answeredSince($sonarr, '2026-08-31 00:00:20.000')->getValue());
+        self::assertFalse($this->ledger->answeredSince(self::connection('sonarr_main', 'sonarr', 'key-new'), '2026-08-31 00:00:20.000')->getValue(), 'A row of an older key says nothing.');
+    }
+
+    /**
      * The monitor's unavailable connections, with the time each was lost and its latest
      * failure. A connection that is available, that was not asked about, or whose address or
      * key changed since its row was written is left out.

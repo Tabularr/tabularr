@@ -144,6 +144,18 @@ describe('applyStageSnapshot()', () => {
         expect(row('jellyfin')?.querySelector('[data-stage-icon]')?.className).toContain('fa-circle-xmark');
     });
 
+    it('marks a step that left part of its work undone as one with errors, never as done', () => {
+        applyStageSnapshot({
+            stages: [{key: 'jellyfin', label: 'Lab Jellyfin', state: 'partial', done: null, total: null, note: '1 account, 0 marks, 1 account not read'}],
+            tail: '',
+        });
+
+        expect(row('jellyfin')?.classList.contains('is-partial')).toBe(true);
+        expect(row('jellyfin')?.classList.contains('is-done')).toBe(false);
+        expect(row('jellyfin')?.querySelector('[data-stage-state]')?.textContent).toBe('done with errors');
+        expect(row('jellyfin')?.querySelector('[data-stage-icon]')?.className).toContain('fa-triangle-exclamation');
+    });
+
     it('keeps completed stage totals beside done', () => {
         applyStageSnapshot({
             stages: [{key: 'reconcile', label: 'Files', state: 'done', done: 120, total: 120, note: ''}],

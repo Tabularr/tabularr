@@ -1426,7 +1426,11 @@ final class TitleTagRuleServiceTest extends TestCase
         return $rows;
     }
 
-    /** A preview says what the rule asks in the filter builder's words, And and Or included. */
+    /**
+     * A preview says what the rule asks as a person says it, And and Or included, rather than in
+     * the builder's symbols, which read "No file matches: Title Kind = “Movie” or File Filename
+     * contains “2160p”" on develop 528e928e9.
+     */
     public function testAPreviewSaysTheRuleInTheBuildersWords(): void
     {
         $preview = $this->rules->previewConditions([
@@ -1435,7 +1439,22 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'no_file');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('No file matches: Title Kind = “Movie” or File Filename contains “2160p”', $preview->getValue()->explanation);
+        self::assertSame('A title matches when none of its files matches: Title Kind is Movie, or File Filename contains “2160p”.', $preview->getValue()->explanation);
+    }
+
+    /** A preview says the Same track conditions of a rule as one track with what it is. */
+    public function testAPreviewSaysTheConditionsOfOneTrackAsOneTrack(): void
+    {
+        $preview = $this->rules->previewConditions([
+            ['track' => 'same'] + $this->condition('video', 'width', 'gte', ['3840']),
+            ['track' => 'same'] + $this->condition('video', 'format', 'neq', ['PNG', 'V_MJPEG', 'JPEG']),
+        ], 'every_file');
+
+        self::assertTrue($preview->isSuccess(), $preview->getMessage());
+        self::assertSame(
+            'A title matches when every one of its files matches: it has a video track whose Width is 3840 or more and whose Format is not PNG, V_MJPEG, or JPEG.',
+            $preview->getValue()->explanation,
+        );
     }
 
     /** A preview names the files the rule looks at, so a person reads why a cover image does not count. */
@@ -1446,7 +1465,7 @@ final class TitleTagRuleServiceTest extends TestCase
         ], 'any_file', fileExtensions: '@VIDEO, .iso');
 
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
-        self::assertSame('Any file matches among the @video, iso files: Title Kind = “Movie”', $preview->getValue()->explanation);
+        self::assertSame('A title matches when any of its @video, iso files matches: Title Kind is Movie.', $preview->getValue()->explanation);
     }
 
     /** A rule that cannot be read keeps its queued titles for Sync Title Tags, and the others run. */

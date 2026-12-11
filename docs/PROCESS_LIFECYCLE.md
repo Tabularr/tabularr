@@ -891,9 +891,11 @@ two processes.
    were all answered within 0.3 s. On a Windows 11 guest with the same library and four workers
    in the Desktop install, the load added 75 MB of private memory and the restart gave back 76
    MB, back to what the server held after it started, and 9,698 health requests sent through the
-   restart were all answered within 0.61 s. The release's own log line counts only what the
-   allocator trim frees before the restart, which on Windows is nothing, so it reads "released 0
-   B" there.
+   restart were all answered within 0.61 s. The release's own debug line gives what the
+   allocator trim freed before the restart, which on Windows is nothing, and counts the workers
+   that restart to give back the rest, as "Idle release: 4 of 4 worker(s) released their caches,
+   the allocator trim freed 0 B before the restart, and 4 worker(s) restart to give the rest back
+   to the system, in 4 probe(s)."
 
 `WorkerActivity::countsAsActivity()` excludes `/api/v1/`, `/hooks/`, `/api/health`, the Plex
 metadata provider's address, the tray's poll, an open page's live-update token renewal, and the release probe itself, because machine

@@ -25,6 +25,7 @@ use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerNoItemReason;
 use App\MediaManager\Models\MediaManagerFolderRename;
@@ -184,7 +185,7 @@ class ServarrProcessor
         }
 
         // A connection the run cannot ask is owed the path, which it is sent once it answers.
-        if (!$this->mayAsk($context)) {
+        if (!$this->mayAsk($context, $oldTitlePath)) {
             $this->owedPaths->owe($context, $title['id'], $title['servarr_title_id'], $oldTitlePath, $newTitlePath, $this->notAskedSentence($context));
             return false;
         }
@@ -241,7 +242,7 @@ class ServarrProcessor
             );
             return true;
         }
-        if (!$this->mayAsk($context)) {
+        if (!$this->mayAsk($context, $titlePath)) {
             return false;
         }
 
@@ -258,6 +259,9 @@ class ServarrProcessor
         if ($reads !== null && $readPath !== null) {
             $waited = $this->servarrCommandProcessor->rescanAndWait($context, $itemId)->log($this->resultHandler, __METHOD__);
             if (!$waited->isSuccess()) {
+                // A connection the rescan found down names the title in the run's closing line.
+                $this->mayAsk($context, $titlePath);
+
                 return false;
             }
             $reads->add($context->getType(), $readPath);
@@ -267,6 +271,8 @@ class ServarrProcessor
 
         $commandName = $context->getRescanCommand();
         if (!$this->servarrCommandProcessor->sendRescanCommand($context, $itemId, $commandName)) {
+            $this->mayAsk($context, $titlePath);
+
             return false;
         }
 
@@ -310,7 +316,7 @@ class ServarrProcessor
         if (!$found->isSuccess()) {
             return $found->getFailureReason() === MediaManagerNoItemReason::NotMatched
                 ? Result::commandFailure($found->getMessage(), LogLevel::Warning)->withFailureReason(MediaManagerNoItemReason::NotMatched)
-                : Result::commandFailure($found->getMessage(), $this->failureLevel($context));
+                : Result::commandFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
 
         return Result::successWithObject(new ServarrTitleRef($context, Cast::toInt($found->getValue()['id'])));
@@ -332,7 +338,7 @@ class ServarrProcessor
             return Result::successWithBool(false, $found->getMessage(), LogLevel::Debug);
         }
         if (!$found->isSuccess()) {
-            return Result::commandFailure($found->getMessage(), $this->failureLevel($context));
+            return Result::commandFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
         $item = $found->getValue();
         $itemId = Cast::toInt($item['id']);
@@ -357,7 +363,7 @@ class ServarrProcessor
             return Result::successWithBool(false, $found->getMessage(), LogLevel::Debug);
         }
         if (!$found->isSuccess()) {
-            return Result::commandFailure($found->getMessage(), $this->failureLevel($context));
+            return Result::commandFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
         $item = $found->getValue();
         $itemId = Cast::toInt($item['id']);
@@ -424,7 +430,7 @@ class ServarrProcessor
     public function languageIds(string $titlePath): ?array
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
-        if ($context === null || !$this->mayAsk($context)) {
+        if ($context === null || !$this->mayAsk($context, $titlePath)) {
             return null;
         }
 
@@ -516,7 +522,7 @@ class ServarrProcessor
             return Result::noOp($found->getMessage(), LogLevel::Debug);
         }
         if (!$found->isSuccess()) {
-            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context));
+            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
         $item = $found->getValue();
 
@@ -542,7 +548,7 @@ class ServarrProcessor
             return Result::noOp($found->getMessage(), LogLevel::Debug);
         }
         if (!$found->isSuccess()) {
-            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context));
+            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
 
         return $this->servarrFolderRenameProcessor->moveTitleDirectory($context, $found->getValue(), $folderName);
@@ -559,7 +565,7 @@ class ServarrProcessor
         if ($context === null) {
             return Result::dependencyFailure('No media manager owns this title');
         }
-        if (!$this->mayAsk($context)) {
+        if (!$this->mayAsk($context, $newTitlePath)) {
             return Result::dependencyFailure($this->notAskedSentence($context), LogLevel::Debug);
         }
 
@@ -590,7 +596,7 @@ class ServarrProcessor
             return Result::noOp($found->getMessage(), LogLevel::Debug);
         }
         if (!$found->isSuccess()) {
-            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context));
+            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
         }
 
         return $this->servarrFolderRenameProcessor->suggestFolder($context, $found->getValue());
@@ -666,7 +672,7 @@ class ServarrProcessor
      */
     private function resolveIn(ServarrContext $context, string $titlePath, string $origin, bool $sendOwedFolder = true): Result
     {
-        if (!$this->mayAsk($context)) {
+        if (!$this->mayAsk($context, $titlePath)) {
             /** @var Result<array<string, mixed>> */
             return Result::commandFailure($this->notAskedSentence($context), LogLevel::Debug);
         }
@@ -678,20 +684,21 @@ class ServarrProcessor
      * The level of a title's failure: a warning, or debug once the open run asks the connection
      * nothing more, because its closing line then names the connection and why.
      */
-    private function failureLevel(ServarrContext $context): LogLevel
+    private function failureLevel(ServarrContext $context, string $titlePath): LogLevel
     {
-        return $this->mayAsk($context) ? LogLevel::Warning : LogLevel::Debug;
+        return $this->mayAsk($context, $titlePath) ? LogLevel::Warning : LogLevel::Debug;
     }
 
     /**
-     * Whether the open run, if any, may ask the context's connection. A failed request changes the
-     * answer, so it is read again after each request.
+     * Whether the open run, if any, may ask the context's connection about the title at
+     * `$titlePath`. A failed request changes the answer, so it is read again after each request,
+     * and a title the run does not ask about is named by its folder in the run's closing line.
      *
      * @phpstan-impure
      */
-    private function mayAsk(ServarrContext $context): bool
+    private function mayAsk(ServarrContext $context, string $titlePath): bool
     {
-        return $this->runWatch?->mayAsk($context->getConnectionKey()) ?? true;
+        return $this->runWatch?->mayAsk($context->getConnectionKey(), basename(PathNormalizer::toUnix($titlePath))) ?? true;
     }
 
     /** The open run's sentence for a connection it does not ask, such as "Lab Sonarr did not answer." */

@@ -2,6 +2,7 @@
  * Tests for condition-rows.js flat-list rendering.
  */
 
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
 import {closeColumnPicker} from "app/column-picker";
 import {getComboboxFromElement} from "app/combobox";
@@ -278,6 +279,19 @@ describe('a rule and its column', () => {
         rowOf(0).querySelector('[data-action="open-column"]').click();
         expect(document.querySelector('.columns-picker input[type="checkbox"]')).toBeNull();
         expect(document.querySelector('[data-columns-field="audio.language"]').getAttribute('aria-current')).toBe('true');
+    });
+
+    /**
+     * A rule dialog leaves the Column cell about 130 pixels, where develop 528e928e9 cut the name
+     * in the middle, as "V... HDR Format" and "S... ...ormalized". The cell wraps the whole name
+     * onto a second line rather than cut it, so it reads without its tooltip.
+     */
+    it('wraps the whole column name in its cell rather than cut it', () => {
+        expect(rowOf(0).querySelector('[data-role="column"] .columns-picker-trigger').classList.contains('columns-picker-trigger--wrap')).toBe(true);
+        const css = readFileSync('web/assets/css/app/columns-picker.css', 'utf8');
+        expect(css).toMatch(/\.columns-picker-trigger--wrap \{[^}]*height: auto;/);
+        expect(css).toMatch(/\.columns-picker-trigger--wrap \.columns-picker-trigger-label \{[^}]*white-space: normal;/);
+        expect(css).toMatch(/\.columns-picker-trigger--wrap \.columns-picker-trigger-source,\s*\.columns-picker-trigger--wrap \.columns-picker-trigger-field \{[^}]*overflow: visible;[^}]*white-space: normal;[^}]*direction: ltr;/);
     });
 
     it('starts over on a column of another source and redraws its own row alone', async () => {

@@ -107,7 +107,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong id="setting-title-ui-table-auto-expand-columns">Auto-expand Columns</strong>
-                <span class="settings-row-desc">When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and when a folder opens in Tree View, they widen to fit its files. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes.</span>
+                <span class="settings-row-desc">When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and they widen to fit the rows that load as you scroll and the files of a folder you open in Tree View. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('ui.table_auto_expand_columns', $isBool($val('ui.table_auto_expand_columns') ?? $def('ui.table_auto_expand_columns'))) ?>

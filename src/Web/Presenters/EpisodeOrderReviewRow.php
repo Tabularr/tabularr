@@ -428,8 +428,9 @@ final readonly class EpisodeOrderReviewRow
      * while no order is counted. Each order row, TheTVDB's included, also says how many files it
      * holds at their own numbers as `fit`, `3 of 3`, or '' while its counts are not stored, whether
      * that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
-     * offered, After a refresh, or '' where no Plex offers orders for the series and for
-     * TheTVDB's orders, whose words the view gives from the day Plex stopped offering them.
+     * offered, After a refresh, or '' where no Plex offers orders for the series. One of TVDB's
+     * orders that Plex lists says {@see EpisodeOrderLine::NO_LONGER_UPDATED} instead of Offered,
+     * because Plex still offers it but gets no new data from TVDB.
      * `plexColumn` says whether a Plex server shows the series, so the In Plex column stands for a series
      * whose only orders are TheTVDB's as well.
      * `displayServers` names each Jellyfin and Emby server that holds the series, each a column of
@@ -495,7 +496,11 @@ final readonly class EpisodeOrderReviewRow
                 'wishServer' => $setter === null ? '' : ($setter->typeLabel !== '' ? $setter->typeLabel : $setter->name),
                 'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
-                'inPlex'  => $tvdb || $this->serverOrder === '' ? '' : self::offeredWords($line->offered),
+                'inPlex'  => match (true) {
+                    $this->serverOrder === ''                              => '',
+                    $tvdb && $line->offered === EpisodeOrderLine::OFFERED  => EpisodeOrderLine::NO_LONGER_UPDATED,
+                    default                                                => self::offeredWords($line->offered),
+                },
                 'plexNow' => $this->serverOrder === '' ? '' : $line->inPlexNow,
                 'inDisplay' => array_map(static fn(EpisodeOrderUser $server): string => match (true) {
                     !$server->listsRead                      => '',
@@ -698,9 +703,9 @@ final readonly class EpisodeOrderReviewRow
      *
      * @return list<EpisodeOrderReach>
      */
-    public function reaches(int $card, DateFormatter $dates, ?string $today = null): array
+    public function reaches(int $card, DateFormatter $dates): array
     {
-        return EpisodeOrderReaches::of($this, $card, $dates, $today);
+        return EpisodeOrderReaches::of($this, $card, $dates);
     }
 
     /**

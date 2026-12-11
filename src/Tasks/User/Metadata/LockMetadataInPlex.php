@@ -39,7 +39,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',
-    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'left unchanged'],
+    resultWords  : ['row' => 'series or movie', 'rows' => 'series and movies', 'blocked' => 'not locked'],
     key          : '20c92dd9',
     label        : 'Lock Titles and Summaries in Media Servers',
     writesFiles  : false,
@@ -168,6 +168,12 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
     protected function fact(string $fields): MetadataChangeFact
     {
         return MetadataChangeFact::mediaServerFieldsLocked($fields);
+    }
+
+    #[\Override]
+    protected function verb(): string
+    {
+        return 'locked';
     }
 
     private static function groupKey(string $titlePath): string

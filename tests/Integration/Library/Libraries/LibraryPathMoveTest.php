@@ -19,6 +19,7 @@ use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\SystemMonotonicClock;
@@ -221,6 +222,141 @@ final class LibraryPathMoveTest extends TestCase
         );
         self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NOT NULL'));
         self::assertNull($this->db()->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . HeldConfigRemoval::KEY_AFFECTED . "' AND deleted_at IS NULL"), 'No removal is held.');
+    }
+
+    /**
+     * A path moved into a library that retired a row of it keeps one row there, the row it
+     * brought with its first scan, so the next save of that library works.
+     *
+     * Movies holds two paths, a new library takes one of them with Move to Library, the path is
+     * removed from the new library and added to Movies again, which gives it a new row, and Move
+     * to Library takes that row back to the new library, which still holds the retired one. Were
+     * the retired row kept, the next save would read it for the path, revive it beside the live
+     * one, and the database would refuse the save.
+     */
+    public function testAPathMovedIntoALibraryThatRetiredItKeepsOneRowAndTheNextSaveWorks(): void
+    {
+        $uhd = static fn(array $paths): array => ['id' => 'movies-uhd', 'name' => 'Movies UHD', 'paths' => $paths];
+        $movies = fn(array $paths): array => ['id' => 'movies', 'name' => 'Movies', 'paths' => $paths];
+        $films = ['id' => 'films', 'name' => 'Films', 'paths' => [$this->pathEntry($this->other)]];
+        $moved = $this->pathEntry($this->moved);
+        $kept = $this->pathEntry($this->kept);
+
+        foreach ([
+            'the new library' => [$movies([$moved, $kept]), $films, $uhd([])],
+            'Move to Library' => [$movies([$kept]), $films, $uhd([$moved])],
+            'the path removed from the new library' => [$movies([$kept]), $films, $uhd([])],
+            'the path added to Movies again' => [$movies([$kept, $moved]), $films, $uhd([])],
+            'Move to Library again' => [$movies([$kept]), $films, $uhd([$moved])],
+        ] as $step => $entries) {
+            $saved = $this->sync()->saveLibraries($entries);
+            self::assertTrue($saved->isSuccess(), $step . ': ' . $saved->getMessage());
+        }
+
+        $rows = $this->pathRows($this->libraryId('movies-uhd'), $this->moved);
+        self::assertCount(1, $rows, 'The library the path moved to holds one row of it.');
+        self::assertNull($rows[0]['deleted_at']);
+        self::assertSame(self::FIRST_SCAN, $rows[0]['first_scan_started_at'], 'The path keeps its first scan.');
+
+        $saved = $this->sync()->saveLibraries([$movies([$kept]), $films, $uhd([$moved]), ['id' => 'foreign-shows', 'name' => 'Foreign Shows', 'paths' => []]]);
+
+        self::assertTrue($saved->isSuccess(), 'The next save of the libraries works: ' . $saved->getMessage());
+        self::assertSame($rows, $this->pathRows($this->libraryId('movies-uhd'), $this->moved));
+    }
+
+    /** @return iterable<string, array{string, ?string}> */
+    public static function retiredRows(): iterable
+    {
+        yield 'the retired row spelled as the live one' => ['same', null];
+        yield 'the retired row spelled in other letter cases' => ['upper', null];
+        yield 'the retired row holding the first scan the live one lacks' => ['same', self::FIRST_SCAN];
+    }
+
+    /**
+     * A library that already holds a live row and a retired row of one path, which a move left
+     * before the move folded them, saves, because the sync keeps the live row and never revives the retired one, whatever
+     * order the database reads them in and in whatever letter case the retired row spells the path.
+     * The save folds the retired row into the live one, which keeps the first scan either had.
+     */
+    #[DataProvider('retiredRows')]
+    public function testASaveKeepsTheLiveRowOfAPathThatAlsoHasARetiredRow(string $spelling, ?string $retiredFirstScan): void
+    {
+        $movies = $this->libraryId('movies');
+        $live = $this->pathRows($movies, $this->moved);
+        self::assertCount(1, $live);
+        if ($retiredFirstScan !== null) {
+            $this->db()->exec('UPDATE library_paths SET first_scan_started_at = NULL WHERE id = ' . Cast::toInt($live[0]['id']));
+        }
+        $retiredPath = $spelling === 'upper' ? strtoupper($this->moved) : $this->moved;
+        $insert = $this->db()->prepare("INSERT INTO library_paths (library_id, path, media_type, title_depth, deleted_at, first_scan_started_at) VALUES (:library, :path, 'movie', 1, '2026-11-20 10:00:00', :started)");
+        self::assertNotFalse($insert);
+        $insert->bindValue(':library', $movies, SQLITE3_INTEGER);
+        $insert->bindValue(':path', $retiredPath, SQLITE3_TEXT);
+        $insert->bindValue(':started', $retiredFirstScan, $retiredFirstScan === null ? SQLITE3_NULL : SQLITE3_TEXT);
+        self::assertNotFalse($insert->execute());
+
+        $saved = $this->sync()->saveLibraries($this->entries(moved: false));
+
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        $rows = $this->pathRows($movies, $this->moved);
+        self::assertCount(1, $rows, 'The retired row is folded into the live one.');
+        self::assertSame($live[0]['id'], $rows[0]['id'], 'The live row stays the path\'s row.');
+        self::assertNull($rows[0]['deleted_at']);
+        self::assertSame(self::FIRST_SCAN, $rows[0]['first_scan_started_at'], 'The path keeps the first scan it had.');
+    }
+
+    /**
+     * A save the database refuses tells the reader which library and which path it could not
+     * save, and that nothing was saved, rather than only that the database reported an error. The
+     * database's own words stay in the cause, which the log keeps.
+     */
+    public function testAFailedSaveNamesTheLibraryAndThePathItCouldNotSave(): void
+    {
+        $before = $this->state();
+        self::assertTrue($this->db()->exec(
+            "CREATE TRIGGER refuse_the_move BEFORE UPDATE OF library_id ON library_paths
+             BEGIN SELECT RAISE(ABORT, 'refused for the test'); END",
+        ));
+
+        $saved = $this->sync()->saveLibraries($this->entries(moved: true));
+
+        self::assertTrue($saved->isFailure());
+        $expected = 'Tabularr could not save the path "' . $this->moved . '" of the library "Films", because the database refused the change. Nothing was saved, and the log has the reason the database gave.';
+        self::assertSame($expected, $saved->getMessage());
+        self::assertSame($expected, ReaderMessage::of($saved));
+        self::assertStringContainsString('refused for the test', (string) $saved->getCause()?->getMessage());
+        self::assertSame($before, $this->state(), 'Nothing was saved.');
+    }
+
+    /**
+     * A path entry of config.json, a movie folder Radarr manages.
+     *
+     * @return array<string, mixed>
+     */
+    private function pathEntry(string $path): array
+    {
+        return ['path' => $path, 'media_type' => 'movie', 'title_depth' => 1, 'connection_id' => 'radarr', 'media_servers' => [], 'inotify_enabled' => false];
+    }
+
+    /**
+     * Every row of the library that holds the path, in any letter case, live or retired.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pathRows(int $libraryId, string $path): array
+    {
+        $statement = $this->db()->prepare('SELECT id, path, deleted_at, first_scan_started_at FROM library_paths WHERE library_id = :library AND lower(path) = lower(:path) ORDER BY id');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':library', $libraryId, SQLITE3_INTEGER);
+        $statement->bindValue(':path', $path, SQLITE3_TEXT);
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**

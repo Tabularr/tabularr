@@ -36,4 +36,11 @@ enum StageState: string
      * nothing to do. Only a producer may say it.
      */
     case Failed = 'failed';
+
+    /**
+     * Ran and finished, and left part of its work undone, such as a server with one account that
+     * could not be read. It is a state of its own, because a step with errors never shows the
+     * check mark of a step that did all its work. Only a producer may say it.
+     */
+    case Partial = 'partial';
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Core\Utils\DateFormatter;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
@@ -192,23 +193,32 @@ final class OrderPreviewTest extends TestCase
     }
 
     /**
-     * An order Plex stopped offering carries the words Order Now says of it, so the menu and both
-     * columns agree before a person chooses it.
+     * 496-PLEX-TVDB-ORDERS-STAY-SETTABLE: an order Plex marks Deprecated is offered in the menu by
+     * Plex's own name, and choosing it for a series that goes on says what it costs, which a series
+     * that ended or another order does not.
      */
-    public function testAnOrderPlexStoppedOfferingSaysSoInTheMenu(): void
+    public function testAnOrderPlexMarksDeprecatedIsOfferedByPlexsNameAndSaysItsCost(): void
     {
         $show = new ServerShow('900', 'plex://show/5d9c', 'Some Show', 2019, '1', 'Library 1', 'tvdbAiring', [
-            new ShowOrder('tvdbAiring', 'TheTVDB (Aired)', stopped: true),
-            new ShowOrder('tvdbDvd', 'TheTVDB (DVD)', stopped: true),
-            new ShowOrder('tmdbAiring', 'The Movie Database (Aired)'),
+            ShowOrder::of('tvdbAiring', 'Deprecated - TheTVDB (Aired)'),
+            ShowOrder::of('tvdbDvd', 'Deprecated - TheTVDB (DVD)'),
+            ShowOrder::of('tmdbAiring', 'The Movie Database (Aired)'),
         ], 'tmdbAiring', null, 3);
 
         self::assertSame([
-            'TheTVDB (Aired), Plex stopped offering it',
-            'TheTVDB (DVD), Plex stopped offering it',
+            'Deprecated - TheTVDB (Aired)',
+            'Deprecated - TheTVDB (DVD)',
             'The Movie Database (Aired)',
             'Library Default',
         ], array_column((new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null))->choices(), 'label'));
+
+        $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
+        self::assertSame(
+            'This series has not ended, and Plex has gotten no new data from TVDB since 2026-12-03, so new episodes and changes at TVDB do not reach Plex in this order.',
+            (new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null, goesOn: true))->deprecatedCost($dates),
+        );
+        self::assertSame('', (new OrderPreview(1, 'Some Show', [$show], 'tvdbDvd', '', null))->deprecatedCost($dates), 'A series that ended gets no new episodes anywhere.');
+        self::assertSame('', (new OrderPreview(1, 'Some Show', [$show], 'tmdbAiring', '', null, goesOn: true))->deprecatedCost($dates));
     }
 
     /**

@@ -30,15 +30,13 @@ All notable changes to this project are documented here. The format follows
   file at the exact half and hold the parts in Staged Files. To keep splitting such files, turn on
   Allow Unconfirmed Cuts, under Advanced in the task's options, and keep Auto-accept Output off when
   you want to check the parts before they replace the original.
-- **Tasks — Run Fetch Other Orders once after you update, so every series gets its episode orders.**
-  Tabularr now holds every episode order TMDB and TVDB offer for each series, such as TVDB's DVD
-  and Absolute, and a scan fetches them for each series it finds, but not for a series it found
-  before this update. Run Fetch Other Orders from Run Task once. It asks only for the orders
-  Tabularr does not hold, and on a library of about 10,900 series it sends about 49,000 requests
-  over about 45 minutes, so let it run while you go on using Tabularr.
 
 ### Added
 
+- **UI — Each icon in the Used By column of a season table opens the series in that app.** Sonarr's
+  icon and each Plex, Jellyfin, and Emby server's icon open the series' page in that app in a new
+  tab, and Tabularr's opens the series in Tabularr. Its tooltip still says why the app uses the
+  order and adds where a click goes. An app with no address keeps a plain icon.
 - **UI — Sync to Audio says how sure it is in a word.** The How Sure fact and the column of the
   parts table say Sure, Fairly sure, or Not sure, instead of how many times better the best place
   is than the next, and the tooltip gives that figure with the one Tabularr needs. Fairly sure
@@ -212,9 +210,15 @@ All notable changes to this project are documented here. The format follows
   is listed.
 - **Tasks — Fetch Other Orders fetches the episode orders of the whole library.**
   The new Fetch Other Orders task, under Run Task, fetches the episode orders TMDB and TVDB offer
-  for every series whose orders Tabularr does not hold yet. Run it once after this update, so the
-  series a scan found before it get their orders too. A series whose orders Tabularr holds costs no
-  request, and a run that stops partway leaves the rest for the next run.
+  for every series whose orders Tabularr does not hold yet. Tabularr runs it once by itself in the
+  background after an update from 0.1.0-beta, so the series a scan found before the update get
+  their orders too, and the task list shows the run. On a library of about 10,900 series it sends
+  about 49,000 requests over about 45 minutes, so go on using Tabularr while it runs. It asks only
+  the providers whose connections are on, a run that its time limit stops leaves the rest for the
+  next run until every series is done, and a new install never runs it. A series that TMDB or TVDB
+  did not answer for keeps that run owed, its closing line says how many series wait for which
+  provider, and Tabularr asks them again by itself after a wait until every series has had an
+  answer. A series whose orders Tabularr holds costs no request.
 
 - **UI — Each TMDB and TVDB order on an Episode Matching card has its provider's mark.** In the
   Episodes in Each Season column, a name that starts with TMDB, such as TMDB Aired, has TMDB's
@@ -540,6 +544,23 @@ All notable changes to this project are documented here. The format follows
   the check now says No sync found instead of moving every line by the one shift. On the subtitle
   sync corpus this refuses 45 of the 76 wrong answers that took that path, and none of the right
   ones.
+- **UI — The Media Tracks column presets show each track's format.** Media Tracks, Video Tracks,
+  Audio Tracks, and Subtitle Tracks show the audio and subtitle Format, such as AAC or VobSub,
+  where they showed the codec ID, show no Codec column for the video track, and head the video
+  track's ID column ID. A copy of one of them that you saved from its template and never changed
+  takes the same columns when you update, and a copy you changed keeps what you chose.
+- **UI — A track edit you put back in Edit Tracks no longer holds off a preset.** Clicking the
+  trash twice, setting a flag and clearing it, or typing a title or a language back to what the
+  track had leaves the track to the presets, so a preset you choose afterwards changes it as the
+  Tracks Preset Builder's Result shows.
+- **Connections — Tabularr sets a series in Plex to every order Plex lists for it, TheTVDB's
+  included.** Plex still offers "Deprecated - TheTVDB (Aired)", "(DVD)", and "(Absolute)", but
+  Set Episode Order, Set in Plex on an Episode Matching card, and Write .plexmatch Files treated
+  them as gone after December 3, 2026. Whether Tabularr sets an order now comes only from the
+  orders the server lists for the series when Tabularr reads it, for Plex, Jellyfin, and Emby
+  alike. Where you choose one of TVDB's orders for a series that has not ended, Tabularr warns that
+  Plex gets no new data from TVDB, so new episodes and changes at TVDB do not reach Plex in that
+  order.
 - **UI — The speech alerts name the lines.** New Subtitles, Edit Subtitles, and the step say
   Lines 2.8 s late, Lines 2.8 s early, Lines drift 1.2 s, and Lines in 5 parts instead of naming
   the audio, and a check that found no place to move the lines says No sync found, with a tooltip
@@ -1015,7 +1036,7 @@ All notable changes to this project are documented here. The format follows
   icon in Used By marks it, and the On Disk row is the only bold row of the table, because every
   order is compared with it.
 - **UI — Each media server's panel on an Episode Matching card says what the server shows.** What
-  Each Media Server Shows under the card and the line about Plex no longer offering TVDB's orders
+  Each Media Server Shows under the card and the line about TVDB's orders in Plex
   are gone, and each server's panel says how many of the files it shows as the right episode, with
   the media servers' panels together after Tabularr's. Set in Plex says how many files Plex would
   show as the right episode in the order, and warns first when that is fewer than Plex shows now. A
@@ -1205,10 +1226,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — Title Matching names where Tabularr's own values came from.** The column of what Tabularr
   knows of a title is headed, for example, *In Tabularr (from Sonarr)*, after the source that gave
   the most of the title's details, and pointing at the heading lists how many each source gave.
-- **UI — Set Episode Order in Plex holds the whole count in its chip and names an order Plex
-  stopped offering.** The result of a series reads as one chip, such as "12 not right of 89", the
-  reason a series cannot be set is muted text, and the *New Order* menu marks an order Plex stopped
-  offering with the words *Order Now* uses. The *Changed in Plex* view of *Episode Matching* is named
+- **UI — Set Episode Order in Plex holds the whole count in its chip and names each order as Plex
+  does.** The result of a series reads as one chip, such as "12 not right of 89", the reason a
+  series cannot be set is muted text, and the *New Order* menu names each order by Plex's own name,
+  "Deprecated" included. The *Changed in Plex* view of *Episode Matching* is named
   *Set in Plex*.
 
 - **UI — A note that explains how something works has an X that hides it.** The notes above the
@@ -1309,9 +1330,10 @@ All notable changes to this project are documented here. The format follows
   a series' name are gone, and the line under it says whether the series continues, how many
   seasons and episodes it has, and its TMDB and TVDB IDs with their links and copy buttons. The
   row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
-  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of an
-  order Plex stopped offering reads "Library Default, but Plex stopped offering it", with the date
-  in its tooltip. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of one
+  of TVDB's orders reads "No longer updated", and its tooltip says that Plex has gotten no new data
+  from TVDB since December 3, 2026. The row of the TVDB order Plex shows the series in says it too,
+  under All right or the count of wrong files, and its Plex panel says why under Done. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
   seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
   remembered, and the captions are in the normal text color with only Baseline and Compared in
   color.
@@ -1518,9 +1540,9 @@ All notable changes to this project are documented here. The format follows
   from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
   TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
   *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and on TVDB's, where it said *Until
-  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
-  the warning of Set Episode Order in Plex now says too.
+  library's order where the series follows its library, and *No longer updated* on one of
+  TVDB's orders Plex still lists, because Plex has gotten no new data from TVDB since December 3,
+  2026, as the warning of Set Episode Order in Plex now says too.
 
 - **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
   tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
@@ -2290,6 +2312,90 @@ All notable changes to this project are documented here. The format follows
   lines at the join move to the part they belong with, and lines that still cross keep their times,
   written in the order they start in an SRT or WebVTT file. On the subtitle sync corpus no answer is
   refused this way any more, where 166 were, 88 of them right.
+- **UI — Auto and Fit Content columns fit every row you scroll to.** With Auto-expand Columns on,
+  Flat View and Folder View fitted their Auto and Fit Content columns to the first 200 rows alone,
+  so a column such as Subtitle Format stayed as narrow as those rows needed and cut values such as
+  VobSub | ASS | VobSub further down. They now widen to each block of rows that loads, to the
+  values a folder row shows, and to text a font draws wider once it has loaded, and a window
+  narrower than 1,600 pixels no longer shrinks an Auto column below the rows it was fitted to.
+- **UI — The Tracks Preset Builder's Result shows your edits in Edit Tracks.** A track you kept or
+  removed by hand, and a language, title, or flag you set by hand, show in the Result as Apply to
+  These Tracks and Apply Edits leave them, and the track's tooltip says it was your edit, where
+  the Result showed the preset alone.
+- **UI — Edit Tracks says when your edit keeps a preset from changing a track.** A notice above
+  the file's tracks names each track your edit holds back and what the preset would do to it, and
+  Let the Preset Change It drops those edits as one step Undo takes back.
+- **Library — Libraries save again after a path moved back into a library that had removed it.**
+  When Move to Library on the Libraries page moved a path into a library that had held the path
+  before and removed it, the library kept both records of the path, and every later save of the
+  libraries, such as adding a library, failed with "The database reported an error." A save now
+  keeps the path's current record and never revives the old one, the same when the two spell the
+  path in different letter cases.
+- **Library — Move to Library keeps one record of a path in the library it moves to.** A path moved
+  into a library that had removed it before keeps the record it brings, with its first scan and its
+  media servers, and the library's old record of the path is folded into it, so the library never
+  holds the path twice.
+- **Library — Updating folds the old record of a path that a library holds twice.** The update
+  folds each old record of a path into the current record of that path in the same library, so a
+  library that a move left with both saves again. The current record keeps its first scan, its
+  media servers, and every file under it, and it takes the old record's first scan when it had none
+  and Tabularr still holds files under the path, so the library does not wait for Start First Scan.
+- **Library — A library save that fails says which library and path it could not save.** The
+  dialog names the library, and the path when one path failed, says when the reason is that the
+  database already holds that path, and says that nothing was saved, where it said only that the
+  database reported an error. The log line names them too, and the database's own reason stays in
+  the log.
+- **UI — The Plex panel of an Episode Matching card no longer says a series left the server when
+  only its connection cannot be used.** With the connection turned off or missing its address or
+  token, the panel says what the last read found, such as "Plex shows all 60 files as the right
+  episode.", where it went on to say "That series is no longer on the media server."
+- **UI — The Events page counts one new event as one.** Its button reads "1 New Event" where it
+  read "1 New Events".
+- **UI — An Events row says each fact once and leaves the request to the log file.** A row about a
+  connection that did not answer reads "Lab Jellyfin did not answer at 192.168.1.142:8096; nothing
+  is accepting connections there." where it said that Lab Jellyfin did not answer, then said it
+  again with the address, and then showed the request's method, its address, and the transfer
+  library's own words. The log file keeps all of it.
+- **Tasks — Lock and Unlock Titles and Summaries in Media Servers say one outcome in one
+  wording.** The first series or movie the run could not finish is an Events row that names it,
+  where the row said "The series or movie could not be finished." without saying which. The run's
+  message says what the run did about a server that did not answer in the words its counts use, as
+  "Lab Jellyfin did not answer, so the run locked nothing more on it.", and the counts say "not
+  locked" or "not unlocked" on the Task Dashboard, on the command line, and on the Events page,
+  where they said "left unchanged" beside a message that said every series was left as it was.
+- **Tasks — Rename from MediaInfo's dry run says only what is true for a file that keeps its
+  name.** It reads "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps
+  WEBDL-1080p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection.",
+  followed by where to turn the setting on, where it spoke of a new name the file was not given.
+- **UI — An Auto Tagging rule's conditions read as a sentence.** The rule editor, the rule's
+  Preview dialog, and Preview Matches say the conditions as a person says them, such as "it has a
+  video track whose Width is 3840 or more and whose Format is not PNG, V_MJPEG, or JPEG" and "it has
+  no subtitle track in English that is not forced", for every track choice and every comparison,
+  where they showed the builder's words and symbols.
+- **UI — The Column picker in a rule's conditions shows the whole column name.** A long name wraps
+  onto a second line in the picker at the dialog's width, where the picker cut it in the middle, and
+  the Track box beside it shows No Track whole in a narrow window, where it cut the words short.
+- **Tasks — A step that left part of its work undone is marked as a step with errors.** When Save
+  Watch History could not read one account of a server, the server's step shows the mark of a step
+  with errors and "done with errors" in the Task Monitor, where it showed a green check and
+  "done". An account the server deleted while the run read it is said to be gone, as "The server
+  no longer has this account.", where the run said the server answered with an error of its own.
+- **Connections — A message about a permission names the connection and the page.** A task or a
+  dialog that needs a permission turned on reads "Open Lab Sonarr on the Connections page of
+  Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.", where it said
+  "Turn it on under Sonarr Permissions in Settings → Connections".
+- **Connections — A file task asks Sonarr, Radarr, or Lidarr again once it answers.** A task such
+  as Rename from MediaInfo that met a media manager that did not answer stopped asking it for the
+  rest of the run. It now asks again once the connection monitor has seen the manager answer, and
+  its closing message names only the titles the manager was not told about.
+- **Diagnostics — The idle release's debug line says what its figure counts.** It reads "Idle
+  release: 4 of 4 worker(s) released their caches, the allocator trim freed 0 B before the restart,
+  and 4 worker(s) restart to give the rest back to the system", where "released 0 B" read as
+  nothing given back.
+- **Deploy — A silent Windows install from an SSH session or a remote management tool finds its
+  account.** The Desktop shape runs for the person signed in at the computer's screen, or for the
+  account running Setup as Windows names it, so an install from such a session no longer stops
+  with "WORKGROUP\lab is not an account" and needs no /LOGONUSER.
 - **Processing — Sync to Audio no longer takes out a line that runs over a join.** When two parts
   of a subtitle moved a second or so apart, a long line at the end of the first part that ran past
   the start of the second was taken out as a line of a scene the video lacks, though it was in its
@@ -2322,7 +2428,7 @@ All notable changes to this project are documented here. The format follows
   consequence rather than with the times.
 - **Tasks — Lock Titles and Summaries in Media Servers counts series and movies, and says what
   happened to those it left.** Its closing line reads "4 of 961 series and movies failed and 957
-  were left unchanged" where it counted files that "were blocked", and a series on a server the
+  were not locked" where it counted files that "were blocked", and a series on a server the
   run asks nothing more, because it did not answer earlier or the connection monitor holds it
   unavailable, is left as it was with the reason "Lab Jellyfin was not asked" rather than counted as
   a failure. Unlock Titles and Summaries in Media Servers counts the same way, and Ask Connections to
@@ -2804,11 +2910,12 @@ All notable changes to this project are documented here. The format follows
   for changes", "Not read from Plex yet", and "Plex sets these series to the new order". Each of
   these sentences now names the media server the dialog is for.
 
-- **Connections — Write .plexmatch Files writes the hints of a series whose only fitting order is TheTVDB's.**
-  Plex stopped offering TheTVDB's orders on December 3, 2026, but the task still counted a TVDB
+- **Connections — Write .plexmatch Files writes the hints of a series that goes on and fits only TheTVDB's order.**
+  Plex has gotten no new data from TheTVDB since December 3, 2026, but the task still counted a TVDB
   order Plex listed as one that fits, so it skipped such a series and said to set that order in
-  Plex, which Tabularr can no longer do. A TVDB order now counts only before that day, so the task
-  writes the hints, and the .plexmatch panel of an Episode Matching card offers them.
+  Plex, where the series' next episodes would not arrive. A TVDB order now counts only for a series
+  that ended, so the task writes the hints of a series that goes on, says why when it skips one
+  that ended, and the .plexmatch panel of an Episode Matching card offers them.
 
 - **Tasks — Find Tracks Longer Than Video skips a file with no track of the kind it compares.** With
   Tracks to Compare at Audio or Subtitles, a file with no such track read "Every subtitle track
@@ -3131,7 +3238,7 @@ All notable changes to this project are documented here. The format follows
   and its tooltip says why. It replaces the Used in Tabularr tag, which said "from Sonarr" when
   Sonarr named only a kind of order: Tabularr's tooltip says "matches Sonarr", and "from Plex" only
   when Plex named the TMDB order itself, as the Episode Order column and Metadata Choices now do.
-  In Plex says only Offered, Not offered, or No longer offered.
+  In Plex says only Offered, Not offered, or No longer updated.
 - **UI — The Used By icons no longer run into the next column.** At a narrow width, the season
   table's Used By icons ran into the Matches on Disk counts beside them. Each row now shows only the
   apps that use its order, side by side in the middle of the column, Tabularr first, then the media
@@ -3535,10 +3642,10 @@ All notable changes to this project are documented here. The format follows
   the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
   copy already in the backup folder is compressed now.
 
-- **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
-  column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
-  (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
-  note under Order Now says "Plex stopped offering it".
+- **UI — Set Episode Order in Plex names each of TVDB's orders the same way in every column.** On a
+  Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB (Aired)" while the
+  New Order menu said "TheTVDB (Aired)". Both now say Plex's name, and a note under Order Now says
+  "No longer updated".
 - **UI — Every row of Set Episode Order in Plex for several series keeps one height.** A long reason
   why a series cannot be set, such as that Plex holds it as the same show as a series in another
   library, wrapped to three lines and made its row taller than the others. It is cut after two lines

@@ -461,6 +461,29 @@ final class IdleMemoryReleaserTest extends TestCase
         self::assertSame(1, $outcome->workersAsked);
     }
 
+    /**
+     * The line says what its figure counts. On a Windows guest develop 528e928e9 logged "Idle
+     * release: 4 of 4 worker(s) released 0 B", which reads as nothing released, while the
+     * workers' restart gave back 76 MB. The figure is what the allocator trim freed before the
+     * restart, and the line says so and how many workers restart to give back the rest.
+     */
+    public function testTheLineSaysTheFigureIsTheTrimAndCountsTheWorkersThatRestart(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 0, 'restarts' => true],
+            ['worker_id' => 'w2', 'released' => true, 'freed_bytes' => 0, 'restarts' => true],
+        );
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $result = $releaser->releaseIfIdle();
+
+        self::assertSame(
+            'Idle release: 2 of 2 worker(s) released their caches, the allocator trim freed 0 B before the restart, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s).',
+            $result->getMessage(),
+        );
+        self::assertSame(2, $result->getValue()->workersRestarting);
+    }
+
     public function testAWorkerThatRefusesIsCountedAsAskedButNotAsReleased(): void
     {
         $this->scriptResponses(

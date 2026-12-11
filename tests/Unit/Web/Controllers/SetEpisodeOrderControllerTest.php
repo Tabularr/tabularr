@@ -220,7 +220,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="0"', $html);
         self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr puts nothing back.', strip_tags($html));
-        self::assertStringContainsString('Turn it on under Plex Permissions in ' . str_replace("\u{a0}", ' ', SettingsPath::Connections->value) . ' before you set the order', strip_tags($html));
+        self::assertStringContainsString('on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions before you set the order', strip_tags($html));
     }
 
     public function testPinAndUndoUseTheSameBox(): void
@@ -231,19 +231,19 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('Pin to TVDB', $pin);
         self::assertStringContainsString('data-set-order-wish="pin"', $pin);
-        self::assertStringContainsString('has not been seen yet', $pin);
+        self::assertStringContainsString('do not reach a series pinned to TVDB', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $pin);
         self::assertStringContainsString('id="set-episode-order-preserve" checked', $undo);
     }
 
-    /** The day Plex stopped offering TheTVDB's orders, which has passed, follows the date format of Settings, as the Order tab's does. */
+    /** The day Plex got its last data from TVDB follows the date format of Settings, as the Order tab's does. */
     public function testPinNamesTheDayInTheDateFormatOfSettings(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
         $this->dateFormat = DateFormatter::FORMAT_ISO;
         $html = $this->dialog(['titles' => '1', 'mode' => 'pin']);
 
-        self::assertStringContainsString('Plex stopped offering TVDB data on 2026-12-03,', $html);
+        self::assertStringContainsString('Plex has gotten no new data from TVDB since 2026-12-03.', $html);
         self::assertStringNotContainsString('December 3', $html);
     }
 
@@ -422,6 +422,29 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $kept = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
         self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
         self::assertStringContainsString('Plex would show 0 of the 4 files as the right episode', $kept);
+    }
+
+    /**
+     * m498b item 2: a card's Plex panel said "Plex shows all 60 files as the right episode." from the
+     * last read and then "That series is no longer on the media server." when the connection had no
+     * address, no key, or was turned off, which made the second sentence false. The series is still
+     * where the last read found it, so the panel keeps only that and says nothing it cannot count.
+     */
+    public function testACardOnAConnectionTabularrCannotUseSaysNothingOfASeriesGone(): void
+    {
+        $query = ['connection' => 'plex-1', 'wish' => 'order:tvdbDvd', 'server' => 'Plex'];
+        foreach (['turned off' => [false, '127.0.0.1'], 'without an address' => [true, '']] as $case => [$enabled, $address]) {
+            $this->enabled = $enabled;
+            $this->address = $address;
+            $body = $this->controller()->wouldShow(self::routed('GET', $query))->getBody();
+
+            self::assertStringNotContainsString('no longer on the media server', $body, 'A connection ' . $case . ' says nothing of the series.');
+            self::assertSame('', trim($body), 'A connection ' . $case . ' leaves the panel with what the last read found.');
+        }
+        $this->enabled = true;
+        $this->address = '127.0.0.1';
+        self::assertSame('', trim($this->controller()->wouldShow(self::routed('GET', ['connection' => 'gone-1'] + $query))->getBody()), 'A connection that is no longer in Tabularr says nothing either.');
+        self::assertStringContainsString('Tabularr has not read Plex&#039;s own list of this order yet.', $this->controller()->wouldShow(self::routed('GET', $query))->getBody());
     }
 
     /**

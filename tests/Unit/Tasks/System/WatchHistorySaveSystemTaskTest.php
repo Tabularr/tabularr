@@ -93,6 +93,24 @@ final class WatchHistorySaveSystemTaskTest extends WatchHistoryDatabaseTest
     }
 
     /**
+     * A server whose account could not be read finished its step with part of its work undone, so
+     * the step shows the mark of a step with errors rather than "done", and an account the server
+     * no longer lists is named as gone, rather than as "Lab Jellyfin answered with an error of its
+     * own", which is all develop 528e928e9 said for an account deleted while the run read it.
+     */
+    public function testAnAccountTheRunCouldNotReadMarksTheStepAndAGoneAccountIsSaidToBeGone(): void
+    {
+        $this->server->deletedWhileRead = ['2'];
+        $rows = StageRows::watch();
+
+        $result = $this->task(new TaskDeadline(new SettableMonotonicClock()))->execute($this->context([]), $rows->reporter());
+
+        self::assertSame('completed_with_errors', self::statusOf($result));
+        self::assertSame([['Plex', 'partial', '1 account, 1 mark, 1 account not read']], $rows->rows());
+        self::assertStringStartsWith('Sam on Plex could not be read, so its watch history was not saved. The server no longer has this account. ', $result->getMessage());
+    }
+
+    /**
      * A server that did not answer is named first, once, with why, and the run ends Completed
      * with errors, because the task did its work and one server could not be read.
      */

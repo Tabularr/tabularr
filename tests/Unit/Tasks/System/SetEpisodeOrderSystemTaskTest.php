@@ -12,7 +12,6 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
@@ -105,7 +104,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         $refused = $this->runWith(['series' => ['1=order:tvdbDvd']]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame("Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $refused->getMessage());
+        self::assertSame("Allow Setting Episode Orders is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.", $refused->getMessage());
         self::assertSame([], $this->orders->asked);
         self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess(), 'A dry run needs no permission.');
 
@@ -118,7 +117,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];
 
-        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
+        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.", $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
         $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
         self::assertSame('Watch history can be put back only when it is saved first.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'put_back' => true])->getMessage());
         self::assertSame([], $this->orders->asked);
@@ -137,7 +136,7 @@ final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
         });
 
         self::assertSame(
-            "No order was set. The run ended early. Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".",
+            "No order was set. The run ended early. Allow Setting Episode Orders is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Setting Episode Orders under Plex Permissions.",
             $this->runWith(['series' => ['1=order:tvdbDvd']], $registry)->getMessage(),
         );
         self::assertSame([], $this->orders->asked);

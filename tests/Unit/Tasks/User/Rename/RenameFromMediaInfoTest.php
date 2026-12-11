@@ -337,7 +337,7 @@ final class RenameFromMediaInfoTest extends TestCase
         // The name does not match MediaInfo, so the headline says what kept it, by the name of the
         // connection that holds the file.
         self::assertSame('The name keeps the quality Lab Sonarr holds', $outcome->report->summary);
-        self::assertContains(self::KEPT, $this->detailTexts($outcome->report));
+        self::assertSame([self::NAME_KEPT], $this->detailTexts($outcome->report));
     }
 
     /**
@@ -363,7 +363,7 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertFalse($outcome->hasEffect());
         self::assertInstanceOf(FileReport::class, $outcome->report);
         self::assertSame('The name keeps its own quality, not the one Lab Sonarr holds', $outcome->report->summary);
-        self::assertContains(self::KEPT_OTHER, $this->detailTexts($outcome->report));
+        self::assertSame([self::NAME_KEPT_OTHER], $this->detailTexts($outcome->report));
     }
 
     /** A bare resolution tag is a quality Sonarr reads too, so it stays with the permission off. */
@@ -383,6 +383,11 @@ final class RenameFromMediaInfoTest extends TestCase
 
     private const string KEPT = "The quality stays WEBDL-720p in the file name, as Lab Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
 
+    /** The sentences for a file that keeps its name, which {@see RenamedFileQualities::kept()} gives beside {@see self::KEPT}. */
+    private const string NAME_KEPT = "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps WEBDL-720p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
+
+    private const string NAME_KEPT_OTHER = "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps WEBDL-1080p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
+
     private const string KEPT_OTHER = "The quality stays WEBDL-720p in the file name, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Lab Sonarr holds WEBDL-1080p, not the WEBDL-720p in the name, so its quality can change to WEBDL-720p when it reads the renamed file. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.";
 
     /**
@@ -393,8 +398,9 @@ final class RenameFromMediaInfoTest extends TestCase
     {
         $qualities = self::createStub(RenamedFileQualities::class);
         $qualities->method('kindFor')->willReturn(\App\Config\Model\MediaKind::Series);
-        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $named !== '' ? $named : $held, $why, null, 'Lab Sonarr'));
-        $qualities->method('plan')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, 'WEBDL-1080p', "Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Turn it on under Sonarr Permissions in Settings → Connections.", null));
+        $nameKept = $why === self::KEPT_OTHER ? self::NAME_KEPT_OTHER : self::NAME_KEPT;
+        $qualities->method('kept')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, $named !== '' ? $named : $held, $why, null, 'Lab Sonarr', $nameKept));
+        $qualities->method('plan')->willReturn(new RenamedFileQuality(7, 'Sonarr', $held, 'WEBDL-1080p', "Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.", null));
 
         return $qualities;
     }

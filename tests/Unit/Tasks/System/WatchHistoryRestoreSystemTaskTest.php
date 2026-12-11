@@ -61,7 +61,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $refused = $this->restoreWith([]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $refused->getMessage());
+        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.", $refused->getMessage());
         self::assertSame([], $this->server->writes);
 
         $this->allowed = [ConnectionChange::WatchHistory];
