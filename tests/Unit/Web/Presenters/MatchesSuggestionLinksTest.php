@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every sentence a Suggested box of Metadata Matches can say ends with a button that opens the view
- * it names and says which view that is, with its area, such as "Open Title: Potential Match", on the overview and in each area's heading alike, so a
+ * it names and says which view that is, with its area, such as "Open Title: No Match", on the overview and in each area's heading alike, so a
  * person never has to work out where the sentence means.
  */
 final class MatchesSuggestionLinksTest extends TestCase
@@ -33,7 +33,7 @@ final class MatchesSuggestionLinksTest extends TestCase
      */
     public static function suggestions(): iterable
     {
-        yield 'titles to decide' => [new MatchesFigures(toDecide: 3, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: Potential Match'];
+        yield 'titles to decide' => [new MatchesFigures(toDecide: 3, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
         yield 'titles not found' => [new MatchesFigures(notFound: ['TMDB' => 2], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
         yield 'one title not found' => [new MatchesFigures(notFound: ['TMDB' => 1], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
         yield 'titles moved' => [new MatchesFigures(moved: 4, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: Moved'];
@@ -65,7 +65,7 @@ final class MatchesSuggestionLinksTest extends TestCase
         self::assertNotSame([], $step->opens, 'The suggestion names no view.');
 
         // On the overview, where the menu marks no view, and on another view of the same area.
-        $other = $area === MatchesArea::Titles ? ReviewMatchesQuery::HIDDEN : ReviewMatchesQuery::NEEDS_REVIEW;
+        $other = $area === MatchesArea::Titles ? ReviewMatchesQuery::HIDDEN : ReviewMatchesQuery::NOT_FOUND;
         foreach ([null, new ReviewMatchesQuery($other)] as $query) {
             $html = MatchesMenu::of($figures, $overview, $query)->suggestionHtml($step->suggestion, $step->opens);
 

@@ -21,8 +21,8 @@ use App\Web\Presenters\ViewEscape;
  * person hid from Media Server: No Match, each with Unhide.
  *
  * The table reads as a list of episodes under their series. A heading row names each series once,
- * at the size of a title on a card, with how many files of it the list holds, which `seriesFiles`
- * counts across every page. A series
+ * at the size of a title on Title: No Match, with how many files of it the list holds, which
+ * `seriesFiles` counts across every page. A series
  * whose files the page's order parts has a heading over each run of them. Each file is one row:
  * its season and episode number in a code token, then the name of the episode the file holds, in
  * bold, over the file's name in small muted type, then what the media server shows, after the

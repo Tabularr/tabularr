@@ -557,6 +557,22 @@ All notable changes to this project are documented here. The format follows
   boxes, the legends, the overview, the line over a card, and the *Order* tab's button say
   *Episode: No Match*, *Wrong Order*, *No Matching Order*, and *Media Server: No Match*, and an
   *Order* tab button opens the half of the page that lists the series.
+- **UI — Title: No Match takes in Title: Potential Match.** Title Matching lists every title that
+  Tabularr could not match by itself on a provider it needs on one page, Title: No Match, with a
+  switch between With Candidates, where you choose the right one of the candidates a search found,
+  and No Candidates, where a search by the folder's name found nothing. The page opens on the half
+  that holds titles, its count and its Suggested box count both halves, and an address that names
+  the old view opens the With Candidates half.
+
+- **UI — The Matches menu of each area parts the pages that wait for you from the lists.** A
+  divider under Title Matching, Episode Matching, and Media Server Matching separates the pages
+  whose teal counts wait for a person from the pages below them, and Title: Moved stands above it
+  with Title: No Match.
+
+- **UI — The view legend, the overview, Settings, and the manual name Title: No Match.** Each text
+  that named Title: Potential Match names Title: No Match and the half of its switch, and the
+  Metadata Matches manual page has a section about the two halves and the divider.
+
 - **Library — The Add Library Path dialog says a missing folder or an overlapping path once.** A
   save refused for a folder that does not exist or a path that overlaps a library path leaves the
   line beside Save empty and puts the cursor back in the Path field, where the line under the

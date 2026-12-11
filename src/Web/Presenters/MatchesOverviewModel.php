@@ -73,19 +73,21 @@ final readonly class MatchesOverviewModel
 
     private static function titles(MatchesFigures $figures): MatchesStep
     {
+        // No Match counts its two halves apart, the titles with candidates and those not found on each
+        // provider, and its Suggested sentence counts the whole page, which its button opens.
         $counts = [new MatchesCount($figures->toDecide, 'title has more than one candidate.', 'titles have more than one candidate.', MatchesTone::Wait)];
-        $ordered = [[$figures->toDecide, ['Decide the title that has more than one candidate.', 'Decide the ' . CountFormatter::format($figures->toDecide) . ' titles that have more than one candidate.'], [ReviewMatchesQuery::NEEDS_REVIEW, '']]];
         foreach ($figures->notFound as $label => $count) {
             $counts[] = new MatchesCount($count, 'title was not found on ' . $label . '.', 'titles were not found on ' . $label . '.', MatchesTone::Wait);
-            $ordered[] = [$count, ['Look at the title that was not found on ' . $label . '.', 'Look at the ' . CountFormatter::format($count) . ' titles that were not found on ' . $label . '.'], [ReviewMatchesQuery::NOT_FOUND, '']];
         }
+        $noMatch = $figures->noMatch();
+        $ordered = [[$noMatch, ['Choose a match for the title that Tabularr could not match by itself.', 'Choose a match for the ' . CountFormatter::format($noMatch) . ' titles that Tabularr could not match by itself.'], [ReviewMatchesQuery::NOT_FOUND, '']]];
         $counts[] = new MatchesCount($figures->moved, 'title was found at a new folder.', 'titles were found at a new folder.', MatchesTone::Wait);
         $ordered[] = [$figures->moved, ['Decide the title that was found at a new folder.', 'Decide the ' . CountFormatter::format($figures->moved) . ' titles that were found at a new folder.'], [ReviewMatchesQuery::MOVED, '']];
         $quiet = [];
         $answers = [];
         foreach ($figures->missing as $missing) {
             if (!$figures->matchingOn) {
-                // No search fills Potential Match or No Match while matching is off, so a title that lacks a match it needs waits on Missing.
+                // No search fills No Match while matching is off, so a title that lacks a match it needs waits on Missing.
                 $counts[] = new MatchesCount($missing['needed'], 'title has no ' . $missing['label'] . ' match.', 'titles have no ' . $missing['label'] . ' match.', MatchesTone::Wait);
                 $ordered[] = [$missing['needed'], ['Choose a match for the title that has no ' . $missing['label'] . ' match.', 'Choose a match for the ' . CountFormatter::format($missing['needed']) . ' titles that have no ' . $missing['label'] . ' match.'], [ReviewMatchesQuery::MISSING_PREFIX . $missing['service'], '']];
             }

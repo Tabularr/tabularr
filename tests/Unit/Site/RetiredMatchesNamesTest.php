@@ -31,7 +31,8 @@ final class RetiredMatchesNamesTest extends TestCase
 
     /** Each old name with the name that replaced it, which the failure names. */
     public const array RETIRED = [
-        'To Decide'                    => 'Title: Potential Match',
+        'To Decide'                    => 'Title: No Match',
+        'Potential Match'              => 'Title: No Match',
         'Moved Titles'                 => 'Title: Moved',
         'Missing Titles'               => 'Compare: Only on TVDB or Compare: Only on TMDB',
         'Ready to Switch'              => 'Episode: Wrong Order',
@@ -77,7 +78,7 @@ final class RetiredMatchesNamesTest extends TestCase
         self::assertSame([
             'site/content/manual/a.md:2 names Moved Titles, now Title: Moved',
             'site/templates/home.php:1 names Media Server Episodes, now Media Server Matching',
-            'src/Web/A.php:3 names To Decide, now Title: Potential Match',
+            'src/Web/A.php:3 names To Decide, now Title: No Match',
         ], self::oldNames($root));
     }
 

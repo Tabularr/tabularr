@@ -1834,7 +1834,7 @@ no element, so a name there is written as it is.
 ### Names of the views of Metadata Matches
 
 Each view of Metadata Matches is named by a short term for the state of what it lists, such as
-Potential Match, Wrong Order, or Moved, which the legend under each area's heading and the
+No Match, Wrong Order, or Moved, which the legend under each area's heading and the
 Metadata Matches page of the manual define once. `MatchesViewName` holds every name, its legend,
 and `qualified()`, and the groups of Episode Matching keep theirs in `EpisodeOrderGroup::label()`.
 The Matches list names a view by its term under its area. Every other place that names a view,
@@ -1843,7 +1843,13 @@ writes the area's short name and a colon before it, such as "Title: Missing TVDB
 Order", "Media Server: No Match", or "Compare: Only on TVDB", because a term such as No Match
 names a view in three areas and reads as nothing alone. A name never uses "fits", and the words are
 match, matches, and matched. A view's key, a group's value, and an address stay the same when a
-name changes, so no link breaks.
+name changes, so no link breaks, and a view that another view takes in keeps its address as an
+address of that view, as `view=review` opens Title: No Match on With Candidates.
+
+In each area the views that wait for a person come first and the lists follow, parted by a
+divider. `MatchesMenu` marks each view with `waits`, which a tone other than `MatchesTone::Quiet`
+sets unless the view says otherwise, as a Missing view does, so a waiting view added to an area
+lands above the divider by itself.
 
 Enforced: `MatchesViewNamesCarryTheirAreaTest` reads the strings of the views, presenters,
 services, controllers, and scripts and fails on a view's name of two or more words written without

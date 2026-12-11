@@ -374,12 +374,12 @@ final class ProviderMatchControllerTest extends TestCase
      */
     public function testTheViewNamesItselfWithItsCountAndOffersTheKindsBeforeDetails(): void
     {
-        $body = $this->controller(self::reviewWith(self::pageOf([self::row(4, 'themoviedb', [])], label: 'Potential Match')))->content(new Request('GET', '/partials/metadata-matches', ['type' => 'series']))->getBody();
+        $body = $this->controller(self::reviewWith(self::pageOf([self::row(4, 'themoviedb', [])], label: 'No Match')))->content(new Request('GET', '/partials/metadata-matches', ['type' => 'series']))->getBody();
 
-        self::assertMatchesRegularExpression('~<h2 class="pm-view-name"><i class="[^"]*fa-user-check[^"]*pm-view-icon"[^>]*></i> Potential Match <span class="pm-view-count" id="review-matches-total">1</span></h2>~', $body, 'Potential Match names itself with a person with a check mark, because a person decides its titles.');
+        self::assertMatchesRegularExpression('~<h2 class="pm-view-name"><i class="[^"]*fa-user-check[^"]*pm-view-icon"[^>]*></i> No Match <span class="pm-view-count" id="review-matches-total">1</span></h2>~', $body, 'No Match names itself with a person with a check mark, because a person decides its titles.');
         self::assertStringNotContainsString('tabs__count', $body, 'The views are the Matches list\'s, never tabs over the rows.');
-        self::assertMatchesRegularExpression('~aria-pressed="true"\s+hx-get="/partials/metadata-matches\?view=review&amp;type=series"[^>]*>Series</button>~', $body);
-        self::assertStringContainsString('hx-get="/partials/metadata-matches?view=review"', $body, 'All is the default, so its address carries no type.');
+        self::assertMatchesRegularExpression('~aria-pressed="true"\s+hx-get="/partials/metadata-matches\?view=notfound&amp;type=series"[^>]*>Series</button>~', $body);
+        self::assertStringContainsString('hx-get="/partials/metadata-matches?view=notfound"', $body, 'All is the default, so its address carries no type.');
         self::assertLessThan(strpos($body, 'data-action-change="review-matches.details"'), strpos($body, 'aria-label="Kind of title"'), 'The kind of title comes before Details.');
         self::assertStringContainsString('<div class="segmented-control" id="review-matches-kinds" role="group" aria-label="Kind of title">', $body, 'The kinds carry an id, so the refresh after a decision swaps their counts with the view\'s.');
     }
@@ -415,11 +415,11 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<div id="review-matches-pager"></div>', $response->getBody());
     }
 
-    public function testAnUnknownViewReadsAsNeedsReview(): void
+    public function testAnUnknownViewReadsAsNoMatch(): void
     {
         $response = $this->controller(self::reviewWith(self::pageOf([])))->content(new Request('GET', '/partials/metadata-matches', ['view' => 'missing-plex', 'type' => 'album', 'page_size' => '7']));
 
-        self::assertSame('/metadata-matches/titles?view=review', $response->getHeaders()['HX-Push-Url'] ?? null);
+        self::assertSame('/metadata-matches/titles?view=notfound', $response->getHeaders()['HX-Push-Url'] ?? null);
     }
 
     public function testAMissingViewShowsEachTitleStateAndItsAction(): void
@@ -433,9 +433,9 @@ final class ProviderMatchControllerTest extends TestCase
 
         $body = $this->controller(self::reviewWith(self::pageOf($rows)))->content(new Request('GET', '/partials/metadata-matches', ['view' => 'missing-thetvdb']))->getBody();
 
-        self::assertStringContainsString('>No Match<', $body);
+        self::assertStringContainsString('>No Candidates<', $body);
         self::assertStringContainsString('>Not on TheTVDB<', $body);
-        self::assertStringContainsString('>Potential Match<', $body);
+        self::assertStringContainsString('>With Candidates<', $body);
         self::assertStringNotContainsString('Needs Review', $body);
         self::assertStringContainsString('>Not Searched<', $body);
         self::assertStringContainsString('hx-post="/ui/title/5/provider-match/clear"', $body, 'A decided title offers Clear Decision.');
@@ -476,7 +476,7 @@ final class ProviderMatchControllerTest extends TestCase
         }
         self::assertStringContainsString('hx-post="/ui/title/4/provider-match/unhide"', $hidden);
         self::assertStringNotContainsString('/provider-match/hide"', $hidden);
-        self::assertStringContainsString('>No Match<', $hidden, 'A hidden title says why it still has no match.');
+        self::assertStringContainsString('>No Candidates<', $hidden, 'A hidden title says why it still has no match.');
         self::assertStringContainsString('Each title listed here is one you hid', $hidden);
     }
 
@@ -652,7 +652,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         $body = $this->controller($review)->content(new Request('GET', '/partials/metadata-matches'))->getBody();
 
-        self::assertStringContainsString('No titles are waiting to be decided.', $body);
+        self::assertStringContainsString('No titles are waiting to be matched.', $body, 'The stub says matching is off.');
     }
 
     public function testThePosterIsServedFromThisOrigin(): void
@@ -776,14 +776,14 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
-     * An address that names a view that is not there opens Potential Match in Title Matching, whichever area or
+     * An address that names a view that is not there opens No Match in Title Matching, whichever area or
      * old address names it, and keeps the name in the address so the page says which view it was
      * and why it is not there.
      */
     public function testAnAddressOfAViewThatIsNotThereOpensToDecideAndSaysSo(): void
     {
-        $line = 'The address names a view that Metadata Matches does not have, so Potential Match is shown in its place.';
-        $controller = $this->controller(self::reviewWith(self::pageOf([], 0, 'Potential Match') + ['absent' => $line]));
+        $line = 'The address names a view that Metadata Matches does not have, so No Match is shown in its place.';
+        $controller = $this->controller(self::reviewWith(self::pageOf([], 0, 'No Match') + ['absent' => $line]));
 
         $old = $controller->page(new Request('GET', '/metadata-matches', ['view' => 'nothing']));
         $episodes = $controller->area(new Request('GET', '/metadata-matches/episodes', ['view' => 'missing-plex', 'q' => 'star'], routeParams: ['area' => 'episodes']));
@@ -858,7 +858,7 @@ final class ProviderMatchControllerTest extends TestCase
         $body = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3, serverGroups: ['switch' => 2], wrongFiles: 5, servers: [['name' => 'Plex', 'shown' => 100, 'wrong' => 5]])))
             ->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
 
-        self::assertStringContainsString('Decide the 3&nbsp;titles that have more than one candidate.', $body);
+        self::assertStringContainsString('Choose a match for the 3&nbsp;titles that Tabularr could not match by itself.', $body);
         self::assertStringContainsString('href="/metadata-matches/titles"', $body);
         self::assertStringContainsString('href="/metadata-matches/servers"', $body);
         self::assertStringContainsString('Plex shows 5 files wrong.', $body);
@@ -902,12 +902,12 @@ final class ProviderMatchControllerTest extends TestCase
         $refresh = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
             ->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
         $onArea = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'review']))->getBody();
+            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound']))->getBody();
 
         self::assertMatchesRegularExpression('/<div id="matches-menu"[^>]*hx-select-oob="#matches-tabs,#matches-overview"/s', $page);
         self::assertSame(1, preg_match('/<div id="matches-overview"[^>]*>/', $page, $cards));
         self::assertStringNotContainsString('hx-get', $cards[0] ?? '', 'The cards send no request of their own.');
-        self::assertMatchesRegularExpression('/<div id="matches-overview".*Decide the 3&nbsp;titles that have more than one candidate\./s', $refresh);
+        self::assertMatchesRegularExpression('/<div id="matches-overview".*Choose a match for the 3&nbsp;titles that Tabularr could not match by itself\./s', $refresh);
         self::assertStringNotContainsString('id="matches-overview"', $onArea);
         self::assertStringNotContainsString('#matches-overview', $onArea);
     }
@@ -920,21 +920,21 @@ final class ProviderMatchControllerTest extends TestCase
     public function testTheMenuRefreshBringsTheAreasSuggestedLineAlong(): void
     {
         $waiting = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound']))->getBody();
+            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'moved']))->getBody();
         $settled = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures()))
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound']))->getBody();
         $overview = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)))
             ->menu(new Request('GET', '/partials/metadata-matches/menu'))->getBody();
 
         self::assertStringContainsString('hx-select-oob="#matches-tabs,#review-matches-suggestion"', $waiting);
-        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Decide the 3&nbsp;titles that have more than one candidate\./s', $waiting);
+        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Choose a match for the 3&nbsp;titles that Tabularr could not match by itself\./s', $waiting);
         self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $settled);
         self::assertStringNotContainsString('review-matches-suggestion', $overview, 'The overview has no Suggested line of an area to follow.');
     }
 
     /**
      * The Suggested line shows only where it points to another view, so the view it names, such
-     * as Potential Match when titles wait there, shows no Suggested line of its own, on the page and
+     * as Title: No Match when titles wait there, shows no Suggested line of its own on either half, on the page and
      * after the Matches list's refresh, while every other view of the area keeps it. The same
      * holds for Compare Providers, whose line names the view its side opens on.
      */
@@ -962,15 +962,15 @@ final class ProviderMatchControllerTest extends TestCase
     {
         $figures = new MatchesFigures(toDecide: 3);
         $named = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'review'], routeParams: ['area' => 'titles']))->getBody();
-        $other = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'notfound'], routeParams: ['area' => 'titles']))->getBody();
+            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'notfound', 'group' => 'none'], routeParams: ['area' => 'titles']))->getBody();
+        $other = $this->controller(self::reviewWith(self::pageOf([]) + ['pairs' => []]), overview: self::overviewOf($figures))
+            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'moved'], routeParams: ['area' => 'titles']))->getBody();
         $refreshed = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'review']))->getBody();
+            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound', 'group' => 'candidates']))->getBody();
 
-        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $named, 'Potential Match does not suggest itself.');
-        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $refreshed, 'The refresh on Potential Match brings the empty place.');
-        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Decide the 3&nbsp;titles that have more than one candidate\./s', $other, 'Not Found points to Potential Match.');
+        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $named, 'No Match does not suggest itself on either half.');
+        self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $refreshed, 'The refresh on No Match brings the empty place.');
+        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Choose a match for the 3&nbsp;titles that Tabularr could not match by itself\..*>Open Title: No Match</s', $other, 'Moved points to No Match.');
     }
 
     /**

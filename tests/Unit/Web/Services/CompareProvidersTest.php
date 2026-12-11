@@ -131,8 +131,8 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
 
     /**
      * The count of Only on TVDB or Only on TMDB on each side and the count of the titles waiting
-     * under Title: Potential Match instead are kept as Unlinked Records' are, because the Matches list draws them on
-     * every page of Metadata Matches. A count under a search is read each time.
+     * under Title: No Match instead are kept as Unlinked Records' are, because the Matches list
+     * draws them on every page of Metadata Matches. A count under a search is read each time.
      */
     public function testTheCountsOfMissingTitlesAreKeptUntilTheDatabaseChanges(): void
     {

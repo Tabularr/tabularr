@@ -22,8 +22,8 @@ final readonly class MatchesFigures
      * @param bool $serversOn Whether a media server that holds series is on and read.
      * @param int $serversConnected The media server connections that are turned on, read or not, so
      *        a server whose series Tabularr has not read yet is told from no server at all.
-     * @param int $toDecide The titles Potential Match lists.
-     * @param array<string, int> $notFound The titles No Match lists, keyed by the provider's label.
+     * @param int $toDecide The titles the half of No Match with candidates lists.
+     * @param array<string, int> $notFound The titles the half of No Match with no candidates lists, keyed by the provider's label.
      * @param int $moved The pairs Moved lists.
      * @param int $hidden The titles and the files Hidden lists.
      * @param list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}> $missing
@@ -64,6 +64,12 @@ final readonly class MatchesFigures
         public bool $tmdbOn = true,
         public bool $plexConnected = false,
     ) {}
+
+    /** The titles No Match lists: those with candidates and those with none. */
+    public function noMatch(): int
+    {
+        return $this->toDecide + array_sum($this->notFound);
+    }
 
     /** The series a group of Episode Matching holds. */
     public function group(EpisodeOrderGroup $group): int

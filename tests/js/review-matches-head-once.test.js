@@ -14,13 +14,13 @@ import {afterAll, beforeAll, describe, expect, it} from "vitest";
 import {installRealHtmx, sent, unanswered} from "./support/real-htmx.js";
 
 const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
-const REFRESH = "/partials/metadata-matches/refresh?view=review";
+const REFRESH = "/partials/metadata-matches/refresh?view=notfound";
 /** The count events of Metadata Matches, as `AppDestination::ReviewMatches->countEvents()` gives them. */
 const COUNT_EVENTS = "provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms";
 
 /** @param {number[]} titles @param {number} count */
 function box(titles, count) {
-    return `<div id="review-matches-params" hidden data-refill-url="${REFRESH}" data-page-url="/metadata-matches/titles?view=review"></div>
+    return `<div id="review-matches-params" hidden data-refill-url="${REFRESH}" data-page-url="/metadata-matches/titles?view=notfound"></div>
         <div class="pm-view-head" id="review-matches-head" hx-get="${REFRESH}" hx-trigger="${COUNT_EVENTS}" hx-select="#review-matches-head" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">
             <h2>To Decide <span id="review-matches-total">${count}</span></h2>
         </div>

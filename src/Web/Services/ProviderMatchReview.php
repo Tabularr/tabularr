@@ -64,7 +64,7 @@ use App\Web\Presenters\YourMatchRow;
  * Metadata Matches and the detail panel's Match block: the titles waiting with their candidates,
  * each provider's match state for one title, and the actions a person takes on them.
  *
- * Needs Review and the top bar count ask only about the providers {@see RequiredProviders}
+ * No Match and the top bar count ask only about the providers {@see RequiredProviders}
  * names for a title's kind, so changing that setting changes both at once, and they ask about
  * none while {@see MetadataProviderMatching} says matching is off. An action records
  * the decision through {@see MetadataProviderMatchDecisions} and queues a Get Latest from that
@@ -105,8 +105,11 @@ class ProviderMatchReview
      * One page of a Metadata Matches view, each title with what the files say of it and its
      * candidates, and the view's total under the query's type and search.
      *
-     * Potential Match lists the titles in review on a provider their kind needs, oldest attempt first.
-     * No Match lists the titles whose search found nothing on a provider their kind needs. Set
+     * No Match lists the titles Tabularr could not match by itself on a provider their kind needs,
+     * in two halves the query's group chooses: the titles in review there, which have candidates,
+     * oldest attempt first, and the titles whose search found nothing there, by title. Its `groups`
+     * count each half of the whole library, which its switch shows, and `elsewhere` counts the half
+     * not shown under the query's type and search, for the line that points to it. Set
      * by You lists the title matches a person decided on a usable provider, newest first. A
      * Missing view lists every title of the type that no connection of the provider holds a
      * fetched row for, by title. Hidden lists the titles a person hid that are still missing the
@@ -132,9 +135,9 @@ class ProviderMatchReview
      * the files of the whole view, which the count beside its name shows as the Matches list does.
      *
      * `absent` is the sentence that says which view the address named and why it is not there,
-     * when Potential Match is shown in its place, and '' otherwise.
+     * when No Match is shown in its place, and '' otherwise.
      *
-     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string, elsewhere?: int}>
      */
     public function page(ReviewMatchesQuery $query): Result
     {
@@ -181,6 +184,19 @@ class ProviderMatchReview
         }
         $search = $query->titleSearch();
         $schemes = $this->ownSchemes($services);
+        $elsewhere = null;
+        if ($query->isNotFound()) {
+            $halves = $this->noMatchGroups();
+            if ($halves->isFailure()) {
+                return $halves;
+            }
+            $groups = $halves->getValue();
+            $other = $this->viewTotal($services, $schemes, $query->withGroup($query->hasCandidates() ? ReviewMatchesQuery::NO_MATCH_NONE : ReviewMatchesQuery::NO_MATCH_CANDIDATES), [], $search);
+            if ($other->isFailure()) {
+                return $other;
+            }
+            $elsewhere = $other->getValue();
+        }
         if ($query->isHidden()) {
             $hiddenGroups = $this->hiddenGroups($services, $schemes);
             if ($hiddenGroups->isFailure()) {
@@ -211,7 +227,7 @@ class ProviderMatchReview
             'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
             'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $episodes,
             'absent' => $this->absentView($query->asked),
-        ];
+        ] + ($elsewhere === null ? [] : ['elsewhere' => $elsewhere]);
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {
             $chosen = $this->orders->chosen($query->pageSize, $offset, $search);
 
@@ -280,14 +296,14 @@ class ProviderMatchReview
         $listed = match (true) {
             $query->isHidden()     => $this->matches->hiddenPage($services, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
             $matchedIds !== null && $matched !== null => $this->matches->matchedPage($matched, $matchedIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
-            $query->isNotFound()   => $this->matches->notFoundPage($this->notFoundScope($services, $query->kinds()), $query->pageSize, $offset, $search),
+            $query->isNotFound() && !$query->hasCandidates() => $this->matches->notFoundPage($this->notFoundScope($services, $query->kinds()), $query->pageSize, $offset, $search),
             $connectionIds !== null && $missing !== null => $this->matches->missingPage($missing, $connectionIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
             default                => $this->matches->reviewPage($this->reviewScope($services, $query->kinds()), $query->pageSize, $offset, $search),
         };
         if ($listed->isFailure()) {
             return $listed;
         }
-        $rows = $this->rowsOf($listed->getValue(), $services, $missing !== null || $query->isHidden() || $query->isNotFound(), $matched !== null);
+        $rows = $this->rowsOf($listed->getValue(), $services, $missing !== null || $query->isHidden() || ($query->isNotFound() && !$query->hasCandidates()), $matched !== null);
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -300,7 +316,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The sentence that says which view an address named and why it is not there, while Potential Match
+     * The sentence that says which view an address named and why it is not there, while No Match
      * is shown in its place: the Missing or the Matched view of a provider is not there while the
      * provider is turned off, and any other name is a view Metadata Matches does not have. '' for an
      * address that named no such view.
@@ -315,11 +331,11 @@ class ProviderMatchReview
             if ($type !== '' && $this->titlesRegistry->forType($type) !== null) {
                 $label = self::label($type);
 
-                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
+                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
             }
         }
 
-        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NEEDS_REVIEW) . ' is shown in its place.';
+        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
     }
 
     /** The name of the view the query shows, as the Matches list names it. */
@@ -332,11 +348,11 @@ class ProviderMatchReview
 
     /**
      * The counts of the Title Matching area that the Metadata Matches overview and the Matches list draw, of
-     * the whole library: Potential Match, No Match by provider, each provider's Missing split by
+     * the whole library: the titles of No Match with candidates, those not found by provider, each provider's Missing split by
      * whether the title's kind needs the provider, Moved, Hidden, the movies and series of
      * the library, those that lack a match their kind needs, and each provider's Matched view.
      *
-     * Without `$full`, it reads only what can wait, for the top bar: Potential Match, No Match, Moved
+     * Without `$full`, it reads only what can wait, for the top bar: both halves of No Match, Moved
      * Titles, and, while Match Titles by Name is off, each provider's titles of a kind that needs
      * it, and every other count reads 0. Matched waits for nothing, so it is read only in full.
      *
@@ -502,6 +518,38 @@ class ProviderMatchReview
     }
 
     /**
+     * The half No Match opens on when the address names none: the titles with candidates, unless
+     * none has candidates and a title has none, so the page opens on what it holds.
+     */
+    public function noMatchGroup(): string
+    {
+        $groups = $this->noMatchGroups()->log($this->resultHandler, __METHOD__);
+
+        return $groups->isSuccess() && ($groups->getValue()[ReviewMatchesQuery::NO_MATCH_CANDIDATES] ?? 0) === 0 && ($groups->getValue()[ReviewMatchesQuery::NO_MATCH_NONE] ?? 0) > 0
+            ? ReviewMatchesQuery::NO_MATCH_NONE
+            : ReviewMatchesQuery::NO_MATCH_CANDIDATES;
+    }
+
+    /**
+     * How many titles each half of No Match lists, of the whole library, which its switch counts,
+     * from the figures the Matches list counts them by, so the two always agree.
+     *
+     * @return Result<array{candidates: int, none: int}>
+     */
+    private function noMatchGroups(): Result
+    {
+        $figures = $this->titleFigures(false);
+        if ($figures->isFailure()) {
+            return $figures;
+        }
+
+        return Result::successWithArray([
+            ReviewMatchesQuery::NO_MATCH_CANDIDATES => $figures->getValue()['toDecide'],
+            ReviewMatchesQuery::NO_MATCH_NONE       => array_sum($figures->getValue()['notFound']),
+        ], 'Title: No Match counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The group Hidden opens on when the address names none: the hidden titles, unless no title
      * is hidden and a file is, so a person who hid only files finds them on the first look.
      */
@@ -551,7 +599,7 @@ class ProviderMatchReview
         );
     }
 
-    /** Whether Match Titles by Name is on, which Potential Match says when it lists nothing because it is off. */
+    /** Whether Match Titles by Name is on, which No Match says when it lists nothing because it is off. */
     public function matchingIsOn(): bool
     {
         return $this->matching->isOn();
@@ -810,7 +858,7 @@ class ProviderMatchReview
         return Result::successWithString(
             $hidden
                 ? 'Hidden. It stays under Hidden until you unhide it.'
-                : 'Unhidden. It is listed under Title: Potential Match, Title: No Match, or Title: Missing ' . self::label($service) . ' again.',
+                : 'Unhidden. It is listed under Title: No Match or Title: Missing ' . self::label($service) . ' again.',
             $hidden ? 'Title hidden from Metadata Matches.' : 'Title unhidden in Metadata Matches.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
@@ -931,7 +979,7 @@ class ProviderMatchReview
         }
         $missing = $query->missingProvider();
         $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
-        if ($query->isNotFound()) {
+        if ($query->isNotFound() && !$query->hasCandidates()) {
             $counts = $this->matches->missingCounts($this->notFoundScope($services, $query->kinds()), MetadataProviderMatchRepository::ONLY_NOT_FOUND, $search);
 
             return $counts->isFailure() ? $counts : Result::successWithInt(array_sum($counts->getValue()), 'Titles not found counted.', LogLevel::Debug);
@@ -993,7 +1041,7 @@ class ProviderMatchReview
     }
 
     /**
-     * The kinds each usable connection is asked about in Potential Match: those its provider is needed
+     * The kinds each usable connection is asked about in No Match's half with candidates: those its provider is needed
      * for, within the kinds given.
      *
      * @param array<string, non-empty-list<int>> $services

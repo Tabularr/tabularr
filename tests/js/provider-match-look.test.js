@@ -163,8 +163,8 @@ describe("The table of Hidden Files", () => {
         }
     });
 
-    // A series' name has the size of a title on Potential Match, so the two areas read alike.
-    it("names each series at the size of a title on Potential Match", () => {
+    // A series' name has the size of a title on Title: No Match, so the two areas read alike.
+    it("names each series at the size of a title on Title: No Match", () => {
         expect(rule(".pm-wrong-head__name")?.["font-size"]).toBe(rule(".pm-row-title")?.["font-size"]);
     });
 

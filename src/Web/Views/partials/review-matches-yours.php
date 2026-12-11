@@ -27,7 +27,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
 <?php if ($yours === [] && $searchText !== ''): ?>
     <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', 'The search looks in each series or movie title, year, and folder name.', icon: Icon::Search) ?>
 <?php elseif ($yours === []): ?>
-    <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in Title: Potential Match or Title: No Match or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
+    <?= EmptyState::html('You have decided no title match yet.', 'A match you confirm, or a Mark as Not on you choose, in Title: No Match or in the Metadata Matches dialog of a title is listed here.', icon: Icon::ReviewMatches) ?>
 <?php else: ?>
     <div class="pm-list">
         <?php foreach ($yours as $row): ?>

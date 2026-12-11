@@ -54,7 +54,7 @@ function fakeHtmx(html) {
  */
 function rows(titles, count) {
     const row = (/** @type {number} */ id) => `<article class="card pm-row" data-match-target data-match-title="${id}" data-morph-key="title-${id}"><p>Title ${id}</p><button type="button" data-action="review-matches.title-details">Details</button><button type="button" data-row-action="hide">Hide</button></article>`;
-    return `<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=review" data-page-url="/metadata-matches/titles?view=review"></div><h2>To Decide <span id="review-matches-total">${count}</span></h2><div class="pm-list">${titles.map(row).join("")}</div>`;
+    return `<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=notfound" data-page-url="/metadata-matches/titles?view=notfound"></div><h2>To Decide <span id="review-matches-total">${count}</span></h2><div class="pm-list">${titles.map(row).join("")}</div>`;
 }
 
 describe("review-matches-refill", () => {
@@ -98,7 +98,7 @@ describe("review-matches-refill", () => {
         document.body.innerHTML = `
             <div class="app-layout" style="overflow-y: auto">
                 <div class="pm-view" id="review-matches">
-                    <div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=review" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=3"></div>
+                    <div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=notfound" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=3"></div>
                 </div>
             </div>`;
         const layout = /** @type {HTMLElement} */ (document.querySelector(".app-layout"));

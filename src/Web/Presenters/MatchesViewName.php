@@ -22,7 +22,8 @@ final class MatchesViewName
     public const string NO_MATCH = 'No Match';
 
     /**
-     * The name of a view in its own list, such as "Missing TVDB".
+     * The name of a view in its own list, such as "Missing TVDB". A view the names do not know is
+     * No Match, the view shown in its place.
      *
      * @param string $provider The provider a Missing or Matched view names, such as "TVDB".
      * @param CompareSide|null $side The side of Compare Providers, which names its titles view.
@@ -37,7 +38,6 @@ final class MatchesViewName
         }
 
         return match ($view) {
-            ReviewMatchesQuery::NEEDS_REVIEW    => 'Potential Match',
             ReviewMatchesQuery::NOT_FOUND       => 'No Match',
             ReviewMatchesQuery::MOVED           => 'Moved',
             ReviewMatchesQuery::YOURS           => 'Set by You',
@@ -47,7 +47,7 @@ final class MatchesViewName
             ReviewMatchesQuery::COMPARE_TITLES  => 'Only on ' . ($side ?? CompareSide::FIRST)->hasLabel(),
             ReviewMatchesQuery::COMPARE_RECORDS => 'Unlinked Records',
             ReviewMatchesQuery::COMPARE_SEASONS => 'Different Seasons',
-            default                             => 'Potential Match',
+            default                             => 'No Match',
         };
     }
 
@@ -86,10 +86,9 @@ final class MatchesViewName
     {
         $entries = match ($area) {
             MatchesArea::Titles => [
-                'Potential Match' => 'A provider found more than one candidate for the title, and you choose the right one.',
-                'No Match'        => 'A provider found nothing for the title when it searched by the folder\'s name.',
-                'Missing'         => 'The provider the name ends with has no match for the title yet, whatever the reason.',
+                'No Match'        => 'Tabularr could not match the title by itself on a provider it needs. Under With Candidates its search found more than one candidate and you choose the right one, and under No Candidates its search by the folder\'s name found nothing.',
                 'Moved'           => 'The title was found again at a new folder after a move.',
+                'Missing'         => 'The provider the name ends with has no match for the title yet, whatever the reason.',
                 'Matched'         => 'The provider the name ends with has a match for the title.',
                 'Set by You'      => 'You confirmed the title\'s match, or marked it as not on a provider.',
                 'Hidden'          => 'You hid the title or the file, so it waits for nothing.',

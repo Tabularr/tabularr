@@ -145,7 +145,7 @@ final class MatchesOverviewModelTest extends TestCase
             ['57 titles wait for an answer from TMDB.', ''],
         ], self::lines($model->step(MatchesArea::Titles)));
         self::assertSame('46,521 of 46,605 titles have every match they need.', $model->step(MatchesArea::Titles)->progressText);
-        self::assertSame('Decide the 11 titles that have more than one candidate.', $model->step(MatchesArea::Titles)->suggestion);
+        self::assertSame('Choose a match for the 28 titles that Tabularr could not match by itself.', $model->step(MatchesArea::Titles)->suggestion);
         self::assertSame([
             ['133 series have an order with every file at the same episode number that Tabularr does not number them by yet.', 'wait'],
             ['318 series have some files at another episode number in every order of TMDB and TVDB.', 'wait'],
@@ -251,10 +251,10 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertFalse($menu->overview);
         self::assertSame(MatchesArea::Episodes, $menu->currentArea());
         self::assertSame([
-            'Title: Potential Match' => MatchesTone::Wait, 'Title: No Match' => MatchesTone::Wait, 'Title: Missing TMDB' => MatchesTone::Quiet, 'Title: Moved' => MatchesTone::Quiet,
+            'Title: No Match' => MatchesTone::Wait, 'Title: Moved' => MatchesTone::Quiet, 'Title: Missing TMDB' => MatchesTone::Quiet,
             'Episode: No Match' => MatchesTone::Wait, 'Episode: Matched' => MatchesTone::Quiet,
             'Media Server: No Match' => MatchesTone::Worry,
-        ], self::tones($menu, ['Title: Potential Match', 'Title: No Match', 'Title: Missing TMDB', 'Title: Moved', 'Episode: No Match', 'Episode: Matched', 'Media Server: No Match']), 'A view that holds nothing is quiet whatever its kind.');
+        ], self::tones($menu, ['Title: No Match', 'Title: Moved', 'Title: Missing TMDB', 'Episode: No Match', 'Episode: Matched', 'Media Server: No Match']), 'A view that holds nothing is quiet whatever its kind.');
         self::assertSame([[MatchesViewName::NO_MATCH, true]], array_values(array_map(static fn(array $view): array => [$view['label'], $view['current']], array_filter($menu->areas[1]['views'], static fn(array $view): bool => $view['current']))));
         self::assertNotContains(EpisodeOrderGroup::Changed->label(), array_column($menu->areas[1]['views'], 'label'), 'A group listed only while it holds a series is left out while it holds none.');
         self::assertSame([28, 451, 60, 0], array_column($menu->areas, 'waiting'));
@@ -295,14 +295,15 @@ final class MatchesOverviewModelTest extends TestCase
         $menu = MatchesMenu::of($figures, $model, new ReviewMatchesQuery('matched-thetvdb', providers: ['themoviedb', 'thetvdb']));
 
         $titles = $menu->areas[0]['views'];
-        self::assertSame(['Moved', 'Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -4, 3));
+        self::assertSame(['No Match', 'Moved'], array_slice(array_column($titles, 'label'), 0, 2), 'The views that wait come first.');
+        self::assertSame(['Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -3, 2));
         self::assertSame([46521, 9800], array_slice(array_column($titles, 'count'), -3, 2));
         self::assertSame(['Title: Matched TMDB' => MatchesTone::Quiet, 'Title: Matched TVDB' => MatchesTone::Quiet], self::tones($menu, ['Title: Matched TMDB', 'Title: Matched TVDB']));
         self::assertSame('/metadata-matches/titles?view=matched-themoviedb', $titles[count($titles) - 3]['url']);
         self::assertSame(MatchesArea::Titles, $menu->currentArea());
         self::assertSame($before->step(MatchesArea::Titles)->waiting(), $model->step(MatchesArea::Titles)->waiting());
         self::assertSame([$before->topbarCount(), $before->topbarName()], [$model->topbarCount(), $model->topbarName()]);
-        self::assertSame([ReviewMatchesQuery::NEEDS_REVIEW, ''], $menu->firstWaiting(MatchesArea::Titles));
+        self::assertSame([ReviewMatchesQuery::NOT_FOUND, ''], $menu->firstWaiting(MatchesArea::Titles));
         self::assertSame('/partials/metadata-matches/menu?view=matched-thetvdb', $menu->refreshUrl());
     }
 
