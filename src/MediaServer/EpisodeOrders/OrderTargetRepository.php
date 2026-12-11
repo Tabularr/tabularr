@@ -168,7 +168,7 @@ class OrderTargetRepository
         $label = OrderServer::labelOf($connection);
         $order = array_find($show->orders, static fn(ShowOrder $one): bool => $one->id === $orderId);
         if ($order === null) {
-            return Result::invalidArgumentFailure($label . ' does not offer the order.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($label . ' no longer lists this order.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $from = $this->providerOf($connection, $titleId);
         if ($from->isFailure()) {

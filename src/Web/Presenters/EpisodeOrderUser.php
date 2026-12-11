@@ -116,6 +116,22 @@ final readonly class EpisodeOrderUser
     }
 
     /**
+     * The app's icon in the line under the season table, for an app whose order has no row, which
+     * is a link to the series in that app as its icon in the Used By column is. The line prints why
+     * the app uses its order beside the icon, so the link's tooltip says only where the click goes.
+     */
+    public function elsewhereHtml(bool $linkTabularr = true): string
+    {
+        if ($this->url === '' || (!$linkTabularr && $this->logo === self::TABULARR)) {
+            return $this->appIconHtml();
+        }
+        $tip = 'Click to open this series in ' . $this->opens . '.';
+        $newTab = $this->logo === self::TABULARR ? '' : ' target="_blank" rel="noreferrer noopener"';
+
+        return '<a class="pm-users__app pm-users__app--link" href="' . ViewEscape::escape($this->url) . '"' . $newTab . ' data-tooltip="' . ViewEscape::escape($tip) . '">' . $this->appIconHtml($tip) . '</a>';
+    }
+
+    /**
      * The same app as a media server, with what the panels of an Episode Matching card read of it.
      *
      * @param list<int|null> $lists

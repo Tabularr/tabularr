@@ -169,7 +169,7 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
     {
         $label = self::label($connection);
         if (!$show->offers($orderId)) {
-            return Result::invalidArgumentFailure($label . ' does not offer this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure($label . ' no longer lists this order for ' . LogText::name($show->label()) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $emby = $connection->type === 'emby';
         $user = $this->user($connection, $baseUrl);

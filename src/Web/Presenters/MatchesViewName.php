@@ -53,17 +53,38 @@ final class MatchesViewName
 
     /**
      * The name of a view anywhere outside its own list, with its area's short name and a colon, such
-     * as "Episode: Wrong Order".
+     * as "Title: Missing TVDB". A half of an area's No Match page is named with its page first, such
+     * as "Episode: No Match (Wrong Order)", because the half is a part of that page and the Matches
+     * list names only the page.
      */
     public static function qualified(string $view, string $group = '', string $provider = '', ?CompareSide $side = null): string
     {
-        return MatchesArea::ofView($view)->shortName() . ': ' . self::label($view, $group, $provider, $side);
+        $area = MatchesArea::ofView($view);
+        $half = $view === ReviewMatchesQuery::ORDERS || $view === ReviewMatchesQuery::WRONG ? EpisodeOrderGroup::tryFrom($group) : null;
+        if ($half !== null && $half->offersWays()) {
+            return self::half($area, $half);
+        }
+
+        return $area->shortName() . ': ' . self::label($view, $group, $provider, $side);
     }
 
-    /** The name of a group of Episode Matching outside its list, such as "Episode: Wrong Order". */
+    /**
+     * The name of a group of Episode Matching outside its list, such as "Episode: Matched", or "Episode:
+     * No Match (Wrong Order)" for a half of Episode: No Match.
+     */
     public static function group(EpisodeOrderGroup $group): string
     {
         return self::qualified(ReviewMatchesQuery::ORDERS, $group->value);
+    }
+
+    /**
+     * The name of a half of an area's No Match page outside the Matches list, such as "Media Server:
+     * No Match (No Perfect Match)", which the card that moved, the Order tab, and the message of Set
+     * Episode Order write alike.
+     */
+    public static function half(MatchesArea $area, EpisodeOrderGroup $half): string
+    {
+        return self::noMatch($area) . ' (' . $half->label() . ')';
     }
 
     /**

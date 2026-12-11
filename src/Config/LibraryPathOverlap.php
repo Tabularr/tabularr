@@ -45,6 +45,23 @@ final class LibraryPathOverlap
         return PathMessage::of($template, ['{path}' => $path, '{other}' => $other], $words);
     }
 
+    /**
+     * The refusal for `$path`, the path being added or edited, which overlaps `$workFolderPath`, the
+     * path of the work folder `$workFolder`, a folder a task was pointed at. It names the work folder,
+     * because the person removes it before the path can be saved.
+     */
+    public static function workFolderRefusal(string $path, string $workFolderPath, string $workFolder): PathMessage
+    {
+        $template = match (self::relation($path, $workFolderPath)) {
+            'same'   => 'This path is the work folder "{workFolder}" at "{other}". Remove the work folder first.',
+            'case'   => 'This path differs only by case from the work folder "{workFolder}" at "{other}", and Tabularr reads two paths that differ only by case as one folder. Remove the work folder first.',
+            'inside' => 'This path is inside the work folder "{workFolder}" at "{other}". Remove the work folder first.',
+            default  => 'This path holds the work folder "{workFolder}" at "{other}". Remove the work folder first.',
+        };
+
+        return PathMessage::of($template, ['{other}' => $workFolderPath], ['{workFolder}' => $workFolder]);
+    }
+
     /** @return 'same'|'case'|'inside'|'holds' */
     private static function relation(string $path, string $other): string
     {

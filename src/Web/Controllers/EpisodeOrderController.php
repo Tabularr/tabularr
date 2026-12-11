@@ -262,10 +262,13 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episode orders of this series could not be read.'), $row->isFailure() ? 500 : 404);
         }
 
+        $viewGroup = $request->getStringQuery('view_group');
+
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
             'cardOrder' => $request->getStringQuery('card_order'),
-            'viewGroup' => $request->getStringQuery('view_group'),
+            'viewGroup' => $viewGroup,
+            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
         ]));
     }
 
@@ -297,8 +300,32 @@ final class EpisodeOrderController
             'row' => $row->getValue(),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
+            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
             'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
         ])));
+    }
+
+    /**
+     * The half of Media Server: No Match that lists the series now, `switch` or `needs`, or '' when
+     * neither half lists it, for a card drawn for a half of that page, so the card says where its
+     * series now belongs. It is null for a card of any other view and when the halves cannot be read,
+     * and then the card says nothing of a move. The halves are the ones the page lists from, which
+     * {@see EpisodeOrderReview::serverGroups()} keeps until a table they are read from changes.
+     */
+    private function serverHalfNow(int $titleId, string $viewGroup): ?string
+    {
+        return str_starts_with($viewGroup, 'server-') ? $this->serverHalfOf($titleId) : null;
+    }
+
+    /**
+     * The half of Media Server: No Match that lists the series, `switch` or `needs`, or '' when
+     * neither half lists it, or null when the halves cannot be read.
+     */
+    private function serverHalfOf(int $titleId): ?string
+    {
+        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
+
+        return $halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : null;
     }
 
     /**
@@ -377,7 +404,7 @@ final class EpisodeOrderController
         }
         $done = $this->nextEpisode->hide($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null, viewGroup: $request->getStringInput('view_group'));
     }
 
     /** GET /ui/metadata-matches/episode-orders.csv, one group as a CSV file, narrowed by the page's search. */
@@ -502,13 +529,12 @@ final class EpisodeOrderController
         }
         // What the servers show wrong only adds a warning, so a failed read is logged and left out.
         $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
-        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
             'titleId' => $titleId,
             'row'     => $row->getValue(),
             'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
-            'serverHalf' => EpisodeOrderGroup::tryFrom($halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : ''),
+            'serverHalf' => EpisodeOrderGroup::tryFrom($this->serverHalfOf($titleId) ?? ''),
             'dates'   => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }

@@ -47,7 +47,7 @@ final class EpisodeOrderSheetTest extends TestCase
         $notOffered = self::render(self::row('Seasons', EpisodeOrderLine::NOT_OFFERED));
 
         foreach ([$offered, $notOffered] as $html) {
-            self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: Wrong Order</p>\s*<p class="eo-detail"><span class="order-name">TMDB Seasons</span> matches every file</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: No Match</a>~', $html);
+            self::assertMatchesRegularExpression('~<p class="eo-standing eo-standing--needs">Episode: No Match \(Wrong Order\)</p>\s*<p class="eo-detail"><span class="order-name">TMDB Seasons</span> matches every file</p>\s*<a class="btn btn--sm"[^>]*>Open Episode: No Match</a>~', $html);
         }
     }
 
