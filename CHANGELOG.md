@@ -2242,7 +2242,8 @@ All notable changes to this project are documented here. The format follows
   no subtitle track in English that is not forced", for every track choice and every comparison,
   where they showed the builder's words and symbols.
 - **UI — The Column picker in a rule's conditions shows the whole column name.** A long name wraps
-  onto a second line in the picker at the dialog's width, where the picker cut it in the middle.
+  onto a second line in the picker at the dialog's width, where the picker cut it in the middle, and
+  the Track box beside it shows No Track whole in a narrow window, where it cut the words short.
 - **Tasks — A step that left part of its work undone is marked as a step with errors.** When Save
   Watch History could not read one account of a server, the server's step shows the mark of a step
   with errors and "done with errors" in the Task Monitor, where it showed a green check and
