@@ -220,7 +220,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertStringContainsString('id="set-episode-order-preserve" checked data-set-order-writes="0"', $html);
         self::assertStringContainsString('Allow Writing Watch History is off in Tabularr&#039;s Plex connection, so Tabularr puts nothing back.', strip_tags($html));
-        self::assertStringContainsString('Turn it on under Plex Permissions in ' . str_replace("\u{a0}", ' ', SettingsPath::Connections->value) . ' before you set the order', strip_tags($html));
+        self::assertStringContainsString('on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions before you set the order', strip_tags($html));
     }
 
     public function testPinAndUndoUseTheSameBox(): void

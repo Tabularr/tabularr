@@ -126,14 +126,33 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     /** The durable note a file's history keeps of it. */
     abstract protected function fact(string $fields): MetadataChangeFact;
 
+    /** What a run does to a series or movie, "locked" or "unlocked", as the counts of its closing line say it. */
+    abstract protected function verb(): string;
+
     /**
      * The sentence that names the media servers the run could not read, a server that did not answer
      * or one the connection monitor holds unavailable, which the run asked nothing more, or ''.
+     *
+     * It says what the run did about them in the verb the closing line counts with, such as "Lab
+     * Jellyfin did not answer, so the run locked nothing more on it." beside "1 of 4 series and
+     * movies failed and 3 were not locked.", rather than what happened to every series of the server,
+     * because the run may have locked some of them before the server stopped answering. A server the
+     * run left out from its start had nothing locked on it, so its sentence says "nothing".
      */
     #[\Override]
     public function connectionsNotReadLead(): string
     {
-        return $this->run?->notRead()?->sentences('its series and movies were left as they were', 'their series and movies were left as they were') ?? '';
+        $notRead = $this->run?->notRead();
+        if ($notRead === null) {
+            return '';
+        }
+        $asked = array_filter($notRead->names(), static fn(string $name): bool => !$notRead->wasLeftOut($name));
+        $nothing = $asked === [] ? 'nothing' : 'nothing more';
+
+        return $notRead->sentences(
+            sprintf('the run %s %s on it', $this->verb(), $nothing),
+            sprintf('the run %s %s on them', $this->verb(), $nothing),
+        );
     }
 
     #[\Override]
@@ -186,7 +205,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
 
         return match ($result->kind) {
-            LockResultKind::Failed  => $this->failed($result),
+            LockResultKind::Failed  => $this->failed($result, basename(PathNormalizer::toUnix($titlePath))),
             LockResultKind::Refused => $this->refused($result),
             LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
             LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
@@ -195,17 +214,25 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /**
      * A series or movie the run could not finish. The run's message names the server and why once,
-     * so only the first such series is an error row, and the rest are in the task log.
+     * so only the first such series is an error row, which names the series on the line after "A
+     * series or movie could not be finished:", and the rest are in the task log. The failure the row of the
+     * run shows keeps the words every such row shares, because the row names its series already.
      *
      * @return Result<never>
      */
-    private function failed(LockResult $result): Result
+    private function failed(LockResult $result, string $name): Result
     {
-        $level = $this->failedBefore ? LogLevel::Debug : LogLevel::Error;
+        $cause = $result->failure ?? Result::runtimeFailure('The run ended early');
+        if (!$this->failedBefore) {
+            Result::commandFailure("A series or movie could not be finished:\n" . $name, LogLevel::Error)
+                ->withCause($cause)
+                ->withCategory(LogCategory::forClass(self::class))
+                ->log($this->resultHandler, __METHOD__);
+        }
         $this->failedBefore = true;
 
-        return Result::commandFailure('The series or movie could not be finished', $level)
-            ->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))
+        return Result::commandFailure('The series or movie could not be finished', LogLevel::Debug)
+            ->withCause($cause)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

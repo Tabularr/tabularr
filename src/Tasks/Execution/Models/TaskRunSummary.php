@@ -93,7 +93,7 @@ final readonly class TaskRunSummary implements TaskOutcome
         public string $closingLead = '',
         /**
          * The task's own words for what a row stands for and what happened to a blocked row, so a
-         * task whose rows are titles counts "961 series and movies" and says "left unchanged".
+         * task whose rows are titles counts "961 series and movies" and says "not locked".
          */
         public TaskResultWording $words = new TaskResultWording(),
     ) {}
@@ -505,8 +505,8 @@ final readonly class TaskRunSummary implements TaskOutcome
     /**
      * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase of the completed
      * message. A task that names its rows or what happened to its blocked rows counts them in
-     * those words, as "of 961 series and movies, 961 were left unchanged", because a phrase
-     * such as "left unchanged" cannot stand before "of 961".
+     * those words, as "of 961 series and movies, 961 were not locked", because a phrase
+     * such as "not locked" cannot stand before "of 961".
      */
     private function describeBreakdown(): string
     {

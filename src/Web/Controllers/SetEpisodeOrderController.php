@@ -17,7 +17,6 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\OrderWish;
@@ -104,7 +103,7 @@ final class SetEpisodeOrderController
             'pageSize'    => SettingsRegistry::SET_EPISODE_ORDER_PAGE_SIZE,
             'refusal'      => $connection === null || $connection->allows(ConnectionChange::EpisodeOrders) ? '' : ConnectionChange::EpisodeOrders->isOffIn($connection),
             'putBackNote'  => $connection === null || $connection->allows(ConnectionChange::WatchHistory) ? '' : ConnectionChange::WatchHistory->isOffIn($connection),
-            'putBackPlace' => $connection === null ? '' : ConnectionChange::heading($connection->type) . ' in ' . SettingsPath::Connections->value,
+            'putBackPlace' => $connection === null ? '' : ConnectionChange::WatchHistory->turnOnIn($connection),
             'dates'        => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }

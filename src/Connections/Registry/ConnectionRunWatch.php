@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
+
 /**
  * The connections one run of a task over files could not read, kept while the run is open.
  *
@@ -11,8 +16,13 @@ namespace App\Connections\Registry;
  * change through services several layers below it, file by file. The run opens this watch when it
  * starts and closes it when it ends, and in between every request to a media manager that fails
  * adds the connection here, with the kind of failure, and a connection that failed, or that the
- * connection monitor holds unavailable, is asked nothing more in the run. The run's closing line
- * then leads with the one sentence {@see ConnectionsNotRead} words for them.
+ * connection monitor holds unavailable, is asked nothing more until the connection monitor sees it
+ * answer again, so a run does not wait on a dead service file by file and a run of many hours that
+ * met a short outage tells the service about the files after it. The run reads the monitor's state
+ * at most every {@see self::RECHECK_SECONDS} seconds for each such connection, and the monitor asks
+ * each connection about every five minutes. The run's closing line then leads with the one sentence
+ * {@see ConnectionsNotRead} words for the connections still down, and for one that answered again
+ * names the titles the run did not ask it about.
  *
  * Only a failure that every later request would meet counts: a connection that could not be
  * reached, and one that refused the API key. An error the service answered for one title, or an
@@ -24,7 +34,32 @@ namespace App\Connections\Registry;
  */
 class ConnectionRunWatch
 {
+    /** The fewest seconds between two reads of the monitor's state for one connection the run holds down. */
+    public const int RECHECK_SECONDS = 30;
+
+    /** The most titles a sentence names before it counts the rest. */
+    private const int NAMED = 5;
+
     private ?ConnectionsNotRead $notRead = null;
+
+    /**
+     * When the run found each connection it holds down to be so, as a DbClock time, by config key,
+     * and when it reads the monitor's state for it next, as a monotonic time.
+     *
+     * @var array<string, array{since: string, next: float}>
+     */
+    private array $down = [];
+
+    /**
+     * The titles the run did not ask each connection about, by config key, then by the name a
+     * sentence gives them, and the connections that answered again in the run.
+     *
+     * @var array<string, array<string, true>>
+     */
+    private array $untold = [];
+
+    /** @var array<string, string> the names of the connections that answered again, by config key */
+    private array $answeredAgain = [];
 
     /** How many runs are open, which is one at most in a process that runs one task at a time. */
     private int $open = 0;
@@ -40,6 +75,7 @@ class ConnectionRunWatch
     public function __construct(
         private readonly ConnectionReach $reach,
         private readonly ConnectionRegistry $registry,
+        private readonly MonotonicClock $clock = new SystemMonotonicClock(),
     ) {}
 
     /** Opens a run, which starts with every connection read. */
@@ -48,6 +84,9 @@ class ConnectionRunWatch
         if ($this->open++ === 0) {
             $this->notRead = $this->reach->notRead();
             $this->askable = [];
+            $this->down = [];
+            $this->untold = [];
+            $this->answeredAgain = [];
         }
     }
 
@@ -57,6 +96,9 @@ class ConnectionRunWatch
         if ($this->open > 0 && --$this->open === 0) {
             $this->notRead = null;
             $this->askable = [];
+            $this->down = [];
+            $this->untold = [];
+            $this->answeredAgain = [];
         }
     }
 
@@ -78,36 +120,93 @@ class ConnectionRunWatch
         $connection = $this->notRead === null ? null : $this->registry->getConnection($key);
         if ($connection !== null) {
             $this->notRead?->failed($connection, $failure);
+            $this->heldDown($key);
+            // A connection that fails again after it answered is named as one still down.
+            unset($this->answeredAgain[$key]);
         }
     }
 
     /**
-     * Whether the open run may ask the connection by this config key: not after a request to it
-     * failed in the run, and not while the connection monitor holds it unavailable, which adds it
-     * as left out. Every connection may be asked while no run is open.
+     * Whether the open run may ask the connection by this config key about `$about`, a title the
+     * closing line names by its folder: not after a request to it failed in the run, and not while
+     * the connection monitor holds it unavailable, which adds it as left out, until the monitor
+     * sees it answer after that. A title it may not ask about is kept for the closing line. Every
+     * connection may be asked while no run is open.
      *
      * The answer changes when a request of the run fails, so it is read again after each request.
      *
      * @phpstan-impure
      */
-    public function mayAsk(string $key): bool
+    public function mayAsk(string $key, string $about = ''): bool
     {
         $connection = $this->notRead === null ? null : $this->registry->getConnection($key);
         if ($this->notRead === null || $connection === null) {
             return true;
         }
-        if ($this->notRead->has($connection->name !== '' ? $connection->name : $connection->id)) {
-            return false;
+        $name = $connection->name !== '' ? $connection->name : $connection->id;
+        if ($this->notRead->has($name)) {
+            if ($this->answersAgain($key, $connection)) {
+                $this->notRead->answeredAgain($name);
+                $this->answeredAgain[$key] = $name;
+                unset($this->down[$key]);
+                $this->askable[$key] = true;
+
+                return $this->told($key, $about);
+            }
+
+            return $this->untold($key, $about);
         }
         if (isset($this->askable[$key])) {
-            return true;
+            return $this->told($key, $about);
         }
         if ($this->reach->heldUnavailable($connection, $this->notRead)) {
-            return false;
+            $this->heldDown($key);
+
+            return $this->untold($key, $about);
         }
         $this->askable[$key] = true;
 
+        return $this->told($key, $about);
+    }
+
+    /** Takes a title the run asks the connection about after all out of the closing line, and says it may. */
+    private function told(string $key, string $about): bool
+    {
+        unset($this->untold[$key][trim($about)]);
+
         return true;
+    }
+
+    /** Keeps when the run found the connection down, the first time it did since it last answered. */
+    private function heldDown(string $key): void
+    {
+        unset($this->askable[$key]);
+        $this->down[$key] ??= ['since' => DbClock::now(), 'next' => $this->clock->now() + self::RECHECK_SECONDS];
+    }
+
+    /**
+     * Whether the monitor saw a connection the run holds down answer since the run found it so,
+     * read at most every {@see self::RECHECK_SECONDS} seconds.
+     */
+    private function answersAgain(string $key, Connection $connection): bool
+    {
+        $down = $this->down[$key] ?? null;
+        if ($down === null || $this->clock->now() < $down['next']) {
+            return false;
+        }
+        $this->down[$key]['next'] = $this->clock->now() + self::RECHECK_SECONDS;
+
+        return $this->reach->answeredSince($connection, $down['since']);
+    }
+
+    /** Keeps a title the run does not ask the connection about, and says it may not. */
+    private function untold(string $key, string $about): bool
+    {
+        if (trim($about) !== '') {
+            $this->untold[$key][trim($about)] = true;
+        }
+
+        return false;
     }
 
     /**
@@ -119,10 +218,35 @@ class ConnectionRunWatch
      */
     public function sentences(string $one = '', string $many = ''): string
     {
-        return $this->notRead?->sentences(
+        $lead = $this->notRead?->sentences(
             $one !== '' ? $one : 'it was not told about the changes',
             $many !== '' ? $many : 'they were not told about the changes',
         ) ?? '';
+
+        return trim($lead . ' ' . implode(' ', array_map($this->answeredAgainSentence(...), array_keys($this->answeredAgain))));
+    }
+
+    /**
+     * The sentence for a connection that did not answer for part of the run and answered again,
+     * which names the titles the run did not ask it about, such as "Lab Sonarr did not answer for
+     * part of the run, so the run did not ask it about Alpha (2020) and Beta (2021), and asked it
+     * about the rest once it answered again."
+     */
+    private function answeredAgainSentence(string $key): string
+    {
+        $name = $this->answeredAgain[$key];
+        $titles = array_map(strval(...), array_keys($this->untold[$key] ?? []));
+        if ($titles === []) {
+            return sprintf('%s did not answer for part of the run, and the run asked it again once it answered.', $name);
+        }
+        $more = count($titles) - self::NAMED;
+        $named = $more > 0 ? [...array_slice($titles, 0, self::NAMED), $more === 1 ? '1 more title' : $more . ' more titles'] : $titles;
+
+        return sprintf(
+            '%s did not answer for part of the run, so the run did not ask it about %s, and asked it about the rest once it answered again.',
+            $name,
+            ListWords::joined($named),
+        );
     }
 
     /**

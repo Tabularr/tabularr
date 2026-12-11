@@ -1078,6 +1078,12 @@
     color: var(--danger-icon);
 }
 
+/* A step that finished with part of its work undone carries the warning color of a run that
+   completed with errors, so it never reads as a step that did all its work. */
+.tms-stage.is-partial .tms-stage-icon {
+    color: var(--warning-icon);
+}
+
 .tms-stage-label {
     font-size: var(--text-sm);
     color: var(--text);

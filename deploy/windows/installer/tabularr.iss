@@ -1034,31 +1034,13 @@ begin
   WTSFreeMemory(Buffer);
 end;
 
-// The interactive user of this process's session, qualified, or '' when it cannot be had.
+// The signed-in user of a session, qualified, or '' when it has none or the name cannot be had.
+function SessionUser(SessionId: Cardinal): String;
 var
-  InteractiveUser: String;
-  InteractiveUserKnown: Boolean;
-
-function InteractiveSessionUser(): String;
-var
-  SessionId: Cardinal;
   UserName: String;
   DomainName: String;
 begin
-  if InteractiveUserKnown then
-  begin
-    Result := InteractiveUser;
-    Exit;
-  end;
-
-  InteractiveUserKnown := True;
-  InteractiveUser := '';
   Result := '';
-
-  SessionId := 0;
-  if ProcessIdToSessionId(GetCurrentProcessId(), SessionId) = 0 then
-    Exit;
-
   UserName := Trim(SessionInfoString(SessionId, WTSUserName));
   if UserName = '' then
     Exit;
@@ -1070,18 +1052,83 @@ begin
 
   DomainName := Trim(SessionInfoString(SessionId, WTSDomainName));
   if (DomainName <> '') and (Pos('?', DomainName) = 0) then
-    InteractiveUser := DomainName + '\' + UserName
+    Result := DomainName + '\' + UserName
   else
-    InteractiveUser := UserName;
+    Result := UserName;
+end;
 
+// The interactive user of this process's session, qualified, or '' when it cannot be had.
+var
+  InteractiveUser: String;
+  InteractiveUserKnown: Boolean;
+
+function InteractiveSessionUser(): String;
+var
+  SessionId: Cardinal;
+begin
+  if not InteractiveUserKnown then
+  begin
+    InteractiveUserKnown := True;
+    InteractiveUser := '';
+    SessionId := 0;
+    if ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0 then
+      InteractiveUser := SessionUser(SessionId);
+  end;
   Result := InteractiveUser;
+end;
+
+// The person signed in at the computer's own screen, qualified, or '' when nobody is.
+//
+// An OpenSSH session and a remote management tool run Setup in a session with no signed-in user,
+// so InteractiveSessionUser has no answer there, and the person at the computer is who the
+// Desktop shape runs for. Windows answers 0xFFFFFFFF while no session is attached to the screen.
+function WTSGetActiveConsoleSessionId(): Cardinal;
+  external 'WTSGetActiveConsoleSessionId@kernel32.dll stdcall';
+
+function ConsoleSessionUser(): String;
+var
+  SessionId: Cardinal;
+begin
+  Result := '';
+  SessionId := WTSGetActiveConsoleSessionId();
+  if SessionId <> $FFFFFFFF then
+    Result := SessionUser(SessionId);
+end;
+
+// The account running Setup as Windows qualifies it, such as WIN11-LAB\lab or CORP\pat, or the
+// bare name, which install-logon-task.ps1 qualifies with this computer's name, when Windows
+// cannot say.
+//
+// USERDOMAIN is not asked, because an OpenSSH session on a computer outside a domain sets it to
+// "WORKGROUP", and "WORKGROUP\lab" is no account. GetUserNameExA reads the name from the
+// process's own token. It is the A entry point for the reason InteractiveSessionUser's is, and
+// its result is a one-byte BOOLEAN, so it is declared as a Byte.
+const
+  NameSamCompatible = 2;
+
+function GetUserNameExA(NameFormat: Integer; lpNameBuffer: AnsiString; var nSize: Cardinal): Byte;
+  external 'GetUserNameExA@secur32.dll stdcall';
+
+function SetupAccountName(): String;
+var
+  Buffer: AnsiString;
+  Size: Cardinal;
+begin
+  Result := '';
+  Size := 512;
+  SetLength(Buffer, Size);
+  if GetUserNameExA(NameSamCompatible, Buffer, Size) <> 0 then
+    Result := Trim(String(Copy(Buffer, 1, Size)));
+  if (Result = '') or (Pos('?', Result) > 0) or (Pos('\', Result) = 0) then
+    Result := GetUserNameString();
 end;
 
 // The account whose session the app will run in.
 //
 // In order: an explicit /LOGONUSER=, then whoever the installed task already runs as, so an
 // upgrade does not move the app into a different session, then the interactive user of this
-// session, then the account running Setup.
+// session, then the person signed in at the computer's own screen, then the account running
+// Setup.
 function DefaultLogonUser(): String;
 begin
   Result := ExpandConstant('{param:LogonUser|}');
@@ -1099,9 +1146,11 @@ begin
   if Result <> '' then
     Exit;
 
-  Result := GetUserNameString();
-  if GetEnv('USERDOMAIN') <> '' then
-    Result := GetEnv('USERDOMAIN') + '\' + Result;
+  Result := ConsoleSessionUser();
+  if Result <> '' then
+    Exit;
+
+  Result := SetupAccountName();
 end;
 
 function SelectedLogonUser(): String;

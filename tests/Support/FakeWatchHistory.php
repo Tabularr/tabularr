@@ -43,6 +43,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     /** @var list<string> account ids whose reads fail */
     public array $silent = [];
 
+    /** @var list<string> account ids the server deletes when a read of them starts, so they fail and are listed no more */
+    public array $deletedWhileRead = [];
+
     /** @var array<array-key, list<string>> the series an account cannot see, by its id */
     public array $hides = [];
 
@@ -161,6 +164,11 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     #[Override]
     public function readMarked(Connection $connection, string $baseUrl, WatchAccount $account, WatchLibrary $library, callable $each): Result
     {
+        if (in_array($account->id, $this->deletedWhileRead, true)) {
+            unset($this->names[$account->id]);
+
+            return Result::dependencyFailure('Plex at 127.0.0.1:32400 answered with an error of its own.');
+        }
         foreach (array_keys($this->items) as $id) {
             $item = $this->item((string) $id, $account);
             if ($item->libraryId === $library->id && !$item->state->isEmpty()) {

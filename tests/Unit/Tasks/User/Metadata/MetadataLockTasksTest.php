@@ -46,6 +46,8 @@ final class MetadataLockTasksTest extends TestCase
 
     private string $ended = '';
 
+    private SpyLogger $logger;
+
     private ?\App\Connections\Registry\ConnectionsNotRead $notRead = null;
 
     /** @var list<list<string>> the files of each series the run was given */
@@ -265,17 +267,28 @@ final class MetadataLockTasksTest extends TestCase
         self::assertSame(['The series or movie could not be finished', 'Plex did not answer.'], [$failed->getMessage(), $failed->getCause()?->getMessage()]);
     }
 
-    /** The run's message names the server once, so only the first series it could not finish is an error row. */
-    public function testOnlyTheFirstSeriesTheRunCouldNotFinishIsAnErrorRow(): void
+    /**
+     * The run's message names the server once, so only the first series it could not finish is an
+     * error row, and that row names the series. On develop 528e928e9 the Events row read "The
+     * series or movie could not be finished." without saying which one. A row of the run names its
+     * series already, so its failure keeps the words every such row shares.
+     */
+    public function testOnlyTheFirstSeriesTheRunCouldNotFinishIsAnErrorRowAndItNamesTheSeries(): void
     {
         $this->result = LockResult::failed(Result::dependencyFailure('Plex did not answer.'));
         $task = $this->task();
 
-        $first = $task->processItem(new TaskRunFile('/tv/A/1.mkv'));
+        $first = $task->processItem(new TaskRunFile('/tv/Breaking Bad (2008)/1.mkv'));
+        $first->log(new ResultHandler($this->logger), __METHOD__);
         $second = $task->processItem(new TaskRunFile('/tv/B/1.mkv'));
+        $second->log(new ResultHandler($this->logger), __METHOD__);
 
         self::assertTrue($first->isFailure() && $second->isFailure());
-        self::assertSame([\App\Core\Models\LogLevel::Error, \App\Core\Models\LogLevel::Debug], [$first->getLogLevel(), $second->getLogLevel()]);
+        self::assertSame('The series or movie could not be finished', $first->getMessage());
+        self::assertSame(
+            ["A series or movie could not be finished:\nBreaking Bad (2008) | cause: Plex did not answer."],
+            $this->logger->messagesAt(\App\Core\Models\LogLevel::Error),
+        );
     }
 
     /**
@@ -293,7 +306,38 @@ final class MetadataLockTasksTest extends TestCase
         $task = $this->task();
         self::assertTrue($task->processItem(new TaskRunFile('/tv/A/1.mkv'))->isFailure());
 
-        self::assertSame('Lab Plex did not answer, so its series and movies were left as they were. Nothing is accepting connections at 192.168.1.200:32400.', $task->connectionsNotReadLead());
+        self::assertSame('Lab Plex did not answer, so the run locked nothing more on it. Nothing is accepting connections at 192.168.1.200:32400.', $task->connectionsNotReadLead());
+    }
+
+    /**
+     * On develop 528e928e9 a lock run that met Lab Jellyfin stopped said "Lab Jellyfin did not
+     * answer, so its series and movies were left as they were." and then "1 of 4 series and
+     * movies failed and 3 were left unchanged.", two wordings for one outcome, and the first said
+     * every series was left while the count said one failed. The lead says what the run did about
+     * the server in the verb the counts use, and the counts say "not locked" or "not unlocked".
+     */
+    public function testTheLeadAndTheCountsSayTheOutcomeInOneWording(): void
+    {
+        $dates = new \App\Core\Utils\DateFormatter(\App\Core\Utils\DateFormatter::FORMAT_ISO, 'UTC');
+        $jellyfin = new \App\Connections\Registry\Connection('jf-1', 'Lab Jellyfin', 'jellyfin', true, '192.168.1.142', 8096, false, '', 'k', '');
+        $this->notRead = new \App\Connections\Registry\ConnectionsNotRead($dates);
+        $this->notRead->failed($jellyfin, \App\Connections\Registry\ConnectionFailure::Refused);
+        $this->result = LockResult::failed(Result::dependencyFailure('Lab Jellyfin did not answer.'));
+        $unlock = $this->task(UnlockMetadataInPlex::class);
+        self::assertTrue($unlock->processItem(new TaskRunFile('/tv/A/1.mkv'))->isFailure());
+        self::assertSame('Lab Jellyfin did not answer, so the run unlocked nothing more on it. Nothing is accepting connections at 192.168.1.142:8096.', $unlock->connectionsNotReadLead());
+
+        $this->notRead = new \App\Connections\Registry\ConnectionsNotRead($dates);
+        $this->notRead->leftOut($jellyfin, new \App\Connections\Registry\ConnectionOutage('2026-12-10 07:02:02', ''));
+        $lock = $this->task();
+        self::assertTrue($lock->processItem(new TaskRunFile('/tv/A/1.mkv'))->isFailure());
+        self::assertStringStartsWith('Lab Jellyfin was left out, so the run locked nothing on it, because it has been unavailable since', $lock->connectionsNotReadLead());
+
+        $words = [];
+        foreach ([LockMetadataInPlex::class, UnlockMetadataInPlex::class] as $class) {
+            $words[] = (new TaskRegistry())->get(\Tests\Support\Tasks\TaskKeys::of($class))?->getResultWording()->blockedWords();
+        }
+        self::assertSame(['not locked', 'not unlocked'], $words);
     }
 
     public function testEverySeriesAfterTheRunEndedIsLeftWithTheReason(): void
@@ -367,7 +411,7 @@ final class MetadataLockTasksTest extends TestCase
      */
     private function task(string $class = LockMetadataInPlex::class, array $options = [], bool $dryRun = false, ?int $realRunOf = null, ?int $retryOf = null): AbstractMetadataLockTask
     {
-        $logger = new SpyLogger();
+        $logger = $this->logger = new SpyLogger();
         $runOptions = RunOptionsFactory::with(['dry_run' => $dryRun]);
         $runOptions->setRealRunOfJobId($realRunOf);
         $runOptions->setRetriedJobId($retryOf);

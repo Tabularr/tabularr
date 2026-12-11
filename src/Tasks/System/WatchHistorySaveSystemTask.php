@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistorySave;
 use App\MediaServer\WatchHistory\WatchHistorySaver;
 use App\MediaServer\WatchHistory\WatchHistoryServers;
@@ -150,7 +151,12 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             ];
             $steps->count(self::metrics($counted));
             $steps->advance(count($saved->getValue()->accounts), count($saved->getValue()->accounts));
-            $steps->done(self::note($saved->getValue()));
+            // A server with an account that was to be read and was not finished with part of its work undone.
+            if (array_find($saved->getValue()->unread, static fn(UnreadWatchAccount $account): bool => $account->failed) !== null) {
+                $steps->doneWithErrors(self::note($saved->getValue()));
+            } else {
+                $steps->done(self::note($saved->getValue()));
+            }
         }
         if ($sentences === [] && $problems !== [] && $notRead->isEmpty()) {
             return Result::dependencyFailure(implode(' ', $problems))->withCategory(LogCategory::forClass(self::class));

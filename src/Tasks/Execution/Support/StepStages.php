@@ -55,6 +55,13 @@ final class StepStages
         $this->next();
     }
 
+    /** Ends a step that finished and left part of its work undone, such as an account it could not read, which the note says. */
+    public function doneWithErrors(string $note): void
+    {
+        $this->stages->completeWithErrors(self::key($this->step), $note);
+        $this->next();
+    }
+
     /** Ends a step that had nothing to do, which the note says. */
     public function leftOut(string $note): void
     {

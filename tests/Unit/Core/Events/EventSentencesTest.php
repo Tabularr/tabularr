@@ -71,6 +71,64 @@ final class EventSentencesTest extends TestCase
         self::assertSame("Could not read \"Line\nBreak.mkv\".", EventSentences::of("Could not read \"Line\nBreak.mkv\""));
     }
 
+    /**
+     * On develop 528e928e9, a lock run with Lab Jellyfin stopped wrote the Warning row "Lab Jellyfin
+     * did not answer. Lab Jellyfin did not answer at 192.168.1.142:8096; nothing is accepting
+     * connections there. GET http://192.168.1.142:8096/System/Info/Public: Failed to connect to
+     * 192.168.1.142:8096 after 0 ms: Could not connect to server.", which says one fact twice and
+     * shows the request and the transfer library's words. The row says the fact once, with its
+     * address and its reason, and the log file keeps the request.
+     */
+    public function testARowSaysTheConnectionFactOnceAndLeavesTheRequestToTheLog(): void
+    {
+        $sentence = 'Lab Jellyfin did not answer at 192.168.1.142:8096; nothing is accepting connections there.';
+        $request = 'GET http://192.168.1.142:8096/System/Info/Public: Failed to connect to 192.168.1.142:8096 after 0 ms: Could not connect to server';
+
+        self::assertSame($sentence, EventSentences::of('Lab Jellyfin did not answer. | cause: ' . $sentence . ' | cause: ' . $request));
+        self::assertSame($sentence, EventSentences::of('Lab Jellyfin did not answer. | cause: ' . $sentence . ' ' . $request));
+        self::assertSame(
+            'Breaking Bad (2008) could not be finished. ' . $sentence,
+            EventSentences::of('Breaking Bad (2008) could not be finished | cause: Lab Jellyfin did not answer. | cause: ' . $sentence . ' | cause: ' . $request),
+        );
+    }
+
+    /** A request line logged alone, as a client that returns no Result writes it, loses its request too, and a bare request stays whole. */
+    public function testALoneRequestLineKeepsOnlyItsSentence(): void
+    {
+        self::assertSame(
+            'Lab Bazarr did not answer at 10.0.0.5:6767; nothing is accepting connections there.',
+            EventSentences::of('Lab Bazarr did not answer at 10.0.0.5:6767; nothing is accepting connections there. GET http://10.0.0.5:6767/api/system/status: Failed to connect'),
+        );
+        self::assertSame('GET http://10.0.0.5/a: HTTP 500', EventSentences::of('GET http://10.0.0.5/a: HTTP 500'));
+    }
+
+    /** Every brief connection sentence gives way to the sentence after it that says the same with the address. */
+    public function testEveryBriefConnectionSentenceGivesWayToItsLongerOne(): void
+    {
+        $pairs = [
+            'Lab Plex refused the token.' => 'Lab Plex at 10.0.0.5:32400 refused the token.',
+            'Lab Jellyfin answered with an error of its own.' => 'Lab Jellyfin at 10.0.0.5:8096 answered with an error of its own.',
+            'Lab Emby sent an answer Tabularr could not read.' => 'Lab Emby at 10.0.0.5:8096 sent an answer Tabularr could not read.',
+            'Lab Sonarr did not answer in time.' => 'Lab Sonarr did not answer at 10.0.0.5:8989 in time; it accepted the connection and sent nothing back.',
+        ];
+        foreach ($pairs as $brief => $long) {
+            self::assertSame($long, EventSentences::of($brief . ' | cause: ' . $long . ' | cause: POST http://10.0.0.5/api: HTTP 500 Internal error'));
+        }
+    }
+
+    /** A cause that says more than its line without repeating it stays, and so does a line that is not a request. */
+    public function testACauseThatSaysSomethingElseStays(): void
+    {
+        self::assertSame(
+            'The file could not be moved. The disk is full.',
+            EventSentences::of('The file could not be moved | cause: The disk is full.'),
+        );
+        self::assertSame(
+            'Lab Sonarr did not answer. curl error 7: Failed to connect to 192.168.1.20 port 7878.',
+            EventSentences::of('Lab Sonarr did not answer. | cause: curl error 7: Failed to connect to 192.168.1.20 port 7878'),
+        );
+    }
+
     /** Empty lines and empty causes add nothing. */
     public function testEmptyPartsAddNothing(): void
     {

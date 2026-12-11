@@ -103,6 +103,35 @@ final class RenamedFileQualitiesTest extends TestCase
         }
     }
 
+    /**
+     * A file that keeps its name because only its quality would change is not read again, so its
+     * sentences say only what holds for it: the name keeps its quality, the media manager keeps its
+     * own, and where the permission is. On develop 528e928e9 Rename from MediaInfo's dry run listed
+     * such a file as Unchanged under four sentences about what Lab Sonarr does "when it reads the
+     * renamed file".
+     */
+    public function testAFileThatKeepsItsNameSaysOnlyWhatHoldsForIt(): void
+    {
+        $editor = $this->createMock(MediaManagerReleaseEditor::class);
+        $editor->expects(self::never())->method('inspect');
+        $pointer = 'Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.';
+
+        $other = $this->qualities($editor, allowed: false, held: 'WEBDL-1080p', name: 'Lab Sonarr')->kept(self::FILE, 'WEBDL-720p');
+        $same = $this->qualities($editor, allowed: false, name: 'Lab Sonarr')->kept(self::FILE, 'HDTV-720p');
+        self::assertNotNull($other);
+        self::assertNotNull($same);
+
+        self::assertSame(
+            "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps WEBDL-1080p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. " . $pointer,
+            $other->nameKept,
+        );
+        self::assertSame(
+            "The file keeps its name, with HDTV-720p in it, and Lab Sonarr keeps HDTV-720p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. " . $pointer,
+            $same->nameKept,
+        );
+        self::assertStringNotContainsString('renamed', $other->nameKept);
+    }
+
     /** A quality Sonarr holds already, by any spelling of its case, is no plan. */
     public function testAQualitySonarrHoldsAlreadyIsNoPlan(): void
     {

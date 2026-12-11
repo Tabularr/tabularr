@@ -67,6 +67,19 @@ describe('events-page live updates', () => {
         expect(refresh?.textContent).toBe('2 New Events');
     });
 
+    it('says New Event, not New Events, for one new row', () => {
+        const level = document.querySelector('[name="level"]');
+        if (level instanceof HTMLInputElement) {
+            level.value = 'error';
+        }
+
+        window.dispatchEvent(new CustomEvent('events-flushed-event', {
+            detail: {event_type: 'events.flushed', rows: [{message: 'a'}]},
+        }));
+
+        expect(document.getElementById('events-refresh')?.textContent).toBe('1 New Event');
+    });
+
     it('opens and closes the detail from the chevron while keeping both controls in sync', () => {
         const message = document.querySelector('.events-message');
         const chevron = document.querySelector('[data-event-toggle="chevron"]');

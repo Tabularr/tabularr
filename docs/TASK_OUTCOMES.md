@@ -323,7 +323,9 @@ A task adopts stages in two steps:
 `Skipped` is not `Done`. A stage reached with nothing to do says so through
 `endPhase(skipped: true)`, because a phase with no work is still credited its share of the
 percent bar, and a checklist that checks off work that never happened is the misreport the panel
-exists to remove.
+exists to remove. `Partial` is not `Done` either. A step that finished and left part of its work
+undone, such as a Save Watch History server with an account it could not read, ends through
+`StepStages::doneWithErrors()`, and the panel shows it "done with errors" under a warning sign.
 
 Batch runs declare outbound update rows when the run or file operation plan enables Servarr
 updates or media server notifications. `LibraryChangeBroadcaster` reports each send from the

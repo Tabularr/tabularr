@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Metadata;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionChange;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -244,7 +245,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),
             PlexmatchRefusal::NoLines                => TaskSkip::of(self::NO_LINES),
             PlexmatchRefusal::SomeoneElses           => TaskSkip::of(self::SOMEONE_ELSES),
-            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.')),
+            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text(sprintf('Open %s on the %s page of Settings and turn on %s under Plex Permissions, or turn Keep Watch History off.', $result->orderName, SettingsPath::Connections->page(), ConnectionChange::WatchHistory->label()))),
             PlexmatchRefusal::Busy                   => TaskSkip::of(self::BUSY),
             PlexmatchRefusal::Current                => TaskSkip::of(self::CURRENT),
             PlexmatchRefusal::NoneWritten            => TaskSkip::of(self::NONE_WRITTEN),

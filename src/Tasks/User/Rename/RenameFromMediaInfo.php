@@ -512,6 +512,8 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
      * The reason a file whose only change would be its quality stays as it is, by the name of the
      * connection that holds it. The headline says the name keeps the quality the media manager
      * holds only when it does, and says the name keeps its own when the media manager holds another.
+     * The sentences under it are the ones for a file that keeps its name, because the media
+     * manager does not read this file again.
      */
     private static function qualityKeptSkip(RenamedFileQuality $kept): TaskSkip
     {
@@ -520,7 +522,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
 
         $skip = $own ? TaskSkip::of(self::QUALITY_KEPT_OWN, connection: $by) : TaskSkip::of(self::QUALITY_KEPT, connection: $by);
 
-        return $skip->withDetail(FileReportDetail::text((string) $kept->refusal));
+        return $skip->withDetail(FileReportDetail::text($kept->nameKept !== '' ? $kept->nameKept : (string) $kept->refusal));
     }
 
     /**
