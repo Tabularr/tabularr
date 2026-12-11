@@ -13,6 +13,7 @@ use App\MediaManager\PlexmatchWarnings;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchCarry;
 use App\MediaServer\Plexmatch\PlexmatchLeftovers;
+use App\MediaServer\Plexmatch\PlexmatchNoLine;
 use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchRefusal;
 use App\MediaServer\Plexmatch\PlexmatchResult;
@@ -162,6 +163,34 @@ final class PlexmatchTasksTest extends TestCase
         self::assertStringContainsString($text, $line);
         self::assertStringContainsString('Why.', $line);
         self::assertStringNotContainsString('{', $line);
+    }
+
+    /** @return iterable<string, array{PlexmatchNoLine, string}> */
+    public static function noLines(): iterable
+    {
+        yield 'taken' => [PlexmatchNoLine::Taken, 'No .plexmatch file was written. Each number a line would give belongs to another file, which keeps its own number'];
+        yield 'taken by a file Plex shows right' => [PlexmatchNoLine::TakenShownRight, 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself'];
+        yield 'unsure' => [PlexmatchNoLine::Unsure, 'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in TMDB Aired'];
+        yield 'doubles' => [PlexmatchNoLine::Doubles, 'No .plexmatch file was written. Each file that would need a line holds several episodes, and a line names only one'];
+        yield 'not listed' => [PlexmatchNoLine::NotListed, 'No .plexmatch file was written. Plex\'s list of TMDB Aired has the episode of each file it shows wrong at no number or at more than one'];
+        yield 'all right' => [PlexmatchNoLine::AllRight, 'No .plexmatch file was written. Every file is right by its file name'];
+    }
+
+    /**
+     * A run that writes no line says plainly why in the series' row, naming the cause the plan
+     * found, where the row said only "No file gets a line" for 2 Broke Girls in the lab.
+     */
+    #[DataProvider('noLines')]
+    public function testARunWithoutALineSaysWhy(PlexmatchNoLine $cause, string $text): void
+    {
+        $this->result = PlexmatchResult::refused(PlexmatchRefusal::NoLines, 'TMDB Aired')->withNoLine($cause)->withDetails(['20 files get no line, because another file has the number of the episode.']);
+        $outcome = $this->outcome();
+
+        $report = $outcome->report;
+        self::assertTrue($outcome->isSkipped());
+        self::assertNotNull($report);
+        self::assertSame($text, $report->summary);
+        self::assertStringContainsString('20 files get no line', $report->toLogLine());
     }
 
     /**

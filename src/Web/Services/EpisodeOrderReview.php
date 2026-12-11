@@ -31,6 +31,7 @@ use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\MediaServerService;
+use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchState;
@@ -61,6 +62,7 @@ use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
+use App\Tasks\User\Metadata\AbstractPlexmatchTask;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeCompareServer;
 use App\Web\Presenters\EpisodeOrderFailureText;
@@ -105,6 +107,7 @@ class EpisodeOrderReview
         private readonly TaskRegistry $tasks,
         private readonly PlexmatchRepository $plexmatch,
         private readonly MediaRowEnricher $links,
+        private readonly PlexmatchNoLineRepository $plexmatchNoLines,
     ) {}
 
     /**
@@ -379,6 +382,7 @@ class EpisodeOrderReview
             $nextEpisodes = $this->nextEpisodes->episodesOf($ids)->log($this->resultHandler, __METHOD__);
             [$managers, $apps, $wanted] = $this->appsOf($ids, $tmdb);
             $hints = $this->hintsOrders($chunk);
+            $plexmatchOff = $this->plexmatchOff($ids);
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
@@ -396,6 +400,7 @@ class EpisodeOrderReview
                     $apps->isSuccess() ? $apps->getValue()[$titleId] ?? [] : [],
                     $wanted->isSuccess() ? $wanted->getValue()[$titleId] ?? [] : [],
                     $hints[$titleId] ?? '',
+                    $plexmatchOff[$titleId] ?? '',
                 );
             }
         }
@@ -422,6 +427,24 @@ class EpisodeOrderReview
         }
 
         return $orders;
+    }
+
+    /**
+     * Why the last run of Write .plexmatch Files found no line for each of these series, in the
+     * words of the run's row, by title, while nothing the run planned from changed since. It only
+     * turns a card's button off, so a failed read is logged and the cards are drawn with it on.
+     *
+     * @param list<int> $ids
+     * @return array<int, string>
+     */
+    private function plexmatchOff(array $ids): array
+    {
+        $found = $this->plexmatchNoLines->current($ids)->log($this->resultHandler, __METHOD__);
+
+        return array_map(
+            static fn(array $one): string => AbstractPlexmatchTask::noLineSkip($one['cause'], $one['order'])->reason . '.',
+            $found->isSuccess() ? $found->getValue() : [],
+        );
     }
 
     /**
@@ -1046,8 +1069,9 @@ class EpisodeOrderReview
      *        The orders the media manager and the media servers number or show the series in.
      * @param array<string, ResolvedEpisodeOrder> $wanted The order of each provider Tabularr is to fetch the series in now, by provider type.
      * @param string $hintsOrder The Plex order of the hints of the `.plexmatch` Tabularr wrote for the series, '' for none.
+     * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, '' for none.
      */
-    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = ''): EpisodeOrderReviewRow
+    private function row(array $row, array $orders, array $onDisk, array $listed, array $failures, array $servers = [], string $managedBy = '', ?array $nextEpisode = null, array $withoutEpisodeNumber = [], array $apps = [], array $wanted = [], string $hintsOrder = '', string $plexmatchOff = ''): EpisodeOrderReviewRow
     {
         $group = EpisodeOrderGroup::tryFrom(RowCast::string($row['grp'] ?? null)) ?? EpisodeOrderGroup::Needs;
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
@@ -1094,6 +1118,7 @@ class EpisodeOrderReview
             $withoutEpisodeNumber,
             $users,
             $hintsOrder,
+            $plexmatchOff,
         );
     }
 

@@ -1465,11 +1465,12 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 | Class | Does |
 |---|---|
 | `PlexmatchDecider` | Says whether a series gets a file, in which order's numbers, and why not. |
-| `PlexmatchPlanner` | Plans the lines from the episode map and the order's members. |
+| `PlexmatchPlanner` | Plans the lines from the episode map and the order's members, and a plan with no line says why through `PlexmatchNoLine`, which the run's row of the series names. |
 | `PlexmatchDisk` | Says whose the file is, and writes, empties, and deletes it through `FileTransfer`. |
 | `PlexmatchRepository` | Keeps `plexmatch_files`: the folder and the hash of the file, its lines, its order, and whether Plex was seen to read it. |
 | `PlexmatchFinder` | Finds the app's file in a folder, also where it came along with a folder something else moved. |
 | `PlexmatchRun` | Writes or removes one series after another, has Plex read each, and puts the watch history back. |
+| `PlexmatchNoLineRepository` | Keeps in `runtime.mediaserver_plexmatch_no_lines` why a live run of Write .plexmatch Files found no line for a series, one row for each Plex connection that holds it, with a fingerprint of what the run planned from: the series and its episodes as the connection's last sync stored them, and the episode each file holds. The series' card shows Write .plexmatch Files off with the run's reason while the fingerprint matches, so a sync that changes the series or a new answer for a file turns it on again, and a later run that decides otherwise deletes the rows. |
 | `PlexmatchOrderChange` | Empties the app's file of a series whose hints hold another order when Set Episode Order in Media Servers sets an order, because Plex keeps the numbers hints gave after the order changes, and asks Plex to scan the folder. |
 | `PlexmatchUpkeep` | Rewrites the lines of the files the app renames itself, with their numbers where a rename to an order changes those. |
 | `PlexmatchNumbers` | Says which numbers the app's file gives a series' files, and whether another one is there. |

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\Plexmatch;
 
 use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchNoLine;
 use App\MediaServer\Plexmatch\PlexmatchPlan;
 use App\MediaServer\Plexmatch\PlexmatchPlanner;
 use App\MediaServer\Plexmatch\PlexmatchSourceFile;
@@ -129,6 +130,36 @@ final class PlexmatchPlannerTest extends TestCase
     public function testANameThatBreaksTheLineGetsNone(): void
     {
         self::assertSame([], self::plan([self::file("S02E01\n.mkv", 1, '2:1')], [1 => ['a']], ['a' => [1, 1]])->lines);
+    }
+
+    /**
+     * A plan that gives no file a line says why, from the files it left without one, so the run
+     * that writes nothing names the cause. Where most files lost their line to a number another file
+     * keeps, that is the cause, and a plan of the files Plex shows wrong says such a file is one Plex
+     * shows right or one that gets no line itself, as the lab's 2 Broke Girls had all 20 such files.
+     */
+    public function testAPlanWithoutALineSaysWhy(): void
+    {
+        $taken = self::plan([self::file('S01E02.mkv', 1), self::file('S02E01.mkv', 2)], [2 => ['b']], ['b' => [1, 2]]);
+        self::assertSame(PlexmatchNoLine::Taken, $taken->noLine());
+
+        $unsure = self::plan([self::file('S02E01.mkv', 1), self::file('S02E02.mkv', 2)], [1 => ['a', 'b'], 2 => ['gone']], ['a' => [1, 1], 'b' => [1, 2]]);
+        self::assertSame(PlexmatchNoLine::Unsure, $unsure->noLine());
+
+        $doubles = self::plan([new PlexmatchSourceFile('S02E01-E02.mkv', [1, 2], ['2:1', '2:2'])], [1 => ['a'], 2 => ['b']], ['a' => [1, 1], 'b' => [1, 2]]);
+        self::assertSame(PlexmatchNoLine::Doubles, $doubles->noLine());
+
+        $right = self::plan([self::file('S01E01.mkv', 1)], [1 => ['a']], ['a' => [1, 1]]);
+        self::assertSame(PlexmatchNoLine::AllRight, $right->noLine());
+
+        $written = self::plan([self::file('S01E01.mkv', 1), self::file('S02E01.mkv', 2)], [1 => ['a'], 2 => ['b']], ['a' => [1, 1], 'b' => [1, 2]]);
+        self::assertNull($written->noLine(), 'A plan with a line has no cause to tell.');
+
+        // Plex shows S01E03 wrong and lists its episode at 1:2, which S01E02 keeps because Plex shows it right.
+        $shownRight = PlexmatchPlanner::shownWrong([self::file('S01E02.mkv', 1), self::file('S01E03.mkv', 2)], ['S01E03.mkv' => [1, 2]]);
+        self::assertSame(PlexmatchNoLine::TakenShownRight, $shownRight->noLine());
+        self::assertSame(PlexmatchNoLine::NotListed, PlexmatchPlanner::shownWrong([self::file('S01E03.mkv', 2)], [])->noLine());
+        self::assertSame(PlexmatchNoLine::Doubles, PlexmatchPlanner::shownWrong([new PlexmatchSourceFile('S01E03-E04.mkv', [1, 2], ['1:3', '1:4'])], ['S01E03-E04.mkv' => [1, 9]])->noLine());
     }
 
     public function testTheLinesAreInTheOrderOfTheirPaths(): void

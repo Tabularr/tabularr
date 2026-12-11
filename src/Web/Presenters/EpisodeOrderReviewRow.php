@@ -58,6 +58,9 @@ final readonly class EpisodeOrderReviewRow
      * @param list<EpisodeOrderUser> $usedBy The apps that use an order of the series, in the order of their icons.
      * @param string $hintsOrder The Plex order, such as `tmdbAiring`, whose episode numbers a `.plexmatch` Tabularr
      *                           wrote for the series gives its files, '' when Tabularr's file holds no hints.
+     * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, in
+     *                             the words of the run's row, while nothing it planned from changed since,
+     *                             which turns the .plexmatch panel's button off, '' to leave it on.
      */
     public function __construct(
         public int $titleId,
@@ -91,6 +94,7 @@ final readonly class EpisodeOrderReviewRow
         public array $withoutEpisodeNumber = [],
         public array $usedBy = [],
         public string $hintsOrder = '',
+        public string $plexmatchOff = '',
     ) {}
 
     /**

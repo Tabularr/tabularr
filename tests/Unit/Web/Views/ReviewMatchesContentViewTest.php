@@ -199,6 +199,28 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * m519g: after a run of Write .plexmatch Files found no line for the series, the .plexmatch panel
+     * shows its button off, `aria-disabled` so the keyboard still reaches it and a screen reader reads
+     * the reason, with the run's reason as its tooltip, and it starts nothing.
+     */
+    public function testThePlexmatchButtonIsOffWithTheReasonOfTheRunThatFoundNoLine(): void
+    {
+        $off = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself.';
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 1, 0, true, 'Plex');
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $render = static fn(string $plexmatchOff): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
+            'row'       => new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user], plexmatchOff: $plexmatchOff),
+            'cardOrder' => 'themoviedb|alternate:g1',
+        ]);
+
+        $html = $render($off);
+        self::assertMatchesRegularExpression('~data-reach="plexmatch">.*?<button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="No \.plexmatch file was written\. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself\.">Write \.plexmatch Files</button>~s', $html);
+        self::assertStringNotContainsString('episode-ways/write-plexmatch', $html, 'The button that is off starts nothing.');
+        self::assertStringContainsString('hx-post="/ui/title/5/episode-ways/write-plexmatch"', $render(''), 'With nothing remembered, the button starts the task.');
+    }
+
+    /**
      * EPISODE-MATCHING-WRONG-FILE-DIALOG 8.1 and 8.4: an open card on an order not counted yet offers
      * Fetch Other Orders in Tabularr's panel, which draws the card again once it counted them, and
      * marks every other panel Not counted. A Plex server that has not listed TMDB's orders offers

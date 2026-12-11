@@ -15,6 +15,7 @@ use App\Library\Identity\MediaTitleMovePairRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
+use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
@@ -154,6 +155,25 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(PlexmatchRepository::class)->ofTitlesAt(['/tv/Some Show', '/tv/Other Show'])->isSuccess());
 
         self::assertMatchesRegularExpression('/SEARCH media_titles USING (COVERING )?INDEX idx_media_titles_title_path \(title_path=\?\)/', $this->naming($plans, 'media_titles'));
+    }
+
+    /**
+     * m519g: a page of Episode Matching cards reads why the last run of Write .plexmatch Files found
+     * no line for its series by their keys, and checks what a remembered series' run planned from
+     * through the indexes of that one series and connection, never a whole table.
+     */
+    public function testTheRememberedPlexmatchRunsOfAPagesSeriesSeekTheirSeries(): void
+    {
+        $db = $this->appDb();
+        self::assertTrue($db->exec("INSERT INTO runtime.mediaserver_plexmatch_no_lines (media_title_id, connection_id, cause, order_name, fingerprint, found_at) VALUES (7, 2, 'taken', 'TMDB Aired', 'x', '2026-12-11 18:00:00')"), $db->lastErrorMsg());
+        $noLines = $this->service(PlexmatchNoLineRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $noLines->current([7, 8])->isSuccess());
+
+        self::assertStringContainsString('SEARCH runtime.mediaserver_plexmatch_no_lines USING PRIMARY KEY (media_title_id=?)', $this->naming($plans, 'mediaserver_plexmatch_no_lines'));
+        foreach (['mediaserver_titles', 'mediaserver_entries', 'metadataprovider_entry_matches'] as $table) {
+            self::assertStringNotContainsString('SCAN', $this->naming($plans, $table), $table . ' is read through the series, never whole.');
+        }
     }
 
     /**

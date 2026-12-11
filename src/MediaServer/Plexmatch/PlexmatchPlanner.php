@@ -71,13 +71,15 @@ final class PlexmatchPlanner
         $kept = [];
         $own = [];
         $unsure = 0;
+        $doubles = 0;
         foreach ($files as $file) {
             if ($file->named && count($file->ownPlaces) === 1) {
                 $own[$file->path] = $file->ownPlaces[0];
             }
             $place = $places[$file->path] ?? null;
             if ($place === null || !$file->holdsOneEpisode() || self::breaksTheLine($file->path)) {
-                $unsure += $place !== null ? 1 : 0;
+                $doubles += $place !== null && !$file->holdsOneEpisode() ? 1 : 0;
+                $unsure += $place !== null && $file->holdsOneEpisode() ? 1 : 0;
                 $kept[] = $file;
                 continue;
             }
@@ -86,7 +88,7 @@ final class PlexmatchPlanner
         $lines = self::withoutTaken($wanted, $kept);
         usort($lines, static fn(PlexmatchLine $a, PlexmatchLine $b): int => strnatcmp($a->path, $b->path));
 
-        return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure, 0, $unsure, count($wanted) - count($lines), $own);
+        return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure - $doubles, $doubles, $unsure, count($wanted) - count($lines), $own, shownWrong: true);
     }
 
     /** A name with a control character cannot stand on one line of the file. */

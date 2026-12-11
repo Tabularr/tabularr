@@ -401,6 +401,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::plexmatchNoLineStatements() as $sql) {
+            /* sql-identifier: plexmatchNoLineStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::plexProviderRequestStatements() as $sql) {
             /* sql-identifier: plexProviderRequestStatements() returns only literal DDL */
             $main->exec($sql);
@@ -1523,6 +1528,33 @@ final class RuntimeSchema
                 PRIMARY KEY (connection_id, media_title_id)
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_order_follow_ups_next ON mediaserver_order_follow_ups(next_read_at)',
+        ];
+    }
+
+    /**
+     * `runtime.mediaserver_plexmatch_no_lines` holds one row for each series and Plex connection
+     * that a run of Write .plexmatch Files found no line for: the cause, as a value of
+     * {@see \App\MediaServer\Plexmatch\PlexmatchNoLine}, the name of the order Plex shows the
+     * series in, and a fingerprint of what the run planned from, which is what the connection's last
+     * sync stored of the series and the episode each file holds. The card of the series then shows
+     * Write .plexmatch Files off with that cause, until the fingerprint no longer matches, which a
+     * sync that changes the series or a new episode answer does, or a later run decides otherwise.
+     * Losing a row only turns the button on again.
+     *
+     * @return list<string>
+     */
+    public static function plexmatchNoLineStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."mediaserver_plexmatch_no_lines" (
+                media_title_id INTEGER NOT NULL,
+                connection_id  INTEGER NOT NULL,
+                cause          TEXT    NOT NULL,
+                order_name     TEXT    NOT NULL,
+                fingerprint    TEXT    NOT NULL,
+                found_at       TEXT    NOT NULL,
+                PRIMARY KEY (media_title_id, connection_id)
+            ) WITHOUT ROWID',
         ];
     }
 

@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Config\Cli\RunOptions;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Factories\EpisodeParserFactory;
@@ -15,6 +16,7 @@ use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchFinder;
 use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchPlaceFactory;
 use App\MediaServer\Plexmatch\PlexmatchPlaces;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
@@ -69,6 +71,10 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
             VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . self::NOW . "', 'aired', 0, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->order('aired', '', [[1, 1, '41'], [1, 2, '42'], [1, 3, '43'], [1, 4, '44']], 2, 2);
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach (RuntimeSchema::plexmatchNoLineStatements() as $sql) {
+            $this->exec($sql);
+        }
     }
 
     protected function tearDown(): void
@@ -145,6 +151,11 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
     protected function records(): PlexmatchRepository
     {
         return new PlexmatchRepository($this->main, $this->logger, $this->factory);
+    }
+
+    protected function noLines(): PlexmatchNoLineRepository
+    {
+        return new PlexmatchNoLineRepository($this->main, $this->logger, $this->factory);
     }
 
     protected function seriesRepository(): PlexmatchSeriesRepository

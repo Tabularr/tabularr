@@ -556,6 +556,22 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * The Aired columns of the side by side list are days, written as the It Dates It column of the
+     * Media Server CSV writes its days, whatever time of the day the source stored with them.
+     */
+    public function testTheSideBySideListWritesItsAiredDaysAsDays(): void
+    {
+        $compared = self::compared();
+        $compared['rows'] = [new EpisodeCompareRow(5, 'S01E01', 'The Amber Gate', '2024-01-01 00:00:00', 'S01E01', 'The Amber Gate', '2024-01-02T00:00:00Z', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [], 'auto')];
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('compare')->willReturn(Result::successWithArray($compared));
+
+        $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders)->exportCompare($this->get(['service' => 'themoviedb', 'order' => 'aired:']))->getBody())));
+
+        self::assertSame('Series 1,S01E01,The Amber Gate,2024-01-01,S01E01,The Amber Gate,2024-01-02,Sure,,Same Episode Number', $lines[1] ?? '');
+    }
+
+    /**
      * The CSV file of a half of Media Server: No Match holds the wrong files of the series that half
      * lists, of the kinds that are on, and is named after the area, its No Match page, and the half,
      * as the file of a group of Episode Matching is.

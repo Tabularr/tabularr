@@ -111,6 +111,9 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->tvdbTitles->scheme = ExternalIdScheme::Tvdb;
         $this->tvdbEpisodes = new FakeMetadataProviderEpisodes();
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach (\App\Core\Database\Schema\RuntimeSchema::plexmatchNoLineStatements() as $sql) {
+            $this->exec($sql);
+        }
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TVDB', 'thetvdb')");
     }
 
@@ -931,6 +934,27 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($records->save(new \App\MediaServer\Plexmatch\PlexmatchRecord('/plexmatch/Some Show', 1, \App\MediaServer\Plexmatch\PlexmatchState::Emptied, 'def', [], 'tmdbAiring'))->isSuccess());
         self::assertSame('', $row()->hintsOrder, 'An emptied file gives no file an episode.');
+    }
+
+    /**
+     * m519g: a run of Write .plexmatch Files that found no line turns the card's button off with the
+     * run's reason, in the words of the run's row, until a sync of the Plex connection changes what
+     * Plex shows of the series.
+     */
+    public function testARowSaysWhyTheLastRunFoundNoLineUntilPlexShowsTheSeriesOtherwise(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, '', same: 1, other: 1);
+        $this->plex(1, 'tmdbAiring');
+        $row = fn(): EpisodeOrderReviewRow => $this->review()->rowFor(1)->getValue() ?? self::fail('no row');
+        self::assertSame('', $row()->plexmatchOff);
+
+        $noLines = new \App\MediaServer\Plexmatch\PlexmatchNoLineRepository($this->main, $this->logger, $this->factory);
+        self::assertTrue($noLines->remember(1, ['plex-2'], \App\MediaServer\Plexmatch\PlexmatchNoLine::Unsure, 'The Movie Database (Aired)')->isSuccess());
+        self::assertSame('No .plexmatch file was written. Each file that is not right by its file name has no sure episode in The Movie Database (Aired).', $row()->plexmatchOff);
+
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another'");
+        self::assertSame('', $row()->plexmatchOff, 'A sync changed what Plex shows of the series, so a run may find a line now.');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
@@ -2045,6 +2069,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             new \App\Tasks\Execution\TaskRegistry(),
             new \App\MediaServer\Plexmatch\PlexmatchRepository($this->main, $this->logger, $this->factory),
             $this->links(),
+            new \App\MediaServer\Plexmatch\PlexmatchNoLineRepository($this->main, $this->logger, $this->factory),
         );
     }
 
