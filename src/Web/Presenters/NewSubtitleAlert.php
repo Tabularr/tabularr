@@ -17,8 +17,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  *
  * An alert that a step of Edit Subtitles fixes names that step, such as Fix for Long lines, so a
  * click on the alert opens the dialog on the step and Review marks it in the dialog's bar. An
- * alert of a content check names the check, and Fix opens from Text errors with only the options
- * that repair a text error, which {@see SubtitleFixChecks::fixOptionsFor()} names. An alert that
+ * alert of a content check names the check, and Fix opens from Text errors or Long lines with
+ * only the options that repair what the check counts, which
+ * {@see SubtitleFixChecks::fixOptionsFor()} names. An alert that
  * opens Label may name the values its subtitle's row opens with, as a detected language sets the
  * row's language and May be forced its role, which nothing writes until Apply.
  */

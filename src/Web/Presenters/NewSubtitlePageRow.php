@@ -332,7 +332,7 @@ final readonly class NewSubtitlePageRow
      * named, which open Basic Sync with them filled in, and with the step of an alert when one
      * is named, which opens the dialog on that step. The check of an alert that opens its step
      * with options of its own is named too, as Text errors opens Fix with only the options that
-     * repair a text error. The values Label's row of the subtitle opens with are named too, as a
+     * repair a text error and Long lines with Wrap Long Lines alone. The values Label's row of the subtitle opens with are named too, as a
      * detected language sets the row's language. A subtitle file whose video is not known opens on
      * its folder.
      *
