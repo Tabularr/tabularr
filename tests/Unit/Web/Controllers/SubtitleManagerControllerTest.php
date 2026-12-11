@@ -240,7 +240,10 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString("Bazarr's sync moved it 1.3\u{00A0}seconds later.", $html, 'The strip keeps a number with its unit.');
     }
 
-    /** Library Access set to Read Only turns the strip's requests to Bazarr off and says why. */
+    /**
+     * Library Access set to Read Only turns the strip's requests to Bazarr off and says why, as
+     * `aria-disabled` buttons the keyboard still reaches, as the off buttons of a row are.
+     */
     public function testAStripUnderReadOnlyLibraryAccessTurnsTheRequestsOff(): void
     {
         $strip = self::createStub(\App\Web\Services\NewSubtitleStrip::class);
@@ -249,7 +252,8 @@ final class SubtitleManagerControllerTest extends TestCase
         $response = $this->controller(strip: $strip)->dialog(new Request('GET', '/partials/subtitles', ['folder_path' => $this->season, 'new_subtitle' => '7']));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(2, substr_count($response->getBody(), ' disabled data-tooltip="Library Access is read only."'), 'Ask Bazarr to Sync and Delete and Blacklist are off and say why.');
+        self::assertSame(2, substr_count($response->getBody(), ' aria-disabled="true" data-tooltip="Library Access is read only."'), 'Ask Bazarr to Sync and Delete and Blacklist are off and say why.');
+        self::assertStringNotContainsString(' disabled data-tooltip="Library Access is read only."', $response->getBody(), 'Neither is disabled, which the keyboard skips.');
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $response->getBody());
     }
 

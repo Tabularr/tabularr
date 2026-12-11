@@ -31,6 +31,7 @@ final readonly class NewSubtitleAlert
      * @param bool $speech whether a check against the speech of the video found it, which the alert marks with a wave
      * @param SubtitleContentCheck|null $check the content check that found it, or null for an alert of another kind
      * @param array<string, string> $labelValues the values of Label's row of the subtitle that Label opens with, by field, such as language
+     * @param string|null $inEditSubtitles the sentence as the strip of Edit Subtitles words it, which names no dialog, or null when it is the same sentence
      */
     public function __construct(
         public string $label,
@@ -42,7 +43,17 @@ final readonly class NewSubtitleAlert
         public bool $speech = false,
         public ?SubtitleContentCheck $check = null,
         public array $labelValues = [],
+        public ?string $inEditSubtitles = null,
     ) {}
+
+    /**
+     * The whole sentence for the strip of Edit Subtitles, which never names Edit Subtitles, because
+     * the person is in it already, as Ads found's "Clean removes it." does.
+     */
+    public function sentenceInEditSubtitles(): string
+    {
+        return $this->inEditSubtitles ?? $this->sentence;
+    }
 
     /**
      * The options the step opens with, which only Fix from Text errors sets, or none when the step
