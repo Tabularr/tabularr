@@ -29,7 +29,7 @@ A video file is a container that holds several streams, called tracks: usually o
 
 1. It asks the library for the videos with a track of the kind *Tracks to Compare* names, an audio track, a subtitle track, or either, that ends more than *Track Overrun Tolerance* after the longest video track. A video no scan has read yet is missed, unless the run reads the disk: a run a trigger starts, or one with *File List Source* set to *Disk*. A run that names files checks those files instead.
 2. It reads the tracks from the library's media information, or with MediaInfo when the library has none.
-3. It takes the duration of the longest video track. A file with no video duration is skipped, and so is a file with no track of the kind *Tracks to Compare* names when that is *Audio* or *Subtitles*, such as a file with no subtitle track in a run that compares subtitles.
+3. It takes the duration of the longest video track. A file with no video duration is skipped, and so is a file with no track of the kind *Tracks to Compare* names when that is *Audio* or *Subtitles*, such as a file with no subtitle track in a run that compares subtitles. A file in which no track of the compared kind has a duration is skipped too, because nothing in it can be compared.
 4. A track of the kind *Tracks to Compare* names counts when it ends more than *Track Overrun Tolerance* after the video. A track of the other kind is not compared.
 5. A file with such a track is listed as *Long track*, with each of those tracks and how far it runs past the video under *Past the video*. A track of the compared kind that has no duration is named under *No duration to check*.
 6. Any other file is listed as *Within video*.
@@ -84,7 +84,7 @@ MediaInfo gives a duration for the text and picture subtitles stored inside a fi
 
 - A subtitle file beside the video, such as `Movie (2010).en.srt`, is not part of the video's media information, so the task never reads it.
 - Closed captions carried inside the video stream, such as EIA-608, share the video's duration, so they always fit.
-- A track with no duration, or an empty track that reads 0, cannot be compared. The file report names it under *No duration to check*.
+- A track with no duration, or an empty track that reads 0, cannot be compared. The file report names it under *No duration to check*, and a file whose every compared track has no duration is skipped as "No track to compare has a duration".
 - In an MKV that mkvmerge wrote, a subtitle track's duration runs from its first line to its last. A track whose first line comes late can end after the video while its duration still reads shorter, and the task misses it. In an MKV that FFmpeg wrote, the duration runs to the end of the last line, so the track is caught.
 
 ## Examples

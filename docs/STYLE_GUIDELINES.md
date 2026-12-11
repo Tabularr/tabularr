@@ -1165,7 +1165,7 @@ never builds a copy under its own prefix (CO9).
 | [State dot](#state-dot) | `state-dot.css` | default; `state-dot--accent`, `--accent-highlight`, `--info`, `--muted`, `--warning`, `--data` |
 | [Provider credit](#provider-credit) | `provider-credit.css` | default |
 | [Chip](#chip) | `chip.css` | default; `chip--muted`, `chip--sm` |
-| [Alert chip](#alert-chip) | `badge.css` | default on a badge; `alert-chip--opens`; `alert-chip-action` on a button |
+| [Alert chip](#alert-chip) | `badge.css` | default on a badge; `alert-chip-action` on a button |
 | [Language field](#language-field) | `language-field.css` | default |
 | [Track flag](#track-flag) | `track-flag.css` | default; `track-flag-group` |
 | [Segmented control](#segmented-control) | `segmented-control.css` | `segmented-control--sm`, default; `segmented-control__item--warning` |
@@ -2938,16 +2938,28 @@ Sync. One markup source for a chip: `App\Web\Presenters\AlertChip`, which
   wrapper sets the badge on its own line of text, lower than a chip beside it.
 - A chip keeps the badge's pill and a button the `--radius-md` corner of a small button, so each
   reads as what it is.
-- `AlertChip::state()` names a state, such as Checked. `note()` holds its whole sentence in its
-  tooltip, which a keyboard reaches, and takes no hover. `opener()` is a button that opens
-  something, such as the step of Edit Subtitles that fixes what the alert found, and is
-  `alert-chip--opens`, which takes a button's hover fill and edge under the tone's wash. Either
-  draws a button's focus ring for the keyboard's focus alone.
+- An alert that only reports is a badge. `AlertChip::state()` names a state, such as Checked, and
+  `note()` holds its whole sentence in its tooltip, which a keyboard reaches, and takes no hover,
+  such as Timing check waiting.
+- An alert that does something when clicked is a button. In the Alerts column of New Subtitles
+  and in the strip of Edit Subtitles it is `AlertChip::action()`, `btn alert-chip-action
+  alert-chip-action--opens` with a tone modifier such as `alert-chip-action--warning`, so it takes
+  the button's corner, hover, focus ring, and keyboard states, and keeps the wash, edge, and text of
+  its tone, so it still reads as an alert. `NewSubtitleAlertCellIsOneComponentTest` refuses a click
+  handler or a link on a badge of that column and of the strip.
+- An alert button that leaves nothing to do adds `alert-chip-action--faded`, which draws its text
+  in `--ctl-faded-text` and its edge in `--ctl-faded-border`, both lighter than a button's, so it
+  does not read as the button beside it that has something to do. The row of New Subtitles fades
+  a check against the speech that found nothing to change, such as No sync found, which would
+  otherwise look like Sync to Audio. The fill, the pointer, the hover, and the focus ring stay a
+  button's, so it never looks like an off button, and its text reads at 4.5 to 1 on the button in
+  every theme, which `css-alert-chip.test.js` measures. The light theme's muted text does, and the
+  dark themes set a text of their own, because their muted text reads at 3.7 to 1.
 - A label wider than its column wraps inside its chip, which then stands on a line of its own.
 
 ```php
 <?= AlertChip::note('Lines missing', $sentence, BadgeTone::Warning) ?>
-<?= AlertChip::opener('Ends 96 min late', $tooltip, BadgeTone::Warning, ['data-action' => 'new-subtitles.review', 'data-url' => $url]) ?>
+<?= AlertChip::action('Ends 96 min late', $tooltip, BadgeTone::Warning, ['data-action' => 'new-subtitles.review', 'data-url' => $url]) ?>
 <button type="button" class="btn alert-chip-action">Basic Sync</button>
 ```
 

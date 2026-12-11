@@ -30,7 +30,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string|null $cspNonce
  */
 
-/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string, tooltip?: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}>, keepEvery?: bool, rows: list<array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: array<string, mixed>, result: array<string, mixed>|null} $panel */
+/** @var array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<array{label: string, value: string, tooltip?: string}>, coversOnlyPart: string, takenOut: string, strip: array{lengthMs: int, speech: list<array{int, int}>|null, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}|null, parts: list<array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}>, keepEvery?: bool, rows: list<array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: array<string, mixed>, result: array<string, mixed>|null, audioStream?: int|null} $panel */
 $ready = $panel['state'] === 'ready';
 $nonce = ViewEscape::escape(Cast::toString($cspNonce ?? ''));
 $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $row['removed']));
@@ -56,7 +56,7 @@ $strip = $panel['strip'];
     </div>
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
 </div>
-<div class="sm-vl-frame" data-speech-panel data-has-after="<?= $panel['after'] === null ? '0' : '1' ?>">
+<div class="sm-vl-frame" data-speech-panel data-has-after="<?= $panel['after'] === null ? '0' : '1' ?>"<?= ($panel['audioStream'] ?? null) === null ? '' : ' data-audio-index="' . (int) $panel['audioStream'] . '"' ?>>
     <div class="sm-vl<?= $panel['focus'] === '' ? ' is-empty' : '' ?>" data-step-layout>
     <?php if ($panel['focus'] === ''): ?>
         <div class="sm-step-scroll sm-vl-cues">
@@ -130,7 +130,7 @@ $strip = $panel['strip'];
                 <?php if ($strip !== null): ?>
                     <figure class="sm-speech-strip" data-speech-strip data-length-ms="<?= (int) $strip['lengthMs'] ?>" aria-label="Where people speak, where the lines are before the sync, and where they are after the sync. Click a point to play the video there and show its line.">
                         <?php foreach (['speech' => ['Speech', 'sm-speech-span sm-speech-span--speech'], 'now' => ['Before the Sync', 'sm-speech-span sm-speech-span--now'], 'after' => ['After the Sync', 'sm-speech-span sm-speech-span--after']] as $key => [$label, $spanClass]): ?>
-                            <?php if ($key === 'after' && $panel['after'] === null) {
+                            <?php if ($key === 'after' && $panel['after'] === null || $strip[$key] === null) {
                                 continue;
                             } ?>
                             <div class="sm-speech-lane">
@@ -185,7 +185,11 @@ $strip = $panel['strip'];
                 <?php if ($panel['rows'] === []): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php else: ?>
-                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues">
+                    <?php
+                    // An answer that moves no line, as a refused one, writes its new times as unchanged.
+                    $movesNothing = array_filter($panel['rows'], static fn(array $row): bool => $row['removed'] || $row['newStartMs'] !== $row['startMs'] || $row['newEndMs'] !== $row['endMs']) === [];
+                    ?>
+                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues<?= $movesNothing ? ' is-unchanged' : '' ?>">
                         <thead>
                             <tr>
                                 <th scope="col" class="data-table__num">#</th>

@@ -839,6 +839,49 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(1, $this->waiting(), 'An ignored subtitle never counts in the top bar.');
     }
 
+    /**
+     * A subtitle that still waits when its video changes is listed again, so the alerts kept from
+     * the old video no longer hold and Read New Subtitles reads it, and checks it, against the new
+     * video, as it does a checked subtitle that waits again. It keeps its reason, because nobody
+     * checked it, so it never says that the video changed since someone did. An ignored one stays
+     * as it was.
+     */
+    public function testASubtitleThatStillWaitsWhenItsVideoChangesIsListedAgain(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $waiting = (int) $this->arrive($this->subtitle('Show - S01E01.en.srt', self::cues('Hello')))->newSubtitleId;
+        $ignored = (int) $this->arrive($this->subtitle('Show - S01E01.en.sdh.srt', self::cues('Hello [door]')))->newSubtitleId;
+        self::assertSame(1, $this->ignore(NewSubtitleSelection::ids([$ignored])));
+        self::assertTrue($this->db()->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-01 10:00:00'"));
+
+        $upgrade = $this->replaceAtPath($video, 'an upgrade from Sonarr');
+        self::assertSucceeded($this->checks()->videoArrived($upgrade));
+
+        self::assertSame(NewSubtitleStatus::Waiting, $this->statusOf($waiting));
+        self::assertSame(
+            [$waiting => ['new', true], $ignored => ['new', false]],
+            $this->listings([$waiting, $ignored]),
+        );
+    }
+
+    /**
+     * The reason and whether the row was listed again since the times the test set, by row.
+     *
+     * @param list<int> $ids
+     * @return array<int, array{string, bool}>
+     */
+    private function listings(array $ids): array
+    {
+        $found = [];
+        foreach ($ids as $id) {
+            $row = $this->db()->querySingle('SELECT reason_kind, listed_at FROM media_new_subtitles WHERE id = ' . $id, true);
+            self::assertIsArray($row);
+            $found[$id] = [RowCast::string($row['reason_kind'] ?? null), RowCast::string($row['listed_at'] ?? null) > '2026-12-01 10:00:00'];
+        }
+
+        return $found;
+    }
+
     public function testAnIgnoredSubtitleStaysIgnoredWhenItsFileIsReplaced(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');

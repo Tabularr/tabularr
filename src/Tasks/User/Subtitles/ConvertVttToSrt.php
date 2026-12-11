@@ -221,8 +221,9 @@ class ConvertVttToSrt extends AbstractBatchProcessor
         }
         $planned = $this->planAdmission->plannedTracks($taskRunFile->getRealPath());
         $clean = Cast::toBool($this->taskRunOptions->get('clean_subtitle_text', self::DEFAULT_CLEAN_SUBTITLE_TEXT), self::DEFAULT_CLEAN_SUBTITLE_TEXT);
-        $formats = $clean ? array_values(array_unique(['vtt', ...SubtitleFormat::cleanableExtensions()])) : ['vtt'];
-        $selection = $this->trackSelection->select($tracks, $planned, $this->languages(), $formats);
+        // Clean Subtitles After Conversion also picks the video's other cleanable subtitles, to
+        // clean them beside the conversion, and their notes say so.
+        $selection = $this->trackSelection->select($tracks, $planned, $this->languages(), ['vtt'], cleanFormats: $clean ? SubtitleFormat::cleanableExtensions() : [], cleanOption: self::CLEAN_OPTION_LABEL);
         $tracks = $selection->tracks;
         if ($tracks->isEmpty()) {
             return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_MATCHES)));
@@ -235,7 +236,7 @@ class ConvertVttToSrt extends AbstractBatchProcessor
         if ($planned === null) {
             $filters = ['language' => $this->languages(), 'ext' => ['vtt']];
             if (!$this->subtitleTrackProvider->hasTracks($tracks, $filters)) {
-                return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: trim($wanted . ' VTT'))), 'Skipping. No ' . $wanted . ' VTT subtitles found.');
+                return ItemResult::unchanged($this->trackSelection->withoutConversion($selection, self::nothingToConvert($wanted, 'VTT'))->skip(TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: trim($wanted . ' VTT'))), 'Skipping. No ' . $wanted . ' VTT subtitles found.');
             }
         }
 
@@ -268,7 +269,9 @@ class ConvertVttToSrt extends AbstractBatchProcessor
 
         $conversion = $result->getValue();
         if (!$conversion->hasChanges()) {
-            return ItemResult::unchanged($selection->skip($this->nothingConverted($conversion, 'VTT', trim($wanted . ' VTT'))), $result->getMessage());
+            $left = SubtitleConversionReport::firstLeft($conversion) === null ? $this->trackSelection->withoutConversion($selection, self::nothingToConvert($wanted, 'VTT')) : $selection;
+
+            return ItemResult::unchanged($left->skip($this->nothingConverted($conversion, 'VTT', trim($wanted . ' VTT'))), $result->getMessage());
         }
         $report = $selection->report(SubtitleConversionReport::of($conversion, 'vtt', 'srt'));
 

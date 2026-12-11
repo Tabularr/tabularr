@@ -184,18 +184,35 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
      * Runs the checks against the speech whose profile is kept now, and draws again what waits
      * on them. It answers how many it ran, and how many wait for their track to be extracted.
      *
+     * One batch takes at most {@see SpeechChecks::RUN_BATCH} checks, so while a batch settles that
+     * many and what waits changed, it takes the next, because a backlog left for the next run
+     * would wait for the background runner to start the task again, a minute or more each time.
+     *
      * @return array{int, int}
      */
     private function runChecks(TaskProgressReporter $reporter): array
     {
-        $ran = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
-        if ($ran->isFailure()) {
-            return [0, 0];
+        $ran = 0;
+        $extracting = 0;
+        $before = $this->checks->owedState()->log($this->resultHandler, __METHOD__);
+        while (true) {
+            $batch = $this->checks->runOwed(fn(): bool => $this->stopReason($reporter) !== '')->log($this->resultHandler, __METHOD__);
+            if ($batch->isFailure()) {
+                return [$ran, $extracting];
+            }
+            $run = $batch->getValue();
+            $this->followUp->after($run->settled);
+            $ran += count($run->settled);
+            $extracting = $run->extracting;
+            $after = $this->checks->owedState()->log($this->resultHandler, __METHOD__);
+            // A batch whose answers were not kept, because each check was asked for again, leaves
+            // what waits as it was, and taking it again would never end.
+            if (count($run->settled) < SpeechChecks::RUN_BATCH || $this->stopReason($reporter) !== ''
+                || $before->isFailure() || $after->isFailure() || $after->getValue() === $before->getValue()) {
+                return [$ran, $extracting];
+            }
+            $before = $after;
         }
-        $run = $ran->getValue();
-        $this->followUp->after($run->settled);
-
-        return [count($run->settled), $run->extracting];
     }
 
     /**

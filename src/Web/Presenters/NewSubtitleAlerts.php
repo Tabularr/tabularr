@@ -37,9 +37,9 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * the lines up as a note in the neutral color, which takes the green check away, because such a
  * check confirmed nothing. It stands after the timing alerts and before the others, in the order
  * the Alerts filter lists the kinds. A subtitle the speech found in sync says so in the check's
- * tooltip, a check that waits shows no alert, because the row says that it waits, and a check
- * that found no change shows none beside May be forced, which already says that the subtitle has
- * too few lines.
+ * tooltip. A check that waits shows no alert, because the row says that it waits, but it takes
+ * the green check away, because it may still find a change. A check that found no change shows
+ * none beside May be forced, which already says that the subtitle has too few lines.
  */
 final readonly class NewSubtitleAlerts
 {
@@ -49,6 +49,7 @@ final readonly class NewSubtitleAlerts
      * @param bool $read Whether the subtitle's cues were read, which a row that says Not read yet was not.
      * @param string $reason The whole sentence of why the row waits again, or empty for a new subtitle.
      * @param int $kinds The kinds of alert the row shows, as the bits {@see NewSubtitleAlertKind::maskOf()} gives, which the Alerts filter finds the row by.
+     * @param bool $speechWaits Whether the row's check against the audio waits, which keeps the green check away.
      */
     private function __construct(
         public array $alerts,
@@ -56,6 +57,7 @@ final readonly class NewSubtitleAlerts
         public bool $read,
         public string $reason = '',
         public int $kinds = 0,
+        public bool $speechWaits = false,
     ) {}
 
     public static function of(NewSubtitleReason $reason, SubtitleRowFacts $facts, ?SpeechCheck $speech = null): self
@@ -82,15 +84,21 @@ final readonly class NewSubtitleAlerts
             $step = $fact['pending'] ? null : self::stepOf($fact['kind']);
             if ($fact['kind'] === SubtitleRowFacts::CLEAN_KIND || str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)) {
                 if ($fact['warns']) {
-                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step);
+                    $check = str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)
+                        ? SubtitleContentCheck::tryFrom(substr($fact['kind'], strlen(SubtitleRowFacts::CHECK_KIND_PREFIX)))
+                        : null;
+                    // The strip of Edit Subtitles words the sentence without the dialog's name.
+                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step, check: $check, inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
                 }
             } elseif ($fact['warns']) {
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step);
+                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step, labelValues: self::labelValuesOf($fact['kind'], $facts), inEditSubtitles: $facts->sentenceInEditSubtitles($fact['kind']));
             } elseif ($fact['pending']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Muted);
             } elseif ($fact['notes']) {
                 // A note fixes nothing unless it is about the language, which Label sets.
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral, step: $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND ? $step : null);
+                $alerts[] = $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND
+                    ? new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral, step: $step, labelValues: self::labelValuesOf($fact['kind'], $facts))
+                    : new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral);
             } elseif ($fact['kind'] === SubtitleRowFacts::COMPARE_KIND) {
                 $linedUp = $fact['sentence'];
             }
@@ -102,7 +110,7 @@ final readonly class NewSubtitleAlerts
             $sentences[] = SpeechCheckWords::sentence($speech);
         }
 
-        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech));
+        return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence, NewSubtitleAlertKind::maskOf($reason, $facts, $speech), $kind === SpeechCheckKind::Waiting);
     }
 
     /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */
@@ -130,6 +138,23 @@ final readonly class NewSubtitleAlerts
             SubtitleTimingKind::StartsAfterVideo->value,
             SubtitleTimingKind::EndsEarly->value => SubtitleAction::Sync,
             default => null,
+        };
+    }
+
+    /**
+     * The values Label's row of the subtitle opens with from an alert of the kind: the language
+     * the text reads as for a language alert, and the Forced role for May be forced, or none.
+     *
+     * @return array<string, string>
+     */
+    private static function labelValuesOf(string $kind, SubtitleRowFacts $facts): array
+    {
+        $code = $facts->language->readsAsCode ?? '';
+
+        return match (true) {
+            $kind === SubtitleRowFacts::LANGUAGE_KIND && preg_match('/^[a-z]{2}$/', $code) === 1 => ['language' => $code],
+            $kind === SubtitleRowFacts::FORCED_KIND => ['role' => 'forced'],
+            default => [],
         };
     }
 
@@ -180,7 +205,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step, $alert->speech, $alert->check, $alert->labelValues, $alert->inEditSubtitles === null ? null : $alert->inEditSubtitles . ' ' . $linedUp);
                 break;
             }
         }
@@ -192,10 +217,13 @@ final readonly class NewSubtitleAlerts
      * Whether the column shows the green check, because nothing asks for a look. A plain note,
      * such as a timing comparison that is not sure, shows beside the check, but a note of a check
      * against the speech does not, because a check that could not line the lines up confirmed
-     * nothing.
+     * nothing, and neither does a check that waits, because it may still find a change.
      */
     public function isQuiet(): bool
     {
+        if ($this->speechWaits) {
+            return false;
+        }
         foreach ($this->alerts as $alert) {
             if ($alert->asksForALook() || $alert->speech) {
                 return false;

@@ -1162,7 +1162,8 @@ enum Icon: string
 
     /**
      * A title of Title Matching that waits for a person to weigh its candidates, on No Match's
-     * heading and on each of its titles that has candidates: a person with a check mark, because a
+     * heading and on each of its titles that has candidates, and No Match of each area in the
+     * Matches list, the page to start with there: a person with a check mark, because a
      * person decides these titles. It is not a magnifying glass, which means Search Match, and not a
      * crosshair, which looks like Suggested's arrow.
      */

@@ -728,6 +728,24 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * m519g: a run of Write .plexmatch Files that found no line for the series is remembered, and the
+     * panel keeps its button but shows it off, with the run's reason as its tooltip, on the order
+     * whose files Plex shows wrong and on an order with files at other numbers alike.
+     */
+    public function testThePlexmatchButtonIsOffWithTheReasonARunFoundNoLine(): void
+    {
+        $off = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself.';
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        $wrong = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 2, 0, true, 'Plex')];
+        $fits = self::named(self::row($lines, [self::tabularr(2), self::plex(2, [0, 1, 2])], $wrong, plexmatchOff: $off)->reaches(2, new DateFormatter()), '.plexmatch Files');
+        $other = self::named(self::row($lines, [self::tabularr(1), self::plex(1, [0, 1])], plexmatchOff: $off)->reaches(1, new DateFormatter()), '.plexmatch Files');
+
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch, $off], [$fits->state, $fits->action, $fits->off]);
+        self::assertSame([EpisodeOrderReach::ACTION, EpisodeOrderWayAction::WritePlexmatch, $off], [$other->state, $other->action, $other->off]);
+        self::assertSame('', self::named(self::row($lines, [self::tabularr(2), self::plex(2, [0, 1, 2])], $wrong)->reaches(2, new DateFormatter()), '.plexmatch Files')->off, 'With nothing remembered, the button is on.');
+    }
+
+    /**
      * m507a item 3: where the card's order has every file at its number and Plex, which shows the
      * series in it, still shows files wrong, the .plexmatch panel said "Set <order> in Plex first"
      * where Plex lists another order that has every file at its number too. It offers the hints for
@@ -850,7 +868,7 @@ final class EpisodeOrderReachesTest extends TestCase
      * @param list<EpisodeServerShows> $servers
      * @param array<int, int> $onDisk
      */
-    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended'): EpisodeOrderReviewRow
+    private static function row(array $lines, array $usedBy = [], array $servers = [], string $managedBy = '', array $onDisk = [1 => 10], bool $randomized = false, string $hintsOrder = '', string $status = 'ended', string $plexmatchOff = ''): EpisodeOrderReviewRow
     {
         return new EpisodeOrderReviewRow(
             1,
@@ -874,6 +892,7 @@ final class EpisodeOrderReachesTest extends TestCase
             tvdbId: '121361',
             usedBy: $usedBy,
             hintsOrder: $hintsOrder,
+            plexmatchOff: $plexmatchOff,
         );
     }
 }

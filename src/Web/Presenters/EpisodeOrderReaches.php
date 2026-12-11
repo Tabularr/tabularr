@@ -431,7 +431,7 @@ final class EpisodeOrderReaches
         // The table counts the files on disk, so the sentence counts only the ones Tabularr is sure of, which it does not show.
         $why = 'The hints give Plex the episode of ' . ($sure === $line->total() ? ($sure === 1 ? 'the file' : 'every file') : 'the ' . CountFormatter::withNoun($sure, 'file', 'files') . ' Tabularr is sure of') . ($others === [] ? '' : ', and only Plex reads them') . '.';
 
-        return $panel(EpisodeOrderReach::ACTION, $why, EpisodeOrderWayAction::WritePlexmatch);
+        return $panel(EpisodeOrderReach::ACTION, $why, EpisodeOrderWayAction::WritePlexmatch)->withOff($row->plexmatchOff);
     }
 
     /**
@@ -455,7 +455,7 @@ final class EpisodeOrderReaches
             array_any($plex, static fn(EpisodeOrderUser $user): bool => $user->line !== $card) => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::NOT_SHOWN),
             $facts->shownWrong === 0 => $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.'),
             $facts->readsNfo => $panel(EpisodeOrderReach::NOT_POSSIBLE, self::READS_NFO),
-            default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderWayAction::WritePlexmatch),
+            default => $panel(EpisodeOrderReach::ACTION, $hints, EpisodeOrderWayAction::WritePlexmatch)->withOff($row->plexmatchOff),
         };
     }
 

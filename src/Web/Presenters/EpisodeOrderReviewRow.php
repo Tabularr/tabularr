@@ -58,6 +58,12 @@ final readonly class EpisodeOrderReviewRow
      * @param list<EpisodeOrderUser> $usedBy The apps that use an order of the series, in the order of their icons.
      * @param string $hintsOrder The Plex order, such as `tmdbAiring`, whose episode numbers a `.plexmatch` Tabularr
      *                           wrote for the series gives its files, '' when Tabularr's file holds no hints.
+     * @param string $plexmatchOff Why the last run of Write .plexmatch Files found no line for the series, in
+     *                             the words of the run's row, while nothing it planned from changed since,
+     *                             which turns the .plexmatch panel's button off, '' to leave it on.
+     * @param list<int> $keptReads The connections of the media servers whose only read of the series is the one
+     *                             Set Episode Order in Media Servers kept, because no sync stored what they show of
+     *                             its episodes, so their cells count from that read.
      */
     public function __construct(
         public int $titleId,
@@ -91,6 +97,8 @@ final readonly class EpisodeOrderReviewRow
         public array $withoutEpisodeNumber = [],
         public array $usedBy = [],
         public string $hintsOrder = '',
+        public string $plexmatchOff = '',
+        public array $keptReads = [],
     ) {}
 
     /**
@@ -257,8 +265,8 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The line over the Order tab's season table, which names the group the series is listed in
-     * on Episode Matching with the area, such as "Episode: Wrong Order", because the tab is outside
-     * the Matches list.
+     * on Episode Matching with the area, such as "Episode: No Match (Wrong Order)", because the tab
+     * is outside the Matches list.
      */
     public function standing(): string
     {
@@ -425,9 +433,12 @@ final readonly class EpisodeOrderReviewRow
      * `plexColumn` says whether a Plex server shows the series, so the In Plex column stands for a series
      * whose only orders are TheTVDB's as well.
      * `displayServers` names each Jellyfin and Emby server that holds the series, each a column of
-     * its own headed by its type, such as In Jellyfin, and each row says in `inDisplay`, in the
-     * same order, whether that server offers the row's order: Offered for one Tabularr can set it
-     * to, Not offered, or '' while no sync stored the orders it offers. A row whose order no Plex
+     * its own headed by its type, such as In Jellyfin, with its header's `tip`, and each row says in
+     * `inDisplay`, in the same order, whether that server offers the row's order: Offered for one
+     * Tabularr can set it to, Not offered, or '' while no sync stored the orders it offers. Where
+     * more than one Plex server holds the series, each of them leads `displayServers` with a column
+     * headed by its name, whose cells say whether it lists the order, Not updated for one of TVDB's,
+     * and In Plex is not drawn, because two Plex servers can list different orders. A row whose order no Plex
      * offers but a Jellyfin or Emby server does carries that server's order in `wish` and the
      * server's connection in `wishConnection`, so a click on its name opens that server's Set.
      * Each media server says what it shows of the series in its own column, on the row of the order
@@ -442,7 +453,7 @@ final readonly class EpisodeOrderReviewRow
      * `own` are its two parts, "TMDB" and "Aired", which a card's table shows apart so a long name
      * in a right-to-left script is cut at its own end.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string}>}
+     * @return array{seasons: list<int>, rows: list<array{label: string, provider: string, own: string, keys: list<string>, best: bool, cells: list<int>, wish: string, wishConnection: string, wishServer: string, fit: string, fits: bool, inPlex: string, plexNow: string, inDisplay: list<string>, plexShows: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy: list<EpisodeOrderUser>, tvdb: bool, inUse: bool, service: string, value: string}>, elsewhere: list<EpisodeOrderUser>, plexColumn: bool, displayServers: list<array{label: string, name: string, tip: string}>}
      */
     public function seasonTable(): array
     {
@@ -454,8 +465,11 @@ final readonly class EpisodeOrderReviewRow
         sort($seasons);
         $usedBy = fn(?int $index): array => $index === null ? [] : array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === $index));
         $display = array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::DISPLAY_ORDER));
+        // Two Plex servers can list different orders, so with more than one each has a column of its own, before Jellyfin's and Emby's, and no In Plex column speaks for the first alone.
+        $apart = $this->plexApart();
+        $columned = $apart ? [...array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER)), ...$display] : $display;
         $celled = $this->celledServers();
-        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'wishConnection' => '', 'wishServer' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($display), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($display), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
+        $rows = [['label' => 'On Disk', 'provider' => '', 'own' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'wishConnection' => '', 'wishServer' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'plexNow' => '', 'inDisplay' => array_fill(0, count($columned), ''), 'plexShows' => null, 'displayShows' => array_fill(0, count($columned), null), 'usedBy' => $usedBy(null), 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         $tvdbPick = array_find($this->tvdbLines(), static fn(EpisodeOrderLine $line): bool => $line->value === self::TMDB_AIRED) ?? $this->tvdbLine();
         $tmdbBest = $this->best() === null ? null
             : array_find($this->tmdbLines(), static fn(EpisodeOrderLine $line): bool => $line->best)
@@ -488,18 +502,18 @@ final readonly class EpisodeOrderReviewRow
                 'fit'     => $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
                 'fits'    => $line->total() > 0 && $fitting === $line->total(),
                 'inPlex'  => match (true) {
-                    $this->serverOrder === ''                              => '',
+                    $this->serverOrder === '' || $apart                   => '',
                     $tvdb && $line->offered === EpisodeOrderLine::OFFERED  => EpisodeOrderLine::NOT_UPDATED,
                     default                                                => self::offeredWords($line->offered),
                 },
                 'plexNow' => $this->serverOrder === '' ? '' : $line->inPlexNow,
                 'inDisplay' => array_map(static fn(EpisodeOrderUser $server): string => match (true) {
                     !$server->listsRead                      => '',
-                    in_array($index, $server->lists, true)   => 'Offered',
+                    in_array($index, $server->lists, true)   => $tvdb && $server->kind === EpisodeOrderUser::SHOW_ORDER ? EpisodeOrderLine::NOT_UPDATED : 'Offered',
                     default                                  => 'Not offered',
-                }, $display),
-                'plexShows' => ($plex = array_find($celled, static fn(EpisodeOrderUser $server): bool => $server->kind === EpisodeOrderUser::SHOW_ORDER && $server->line === $index)) === null ? null : $this->serverCell($plex),
-                'displayShows' => array_map(fn(EpisodeOrderUser $server): ?array => isset($celled[$server->connectionId]) && $server->line === $index ? $this->serverCell($server) : null, $display),
+                }, $columned),
+                'plexShows' => $apart || ($plex = array_find($celled, static fn(EpisodeOrderUser $server): bool => $server->kind === EpisodeOrderUser::SHOW_ORDER && $server->line === $index)) === null ? null : $this->serverCell($plex),
+                'displayShows' => array_map(fn(EpisodeOrderUser $server): ?array => isset($celled[$server->connectionId]) && $server->line === $index ? $this->serverCell($server) : null, $columned),
                 'usedBy'  => $usedBy($index),
                 'tvdb'    => $tvdb,
                 'inUse'   => $line->inUse,
@@ -519,13 +533,24 @@ final readonly class EpisodeOrderReviewRow
             'seasons'        => $seasons,
             'rows'           => $rows,
             'elsewhere'      => array_values(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->line === null)),
-            'plexColumn'     => $this->serverOrder !== '',
-            'displayServers' => array_map(static fn(EpisodeOrderUser $server): array => ['label' => match ($server->typeLabel) {
-                'Jellyfin' => 'In Jellyfin',
-                'Emby'     => 'In Emby',
-                default    => 'In ' . $server->name,
-            }, 'name' => $server->name], $display),
+            'plexColumn'     => $this->serverOrder !== '' && !$apart,
+            'displayServers' => array_map(static fn(EpisodeOrderUser $server): array => $server->kind === EpisodeOrderUser::SHOW_ORDER
+                ? ['label' => 'In ' . $server->name, 'name' => $server->name, 'tip' => 'Whether ' . $server->name . ' lists each order for this series']
+                : ['label' => match ($server->typeLabel) {
+                    'Jellyfin' => 'In Jellyfin',
+                    'Emby'     => 'In Emby',
+                    default    => 'In ' . $server->name,
+                }, 'name' => $server->name, 'tip' => 'Whether ' . $server->name . ' offers each order under Display order'], $columned),
         ];
+    }
+
+    /**
+     * Whether more than one Plex server holds the series, so each has a column of its own in the
+     * season table and a cell on the row of the order it shows, rather than one In Plex column.
+     */
+    private function plexApart(): bool
+    {
+        return $this->serverOrder !== '' && count(array_filter($this->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER)) > 1;
     }
 
     /**
@@ -545,7 +570,7 @@ final readonly class EpisodeOrderReviewRow
                 continue;
             }
             $plex = $server->kind === EpisodeOrderUser::SHOW_ORDER && $this->serverOrder !== ''
-                && !array_any($celled, static fn(EpisodeOrderUser $other): bool => $other->kind === EpisodeOrderUser::SHOW_ORDER && $other->line === $server->line);
+                && ($this->plexApart() || !array_any($celled, static fn(EpisodeOrderUser $other): bool => $other->kind === EpisodeOrderUser::SHOW_ORDER && $other->line === $server->line));
             if ($plex || ($server->kind === EpisodeOrderUser::DISPLAY_ORDER && $server->listsRead)) {
                 $celled[$server->connectionId] = $server;
             }
@@ -564,13 +589,31 @@ final readonly class EpisodeOrderReviewRow
      * holds no read of says Not read yet. Each value holds non-breaking spaces, so a number never
      * stands apart from its word and no value wraps inside itself, except that the specials' value
      * wraps before "wrong", because "1 special wrong" is wider than the column and would otherwise
-     * break inside a word.
+     * break inside a word. A server whose only read of the series is the one Set Episode Order kept
+     * says `kept`, and its cell asks for the count of that read as the card is drawn.
      *
-     * @return array{values: list<string>, connection: string, type: string, wrong: bool}
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}
      */
     private function serverCell(EpisodeOrderUser $server): array
     {
         $shows = array_find($this->servers, static fn(EpisodeServerShows $one): bool => $one->connectionId === $server->connectionId);
+        if ($shows === null && in_array($server->connectionId, $this->keptReads, true) && $server->connectionKey !== '') {
+            // No sync stored what the server shows of the episodes, so the cell asks for the count of the read Set Episode Order kept.
+            return ['values' => [], 'connection' => $server->connectionKey, 'type' => $server->typeLabel, 'wrong' => false, 'kept' => true];
+        }
+
+        return self::shownCell($shows, $server->connectionKey, $server->typeLabel);
+    }
+
+    /**
+     * The cell of a media server on the row of the order it shows the series in, from what it shows
+     * of the series' files: how many it shows as the wrong episode and as none, each on a line of its
+     * own, or All correct, or Not read yet where Tabularr holds no read of the series there.
+     *
+     * @return array{values: list<string>, connection: string, type: string, wrong: bool}
+     */
+    public static function shownCell(?EpisodeServerShows $shows, string $connectionKey, string $typeLabel): array
+    {
         $plain = static fn(string $value): array => ['values' => [str_replace(' ', self::NBSP, $value)], 'connection' => '', 'type' => '', 'wrong' => false];
         if ($shows === null) {
             return $plain(self::NOT_READ);
@@ -587,7 +630,7 @@ final readonly class EpisodeOrderReviewRow
             $shows->unmatched > 0 ? CountFormatter::format($shows->unmatched) . self::NBSP . 'missing' : '',
         ], static fn(string $value): bool => $value !== ''));
 
-        return ['values' => $values, 'connection' => $server->connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $server->typeLabel, 'wrong' => true];
+        return ['values' => $values, 'connection' => $connectionKey, 'type' => $shows->typeLabel !== '' ? $shows->typeLabel : $typeLabel, 'wrong' => true];
     }
 
     /**

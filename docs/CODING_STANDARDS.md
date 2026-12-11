@@ -1150,6 +1150,8 @@ A call site names its intent rather than a format:
 - `styled()` for a media table column's own date style.
 - `periodLabel()` for a chart bucket.
 - `calendarPeriod()` for a library growth period, cut in UTC.
+- `isoDay()` for a day a source dates something with, such as the day a media server dates an
+  episode, as `YYYY-MM-DD` in a CSV file, whether the source stored the day or its midnight.
 
 - Never `date()`/`gmdate()`/`strftime()` or hand-rolled "N minutes ago" in `App\Web\Views` /
   `App\Web\Presenters`; never echo a raw DB datetime. Enforced: `DateDisplayMustUseFormatterRule`.
@@ -1843,13 +1845,17 @@ writes the area's short name and a colon before it, such as "Title: Missing TVDB
 Order", "Media Server: No Match", or "Compare: Only on TVDB", because a term such as No Match
 names a view in three areas and reads as nothing alone. A name never uses "fits", and the words are
 match, matches, and matched. A view's key, a group's value, and an address stay the same when a
-name changes, so no link breaks, and a view that another view takes in keeps its address as an
-address of that view, as `view=review` opens Title: No Match on With Candidates.
+name changes, so no link breaks. A view that another view takes in keeps no address, so its old
+address reads as any unknown view does: No Match opens with a line that says the address names a
+view Metadata Matches does not have.
 
-In each area the views that wait for a person come first and the lists follow, parted by a
-divider. `MatchesMenu` marks each view with `waits`, which a tone other than `MatchesTone::Quiet`
-sets unless the view says otherwise, as a Missing view does, so a waiting view added to an area
-lands above the divider by itself.
+In each area the views that wait for a person come first and the lists follow, every row at the
+same spacing under the area's heading, whose rule is the only line in the area, so the lists read
+as part of their area. `MatchesMenu` marks each view with `waits`, which a tone other than
+`MatchesTone::Quiet` sets unless the view says otherwise, as a Missing view does, so a waiting
+view added to an area lands among the first rows by itself. It marks No Match, the page to start
+with in each of the three steps, with `start`, which the list and the tabs draw as the icon of the
+Needs a Match band before its name.
 
 Enforced: `MatchesViewNamesCarryTheirAreaTest` reads the strings of the views, presenters,
 services, controllers, and scripts and fails on a view's name of two or more words written without

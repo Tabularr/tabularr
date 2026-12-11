@@ -14,6 +14,8 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\KeptOrderRead;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
@@ -55,6 +57,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
     /** The series' Episode Matching row, which the dialog reads what fixes the files from. */
     private ?EpisodeOrderReviewRow $row = null;
+
+    /** @var list<EpisodeOrderLine> The series' orders as its card's season table lists them. */
+    private array $lines = [];
 
     public function testOneSeriesOpensWithOneBoxAndReadsItselfFromPlex(): void
     {
@@ -326,6 +331,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('~&quot;value&quot;:&quot;' . preg_quote($dvd->plexWish(ExternalIdScheme::Tmdb), '~') . '&quot;,&quot;label&quot;:&quot;[^&]*&quot;,&quot;badge&quot;:&quot;Fixes These Files&quot;~', $html, 'What fixes the files comes from the Episode Matching row of the series, as a tag in the New Order menu.');
     }
 
+    /**
+     * Order Now names a TMDB episode group Plex no longer lists for the series by the name the card's
+     * season table gives it, and never by Plex's id for it, `tmdbGroup-5eb730`.
+     */
+    public function testOrderNowNamesAGroupPlexNoLongerListsAsTheCardNamesIt(): void
+    {
+        $this->orders->order = 'tmdbGroup-5eb730';
+        $this->lines = [new EpisodeOrderLine('themoviedb', 'TMDB', 'Story Order', 'dvd:5eb730', [1 => 2], null, false)];
+
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+
+        preg_match('~<div class="so-plan__cell so-plan__now">(.*?)</div>~s', $html, $now);
+        self::assertSame('Order Now TMDB Story Order', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
+        self::assertStringNotContainsString('tmdbGroup-5eb730<', $html);
+    }
+
     public function testASeriesWithNoOrderChosenReadsNoMarksAndIsNotSent(): void
     {
         $html = $this->series([]);
@@ -425,6 +446,72 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
+     * m519i: a card's cell for the server on the row of the order it shows the series in said Not
+     * read yet after Set Episode Order had read the series, because it counted only what a sync
+     * stored of the series' episodes. It counts from the dialog's kept read too, so it says Not read
+     * yet only while Tabularr holds no read of the series on that server, and it asks the server
+     * nothing.
+     */
+    public function testAServersCellCountsWhatTheDialogsReadFoundWithoutAskingTheServer(): void
+    {
+        $query = ['connection' => 'plex-1', 'opens' => '1'];
+
+        self::assertStringContainsString("Not\u{a0}read\u{a0}yet", $this->controller()->showsNow(self::routed('GET', $query))->getBody());
+        self::assertSame([], $this->orders->reads, 'The cell reads nothing from the server.');
+
+        $this->series(['wish' => 'now']);
+        $reads = $this->orders->reads;
+        $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
+
+        self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
+        self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
+        self::assertStringContainsString("1\u{a0}missing", $cell, 'Plex shows S02E02 as no episode.');
+        self::assertStringContainsString('data-set-order-connection="plex-1"', $cell, 'The count opens the server\'s Set Episode Order, as a card\'s count does.');
+
+        $this->key = '';
+        $this->address = '';
+        self::assertStringContainsString("1\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'The count asks the server nothing, so a connection without a key or an address counts what was read, as a sync\'s count does.');
+        $this->enabled = false;
+        self::assertStringContainsString("Not\u{a0}read\u{a0}yet", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'A connection that is turned off counts nothing, as a sync\'s count does not.');
+        $this->enabled = true;
+        $this->address = '127.0.0.1';
+    }
+
+    /**
+     * m519i: a Jellyfin server's cell counts from the dialog's kept read as Plex's does, once that
+     * read holds the server's episodes of the series. A read that stopped before it read them, as
+     * one in an order Tabularr holds no list of does, still says Not read yet, because Tabularr
+     * never read what the server shows of the files.
+     */
+    public function testAJellyfinServersCellCountsWhatTheDialogsReadFound(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->jellyfin = new FakeShowOrders();
+        $this->jellyfin->numbersByFile = true;
+        $this->jellyfin->shown = $this->orders->shown;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
+        $query = ['connection' => 'jellyfin-1', 'opens' => '1'];
+        self::assertStringContainsString("Not\u{a0}read\u{a0}yet", $this->controller()->showsNow(self::routed('GET', $query))->getBody());
+
+        $this->controller()->series(self::routed('GET', ['connection' => 'jellyfin-1', 'mode' => 'set', 'wish' => 'now']));
+        self::assertStringContainsString("Not\u{a0}read\u{a0}yet", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'The read holds no episode of the series yet.');
+
+        $kept = new KeptOrderRepository($this->main, $this->logger, $this->factory);
+        $read = $kept->find(3, 1)->getValue();
+        self::assertInstanceOf(KeptOrderRead::class, $read);
+        self::assertTrue($kept->keep(3, 1, new KeptOrderRead($read->serverId, $read->readAt, $read->shows, ['900' => $this->orders->shown['900']]))->isSuccess());
+        $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
+
+        self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
+        self::assertStringContainsString("1\u{a0}missing", $cell, 'Jellyfin shows S02E02 as no episode.');
+        self::assertStringContainsString('data-set-order-connection="jellyfin-1"', $cell);
+
+        $this->key = '';
+        self::assertStringContainsString("1\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'A Jellyfin connection without a key counts what was read too.');
+    }
+
+    /**
      * m498b item 2: a card's Plex panel said "Plex shows all 60 files as the right episode." from the
      * last read and then "That series is no longer on the media server." when the connection had no
      * address, no key, or was turned off, which made the second sentence false. The series is still
@@ -486,7 +573,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         if ($this->jellyfin === null) {
             return parent::orderServers();
         }
-        $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '', allowedChanges: $this->allowed);
+        $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', $this->key, '', allowedChanges: $this->allowed);
 
         return new OrderServerFactory(new MediaServerShowOrdersRegistry(['jellyfin' => $this->jellyfin, 'plex' => $this->orders]), StubConnectionRegistry::of([$jellyfin, $this->connection()]));
     }
@@ -706,7 +793,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     {
         $review = self::createStub(EpisodeOrderReview::class);
         $review->method('titleIds')->willReturnCallback(static fn(EpisodeOrderGroup $group): Result => Result::successWithArray($group === EpisodeOrderGroup::Switch ? [1] : []));
-        $review->method('linesFor')->willReturn(Result::successWithArray([]));
+        $review->method('linesFor')->willReturnCallback(fn(): Result => Result::successWithArray($this->lines));
         $review->method('rowFor')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->row, EpisodeOrderReviewRow::class));
         $review->method('available')->willReturn(true);
         $review->method('fetchOrders')->willReturnCallback(function (int $titleId): Result {

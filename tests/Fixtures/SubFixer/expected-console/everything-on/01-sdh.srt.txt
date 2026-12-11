@@ -8,7 +8,7 @@ Processing file
 <FILE>
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:03,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:03,500   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m(SIGHS)[1;37;40m[0m
                                       [1;37;40m[SIGHS][0m
@@ -17,14 +17,14 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:06,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:06,500   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m(WHISPERING)[0m
                                       [1;37;40m[WHISPERING][0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:21,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:21,500   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;30;40mShe never told me about the letter.[0m
                                       [1;30;40mShe never told me about the letter.[0m
@@ -33,28 +33,28 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m(both laughing)[0m
                                       [1;37;40m[both laughing][0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:36,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:36,500   [1;30;40mIn Code: (SrtFile.php (parentheses_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m(DOOR CREAKS OPEN)[0m
                                       [1;37;40m[DOOR CREAKS OPEN][0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:46,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:46,500   [1;30;40mIn Code: (SrtFile.php (italics_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m<i>The broadcast cut out right there.</i>[0m
                                       [1;37;40m[The broadcast cut out right there.][0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:50,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:50,000   [1;30;40mIn Code: (SrtFile.php (translator_note))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;30;40mHe left before dawn.[0m
                                       [1;30;40mHe left before dawn.[0m
@@ -63,14 +63,14 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:53,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:53,500   [1;30;40mIn Code: (SrtFile.php (translator_note))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m(Translation taken from the 1978 edition)[0m
                                       [1;37;40m[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (SrtFile.php (italics_to_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m<i>[distant siren]</i>[0m
                                       [1;37;40m[[distant siren]][0m
@@ -79,7 +79,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (space_around_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[[distant siren]][0m
                                       [1;37;40m[[0;30;43m [1;37;40m[distant siren]][0m
@@ -88,7 +88,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (doubled_punctuation))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[ [distant siren]][0m
                                       [1;37;40m[[0;30;43mdistant siren[1;37;40m][0m
@@ -270,7 +270,7 @@ Processing file
 [1;30;40m-------------------------------------------------------------------------------------[0m
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:50,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:50,000   [1;30;40mIn Code: (CueTextTransformer.php (trimmed_rows))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40mHe left before dawn.[0;30;42m [1;37;40m[0m
                                       [1;37;40mHe left before dawn.[0m

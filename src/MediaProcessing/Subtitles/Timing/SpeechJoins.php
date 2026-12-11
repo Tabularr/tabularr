@@ -66,6 +66,43 @@ final class SpeechJoins
     }
 
     /**
+     * How many lines of the file start, under their parts, before a line of another part that
+     * the file lists above them, which is how many lines the parts of a change put out of the
+     * order of the file. A line no part covers counts for nothing, and lines of one part keep
+     * the order they had.
+     */
+    public static function crossingLines(SubtitleSyncChange $change, CueList $cues): int
+    {
+        // The latest start seen so far in each part, kept as the highest two of different parts,
+        // so each line is compared with the latest line of every other part at once.
+        $best = $second = null;
+        $crossing = 0;
+        foreach ($cues->cues as $position => $cue) {
+            $part = $change->partIndexOf($position + 1);
+            if ($part === null) {
+                continue;
+            }
+            $at = $change->parts[$part]->timeOf($cue->startMs);
+            $other = $best !== null && $best[1] !== $part ? $best : $second;
+            if ($other !== null && $other[0] > $at) {
+                $crossing++;
+            }
+            if ($best !== null && $best[1] === $part) {
+                $best = [max($best[0], $at), $part];
+            } elseif ($second !== null && $second[1] === $part) {
+                $second = [max($second[0], $at), $part];
+            } elseif ($second === null || $at > $second[0]) {
+                $second = [$at, $part];
+            }
+            if ($second !== null && ($best === null || $second[0] > $best[0])) {
+                [$best, $second] = [$second, $best];
+            }
+        }
+
+        return $crossing;
+    }
+
+    /**
      * Whether a disc's first line falls among the lines after the first of them, so the lines
      * belong to two discs, whose parts no line is moved between.
      *

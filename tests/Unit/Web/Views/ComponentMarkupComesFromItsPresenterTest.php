@@ -26,7 +26,7 @@ final class ComponentMarkupComesFromItsPresenterTest extends TestCase
         'inline-status' => 'App\Web\Presenters\InlineStatus::html(), or inlineStatusHtml() and setInlineStatus() in app/inline-status',
         'empty-state' => 'App\Web\Presenters\EmptyState::html(), line(), loading() or open(), or the functions in app/empty-state',
         'callout' => 'App\Web\Presenters\Callout::html(), or open() and close(), or StatusCallout, or calloutHtml(), setCallout() and setCalloutText() in app/callout',
-        'alert-chip' => 'App\Web\Presenters\AlertChip::state(), note() or opener()',
+        'alert-chip' => 'App\Web\Presenters\AlertChip::state(), note() or action()',
     ];
 
     /** The script factories, which alone spell the classes out. */

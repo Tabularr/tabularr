@@ -41,6 +41,9 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected string $address = '127.0.0.1';
 
+    /** The key the connection holds, which a test empties for a connection Tabularr cannot use. */
+    protected string $key = 'owner-token';
+
     /** @var array<string, \App\Connections\Registry\ConnectionOutage> the connections the monitor holds unavailable, by id */
     protected array $outages = [];
 
@@ -139,7 +142,7 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected function connection(): Connection
     {
-        return new Connection('plex-1', 'Plex', 'plex', $this->enabled, $this->address, 32400, false, '', 'owner-token', '', [['remote' => '/data', 'local' => '/tv']], allowedChanges: $this->allowed);
+        return new Connection('plex-1', 'Plex', 'plex', $this->enabled, $this->address, 32400, false, '', $this->key, '', [['remote' => '/data', 'local' => '/tv']], allowedChanges: $this->allowed);
     }
 
     /** @param list<int> $numbers */

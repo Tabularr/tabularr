@@ -17,8 +17,8 @@ const FLAG_TITLES = {
     default: "Default",
     forced: "Forced",
     enabled: "Enabled",
-    hearing_impaired: "Hearing impaired",
-    visual_impaired: "Visual impaired",
+    hearing_impaired: "Hearing Impaired (SDH)",
+    visual_impaired: "Visually Impaired (AD)",
     commentary: "Commentary",
     original: "Original language",
 };
@@ -71,7 +71,7 @@ const ROW_TEMPLATE = `
             <span class="et-codec-wrap"><span class="et-codec"></span></span>
             <span class="et-spec"></span>
             <span class="lang-field">
-                <input type="text" class="et-input lang-field-input" data-field="language" value="" placeholder="none" size="4" aria-label="Language">
+                <input type="text" class="et-input lang-field-input" data-field="language" value="" placeholder="None" size="4" aria-label="Language">
                 <span class="lang-field-name" aria-hidden="true"></span>
                 <button type="button" class="lang-field-pick" tabindex="-1" aria-label="Pick language"></button>
             </span>

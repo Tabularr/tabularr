@@ -147,10 +147,39 @@ final readonly class SubtitleRowFacts
     }
 
     /**
+     * The sentence of the row's fact of the kind as the strip of Edit Subtitles words it, which
+     * names the step without the dialog the person is already in, such as "Fix wraps them", or
+     * null when the strip words the fact as the row does. Ads found, Long lines, Text errors, and
+     * May be forced name a step of Edit Subtitles.
+     */
+    public function sentenceInEditSubtitles(string $kind): ?string
+    {
+        if ($kind === self::CLEAN_KIND) {
+            return $this->content?->cleanSentence(inEditSubtitles: true);
+        }
+        if ($kind === self::FORCED_KIND) {
+            $counts = $this->comparison?->lines;
+
+            return $counts === null ? null : self::forcedSentence($counts, $this->videoMs, inEditSubtitles: true);
+        }
+        if (str_starts_with($kind, self::CHECK_KIND_PREFIX)) {
+            foreach ($this->content?->fixFindings() ?? [] as $finding) {
+                if (self::CHECK_KIND_PREFIX . $finding->check->value === $kind) {
+                    return $finding->sentence(inEditSubtitles: true);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Why the subtitle may be forced, with the count it was judged by and where a person marks a
      * subtitle as forced.
+     *
+     * @param bool $inEditSubtitles whether the sentence stands in Edit Subtitles, where Label is named without the dialog the person is already in
      */
-    private static function forcedSentence(SubtitleLineCounts $counts, ?int $videoMs): string
+    private static function forcedSentence(SubtitleLineCounts $counts, ?int $videoMs, bool $inEditSubtitles = false): string
     {
         $spoken = 'This subtitle has ' . CountFormatter::withNoun($counts->spokenLines, 'spoken line', 'spoken lines');
         $because = $counts->siblingLines !== null
@@ -158,7 +187,7 @@ final readonly class SubtitleRowFacts
             : $spoken . ' over a video of ' . CountFormatter::withNoun(max(1, (int) round(($videoMs ?? 0) / 60_000)), 'minute', 'minutes')
                 . ', fewer than ' . (int) SubtitleLineCoverage::LINES_PER_MINUTE . ' a minute';
 
-        return $because . ', so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, Label in Edit Subtitles marks it as forced.';
+        return $because . ', so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, ' . ($inEditSubtitles ? 'Label' : 'Label in Edit Subtitles') . ' marks it as forced.';
     }
 
     /**

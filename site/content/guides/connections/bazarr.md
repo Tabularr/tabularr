@@ -107,7 +107,7 @@ A subtitle you delete in Tabularr alone stays wanted in Bazarr, so Bazarr may do
 
 Tabularr also checks each subtitle Bazarr downloads against the audio of its video while {setting:speech_sync.bazarr_check} is on, which it is unless you turn it off, and the row's alert says what it found. Turn on {setting:speech_sync.bazarr_write} to have Tabularr sync such a subtitle to the audio when the check lines it up clearly, before anyone looks at it.
 
-Bazarr sends Tabularr no call after someone uploads a subtitle in Bazarr, so an uploaded subtitle reaches *New Subtitles* through the next scan, as one found by a scan. Its row still says "Uploaded in Bazarr" and offers *Ask Bazarr to Sync*, but not *Delete and Blacklist*, because a blacklist keeps nothing from coming back that came from no provider.
+Bazarr sends Tabularr no call after someone uploads a subtitle in Bazarr, so an uploaded subtitle reaches *New Subtitles* through the next scan, as one found by a scan. Its row still says "Uploaded in Bazarr" and offers *Ask Bazarr to Sync*, but shows *Delete and Blacklist* turned off, because a blacklist keeps nothing from coming back that came from no provider.
 
 While Bazarr does not answer, the *Health* list says so, and that *New Subtitles* gets no provider or score for a new subtitle and its requests to Bazarr fail until Bazarr answers again. Tabularr reads the provider and the score of those subtitles once Bazarr is back.
 

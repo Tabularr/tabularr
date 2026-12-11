@@ -114,7 +114,7 @@ final class ExtractSubtitlesTest extends TestCase
             $cleaner ?? self::createStub(SubtitleCleaner::class),
             $this->admission,
             new LanguageUtils(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             $this->containerTracks,
             $this->ffmpegExtractor,
             $this->publisher(),
@@ -208,8 +208,8 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertFalse($result->isDryRunNoOp());
         self::assertSame('No subtitle tracks match the extraction filters.', $result->getMessage());
         self::assertNotNull($result->getValue()->report);
-        self::assertStringContainsString('Outside Track languages: en', $result->getValue()->report->toLogLine());
-        self::assertStringContainsString('Outside Track formats: srt, ass', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('because the run works only on English tracks.', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('because the run works only on SRT or ASS tracks.', $result->getValue()->report->toLogLine());
     }
 
     public function testExtractorFailureIsACommandFailure(): void
@@ -348,7 +348,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertFalse($result->getValue()->hasEffect());
         self::assertNotNull($result->getValue()->report);
-        self::assertStringContainsString('Outside Track formats: ass', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('because the run works only on ASS tracks.', $result->getValue()->report->toLogLine());
     }
 
     public function testEmptyLanguageAndFormatOptionsRemoveBothFilters(): void
@@ -520,8 +520,8 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertCount(1, $result->getValue()->outputs);
         self::assertSame('Movie.en.forced.srt', basename($result->getValue()->outputs[0]->path));
         self::assertNotNull($result->getValue()->report);
-        self::assertStringContainsString('Outside Required Track Roles: Forced', $result->getValue()->report->toLogLine());
-        self::assertStringContainsString('Required Track Roles: Forced', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('Tabularr did not pick subtitle 1 (English, SRT), because it is not a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString('Tabularr picked subtitle 2 (English, SRT), because the run works on English tracks in SRT or ASS and it is a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
     }
 
     public function testCleaningRunsOnExtractedTextWhenEnabled(): void

@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionReach;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatterFactory;
 use App\Library\Identity\ChangedRows;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\Sync\MediaServerOwedReadRunner;
@@ -16,12 +17,21 @@ use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\RunWait;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use Override;
 
 /**
  * Delegates pending media-server reads to their scoped runner, and reads again each series whose
  * new episode order a media server did not show yet when Set Episode Order set it.
+ *
+ * Such a series is read 1, 5, and 15 minutes after its change, and a person who sets a few series
+ * one after another leaves reads that fall due a minute or two apart. A run that has read the
+ * series due now and still has one to read later waits in the queue through {@see RunWait} and
+ * looks again as the same run when the next read falls due, so the task history keeps one row for
+ * the whole wait rather than a row for each read. While it waits, the background duty starts no
+ * other run of the task, so the run also looks again when the next titles fall due, if that comes
+ * first, and reads them.
  */
 #[ReadsConnections]
 final class FinishMediaServerReadsSystemTask implements ExecutableTask
@@ -31,6 +41,8 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         private readonly ChangedRowsAnnouncer $announcer,
         private readonly OrderFollowUps $orderFollowUps,
         private readonly ConnectionReach $reach,
+        private readonly RunWait $runWait,
+        private readonly DateFormatterFactory $dateFormatters,
     ) {}
 
     /** @return Result<null> */
@@ -61,7 +73,25 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         };
         $read = $titles + $series > 0 || !$notRead->isEmpty();
         $message = trim($notRead->sentences('its titles are read on the next run', 'their titles are read on the next run') . ' ' . $message);
+        $this->waitForTheNextSeries();
 
         return Result::successWithObject(new SystemTaskOutcome($message, $read), $message, $read ? LogLevel::Verbose : LogLevel::Debug);
+    }
+
+    /**
+     * Has the run wait in the queue until the next series whose new episode order a media server
+     * has not shown yet falls due, or the next titles, when they fall due first. A run with no such
+     * series left ends, and titles that fall due later start a run of their own.
+     */
+    private function waitForTheNextSeries(): void
+    {
+        $series = $this->orderFollowUps->firstDue();
+        if ($series === null) {
+            return;
+        }
+        $titles = $this->runner->nextStart();
+        $at = max(time(), $titles === null ? $series : min($series, $titles));
+        $time = $this->dateFormatters->create()->dateAndTime($at)['time'] ?? date('H:i', $at);
+        $this->runWait->waitUntil($at, 'A media server does not show a series in its new episode order yet, so this run looks again at ' . $time . '.');
     }
 }

@@ -12,6 +12,8 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
@@ -39,6 +41,7 @@ use App\Web\Services\SubtitleManager\SubtitleConvertStep;
 use App\Web\Services\SubtitleManager\SubtitleCoverStep;
 use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
 use App\Web\Services\SubtitleManager\SubtitleFixStep;
+use App\Web\Services\SubtitleManager\SubtitleLabelCues;
 use App\Web\Services\SubtitleManager\SubtitleManagerScope;
 use App\Web\Services\SubtitleManager\SubtitleSpeechSyncStep;
 use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
@@ -79,6 +82,7 @@ final class SubtitleManagerController
         private readonly MixedEditSelectionResolver $mixedEditSelectionResolver,
         private readonly StagedOutputNote $stagedOutputNote,
         private readonly NewSubtitleStrip $newSubtitleStrip,
+        private readonly SubtitleLabelCues $labelCues,
     ) {}
 
     /** GET /partials/subtitles */
@@ -129,6 +133,12 @@ final class SubtitleManagerController
         // A click on an alert of New Subtitles names the step that fixes what the alert found,
         // which the dialog opens on once the tree has checked the subtitle.
         $step = SubtitleAction::tryFrom($request->getStringQuery('step'));
+        // Text errors opens Fix with only the options that repair a text error, Long lines with
+        // Wrap Long Lines alone, and every other way into Fix keeps its preset.
+        $stepOptions = $step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::tryFrom($request->getStringQuery('check'))) : [];
+        // A detected language opens Label with the row's language set, and May be forced with its
+        // role set to Forced, which nothing writes until Apply.
+        $labelValues = $step === SubtitleAction::Label ? self::labelValues($request) : [];
         // A timing comparison names the offset that lines the subtitle up, which Basic Sync opens
         // with. An offset Basic Sync would refuse opens Basic Sync without one.
         $offset = $request->getIntQueryOrNull('offset');
@@ -146,7 +156,29 @@ final class SubtitleManagerController
             'openSpeed' => $speed === null ? ($offset === null ? '' : SubtitleSpeed::None->value) : $speed->value,
             'openOffset' => $offset,
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
+            'openOptions' => $stepOptions,
+            'openLabelValues' => $labelValues,
         ]));
+    }
+
+    /**
+     * The values Label's row of the subtitle opens with, which an alert of New Subtitles names: a
+     * two-letter language code, and the Forced role. Any other value is left out.
+     *
+     * @return array<string, string>
+     */
+    private static function labelValues(Request $request): array
+    {
+        $values = [];
+        $language = $request->getStringQuery('label_language');
+        if (preg_match('/^[a-z]{2}$/', $language) === 1) {
+            $values['language'] = $language;
+        }
+        if ($request->getStringQuery('label_role') === 'forced') {
+            $values['role'] = 'forced';
+        }
+
+        return $values;
     }
 
     /** GET /partials/subtitles/tree, which refreshes the tree region and the header's count. */
@@ -302,6 +334,15 @@ final class SubtitleManagerController
         );
         if ($stepAction === SubtitleAction::SpeechSync) {
             $presented['action'] = $stepAction->value;
+        }
+        if ($action === SubtitleApplyAction::Name && is_array($presented['panel'] ?? null)) {
+            // Label lists the cues of the row a person picked, the first row until one is picked,
+            // so the text is read before it is labeled.
+            $presented['panel']['cues'] = $this->labelCues->of(
+                $inventory->getValue(),
+                array_column($presented['panel']['rows'] ?? [], 'key'),
+                Cast::toString($body['focus'] ?? ''),
+            );
         }
 
         return Response::html($this->viewRenderer->render('partials/subtitle-step.php', [

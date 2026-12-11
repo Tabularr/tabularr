@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
+use App\MediaServer\EpisodeOrders\ShownAs;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
@@ -15,6 +16,10 @@ use App\Web\Presenters\ViewEscape;
  * and a row lights under the pointer. A row whose file would mix or move its watch marks if an
  * account had watched it carries `data-set-order-mix`, which the Watch History Mixes filter shows,
  * because the dialog reads no account's history.
+ *
+ * Will Show gives the episode title of the episode the server shows for each file afterward, its
+ * number where no episode title is known, and Not known for a file Tabularr cannot place in the
+ * order, which {@see \App\MediaServer\EpisodeOrders\PlannedEpisode::$unlisted} marks.
  *
  * On the order the server shows the series in now nothing changes, so the table says what the
  * server shows of each file instead: the episode the file holds, the episode the server shows, and
@@ -62,7 +67,8 @@ $orderNow = $preview->showsOrderNow();
                         <?php
                         $holds = $episode->held->name ?? '';
                         $nowTitle = $episode->now->shownName();
-                        $thenTitle = $episode->then?->shownName() ?? 'Not matched';
+                        // A file the provider's order lists no episode for on a server that numbers by file may still be shown right, so its episode afterward is not known rather than none.
+                        $thenTitle = $episode->unlisted ? OrderPreview::shownText(ShownAs::Unknown) : $episode->then?->shownName() ?? 'Not matched';
                         ?>
                         <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
                         <?php if ($orderNow): ?>

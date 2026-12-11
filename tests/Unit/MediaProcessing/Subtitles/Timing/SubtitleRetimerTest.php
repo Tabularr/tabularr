@@ -459,6 +459,102 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         self::assertSame([], $result->getValue()->takenOut);
     }
 
+    /**
+     * A kept line of a missing scene starts when the line before it ends in the written file.
+     * Here the line before it starts after the next part's first line, so the retimer keeps its
+     * whole length, and the kept line waits for it to end rather than start with it, so no more
+     * than two lines show at once. The file lists every cue in the order it starts.
+     */
+    public function testALineKeptWithNoPlaceAfterALineThatCrossesTheNextPartWaitsForThatLineToEnd(): void
+    {
+        $text = "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:00:20,000 --> 00:00:24,000\nB\n\n"
+            . "3\n00:00:40,000 --> 00:00:42,000\nA scene the video lacks\n\n4\n00:01:11,000 --> 00:01:17,000\nC\n\n"
+            . "5\n00:01:30,000 --> 00:01:32,000\nD\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 2, 1.0, 0), SubtitleSyncPart::range(4, null, 1.0, -55_000)])->getValue();
+        $kept = SpeechKeptLines::applied($change, CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues, true, []);
+
+        $result = (new SubtitleRetimer())->retime($text, 'srt', $kept);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(
+            "1\n00:00:10,000 --> 00:00:12,000\nA\n\n2\n00:00:16,000 --> 00:00:22,000\nC\n\n"
+            . "3\n00:00:20,000 --> 00:00:24,000\nB\n\n4\n00:00:24,000 --> 00:00:26,000\nA scene the video lacks\n\n"
+            . "5\n00:00:35,000 --> 00:00:37,000\nD\n",
+            $result->getValue()->text,
+        );
+    }
+
+    /**
+     * A run of lines Keep Every Line keeps with no room left in the video plays one line after
+     * another and so runs past the next part's first line, and the file still lists its cues in
+     * the order they start, as a player that shows a file's cues in the order it lists them needs.
+     */
+    public function testARunOfPlacedLinesThatRunsPastTheNextPartIsWrittenInTheOrderItStarts(): void
+    {
+        $text = '';
+        for ($line = 1; $line <= 30; $line++) {
+            $text .= sprintf("%d\n%s --> %s\nLine %d\n\n", $line, self::srtTime($line * 10_000), self::srtTime($line * 10_000 + 3_000), $line);
+        }
+        // Lines 11 to 20 are a scene the video lacks, and line 21 lands 5 s after line 10 starts.
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(1, 10, 1.0, 0), SubtitleSyncPart::range(21, null, 1.0, -105_000)])->getValue();
+        $kept = SpeechKeptLines::applied($change, CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues, true, []);
+
+        $result = (new SubtitleRetimer())->retime($text, 'srt', $kept);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], $result->getValue()->takenOut);
+        self::assertStartsInOrder($result->getValue()->text);
+    }
+
+    /**
+     * Whatever the parts and the scenes the video lacks, a subtitle with every line kept is written
+     * with its cues in the order they start, each line once.
+     */
+    public function testEverySyncWithEveryLineKeptIsWrittenInTheOrderItStarts(): void
+    {
+        mt_srand(514);
+        for ($round = 0; $round < 300; $round++) {
+            $count = mt_rand(12, 40);
+            $text = '';
+            $at = 0;
+            for ($line = 1; $line <= $count; $line++) {
+                $at += mt_rand(500, 6_000);
+                $text .= sprintf("%d\n%s --> %s\nLine %d\n\n", $line, self::srtTime($at), self::srtTime($at + mt_rand(300, 4_000)), $line);
+            }
+            $parts = [];
+            $first = 1;
+            while ($first <= $count) {
+                $last = min($count, $first + mt_rand(2, 10));
+                $parts[] = SubtitleSyncPart::range($first, $last, 1.0, mt_rand(-30_000, 30_000));
+                $first = $last + 1 + mt_rand(0, 4);
+            }
+            $change = SubtitleSyncChange::inParts($parts);
+            self::assertTrue($change->isSuccess(), $change->getMessage());
+            $kept = SpeechKeptLines::applied($change->getValue(), CueListLoaderFactory::real()->fromText($text, 'srt', 'kept.srt')->getValue()->cues, true, []);
+
+            $result = (new SubtitleRetimer())->retime($text, 'srt', $kept);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertStartsInOrder($result->getValue()->text, 'round ' . $round);
+        }
+    }
+
+    private static function srtTime(int $ms): string
+    {
+        return sprintf('%02d:%02d:%02d,%03d', intdiv($ms, 3_600_000), intdiv($ms, 60_000) % 60, intdiv($ms, 1000) % 60, $ms % 1000);
+    }
+
+    private static function assertStartsInOrder(string $srt, string $message = ''): void
+    {
+        preg_match_all('/^(\d\d):(\d\d):(\d\d),(\d\d\d) -->/m', $srt, $matches, PREG_SET_ORDER);
+        $before = -1;
+        foreach ($matches as $index => $match) {
+            $start = (((int) $match[1] * 60 + (int) $match[2]) * 60 + (int) $match[3]) * 1000 + (int) $match[4];
+            self::assertGreaterThanOrEqual($before, $start, trim($message . ' cue ' . ($index + 1) . ' starts before the cue listed above it'));
+            $before = $start;
+        }
+    }
+
     /** @param list<SubtitleSyncPart> $parts */
     private function retimeInParts(string $text, string $extension, array $parts): SubtitleRetiming
     {

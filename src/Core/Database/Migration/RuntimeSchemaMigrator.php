@@ -16,6 +16,8 @@ use App\Core\Database\Migration\RuntimeSteps\R108SpeechChecks;
 use App\Core\Database\Migration\RuntimeSteps\R109SubtitleLineCounts;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R110TemporaryEpisodeTitlesHandle;
+use App\Core\Database\Migration\RuntimeSteps\R111KeptSpeechChecksMeetTheCrossingRule;
+use App\Core\Database\Migration\RuntimeSteps\R112PlexmatchNoLines;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
@@ -131,7 +133,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 110;
+    public const int SCHEMA_VERSION = 112;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -248,6 +250,8 @@ final class RuntimeSchemaMigrator
             new R108SpeechChecks(),
             new R109SubtitleLineCounts(),
             new R110TemporaryEpisodeTitlesHandle(),
+            new R111KeptSpeechChecksMeetTheCrossingRule(),
+            new R112PlexmatchNoLines(),
         ];
     }
 

@@ -91,7 +91,7 @@ Processing file
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:57,000   [1;30;40mIn Code: (CueTextTransformer.php (space_inside_brackets))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m<i>[0;30;42m [1;37;40mNobody came for us.[0m
                                       [1;37;40m<i>[0;30;43m[1;37;40mNobody came for us.[0m

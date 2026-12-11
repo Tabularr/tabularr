@@ -126,11 +126,38 @@ final class FindTracksLongerThanVideoTest extends TestCase
 
     public function testATrackWithNoDurationIsNamedAndNeverMatches(): void
     {
-        $outcome = $this->decide(self::record([3600.0], [null], [0.0]));
+        $outcome = $this->decide(self::record([3600.0], [null, 3605.0], [0.0]));
 
         self::assertFalse($outcome->matched);
         self::assertSame('Every audio and subtitle track ends within 10.0 s of the video', $outcome->report?->summary);
         self::assertSame([['No duration to check', FileReportTagTone::Fact, ['Audio 1', 'Subtitle 1']]], self::tags($outcome));
+    }
+
+    /**
+     * A file whose every compared track has no duration has nothing to compare either, so
+     * "Every audio track ends within" would be true of no track, and the file is skipped with
+     * the tracks it could not check named.
+     *
+     * @param array<string, mixed> $options
+     * @param list<string> $undated
+     */
+    #[DataProvider('noComparedTrackWithADuration')]
+    public function testAFileWhoseEveryComparedTrackHasNoDurationIsSkipped(MediaInfoRecord $record, array $options, array $undated): void
+    {
+        $outcome = $this->decide($record, $options);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertFalse($outcome->matched);
+        self::assertSame('No track to compare has a duration', $outcome->report?->summary);
+        self::assertSame([['No duration to check', FileReportTagTone::Fact, $undated]], self::tags($outcome));
+    }
+
+    /** @return iterable<string, array{MediaInfoRecord, array<string, mixed>, list<string>}> */
+    public static function noComparedTrackWithADuration(): iterable
+    {
+        yield 'both' => [self::record([3600.0], [null], [0.0]), [], ['Audio 1', 'Subtitle 1']];
+        yield 'audio' => [self::record([3600.0], [null, null], [3655.0]), ['tracks_to_compare' => 'audio'], ['Audio 1', 'Audio 2']];
+        yield 'subtitles' => [self::record([3600.0], [3655.0], [null]), ['tracks_to_compare' => 'subtitles'], ['Subtitle 1']];
     }
 
     public function testAFileWithNoVideoDurationIsSkipped(): void

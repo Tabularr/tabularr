@@ -18,8 +18,9 @@ use App\MediaProcessing\Subtitles\CueTime;
  * place between the lines around it, which keeps its own times. Where one part ends and the next
  * begins, a line of the earlier part that would run past the start of the later part's first line
  * ends there, so the written file never overlaps a join. Where parts cross, so a line starts at
- * or after a line of a later part, the lines keep their times and an SRT or WebVTT file holds its
- * cues in the order they start, numbered again in SRT, because a player shows the lines of a
+ * or after a line of a later part, or a run of kept lines with no place in the video runs past the
+ * next part's first line, the lines keep their times and an SRT or WebVTT file holds its cues in
+ * the order they start, numbered again in SRT, because a player shows the lines of a
  * file in the order it lists them. An ASS or SSA file keeps its events in their order, because a
  * player sorts them by their times.
  *
@@ -175,6 +176,9 @@ final class SubtitleRetimer
             }
         }
         [$times, $crossed] = self::joined($times, $partOf);
+        // A run of lines kept with no place in the video plays one line after another, so it can
+        // run past the next part's first line without any part crossing another.
+        $crossed = $crossed || $change->placed !== [] && self::startsOutOfOrder($times);
 
         $dropped = $clamped = 0;
         $removed = [];
@@ -260,6 +264,25 @@ final class SubtitleRetimer
         }
 
         return [$times, $crossed];
+    }
+
+    /**
+     * Whether a kept line starts before a line the file lists above it.
+     *
+     * @param array<int, array{int, int}> $times Each kept line's start and end, by its number.
+     */
+    private static function startsOutOfOrder(array $times): bool
+    {
+        ksort($times);
+        $latest = PHP_INT_MIN;
+        foreach ($times as [$start]) {
+            if ($start < $latest) {
+                return true;
+            }
+            $latest = $start;
+        }
+
+        return false;
     }
 
     /**

@@ -129,10 +129,10 @@ Audio 4  French   AC-3          6 channels
 ```text title="After"
 Removed 2 audio tracks
 Removed: English, French
-Audio 1 left unchanged: Outside removal options
-Audio 2 left unchanged: Outside removal options
-Audio 3 selected: Commentary
-Audio 4 selected: Not in Audio Languages to Keep
+Tabularr did not pick audio 1 (English, TrueHD Atmos), because its language, English, is in Audio Languages to Keep.
+Tabularr did not pick audio 2 (English, AC3), because its language, English, is in Audio Languages to Keep.
+Tabularr picked audio 3 (English, AC3) to remove, because it is a commentary track, which Remove Commentary Tracks removes.
+Tabularr picked audio 4 (French, AC3) to remove, because its language, French, is not in Audio Languages to Keep.
 ```
 
 The same file with *Audio Languages to Keep* set to `ja`. Every track is English or French, so none would remain, and the task keeps them all, because a file always keeps at least one audio track.
@@ -140,8 +140,8 @@ The same file with *Audio Languages to Keep* set to `ja`. Every track is English
 ```text title="After, with ja"
 Every audio track is kept, because each one is outside Audio Languages to Keep and a file always keeps at least one audio track
 Kept: English, English, English, French
-Audio 1: Not in Audio Languages to Keep
-Audio 2: Not in Audio Languages to Keep
-Audio 3: Not in Audio Languages to Keep
-Audio 4: Not in Audio Languages to Keep
+Tabularr would remove audio 1 (English, TrueHD Atmos), because its language, English, is not in Audio Languages to Keep.
+Tabularr would remove audio 2 (English, AC3), because its language, English, is not in Audio Languages to Keep.
+Tabularr would remove audio 3 (English, AC3), because its language, English, is not in Audio Languages to Keep.
+Tabularr would remove audio 4 (French, AC3), because its language, French, is not in Audio Languages to Keep.
 ```

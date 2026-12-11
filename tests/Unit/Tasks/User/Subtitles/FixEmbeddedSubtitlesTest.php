@@ -466,7 +466,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
             $this->taskRunOptions,
             new EmbeddedSubtitleFixer($this->preview, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
             $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
         );
     }
 

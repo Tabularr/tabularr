@@ -13,7 +13,7 @@ namespace App\Web\Presenters;
  * The groups of Episode Matching take their terms from {@see EpisodeOrderGroup::label()}, and the
  * view keys, group values, and addresses never change with a name, so no link breaks. In Episode
  * Matching and in Media Server Matching one page, No Match, holds what waits for a person, with a
- * switch inside it between its two halves, Wrong Order and No Matching Order, so the Matches list
+ * switch inside it between its two halves, Wrong Order and No Perfect Match, so the Matches list
  * names that page {@see NO_MATCH} and a card or the Order tab names the half the series is in.
  */
 final class MatchesViewName
@@ -53,17 +53,38 @@ final class MatchesViewName
 
     /**
      * The name of a view anywhere outside its own list, with its area's short name and a colon, such
-     * as "Episode: Wrong Order".
+     * as "Title: Missing TVDB". A half of an area's No Match page is named with its page first, such
+     * as "Episode: No Match (Wrong Order)", because the half is a part of that page and the Matches
+     * list names only the page.
      */
     public static function qualified(string $view, string $group = '', string $provider = '', ?CompareSide $side = null): string
     {
-        return MatchesArea::ofView($view)->shortName() . ': ' . self::label($view, $group, $provider, $side);
+        $area = MatchesArea::ofView($view);
+        $half = $view === ReviewMatchesQuery::ORDERS || $view === ReviewMatchesQuery::WRONG ? EpisodeOrderGroup::tryFrom($group) : null;
+        if ($half !== null && $half->offersWays()) {
+            return self::half($area, $half);
+        }
+
+        return $area->shortName() . ': ' . self::label($view, $group, $provider, $side);
     }
 
-    /** The name of a group of Episode Matching outside its list, such as "Episode: Wrong Order". */
+    /**
+     * The name of a group of Episode Matching outside its list, such as "Episode: Matched", or "Episode:
+     * No Match (Wrong Order)" for a half of Episode: No Match.
+     */
     public static function group(EpisodeOrderGroup $group): string
     {
         return self::qualified(ReviewMatchesQuery::ORDERS, $group->value);
+    }
+
+    /**
+     * The name of a half of an area's No Match page outside the Matches list, such as "Media Server:
+     * No Match (No Perfect Match)", which the card that moved, the Order tab, and the message of Set
+     * Episode Order write alike.
+     */
+    public static function half(MatchesArea $area, EpisodeOrderGroup $half): string
+    {
+        return self::noMatch($area) . ' (' . $half->label() . ')';
     }
 
     /**
@@ -94,7 +115,7 @@ final class MatchesViewName
                 'Hidden'          => 'You hid the title or the file, so it waits for nothing.',
             ],
             MatchesArea::Episodes => [
-                self::NO_MATCH                          => 'The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Matching Order.',
+                self::NO_MATCH                          => 'The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match.',
                 EpisodeOrderGroup::Switch->label()     => 'Another order of TMDB or of TVDB matches every file of the series at its episode number.',
                 EpisodeOrderGroup::Needs->label()      => 'No order of TMDB or of TVDB matches every file of the series at its episode number.',
                 EpisodeOrderGroup::NoEpisodeNumber->label() => 'A file of the series has no episode number in its name, so no episode is matched to it.',
@@ -107,7 +128,7 @@ final class MatchesViewName
                 EpisodeOrderGroup::Changed->label()    => 'Tabularr set the order a media server shows the series in.',
             ],
             MatchesArea::Servers => [
-                self::NO_MATCH                      => 'A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Matching Order.',
+                self::NO_MATCH                      => 'A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Perfect Match.',
                 EpisodeOrderGroup::Switch->label() => 'The server shows the series in an order that does not match every file, and it offers another order that matches every file.',
                 EpisodeOrderGroup::Needs->label()  => 'The order the server shows the series in matches every file already, no order the server offers matches every file, or the server shows only specials wrong.',
             ],

@@ -9,8 +9,9 @@ use App\Core\Utils\ListWords;
 
 /**
  * What a media server showed of a series in one read after its order was set: the files the server's
- * own list of the order gives another episode or none, which were named before the change, and the
- * files it did not show as that list gives them yet.
+ * own list of the order gives another episode or none, which were named before the change, the files
+ * whose place in the order Tabularr cannot tell, and the files it did not show as that list gives
+ * them yet.
  */
 final readonly class OrderShown
 {
@@ -21,11 +22,14 @@ final readonly class OrderShown
      * @param string $label The name of the server's type, such as Plex.
      * @param list<string> $listedWrong Each file the server's list gives another episode or none, such as "S01E11 Secrets and Lies".
      * @param list<OrderWaitingFile> $waiting The files the server does not show as its list gives them yet.
+     * @param string $unlisted The sentence that counts the files whose place in the order Tabularr
+     *                         cannot tell, {@see EpisodeOrderPlan::unlistedText()}, '' for none.
      */
     public function __construct(
         public string $label,
         public array $listedWrong = [],
         public array $waiting = [],
+        public string $unlisted = '',
     ) {}
 
     /**
@@ -35,8 +39,9 @@ final readonly class OrderShown
      *
      * @param list<PlannedEpisode> $planned
      * @param list<ServerEpisode> $shown what the server answered
+     * @param string $unlisted {@see EpisodeOrderPlan::unlistedText()} of the plan, '' for none.
      */
-    public static function of(string $label, array $planned, array $shown): self
+    public static function of(string $label, array $planned, array $shown, string $unlisted = ''): self
     {
         $byId = [];
         foreach ($shown as $episode) {
@@ -56,7 +61,7 @@ final readonly class OrderShown
             }
         }
 
-        return new self($label, $listedWrong, $waiting);
+        return new self($label, $listedWrong, $waiting, $unlisted);
     }
 
     /**
@@ -70,6 +75,39 @@ final readonly class OrderShown
 
         return $count === 0 ? ''
             : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out: ' . self::named($this->listedWrong);
+    }
+
+    /**
+     * {@see listedWrongText()} with every file named, however many there are, which the run's log
+     * keeps, because the closing line and the toast say that the log names them. '' for none.
+     */
+    public function listedWrongAll(): string
+    {
+        $count = count($this->listedWrong);
+
+        return $count === 0 ? ''
+            : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out: ' . ListWords::joined($this->listedWrong);
+    }
+
+    /**
+     * The sentence that counts the files the server's list of the order puts at another episode or
+     * leaves out and leaves their names to the log of the run, which a toast says, '' for none.
+     */
+    public function listedWrongCounted(): string
+    {
+        $count = count($this->listedWrong);
+
+        return $count === 0 ? ''
+            : $this->label . '\'s list of this order puts ' . CountFormatter::withNoun($count, 'file', 'files') . ' at another episode or leaves ' . ($count === 1 ? 'it' : 'them') . ' out, and the log of the run names ' . ($count === 1 ? 'it' : 'them');
+    }
+
+    /** {@see waitingText()} without when Tabularr reads the series again, which a toast says, '' for none. */
+    public function waitingShort(): string
+    {
+        $count = count($this->waiting);
+
+        return $count === 0 ? ''
+            : $this->label . ' does not show ' . CountFormatter::withNoun($count, 'file', 'files') . ' in the new order yet, so Tabularr reads the series again';
     }
 
     /** The sentence that says how many files the server does not show in the new order yet, '' for none. */

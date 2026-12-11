@@ -20,6 +20,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
 use App\MediaServer\EpisodeOrders\OrderOutcome;
 use App\MediaServer\EpisodeOrders\OrderRequest;
@@ -200,14 +201,14 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         foreach ($report->outcomes as $name => $outcome) {
             if ($outcome->kind === OrderOutcome::WARNING) {
                 if (++$warned <= ListWords::LISTED) {
-                    $sentences[] = $name . ': ' . $outcome->text . '.';
+                    $sentences[] = SentenceEnd::of($name . ': ' . ($outcome->briefText !== '' ? $outcome->briefText : $outcome->text));
                 }
                 continue;
             }
             // What the server showed is said under the series' name, because "Watch history:"
             // speaks only of the marks.
             if ($outcome->shown !== '' && ++$told <= ListWords::LISTED) {
-                $sentences[] = $name . ': ' . $outcome->shown . '.';
+                $sentences[] = SentenceEnd::of($name . ': ' . ($outcome->briefShown !== '' ? $outcome->briefShown : $outcome->shown));
             }
             $marks = $outcome->shown !== '' ? $outcome->marks : $outcome->text;
             if ($marks !== '') {

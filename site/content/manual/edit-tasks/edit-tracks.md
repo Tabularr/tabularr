@@ -75,7 +75,7 @@ A few cases work differently than you might expect:
 
 A *Custom Rules* rule on *Language* matches every region of it, so Portuguese matches tracks tagged `pt`, `pt-BR`, and `pt-PT`. An imported rule can name a region or a script, such as `pt-BR`, and then matches that tag alone. A rule for every language that is not `pt-BR` leaves a track tagged only `pt` as it is, because it may be the same.
 
-*Result* searches for a title or an episode and shows that file's tracks *Before* and *After* the preset, without changing it. Opened from *Edit Tracks*, it shows the file's tracks with the edits you made there by hand, as *Apply to These Tracks* leaves them. In a narrow window, *Result* is a button at the end of the tabs. *Save* stores it under its *Name* and leaves the builder open, and *Save & Close* stores it and closes the builder, or goes back to the tracks inside *Edit Tracks*. The *Description* field beside the name is for a sentence that says what the preset does, which every preset menu shows under the name, the *Edit Tracks* preset menu among them. It takes up to 400 characters, and it travels with the preset in an export, in *Copy JSON*, and in a settings file.
+*Result* searches for a title or an episode and shows that file's tracks *Before* and *After* the preset, without changing it. Opened from *Edit Tracks*, it shows the file's tracks with the edits you made there by hand, as *Apply to These Tracks* leaves them, and while the preset changes nothing yet, a note says that the tracks show those edits. A track's whole title shows, on a second line when it is too long for one. In a narrow window, *Result* is a button at the end of the tabs. *Save* stores it under its *Name* and leaves the builder open, and *Save & Close* stores it and closes the builder, or goes back to the tracks inside *Edit Tracks*. The *Description* field beside the name is for a sentence that says what the preset does, which every preset menu shows under the name, the *Edit Tracks* preset menu among them. It takes up to 400 characters, and it travels with the preset in an export, in *Copy JSON*, and in a settings file.
 
 ### Removing tracks
 
@@ -173,7 +173,7 @@ Where *Tracks to Keep* would leave a file with commentary alone, *Keep All Track
 
 ### A track tagged mul reads Multiple languages
 
-A track whose language is `mul` is named "Multiple languages" in the preview and in a title built from its language, and one tagged `zxx` "No linguistic content". A track tagged `und` has no name in a title built from its language, and *Language Name* of a preset names it "Undefined".
+A track whose language is `mul` is named "Multiple languages" in the preview and in a title built from its language, and one tagged `zxx` "No linguistic content". A track tagged `und` has no name in a title built from its language, and *Language Name* of a preset names it "Undefined". A track whose tag has a region, such as `pt-BR`, is named with its region in a title built from its language, "Portuguese (Brazil)", as the language list of *Edit Tracks* names it, so a `pt-BR` track and a `pt-PT` track get different titles.
 
 ### A file can wait for its Detailed MediaInfo
 

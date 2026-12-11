@@ -30,6 +30,15 @@ describe('the audio track menu of Edit Subtitles', () => {
         expect(startingAudio(12, [{...TRACKS[1]}, {...TRACKS[2], is_default: true}], 'en', 0)).toBe(2, 'The default among the matches wins.');
     });
 
+    it('starts on the track a check against the audio listened to, before the subtitle\'s language, but never over a person\'s pick', () => {
+        expect(startingAudio(12, TRACKS, 'en', 0, 0)).toBe(0, 'An English subtitle checked against the Japanese original plays the original.');
+        expect(startingAudio(12, TRACKS, 'en', 0, 7)).toBe(1, 'A track the video does not have is passed over.');
+        expect(startingAudio(12, TRACKS, 'en', 0, null)).toBe(1);
+        drawAudioMenu(audioBar(document.body.appendChild(document.createElement('div'))), 12, TRACKS, 1, {setAudio: vi.fn().mockResolvedValue(undefined)});
+        vi.mocked(createComboBox).mock.calls[0][0].onChange('2');
+        expect(startingAudio(12, TRACKS, 'en', 0, 0)).toBe(2, 'The person\'s pick holds.');
+    });
+
     it('names each track as the Media page does, and a pick switches the audio and holds for the video', () => {
         const host = document.createElement('div');
         document.body.append(host);

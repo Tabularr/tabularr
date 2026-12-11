@@ -14,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Plexmatch\PlexmatchOrderChange;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -36,7 +37,10 @@ use App\MediaServer\WatchHistory\WatchRestoreRequest;
  * drops one it does not know. The run does not wait for the server after a change: what the server
  * will show is known from its own list of the order before the change, so the series is read once
  * right after it, and a file the server does not show as its list gives it yet is read again by
- * Finish Media Server Reads after 1, 5, and 15 minutes. The order from before is kept
+ * Finish Media Server Reads after 1, 5, and 15 minutes. Jellyfin and Emby list no order, so for
+ * them the provider's order is fetched again right before the change and stands in for that list.
+ * Each series' line goes to the run's log as well as to its progress line, because the closing line
+ * names only the first series of each kind. The order from before is kept
  * before anything else is done, so every change can be taken back. What was watched is read again
  * right before a series' turn and put back after it, and a ledger has Restore Watch History After Renames do it
  * where the run ends before.
@@ -100,16 +104,16 @@ final class EpisodeOrderRunner
                 return Result::successWithObject($report);
             }
             $percent = (int) floor(20 * $done / max(1, $count));
-            $say('Reading ' . $target->name . '.', $percent);
+            $say(SentenceEnd::of('Reading ' . $target->name), $percent);
             $read = $this->read($server, $target, $request->wishes[$target->titleId], $rowId->getValue())->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
-                self::leave($report, $target, ReaderMessage::of($read), $say, $percent);
+                $this->leave($report, $target, ReaderMessage::of($read), $say, $percent);
                 continue;
             }
             [$shows, $orderId] = $read->getValue();
             $twin = self::twin($todo, $shows[0]);
             if ($twin !== null && $twin->orderId !== $orderId) {
-                self::leave($report, $target, $server->typeLabel() . ' holds it as the same show as ' . $twin->target->name . ' in another library, which is set to another order.', $say, $percent);
+                $this->leave($report, $target, $server->typeLabel() . ' holds it as the same show as ' . LogText::name($twin->target->name) . ' in another library, which is set to another order.', $say, $percent);
             } elseif ($twin !== null || $orderId === $shows[0]->orderId) {
                 $report->same[] = $target->name;
             } else {
@@ -148,7 +152,7 @@ final class EpisodeOrderRunner
             }
             $percent = 25 + (int) floor(75 * $done / count($todo));
             if ($request->dryRun) {
-                $say('Comparing ' . $pending->target->name . '.', $percent);
+                $say(SentenceEnd::of('Comparing ' . $pending->target->name), $percent);
                 $this->preview($server, $pending, $report, $say, $percent);
                 continue;
             }
@@ -247,24 +251,37 @@ final class EpisodeOrderRunner
     }
 
     /** @param callable(string, int): void $say */
-    private static function leave(OrderRunReport $report, OrderTarget $target, string $reason, callable $say, int $percent): void
+    private function leave(OrderRunReport $report, OrderTarget $target, string $reason, callable $say, int $percent): void
     {
         $report->left[$target->name] = $reason;
-        $say($target->name . ' was left out. ' . $reason, $percent);
+        $this->tell(LogText::name($target->name) . ' was left out. ' . $reason, $say, $percent);
+    }
+
+    /**
+     * Says what became of a series on the run's progress line and keeps it in the run's log. The
+     * closing line names only the first series of each kind and counts the files, and says that the
+     * log of the run names the rest, so the log keeps a line for every series.
+     *
+     * @param callable(string, int): void $say
+     */
+    private function tell(string $line, callable $say, int $percent): void
+    {
+        $say($line, $percent);
+        Result::success($line, LogLevel::Info)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
     }
 
     /** @param callable(string, int): void $say */
     private function preview(OrderServer $server, PendingOrder $pending, OrderRunReport $report, callable $say, int $percent): void
     {
         $target = $pending->target;
-        $plan = $this->planner->plan($server, $target, $pending->shows, $pending->orderId)->log($this->resultHandler, __METHOD__);
+        $plan = $this->planner->plan($server, $target, $pending->shows, $pending->orderId, fresh: true)->log($this->resultHandler, __METHOD__);
         if ($plan->isFailure()) {
-            self::leave($report, $target, ReaderMessage::of($plan), $say, $percent);
+            $this->leave($report, $target, ReaderMessage::of($plan), $say, $percent);
 
             return;
         }
         $report->set[] = $target->name;
-        $say(sprintf('%s would follow %s. %s', $target->name, $pending->shows[0]->orderText($pending->orderId), self::countsText($plan->getValue())), $percent);
+        $this->tell(SentenceEnd::of(SentenceEnd::joined([sprintf('%s would follow %s. %s', LogText::name($target->name), LogText::name($pending->shows[0]->orderText($pending->orderId)), self::countsText($plan->getValue())), $plan->getValue()->unlistedText()])), $say, $percent);
     }
 
     /**
@@ -280,7 +297,7 @@ final class EpisodeOrderRunner
             $report->left[$target->name] = ReaderMessage::of($done);
             // A server that does not say whether it took the order may have moved the marks.
             $report->owed = $report->owed || ($ledger !== null && $done->isRuntimeFailure());
-            $say($target->name . ' was not set. ' . ReaderMessage::of($done), $percent);
+            $this->tell(LogText::name($target->name) . ' was not set. ' . ReaderMessage::of($done), $say, $percent);
 
             return;
         }
@@ -288,7 +305,7 @@ final class EpisodeOrderRunner
         $report->set[] = $target->name;
         $report->setIds[] = $target->titleId;
         $report->outcomes[$target->name] = $outcome;
-        $say($target->name . ' is set.' . ($outcome->text !== '' ? ' ' . $outcome->text . '.' : ''), $percent);
+        $this->tell(SentenceEnd::of(SentenceEnd::joined([LogText::name($target->name) . ' is set.', $outcome->logText()])), $say, $percent);
     }
 
     /**
@@ -333,7 +350,8 @@ final class EpisodeOrderRunner
         if ($orderNow !== $orderId) {
             return Result::dependencyFailure('The series changed in ' . $server->typeLabel() . ' while the run was going on.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
-        $plan = $this->planner->plan($server, $target, $shows, $orderId);
+        // A Jellyfin or Emby series is counted from the provider's order as the provider lists it now.
+        $plan = $this->planner->plan($server, $target, $shows, $orderId, fresh: true);
         if ($plan->isFailure()) {
             return $plan;
         }
@@ -357,19 +375,26 @@ final class EpisodeOrderRunner
             return $set;
         }
         // Plex keeps the number a hint of the app's .plexmatch gave a file after the order changes,
-        // so hints of another order are emptied, and a scan of the folder undoes them.
+        // so hints of another order are emptied, and a scan of the folder undoes them. Undo puts back
+        // what the Set changed, so it writes back the hints the Set emptied when they are of the
+        // order it goes back to.
+        $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;
         $emptied = $this->hints->emptyFor($server->connection, $titlePaths, $orderId);
-        if ($emptied->isSuccess() && $emptied->getValue() !== []) {
-            $this->hints->scan($server->connection, $server->baseUrl, array_values(array_unique(array_map(static fn(ServerShow $show): string => $show->libraryId, $shows))), $emptied->getValue());
+        $restored = $undo ? $this->hints->restoreFor($server->connection, $titlePaths, $orderId) : Result::successWithArray([], '', LogLevel::Debug);
+        $scanned = array_merge($emptied->isSuccess() ? $emptied->getValue() : [], $restored->isSuccess() ? $restored->getValue() : []);
+        if ($scanned !== []) {
+            $this->hints->scan($server->connection, $server->baseUrl, array_values(array_unique(array_map(static fn(ServerShow $show): string => $show->libraryId, $shows))), $scanned);
         }
         // A series set without a save has nothing to put back, whatever the run asks of the others.
         $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop, $accounts);
         if ($emptied->isFailure()) {
             $outcome = $outcome->withWarning('Tabularr could not empty the .plexmatch file it wrote for the series, so ' . $server->typeLabel() . ' may still show files at the episodes its hints name');
         }
+        if ($restored->isFailure()) {
+            $outcome = $outcome->withWarning('Tabularr could not write back the .plexmatch file the change emptied, so ' . $server->typeLabel() . ' may show some files as the wrong episode until Write .plexmatch Files runs again');
+        }
         $this->syncAgain($server, $shows[0]);
         // The order is set by now, so a row that is not written is logged and calls it no other.
-        $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;
         $noted = $undo
             ? $this->changes->forget($connectionId, $server->id, $shows[0]->guid)
             : $this->changes->recordOutcome($connectionId, $server->id, $shows[0]->guid, $outcome);
@@ -506,7 +531,7 @@ final class EpisodeOrderRunner
             $episodes = [...$episodes, ...$read->getValue()];
         }
 
-        return Result::successWithObject(OrderShown::of($server->typeLabel(), $planned, $episodes), '', LogLevel::Debug);
+        return Result::successWithObject(OrderShown::of($server->typeLabel(), $planned, $episodes, $plan->unlistedText()), '', LogLevel::Debug);
     }
 
     /**

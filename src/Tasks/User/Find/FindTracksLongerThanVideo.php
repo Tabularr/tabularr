@@ -121,6 +121,9 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     #[SkipReason(when: '*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare.', blocked: true)]
     private const string NO_SUBTITLE_TRACK = 'The file has no subtitle track';
 
+    #[SkipReason(when: 'No audio or subtitle track that *Tracks to Compare* names carries a duration, so there is nothing to compare.', blocked: true)]
+    private const string NO_TRACK_DURATION = 'No track to compare has a duration';
+
     #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track that carries a duration ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_BOTH = 'Every audio and subtitle track ends within {tolerance} of the video';
 
@@ -213,6 +216,10 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
             }
         }
 
+        // Every compared track without a duration leaves nothing to compare, as no track does.
+        if ($undated !== [] && count($undated) === count($compared)) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_TRACK_DURATION)->withDetail(self::undatedTags($undated)));
+        }
         if ($overruns === []) {
             $within = self::seconds($tolerance);
             $skip = match ($tracks) {

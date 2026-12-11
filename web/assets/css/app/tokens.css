@@ -670,6 +670,12 @@
     --ctl-bg-hover: color-mix(in srgb, var(--elevated-bg-mix) 92%, var(--accent) 8%);
     --ctl-text-hover: var(--text-emphasis);
     --ctl-border-hover: var(--border-hover);
+    /* The text and the edge of a faded button, which leaves nothing to do, such as No sync found
+     * on a row of New Subtitles. Muted text reads at 4.9 to 1 on the light theme's button, and a
+     * dark theme whose muted text reads under 4.5 to 1, or whose muted border cannot be seen on a
+     * button, sets its own. */
+    --ctl-faded-text: var(--text-muted);
+    --ctl-faded-border: var(--border-muted);
 
     /* Primary (filled accent) */
     --ctl-primary-bg: var(--accent);

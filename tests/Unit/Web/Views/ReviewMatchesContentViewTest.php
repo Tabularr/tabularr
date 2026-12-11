@@ -101,9 +101,9 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * A group of Episode Matching names itself with its count and description, with the button that acts
-     * on the whole group beside them, over the toolbar, which holds the comparison picker on the
-     * left with its swap button and the search and Export Table as CSV on the right.
+     * A group of Episode Matching names itself with its count and description, with the buttons that act
+     * on the whole group beside them, Export Table as CSV under Set Episode Order, over the toolbar,
+     * which holds the comparison picker on the left with its swap button and the search on the right.
      */
     public function testAnEpisodesGroupNamesItselfOverThePickerAndItsButtons(): void
     {
@@ -135,7 +135,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--baseline">Baseline</span> in each table', $html);
         self::assertStringContainsString('Shown as <span class="pm-picker__word pm-picker__word--compared">Compared</span> in each table', $html);
         self::assertLessThan($toolbar, (int) strpos($html, 'data-set-order-group="switch"'), 'The button that acts on the group is beside its name.');
-        self::assertGreaterThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is on the right.');
+        self::assertGreaterThan((int) strpos($html, 'data-set-order-group="switch"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is under Set Episode Order.');
+        self::assertLessThan($toolbar, (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is beside the heading, not in the toolbar.');
         self::assertStringContainsString('href="/ui/metadata-matches/episode-orders.csv?group=switch&amp;q=star%20%26%20co" download', $html, 'The CSV keeps the search.');
     }
 
@@ -195,6 +196,53 @@ final class ReviewMatchesContentViewTest extends TestCase
             ['provider', 'Not needed', 'badge'],
         ], $states, 'Each panel holds its state or its button on its first line.');
         self::assertSame(5, substr_count($html, 'class="pm-reach__panel'));
+    }
+
+    /**
+     * m519g: after a run of Write .plexmatch Files found no line for the series, the .plexmatch panel
+     * shows its button off, `aria-disabled` so the keyboard still reaches it and a screen reader reads
+     * the reason, with the run's reason as its tooltip, and it starts nothing.
+     */
+    public function testThePlexmatchButtonIsOffWithTheReasonOfTheRunThatFoundNoLine(): void
+    {
+        $off = 'No .plexmatch file was written. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself.';
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 1, 0, true, 'Plex');
+        $user = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true);
+        $render = static fn(string $plexmatchOff): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
+            'row'       => new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null, servers: [$plex], tmdbService: 'themoviedb', usedBy: [$user], plexmatchOff: $plexmatchOff),
+            'cardOrder' => 'themoviedb|alternate:g1',
+        ]);
+
+        $html = $render($off);
+        self::assertMatchesRegularExpression('~data-reach="plexmatch">.*?<button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="No \.plexmatch file was written\. Each number a line would give belongs to another file, which Plex shows right or which gets no line itself\.">Write \.plexmatch Files</button>~s', $html);
+        self::assertStringNotContainsString('episode-ways/write-plexmatch', $html, 'The button that is off starts nothing.');
+        self::assertStringContainsString('hx-post="/ui/title/5/episode-ways/write-plexmatch"', $render(''), 'With nothing remembered, the button starts the task.');
+    }
+
+    /**
+     * m519i: a server that no sync read the series' episodes of, but whose series Set Episode Order
+     * read and kept, asks for its cell from that read as the card is drawn, for Plex and for Jellyfin
+     * alike. Not read yet stays only where Tabularr holds no read of the series on that server.
+     */
+    public function testAServersCellAsksForTheCountOfTheDialogsReadWhereNoSyncCountedIt(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0], true, connectionKey: 'plex_main');
+        $jellyfin = (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series in TMDB Seasons.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 6, 'Jellyfin', [0], true, connectionKey: 'jellyfin_den');
+        $render = static fn(bool $kept): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', [
+            'row'       => new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], 'Plex: TMDB Seasons', '', '', true, null, tmdbService: 'themoviedb', usedBy: [$plex, $jellyfin], keptReads: $kept ? [4, 6] : []),
+            'cardOrder' => 'themoviedb|alternate:g1',
+        ]);
+
+        $unread = $render(false);
+        self::assertSame(2, substr_count($unread, "Not\u{a0}read\u{a0}yet"), 'Without a read, both cells say so.');
+        self::assertStringNotContainsString('shows-now', $unread);
+
+        $read = $render(true);
+        self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $read);
+        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=plex_main&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
+        self::assertStringContainsString('hx-get="/partials/title/5/set-episode-order/shows-now?connection=jellyfin_den&amp;opens=1" hx-trigger="load" hx-swap="outerHTML"', $read);
     }
 
     /**
@@ -687,6 +735,29 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * The heading of Episode: No Match and of Media Server: No Match fetches its page again when a
+     * decision or a scan changes the counts, as the Matches list does, and takes from it only the
+     * heading with its count and the switch between the halves with theirs, never the cards.
+     */
+    public function testTheNoMatchHeadingsFollowTheCountEventsWithTheSwitchOfTheHalves(): void
+    {
+        $view = static fn(ReviewMatchesQuery $query): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => ['switch' => 2, 'needs' => 1], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''],
+            'query' => $query,
+        ]);
+
+        foreach ([new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS), new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS)] as $query) {
+            $html = $view($query);
+            self::assertSame(1, preg_match('~<div class="pm-view-head" id="review-matches-head"[^>]*>~', $html, $island), $query->view);
+            $head = $island[0] ?? '';
+            self::assertStringContainsString('hx-get="' . htmlspecialchars($query->refreshUrl(), ENT_QUOTES) . '"', $head, $query->view);
+            self::assertStringContainsString('provider-matches-changed from:body', $head, $query->view);
+            self::assertStringContainsString('scan-state-changed from:body', $head, $query->view);
+            self::assertStringContainsString('hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"', $head, 'Only the heading, the switch of the halves, and the pager are taken, never the cards.');
+        }
+    }
+
+    /**
      * Hidden lists the files a person hid on Media Server Matching under its Files switch, each
      * with Unhide, and names the list it shows, Hidden Files or Hidden Titles, with that list's own
      * count. Each file's row names the episode the file holds over the file's name, which stays on
@@ -932,9 +1003,35 @@ final class ReviewMatchesContentViewTest extends TestCase
         ]);
 
         self::assertStringContainsString('No Match <span class="pm-view-count" id="review-matches-total">7,631</span>', $html);
-        self::assertMatchesRegularExpression('~>No Matching Order <span class="segmented-control__count">1</span></button>~', $html);
-        self::assertStringContainsString('No media server shows a wrong episode of 2 Broke Girls (2011) under No Matching Order.', $html, 'A series whose card is not drawn says so.');
+        self::assertMatchesRegularExpression('~>No Perfect Match <span class="segmented-control__count">1</span></button>~', $html);
+        self::assertStringContainsString('No media server shows a wrong episode of 2 Broke Girls (2011) under No Perfect Match.', $html, 'A series whose card is not drawn says so.');
         self::assertMatchesRegularExpression('~<p class="pm-narrowed" id="review-matches-narrowed">\s*<button type="button" class="chip" hx-get="/partials/metadata-matches\?view=wrong&amp;group=needs"[^>]*>Series: 2 Broke Girls \(2011\) <i~', $html, 'The chip of the series takes the filter off.');
+    }
+
+    /**
+     * The switch of Episode: No Match and of Media Server: No Match leads the pinned toolbar, as
+     * Title: No Match's switch does, so the three pages leave the same space above it, with the
+     * comparison picker after it and the search at the right of the same line. Export Table as
+     * CSV stands beside the heading, under Set Episode Order on Episode: No Match.
+     */
+    public function testTheEpisodeAndServerSwitchesLeadTheToolbarAsTitleNoMatchsDoes(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', true, null);
+        $review = ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => ['switch' => 7, 'needs' => 32], 'whole' => 39, 'series' => '', 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'No Match', 'error' => ''];
+        foreach ([ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG] as $view) {
+            $html = $renderer->render('partials/review-matches-content.php', ['review' => $review, 'query' => new ReviewMatchesQuery($view, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS)]);
+            $toolbar = (int) strpos($html, '<div class="pm-toolbar__start pm-toolbar__start--top">');
+            $switch = (int) strpos($html, '<div class="segmented-control" id="review-matches-groups"');
+            self::assertGreaterThan(0, $toolbar, $view);
+            self::assertGreaterThan($toolbar, $switch, $view . ' puts its switch in the toolbar.');
+            self::assertLessThan((int) strpos($html, 'data-season-picker'), $switch, $view . ' puts its switch before the comparison picker.');
+            self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), $view . ' keeps the search on the right.');
+            self::assertLessThan($toolbar, (int) strpos($html, 'Export Table as CSV'), $view . ' puts Export Table as CSV beside the heading.');
+            self::assertStringContainsString('<div class="pm-view-actions">', $html, $view);
+        }
+        self::assertStringNotContainsString('pm-view-switch', (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css'), 'No page sets its own space above the switch.');
     }
 
     public function testSearchMatchNamesTheSearchWherePeopleMeetIt(): void

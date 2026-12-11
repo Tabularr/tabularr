@@ -276,8 +276,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/new-subtitles-row.php' => [
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
-            ['hx-target=#new-subtitles', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
+            ['hx-target=#new-subtitles', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
             ['hx-target=#new-subtitles-sink', 'innerHTML'],
         ],
@@ -306,8 +306,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches', 'innerHTML'],
         ],
         'partials/review-matches-content.php' => [
-            ['hx-target=#review-matches', 'innerHTML'],
             ['id=review-matches-head', 'outerHTML'],
+            ['id=review-matches-head', 'outerHTML'],
+            ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
@@ -359,6 +360,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/review-matches-seasons.php' => [
             // A click on an order's name draws its card again, open on that order or closed.
             ['hx-target=closest [data-match-target]', 'outerHTML'],
+        ],
+        // A server's cell whose only read of the series is Set Episode Order's kept read replaces itself with the counts of that read.
+        'partials/review-matches-server-cell.php' => [
+            ['hx-get=(php)', 'outerHTML'],
         ],
         // Hidden Files lists the files a person hid, each with Unhide, which takes its row off.
         'partials/review-matches-wrong.php' => [

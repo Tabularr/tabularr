@@ -73,6 +73,27 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     }
 
     /**
+     * Order Now in the strip over one series names the order a show matched to nothing follows by
+     * the name a card gives it, with the library's default under it, because Plex lists no order for
+     * such a show, and the lab's dialog showed Plex's key `tmdbAiring` there.
+     */
+    public function testOrderNowNamesAnOrderPlexDoesNotListAsTheCardNamesIt(): void
+    {
+        $show = new ServerShow('900', 'tv.plex.agents.none://1', 'Some Show', 2015, '2', 'TV Shows', '', [], 'tmdbAiring', null, 47);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Some Show', [$show], null, 'Plex no longer lists this order.', null),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        preg_match('~<div class="so-plan__cell so-plan__now">(.*?)</div>~s', $html, $now);
+        self::assertSame('Order Now TMDB Aired The library\'s default', trim(html_entity_decode((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? '')), ENT_QUOTES | ENT_HTML5)));
+        self::assertStringNotContainsString('tmdbAiring<', $html);
+    }
+
+    /**
      * A series in two libraries shows one library's episodes at a time, chosen in the toolbar, so
      * each filter counts the episodes of that library, and carries the count of every library for
      * the switch. Counting both gave "All 46" over a list of 23.
@@ -119,6 +140,29 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
 
         self::assertStringContainsString('In Absolute, Emby moves the watched marks of later seasons to other files', $html('Emby'));
         self::assertStringNotContainsString('keeps a watched mark on the episode number', $html('Jellyfin'));
+    }
+
+    /**
+     * Jellyfin and Emby number each file by its name, so a file whose number the provider's order
+     * lists no episode at is one Tabularr cannot place, and the dialog says so over the list rather
+     * than that the file leaves the order (lab guest 1159, 2026-12-11, 19-2 in TVDB's DVD order).
+     */
+    public function testTheDialogSaysWhereTabularrCannotTellWhereAFileGoes(): void
+    {
+        $show = new ServerShow('j1', 'j1', '19-2', 2014, 'lib', 'Series', '', [new ShowOrder('', 'Aired', 'aired', tvdb: 'aired'), new ShowOrder('dvd', 'DVD', tvdb: 'dvd')], '', null, 2, numbersByFile: true);
+        $listed = self::episode('1', 'Partners', 'Partners');
+        $unlisted = new PlannedEpisode(new ServerEpisode('2', 1, 2, 'tvdb://2', 'Swimming', null, ['tvdb' => ['2']]), new HeldEpisode('Swimming', ['Swimming'], ['2014-01-22'], ['tvdb' => ['2']]), null, ['2'], true);
+        $plan = new EpisodeOrderPlan(7, [$show], 'dvd', ['j1' => [$listed, $unlisted]], 'TVDB');
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, '19-2 (2014)', $plan->shows, 'dvd', '', $plan, server: 'Jellyfin'),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'jellyfin_den',
+            'allowed'    => true,
+        ]);
+
+        self::assertStringContainsString("Tabularr cannot tell where 1&nbsp;file goes in TVDB&#039;s DVD order, because TVDB lists no episode for it in that order.", $html);
+        self::assertStringNotContainsString('unmatched', $html, 'The file is not said to leave the order.');
     }
 
     /**
@@ -263,6 +307,34 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         ]);
 
         self::assertMatchesRegularExpression('~<td data-so-label="Plex Will Show"[^>]*><bdi>S01E03</bdi></td>~', $html);
+    }
+
+    /**
+     * On Jellyfin or Emby, which number each file by its name, a file whose number the provider's
+     * order lists no episode at may still be shown right from another source of the server, so its
+     * Will Show cell says "Not known", as its result does, and never "Not matched".
+     */
+    public function testAFileTheProvidersOrderDoesNotListWillShowNotKnown(): void
+    {
+        $show = new ServerShow('j1', 'j1', 'Firefly', 2002, 'lib', 'Series', '', [new ShowOrder('', 'Aired'), new ShowOrder('dvd', 'DVD')], '', null, 1, numbersByFile: true);
+        $unlisted = new PlannedEpisode(
+            new ServerEpisode('j2', 1, 2, 'tmdb://2', 'Bushwhacked', '2002-09-20', ['tmdb' => ['2']]),
+            new HeldEpisode('Bushwhacked', ['Bushwhacked'], ['2002-09-20'], ['tmdb' => ['2']]),
+            null,
+            ['j2'],
+            byFile: true,
+        );
+        $plan = new EpisodeOrderPlan(7, [$show], 'dvd', ['j1' => [$unlisted]]);
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => new OrderPreview(7, 'Firefly', [$show], 'dvd', '', $plan, server: 'Jellyfin'),
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'jellyfin_den',
+            'allowed'    => true,
+        ]);
+
+        self::assertMatchesRegularExpression('~<td data-so-label="Jellyfin Will Show"[^>]*><bdi>Not known</bdi></td>~', $html);
+        self::assertStringNotContainsString('Not matched', $html);
     }
 
     /**

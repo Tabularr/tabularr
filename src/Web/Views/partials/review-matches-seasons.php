@@ -52,7 +52,7 @@ use App\Web\Presenters\ViewEscape;
  * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
  * Order over the page on the order it shows now, as the note's line for a server does.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string}>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, wishConnection?: string, wishServer?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonPicks Whether each order's name opens the card on it and the order columns show.
  * @var int|null $seasonCardLine The line of the order the card is open on, whose row is washed, or null for a closed card.
@@ -69,7 +69,8 @@ $picks = $seasonPicks && $seasonTitleId > 0 && !$seasonInfo;
 $columns = $picks || $seasonInfo;
 // In Plex stands while a Plex server shows the series, TheTVDB's rows included, whose words the view gives.
 $plexColumn = $columns && (($seasonTable['plexColumn'] ?? false) || array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== ''));
-// Each Jellyfin or Emby server that holds the series has a column of its own after In Plex, once a
+// Each Jellyfin or Emby server that holds the series has a column of its own after In Plex, and so
+// does each Plex server where more than one holds it, in place of In Plex, once a
 // sync has stored the orders it offers, and the keys stay the places of the rows' `inDisplay` cells.
 $displayColumns = $columns ? array_filter(
     $seasonTable['displayServers'] ?? [],
@@ -97,7 +98,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                     <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
                     <th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
-                    <?php foreach ($displayColumns as $displayColumn): ?><th scope="col" class="pm-seasons__plex" data-tooltip="<?= ViewEscape::escape('Whether ' . $displayColumn['name'] . ' offers each order under Display order') ?>"><?= ViewEscape::escape($displayColumn['label']) ?></th><?php endforeach; ?>
+                    <?php foreach ($displayColumns as $displayColumn): ?><th scope="col" class="pm-seasons__plex" data-tooltip="<?= ViewEscape::escape($displayColumn['tip']) ?>"><?= ViewEscape::escape($displayColumn['label']) ?></th><?php endforeach; ?>
                 <?php endif; ?>
                 <?php foreach ($seasonTable['seasons'] as $season): ?>
                     <th scope="col"><?= ViewEscape::escape(EpisodeOrderReviewRow::seasonName($season)) ?></th>
@@ -156,7 +157,8 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                             <?php if ($serverShows !== null): ?>
                                 <td class="pm-seasons__plex"><?php require __DIR__ . '/review-matches-server-cell.php'; ?></td>
                             <?php else: ?>
-                                <td class="pm-seasons__plex"><?= ViewEscape::escape($line['inDisplay'][$column] ?? '') ?></td>
+                                <?php $displayTip = ($line['inDisplay'][$column] ?? '') === EpisodeOrderLine::NOT_UPDATED ? EpisodeOrderLine::tvdbInPlexTooltip($seasonDates) : ''; ?>
+                                <td class="pm-seasons__plex"<?= $displayTip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($displayTip) . '"' ?>><?= ViewEscape::escape($line['inDisplay'][$column] ?? '') ?></td>
                             <?php endif; ?>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -171,7 +173,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
     <?php if ($elsewhere !== []): ?>
         <ul class="pm-users-elsewhere">
             <?php foreach ($elsewhere as $user): ?>
-                <li class="pm-users-elsewhere__item"><?= $user->appIconHtml() ?><span><?= ViewEscape::escape($user->why) ?></span></li>
+                <li class="pm-users-elsewhere__item"><?= $user->elsewhereHtml(!$seasonInfo) ?><span><?= ViewEscape::escape($user->why) ?></span></li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>

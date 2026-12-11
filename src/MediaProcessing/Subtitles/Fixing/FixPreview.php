@@ -299,6 +299,7 @@ final readonly class FixPreview
             $sources = [];
             $removed = [];
             $aspects = [];
+            $rules = [];
             $starts = [];
             $dropped = false;
             $cleanedText = false;
@@ -327,6 +328,9 @@ final readonly class FixPreview
                 foreach ($cue->steps as $step) {
                     $aspects[$step->reason->value] = ($aspects[$step->reason->value] ?? 0) | $step->aspects;
                 }
+                foreach ($cue->rules as $rule) {
+                    $rules[$rule->value] = $rule;
+                }
             }
             sort($beforeOffsets);
             sort($afterOffsets);
@@ -342,14 +346,17 @@ final readonly class FixPreview
                     ...self::lastingSteps($aspects, array_values($sources), $outputs, $dropped),
                 ]
                 : [];
+            $reasons = array_map(static fn(FixStep $step): FixReason => $step->reason, $steps);
             $sortable[] = [
                 [$starts === [] ? 0 : min($starts), $beforeOffsets[0] ?? PHP_INT_MAX, $afterOffsets[0] ?? PHP_INT_MAX],
                 new FixPreviewGroup(
                     $beforeOffsets,
                     $afterOffsets,
-                    array_map(static fn(FixStep $step): FixReason => $step->reason, $steps),
+                    $reasons,
                     self::kinds($steps, count($afterOffsets)),
                     $changed,
+                    // A rule counts while its reason lasted, as a step does.
+                    array_values(array_filter($rules, static fn(FixRule $rule): bool => in_array($rule->reason(), $reasons, true))),
                 ),
             ];
         }

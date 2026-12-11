@@ -875,6 +875,18 @@ fills it after the page is read, so it sorts and filters nothing.
 | 6 | The library path's `episode_order` in config.json, `aired`, `dvd`, or `absolute`, which the path dialog's Metadata sets | `library` |
 | 7 | Aired | `default` |
 
+A step from step 2 on does not answer when the provider's stored order it names has the series'
+files counted and none of them at its own episode number, and the steps after it answer instead, so
+no source moves a series to an order that fits none of its files. Plex set to TheTVDB's Absolute,
+for one, names Absolute, and TMDB's Absolute from Aired has no file named `S01E01` at its number,
+because an absolute order places a file by the absolute number in its name. `EpisodeOrderChain`
+finds the stored order as a fetch selects the offered one and reads its counts through
+`EpisodeOrderRepository::countedOf()`. A person's choice always answers, because it is theirs, and so
+does Aired, because the chain ends with it anyway and passing it over would change only the source
+the numbering rule below reads. An order Tabularr does not hold or has not counted answers, as for a
+new series before its first pass fetched its orders, and the next pass that covers the series
+fetches it again once its counts show that the order fits none of its files.
+
 A TMDB group means nothing to TheTVDB, and TheTVDB's named orders nothing to TMDB, so there a media
 server that sets one does not answer. A named order is asked for by the name the server gives in
 brackets after the provider's, as `2009 Series` of `TheTVDB (2009 Series)`. A group is stored as an
@@ -1411,11 +1423,13 @@ was fetched and lists at least one.
 | Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
 | Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, whatever a media server shows |
-| Episode: Wrong Order (`Switch`) | That is not Matched, but that another order of either provider has every file of at its episode number |
-| Episode: No Matching Order (`Needs`) | Any other |
+| Episode: No Match (Wrong Order) (`Switch`) | That is not Matched, but that another order of either provider has every file of at its episode number |
+| Episode: No Match (No Perfect Match) (`Needs`) | Any other |
 
-Episode: No Match is one page that lists Wrong Order and No Matching Order, with a switch inside the
-page between the two halves, so the Matches list names it No Match and counts both.
+Episode: No Match is one page that lists Wrong Order and No Perfect Match, with a switch inside the
+page between the two halves, so the Matches list names it No Match and counts both, and every place
+outside the list names a half after its page, such as Episode: No Match (Wrong Order), through
+`MatchesViewName::half()`.
 
 - The order Tabularr numbers a series by is the stored order of the provider row
   `MetadataProviderNumberingRow` names, TMDB's or TheTVDB's, and Matched reads that row's
@@ -1451,7 +1465,7 @@ page between the two halves, so the Matches list names it No Match and counts bo
   Matching. Episode: No Episode Number, Episode: Missing a Match, Episode: Not Fetched, Hidden, Set in Tabularr, and Set in
   Plex show only while they hold a series.
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
-  order of the rules: Episode: Wrong Order and Episode: No Matching Order come first.
+  order of the rules: the two halves of Episode: No Match come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
   card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
   every file at the same episode number, or that none has and which comes closest, and whether the
@@ -1648,9 +1662,22 @@ Unhide.
   page of Metadata Matches reads the halves once rather than on every request.
   A series is under Wrong Order (`switch`) when a server shows a file that is no special wrong, the
   order the server shows the series in does not have every file at its episode number, and the
-  server offers another order that does. Every other series is under No Matching Order (`needs`):
+  server offers another order that does. Every other series is under No Perfect Match (`needs`):
   the order the server shows already has every file, no order the server offers has every file,
-  only specials are shown wrong, or Tabularr holds no item of the series on that server.
+  only specials are shown wrong, Tabularr holds no item of the series on that server, or Tabularr
+  has not read the order the server shows.
+- A server that holds a series in two libraries is judged by each of its items. It shows the series
+  in an order that lacks files when one of its libraries does, because the files that library shows
+  are wrong whatever the other shows, and it offers an order that one of its items lists, because
+  Plex keeps one order for a series on the whole server, so a Set in Plex reaches every library. A
+  Plex show that sets no order of its own follows its library's default, and while no read has
+  stored that default, the order it shows is not known: it neither lacks files nor has them, so the
+  series goes under Wrong Order only when another library or another server puts it there. The
+  card's column of the server names the order of the item the half is judged by, which
+  `MediaServerOrderAnswer::judgedRow()` picks: the first that lacks files, else the first whose
+  order is not known. The halves are kept under a key that names this rule,
+  `EpisodeOrderReviewRepository::SERVER_GROUPS_KEY`, so no worker reads halves split by an earlier
+  rule.
 - What a server offers follows the card. Plex offers each order of its list, a TheTVDB order
   through `ServerShow::orderIdOf()`, and shows the one its show or its library is set to.
   Jellyfin and Emby offer the orders of `V310EpisodeOrderGroupRules::JELLYFIN_ORDERS` and

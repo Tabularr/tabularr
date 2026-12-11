@@ -16,6 +16,7 @@ namespace App\Core\Utils;
  * | `absolute()`             | always absolute, in the configured timezone |
  * | `absoluteUnbroken()`     | the same, which a line never breaks inside |
  * | `logLine()`              | absolute, in the configured timezone with an explicit offset |
+ * | `isoDay()`               | a day a source dates something with, as `YYYY-MM-DD` |
  * | `styled()`               | a media-table per-column style the user chose |
  * | `periodLabel()`          | a folder-growth chart bucket label |
  * | `calendarPeriod()`       | a library growth period, cut in UTC |
@@ -195,6 +196,23 @@ class DateFormatter
         }
 
         return $ymd;
+    }
+
+    /**
+     * The calendar day a source dates something with, such as the day a media server dates an
+     * episode, as `YYYY-MM-DD` in every date format, for a file such as a CSV file that a program
+     * reads. A source may store the day alone, as Plex does, or the day's midnight, as Jellyfin and
+     * Emby do, and either gives its own date, because a dated day names no moment and is never moved
+     * into a zone. A value that names no real day is ''.
+     */
+    public function isoDay(?string $value): string
+    {
+        if ($value === null || preg_match('/\A(\d{4}-\d{2}-\d{2})(?:[ T]|\z)/', trim($value), $found) !== 1) {
+            return '';
+        }
+        $day = \DateTimeImmutable::createFromFormat('!Y-m-d', $found[1], new \DateTimeZone('UTC'));
+
+        return $day !== false && $day->format('Y-m-d') === $found[1] ? $found[1] : '';
     }
 
     /**

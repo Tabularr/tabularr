@@ -77,7 +77,6 @@ A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about you
 *Matches* in the top bar opens the overview, which has a card for each area. A card lists its counts in a column of numbers, and the color of a number says what it asks of you:
 
 - Teal waits for you to decide.
-- Orange counts files that a media server shows wrong.
 - Gray needs nothing from you.
 
 A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
@@ -103,13 +102,13 @@ The *Matches* list down the left side of the page holds, from the top:
 3. *Compare Providers*, with its three views.
 4. *Hidden*.
 
-The counts take the same colors as on the overview's cards. In each of *Title Matching*, *Episode Matching*, and *Media Server Matching*, the views that wait for you come first, and a line parts them from the views below it, which list every title or series of a kind, so each area reads the same: what needs you first, then the lists. The line stays where it is while a view above it holds nothing. In a window narrower than 960 pixels, the list becomes two rows of tabs above the page: the areas, each with what waits in it, and under them the views of the area you are in. A row whose tabs do not fit stays on one line, and you scroll it sideways to reach the rest.
+The counts take the same colors as on the overview's cards. In each of *Title Matching*, *Episode Matching*, and *Media Server Matching*, the views that wait for you come first, and the views that list every title or series of a kind follow, so each area reads the same: what needs you first, then the lists. *No Match*, the view to start with in each of the three, has the same icon before its name as the *Needs a match* band over a title on it, a person with a check mark, in the list and in the tabs. In a window narrower than 960 pixels, the list becomes two rows of tabs above the page: the areas, each with what waits in it, and under them the views of the area you are in. A row whose tabs do not fit stays on one line, and you scroll it sideways to reach the rest.
 
-Each area has an address of its own, such as `/metadata-matches/titles`, and the address keeps the view you chose, so a reload or *Back* returns to it. An area's own address opens the view its *Suggested* box names, or its first view while nothing waits there. The box shows on the area's other views, where its button names and opens the view it counts, such as “*Open Episode: No Match*” on *Episode: Matched*, so its count is not taken for the count of the view you are on. A kept address that names a view that isn't there, such as the *Missing* view of TVDB while TVDB is turned off, opens *Title: No Match* with a line above it that says which view the address named and why it isn't there. A kept address of the titles with candidates, which ends in `view=review`, opens *Title: No Match* on *With Candidates*. The list and its counts update at once after each decision, together with the *Suggested* box, the counts on *All*, *Movies*, and *Series*, and *Matches* in the top bar, and again when a scan ends. A decision updates them in every other tab that has Tabularr open too, and an open overview there follows it.
+Each area has an address of its own, such as `/metadata-matches/titles`, and the address keeps the view you chose, so a reload or *Back* returns to it. An area's own address opens the view its *Suggested* box names, or its first view while nothing waits there. The box shows on the area's other views, where its button names and opens the view it counts, such as “*Open Episode: No Match*” on *Episode: Matched*, so its count is not taken for the count of the view you are on. A kept address that names a view that isn't there, such as the *Missing* view of TVDB while TVDB is turned off, opens *Title: No Match* with a line above it that says which view the address named and why it isn't there. The list and its counts update at once after each decision, together with the *Suggested* box, the counts on *All*, *Movies*, and *Series*, and *Matches* in the top bar, and again when a scan ends. A decision updates them in every other tab that has Tabularr open too, and an open overview there follows it.
 
 ## The names of the views
 
-Each view is named by a short term for the state of what it lists, and the term means the same wherever it appears. Under each area's heading, *Show What Each View's Name Means* opens the same table for that area. Outside the *Matches* list, a view is always named with its area's short name and a colon, such as *Title: Missing TVDB* or *Episode: Wrong Order*, because a term such as *No Match* names a view in three areas. This manual names views the same way.
+Each view is named by a short term for the state of what it lists, and the term means the same wherever it appears. Under each area's heading, *Show What Each View's Name Means* opens the same table for that area. Outside the *Matches* list, a view is always named with its area's short name and a colon, such as *Title: Missing TVDB*, because a term such as *No Match* names a view in three areas, and a half of a *No Match* page is named after its page, such as *Episode: No Match (Wrong Order)*. This manual names views the same way.
 
 ### Title Matching, or Title
 
@@ -126,9 +125,9 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | Name | Meaning |
 |---|---|
-| *No Match* | The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Matching Order. |
+| *No Match* | The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match. |
 | *Wrong Order* | Another order of TMDB or of TVDB matches every file of the series at its episode number. |
-| *No Matching Order* | No order of TMDB or of TVDB matches every file of the series at its episode number. |
+| *No Perfect Match* | No order of TMDB or of TVDB matches every file of the series at its episode number. |
 | *No Episode Number* | A file of the series has no episode number in its name, so no episode is matched to it. |
 | *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
@@ -142,9 +141,9 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | Name | Meaning |
 |---|---|
-| *No Match* | A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Matching Order. |
+| *No Match* | A media server shows some files of the series as the wrong episode, or as no episode. The page has two halves, Wrong Order and No Perfect Match. |
 | *Wrong Order* | The server shows the series in an order that does not match every file, and it offers another order that matches every file. |
-| *No Matching Order* | The order the server shows the series in matches every file already, no order the server offers matches every file, or the server shows only specials wrong. |
+| *No Perfect Match* | The order the server shows the series in matches every file already, no order the server offers matches every file, or the server shows only specials wrong. |
 
 ### Compare Providers, or Compare
 
@@ -196,7 +195,7 @@ A site's name may be followed by `id`, and by a dash, a colon, or an equals sign
 
 The line above the titles says how many it finds, and the pages below follow it, while the view's name keeps the count of the whole view and the *Matches* list and the top bar keep their own counts. The text stays in the address with the view, so a reload, *Back*, and the pages keep it, and *All*, *Movies*, and *Series* keep it too. A link whose address holds a search opens the view already searched, as the button on a series' [Order tab](episode-orders.md#on-the-order-tab) does. A view you open from the *Matches* list starts with no search.
 
-In *Episode Matching* and *Media Server Matching* the search keeps the series of the group or the half you are on, and *Export Table as CSV* there saves what the search keeps, so the file holds what the page shows.
+In *Episode Matching* and *Media Server Matching* the search keeps the series of the group or the half you are on, and *Export Table as CSV* there saves what the search keeps, so the file holds what the page shows. The file is named after the area and the view you are on, such as `episode-no-match-wrong-order.csv` or `media-server-no-match-no-perfect-match.csv`, and its *Group* column names the group or the half of each row.
 
 Capital and small letters count as the same only for the letters A to Z, so `amelie` finds a title named “Amelie”, but `AMÉLIE` does not find “Amélie”. Clear the field to list the whole view again.
 

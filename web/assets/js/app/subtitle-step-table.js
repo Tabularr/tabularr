@@ -339,7 +339,8 @@ export function applySources() {
 
 /**
  * The step 2 request: every listed subtitle with its values, the unchecked and selected
- * ones, and for a previewed action the options, the preset and the focus.
+ * ones, for Label the row whose cues it lists, and for a previewed action the options, the
+ * preset and the focus.
  *
  * @returns {{sources: Array<StepSource>, excluded: string[], selected: string[], options?: Record<string, unknown>, preset?: string, focus?: string}}
  */
@@ -358,7 +359,8 @@ export function stepRequest() {
         selected: step.keys.filter((key) => step.selected.has(key)),
     };
     if (step.action === "name") {
-        return request;
+        // Label lists the cues of the row a person picked last.
+        return {...request, focus: step.focused};
     }
     const preview = {...request, options: stepOptions(), preset: step.preset, focus: step.focus};
     return step.action === "fix" ? {...preview, preview_refused: Object.fromEntries(step.previewRefused)} : preview;

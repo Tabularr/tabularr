@@ -36,11 +36,28 @@ final class FixReasonTest extends TestCase
         }
     }
 
-    /** Empty line removal is gated by Merge and Split Cues, which also does other work. */
-    public function testEmptyLineRemovalNamesItsGateButKeepsItsOwnLabel(): void
+    /**
+     * Empty Cue Removal is gated by Merge and Split Cues, which also does other work. It removes
+     * a cue, so its label calls it a cue.
+     */
+    public function testEmptyCueRemovalNamesItsGateButKeepsItsOwnLabel(): void
     {
         self::assertSame('modify_lines', FixReason::EmptyRemoved->optionKey());
-        self::assertSame('Empty line removal', FixReason::EmptyRemoved->label());
+        self::assertSame('Empty Cue Removal', FixReason::EmptyRemoved->label());
+        self::assertStringStartsWith('Empty Cue Removal ', FixReason::EmptyRemoved->sentence());
+    }
+
+    /**
+     * The three steps no option names have labels written as the option labels beside them are,
+     * with every word capitalized, so the Fix preview does not mix two styles.
+     */
+    public function testTheStepsNoOptionNamesAreCapitalizedAsTheOptionLabelsAre(): void
+    {
+        self::assertSame('Overlap Removal', FixReason::OverlapsRemoved->label());
+        self::assertSame('Overlap Removal changed the cues that overlap, because an MP4 shows one cue at a time.', FixReason::OverlapsRemoved->sentence());
+        self::assertSame('Empty Cue Removal removed the cue, because no text was left in it.', FixReason::EmptyRemoved->sentence());
+        self::assertSame('Unreadable Cue', FixReason::Unparsed->label());
+        self::assertSame('Unreadable Cue left out a cue the fixer could not read.', FixReason::Unparsed->sentence());
     }
 
     public function testEveryOptionKeyIsAFixSubtitleFilesOption(): void

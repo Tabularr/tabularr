@@ -202,7 +202,8 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
      * only while that manager holds it, as its latest answer says. Once the manager answers that it
      * lists no title in the folder, the title keeps its identity, a no match verdict is recorded,
      * and the manager's rows of the title go, so Rename Files and every other reader of
-     * `mediamanager_titles` agree that the manager no longer holds it.
+     * `mediamanager_titles` agree that the manager no longer holds it. The connection holds the
+     * neighbor too, because an answer that lists none of a connection's titles releases none.
      */
     #[DataProvider('products')]
     public function testARemovedRemoteTitleKeepsIdentityRecordsANoMatchVerdictAndIsNoLongerManaged(string $product): void
@@ -210,6 +211,7 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
         $service = $this->service($product);
         $service->syncChangedTitles($product, [$this->titlePath]);
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
+        $this->execute('INSERT INTO mediamanager_titles (media_title_id, connection_id, service, created_at, updated_at) VALUES (2, 1, :service, \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\')', [':service' => $product]);
         $this->removed = true;
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 

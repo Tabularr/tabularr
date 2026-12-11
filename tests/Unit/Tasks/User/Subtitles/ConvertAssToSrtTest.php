@@ -131,7 +131,7 @@ final class ConvertAssToSrtTest extends TestCase
             $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
             new LanguageMatcher(new LanguageUtils()),
             new LanguageUtils(),
-            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))),
+            new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory($this->taskRunOptions, new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
         );
     }
 
@@ -339,7 +339,7 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertSame('Converted 2 ASS subtitles to SRT', $outcome->report->summary);
         self::assertCount(2, $outcome->report->details);
         self::assertSame(FileReportDetail::TEXT, $outcome->report->details[1]->kind);
-        self::assertStringContainsString('Subtitle 1', $outcome->report->details[1]->text);
+        self::assertStringContainsString('Tabularr picked subtitle 1 (English, ASS)', $outcome->report->details[1]->text);
         $tags = $outcome->report->details[0];
         self::assertSame(FileReportDetail::TAGS, $tags->kind);
         self::assertSame('Converted', $tags->label);
@@ -585,8 +585,8 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
         self::assertTrue($outcome->changed);
-        self::assertStringContainsString('Subtitle 2 selected: Track languages: en; Track formats: ass; Required Track Positions: 2', $outcome->report->toLogLine());
-        self::assertStringContainsString('Subtitle 4 left unchanged: Outside Required Track Positions: 2', $outcome->report->toLogLine());
+        self::assertStringContainsString('Tabularr picked subtitle 2 (English, ASS), because the run works on English tracks in ASS and it is at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
+        self::assertStringContainsString('Tabularr did not pick subtitle 4 (English, ASS), because it is not at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
     }
 
     public function testMissingPositionLeavesTheFileUnchangedBeforeTheWorkflow(): void
@@ -602,6 +602,6 @@ final class ConvertAssToSrtTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
-        self::assertStringContainsString('Outside Required Track Positions: 2', $outcome->report->toLogLine());
+        self::assertStringContainsString('Tabularr did not pick subtitle 1 (English, ASS), because it is not at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
     }
 }

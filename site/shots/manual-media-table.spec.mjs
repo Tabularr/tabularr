@@ -254,8 +254,9 @@ async function openOrders(page, group) {
 }
 
 /**
- * Opens the Episode Matching card of Batman: The Brave and the Bold, which waits under Episode: Order Found or
- * Episode: No Match, whichever its other TMDB orders put it in, and returns it. Either group may hold no series.
+ * Opens the Episode Matching card of Batman: The Brave and the Bold, which waits under either half of Episode: No
+ * Match, Wrong Order or No Perfect Match, whichever its other TMDB orders put it in, and returns it. Either half may
+ * hold no series.
  *
  * @param {import("@playwright/test").Page} page
  */
@@ -270,9 +271,10 @@ async function batmanCard(page) {
     throw new Error("The showcase holds no Episode Orders card for Batman: The Brave and the Bold.");
 }
 
-// Episode Matching: Slam Dunk under Episode: Order Found, an anime whose files carry TheTVDB's four seasons,
-// which TMDB's Saga Española order has at the same episode numbers while TMDB Aired and Absolute from
-// Aired hold all 101 episodes in one season, with each order's seasons side by side. The card is open on
+// Episode Matching: Slam Dunk under Episode: No Match (Wrong Order), an anime whose files carry TheTVDB's four
+// seasons and the titles TMDB gives their episodes, which TMDB's Saga Española order has at the same episode
+// numbers while TMDB Aired, the order Tabularr numbers it by, holds all 101 episodes in one season, with each
+// order's seasons side by side. The card is open on
 // Saga Española, whose name was clicked, so its row has the highlight and the panels under the table say
 // what that order would do in Tabularr, on each media server, in the files, and on TMDB. Anime is where
 // the sources number episodes most differently. The shot holds that one card, because a picture of
@@ -293,8 +295,7 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
 
 // The side by side list of Batman: The Brave and the Bold, whose files TMDB Aired holds at the same episode
 // numbers but for three, which the State column marks, so the picture shows at a glance what Compare Episodes
-// finds. The series waits under Episode: Order Found or Episode: No Match, whichever its other TMDB orders put
-// it in.
+// finds. The series waits under either half of Episode: No Match, whichever its other TMDB orders put it in.
 shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
     const series = await batmanCard(page);
     await series.getByRole("button", {name: "Compare Episodes"}).click();
@@ -311,31 +312,30 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) =
     return modal;
 });
 
-// Set Episode Order in Plex on Batman: The Brave and the Bold, opened from the first TMDB order of its Episode
-// Matching card whose Plex panel offers Set in Plex…, Production Order in the showcase, because Plex already shows
-// TMDB Aired, so that panel says Done. The order's name opens its panels, and Set in Plex… opens the dialog with
-// each file beside the episode Plex shows now and the one it will show. The showcase's
-// Plex connection allows setting episode orders, so Set Order is offered. The dialog opens on the read the build
-// keeps, and its check of that read asks a Plex the showcase does not reach, so the line that says the check failed
-// is taken out of the picture, as a Plex that answers never writes it.
+// Set Episode Order in Plex on Slam Dunk, opened from Saga Española on its Episode Matching card under Episode: No
+// Match (Wrong Order). Plex shows the series in TMDB Aired, its library's order, which has most of its files at
+// another episode, and Saga Española has every file at its number, so most files become right and none becomes
+// wrong. The dialog opens on the read the build keeps, and its check of that read asks a Plex the showcase does not
+// reach, so the line that says the check failed is taken out of the picture, as a Plex that answers never writes it.
+// The showcase's Plex connection allows setting episode orders, so Set Order is offered.
 shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) => {
-    const series = await batmanCard(page);
-    const offer = page.locator('[data-reach="server"] [data-action="set-episode-order.open-dialog"]:visible');
-    for (const name of await series.locator(".pm-seasons__pick--card").filter({hasText: "TMDB"}).allInnerTexts()) {
-        const label = name.trim().replace(/\s+/g, " ");
-        const pick = page.locator("[data-match-target]").filter({hasText: "Batman: The Brave and the Bold"}).locator(".pm-seasons__pick--card").filter({hasText: label}).first();
-        if (await pick.getAttribute("aria-pressed") !== "true") {
-            await pick.click();
-            await page.waitForFunction((open) => [...document.querySelectorAll('.pm-seasons__pick--card[aria-pressed="true"]')].some((button) => button.textContent.trim().replace(/\s+/g, " ") === open), label);
-        }
-        if (await offer.count() > 0) {
-            break;
-        }
+    const rows = await openOrders(page, "switch");
+    const card = rows.filter({hasText: "Slam Dunk"}).first();
+    if (await card.count() === 0) {
+        throw new Error("The showcase holds no Episode Orders card for Slam Dunk under Wrong Order.");
     }
+    const pick = card.locator(".pm-seasons__pick--card").filter({hasText: "Saga Española"}).first();
+    if (await pick.getAttribute("aria-pressed") !== "true") {
+        await pick.click();
+        await page.waitForFunction(() => [...document.querySelectorAll('.pm-seasons__pick--card[aria-pressed="true"]')]
+            .some((button) => button.textContent.includes("Saga Española")));
+    }
+    const offer = page.locator("[data-match-target]").filter({hasText: "Slam Dunk"})
+        .locator('[data-reach="server"] [data-action="set-episode-order.open-dialog"]:visible').first();
     if (await offer.count() === 0) {
-        throw new Error("No TMDB order of Batman: The Brave and the Bold offers Set in Plex….");
+        throw new Error("Saga Española on Slam Dunk's card offers no Set in Plex….");
     }
-    await offer.first().click();
+    await offer.click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor({timeout: 30_000});
     const status = modal.locator("[data-set-order-status]");
@@ -349,12 +349,34 @@ shot("set-episode-order", {viewport: {width: 1440, height: 1100}}, async (page) 
     return modal;
 });
 
+/**
+ * Chooses TMDB, TVDB, or Both for Series Matching on Settings, Metadata, and saves the page.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {"TMDB" | "TVDB" | "Both"} choice
+ */
+async function seriesMatching(page, choice) {
+    await open(page, "/settings/metadata");
+    const group = page.getByRole("radiogroup", {name: "Series Matching"});
+    if (await group.getByRole("radio", {name: choice, exact: true}).isChecked()) {
+        return;
+    }
+    await group.locator("label").filter({hasText: new RegExp(`^${choice}$`)}).click();
+    const saved = page.waitForResponse((response) => new URL(response.url()).pathname === "/settings/metadata/save");
+    await page.locator('button[type="submit"][form="settings-metadata-form"], #settings-metadata-form button[type="submit"]').first().click();
+    await saved;
+    await settle(page);
+}
+
 // Metadata Matches on Title: No Match, on With Candidates and its Series tab with a folder named only The Office, whose three
 // candidates, The Office (2024), The Office (2005), and The Office (2001), share its name, so with no year to tell
 // them apart none leads by enough for Tabularr to choose and a person decides. The first candidate's details are
 // open, so the shot shows what its score is made of. The showcase build scores the candidates with the app's own
 // matcher, as a scan scores them, and the shot finds the title by its own heading, so a later run shows it too.
-shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => {
+// The showcase has a TMDB connection and no TVDB one, and Series Matching starts on TVDB, so Title: No Match asks
+// about no series on TMDB until the shot sets Series Matching to TMDB, and its after step sets it back.
+shot("review-matches", {viewport: {width: 1440, height: 1200}, after: (page) => seriesMatching(page, "TVDB")}, async (page) => {
+    await seriesMatching(page, "TMDB");
     await open(page, "/metadata-matches/titles?view=notfound&group=candidates&type=series");
     const row = page.locator("[data-match-target]").filter({has: page.locator(".pm-row-title", {hasText: /^The Office$/})}).first();
     if (await row.count() === 0) {

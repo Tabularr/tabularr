@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Json;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpSubject;
@@ -12,6 +13,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * The strip along the bottom of Edit Subtitles opened from a New Subtitles row, where the
@@ -113,7 +115,9 @@ $movesOn = $left > 1;
 $askVals = static fn(string $action): string => ViewEscape::jsonAttribute(['ids[]' => (string) $newSubtitleId, 'action' => $action, 'strip' => '1']);
 $vals = static fn(string $kind): string => ViewEscape::jsonAttribute(['ids[]' => (string) $newSubtitleId, 'kind' => $kind, 'strip' => '1', ...$walkVals]);
 // A request Library Access refuses draws as a button that is off, which says why and sends nothing.
-$refused = ' disabled data-tooltip="' . ViewEscape::escape($refusal) . '"';
+// It is `aria-disabled` rather than `disabled`, as the off buttons of a row of New Subtitles are,
+// so the keyboard still reaches it and a screen reader reads its reason.
+$refused = ' aria-disabled="true" data-tooltip="' . ViewEscape::escape($refusal) . '"';
 
 // What the callout says: what was done, or what the row is, or why it waits again with its alerts.
 // The sentence of why a checked subtitle waits again asks the question its help answers.
@@ -123,14 +127,16 @@ $shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . ViewEscape::es
 foreach ($alerts as $alert) {
     $icon = $alert->speech ? Icon::SubtitleSpeech : null;
     if ($alert->step === null) {
-        $shown .= AlertChip::note($alert->label, $alert->sentence, $alert->tone, $icon);
+        $shown .= AlertChip::note($alert->label, $alert->sentenceInEditSubtitles(), $alert->tone, $icon);
         continue;
     }
-    $shown .= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentenceInEditSubtitles(), $alert->tone, [
+    $shown .= AlertChip::action($alert->label, $alert->sentenceInEditSubtitles() . ' ' . $alert->stepSentenceInEditSubtitles(), $alert->tone, [
         'data-action' => 'subtitles.open-step',
         'data-step' => $alert->step->value,
         ...($alert->speed === null ? [] : ['data-speed' => $alert->speed->value]),
         ...($alert->offsetMs === null ? [] : ['data-offset' => (string) $alert->offsetMs]),
+        ...($alert->stepOptions() === [] ? [] : ['data-step-options' => (string) Json::encodeValue($alert->stepOptions())]),
+        ...($alert->step !== SubtitleAction::Label || $alert->labelValues === [] ? [] : ['data-label-values' => (string) Json::encodeValue($alert->labelValues)]),
     ], $icon);
 }
 if ($request !== '') {
@@ -153,7 +159,7 @@ if ($offersResync && $done === '' && $refusal !== '') {
     $buttons .= '<button type="button" class="btn btn--sm"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 } elseif ($offersResync && $done === '') {
     $buttons .= '<button type="button" class="btn btn--sm" data-strip-ask="resync" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML"'
-        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute') . '">'
+        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute.') . '">'
         . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
 }
 if ($offersReject && $done === '' && $refusal !== '') {
@@ -166,15 +172,15 @@ if ($offersReject && $done === '' && $refusal !== '') {
 }
 if ($waiting) {
     $then = $movesOn ? ' and show the next subtitle that waits' : ' and close Edit Subtitles, as no other subtitle waits';
-    $buttons .= '<button type="button" class="btn btn--sm" hx-post="/ui/new-subtitles/ignore" hx-vals="' . $vals('') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Take this subtitle off Waiting without checking it' : 'Take this subtitle off Waiting unchecked' . $then) . '">'
+    $buttons .= '<button type="button" class="btn btn--sm" hx-post="/ui/new-subtitles/ignore" hx-vals="' . $vals('') . '" hx-target="#new-subtitles-strip" hx-swap="outerHTML" data-tooltip="' . ViewEscape::escape(($walk === [] ? 'Take this subtitle off Waiting without checking it' : 'Take this subtitle off Waiting unchecked' . $then) . '.') . '">'
         . Icon::SubtitleIgnore->html() . ' Ignore</button>';
     if ($total > 1) {
         $buttons .= '<span class="ns-strip-left">' . ViewEscape::escape($left . ' of ' . $total . ($left === 1 ? ' still waits' : ' still wait')) . '</span>';
     }
     $check = ' hx-post="/ui/new-subtitles/check" hx-target="#new-subtitles-strip" hx-swap="outerHTML"';
     $buttons .= $stillInSync
-        ? '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('still_in_sync') . '" data-tooltip="' . ViewEscape::escape('Mark this subtitle as still fitting the changed video' . ($walk === [] ? '' : $then)) . '">' . Icon::SubtitleStillInSync->html() . ' Still Fits the Video</button>'
-        : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
+        ? '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('still_in_sync') . '" data-tooltip="' . ViewEscape::escape('Mark this subtitle as still fitting the changed video' . ($walk === [] ? '' : $then) . '.') . '">' . Icon::SubtitleStillInSync->html() . ' Still Fits the Video</button>'
+        : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape(($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '.') . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
 }
 ?>
 <div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>" data-alert-steps="<?= ViewEscape::escape(implode(' ', $steps)) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '" data-walk-alerts="' . ViewEscape::jsonAttribute($walkAlerts) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">

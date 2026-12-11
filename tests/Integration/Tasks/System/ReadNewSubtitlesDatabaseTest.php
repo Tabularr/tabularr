@@ -10,6 +10,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -52,7 +53,9 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
             ]);
         }
         $this->db->exec('UPDATE media_files SET library_id = 1');
-        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en']);
+        // No check against the audio is asked for by itself, because a check that waits keeps a
+        // row from the green check, and these rows are about what the read of the text finds.
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => SpeechCheckSetting::WhenAsked->value]);
         $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::noReference(time())));
     }
 
@@ -109,6 +112,23 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
 
         self::assertSame([self::ENGLISH => [NewSubtitleAlertKind::NoAlerts]], $this->keptKinds());
         self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
+    }
+
+    /**
+     * While For Every New Subtitle asks for a check against the audio by itself, the English row's
+     * check waits after the run, so the row says that it waits, shows no green check, and is not
+     * under No Alerts until the check ends, because the check may still find a change.
+     */
+    public function testARowWhoseCheckAgainstTheAudioWaitsShowsNoGreenCheck(): void
+    {
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en', SpeechCheckSetting::KEY => SpeechCheckSetting::EveryNewSubtitle->value]);
+
+        $this->runTheTask();
+
+        $row = $this->rowOf(self::ENGLISH, $this->page());
+        self::assertStringContainsString('Checking against the audio', $row);
+        self::assertStringNotContainsString('class="ns-ok"', $row);
+        self::assertSame([], $this->keptKinds()[self::ENGLISH]);
     }
 
     /** The run's closing sentence. */

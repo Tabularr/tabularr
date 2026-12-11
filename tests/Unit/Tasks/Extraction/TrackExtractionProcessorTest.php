@@ -117,7 +117,7 @@ final class TrackExtractionProcessorTest extends TestCase
             $publisher = self::createStub(ExtractionPublisher::class);
             $publisher->method('publish')->willReturn(Result::fileSystemFailure('/output/publish failed'));
         }
-        return new TrackExtractionProcessor($records, new TrackSnapshotService(new TrackLanguageNormalizer($languages)), new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()))), $placement, new ExtractedTrackPathPlanner(policy: \Tests\Support\Config\FixedLongNameConfig::policy($this->mode === 'plan' ? 'refuse' : 'fit_file_names'), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), $metadata, $extractor, $publisher, $handler, $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected());
+        return new TrackExtractionProcessor($records, new TrackSnapshotService(new TrackLanguageNormalizer($languages)), new TrackExtractionSelection(new LanguageMatcher($languages), $languages, new TrackRoleDetector(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())), $placement, new ExtractedTrackPathPlanner(policy: \Tests\Support\Config\FixedLongNameConfig::policy($this->mode === 'plan' ? 'refuse' : 'fit_file_names'), resultHandler: self::createStub(\App\Core\Utils\ResultHandler::class)), $metadata, $extractor, $publisher, $handler, $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected());
     }
 
     /**
@@ -234,7 +234,7 @@ final class TrackExtractionProcessorTest extends TestCase
         if (!$video && in_array($mode, ['existing', 'taken', 'changed', 'dry', 'partial'], true)) {
             $decisions = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === \App\Tasks\Batch\Results\FileReportDetail::TEXT));
             self::assertCount(3, $decisions);
-            self::assertStringContainsString('Audio 1 selected', $decisions[0]->text);
+            self::assertStringStartsWith('Tabularr picked audio 1 (English, AAC), because', $decisions[0]->text);
         }
         self::assertSame($mode === 'changed' ? count($paths) : ($mode === 'partial' ? 1 : 0), count($outcome->outputs));
     }
@@ -285,6 +285,25 @@ final class TrackExtractionProcessorTest extends TestCase
         self::assertSame('extracted 1', file_get_contents($this->root . '/.Movie.en.mka'));
         self::assertSame('source bytes', file_get_contents($this->source));
         self::assertDirectoryDoesNotExist($this->root . '/.tmp');
+    }
+
+    /**
+     * The note of each audio track says in plain words whether Tabularr picked it and why: by its
+     * language and codec, or by the commentary it is.
+     */
+    public function testEachAudioTrackSaysInPlainWordsWhyTabularrPickedItOrNot(): void
+    {
+        $result = $this->processor()->process(new TaskRunFile($this->source), $this->request(languages: ['eng'], codecs: ['aac']), new ExtractionRunLedger(), false, AbstractTrackExtractionTask::extractionSkip(...));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $report = $result->getValue()->report;
+        self::assertNotNull($report);
+        $notes = array_values(array_map(static fn($detail): string => $detail->text, array_filter($report->details, static fn($detail): bool => $detail->kind === \App\Tasks\Batch\Results\FileReportDetail::TEXT)));
+
+        self::assertSame([
+            'Tabularr picked audio 1 (English, AAC), because its language, English, is in Track Languages to Extract and its codec, AAC, is in Audio Codecs to Extract.',
+            'Tabularr did not pick audio 2 (Japanese, EAC3), because its language, Japanese, is not in Track Languages to Extract.',
+            'Tabularr did not pick audio 3 (English, AAC), because it is a commentary track, and Extract Commentary Tracks is off.',
+        ], $notes);
     }
 
     public function testBlankFiltersExtractAllOrdinaryAudioAndSecondRunSkipsExistingOutputs(): void

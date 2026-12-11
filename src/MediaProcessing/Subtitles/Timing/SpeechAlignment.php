@@ -23,8 +23,10 @@ namespace App\MediaProcessing\Subtitles\Timing;
  * search's best shift beats the best one at least two seconds away, against `requiredRatio`;
  * `speedsTried`, the speeds the whole-file search tried; `bestOffsetMs` and `bestFactor`, the
  * best place the whole-file search found, which a refusal names too; `sureShare`, the share of the
- * subtitle's six-minute windows that lined up clearly on their own; and `agreeShare`, the share
- * of those windows whose own best shift agrees with the piece they belong to, clear or not.
+ * subtitle's six-minute windows that lined up clearly on their own; `agreeShare`, the share of
+ * those windows whose own best shift agrees with the piece they belong to, clear or not; and
+ * `crossingLines`, for a refusal of parts that cross, how many lines they would put out of the
+ * order of the file.
  */
 final readonly class SpeechAlignment
 {
@@ -50,6 +52,7 @@ final readonly class SpeechAlignment
         public float $agreeShare,
         public int $bestOffsetMs,
         public float $bestFactor,
+        public int $crossingLines = 0,
     ) {
         $change = $parts === [] ? null : SubtitleSyncChange::inParts($parts);
         $this->change = $change !== null && $change->isSuccess() ? $change->getValue() : null;
@@ -96,6 +99,15 @@ final readonly class SpeechAlignment
     public function withParts(array $parts, array $partRatios): self
     {
         return new self($this->lineCount, $parts, $partRatios, $this->refusal, $this->spokenLines, $this->coverage, $this->ratio, $this->requiredRatio, $this->speedsTried, $this->sureShare, $this->agreeShare, $this->bestOffsetMs, $this->bestFactor);
+    }
+
+    /**
+     * The refusal of this answer, because its parts cross over too many lines: this many lines
+     * would start before a line of another part that the file lists above them.
+     */
+    public function crossing(int $crossingLines): self
+    {
+        return new self($this->lineCount, [], [], SpeechRefusal::PartsCross, $this->spokenLines, $this->coverage, $this->ratio, $this->requiredRatio, $this->speedsTried, $this->sureShare, $this->agreeShare, $this->bestOffsetMs, $this->bestFactor, $crossingLines);
     }
 
     public function isRefused(): bool

@@ -188,9 +188,15 @@ while a subtitle manager connection is turned on, when Bazarr's trigger listed i
 manager's history holds it, as `SubtitleManagerOffer` says for the page, the strip of Edit
 Subtitles, and the request alike. A subtitle someone uploaded in the subtitle manager came from no
 provider, so a blacklist entry keeps nothing from being downloaded again, and it offers Ask Bazarr
-to Sync without Delete and Blacklist. `NewSubtitleRequests` writes one
+to Sync while its Delete and Blacklist is off. While a subtitle manager connection is turned on,
+every waiting row of the page shows Delete and Blacklist in the same place, and a row the request
+does not apply to shows it `aria-disabled` with the reason `NewSubtitlePageRow::rejectOff()`
+gives in its tooltip. `NewSubtitleRequests` writes one
 row per subtitle into `runtime.media_subtitle_requests` and starts the system task Ask the
-Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The task hands the
+Subtitle Manager, `AskSubtitleManagerSystemTask`, so the page answers at once. The page and the row
+it draws again name the connection from the database alone, through
+`SubtitleDownloadReader::connectionOf()`, so a subtitle manager that answers late never holds the
+page's request; only the run asks it which media managers it follows. The task hands the
 rows to `SubtitleManagerRequestRunner`, which sends them one after another from the worker. The
 page's line above the list says that Tabularr is asking, by the name of the connection the run
 asks, and carries the request IDs in `data-subtitle-requests`. When the run ends, it publishes
@@ -212,7 +218,10 @@ whose toast already said why, and how many did what was asked for several.
   because the subtitle manager writes the file, often as another user.
 - A reject is done once the file is gone, because Bazarr deletes it, and the file's row is then
   marked gone from disk, which takes it off the page. Bazarr refuses a subtitle it has not indexed
-  yet, so a refusal is asked once more after `SUBTITLE_REJECTION_RETRY_SECONDS`. Bazarr 1.5 can
+  yet, so a refusal is asked once more after `SUBTITLE_REJECTION_RETRY_SECONDS`. `BazarrApi` says
+  what Bazarr answered in plain words, with its known sentences rewritten and any other words
+  quoted, and keeps the address and the HTTP status in the failure's cause, which the log line
+  appends. Bazarr 1.5 can
   save the next subtitle it finds at the same name inside the request, so the runner takes a
   `FileStamp` of the file before it asks and treats a file of another size, time, or file number
   at the name as Bazarr's work too. It then never asks again, because the newest download at that

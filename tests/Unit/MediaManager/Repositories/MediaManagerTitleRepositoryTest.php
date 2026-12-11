@@ -331,6 +331,26 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         );
     }
 
+    /** The held titles of a connection are the titles it has a row of, and no other connection's. */
+    public function testTheHeldTitlesAreTheTitlesOfTheConnectionsRows(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'radarr-1', 'Radarr', 'radarr'), (2, 'radarr-2', 'Radarr 4K', 'radarr')");
+        foreach ([1, 2, 3] as $id) {
+            $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES ({$id}, '/lib/Movie {$id}', '{$this->now}', '{$this->now}')");
+        }
+        $repo = $this->repository();
+        self::assertTrue($repo->upsertTitle(1, 1, ['title' => 'One'], $this->now)->isSuccess());
+        self::assertTrue($repo->upsertTitle(3, 1, ['title' => 'Three'], $this->now)->isSuccess());
+        self::assertTrue($repo->upsertTitle(2, 2, ['title' => 'Two'], $this->now)->isSuccess());
+
+        $held = $repo->heldTitleIds(1)->getValue();
+        sort($held);
+
+        self::assertSame([1, 3], $held);
+        self::assertSame([], $repo->heldTitleIds(3)->getValue());
+    }
+
     public function testAPairWithNoRowHoldsNothing(): void
     {
         $repo = $this->repositoryWithOneLidarrAlbum();

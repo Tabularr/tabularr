@@ -137,8 +137,8 @@ final class TrackEditorPresenter
 
     /**
      * The base languages and the common regional tags of the language catalog, as the Edit
-     * Tracks picker draws them: a code reads as `EN (English)`, and a regional tag reads as the
-     * language field shows it, with its name beside it, such as `pt-BR Portuguese (Brazil)` and
+     * Tracks picker draws them: each entry writes its code and then its name, as a track's
+     * Language field shows them, such as `yi Yiddish`, `pt-BR Portuguese (Brazil)`, and
      * `en-US English (United States)`.
      *
      * @return list<array{value:string,label:string}>
@@ -147,11 +147,11 @@ final class TrackEditorPresenter
     {
         $options = [];
         foreach ($this->languageCatalog->baseLanguages() as $entry) {
-            $options[] = ['value' => $entry->value, 'label' => strtoupper($entry->value) . ' (' . $entry->label . ')'];
+            $options[] = ['value' => $entry->value, 'label' => LanguageCatalog::pickerLabel($entry->value, $entry->label)];
         }
         $names = $this->languageUtils->regionalTagNames();
         foreach ($this->languageCatalog->commonRegionalTags() as $entry) {
-            $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? $entry->value . ' ' . $names[$entry->value] : $entry->value];
+            $options[] = ['value' => $entry->value, 'label' => isset($names[$entry->value]) ? LanguageCatalog::pickerLabel($entry->value, $names[$entry->value]) : $entry->value];
         }
         return $options;
     }
@@ -361,10 +361,10 @@ final class TrackEditorPresenter
 
     /**
      * Modal-level title-format config: the token picker catalog, the premade
-     * formats, the saved user formats, and the language display-name map so the
-     * client can re-resolve {language_name} as a user edits a language. The Language
-     * field and the Select bar read the names of the regional tags as well, such as
-     * `English (United States)` for en-US, which `{language_name}` does not use.
+     * formats, the saved user formats, and the names `{language_name}` writes, so the
+     * client can re-resolve the token as a user edits a language. Those names hold each
+     * regional tag with its region, such as `English (United States)` for en-US, which
+     * the Language field and the Select bar read as well.
      *
      * @return array{tokens: list<array{id:string,label:string,description:string,kinds:list<string>}>, premades: list<array{name:string,template:string}>, saved: list<array{id:string,name:string,template:string}>, languageNames: array<string,string>, regionalNames: array<string,string>}
      */
@@ -374,7 +374,7 @@ final class TrackEditorPresenter
             'tokens'        => TrackTitleTokens::catalog(),
             'premades'      => SettingsRegistry::TRACK_TITLE_PREMADE_FORMATS,
             'saved'         => $this->savedTitleFormats(),
-            'languageNames' => $this->languageUtils->displayNameMap(),
+            'languageNames' => $this->languageUtils->trackTitleNameMap(),
             'regionalNames' => $this->languageUtils->regionalTagNames(),
         ];
     }

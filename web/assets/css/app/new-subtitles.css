@@ -459,26 +459,6 @@
     width: 1.25em;
 }
 
-/* A track's row keeps an empty space as wide as a file's Move to Trash: the button's padding, its
-   icon, and its border, at the button's font size, so Checked stays in line. */
-.ns-no-trash {
-    flex: none;
-    width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
-}
-
-/* A waiting row without Delete and Blacklist, such as a subtitle a scan found, keeps an empty space
-   as wide as the button while another row of the page has it, which the list marks with
-   `ns-list--blacklist`, so Review and Move to Trash stay in line from row to row. */
-.ns-no-blacklist {
-    display: none;
-    flex: none;
-    width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
-}
-
-.ns-list--blacklist .ns-no-blacklist {
-    display: block;
-}
-
 /* The episode, the language, the flags, and the source share one wrapper. At a wide window it
    takes no box, so its cells are the row's columns, and below 960 pixels it is the second line. */
 .ns-facts {
@@ -663,11 +643,29 @@
         gap: var(--space-3);
     }
 
+    /* The language starts with its flag, and a box of flex items takes its baseline from its
+       first item, so lined up by baseline the file name stood level with the flag's bottom edge, a
+       few pixels below the language. Centered, the two texts, of one size, share one line. */
+    .ns-subtitle {
+        align-items: center;
+    }
+
     .ns-subtitle-detail,
     .ns-when,
     .ns-download {
         font-size: inherit;
         line-height: inherit;
+    }
+
+    /* The language and the file name share a line here, and a file named differently from its
+       video writes its whole name, so the language keeps its width and the file name, whose
+       tooltip and copy button still give it whole, is what gets cut. */
+    .ns-lang {
+        flex: none;
+    }
+
+    .ns-subtitle-detail {
+        min-width: 0;
     }
 
     .ns-lang,

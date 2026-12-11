@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\TitlePage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
@@ -27,6 +28,8 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\MatchesArea;
+use App\Web\Presenters\MatchesViewName;
 use App\Web\Services\EpisodeOrderChoices;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\NextEpisodeWarning;
@@ -71,8 +74,9 @@ final class EpisodeOrderController
     }
 
     /**
-     * GET /ui/episode-orders/listed?titles=1,2, the sentence that says under which views of Episode
-     * Matching the series a finished Set Episode Order in Media Servers set are listed now.
+     * GET /ui/episode-orders/listed?titles=1,2, the sentences that say under which views of Episode
+     * Matching and which half of Media Server: No Match the series a finished Set Episode Order in
+     * Media Servers set are listed now.
      */
     public function listed(Request $request): Response
     {
@@ -262,10 +266,13 @@ final class EpisodeOrderController
             return Response::html(self::errorLine('The episode orders of this series could not be read.'), $row->isFailure() ? 500 : 404);
         }
 
+        $viewGroup = $request->getStringQuery('view_group');
+
         return Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
             'row' => $row->getValue(),
             'cardOrder' => $request->getStringQuery('card_order'),
-            'viewGroup' => $request->getStringQuery('view_group'),
+            'viewGroup' => $viewGroup,
+            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
         ]));
     }
 
@@ -297,8 +304,32 @@ final class EpisodeOrderController
             'row' => $row->getValue(),
             'cardOrder' => $cardOrder,
             'viewGroup' => $viewGroup,
+            'serverNow' => $this->serverHalfNow($titleId, $viewGroup),
             'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo, 'at' => $at, 'usedService' => $usedService, 'used' => $usedOrder],
         ])));
+    }
+
+    /**
+     * The half of Media Server: No Match that lists the series now, `switch` or `needs`, or '' when
+     * neither half lists it, for a card drawn for a half of that page, so the card says where its
+     * series now belongs. It is null for a card of any other view and when the halves cannot be read,
+     * and then the card says nothing of a move. The halves are the ones the page lists from, which
+     * {@see EpisodeOrderReview::serverGroups()} keeps until a table they are read from changes.
+     */
+    private function serverHalfNow(int $titleId, string $viewGroup): ?string
+    {
+        return str_starts_with($viewGroup, 'server-') ? $this->serverHalfOf($titleId) : null;
+    }
+
+    /**
+     * The half of Media Server: No Match that lists the series, `switch` or `needs`, or '' when
+     * neither half lists it, or null when the halves cannot be read.
+     */
+    private function serverHalfOf(int $titleId): ?string
+    {
+        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
+
+        return $halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : null;
     }
 
     /**
@@ -377,7 +408,7 @@ final class EpisodeOrderController
         }
         $done = $this->nextEpisode->hide($titleId)->log($this->resultHandler, __METHOD__);
 
-        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null);
+        return $this->card($titleId, $request->getStringInput('card_order'), $done->isFailure() ? ReaderMessage::of($done) : 'The warning of the next episode is hidden for this series.', $done->isFailure(), null, viewGroup: $request->getStringInput('view_group'));
     }
 
     /** GET /ui/metadata-matches/episode-orders.csv, one group as a CSV file, narrowed by the page's search. */
@@ -399,7 +430,7 @@ final class EpisodeOrderController
             $rows[] = [$group->label(), $row->title, $row->year, $row->folder, $row->status, $row->serverOrder, $best?->name() ?? '', $best->offered ?? '', $best?->total(), $score?->same, $score?->other, $score?->review, $score?->missing, $newest];
         }
 
-        return self::csv($rows, 'episode-orders-' . $group->value);
+        return self::csv($rows, self::csvName(MatchesViewName::group($group)));
     }
 
     /** GET /ui/title/{id}/episode-compare.csv, the side by side list as a CSV file. */
@@ -412,8 +443,10 @@ final class EpisodeOrderController
         }
         $compared = $read->getValue();
         $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Episode Number in This Order']];
+        // The Aired columns are days, written as the CSV file of Media Server writes its days.
+        $dates = $this->dates->create();
         foreach ($compared['rows'] as $row) {
-            $rows[] = [$compared['title'], $row->number, $row->name, $row->date, $row->orderNumber, $row->orderName, $row->orderDate, $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
+            $rows[] = [$compared['title'], $row->number, $row->name, $dates->isoDay($row->date), $row->orderNumber, $row->orderName, $dates->isoDay($row->orderDate), $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
         }
 
         // Named after the series and the order it compares, so two exports in a row keep apart.
@@ -441,12 +474,13 @@ final class EpisodeOrderController
         if ($read->isFailure()) {
             return Response::html(self::errorLine('The files could not be read.'), 500);
         }
-        $rows = [['Series', 'Year', 'File', 'File Holds', 'Media Server', 'Kind', 'It Shows', 'It Dates It', 'Since']];
+        $dates = $this->dates->create();
+        $rows = [['Group', 'Series', 'Year', 'File', 'File Holds', 'Media Server', 'Kind', 'It Shows', 'It Dates It', 'Since']];
         foreach ($read->getValue() as ['row' => $row]) {
-            $rows[] = [$row->title, $row->year, $row->numberLabel(), $row->holds, $row->connectionName, $row->kind->label(), $row->shows, $row->showsDate, $row->since];
+            $rows[] = [$half->label(), $row->title, $row->year, $row->numberLabel(), $row->holds, $row->connectionName, $row->kind->label(), $row->shows, $dates->isoDay($row->showsDate), $dates->logLine($row->since, '')];
         }
 
-        return self::csv($rows, $half === EpisodeOrderGroup::Switch ? 'media-server-wrong-order' : 'media-server-no-matching-order');
+        return self::csv($rows, self::csvName(MatchesViewName::half(MatchesArea::Servers, $half)));
     }
 
     /**
@@ -502,13 +536,12 @@ final class EpisodeOrderController
         }
         // What the servers show wrong only adds a warning, so a failed read is logged and left out.
         $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
-        $halves = $this->orders->serverGroups($this->wrong->kinds())->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
             'titleId' => $titleId,
             'row'     => $row->getValue(),
             'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
-            'serverHalf' => EpisodeOrderGroup::tryFrom($halves->isSuccess() ? $halves->getValue()[$titleId] ?? '' : ''),
+            'serverHalf' => EpisodeOrderGroup::tryFrom($this->serverHalfOf($titleId) ?? ''),
             'dates'   => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
     }
@@ -581,6 +614,17 @@ final class EpisodeOrderController
             'Content-Disposition' => ContentDisposition::attachment(str_ends_with($name, '.csv') ? $name : $name . '.csv'),
             'Cache-Control'       => 'no-store',
         ]);
+    }
+
+    /**
+     * The name of the CSV file of a view of Metadata Matches: the view's name outside the Matches
+     * list, which leads with its area, as lowercase words joined by hyphens, such as
+     * `media-server-no-match-wrong-order.csv` for Media Server: No Match (Wrong Order), so the files
+     * of the two areas are named alike and two files of different views never share a name.
+     */
+    private static function csvName(string $viewName): string
+    {
+        return TitlePage::slug($viewName) . '.csv';
     }
 
     private static function errorLine(string $message): string

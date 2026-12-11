@@ -99,6 +99,14 @@
     color: var(--success-text);
 }
 
+/* A Before cue that shows nothing writes Empty where its text would be, in the size and the
+   italics of Removed, muted because the cue is not what the row changed. */
+.cue-diff__empty {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-style: italic;
+}
+
 /* The note line spans both columns, so every diff puts a row's reason in the same place.
    It starts under the cue times, and its buttons and option links sit at its right end. */
 .diff-view__note {

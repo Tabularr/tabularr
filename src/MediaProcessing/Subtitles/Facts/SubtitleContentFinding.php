@@ -36,10 +36,14 @@ final readonly class SubtitleContentFinding
         return new self($check, $count, $line);
     }
 
-    /** The alert's whole sentence, which its tooltip shows. */
-    public function sentence(): string
+    /**
+     * The alert's whole sentence, which its tooltip shows.
+     *
+     * @param bool $inEditSubtitles whether the sentence stands in Edit Subtitles, which it then does not name
+     */
+    public function sentence(bool $inEditSubtitles = false): string
     {
-        return $this->check->sentence($this->count, $this->example);
+        return $this->check->sentence($this->count, $this->example, $inEditSubtitles);
     }
 
     /**

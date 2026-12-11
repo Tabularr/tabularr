@@ -31,4 +31,11 @@ enum SpeechRefusal: string
      * track refuses with {@see SpeechAlignment::dubOnly()} before any profile is read.
      */
     case DubOnly = 'dub_only';
+
+    /**
+     * The parts the search found cross one another over more than
+     * {@see SpeechAligner::MAX_CROSSING_SHARE} of the subtitle's lines, so that many lines would
+     * start before a line of another part the file lists above them.
+     */
+    case PartsCross = 'parts_cross';
 }

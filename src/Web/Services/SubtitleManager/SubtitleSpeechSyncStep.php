@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfile;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -57,8 +58,8 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type SpeechRow array{keep?: string, n: int, startMs: int, endMs: int, start: string, end: string, newStartMs: int|null, newEndMs: int|null, newStart: string, newEnd: string, removed: bool, join: bool, lines: list<string>, class: string}
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
- * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null}
+ * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>|null, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null, audioStream: int|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -157,6 +158,7 @@ final readonly class SubtitleSpeechSyncStep
             'options' => $options,
             ...self::footer('empty', false, count($keys)),
             'result' => null,
+            'audioStream' => null,
         ];
         if ($source === null || $video === null) {
             return ['panel' => $panel, 'results' => [], 'focus' => $focus];
@@ -179,6 +181,7 @@ final readonly class SubtitleSpeechSyncStep
         $kind = $check->kind();
         $change = $check->change();
         $panel['kind'] = $kind->value;
+        $panel['audioStream'] = $check->audioStream;
         $panel['speeds'] = implode(', ', array_map(static fn(string $speed): string => SubtitleSpeed::tryFrom($speed)?->label() ?? $speed, $check->speedsTried));
         $panel['facts'] = self::facts($check);
         if ($change === null) {
@@ -197,12 +200,11 @@ final readonly class SubtitleSpeechSyncStep
         $keepEvery = SubtitleSyncTaskOption::keepsEveryLine($request->options);
         $choices = self::choicesOf($request, $focus);
         $kept = SpeechKeptLines::linesOf($choices) ?? [];
-        $out = SpeechKeptLines::takenOutOf($choices) ?? [];
         $panel['keepEvery'] = $keepEvery;
         $preview = $this->previewer->preview($video, $source, $change);
         $checked = $change;
         if ($change !== null && ($keepEvery || $kept !== []) && $preview->state === SubtitlePreviewState::Ready && $preview->cues !== null) {
-            $change = SpeechKeptLines::applied($change, $preview->cues->cues, $keepEvery, $kept, $out);
+            $change = SpeechKeptLines::chosen($change, $preview->cues->cues, $keepEvery, $choices);
             $preview = $this->previewer->preview($video, $source, $change);
         }
         if ($preview->state !== SubtitlePreviewState::Ready || $preview->cues === null) {
@@ -553,15 +555,11 @@ final readonly class SubtitleSpeechSyncStep
             }
         }
         $rows = [];
-        $next = 0;
+        $newTimes = self::newTimes($cues, $change, $written, $hundredths);
         foreach (array_values($cues) as $at => $cue) {
             $line = $at + 1;
-            $times = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $line, $hundredths);
+            $times = $newTimes[$line] ?? null;
             $removed = $times === null;
-            if (!$removed && $change !== null && isset($written[$next])) {
-                $times = $written[$next];
-                $next++;
-            }
             $classes = array_keys(array_filter(['is-italic' => $cue->italic, 'is-sound' => $cue->soundDescription, 'is-lyrics' => $cue->lyrics]));
             $rows[] = [
                 'n' => $line,
@@ -584,6 +582,56 @@ final readonly class SubtitleSpeechSyncStep
     }
 
     /**
+     * The new start and end of each cue, by its line number, with null for a cue the change takes
+     * out. A kept cue shows the times the written file gives it, so a line the retimer ends at a
+     * join shows that shorter end. The retimer writes the cues in the order they start when parts
+     * cross, so each kept line takes the written cue that starts where the change puts it, and the
+     * written cues are taken in turn only when their starts do not match the change's.
+     *
+     * @param list<Cue> $cues
+     * @param list<array{int, int}> $written The written file's cues, in the order it lists them.
+     * @return array<int, array{int, int}|null>
+     */
+    public static function newTimes(array $cues, ?SubtitleSyncChange $change, array $written, bool $hundredths): array
+    {
+        $times = [];
+        foreach (array_values($cues) as $at => $cue) {
+            $times[$at + 1] = $change === null ? [$cue->startMs, $cue->endMs] : $change->cueTimes($cue->startMs, $cue->endMs, $at + 1, $hundredths);
+        }
+        if ($change === null || $written === []) {
+            return $times;
+        }
+        $startingAt = [];
+        foreach ($written as $at => [$start]) {
+            $startingAt[$start][] = $at;
+        }
+        $matched = [];
+        foreach ($times as $line => $cue) {
+            if ($cue === null) {
+                continue;
+            }
+            $at = isset($startingAt[$cue[0]]) ? array_shift($startingAt[$cue[0]]) : null;
+            if ($at === null) {
+                $matched = null;
+                break;
+            }
+            $matched[$line] = $written[$at];
+        }
+        if ($matched !== null) {
+            return array_replace($times, $matched);
+        }
+        $next = 0;
+        foreach ($times as $line => $cue) {
+            if ($cue !== null && isset($written[$next])) {
+                $times[$line] = $written[$next];
+                $next++;
+            }
+        }
+
+        return $times;
+    }
+
+    /**
      * The three lanes of the speech strip over the length of the video: where the kept profile is
      * loud enough to hold speech, where the cues are now, and where they are after the sync, with
      * the time of each join.
@@ -597,11 +645,8 @@ final readonly class SubtitleSpeechSyncStep
         if ($length <= 0) {
             return null;
         }
-        $speech = [];
         $profile = $this->profiles->profile($videoId)->log($this->resultHandler, __METHOD__);
-        if ($profile->isSuccess() && $profile->getValue() !== null) {
-            $speech = self::loudRuns($profile->getValue()->bytes, $length);
-        }
+        $speech = self::speechLane($profile->isSuccess() ? $profile->getValue() : null, $check, $length);
         $now = [];
         $after = [];
         foreach ($rows as $row) {
@@ -619,6 +664,25 @@ final readonly class SubtitleSpeechSyncStep
         }
 
         return ['lengthMs' => $length, 'speech' => $speech, 'now' => self::merged($now, $length), 'after' => self::merged($after, $length), 'joins' => $joins];
+    }
+
+    /**
+     * The stretches of speech the strip's Speech row draws, from the speech profile Tabularr keeps
+     * for the video, or null when the strip leaves the row out. Tabularr keeps one profile a video,
+     * of the audio track the last read listened to, so the row is left out when that is another
+     * track than the one this check listened to, because the speech of a dub beside this check's
+     * lines would show them off where they are not, and when no profile is kept, because an empty
+     * row would say that nobody speaks.
+     *
+     * @return list<array{int, int}>|null
+     */
+    public static function speechLane(?SpeechProfile $profile, SpeechCheck $check, int $lengthMs): ?array
+    {
+        if ($profile === null || $check->audioStream !== null && $profile->track->index !== $check->audioStream) {
+            return null;
+        }
+
+        return self::loudRuns($profile->bytes, $lengthMs);
     }
 
     /**

@@ -234,6 +234,32 @@ describe("the focus", () => {
         expect(document.activeElement?.id).toBe("replacement");
     });
 
+    it("goes back without moving the page when the dialog's action disabled its opener", async () => {
+        byId("list").innerHTML = '<article id="card"><button id="card-first">Compare Episodes</button><p>Season table</p><button id="set-in-plex">Set in Plex</button></article>';
+        byId("set-in-plex").focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        /** @type {Array<{id: string, options: FocusOptions|undefined}>} */
+        const focused = [];
+        const focus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (options) {
+            focused.push({id: this.id, options});
+            focus.call(this, options);
+        };
+        try {
+            // Set Order closes the dialog and marks its opener busy and disabled in the same turn.
+            byId("one-backdrop").remove();
+            /** @type {HTMLButtonElement} */ (byId("set-in-plex")).disabled = true;
+            await settle();
+        } finally {
+            HTMLElement.prototype.focus = focus;
+        }
+
+        expect(document.activeElement?.id).toBe("card-first");
+        expect(focused.at(-1)?.options?.preventScroll).toBe(true);
+    });
+
     /** A list of three rows, each with its own menu button, the way a settings list draws one. */
     function rows() {
         byId("list").innerHTML = '<p>Groups</p><ul id="rows">'
@@ -252,6 +278,21 @@ describe("the focus", () => {
         await settle();
 
         expect(document.activeElement?.id).toBe("kebab-c");
+    });
+
+    it("goes to the next row's control, not the first row's, when every row's control has the same label", async () => {
+        byId("list").innerHTML = '<ul id="rows">'
+            + ["a", "b", "c"].map((key) => `<li id="row-${key}"><span>${key}</span><button class="btn" data-action="row.revoke">Revoke</button></li>`).join("")
+            + "</ul>";
+        /** @type {HTMLElement} */ (document.querySelector("#row-b button")).focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("row-b").remove();
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.closest("li")?.id).toBe("row-c");
     });
 
     it("goes to the previous row's control when the opener's row was the last", async () => {

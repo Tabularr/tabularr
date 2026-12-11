@@ -37,7 +37,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * @phpstan-type StepRow array{key: string, external: bool, name: string, number: string, included: bool, focused: bool, chips: list<array{text: string, kind: string}>, changed: bool|null, fingerprint: string}
  * @phpstan-type LabelFlag array{field: string, on: bool, changed: bool}
  * @phpstan-type NameRow array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<LabelFlag>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}
- * @phpstan-type NamePanel array{rows: list<NameRow>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>}
+ * @phpstan-type NamePanel array{rows: list<NameRow>, languages: list<array{code: string, name: string, label: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>}
  * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
  */
@@ -296,14 +296,15 @@ final readonly class SubtitleStepPresenter
     }
 
     /**
-     * The base languages by name, because a subtitle file name carries an ISO 639-1 code.
+     * The base languages by name, because a subtitle file name carries an ISO 639-1 code, each with
+     * the label the language list writes, as the Edit Tracks picker writes it.
      *
-     * @return list<array{code: string, name: string}>
+     * @return list<array{code: string, name: string, label: string}>
      */
     private function languages(): array
     {
         return array_map(
-            static fn(CatalogEntry $entry): array => ['code' => $entry->value, 'name' => $entry->label],
+            static fn(CatalogEntry $entry): array => ['code' => $entry->value, 'name' => $entry->label, 'label' => LanguageCatalog::pickerLabel($entry->value, $entry->label)],
             $this->languageCatalog->baseLanguagesByName(),
         );
     }

@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
@@ -64,7 +65,8 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<th scope="col" class="pm-seasons__users">Used By</th>', $body);
         self::assertMatchesRegularExpression('~<tr data-season-row="tmdb"[^>]*>.*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="pm-users__logo pm-users__logo--tabularr" role="img" aria-label="Tabularr numbers this series by TMDB Aired \(matches Sonarr\)."><span class="logo" aria-hidden="true"></span></span></span></span></td>~s', $body, 'A row lists only the apps that use its order, with no empty place for the others.');
         self::assertMatchesRegularExpression('~data-season-row="tvdb".*?<td class="pm-seasons__users"><span class="pm-users"><span class="pm-users__app" data-tooltip="Sonarr numbers[^"]*"><span class="pm-users__logo" role="img" aria-label="Sonarr numbers[^"]*"><span class="logo" data-logo="sonarr"~s', $body);
-        self::assertStringContainsString('<li class="pm-users-elsewhere__item"><span class="pm-users__logo" role="img" aria-label="Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
+        // ORDER-TAB-NOTES-FOR-513: an app whose order has no row is a link to the series in that app under the table too, as its icon in the Used By column is.
+        self::assertStringContainsString('<li class="pm-users-elsewhere__item"><a class="pm-users__app pm-users__app--link" href="http://jellyfin.lab.invalid:8096/web/#/details?id=a1&amp;serverId=b2" target="_blank" rel="noreferrer noopener" data-tooltip="Click to open this series in Jellyfin."><span class="pm-users__logo" role="img" aria-label="Click to open this series in Jellyfin."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span></a><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
         self::assertStringNotContainsString('Used in Tabularr', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
         // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many files there are.
@@ -419,6 +421,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('data-card-moved', $view('switch'));
         self::assertStringContainsString('hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;switch&quot;}"', $view('switch'), 'The card carries its view\'s group into every request sent from it.');
         self::assertStringContainsString('data-card-moved', $view('needs'));
+        self::assertStringContainsString('This series now belongs in Episode: No Match (Wrong Order), and it moves there when the page is loaded again.', str_replace('&nbsp;', ' ', $view('needs')), 'A card that moved between the halves names its half as the Set Episode Order message does.');
         self::assertStringNotContainsString('data-card-moved', $view('chosen'), 'A view of what was set lists series of every group.');
         self::assertStringNotContainsString('data-card-moved', $view(''));
     }
@@ -442,6 +445,58 @@ final class EpisodeOrderControllerTest extends TestCase
         $fetched = $controller->fetchOrders($this->post([]))->getBody();
         self::assertStringContainsString('data-match-title="1" data-episode-card hx-vals="{&quot;card_order&quot;:&quot;&quot;,&quot;view_group&quot;:&quot;&quot;}">', $fetched, 'A closed card stays closed.');
         self::assertStringContainsString('data-done-notice="TMDB did not answer." data-done-tone="error"', $fetched);
+    }
+
+    /**
+     * Hide for This Series draws the card again in the half of the page it stands in, so a card of
+     * Media Server: No Match keeps the half's name over its title and the Hide that hides the files the
+     * media servers show wrong, and a card of Episode: No Match still says where its series now belongs.
+     */
+    public function testHideForThisSeriesKeepsTheHalfTheCardStandsIn(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverGroups')->willReturn(Result::successWithArray([1 => 'switch']));
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(EpisodeOrderGroup::Needs), EpisodeOrderReviewRow::class, ''));
+        $next = self::createStub(NextEpisodeWarning::class);
+        $next->method('hide')->willReturn(Result::successWithInt(1));
+        $controller = $this->controller($orders, next: $next);
+
+        $server = $controller->hideNextEpisode($this->post(['card_order' => '', 'view_group' => 'server-switch']))->getBody();
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $server, 'The card keeps the Hide of Media Server: No Match.');
+        self::assertStringNotContainsString('/episode-orders/hide', $server);
+        self::assertStringContainsString('>Wrong Order</p>', $server, 'The card keeps the name of its half over its title.');
+        self::assertStringContainsString('&quot;view_group&quot;:&quot;server-switch&quot;', $server, 'The card carries its half into every later request.');
+
+        $episode = str_replace('&nbsp;', ' ', $controller->hideNextEpisode($this->post(['card_order' => '', 'view_group' => 'switch']))->getBody());
+        self::assertStringContainsString('&quot;view_group&quot;:&quot;switch&quot;', $episode);
+        self::assertStringContainsString('This series now belongs in Episode: No Match (No Perfect Match), and it moves there when the page is loaded again.', $episode);
+    }
+
+    /**
+     * A card of Media Server: No Match drawn again after the page loaded says where its series stands
+     * now among the halves of the page, from the halves the page lists from, while its name over the
+     * title and its Hide stay those of the half it stands in until the page is loaded again.
+     */
+    public function testACardOfMediaServerNoMatchSaysWhereItsSeriesNowBelongs(): void
+    {
+        /** @param array<int, string> $halves The half of Media Server: No Match each series is in, by the series' ID. */
+        $view = function (array $halves): string {
+            $orders = self::createStub(EpisodeOrderReview::class);
+            $orders->method('serverGroups')->willReturn(Result::successWithArray($halves));
+            $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+
+            return str_replace('&nbsp;', ' ', $this->controller($orders)->cardView(new Request('GET', '/partials/title/1/episode-order-card', ['card_order' => '', 'view_group' => 'server-switch'], [], [], ['id' => '1']))->getBody());
+        };
+
+        $same = $view([1 => 'switch']);
+        self::assertStringNotContainsString('data-card-moved', $same, 'A series still in the half of its card says nothing of a move.');
+        $moved = $view([1 => 'needs', 2 => 'switch']);
+        self::assertStringContainsString('This series now belongs in Media Server: No Match (No Perfect Match), and it moves there when the page is loaded again.', $moved);
+        self::assertStringContainsString('>Wrong Order</p>', $moved, 'The card keeps the name of the half it stands in.');
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $moved);
+        $gone = $view([2 => 'needs']);
+        self::assertStringContainsString('This series is no longer listed in Media Server: No Match, and it leaves the page when the page is loaded again.', $gone);
+        self::assertStringContainsString('/ui/title/1/wrong-episodes/hide', $gone);
     }
 
     /**
@@ -501,8 +556,25 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * The Aired columns of the side by side list are days, written as the It Dates It column of the
+     * Media Server CSV writes its days, whatever time of the day the source stored with them.
+     */
+    public function testTheSideBySideListWritesItsAiredDaysAsDays(): void
+    {
+        $compared = self::compared();
+        $compared['rows'] = [new EpisodeCompareRow(5, 'S01E01', 'The Amber Gate', '2024-01-01 00:00:00', 'S01E01', 'The Amber Gate', '2024-01-02T00:00:00Z', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [], 'auto')];
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('compare')->willReturn(Result::successWithArray($compared));
+
+        $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders)->exportCompare($this->get(['service' => 'themoviedb', 'order' => 'aired:']))->getBody())));
+
+        self::assertSame('Series 1,S01E01,The Amber Gate,2024-01-01,S01E01,The Amber Gate,2024-01-02,Sure,,Same Episode Number', $lines[1] ?? '');
+    }
+
+    /**
      * The CSV file of a half of Media Server: No Match holds the wrong files of the series that half
-     * lists, of the kinds that are on, and is named after the half.
+     * lists, of the kinds that are on, and is named after the area, its No Match page, and the half,
+     * as the file of a group of Episode Matching is.
      */
     public function testTheWrongEpisodesCsvHoldsTheFilesOfTheSeriesOfItsHalf(): void
     {
@@ -527,8 +599,48 @@ final class EpisodeOrderControllerTest extends TestCase
 
         self::assertSame([[EpisodeOrderGroup::Switch, [ShownEpisodeKind::Another], -1], [EpisodeOrderGroup::Needs, [ShownEpisodeKind::Another], -1]], $halves);
         self::assertEquals([ShownEpisodeSeries::only([1])], $series, 'A half with no series reads no files.');
-        self::assertStringContainsString('attachment; filename="media-server-wrong-order.csv"', $switch->getHeaders()['Content-Disposition'] ?? '');
-        self::assertStringContainsString('attachment; filename="media-server-no-matching-order.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
+        self::assertStringContainsString('attachment; filename="media-server-no-match-wrong-order.csv"', $switch->getHeaders()['Content-Disposition'] ?? '');
+        self::assertStringContainsString('attachment; filename="media-server-no-match-no-perfect-match.csv"', $needs->getHeaders()['Content-Disposition'] ?? '');
+    }
+
+    /**
+     * The CSV file of a group of Episode Matching is named after the group as a page outside the
+     * Matches list names it, so a half of Episode: No Match is named after the area, the page, and
+     * the half, as the file of a half of Media Server: No Match is.
+     */
+    public function testTheGroupsCsvIsNamedAfterTheAreaAndTheGroup(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('page')->willReturn(Result::successWithArray([]));
+        $named = fn(string $group): string => $this->controller($orders)->exportGroup($this->get(['group' => $group]))->getHeaders()['Content-Disposition'] ?? '';
+
+        self::assertStringContainsString('attachment; filename="episode-no-match-wrong-order.csv"', $named('switch'));
+        self::assertStringContainsString('attachment; filename="episode-no-match-no-perfect-match.csv"', $named('needs'));
+        self::assertStringContainsString('attachment; filename="episode-matched.csv"', $named('fits'));
+        self::assertStringContainsString('attachment; filename="episode-no-episode-number.csv"', $named('unnumbered'));
+    }
+
+    /**
+     * The CSV file of Media Server: No Match says the half of each row in a Group column, worded as
+     * the Episode file's Group column is, and writes every day a server dates an episode in one
+     * format, `YYYY-MM-DD`, as the Aired columns of Compare Episodes are, though Jellyfin and Emby
+     * store the day's midnight and Plex the day alone. When a file was first shown wrong is a moment,
+     * written in the time zone of Settings with its offset, as a library list writes its moments.
+     */
+    public function testTheWrongEpisodesCsvSaysTheHalfAndWritesOneDateFormat(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('serverPage')->willReturn(Result::successWithArray(['rows' => [self::card(group: EpisodeOrderGroup::Fits)], 'total' => 1]));
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('kinds')->willReturn([ShownEpisodeKind::Another]);
+        $shown = static fn(string $server, string $date): ShownEpisodeRow => new ShownEpisodeRow(1, 1, '24', 2001, 'jellyfin', $server, 3, '1', '77', ShownEpisodeKind::Another, 1, 2, '1:00 a.m.', '2:00 a.m.', $date, '2026-12-11 18:50:47');
+        $wrong->method('page')->willReturn(Result::successWithArray([['row' => $shown('Lab Jellyfin', '2016-10-17 00:00:00')], ['row' => $shown('Lab Plex', '2020-07-09')]]));
+
+        $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders, $wrong)->exportWrong($this->get(['group' => 'switch']))->getBody())));
+
+        self::assertSame('Group,Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since', $lines[0]);
+        self::assertSame('Wrong Order,24,2001,S01E02,1:00 a.m.,Lab Jellyfin,Shows Another Episode,2:00 a.m.,2016-10-17,2026-12-11 18:50:47 +00:00', $lines[1]);
+        self::assertSame('Wrong Order,24,2001,S01E02,1:00 a.m.,Lab Plex,Shows Another Episode,2:00 a.m.,2020-07-09,2026-12-11 18:50:47 +00:00', $lines[2]);
     }
 
     /** The CSV file of a group holds the series the page shows, so it reads the group with the page's search. */
@@ -565,7 +677,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $response = $this->controller($orders, $wrong)->exportWrong($this->get(['group' => 'needs', 'title' => '7', 'q' => 'zzqx']));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame("\u{FEFF}Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since", trim(str_replace("\r", '', $response->getBody())), 'A search that matches nothing saves the header alone.');
+        self::assertSame("\u{FEFF}Group,Series,Year,File,File Holds,Media Server,Kind,It Shows,It Dates It,Since", trim(str_replace("\r", '', $response->getBody())), 'A search that matches nothing saves the header alone.');
     }
 
     public function testTheGroupsCsvSaysWhetherTheNewestEpisodeFits(): void
@@ -772,7 +884,7 @@ final class EpisodeOrderControllerTest extends TestCase
         ], $serverOrder, '', '', true, orderFailures: $failures, tmdbService: 'themoviedb', tmdbId: $tmdbId, tvdbId: $tvdbId, orderSource: 'matches Sonarr', canFetchOrders: $canFetchOrders, nextEpisode: $nextEpisode, nextEpisodeServers: ['Plex'], withoutEpisodeNumber: $withoutEpisodeNumber, usedBy: [
             new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by TMDB Aired (matches Sonarr).', 1),
             new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files of this series in TVDB Aired, the episode order the series has in Sonarr.', 2),
-            new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null),
+            (new EpisodeOrderUser('jellyfin', 'Jellyfin', 'Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.', null))->withLink('http://jellyfin.lab.invalid:8096/web/#/details?id=a1&serverId=b2', 'Jellyfin'),
             new EpisodeOrderUser('plex', 'Plex', 'Plex shows this series in TMDB Seasons <i>, the order the series is set to.', 0),
         ]);
     }

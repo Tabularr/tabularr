@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaServer\EpisodeOrders;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
@@ -17,6 +18,7 @@ use App\MediaServer\EpisodeOrders\OrderResult;
 use App\MediaServer\EpisodeOrders\OrderRunReport;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchRecord;
 use App\MediaServer\Plexmatch\PlexmatchState;
 use App\MediaServer\Plexmatch\PlexmatchText;
@@ -27,6 +29,7 @@ use App\MediaServer\WatchHistory\WatchState;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\FakePlexmatchReader;
 use Tests\Support\FakeShowOrders;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Setting, pinning, and undoing an order against the real schema and a media server in memory. */
@@ -39,7 +42,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:nonsense');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
         self::assertSame(0, $this->changes()->count()->getValue());
     }
 
@@ -53,7 +56,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd', save: true);
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
     }
 
     /**
@@ -81,7 +84,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked, 'Nothing is set that Plex no longer lists.');
-        self::assertSame(['Some Show' => 'Plex does not offer the order.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex no longer lists this order.'], $report->left);
         self::assertSame($keptRows, $this->rows('SELECT read_at, fingerprint FROM runtime.mediaserver_order_reads'), 'A run that sets nothing neither reads nor writes the kept read.');
 
         $this->orders->offered[] = new \App\MediaServer\EpisodeOrders\ShowOrder('tvdbDvd', 'TheTVDB (DVD)');
@@ -140,6 +143,30 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['1 ' . $folder], $this->scanned(), 'Plex is asked to scan the folder, which undoes the hints.');
     }
 
+    /**
+     * Undo puts back what the Set changed, and the Set emptied the hints of the order Undo goes back
+     * to, so Undo writes them again and has Plex scan the folder. Without them Plex shows the files
+     * the hints fixed as the wrong episode again.
+     */
+    public function testUndoWritesBackTheHintsTheSetEmptied(): void
+    {
+        $this->orders->order = 'tmdbAiring';
+        $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tmdbAiring', [new PlexmatchLine('S01E02.mkv', 1, 2)]);
+        $this->setOrder('order:tvdbDvd');
+        self::assertSame(PlexmatchText::EMPTY, file_get_contents($folder . '/.plexmatch'));
+        $this->orders->asked = [];
+        self::assertNotNull($this->plexmatch);
+        $this->plexmatch->scanned = [];
+
+        $this->setOrder('undo');
+
+        self::assertSame(['set 900 tmdbAiring'], $this->orders->asked);
+        $record = $this->plexmatchRecords()->find($folder)->getValue();
+        self::assertSame(PlexmatchState::Written, $record?->state, 'The record says the file holds its hints again.');
+        self::assertSame(PlexmatchText::of([new PlexmatchLine('S01E02.mkv', 1, 2)]), file_get_contents($folder . '/.plexmatch'), 'The hints the Set emptied are written again.');
+        self::assertSame(['1 ' . $folder], $this->scanned(), 'Plex is asked to scan the folder, so it reads the hints again.');
+    }
+
     public function testASetLeavesHintsOfTheSameOrderAndAFileSomeoneElseChanged(): void
     {
         $folder = $this->seriesWithHints("ep: S01E02: S01E02.mkv\n", 'tvdbDvd');
@@ -170,13 +197,14 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
     }
 
     /** Moves the series to a folder that holds a `.plexmatch` Tabularr wrote with these hints of this order. */
-    private function seriesWithHints(string $text, string $order): string
+    /** @param list<PlexmatchLine> $lines */
+    private function seriesWithHints(string $text, string $order, array $lines = []): string
     {
         $folder = str_replace('\\', '/', $this->createTemporaryDirectory('order-hints'));
         file_put_contents($folder . '/.plexmatch', $text);
         $this->exec("UPDATE media_titles SET title_path = '" . $folder . "' WHERE id = 1");
         $this->plexmatch = new FakePlexmatchReader($folder, $folder);
-        $saved = $this->plexmatchRecords()->save(new PlexmatchRecord($folder, 1, PlexmatchState::Written, PlexmatchText::hash($text), [], $order));
+        $saved = $this->plexmatchRecords()->save(new PlexmatchRecord($folder, 1, PlexmatchState::Written, PlexmatchText::hash($text), $lines, $order));
         self::assertTrue($saved->isSuccess(), $saved->getMessage());
 
         return $folder;
@@ -320,7 +348,33 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         );
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
-        self::assertSame(['Reading Some Show.', 'Some Show was left out. Plex does not offer the order.'], $said);
+        self::assertSame(['Reading Some Show.', 'Some Show was left out. Plex no longer lists this order.'], $said);
+    }
+
+    /**
+     * The closing line of a run says that the log of the run names the series and the files it
+     * leaves out of its sentence, so the stored log keeps a line for each series, and the lab found
+     * it held the closing line alone (lab guest 1159, 2026-12-11, job 17).
+     */
+    public function testTheStoredLogOfTheRunNamesASeriesThatWasLeftOut(): void
+    {
+        $this->logger = $spy = new SpyLogger();
+
+        $this->setOrder('order:nothing');
+
+        self::assertContains('Some Show was left out. Plex no longer lists this order.', $spy->messagesAt(LogLevel::Info));
+    }
+
+    /** The stored log names every file the server's list of the order puts at another episode, which the closing line counts. */
+    public function testTheStoredLogOfTheRunNamesEveryFileTheListPutsAtAnotherEpisode(): void
+    {
+        $this->logger = $spy = new SpyLogger();
+        $this->orders->order = 'tvdbDvd';
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a'];
+
+        $this->setOrder('order:tvdbAiring');
+
+        self::assertContains("Some Show is set. Plex's list of this order puts 3 files at another episode or leaves them out: S01E02 Two, S02E01 Three, and S02E02 Four.", $spy->messagesAt(LogLevel::Info));
     }
 
     public function testWithoutPuttingBackTheMarksThatMovedAreCounted(): void

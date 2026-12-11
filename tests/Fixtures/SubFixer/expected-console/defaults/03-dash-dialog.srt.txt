@@ -87,14 +87,14 @@ Processing file
 [1;30;40m-------------------------------------------------------------------------------------[0m
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:07,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:07,000   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mI have been waiting here since seven o'clock and you never answered your phone once.[0m
                                       [1;37;40mI have been waiting here since seven o'clock and you never answered your phone once.[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:07,000   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:07,000   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mI lost it.[0m
                                       [1;37;40mI lost it.[0m
@@ -112,14 +112,14 @@ Processing file
 [1;30;40m-------------------------------------------------------------------------------------[0m
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mWe cannot keep doing this every single week and pretending everything is completely fine.[0m
                                       [1;37;40mWe cannot keep doing this every single week and pretending everything is completely fine.[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mThen stop asking.[0m
                                       [1;37;40mThen stop asking.[0m
@@ -137,14 +137,14 @@ Processing file
 [1;30;40m-------------------------------------------------------------------------------------[0m
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mAre you coming to the meeting later or should I tell them you are busy again?[0m
                                       [1;37;40mAre you coming to the meeting later or should I tell them you are busy again?[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:24,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mTell them I am busy.[0m
                                       [1;37;40mTell them I am busy.[0m
@@ -162,14 +162,14 @@ Processing file
 [1;30;40m-------------------------------------------------------------------------------------[0m
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:38,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:38,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mIt really is not the same thing at all and you know that perfectly well.[0m
                                       [1;37;40mIt really is not the same thing at all and you know that perfectly well.[0m
 
 
 
-[0mPREG_REPLACE           [1;30;40m00:00:38,500   [1;30;40mIn Code: (CueTextTransformer.php (N))[0m
+[0mPREG_REPLACE           [1;30;40m00:00:38,500   [1;30;40mIn Code: (CueTextTransformer.php (single_speaker_dash))[0m
 [0;37;40m-------------------------------------------------------------------------------------[0m
                                       [1;37;40m[0;30;42m- [1;37;40mGoodnight.[0m
                                       [1;37;40mGoodnight.[0m

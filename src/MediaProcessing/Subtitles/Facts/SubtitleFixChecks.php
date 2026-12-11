@@ -38,14 +38,27 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
  */
 class SubtitleFixChecks
 {
-    /** The options of Fix Subtitle Files the preview runs with, over every option turned off. */
-    private const array OPTIONS = [
-        'break_long_lines' => true,
-        'keep_line_breaks' => true,
+    /**
+     * The options that repair what Text errors counts: Repair Text Errors, and Subtitle Cleaning
+     * with Advertisements off, which leaves only its text corrections, in every language.
+     */
+    private const array TEXT_ERROR_OPTIONS = [
         'normalize_text'   => true,
         SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION => true,
         SubtitleCleaningOptions::ADVERTISEMENTS => false,
         SubFixerTaskOptionsMapper::CLEANING_LANGUAGES_OPTION => [],
+    ];
+
+    /** The options that wrap what Long lines counts, which keep the breaks of every line that fits. */
+    private const array LONG_LINE_OPTIONS = [
+        'break_long_lines' => true,
+        'keep_line_breaks' => true,
+    ];
+
+    /** The options of Fix Subtitle Files the preview runs with, over every option turned off. */
+    private const array OPTIONS = [
+        ...self::LONG_LINE_OPTIONS,
+        ...self::TEXT_ERROR_OPTIONS,
     ];
 
     /** The check each reason of the fixer counts toward, by {@see FixReason}'s value. */
@@ -120,6 +133,27 @@ class SubtitleFixChecks
         }
 
         return array_values($findings);
+    }
+
+    /**
+     * The options Fix opens with from the alert of a check, which repair only what the check
+     * counts, or none when Fix opens with its preset as it does from anywhere else. Each check
+     * opens Fix with every option of Fix Subtitle Files off except those that repair what it
+     * counts: Text errors with those that repair a text error, and Long lines with Wrap Long
+     * Lines and the option that keeps the line breaks of the lines that fit, so Fix changes
+     * nothing else.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fixOptionsFor(?SubtitleContentCheck $check): array
+    {
+        $repairs = match ($check) {
+            SubtitleContentCheck::TextErrors => self::TEXT_ERROR_OPTIONS,
+            SubtitleContentCheck::LongLines => self::LONG_LINE_OPTIONS,
+            default => null,
+        };
+
+        return $repairs === null ? [] : [...array_fill_keys(array_keys(SubFixerTaskOptionsMapper::TASK_DEFAULTS), false), ...$repairs];
     }
 
     /** The key that names one cue by its times, so that a cue of the fixer's and the same cue of the cleaner's match. */

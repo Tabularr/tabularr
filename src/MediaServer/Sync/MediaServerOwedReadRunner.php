@@ -46,6 +46,12 @@ class MediaServerOwedReadRunner
         return $batch->rows === [] ? 0 : $this->read($batch, $changes, $notRead);
     }
 
+    /** When the next batch of titles whose reads are owed falls due, as a Unix time, or null while none waits. */
+    public function nextStart(): ?int
+    {
+        return $this->owedReads->nextFollowUp()?->startsAt;
+    }
+
     /**
      * Reads the titles whose files wait on a library scan of a server that has scanned that
      * library since, and settles them, which counts the scan toward the server's answer, and

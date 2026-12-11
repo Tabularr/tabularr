@@ -11,6 +11,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineGap;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
@@ -102,6 +103,107 @@ final class NewSubtitleAlertsTest extends TestCase
         self::assertSame(['Ads found'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $again->asking()));
 
         self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0))->asking());
+    }
+
+    /**
+     * Text errors opens Fix with Repair Text Errors and the text corrections of Subtitle Cleaning,
+     * and with every option that retimes, merges, splits, wraps, moves, restyles, or removes
+     * anything else off. Long lines opens Fix with Wrap Long Lines alone, and every other way into
+     * Fix keeps its preset.
+     */
+    public function testTextErrorsOpensFixWithOnlyTheOptionsThatRepairATextError(): void
+    {
+        $content = new SubtitleContentFacts(400, 1_000, 2_522_000, 0, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 3, 'A line that runs on and on.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Fish &amp; chips.'),
+        ]);
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976))->alerts;
+        $byLabel = [];
+        foreach ($alerts as $alert) {
+            $byLabel[$alert->label] = $alert;
+        }
+
+        self::assertSame(SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::LongLines), $byLabel['Long lines']->stepOptions());
+        self::assertTrue($byLabel['Long lines']->stepOptions()['break_long_lines']);
+        self::assertFalse($byLabel['Long lines']->stepOptions()['repair_timing']);
+        $options = $byLabel['Text errors']->stepOptions();
+        self::assertSame(SubtitleAction::Fix, $byLabel['Text errors']->step);
+        self::assertSame(SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::TextErrors), $options);
+        self::assertTrue($options['normalize_text']);
+        self::assertTrue($options['clean_first']);
+        foreach (['repair_timing', 'break_long_lines', 'merge_overlapping', 'restyle_text', 'modify_lines', 'extend_short_lines', 'move_sdh_up', 'remove_translator_notes'] as $key) {
+            self::assertFalse($options[$key], $key);
+        }
+    }
+
+    /**
+     * An alert that names the language the text reads as opens Label with the row's language set
+     * to it, and May be forced opens Label with the row's role set to Forced. Every other alert,
+     * and a language alert whose text was not told, opens its step with nothing set.
+     */
+    public function testALanguageAlertAndMayBeForcedNameTheValuesLabelOpensWith(): void
+    {
+        $language = static fn(LanguageTagVerdict $verdict, string $code): NewSubtitleAlert => NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            language: new SubtitleTextLanguage($verdict, $verdict === LanguageTagVerdict::Untagged ? '' : 'Spanish', 'English', $code),
+        ))->alerts[0];
+        $forced = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420)),
+        ))->alerts[0];
+
+        self::assertSame('English, no tag', $language(LanguageTagVerdict::Untagged, 'en')->label);
+        self::assertSame(['language' => 'en'], $language(LanguageTagVerdict::Untagged, 'en')->labelValues);
+        self::assertSame('Reads as English', $language(LanguageTagVerdict::Mislabeled, 'en')->label);
+        self::assertSame(['language' => 'en'], $language(LanguageTagVerdict::Mislabeled, 'en')->labelValues);
+        self::assertSame([], $language(LanguageTagVerdict::Untagged, '')->labelValues);
+        self::assertSame('May be forced', $forced->label);
+        self::assertSame(['role' => 'forced'], $forced->labelValues);
+        self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0))->alerts[0]->labelValues);
+    }
+
+    /**
+     * The strip of Edit Subtitles words Long lines, Text errors, and May be forced without the
+     * dialog the person is already in, as it words Ads found, while the row of New Subtitles keeps
+     * the dialog's name. A sentence the comparison adds to the first alert stays on in the strip.
+     */
+    public function testTheStripWordsLongLinesTextErrorsAndMayBeForcedWithoutTheDialog(): void
+    {
+        $content = new SubtitleContentFacts(400, 1_000, 2_522_000, 0, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 3, 'A line that runs on and on.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 1, 'Fish and chips.'),
+        ]);
+        $byLabel = [];
+        foreach (NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976, comparison: self::comparison(0)))->alerts as $alert) {
+            $byLabel[$alert->label] = $alert;
+        }
+        $forced = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            comparison: self::comparison(0)->withLines(new SubtitleLineCounts(15, 420)),
+        ))->alerts[0];
+
+        $long = $byLabel['Long lines'];
+        self::assertStringContainsString('. Fix in Edit Subtitles wraps them when Wrap Long Lines is on.', $long->sentence);
+        self::assertTrue(str_ends_with($long->sentence, ' ' . self::comparison(0)->sentence()), 'The comparison\'s sentence closes the row\'s sentence.');
+        self::assertSame(str_replace('Fix in Edit Subtitles wraps', 'Fix wraps', $long->sentence), $long->sentenceInEditSubtitles());
+        self::assertSame(
+            '1 cue holds a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix in Edit Subtitles repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            $byLabel['Text errors']->sentence,
+        );
+        self::assertSame(
+            '1 cue holds a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            $byLabel['Text errors']->sentenceInEditSubtitles(),
+        );
+        self::assertSame('May be forced', $forced->label);
+        self::assertStringContainsString('If it is one, Label in Edit Subtitles marks it as forced.', $forced->sentence);
+        self::assertSame(str_replace('Label in Edit Subtitles marks', 'Label marks', $forced->sentence), $forced->sentenceInEditSubtitles());
+        self::assertStringContainsString('If it is one, Label marks it as forced.', $forced->sentenceInEditSubtitles());
     }
 
     /** What a further check of the content found is an info label after the cleaner's, with its count and example in the tooltip. */
@@ -261,6 +363,23 @@ final class NewSubtitleAlertsTest extends TestCase
      * A check the aligner refused is a note that opens Sync to Audio, which says why, and the row
      * shows no green check, because a check that could not line the lines up confirmed nothing.
      */
+    /**
+     * A check refused because its parts cross says so in words, as No sync found, and never as
+     * a change it found.
+     */
+    public function testASpeechCheckRefusedForCrossingPartsSaysWhyAndShowsNoChange(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::crossing());
+
+        self::assertSame([[
+            'No sync found',
+            'Tabularr found no sync it can trust, because the audio lines the subtitle up in parts that cross one another, so 26,421 of its 28,193 lines would start before lines that come earlier in the subtitle. It moved no line, and you can still move the lines yourself with Basic Sync.',
+            BadgeTone::Neutral,
+            null,
+        ]], self::shown($alerts));
+        self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
+    }
+
     public function testARefusedSpeechCheckIsANoteThatTakesTheGreenCheckAway(): void
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
@@ -319,6 +438,18 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertSame([], $alerts->alerts);
         self::assertStringNotContainsString('speech', $alerts->measured);
+    }
+
+    /**
+     * A row whose check against the audio waits shows no green check and is not under No Alerts,
+     * because the check may yet find that the lines need a sync, and the row says that it waits.
+     */
+    public function testAWaitingSpeechCheckTakesTheGreenCheckAwayAndKeepsTheRowOutOfNoAlerts(): void
+    {
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::waiting());
+
+        self::assertFalse($alerts->isQuiet());
+        self::assertNotContains(NewSubtitleAlertKind::NoAlerts, NewSubtitleAlertKind::fromMask($alerts->kinds));
     }
 
     private static function comparison(int $offsetMs): SubtitleComparison

@@ -38,6 +38,7 @@ class PlexmatchRun
         private readonly MediaServerSync $sync,
         private readonly ResultHandler $resultHandler,
         private readonly SeriesWriters $writers,
+        private readonly PlexmatchNoLineRepository $noLines,
     ) {}
 
     public function write(string $titlePath): PlexmatchResult
@@ -99,8 +100,9 @@ class PlexmatchRun
         }
         $decision = $decided->getValue();
         $plan = $decision->plan;
+        $this->rememberNoLine($series->id, $places, $decision);
         if ($decision->refusal !== null || $plan === null) {
-            $refused = PlexmatchResult::refused($decision->refusal ?? PlexmatchRefusal::NoLines, $decision->orderName)->withDetails($plan === null ? [] : self::planDetails($plan, 0));
+            $refused = PlexmatchResult::refused($decision->refusal ?? PlexmatchRefusal::NoLines, $decision->orderName)->withNoLine($plan?->noLine())->withDetails($plan === null ? [] : self::planDetails($plan, 0));
 
             return $record === null ? $refused : $refused->withDetails(['Its .plexmatch by Tabularr is still there. Remove .plexmatch Files takes it away.']);
         }
@@ -140,6 +142,28 @@ class PlexmatchRun
         }
 
         return $done->withDetails($this->settle($series, $places, $titlePath, $expected, $now));
+    }
+
+    /**
+     * Remembers for the series' card why a live run found no line, or forgets what was remembered
+     * when the run decided otherwise. It only adds to the card, so a failure is logged and the run
+     * goes on, and a dry run changes nothing.
+     *
+     * @param list<PlexmatchPlace> $places
+     */
+    private function rememberNoLine(int $titleId, array $places, PlexmatchDecision $decision): void
+    {
+        if ($this->options->dryRun) {
+            return;
+        }
+        $cause = $decision->refusal === PlexmatchRefusal::NoLines ? $decision->plan?->noLine() : null;
+        if ($cause === null) {
+            $this->noLines->forget($titleId)->log($this->resultHandler, __METHOD__);
+
+            return;
+        }
+        $keys = array_values(array_unique(array_map(static fn(PlexmatchPlace $place): string => $place->connection->id, $places)));
+        $this->noLines->remember($titleId, $keys, $cause, $decision->orderName)->log($this->resultHandler, __METHOD__);
     }
 
     /**

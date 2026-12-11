@@ -31,7 +31,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheGroupsHaveTheirNamesInTheirOrder(): void
     {
         self::assertSame(
-            ['Wrong Order', 'No Matching Order', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Media Servers'],
+            ['Wrong Order', 'No Perfect Match', 'No Episode Number', 'Missing a Match', 'Not Fetched', 'No Episodes', 'Matched', 'Hidden', 'Set by You', 'Set in Media Servers'],
             array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases()),
         );
         self::assertSame([EpisodeOrderGroup::Switch, EpisodeOrderGroup::Needs], array_values(array_filter(EpisodeOrderGroup::cases(), static fn(EpisodeOrderGroup $group): bool => $group->offersWays())));
@@ -51,8 +51,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
      */
     public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
-        self::assertSame(['No Matching Order', 'Episode: No Matching Order', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
-        self::assertSame(['Wrong Order', 'Episode: Wrong Order', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
+        self::assertSame(['No Perfect Match', 'Episode: No Match (No Perfect Match)', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
+        self::assertSame(['Wrong Order', 'Episode: No Match (Wrong Order)', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
         self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');
         self::assertSame('TMDB Aired matches every file once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());
@@ -147,11 +147,36 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $emby = (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', 0))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Emby');
         $table = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, serverOrder: '', usedBy: [$jellyfin, $emby])->seasonTable();
 
-        self::assertSame([['label' => 'In Jellyfin', 'name' => 'Den'], ['label' => 'In Emby', 'name' => 'Attic']], $table['displayServers']);
+        self::assertSame([['label' => 'In Jellyfin', 'name' => 'Den', 'tip' => 'Whether Den offers each order under Display order'], ['label' => 'In Emby', 'name' => 'Attic', 'tip' => 'Whether Attic offers each order under Display order']], $table['displayServers']);
         self::assertSame([['', ''], ['Offered', ''], ['Not offered', ''], ['Offered', '']], array_column($table['rows'], 'inDisplay'), 'Emby has stored no orders yet, so its cells stay empty.');
         self::assertSame(['', 'library', '', 'order:absolute'], array_column($table['rows'], 'wish'));
         self::assertSame(['', 'jellyfin_den', '', 'jellyfin_den'], array_column($table['rows'], 'wishConnection'));
         self::assertSame(['', 'Jellyfin', '', 'Jellyfin'], array_column($table['rows'], 'wishServer'));
+    }
+
+    /**
+     * ORDER-TAB-NOTES-FOR-513: with two Plex servers holding the series, each Plex server gets a
+     * column of its own, headed with its name, saying whether it lists each order for the series from
+     * its own list, because two servers can list different orders, and one In Plex column would
+     * speak for the first server alone. One of TVDB's orders a server lists says Not updated, as In
+     * Plex does, and each server's cell on the row of the order it shows says what it shows wrong.
+     */
+    public function testEachOfTwoPlexServersHasAColumnOfItsOwn(): void
+    {
+        $lines = [
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED),
+            self::line('Absolute', 'absolute:', [1 => 3], new EpisodeOrderScore(0, 3, 0, 0, null), offered: EpisodeOrderLine::OFFERED),
+            self::tvdb([1 => 3]),
+        ];
+        $den = (new EpisodeOrderUser('plex', 'Den', 'Den shows this series.', 0))->asServer(EpisodeOrderUser::SHOW_ORDER, 4, 'Plex', [0, 1, 2], true, connectionKey: 'plex_den');
+        $attic = (new EpisodeOrderUser('plex', 'Attic & <b>Co</b>', 'Attic shows this series.', 1))->asServer(EpisodeOrderUser::SHOW_ORDER, 5, 'Plex', [0], true, connectionKey: 'plex_attic');
+        $table = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, usedBy: [$den, $attic])->seasonTable();
+
+        self::assertFalse($table['plexColumn'], 'No one In Plex column speaks for both servers.');
+        self::assertSame(['', '', '', ''], array_column($table['rows'], 'inPlex'));
+        self::assertSame(['In Den', 'In Attic & <b>Co</b>'], array_column($table['displayServers'], 'label'));
+        self::assertSame([['', ''], ['Offered', 'Offered'], ['Offered', 'Not offered'], ['Not updated', 'Not offered']], array_column($table['rows'], 'inDisplay'));
+        self::assertSame([false, true, true, false], array_map(static fn(array $row): bool => ($row['displayShows'][0] ?? null) !== null || ($row['displayShows'][1] ?? null) !== null, $table['rows']), 'Each server has a cell on the row of the order it shows.');
     }
 
     /**

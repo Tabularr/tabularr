@@ -85,7 +85,7 @@ enum FixReason: string
     {
         return match ($this) {
             self::Cleaned => 'Subtitle Cleaning',
-            self::Unparsed => 'Unreadable cue',
+            self::Unparsed => 'Unreadable Cue',
             self::TextNormalized => 'Repair Text Errors',
             self::TextRestyled => 'Restyle Punctuation and Capitals',
             self::ParenthesesToSdh => 'Treat Parentheses as SDH',
@@ -105,12 +105,49 @@ enum FixReason: string
             self::DurationLimited => 'Limit Cue Duration',
             self::ShortCuesExtended => 'Extend Short Cues',
             self::TimingRepaired => 'Repair Timing Mistakes',
-            self::OverlapsRemoved => 'Overlap removal',
+            self::OverlapsRemoved => 'Overlap Removal',
             self::LongLinesSplit => 'Split Long Cues',
             self::LongLinesWrapped => 'Wrap Long Lines',
             self::ShortLinesUnwrapped => 'Unwrap Short Lines',
-            self::EmptyRemoved => 'Empty line removal',
+            self::EmptyRemoved => 'Empty Cue Removal',
         };
+    }
+
+    /**
+     * What the step did to a cue, as one sentence that names its option first, for a change no
+     * {@see FixRule} names, such as a merge or a retime. A text option's sentence stands for its
+     * rules when none was recorded.
+     */
+    public function sentence(): string
+    {
+        return $this->label() . ' ' . match ($this) {
+            self::Cleaned => 'corrected the text of the cue or removed it, as Clean Subtitle Files does',
+            self::Unparsed => 'left out a cue the fixer could not read',
+            self::TextNormalized => 'repaired a mistake in the text of the cue',
+            self::TextRestyled => 'rewrote the punctuation, the capitals, or the spaces of the cue',
+            self::ParenthesesToSdh => 'wrote a line in parentheses as a sound description in brackets',
+            self::ItalicsToSdh => 'wrote the italic text as a sound description in brackets',
+            self::TranslatorNotesRemoved => 'removed a translator\'s note in parentheses',
+            self::ChineseCharactersRemoved => 'removed the Chinese characters',
+            self::EqualsToNotes => 'wrote the equals signs around a lyric as music notes',
+            self::OtherLyricMarkers => 'wrote the symbols around a lyric, such as # or *, as music notes',
+            self::LyricsSeparated => 'moved the lyrics that shared the cue with dialogue to a cue of their own',
+            self::SdhSeparated => 'moved the sound description that shared the cue with dialogue to a cue of its own',
+            self::DuplicatesMerged => 'merged the cue with a nearby cue that repeats its text',
+            self::OverlapsMerged => 'merged lines of dialogue that overlap into one cue',
+            self::FastLinesMerged => 'merged nearby cues that read too fast, to give their text more time',
+            self::LyricsMovedUp => 'moved the lyrics to the top of the screen, because they would crowd the dialogue',
+            self::SdhMovedUp => 'moved the sound description to the top of the screen, because it would crowd the dialogue',
+            self::UncrowdedLowered => 'moved a cue at the top of the screen to the bottom, because nothing else is shown with it',
+            self::DurationLimited => 'ended the cue earlier, because it stayed on screen longer than the maximum cue duration',
+            self::ShortCuesExtended => 'ended the cue later, so it stays on screen longer',
+            self::TimingRepaired => 'changed when the cue starts or ends, because it was out of order, ended before it started, or ran into the next cue',
+            self::OverlapsRemoved => 'changed the cues that overlap, because an MP4 shows one cue at a time',
+            self::LongLinesSplit => 'split a long cue into cues that follow each other',
+            self::LongLinesWrapped => 'wrapped a line longer than the wrap length at a natural break',
+            self::ShortLinesUnwrapped => 'joined the short rows of the cue into one row',
+            self::EmptyRemoved => 'removed the cue, because no text was left in it',
+        } . '.';
     }
 
     public function kind(): FixChangeKind

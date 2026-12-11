@@ -1053,6 +1053,23 @@ final class TrackPresetControllerTest extends TestCase
 
         self::assertStringContainsString('name="_hand_edits" value="' . htmlspecialchars($handEdits, ENT_QUOTES) . '"', $html);
         self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
+        // BLANK-PRESET-NOTE-WITH-HAND-EDITS: the preset is blank, but the tracks below show the hand edits Apply writes.
+        self::assertStringContainsString('This preset changes nothing yet. The&nbsp;tracks below show your edits in Edit Tracks.', $html);
+        self::assertStringNotContainsString('The&nbsp;tracks below stay as they are.', $html);
+    }
+
+    /** Edit Tracks posts its files and hand edits, because those of a few hundred files outgrow an address. */
+    public function testBuilderPostedByEditTracksShowsTheHandEditsOfItsBody(): void
+    {
+        $this->repo->method('listAll')->willReturn(Result::successWithArray([]));
+        $this->samplePaths = [11 => '/m/Show/a.mkv'];
+        $this->sampleFile();
+        $handEdits = (string) json_encode(['11' => ['1' => ['keep' => false]]]);
+
+        $html = $this->renderingController()->builder(new Request('POST', '/b', body: ['file_ids' => '11', 'hand_edits' => $handEdits]))->getBody();
+
+        self::assertStringContainsString('name="_hand_edits" value="' . htmlspecialchars($handEdits, ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('data-tooltip="Removed by a hand edit in Edit Tracks."', $html);
     }
 
     public function testFormWithNoFileSaysSo(): void

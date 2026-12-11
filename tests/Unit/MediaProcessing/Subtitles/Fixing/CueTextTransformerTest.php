@@ -244,6 +244,41 @@ final class CueTextTransformerTest extends TestCase
         $this->assertSame('[DOOR CREAKS]', $this->fixSymbols('DOOR CREAKS]'));
     }
 
+    /**
+     * A brace typed for a bracket or a parenthesis, as in `{Heyman]`, already pairs the symbol on
+     * the other side, so the restyle adds no second bracket at the far end of the cue. Turning the
+     * brace into the bracket is the repair's choice, and the restyle alone leaves the cue as it is.
+     */
+    #[DataProvider('bracketsPairedByAStrayBrace')]
+    public function testTheRestyleAddsNoBracketThatAStrayBracePairs(string $input): void
+    {
+        $restyleOnly = new SubFixerOptions(['normalize-text' => 0]);
+        $rules = [];
+
+        $fixed = $this->transformer->fixOpenCloseSymbols($this->line, $input, '', '/tmp/example.srt', $restyleOnly, $rules);
+
+        $this->assertSame($input, $fixed);
+        $this->assertSame([], $rules);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function bracketsPairedByAStrayBrace(): iterable
+    {
+        yield 'a brace before a closing bracket' => ["- As much of a running start as you can.\n- {Heyman] ISpeed. Hit him like ISpeed."];
+        yield 'a brace before a closing parenthesis' => ["{sighs) I can't do this anymore."];
+        yield 'a closing brace after an opening bracket' => ['[Heyman} ISpeed.'];
+        yield 'a closing brace after an opening parenthesis' => ['(sighs} Not again.'];
+    }
+
+    public function testABracketAnAssTagStandsBeforeIsStillOpened(): void
+    {
+        $restyleOnly = new SubFixerOptions(['normalize-text' => 0]);
+
+        $fixed = $this->transformer->fixOpenCloseSymbols($this->line, '{\an8}DOOR CREAKS]', '', '/tmp/example.srt', $restyleOnly);
+
+        $this->assertSame('{\an8}[DOOR CREAKS]', $fixed);
+    }
+
     public function testClosesAnUnbalancedItalicTag(): void
     {
         $this->assertSame('<i>Hello</i>', $this->fixSymbols('<i>Hello'));

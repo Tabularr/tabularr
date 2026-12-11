@@ -57,6 +57,17 @@ final readonly class NewSubtitleRow
     }
 
     /**
+     * A row that still waits, listed again from now on, as when its video changed, so the alerts
+     * kept for it from before no longer hold and it is read again. It keeps the reason it waits
+     * for, because nobody has checked it since, so a new subtitle is never said to have been
+     * checked before, and an ignored row stays ignored.
+     */
+    public function listedAgain(string $now): self
+    {
+        return new self($this->mediaItemId, $this->mediaFileId, $this->trackNumber, $this->subtitleHash, $this->source, $this->reason, $now, null, null, $this->language, $this->ignoredAt);
+    }
+
+    /**
      * The row back on the list from now on, for this reason. A row that already waits keeps the
      * reason it waits for, because nobody has checked it since, and an ignored row stays ignored.
      * A `$source` that wrote new content takes the row with the time it wrote it, because the

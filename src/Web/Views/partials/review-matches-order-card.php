@@ -16,6 +16,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
 use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\OrderPrediction;
@@ -48,8 +49,11 @@ use App\Web\Presenters\ViewEscape;
  * card in the view of another group says where its series now belongs, from the group of its view,
  * which `hx-vals` carries as `view_group`. Hide and Unhide draw the card again the same way. On
  * Media Server: No Match the view's group is `server-switch` or `server-needs`, the line over the
- * title names that half, Wrong Order or No Matching Order, and Hide hides the files the media servers
- * show wrong, which Hidden then lists, after which the page draws itself again.
+ * title names that half, Wrong Order or No Perfect Match, and Hide hides the files the media servers
+ * show wrong, which Hidden then lists, after which the page draws itself again. Such a card drawn
+ * again says where its series now belongs from the half that lists it now, which the controller
+ * reads into `$serverNow`, or that no half lists it any more, while the line over its title and its
+ * Hide stay those of the half it stands in until the page is loaded again.
  *
  * What Set in Tabularr or its Undo did is a toast beside the button that now stands in the
  * Tabularr panel, which `app/review-matches-seasons` shows and gives the focus to once the card is
@@ -69,6 +73,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string|null $cardOrder The order the card is open on, as `service|value`, or null or '' for a closed card.
  * @var string|null $viewGroup The group of the view the card stands in, which `hx-vals` carries as `view_group`, or null or '' outside a view.
  * @var bool|null $inList Whether the list draws the card, which says no move, because the stored grouping it is drawn from places the series.
+ * @var string|null $serverNow The half of Media Server: No Match that lists the series now, `switch` or `needs`, '' when neither half lists it, or null when it was not read or could not be read.
  * @var EpisodeOrderReach $panel One panel, as the loop below draws each.
  */
 
@@ -79,6 +84,15 @@ $viewedGroup = EpisodeOrderGroup::tryFrom($viewGroup);
 // On Media Server: No Match the line over the title names the half of the page, and Hide hides the files the media servers show wrong.
 $serverHalf = str_starts_with($viewGroup, 'server-') ? EpisodeOrderGroup::tryFrom(substr($viewGroup, strlen('server-'))) : null;
 $movedTo = !($inList ?? false) && $viewedGroup !== null && $viewedGroup->isStored() && $viewedGroup !== $row->group ? MatchesViewName::group($row->group) : '';
+// A card of Media Server: No Match drawn again names the half that lists its series now, or says that neither half lists it any more.
+$serverNow = isset($serverNow) && is_string($serverNow) && !($inList ?? false) && $serverHalf !== null ? $serverNow : $serverHalf?->value;
+$serverMovedTo = EpisodeOrderGroup::tryFrom($serverNow ?? '');
+$movedLine = match (true) {
+    $movedTo !== '' => 'This series now belongs in ' . $movedTo . ', and it moves there when the page is loaded again.',
+    $serverHalf === null || $serverNow === $serverHalf->value => '',
+    $serverMovedTo !== null && $serverMovedTo->offersWays() => 'This series now belongs in ' . MatchesViewName::half(MatchesArea::Servers, $serverMovedTo) . ', and it moves there when the page is loaded again.',
+    default => 'This series is no longer listed in ' . MatchesViewName::noMatch(MatchesArea::Servers) . ', and it leaves the page when the page is loaded again.',
+};
 $group = $row->group;
 // A media server's line in the callout that says it shows files as the wrong episode opens its Set Episode Order on the order it shows now.
 $wrongTip = static fn(string $type): string => sprintf('Shows these files in Set Episode Order in %s, and what fixes them.', $type !== '' ? $type : 'Media Servers');
@@ -149,8 +163,8 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
             <span><?= $reason->namedHtml() ?><?php foreach ($wrongOnServers as $serverWrong): ?><?= (string) $reason !== '' || $serverWrong !== $wrongOnServers[0] ? ' ' : '' ?><span data-card-wrong><?= $wrongButton($serverWrong['text'], $serverWrong['connection'], $serverWrong['type']) ?></span>.<?php endforeach; ?></span>
         <?= Callout::close() ?>
     <?php endif; ?>
-    <?php if ($movedTo !== ''): ?>
-        <?= InlineStatus::html('This series now belongs in ' . $movedTo . ', and it moves there when the page is loaded again.', StatusTone::Neutral, small: true, attributes: ['data-card-moved' => true]) ?>
+    <?php if ($movedLine !== ''): ?>
+        <?= InlineStatus::html($movedLine, StatusTone::Neutral, small: true, attributes: ['data-card-moved' => true]) ?>
     <?php endif; ?>
     <?php if ($done !== null && !$inTabularr): ?>
         <?php // Where the pressed button has no place on the card drawn again, the toast stands in the corner, with the Undo here.?>
@@ -231,6 +245,9 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                             <?php endif; ?>
                             <?php if ($panel->action === EpisodeOrderWayAction::SetInPlex): ?>
                                 <button type="button" class="btn btn--sm btn--primary" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($panel->wish) ?>"<?= $panel->connection !== '' ? ' data-set-order-connection="' . ViewEscape::escape($panel->connection) . '"' : '' ?>><?= ViewEscape::escape($panel->setLabel()) ?></button>
+                            <?php elseif ($panel->action === EpisodeOrderWayAction::WritePlexmatch && $panel->off !== ''): ?>
+                                <?php // A run found no line, so the button is off and says why. It is `aria-disabled` rather than `disabled`, so the keyboard still reaches it and a screen reader reads the reason.?>
+                                <button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($panel->off) ?>">Write .plexmatch Files</button>
                             <?php elseif ($panel->action === EpisodeOrderWayAction::WritePlexmatch): ?>
                                 <button type="button" class="btn btn--sm btn--holds-press" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($panel->action->value) ?>"
                                         hx-target="next .pm-reach__status" hx-swap="innerHTML"<?= $busy ?> data-tooltip="Starts Write .plexmatch Files on this series"><?= $spinner ?> Write .plexmatch Files</button>

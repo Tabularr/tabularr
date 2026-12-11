@@ -48,6 +48,11 @@ final class CueFactoryTest extends TestCase
         yield 'position tag in srt' => ['{\an8}Up here', 'Up here', false];
         yield 'blank rows trimmed' => ["\n  Middle  \n", 'Middle', false];
         yield 'tags only' => ['<i></i>', '', false];
+        yield 'bold underline and strike tags stripped' => ['<b>Bold</b> <u>under</u> <s>struck</s>', 'Bold under struck', false];
+        yield 'webvtt class and voice tags stripped' => ['<v Bob><c.yellow>Hi</c></v>', 'Hi', false];
+        yield 'less than and greater than kept' => ['Is 5 < 6 and 7 > 3 true?', 'Is 5 < 6 and 7 > 3 true?', false];
+        yield 'angle-bracket text a player shows kept' => ['<Applause>', '<Applause>', false];
+        yield 'italic beside kept angle-bracket text' => ['<i>Look</i> <here>', 'Look <here>', false];
     }
 
     #[DataProvider('italicCases')]

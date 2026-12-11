@@ -56,14 +56,33 @@ async function presetOf(page, selector) {
 }
 
 // The whole app at the design width, on the showcase's Anime library grouped by folder, with the
-// styles the table opens with and Size Bars and Rating Meters, so each file's size has its bar.
+// Tabularr Default style pack, so each file's size has its bar and each language its flag. The
+// library band draws its backdrop at random from the library's titles, so the page opens again until
+// the backdrop is A Certain Scientific Railgun, whose banner shows a face at the band's left, behind the
+// library's name, where the band crops the top of a banner. The band's shelf names the title's id.
+const HERO_BACKDROP = "A Certain Scientific Railgun";
+
 shot("hero", {}, async (page) => {
     const anime = await libraryId(page, "Anime");
     await openMediaTable(page);
-    const styles = [...(await page.locator("#style-preset-ids").first().inputValue()).split(",").filter((id) => id !== ""),
-        await presetNamed(page, "style", "Size Bars and Rating Meters")];
-    await open(page, `/media?sort=filename&dir=asc&view=folder&library_ids=${anime}&style_preset_ids=${[...new Set(styles)].join(",")}`);
-    await waitForGrid(page);
+    const styles = await presetNamed(page, "style", "Tabularr Default");
+    const url = `/media?sort=filename&dir=asc&view=folder&library_ids=${anime}&style_preset_ids=${styles}`;
+    for (let attempt = 0; ; attempt++) {
+        await open(page, url);
+        await waitForGrid(page);
+        const backdrop = page.locator(".library-stats-backdrop").first();
+        await backdrop.waitFor();
+        const id = await page.locator(`.library-stats-shelf__item[data-title-name="${HERO_BACKDROP}"]`).first().getAttribute("data-title-id");
+        if (id === null) {
+            throw new Error(`The Anime band names no title ${HERO_BACKDROP}.`);
+        }
+        if ((await backdrop.getAttribute("style") ?? "").includes(`/media/${id}/`)) {
+            break;
+        }
+        if (attempt === 80) {
+            throw new Error(`The Anime band drew no backdrop of ${HERO_BACKDROP} in 80 openings.`);
+        }
+    }
     await settle(page);
 
     return null;
@@ -135,12 +154,13 @@ async function setMediaPanel(page, visible) {
 
 // The Media Table on the showcase's Movies library with the Media Tracks column preset, at its
 // first rows and scrolled sideways so the audio columns sit right beside the pinned file name.
-// Each movie has its own layout of tracks: AAC, Opus, DTS, FLAC, AC-3, and E-AC-3 audio, one to
-// three audio tracks in English, Japanese, French, or Hindi, and up to four subtitle tracks, so
-// the cells show the audio formats, channels, languages, and default and forced flags, and the
-// subtitle titles, formats, and languages, one value for each track. The showcase's amendment
-// gives a few of these movies subtitle tracks in French, Spanish, German, and Chinese, because
-// the live library keeps only English ones. The media panel is hidden, because the Movies
+// Each movie has its own layout of tracks: AAC, Opus, DTS, FLAC, AC-3, and E-AC-3 audio, two or
+// three audio tracks in English, Japanese, French, Spanish, Hindi, or Tamil, and two to four
+// subtitle tracks, so the cells show the audio formats, channels, languages, and default and
+// forced flags, and the subtitle titles, formats, and languages, one value for each track. The
+// showcase's amendment gives the movies of the first rows a dub and subtitle tracks in French,
+// Spanish, German, Chinese, and Hindi, because the live library keeps one audio track and only
+// English subtitles in most of them, so every row holds about as many tracks as the next. The media panel is hidden, because the Movies
 // library's Recently Added strip shows titles that no shot may show, and shown again afterwards.
 // Each column from the audio format to the subtitle language is fitted to its header and the
 // rows in the frame, except the subtitle titles, which are cut to make room, and the pinned
@@ -247,7 +267,7 @@ async function trackColumnsFrame(page) {
         grid.shell.dispatchEvent(new Event("scroll"));
 
         return null;
-    }, {first: "audio.format", last: "text.language_normalized", capped: {"text.title": 150}});
+    }, {first: "audio.format", last: "text.language_normalized", capped: {"text.title": 110}});
     if (problem !== null) {
         throw new Error(problem);
     }
@@ -399,18 +419,39 @@ shot("new-subtitles", {viewport: {width: 1280, height: 1000}}, async (page) => {
 });
 
 // Fix in Edit Subtitles on Arcane's episode 9, opened by its Text errors alert on New Subtitles, with the video
-// hidden: the music notes that a wrong encoding broke are repaired, and the three advertisements are removed,
-// each cue beside its fixed text. The subtitle is never written.
+// hidden: the six music notes that a wrong encoding broke are repaired, each cue beside its fixed text. The
+// alert opens Fix on the text errors alone, so the advertisements stay for their own alert. The subtitle is
+// never written.
 shot("subtitle-fix", {viewport: {width: 1600, height: 1000}}, async (page) => {
     await open(page, "/new-subtitles");
     const row = page.locator(".ns-row").filter({hasText: "S01E09"}).first();
     if (await row.count() === 0) {
         throw new Error("New Subtitles lists no subtitle of Arcane's episode 9. Run guest_files.sh on the guest.");
     }
-    await row.locator(".ns-alert", {hasText: "Text errors"}).click();
+    await row.locator(".alert-chip-action", {hasText: "Text errors"}).click();
     const modal = dialog(page);
     await modal.locator('[data-action="subtitles.video-size"][data-size="hidden"]').click();
     await modal.getByText("Rewritten").first().waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});
+
+// Sync to Audio in Edit Subtitles on the pilot of The Office, opened by its Lines late alert on New Subtitles,
+// with the video hidden. The video holds the episode's real English audio and the subtitle the times of a real
+// download that runs 22.2 seconds late, under text the showcase writes, so the check is a real one and its
+// Before the Sync and After the Sync rows show every line moved earlier to where the Speech row has speech.
+// Only the lab guest has that video, which the showcase README's "Sync to Audio" says how to make.
+shot("sync-to-audio", {viewport: {width: 1600, height: 1000}}, async (page) => {
+    await open(page, "/new-subtitles");
+    const row = page.locator(".ns-row").filter({hasText: "Pilot"}).first();
+    if (await row.count() === 0) {
+        throw new Error("New Subtitles lists no subtitle of The Office's pilot. Make its video on the guest first.");
+    }
+    await row.locator(".alert-chip-action", {hasText: "late"}).click();
+    const modal = dialog(page);
+    await modal.getByText("Moves every line").first().waitFor({timeout: 60_000});
     await page.mouse.move(0, 0);
     await settle(page);
 

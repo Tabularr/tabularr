@@ -33,7 +33,7 @@ final readonly class MatchesFigures
      * @param int $titles The movies and series of the library.
      * @param int $lacking The movies and series that lack a match their kind needs.
      * @param array<string, int> $orderGroups How many series each group of Episode Matching holds, keyed by group, none while Episode Matching is off.
-     * @param array<string, int> $serverGroups How many series each half of Media Server: No Match holds, keyed by `switch` for Wrong Order and `needs` for No Matching Order.
+     * @param array<string, int> $serverGroups How many series each half of Media Server: No Match holds, keyed by `switch` for Wrong Order and `needs` for No Perfect Match.
      * @param int $wrongFiles The files the media servers show as the wrong episode, or as none, in all.
      * @param list<array{name: string, shown: int, wrong: int}> $servers Each media server, with the episodes it shows and the files it shows wrong.
      * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.

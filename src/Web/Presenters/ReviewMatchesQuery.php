@@ -16,7 +16,7 @@ use App\Web\Http\Request;
  * and the titles with none, Moved, Missing with a provider type, such as `missing-thetvdb`, Matched
  * with a provider type, such as `matched-themoviedb`, Set by You, and Hidden. The Episode Matching
  * area's view is Episode Orders, split in groups, whose No Match page is the groups Wrong Order and
- * No Matching Order, and the Media Server Matching area's view is its No Match page, the series a
+ * No Perfect Match, and the Media Server Matching area's view is its No Match page, the series a
  * media server shows a file of wrong, split into the same two halves by what each server shows,
  * which the group holds.
  * {@see MatchesArea::ofView()} names the area of each view, and the address is that area's.
@@ -30,8 +30,7 @@ use App\Web\Http\Request;
  * Back and the pager keep it, and a value the page does not offer reads as the default. A view
  * the address names that is not there, an unknown one or the Missing view of a provider that is
  * turned off, reads as No Match, and the query keeps the name it asked for, so the page can say
- * which view it was and why it is not there. The address of the titles with candidates from when
- * they had a page of their own, `view=review`, opens that half of No Match, so a kept link still works.
+ * which view it was and why it is not there.
  */
 final readonly class ReviewMatchesQuery
 {
@@ -46,9 +45,6 @@ final readonly class ReviewMatchesQuery
 
     /** The half of No Match that lists the titles a search by the folder's name found nothing for. */
     public const string NO_MATCH_NONE = 'none';
-
-    /** The address of No Match's half with candidates from when that half was a view of its own. */
-    private const string CANDIDATES_ADDRESS = 'review';
 
     /** The prefix of a Missing view, followed by the provider type. */
     public const string MISSING_PREFIX = 'missing-';
@@ -142,9 +138,6 @@ final readonly class ReviewMatchesQuery
     public function __construct(string $view = self::NOT_FOUND, string $type = '', int $page = 1, int $pageSize = SettingsRegistry::METADATA_PROVIDER_REVIEW_PAGE_ROWS, array $providers = [], string $group = '', ?int $titleId = null, string $search = '', private array $startTypes = [], ?CompareSide $side = null)
     {
         $this->search = TitleSearch::of($search)->text ?? '';
-        if ($view === self::CANDIDATES_ADDRESS) {
-            [$view, $group] = [self::NOT_FOUND, self::NO_MATCH_CANDIDATES];
-        }
         $missing = str_starts_with($view, self::MISSING_PREFIX) ? substr($view, strlen(self::MISSING_PREFIX)) : '';
         $matched = str_starts_with($view, self::MATCHED_PREFIX) ? substr($view, strlen(self::MATCHED_PREFIX)) : '';
         $named = $missing . $matched;
@@ -296,7 +289,7 @@ final readonly class ReviewMatchesQuery
         return EpisodeOrderGroup::tryFrom($this->group) ?? EpisodeOrderGroup::Needs;
     }
 
-    /** The half of Media Server: No Match shown, Wrong Order or No Matching Order. */
+    /** The half of Media Server: No Match shown, Wrong Order or No Perfect Match. */
     public function serverHalf(): EpisodeOrderGroup
     {
         return EpisodeOrderGroup::tryFrom($this->group)?->offersWays() === true ? EpisodeOrderGroup::from($this->group) : EpisodeOrderGroup::Switch;

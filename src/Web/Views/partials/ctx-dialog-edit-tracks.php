@@ -417,7 +417,7 @@ foreach ($files as $file) {
                     <span class="et-spec"></span>
                     <span class="lang-field">
                         <input type="text" class="control control--sm control--bare control--fit et-input lang-field-input" data-field="language"
-                               value="" placeholder="none" size="4"
+                               value="" placeholder="None" size="4"
                                aria-label="Language" spellcheck="false" autocomplete="off">
                         <span class="lang-field-name" aria-hidden="true"></span>
                         <button type="button" class="lang-field-pick" tabindex="-1"
