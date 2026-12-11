@@ -181,7 +181,7 @@ $whenHtml = match (true) {
             <?php foreach ($pageRow->alerts->alerts as $alert): ?>
                 <?php $alertIcon = $alert->speech ? Icon::SubtitleSpeech : null; ?>
                 <?php if ($alert->step !== null): ?>
-                    <?= AlertChip::opener($alert->label, $alert->sentence . ' ' . $alert->stepSentence(), $alert->tone, [
+                    <?= AlertChip::action($alert->label, $alert->sentence . ' ' . $alert->stepSentence(), $alert->tone, [
                         'data-action' => 'new-subtitles.review',
                         'data-url' => $pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step),
                         'data-row-action' => 'alert-step',

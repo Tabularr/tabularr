@@ -14,6 +14,7 @@ use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitlesView;
 use App\Web\Services\SubtitleManager\SubtitleAction;
+use DOMAttr;
 use DOMDocument;
 use DOMElement;
 use DOMNodeList;
@@ -27,8 +28,11 @@ use PHPUnit\Framework\TestCase;
  * first. A chip is the element itself rather than a badge inside a wrapper, because a wrapper set
  * the badge on the wrapper's line of text, a pixel or two below a badge that was a button.
  *
- * A chip that opens a step is a button, `alert-chip--opens`, and a chip that only shows its
- * sentence in a tooltip is not, so only the first takes the hover of a button.
+ * In the row of New Subtitles an alert that does something when clicked is a button in its tone,
+ * `btn alert-chip-action alert-chip-action--opens`, with a button's corner, hover, and focus, and
+ * every badge of the cell is a label that only reports, which no click handler or link reaches.
+ * The strip of Edit Subtitles still draws such an alert as a badge that is a button,
+ * `alert-chip--opens`, and a chip that only shows its sentence in a tooltip is no button there.
  */
 final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
 {
@@ -42,7 +46,7 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
 
         $cell = self::cell(self::render(self::ROW, ['pageRow' => $pageRow, 'dateFormatter' => null]), 'ns-alerts');
 
-        self::assertCellIsOneComponent($cell, ['Video changed'], ['Not read yet'], ['Check Against Audio']);
+        self::assertCellIsOneComponent($cell, ['Video changed'], ['Not read yet'], ['Check Against Audio'], clickableIsButton: true);
     }
 
     public function testEveryChipOfTheStripsAlertsIsTheAlertChip(): void
@@ -79,8 +83,9 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
      * @param list<string> $openers The chips that open a step, by their label.
      * @param list<string> $notes   The chips that only show a tooltip, by their label.
      * @param list<string> $actions The buttons, by their name.
+     * @param bool $clickableIsButton Whether an alert that opens a step is a button in its tone rather than a badge, as in the row of New Subtitles.
      */
-    private static function assertCellIsOneComponent(DOMElement $cell, array $openers, array $notes, array $actions): void
+    private static function assertCellIsOneComponent(DOMElement $cell, array $openers, array $notes, array $actions, bool $clickableIsButton = false): void
     {
         $xpath = new DOMXPath($cell->ownerDocument ?? new DOMDocument());
         $foundOpeners = [];
@@ -92,6 +97,9 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
             self::assertContains('alert-chip', self::classes($badge), 'Every chip of the cell is the alert chip: ' . trim($badge->textContent));
             // The callout of the strip keeps a number with its unit, as in 96 min, by a non-breaking space.
             $label = trim(str_replace("\u{a0}", ' ', $badge->textContent));
+            if ($clickableIsButton) {
+                self::assertBadgeOnlyReports($badge, $label);
+            }
             if (in_array('alert-chip--opens', self::classes($badge), true)) {
                 self::assertSame('button', $badge->tagName, 'A chip that opens a step is a button: ' . $label);
                 $foundOpeners[] = $label;
@@ -108,13 +116,33 @@ final class NewSubtitleAlertCellIsOneComponentTest extends TestCase
             if (in_array('badge', self::classes($button), true)) {
                 continue;
             }
-            self::assertSame(['btn', 'alert-chip-action'], self::classes($button), 'A button of the cell is the alert chip\'s action, as tall as a chip: ' . trim($button->textContent));
+            $classes = self::classes($button);
+            if ($clickableIsButton && in_array('alert-chip-action--opens', $classes, true)) {
+                self::assertSame(['btn', 'alert-chip-action', 'alert-chip-action--opens'], array_values(array_filter($classes, static fn(string $name): bool => preg_match('/^alert-chip-action--(?!opens$)/', $name) !== 1)), 'An alert that opens a step is a button in its tone: ' . trim($button->textContent));
+                $foundOpeners[] = trim(str_replace("\u{a0}", ' ', $button->textContent));
+                continue;
+            }
+            self::assertSame(['btn', 'alert-chip-action'], $classes, 'A button of the cell is the alert chip\'s action, as tall as a chip: ' . trim($button->textContent));
             $foundActions[] = trim($button->textContent);
         }
 
         self::assertSame($openers, $foundOpeners, 'The chips that open a step.');
         self::assertSame($notes, $foundNotes, 'The chips that only show a tooltip.');
         self::assertSame($actions, $foundActions, 'The buttons of the cell.');
+    }
+
+    /**
+     * A badge of the row of New Subtitles is a label that only reports, so it is no button or link
+     * and carries nothing a click or HTMX acts on. What a person clicks there is a button.
+     */
+    private static function assertBadgeOnlyReports(DOMElement $badge, string $label): void
+    {
+        self::assertNotContains($badge->tagName, ['button', 'a'], 'A badge is a label, and an alert a person clicks is a button: ' . $label);
+        foreach ($badge->attributes ?? [] as $attribute) {
+            self::assertInstanceOf(DOMAttr::class, $attribute);
+            $name = $attribute->name;
+            self::assertDoesNotMatchRegularExpression('/^(href|onclick|data-action|data-url|data-row-action|data-step|hx-.*)$/', $name, 'A badge that only reports carries no click handler or link (' . $name . '): ' . $label);
+        }
     }
 
     /**

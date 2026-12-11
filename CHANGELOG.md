@@ -540,6 +540,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — An alert you can click on New Subtitles is a button.** In the Alerts column of New
+  Subtitles, an alert that opens a step of Edit Subtitles, such as an alert that the lines run late
+  or that ads were found, has the corner, hover, and keyboard focus of the buttons beside it and
+  keeps the color of its alert. A label that only reports, such as Timing check waiting, keeps the
+  rounded shape of a label, so you can tell what you can click from what only tells you something.
 - **UI — Episode Matching judges only the order Tabularr numbers a series by.** A series is
   under *Episode: Matched* when that order has every file at its episode number, whatever a media
   server shows. *Episode: Order Found* and the old *Episode: No Match* became one page, *Episode: No
