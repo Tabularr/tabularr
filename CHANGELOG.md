@@ -829,7 +829,16 @@ All notable changes to this project are documented here. The format follows
   TVDB guide says "If no group numbers the episodes the way your files do, set the order back to
   Library default.", the Episode orders page leaves out the *Aired* order of "a series whose files are
   all at the same episode number in it", and the Metadata Matches page says "a name that matches
-  moves the score nine times as far".
+  moves the score nine times as far" and that another title "can match the year, the runtime, and the
+  seasons as well". Fetch Other Orders says "whose files were not all at the same episode number in
+  the *Aired* order", "to show which order has them at the same episode numbers", and "whose files
+  are all at the same episode number in it". Matcher Calibration says the title, year, seasons,
+  runtime, and original language "match your files best" and that "your file's runtime matches the
+  accepted title", and the Libraries settings page says "a file that matches nobody, or more than
+  one".
+- **UI — Matcher Calibration names the cause File matches another.** The developer page's cause of a
+  wrong pick whose file's runtime matches the accepted title reads File matches another, where it
+  read File fits another.
 - **Docs — Picture captions on the website show no asterisks.** The captions of the Episode orders
   and Views pages write *Wrong Order*, *Episode: No Match*, and *Tree View* as plain text, where they
   showed the asterisks around them.

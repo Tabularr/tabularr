@@ -353,7 +353,7 @@ A candidate is a clear winner, and is matched without you, only when all three o
 
 - Its score is at least 85%.
 - Its score is at least 10 points above the second candidate's. A candidate that is the only one leads by its whole score.
-- Its name scores at least 90%, whatever its score. Another title of a similar name can fit the year, the runtime, and the seasons as well, and only the name tells the two apart, so a candidate whose name is not close waits for you even with a high score.
+- Its name scores at least 90%, whatever its score. Another title of a similar name can match the year, the runtime, and the seasons as well, and only the name tells the two apart, so a candidate whose name is not close waits for you even with a high score.
 
 A clear winner also needs a name close to the folder's. A candidate whose name has the same words in another order, such as “Man Bites Dog” for a folder named `Dog Bites Man (1992)`, waits for you, because one word moved can name another title. Two parts of the name swapped around a colon, as in “Jason Lives: Friday the 13th Part VI”, and two neighboring words swapped still match. A candidate found only once a country tag such as `(US)` was cut from the folder's name waits for you too, unless its name is exactly the rest, because the tag is often what tells two shows of the same name apart.
 
