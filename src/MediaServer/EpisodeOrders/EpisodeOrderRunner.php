@@ -358,19 +358,26 @@ final class EpisodeOrderRunner
             return $set;
         }
         // Plex keeps the number a hint of the app's .plexmatch gave a file after the order changes,
-        // so hints of another order are emptied, and a scan of the folder undoes them.
+        // so hints of another order are emptied, and a scan of the folder undoes them. Undo puts back
+        // what the Set changed, so it writes back the hints the Set emptied when they are of the
+        // order it goes back to.
+        $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;
         $emptied = $this->hints->emptyFor($server->connection, $titlePaths, $orderId);
-        if ($emptied->isSuccess() && $emptied->getValue() !== []) {
-            $this->hints->scan($server->connection, $server->baseUrl, array_values(array_unique(array_map(static fn(ServerShow $show): string => $show->libraryId, $shows))), $emptied->getValue());
+        $restored = $undo ? $this->hints->restoreFor($server->connection, $titlePaths, $orderId) : Result::successWithArray([], '', LogLevel::Debug);
+        $scanned = array_merge($emptied->isSuccess() ? $emptied->getValue() : [], $restored->isSuccess() ? $restored->getValue() : []);
+        if ($scanned !== []) {
+            $this->hints->scan($server->connection, $server->baseUrl, array_values(array_unique(array_map(static fn(ServerShow $show): string => $show->libraryId, $shows))), $scanned);
         }
         // A series set without a save has nothing to put back, whatever the run asks of the others.
         $outcome = $this->outcome($server, $plan->getValue(), $request->putBack && $save !== null, $save, $stop, $accounts);
         if ($emptied->isFailure()) {
             $outcome = $outcome->withWarning('Tabularr could not empty the .plexmatch file it wrote for the series, so ' . $server->typeLabel() . ' may still show files at the episodes its hints name');
         }
+        if ($restored->isFailure()) {
+            $outcome = $outcome->withWarning('Tabularr could not write back the .plexmatch file the change emptied, so ' . $server->typeLabel() . ' may show some files as the wrong episode until Write .plexmatch Files runs again');
+        }
         $this->syncAgain($server, $shows[0]);
         // The order is set by now, so a row that is not written is logged and calls it no other.
-        $undo = $request->wishes[$target->titleId]->kind === OrderWishKind::Undo;
         $noted = $undo
             ? $this->changes->forget($connectionId, $server->id, $shows[0]->guid)
             : $this->changes->recordOutcome($connectionId, $server->id, $shows[0]->guid, $outcome);

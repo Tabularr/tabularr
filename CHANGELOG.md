@@ -2460,6 +2460,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — Set Order no longer moves the Episode Matching page.** After Set in Plex, Jellyfin, or
   Emby, the page jumped to the card's first button when the dialog closed, because the button that
   opened it is turned off while the order is set. The page now stays where it was.
+- **Media Servers — Undo writes back the .plexmatch hints that Set in Plex emptied.** Setting a
+  series to another order in Plex empties the .plexmatch file Tabularr wrote for it, because its
+  hints number the files in the old order. Undo now writes the hints back when it returns the
+  series to their order, and has Plex scan the folder, so the files they fixed show as the right
+  episode again.
 - **UI — The icon of an app under a season table opens the series in that app.** When the order an
   app uses for a series has no row in the table, the app's icon under the table is a link to the
   series there, as the icons in the Used By column are.
