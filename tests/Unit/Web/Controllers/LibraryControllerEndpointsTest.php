@@ -910,6 +910,7 @@ final class LibraryControllerEndpointsTest extends TestCase
      * refusal itself holds the server path.
      *
      * @param \Closure(): Result<mixed> $refusal
+     * @param non-empty-string $expected
      */
     #[DataProvider('refusalsNamingAServerPath')]
     public function testARefusedSaveNamesItsPathAsTheClientSeesIt(\Closure $refusal, string $expected): void
@@ -921,10 +922,14 @@ final class LibraryControllerEndpointsTest extends TestCase
         $answer = self::jsonSnapshot($this->controller->upsertPath($this->mockRequest(['library_config_key' => 'shows', 'path' => 'Z:/Shows', 'media_type' => 'series'])));
 
         self::assertSame(400, $answer[0]);
-        self::assertStringStartsWith($expected, (string) ($answer[2]['error'] ?? ''));
+        $body = $answer[2];
+        self::assertIsArray($body);
+        $error = $body['error'] ?? null;
+        self::assertIsString($error);
+        self::assertStringStartsWith($expected, $error);
     }
 
-    /** @return iterable<string, array{\Closure(): Result<mixed>, string}> */
+    /** @return iterable<string, array{\Closure(): Result<mixed>, non-empty-string}> */
     public static function refusalsNamingAServerPath(): iterable
     {
         yield 'a save the database refused' => [
