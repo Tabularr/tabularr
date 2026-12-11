@@ -46,7 +46,8 @@
 }
 
 /* Narrow keeps the picker, the search and the buttons on one line, and chips take the next.
-   The picker reads as presets without its label. */
+   The picker reads as presets without its label. A preset name too long to leave the search its
+   room moves the search and the buttons to the next line, because the picker never cuts it. */
 @media (width < 960px) {
     .et-preset-row .shared-builder-field-label {
         display: none;
@@ -59,7 +60,7 @@
 
     .et-file-filters {
         flex: 1 1 0;
-        min-width: 0;
+        min-width: 16rem;
     }
 
     .et-file-filters > .search-field {
