@@ -300,7 +300,7 @@
         },
         {
             "version": "0.2.0-beta",
-            "main": 318,
+            "main": 320,
             "runtime": 110,
             "config": 4,
             "steps": {
@@ -351,7 +351,9 @@
                 "Steps/V315TemplateCopiesTakeTheThirdFixes": "ad80901669efe60a",
                 "Steps/V316TemporaryEpisodeTitlesTaskName": "18bf2c4f18d2a856",
                 "Steps/V317LibraryPathRetiredTwins": "c8acb970c37df943",
-                "Steps/V318MediaTracksCopiesShowFormats": "81c49ba61628c988"
+                "Steps/V318MediaTracksCopiesShowFormats": "81c49ba61628c988",
+                "Steps/V319EpisodeGroupsJudgeTabularrOnly": "6a8ca200187b7347",
+                "Steps/V320MediaServerLibraryOrdersCounted": "7e370841c14284d5"
             }
         }
     ]
