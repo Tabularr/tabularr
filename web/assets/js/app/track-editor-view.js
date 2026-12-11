@@ -35,6 +35,7 @@ import {languageDisplayName} from "app/language-field";
 import {heldPresetChanges} from "app/track-editor-state";
 import {iconClasses} from "app/icons";
 import {joinedList} from "app/list-words";
+import {countNoun} from "app/count-formatter";
 
 /** How far beyond each edge of the visible list files are drawn, in pixels. */
 const OVERSCAN = 900;
@@ -415,7 +416,7 @@ function paintHeldChanges(file, el) {
         target.replaceChildren();
         return;
     }
-    const preset = held.presets === 1 ? "preset" : "presets";
+    const preset = countNoun(held.presets, "preset", "presets");
     const one = held.tracks.length === 1;
     const item = (/** @type {string} */ title, /** @type {string} */ message) => {
         const node = document.createElement("li");
@@ -442,7 +443,12 @@ function paintHeldChanges(file, el) {
     button.type = "button";
     button.className = "btn btn--ghost btn--xs";
     button.dataset.heldApply = "";
-    button.textContent = `Let the ${held.presets === 1 ? "Preset" : "Presets"} Change ${one ? "It" : "Them"}`;
+    // Each label is written out whole, so the manual's name for it can be found in the code.
+    if (held.presets === 1) {
+        button.textContent = one ? "Let the Preset Change It" : "Let the Preset Change Them";
+    } else {
+        button.textContent = one ? "Let the Presets Change It" : "Let the Presets Change Them";
+    }
     actions.append(button);
     head.append(actions);
     const lines = held.tracks.map(({track, changes}) => {
